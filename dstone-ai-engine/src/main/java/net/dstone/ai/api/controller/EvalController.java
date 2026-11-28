@@ -28,6 +28,7 @@ import net.dstone.ai.runtime.eval.EvalCaseBuilder;
 import net.dstone.ai.runtime.eval.EvalCaseLoader;
 import net.dstone.ai.runtime.eval.EvalRunStore;
 import net.dstone.ai.runtime.eval.EvalRunner;
+import net.dstone.ai.runtime.workflow.snapshot.StepSnapshotRecorder;
 import net.dstone.common.biz.BaseController;
 
 /**
@@ -63,6 +64,9 @@ public class EvalController extends BaseController {
 
 	@Autowired
 	private EvalCaseBuilder caseBuilder;
+
+	@Autowired
+	private StepSnapshotRecorder snapshotRecorder;
 
 	/** 사례 목록입니다. */
 	@GetMapping("/cases")
@@ -124,6 +128,14 @@ public class EvalController extends BaseController {
 	}
 
 	/* ---------- 실행 기록으로 사례 만들기(실행 관리 > 진행 기록) ---------- */
+
+	/** 화면이 [평가 사례로 만들기] 단추를 보일지 정할 때 씁니다. 스냅숏이 꺼져 있으면 단추를 숨깁니다. */
+	@GetMapping("/drafts/status")
+	public Map<String, Object> draftStatus() {
+		Map<String, Object> status = new LinkedHashMap<String, Object>();
+		status.put("snapshotEnabled", Boolean.valueOf(this.snapshotRecorder.enabled()));
+		return status;
+	}
 
 	/** 실행 하나의 step 스냅숏 목록입니다. 진행 기록의 줄과 짝을 맞출 때 씁니다. */
 	@GetMapping("/drafts/snapshots")

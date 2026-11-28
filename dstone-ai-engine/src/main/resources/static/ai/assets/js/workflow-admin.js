@@ -24,6 +24,8 @@ var DstoneAiWorkflowAdmin = (function () {
 	var todoEl, todoTitleEl, todoReasonEl, historyCountEl;
 	var historyPagerEl;
 	var paneEmptyEl, paneBodyEl, paneDotEl, paneIdEl, paneNameEl, paneBadgeEl, paneMetaEl, paneTextEl, paneDocsEl, paneRewindBtn, paneEvalBtn, flowEvalBtn, paneCopyStatusEl;
+	// 엔진의 step 스냅숏이 켜져 있을 때만 평가 사례 단추를 보인다(dstone.ai.workflow.snapshot.enabled). 확인하기 전에는 숨긴다.
+	var snapshotEnabled = false;
 	// [다시 실행]으로 고른 step의 미리보기(엔진 GET .../rewind 응답). 패널을 닫으면 비운다.
 	var currentRewind = null;
 
@@ -113,6 +115,16 @@ var DstoneAiWorkflowAdmin = (function () {
 				DstoneAiEvalCaseMaker.openExecution(currentDetail.executionId);
 			}
 		});
+		DstoneAi.api("GET", "/api/ai/eval/drafts/status")
+			.then(function (status) {
+				snapshotEnabled = !!(status && status.snapshotEnabled);
+				flowEvalBtn.style.display = snapshotEnabled ? "" : "none";
+				// 상태보다 상세가 먼저 그려졌으면 step 단추도 다시 맞춘다
+				if (snapshotEnabled && paneEvalBtn.getAttribute("data-evalable") === "true") {
+					paneEvalBtn.style.display = "";
+				}
+			})
+			.catch(function () { /* 확인하지 못하면 숨긴 채로 둔다 */ });
 		paneCopyStatusEl = document.getElementById("wa-step-copy-status");
 		paneRewindBtn.addEventListener("click", function () {
 			var h = selectedHistory();
@@ -854,7 +866,8 @@ var DstoneAiWorkflowAdmin = (function () {
 
 		// 평가 사례: Agent가 판단한 step(AGENT, SUPERVISOR)의 한 회차만. forEach 반복(id[0])은 스냅숏이 없다
 		var evalable = (h.stepType === "AGENT" || h.stepType === "SUPERVISOR") && !/\[\d+\]$/.test(h.stepId);
-		paneEvalBtn.style.display = evalable ? "" : "none";
+		paneEvalBtn.setAttribute("data-evalable", String(evalable));
+		paneEvalBtn.style.display = snapshotEnabled && evalable ? "" : "none";
 		paneEvalBtn.title = "이 회차의 입력·파일·답으로 Agent 평가 사례를 만듭니다(conf/eval)";
 		paneRewindBtn.textContent = stepLabel(stepId) + "부터 다시 실행";
 		paneRewindBtn.disabled = isActive(currentDetail.status);
