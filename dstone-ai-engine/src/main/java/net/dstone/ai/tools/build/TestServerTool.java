@@ -475,7 +475,7 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 				Map<String, String> setting = new LinkedHashMap<String, String>(db);
 				setting.put("control", new File(run.dir, CONTROL_FILE).getAbsolutePath());
 				setting.put("description", "테스트 서버의 DB(" + db.get("dbName") + "). 테스트 서버와 같은 연결로 조회해 커밋하지 않은 테스트 데이터가 보입니다");
-				run.aliases.put(TestServerRegistry.ALIAS_PREFIX + db.get("dbName"), setting);
+				run.aliases.put(this.registry.register(db.get("dbName"), setting), setting);
 			}
 			started = true;
 			answer.success = true;
@@ -753,7 +753,7 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 		if (run.guard != null) {
 			run.guard.close();
 		}
-		this.registry.closed(run.aliases.keySet());
+		this.registry.closed(run.aliases);
 		if (this.runs.remove(run.key, run)) {
 			this.slots.release(run.key);
 		}

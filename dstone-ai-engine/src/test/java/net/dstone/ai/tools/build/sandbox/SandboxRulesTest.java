@@ -153,4 +153,23 @@ class SandboxRulesTest {
 		assertThat(registry.check("dbQuery", "{\"alias\":\"shop.main\"}", step)).isNull();
 	}
 
+	@Test
+	void 같은_DB를_쓰는_서버가_여럿이면_별칭이_다르다() {
+		TestServerRegistry registry = new TestServerRegistry();
+		Map<String, String> first = Map.of("control", "runs/a");
+		Map<String, String> second = Map.of("control", "runs/b");
+
+		assertThat(registry.register("main", first)).isEqualTo("test-main");
+		assertThat(registry.register("main", second)).isEqualTo("test-main-2");
+		assertThat(registry.connections()).containsEntry("test-main", first).containsEntry("test-main-2", second);
+
+		registry.closed(Map.of("test-main", first));
+		assertThat(registry.connections()).containsOnlyKeys("test-main-2");
+
+		Map<String, String> third = Map.of("control", "runs/c");
+		assertThat(registry.register("main", third)).isEqualTo("test-main");
+		registry.closed(Map.of("test-main", first));
+		assertThat(registry.connections()).as("늦게 온 정리는 새 서버의 별칭을 빼지 않는다").containsEntry("test-main", third);
+	}
+
 }

@@ -22,6 +22,8 @@ import net.dstone.ai.runtime.tool.ToolCallCheck;
  *
  * - DB Tool에 테스트 DB 별칭(test-…)을 알려 줍니다. 그 별칭의 dbQuery는 테스트 서버 안의 같은 연결로 조회합니다(커밋하지 않은 테스트 데이터가 보임).
  *   값: {url, username, password, schema, description, control(테스트 드라이버 제어 파일)}
+ *   별칭은 서버마다 다릅니다. 같은 이름의 DB를 다른 실행의 서버가 이미 쓰면 test-이름-2처럼 번호를 붙입니다.
+ *   이름을 함께 쓰면 한 실행의 조회가 다른 실행의 서버로 갑니다.
  * - 테스트 서버를 띄운(또는 다시 받은) step은 그 step이 끝날 때까지 테스트 DB와 테스트 서버 화면만 보게 막습니다.
  *   원래 개발 DB에는 이번 테스트의 결과가 없고, 다른 서버 화면에서 누르면 원복되지 않기 때문입니다.
  * </pre>
@@ -51,6 +53,23 @@ public class TestServerRegistry implements ToolCallCheck {
 	private final Map<String, Map<String, String>> connections = new ConcurrentHashMap<String, Map<String, String>>();
 
 	/**
+	 * <pre>
+	 * 새로 띄운 서버의 DB에 아무도 쓰지 않는 별칭을 붙여 올립니다. 비어 있으면 test-DB이름, 쓰는 중이면 test-DB이름-2, -3…입니다.
+	 * </pre>
+	 *
+	 * @param dbName     프로젝트 DB 이름
+	 * @param connection 접속 정보
+	 * @return 붙인 별칭
+	 */
+	public String register(String dbName, Map<String, String> connection) {
+		String alias = ALIAS_PREFIX + dbName;
+		for (int number = 2; this.connections.putIfAbsent(alias, connection) != null; number++) {
+			alias = ALIAS_PREFIX + dbName + "-" + number;
+		}
+		return alias;
+	}
+
+	/**
 	 * 테스트 서버를 step에 넘길 때 올립니다.
 	 *
 	 * @param stepRef     부른 실행과 step. Workflow 밖이면 null(막지는 않음)
@@ -64,10 +83,10 @@ public class TestServerRegistry implements ToolCallCheck {
 		}
 	}
 
-	/** 테스트 서버를 내렸을 때 별칭을 뺍니다. */
-	public void closed(Set<String> aliases) {
-		for (String alias : aliases) {
-			this.connections.remove(alias);
+	/** 테스트 서버를 내렸을 때 별칭을 뺍니다. 그 사이 다른 서버가 같은 별칭을 받았으면 그대로 둡니다. */
+	public void closed(Map<String, Map<String, String>> connections) {
+		for (Map.Entry<String, Map<String, String>> entry : connections.entrySet()) {
+			this.connections.remove(entry.getKey(), entry.getValue());
 		}
 	}
 
