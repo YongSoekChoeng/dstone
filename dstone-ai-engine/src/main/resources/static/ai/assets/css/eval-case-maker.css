@@ -8,10 +8,18 @@
 	inset: 0;
 	z-index: 1250;
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: center;
 	padding: 24px;
 	background: rgba(15, 23, 38, 0.45);
+	/* 내용이 길면 본문만이 아니라 팝업 전체를 스크롤합니다. 본문만 스크롤하면 어떤 환경에서는 아래로 내려가지 않았습니다. */
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+/* 팝업이 떠 있는 동안 뒤쪽 화면이 스크롤되지 않게 합니다. */
+body.ec-open {
+	overflow: hidden;
 }
 
 .ec-modal[hidden],
@@ -22,8 +30,10 @@
 .ec-box {
 	display: flex;
 	flex-direction: column;
+	flex-shrink: 0;
 	width: min(1080px, 96vw);
-	max-height: 94vh;
+	/* 짧으면 가운데, 화면보다 길면 맨 위부터 보입니다. */
+	margin: auto 0;
 	background: var(--cs-surface);
 	border: 1px solid var(--cs-border);
 	border-radius: var(--cs-radius-lg, 10px);
@@ -54,8 +64,6 @@
 }
 
 .ec-body {
-	flex: 1;
-	overflow: auto;
 	padding: 14px 18px;
 }
 

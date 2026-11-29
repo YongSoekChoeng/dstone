@@ -79,6 +79,8 @@ var DstoneAiEvalCaseMaker = (function () {
 		st = { draft: draft, checks: [], preview: null, editing: -1, projects: [] };
 		render();
 		modalEl.hidden = false;
+		modalEl.scrollTop = 0;
+		document.body.classList.add("ec-open");
 		DstoneAi.api("GET", "/api/ai/projects")
 			.then(function (projects) {
 				st.projects = projects || [];
@@ -92,6 +94,7 @@ var DstoneAiEvalCaseMaker = (function () {
 			return;
 		}
 		modalEl.hidden = true;
+		document.body.classList.remove("ec-open");
 		st = null;
 	}
 
