@@ -49,6 +49,7 @@ import net.dstone.ai.tools.build.testserver.RunLayer;
 import net.dstone.ai.tools.build.testserver.TestDriverClient;
 import net.dstone.ai.tools.build.testserver.TestDriverJar;
 import net.dstone.ai.tools.build.testserver.TestServerRegistry;
+import net.dstone.ai.tools.build.testserver.TestServerSlots;
 import net.dstone.ai.tools.build.testserver.TomcatBase;
 import net.dstone.ai.tools.build.testserver.WasCheck;
 import net.dstone.common.config.ConfigProperty;
@@ -79,7 +80,7 @@ import net.dstone.common.core.BaseObject;
  *
  * ## 수명
  * 실행마다 서버 하나. step이 끝나도 두고, 실행이 끝나면 내립니다. 승인 대기·일시정지 중에는 유휴 idle-minutes가 지나면 내립니다.
- * DB 연결을 db-hold-minutes보다 오래 잡으면 원복하고 내립니다. 동시 서버는 max-servers까지(넘으면 기다림).
+ * DB 연결을 db-hold-minutes보다 오래 잡으면 원복하고 내립니다. 동시 서버는 max-servers까지(넘으면 순서대로 기다리고, 쉬는 서버가 있으면 오래 쉰 것부터 내림).
  * </pre>
  */
 @AiTool
@@ -114,6 +115,9 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 
 	/** 실행별 서버(키: 실행ID, Workflow 밖이면 adhoc-프로젝트ID) */
 	private final Map<String, Run> runs = new ConcurrentHashMap<String, Run>();
+
+	/** 동시 서버 자리 */
+	private final TestServerSlots slots = new TestServerSlots();
 
 	private ScheduledExecutorService reaper;
 
@@ -298,8 +302,14 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 		File deleteList = isBlank(deleteText) ? null : new File(deleteText.trim());
 		synchronized (key.intern()) {
 			Run run = this.runs.get(key);
+			if (run != null) {
+				// 쉬던 서버를 다시 씁니다. 자리를 내주려고 내리는 중이면 끝난 뒤에 다시 봅니다.
+				synchronized (run) {
+					run.idleSince = 0L;
+				}
+				run = this.runs.get(key);
+			}
 			if (run != null && run.process != null && run.process.isAlive() && run.revision.equals(resolved.get("revision"))) {
-				run.idleSince = 0L;
 				this.apply(run, overlay, deleteList, answer);
 				if (answer.success) {
 					this.registry.opened(stepRef, run.url, run.aliases);
@@ -309,10 +319,17 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 			if (run != null) {
 				this.stop(run);
 			}
-			if (!this.waitForSlot(answer)) {
+			if (!this.waitForSlot(key, answer)) {
 				return null;
 			}
-			run = this.launch(key, projectId, stepRef, resolved, overlay, deleteList, answer);
+			try {
+				run = this.launch(key, projectId, stepRef, resolved, overlay, deleteList, answer);
+			} finally {
+				// 띄우지 못했으면 잡은 자리를 돌려줍니다.
+				if (!this.runs.containsKey(key)) {
+					this.slots.release(key);
+				}
+			}
 			if (run != null && answer.success) {
 				this.registry.opened(stepRef, run.url, run.aliases);
 			}
@@ -596,12 +613,16 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 		if (!run.originalDrivers.isEmpty()) {
 			driverProps += " -Ddstone.testdriver.drivers=" + String.join(",", run.originalDrivers);
 		}
+		String heap = heapOption(this.config("max-heap", "1g"));
 		ProcessBuilder builder;
 		long logFrom = run.log.isFile() ? run.log.length() : 0L;
 		if (run.boot) {
 			File home = run.javaHome != null ? run.javaHome : new File(System.getProperty("java.home"));
 			command.add(new File(home, isWindows() ? "bin/java.exe" : "bin/java").getPath());
 			command.add(MARKER + run.key);
+			if (!heap.isEmpty()) {
+				command.add(heap);
+			}
 			command.addAll(Arrays.asList(UTF8_OUTPUT.split(" ")));
 			command.addAll(Arrays.asList(driverProps.split(" ")));
 			if (run.bootDatasource) {
@@ -622,7 +643,7 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 			env.put("CATALINA_HOME", run.tomcatHome.getPath());
 			env.put("CATALINA_BASE", catalinaBase.getPath());
 			env.put("CATALINA_PID", "");
-			env.put("CATALINA_OPTS", MARKER + run.key + " " + UTF8_OUTPUT + " " + driverProps);
+			env.put("CATALINA_OPTS", MARKER + run.key + (heap.isEmpty() ? "" : " " + heap) + " " + UTF8_OUTPUT + " " + driverProps);
 			if (run.javaHome != null) {
 				env.put("JAVA_HOME", run.javaHome.getPath());
 				env.remove("JRE_HOME");
@@ -648,6 +669,25 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 			return "앱 JVM에 외부 접속 차단 옵션이 들어갔는지 확인할 수 없습니다";
 		}
 		return null;
+	}
+
+	/**
+	 * <pre>
+	 * 설정 max-heap을 JVM 옵션(-Xmx…)으로 바꿉니다. none이면 빈 글자(상한을 주지 않음 = JVM 기본값).
+	 * 크기 모양(512m, 2g)이 아니면 IllegalArgumentException을 던집니다.
+	 * </pre>
+	 *
+	 * @param setting 설정 값
+	 */
+	static String heapOption(String setting) {
+		String value = setting.trim();
+		if ("none".equalsIgnoreCase(value)) {
+			return "";
+		}
+		if (!value.matches("[1-9][0-9]*[mMgG]")) {
+			throw new IllegalArgumentException("설정 test-server.max-heap은 512m, 2g 같은 크기이거나 none이어야 합니다: " + setting);
+		}
+		return "-Xmx" + value;
 	}
 
 	/**
@@ -714,7 +754,9 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 			run.guard.close();
 		}
 		this.registry.closed(run.aliases.keySet());
-		this.runs.remove(run.key, run);
+		if (this.runs.remove(run.key, run)) {
+			this.slots.release(run.key);
+		}
 		// 비밀번호가 든 설정과 실행 층은 지우고 로그만 남긴다
 		if (run.dir != null) {
 			for (String name : new String[] { "tomcat", "stage", "webapp", "classes", "data", CONTROL_FILE, ProjectBuildService.RUN_REVISION_FILE, "server.pid" }) {
@@ -737,8 +779,12 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 					this.info("dstone-ai-engine tool: 테스트 서버 프로세스가 끝나 있어 정리합니다: " + run.key);
 					this.stop(run);
 				} else if (run.idleSince > 0 && now - run.idleSince > idle) {
-					this.info("dstone-ai-engine tool: 유휴 시간이 지나 테스트 서버를 내립니다: " + run.key);
-					this.stop(run);
+					synchronized (run) {
+						if (run.idleSince > 0) {
+							this.info("dstone-ai-engine tool: 유휴 시간이 지나 테스트 서버를 내립니다: " + run.key);
+							this.stop(run);
+						}
+					}
 				} else if (run.idleSince == 0 && now - run.dbSince > hold) {
 					this.warn("dstone-ai-engine tool: 개발 DB 연결을 " + (hold / 60000L) + "분 넘게 잡아 원복하고 테스트 서버를 내립니다: " + run.key);
 					this.stop(run);
@@ -749,17 +795,45 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 		}
 	}
 
-	/** 동시 서버 수가 상한이면 lock-wait-seconds까지 기다립니다. */
-	private boolean waitForSlot(Answer answer) {
-		int max = Integer.parseInt(this.config("max-servers", "3"));
-		long deadline = System.currentTimeMillis() + Long.parseLong(this.config("lock-wait-seconds", "60")) * 1000L;
-		while (this.runs.size() >= max) {
-			if (System.currentTimeMillis() >= deadline) {
-				answer.cause = CAUSE_ENVIRONMENT;
-				answer.message = "동시에 띄울 수 있는 테스트 서버(" + max + "개)가 모두 쓰이는 중입니다. 다른 실행이 끝난 뒤 다시 부르십시오.";
+	/** 서버 자리를 잡습니다. 상한이면 lock-wait-seconds까지 순서대로 기다립니다. */
+	private boolean waitForSlot(String key, Answer answer) {
+		int max = Integer.parseInt(this.config("max-servers", "4"));
+		long waitMillis = Long.parseLong(this.config("lock-wait-seconds", "1800")) * 1000L;
+		long t0 = System.currentTimeMillis();
+		boolean acquired = this.slots.acquire(key, max, waitMillis, new TestServerSlots.Reclaimer() {
+			@Override
+			public boolean reclaimOne() {
+				return TestServerTool.this.stopLongestIdle();
+			}
+		});
+		answer.timings.put("slotWaitMs", Long.valueOf(System.currentTimeMillis() - t0));
+		if (!acquired) {
+			answer.cause = CAUSE_ENVIRONMENT;
+			answer.message = "동시에 띄울 수 있는 테스트 서버(" + max + "개)가 모두 쓰이는 중입니다. 다른 실행이 끝난 뒤 다시 부르십시오.";
+		}
+		return acquired;
+	}
+
+	/** 승인 대기·일시정지로 쉬는 서버 가운데 가장 오래 쉰 것을 내립니다. 개발 DB는 쉬기 시작할 때 이미 원복했습니다. */
+	private boolean stopLongestIdle() {
+		Run oldest = null;
+		Iterator<Run> it = new ArrayList<Run>(this.runs.values()).iterator();
+		while (it.hasNext()) {
+			Run run = it.next();
+			if (run.idleSince > 0 && (oldest == null || run.idleSince < oldest.idleSince)) {
+				oldest = run;
+			}
+		}
+		if (oldest == null) {
+			return false;
+		}
+		synchronized (oldest) {
+			// 고른 사이에 다시 쓰기 시작했으면 두고, 다음에 다시 고릅니다.
+			if (oldest.idleSince == 0 || this.runs.get(oldest.key) != oldest) {
 				return false;
 			}
-			sleep(2000L);
+			this.info("dstone-ai-engine tool: 서버 자리가 모자라 쉬고 있는 테스트 서버를 내립니다: " + oldest.key);
+			this.stop(oldest);
 		}
 		return true;
 	}
@@ -802,7 +876,7 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 	private String startupCause(Run run) {
 		String text = tail(run.log, 400);
 		boolean environment = (run.guard != null && !run.guard.denied().isEmpty())
-			|| Pattern.compile("Access denied for user|password authentication failed|ORA-01017|No suitable driver|dstone 테스트 DB").matcher(text).find();
+			|| Pattern.compile("Access denied for user|password authentication failed|ORA-01017|No suitable driver|dstone 테스트 DB|java\\.lang\\.OutOfMemoryError").matcher(text).find();
 		return environment ? CAUSE_ENVIRONMENT : CAUSE_CODE;
 	}
 

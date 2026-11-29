@@ -1,5 +1,5 @@
 
-set JAVA_OPTS=-Xms512m -Xmx1024m
+set JAVA_OPTS=-Xms512m -Xmx4096m
 set JAR_FILE=../target/dstone-ai-engine.jar
 
 set SPRING_PROFILES_ACTIVE=-Dspring.profiles.active=local

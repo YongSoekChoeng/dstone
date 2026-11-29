@@ -11,6 +11,7 @@
 | `url` | SSE | 접속할 서버 URL |
 | `allowedTools` | | 이 서버의 Tool 중 실제로 가져올 이름 목록. 비우면 전부 |
 | `repeatableTools` | | 같은 인자로 연달아 불러 같은 결과가 나와도 정상인 Tool(기다리는 용도) 이름 목록. "반복 호출" 감지(`dstone.ai.agent.tool.repeat-guard`)에서 빠진다. 비우면 모두 센다 |
+| `isolation` | | `shared`(기본): 엔진 전체가 접속 하나를 함께 쓴다. `execution`: Workflow 실행마다 접속(STDIO면 서버 프로세스)을 따로 두고, 실행이 루프를 벗어나면(끝남·실패·승인 대기·일시정지) 닫는다. 화면처럼 상태를 갖는 서버에 쓴다. Workflow 밖(채팅, Agent 한 번 평가)의 호출은 함께 쓰는 접속으로 간다 |
 | `requestTimeoutSeconds` | | 요청 하나의 답을 기다리는 시간(초, 1 이상). 비우면 MCP 라이브러리 기본값 20초. 오래 걸리는 Tool이 있는 서버는 늘린다(`browser.yml`은 90) |
 
 접속에 실패한 서버는 로그만 남기고 건너뛴다(엔진 기동은 계속된다).

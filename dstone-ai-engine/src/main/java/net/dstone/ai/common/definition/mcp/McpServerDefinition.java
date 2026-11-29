@@ -2,6 +2,7 @@ package net.dstone.ai.common.definition.mcp;
 
 import java.util.List;
 
+import net.dstone.ai.common.consts.McpIsolation;
 import net.dstone.ai.common.consts.McpTransport;
 
 /**
@@ -32,6 +33,8 @@ import net.dstone.ai.common.consts.McpTransport;
  *                     비워두면 이 서버가 제공하는 Tool을 전부 가져옵니다
  * @param repeatableTools 같은 인자로 연달아 불러 같은 결과가 나와도 정상인 Tool(기다리는 용도)의 이름 목록입니다.
  *                     "반복 호출" 감지(runtime.agent.RepeatCallGuardCallback)에서 빠집니다. 비워두면 모든 Tool을 셉니다
+ * @param isolation       접속을 누가 함께 쓰는지입니다. 비우면 SHARED(엔진 전체가 하나). EXECUTION이면 Workflow 실행마다 따로 접속하고,
+ *                     실행이 루프를 벗어나면(끝남, 실패, 승인 대기, 일시정지) 닫습니다. Workflow 밖(채팅)의 호출은 함께 쓰는 접속으로 갑니다
  * @param requestTimeoutSeconds 이 서버에 요청 하나를 보내고 답을 기다리는 시간(초)입니다. 비워두면 MCP 라이브러리 기본값(20초)이고,
  *                     화면을 기다리는 브라우저처럼 오래 걸리는 Tool이 있는 서버는 늘려 둡니다
  */
@@ -44,5 +47,6 @@ public record McpServerDefinition(
 	, List<String> allowedTools
 	, List<String> repeatableTools
 	, Integer requestTimeoutSeconds
+	, McpIsolation isolation
 	) {
 }

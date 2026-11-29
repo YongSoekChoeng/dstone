@@ -3,7 +3,7 @@
 # 어디서 부르든 이 스크립트가 있는 폴더(bin)에서 실행한다. 아래의 상대 경로(../target)와 application.pid 가 여기를 기준으로 한다.
 cd "$(dirname "$0")" || exit 1
 
-JAVA_OPTS="-Xms512m -Xmx1024m"
+JAVA_OPTS="-Xms512m -Xmx4096m"
 JAR_FILE="../target/dstone-ai-engine.jar"
 
 # 프로파일은 기본 wsl. 다른 프로파일로 띄우려면 DSTONE_PROFILE 을 준다(Jenkins 배포는 DSTONE_PROFILE=vm).

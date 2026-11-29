@@ -9,7 +9,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.ai.chat.model.ToolContext;
-import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
@@ -26,9 +25,11 @@ import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapperSupplier;
 import io.modelcontextprotocol.spec.McpClientTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.definition.mcp.McpServerDefinition;
 import net.dstone.ai.common.registry.McpServerRegistry;
+import net.dstone.ai.runtime.workflow.StepEndListener;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.LogUtil;
 import net.dstone.common.utils.StringUtil;
@@ -43,13 +44,15 @@ import net.dstone.common.utils.StringUtil;
  * 전체의 기동이 막히지는 않습니다. 서버 하나하나를 try-catch로 감싸서 접속을 시도하고, 실패한
  * 서버는 로그만 남기고 건너뛰기 때문입니다.
  *
+ * isolation: execution인 서버는 Workflow 실행마다 접속을 따로 두고, 실행이 루프를 벗어나면 닫습니다(McpServerSessions).
+ *
  * ConfigTool이 이 클래스를 @Autowired로 의존하고 있기 때문에, 스프링은 ConfigTool을 초기화하기
  * 전에 이 클래스의 @PostConstruct 메소드(connect())가 먼저 끝나도록 순서를 보장해 줍니다. 즉
  * ConfigTool이 Tool 목록을 모을 때는 이미 MCP 서버 접속이 다 끝난 상태입니다.
  * </pre>
  */
 @Component
-public class ConfigMcp extends BaseObject {
+public class ConfigMcp extends BaseObject implements StepEndListener {
 
 	@Autowired
 	private McpServerRegistry mcpServerRegistry;
@@ -58,6 +61,9 @@ public class ConfigMcp extends BaseObject {
 
 	/** 정의 파일의 repeatableTools에 적혀 있고 실제로 등록된 Tool 이름들입니다(반복 호출 감지에서 빠집니다). */
 	private final Set<String> repeatableToolNames = new HashSet<>();
+
+	/** 접속에 성공한 서버마다의 접속 관리자입니다. */
+	private final List<McpServerSessions> sessions = new ArrayList<>();
 
 	@PostConstruct
 	public void connect() {
@@ -116,21 +122,19 @@ public class ConfigMcp extends BaseObject {
 		try {
 			this.debug("PATH=" + System.getenv("PATH"));
 			this.debug("definition=" + definition);
-			McpClientTransport transport = this.buildTransport(definition);
-			McpClient.SyncSpec spec = McpClient.sync(transport)
-				.clientInfo(new McpSchema.Implementation("dstone-ai-engine", "1.0.0"));
-			if (definition.requestTimeoutSeconds() != null) {
-				spec.requestTimeout(Duration.ofSeconds(definition.requestTimeoutSeconds().longValue()));
-			}
-			McpSyncClient client = spec.build();
-			client.initialize();
+			McpServerSessions server = new McpServerSessions(definition, new McpServerSessions.Connector() {
+				@Override
+				public McpSyncClient connect(McpServerDefinition target) {
+					return ConfigMcp.this.newClient(target);
+				}
+			});
+			List<ToolCallback> discovered = server.connectShared();
+			this.sessions.add(server);
 
-			List<ToolCallback> discovered = SyncMcpToolCallbackProvider.syncToolCallbacks(List.of(client));
-			Object serverLock = new Object();
 			int added = 0;
 			for (ToolCallback callback : discovered) {
 				if (this.isAllowed(definition, callback)) {
-					this.toolCallbacks.add(new SerializedToolCallback(callback, serverLock));
+					this.toolCallbacks.add(new SessionToolCallback(callback, server));
 					added++;
 					if (definition.repeatableTools() != null && definition.repeatableTools().contains(callback.getToolDefinition().name())) {
 						this.repeatableToolNames.add(callback.getToolDefinition().name());
@@ -140,6 +144,44 @@ public class ConfigMcp extends BaseObject {
 			LogUtil.sysout("dstone-ai-engine mcp: [" + definition.id() + "] 접속 성공 - Tool " + discovered.size() + "개 중 " + added + "개 등록");
 		} catch (Exception e) {
 			e.printStackTrace();
+		}
+	}
+
+	/** 서버에 접속하고 초기화까지 마친 클라이언트를 돌려줍니다. */
+	private McpSyncClient newClient(McpServerDefinition definition) {
+		McpClientTransport transport = this.buildTransport(definition);
+		McpClient.SyncSpec spec = McpClient.sync(transport)
+			.clientInfo(new McpSchema.Implementation("dstone-ai-engine", "1.0.0"));
+		if (definition.requestTimeoutSeconds() != null) {
+			spec.requestTimeout(Duration.ofSeconds(definition.requestTimeoutSeconds().longValue()));
+		}
+		McpSyncClient client = spec.build();
+		try {
+			client.initialize();
+		} catch (RuntimeException e) {
+			client.close();
+			throw e;
+		}
+		return client;
+	}
+
+	@Override
+	public void stepEnded(String executionId, String stepId) {
+		// 같은 실행의 다음 step이 접속(브라우저의 로그인 상태 등)을 이어 쓰므로 step이 끝날 때는 닫지 않습니다.
+	}
+
+	@Override
+	public void executionLeft(String executionId) {
+		for (McpServerSessions server : this.sessions) {
+			server.close(executionId);
+		}
+	}
+
+	/** 엔진이 내려갈 때 띄운 MCP 서버를 모두 닫습니다. */
+	@PreDestroy
+	public void disconnect() {
+		for (McpServerSessions server : this.sessions) {
+			server.closeAll();
 		}
 	}
 
@@ -209,27 +251,18 @@ public class ConfigMcp extends BaseObject {
 
 	/**
 	 * <pre>
-	 * MCP 서버 하나에 대한 Tool 호출을 한 번에 하나씩만 보내도록 감싸는 ToolCallback입니다.
-	 *
-	 * MCP 클라이언트 하나는 서버와의 연결(STDIO면 프로세스의 표준 입출력 한 쌍) 하나를 씁니다. 여기에 여러
-	 * 스레드가 동시에 요청을 보내면 "Failed to enqueue message" 오류로 일부 호출이 실패합니다. Workflow의
-	 * forEach가 같은 MCP Tool을 동시에 여러 번 부르거나, LLM이 Tool 여러 개를 한꺼번에 부를 때 이런 일이
-	 * 생깁니다. 그래서 같은 서버에서 온 Tool들은 모두 같은 잠금(serverLock)을 나눠 갖고, 호출을 차례대로
-	 * 보냅니다. 서로 다른 MCP 서버끼리는 잠금이 달라서 동시에 호출될 수 있습니다.
+	 * MCP Tool 호출을 부른 곳에 맞는 접속으로 보내는 ToolCallback입니다. 접속 고르기와 차례 지키기는 McpServerSessions가 합니다.
 	 * </pre>
 	 */
-	private static final class SerializedToolCallback implements ToolCallback {
+	private static final class SessionToolCallback implements ToolCallback {
 
+		/** 함께 쓰는 접속에서 얻은 원래 Tool입니다. 이름, 설명, 인자 형식을 여기서 가져옵니다. */
 		private final ToolCallback delegate;
-		private final Object serverLock;
+		private final McpServerSessions server;
 
-		/**
-		 * @param delegate   실제 MCP Tool 호출을 맡는 원래 ToolCallback입니다.
-		 * @param serverLock 같은 MCP 서버의 Tool들이 함께 쓰는 잠금입니다.
-		 */
-		private SerializedToolCallback(ToolCallback delegate, Object serverLock) {
+		private SessionToolCallback(ToolCallback delegate, McpServerSessions server) {
 			this.delegate = delegate;
-			this.serverLock = serverLock;
+			this.server = server;
 		}
 
 		@Override
@@ -244,16 +277,12 @@ public class ConfigMcp extends BaseObject {
 
 		@Override
 		public String call(String toolInput) {
-			synchronized (this.serverLock) {
-				return this.delegate.call(toolInput);
-			}
+			return this.server.call(this.delegate, toolInput, null);
 		}
 
 		@Override
 		public String call(String toolInput, ToolContext toolContext) {
-			synchronized (this.serverLock) {
-				return this.delegate.call(toolInput, toolContext);
-			}
+			return this.server.call(this.delegate, toolInput, toolContext);
 		}
 	}
 
