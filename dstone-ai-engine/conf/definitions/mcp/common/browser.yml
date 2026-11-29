@@ -31,6 +31,8 @@ allowedTools:
   - browser_network_requests
   - browser_network_request
   - browser_close
+# 요청 하나를 기다리는 시간(초)입니다. 기본값 20초로는 browser_wait_for를 20초 이상 기다리게 하면 시간 초과가 났습니다.
+requestTimeoutSeconds: 90
 # 화면이 바뀔 때까지 기다리는 Tool은 같은 결과가 몇 번 나와도 정상이라 "반복 호출"로 세지 않습니다.
 repeatableTools:
   - browser_wait_for

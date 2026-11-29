@@ -77,6 +77,16 @@ public class TestServerToolTest {
 	}
 
 	@Test
+	void 화면_파일만_바뀌면_WEB_INF_아래라도_앱을_다시_올리지_않는다() {
+		List<String> none = List.of();
+		assertThat(TestServerTool.needsReload(List.of("list.jsp", "WEB-INF/views/list.jsp", "WEB-INF/views/part.JSPF", "WEB-INF/tags/a.tag"), none)).isFalse();
+		assertThat(TestServerTool.needsReload(List.of("js/app.js"), none)).isFalse();
+		assertThat(TestServerTool.needsReload(List.of("WEB-INF/views/list.jsp", "WEB-INF/web.xml"), none)).isTrue();
+		assertThat(TestServerTool.needsReload(List.of("WEB-INF/lib/a.jar"), none)).isTrue();
+		assertThat(TestServerTool.needsReload(none, List.of("a/Keep.class"))).isTrue();
+	}
+
+	@Test
 	void JDBC_URL에서_DB_주소를_읽는다() {
 		assertThat(TestServerTool.endpointsOf("jdbc:mysql://localhost:3306/app?x=1")).containsExactly(new SandboxGuard.Endpoint("localhost", 3306));
 		assertThat(TestServerTool.endpointsOf("jdbc:log4jdbc:postgresql://db/app")).containsExactly(new SandboxGuard.Endpoint("db", 5432));

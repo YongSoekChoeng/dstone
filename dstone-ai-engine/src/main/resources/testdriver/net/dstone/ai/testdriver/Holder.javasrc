@@ -4,6 +4,8 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.DriverManager;
@@ -254,17 +256,52 @@ final class Holder {
 
 	/**
 	 * <pre>
-	 * 원래 드라이버로 연결합니다. 앱의 클래스로더(TCCL)에서 드라이버를 찾습니다.
+	 * 원래 드라이버로 연결합니다. 앱이 쓰는 경로에서 드라이버를 찾습니다(driverLoader).
 	 * 찾는 순서: 앱 설정에 적혀 있던 드라이버(dstone.testdriver.drivers) → URL 종류의 알려진 드라이버 → ServiceLoader → DriverManager.
 	 * URL만 보고 고르면 안 됩니다. 한 앱에 드라이버가 둘 이상이면 다른 것이 URL을 가로챕니다
 	 * (예: 옛 MariaDB 드라이버는 jdbc:mysql: URL도 받지만 MySQL 8의 인증은 하지 못합니다).
 	 * </pre>
 	 */
 	private static Connection connectReal(String url, Properties info) throws SQLException {
-		ClassLoader loader = Thread.currentThread().getContextClassLoader();
-		if (loader == null) {
-			loader = Holder.class.getClassLoader();
+		Thread thread = Thread.currentThread();
+		ClassLoader app = thread.getContextClassLoader();
+		ClassLoader loader = driverLoader(app == null ? Holder.class.getClassLoader() : app);
+		// 드라이버가 연결하면서 만드는 스레드나 읽는 설정도 같은 로더를 쓰게 한다
+		thread.setContextClassLoader(loader);
+		try {
+			return connectWith(loader, url, info);
+		} finally {
+			thread.setContextClassLoader(app);
 		}
+	}
+
+	/** 원래 드라이버를 불러오는 로더. 처음 한 번 만들고 JVM이 끝날 때까지 닫지 않는다 */
+	private static ClassLoader driverLoader;
+
+	/**
+	 * <pre>
+	 * 원래 드라이버를 불러올 클래스로더를 정합니다.
+	 * 앱의 클래스로더(Tomcat 웹앱)를 그대로 쓰면, 앱을 다시 올릴 때(context reload) 그 로더가 멈춥니다. 그런데 DB 연결은
+	 * 테스트 데이터를 지키려고 계속 쓰므로, 드라이버가 나중에 필요한 클래스를 읽지 못해 NoClassDefFoundError가 납니다.
+	 * 그래서 처음 연결할 때 앱 로더가 보던 경로(WEB-INF/classes, lib)로 따로 로더를 하나 만들어 씁니다.
+	 * 앱 로더가 URLClassLoader가 아니면(Spring Boot처럼 다시 올리지 않는 경우) 앱 로더를 그대로 씁니다.
+	 * </pre>
+	 */
+	private static synchronized ClassLoader driverLoader(ClassLoader app) {
+		if (driverLoader == null) {
+			if (!(app instanceof URLClassLoader) || app == Holder.class.getClassLoader()) {
+				return app;
+			}
+			URL[] urls = ((URLClassLoader) app).getURLs();
+			if (urls.length == 0) {
+				return app;
+			}
+			driverLoader = new URLClassLoader(urls, app.getParent());
+		}
+		return driverLoader;
+	}
+
+	private static Connection connectWith(ClassLoader loader, String url, Properties info) throws SQLException {
 		for (String name : knownDriversFor(url, System.getProperty("dstone.testdriver.drivers", ""))) {
 			try {
 				Driver driver = (Driver) Class.forName(name, true, loader).newInstance();

@@ -46,6 +46,9 @@ public class McpServerRegistry extends BaseObject {
 			if (StringUtil.isEmpty(definition.id()) || definition.transport() == null) {
 				throw new IllegalStateException("mcp/**.yml 파일에는 id와 transport가 모두 있어야 합니다: " + definition);
 			}
+			if (definition.requestTimeoutSeconds() != null && definition.requestTimeoutSeconds().intValue() <= 0) {
+				throw new IllegalStateException("mcp/**.yml의 requestTimeoutSeconds는 1 이상이어야 합니다: " + definition.id());
+			}
 			if (resolved.putIfAbsent(definition.id(), definition) != null) {
 				throw new IllegalStateException("mcpServer id가 중복 등록되었습니다: " + definition.id());
 			}

@@ -70,7 +70,7 @@ import net.dstone.common.core.BaseObject;
  * Spring Boot는 리비전의 클래스·lib로 java -cp 실행합니다(jar를 다시 만들지 않음). EJB·벤더 API를 쓰는 앱은 띄우지 않습니다(WasCheck).
  *
  * ## 다시 부르면(같은 실행, 같은 리비전)
- * 바뀐 파일만 반영합니다. JSP·정적 파일은 복사만(즉시), Java·XML·설정은 context reload(Context 파일의 수정 시각을 바꿈), Boot는 JVM 재시작.
+ * 바뀐 파일만 반영합니다. JSP·정적 파일은 복사만(즉시, WEB-INF 아래의 JSP 포함), Java·XML·설정은 context reload(Context 파일의 수정 시각을 바꿈), Boot는 JVM 재시작.
  *
  * ## DB
  * 앱의 JDBC URL과 드라이버를 테스트 드라이버로 바꿔(RunLayer), 개발 DB를 커밋하지 않는 연결 하나로 씁니다. 실행이 승인 대기·일시정지로
@@ -472,6 +472,40 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 		}
 	}
 
+	/** JSP 계열 파일의 확장자입니다. WEB-INF 아래에 있어도 Tomcat이 바뀐 것을 보고 스스로 다시 컴파일합니다. */
+	private static final String[] JSP_EXTENSIONS = { ".jsp", ".jspf", ".jspx", ".tag", ".tagx" };
+
+	/**
+	 * <pre>
+	 * 바뀐 파일을 반영하려면 앱을 다시 올려야 하는지 봅니다.
+	 * 클래스·설정(classes)이 바뀌었거나, WEB-INF 아래에서 JSP 계열이 아닌 파일(web.xml, 설정 XML, lib 등)이 바뀌었으면 다시 올립니다.
+	 * </pre>
+	 *
+	 * @param webChanged   바뀐 웹 파일의 상대 경로
+	 * @param classChanged 바뀐 클래스·리소스 파일의 상대 경로
+	 */
+	static boolean needsReload(List<String> webChanged, List<String> classChanged) {
+		if (!classChanged.isEmpty()) {
+			return true;
+		}
+		for (String rel : webChanged) {
+			if (rel.startsWith("WEB-INF/") && !isJsp(rel)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isJsp(String rel) {
+		String lower = rel.toLowerCase(Locale.ROOT);
+		for (String extension : JSP_EXTENSIONS) {
+			if (lower.endsWith(extension)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** 떠 있는 서버에 바뀐 것만 반영합니다. */
 	private void apply(Run run, File overlay, File deleteList, Answer answer) throws IOException {
 		long t0 = System.currentTimeMillis();
@@ -487,12 +521,7 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 		}
 		List<String> webChanged = RunLayer.sync(new File(spec.stageDir, "webapp"), new File(run.dir, "webapp"));
 		List<String> classChanged = RunLayer.sync(new File(spec.stageDir, "classes"), new File(run.dir, "classes"));
-		boolean needReload = !classChanged.isEmpty();
-		for (String rel : webChanged) {
-			if (rel.startsWith("WEB-INF/")) {
-				needReload = true;
-			}
-		}
+		boolean needReload = needsReload(webChanged, classChanged);
 		String how;
 		long t1 = System.currentTimeMillis();
 		if (webChanged.isEmpty() && classChanged.isEmpty()) {

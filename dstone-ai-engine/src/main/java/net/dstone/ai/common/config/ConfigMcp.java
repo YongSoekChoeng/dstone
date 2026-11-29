@@ -1,5 +1,6 @@
 package net.dstone.ai.common.config;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -116,9 +117,12 @@ public class ConfigMcp extends BaseObject {
 			this.debug("PATH=" + System.getenv("PATH"));
 			this.debug("definition=" + definition);
 			McpClientTransport transport = this.buildTransport(definition);
-			McpSyncClient client = McpClient.sync(transport)
-				.clientInfo(new McpSchema.Implementation("dstone-ai-engine", "1.0.0"))
-				.build();
+			McpClient.SyncSpec spec = McpClient.sync(transport)
+				.clientInfo(new McpSchema.Implementation("dstone-ai-engine", "1.0.0"));
+			if (definition.requestTimeoutSeconds() != null) {
+				spec.requestTimeout(Duration.ofSeconds(definition.requestTimeoutSeconds().longValue()));
+			}
+			McpSyncClient client = spec.build();
 			client.initialize();
 
 			List<ToolCallback> discovered = SyncMcpToolCallbackProvider.syncToolCallbacks(List.of(client));
