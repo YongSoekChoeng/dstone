@@ -760,3 +760,30 @@ Console에 붙여 넣기가 막히면 안내에 따라 `allow pasting`을 먼저
 커밋·푸시한 뒤 Windows에서 `git pull`, 엔진 다시 빌드·재기동, 브라우저 `Ctrl`+`F5` 순서입니다. 재기동 전에 진행 중인 실행이 없는지 확인하십시오. 사례를 지금 만드시는 중이라면 임시 명령으로 먼저 저장하셔도 됩니다.
 
 커밋·푸시할까요?
+
+---
+
+## 질문
+
+응 커밋 푸시해줘.
+
+---
+
+## 답변
+
+커밋하고 `origin/main`에 푸시했습니다(`ecc00ea7`).
+
+| 파일 | 부분 | 내용 |
+|---|---|---|
+| `dstone-ai-engine/src/main/resources/static/ai/assets/css/eval-case-maker.css` | `.ec-modal`, `body.ec-open`, `.ec-box`, `.ec-body` | 팝업 전체 스크롤, 뒤 화면 잠금 |
+| `…/static/ai/assets/js/eval-case-maker.js` | `open()`, `close()` | 잠금 걸기와 풀기 |
+
+## Windows 반영
+1. 진행 중인 실행과 평가가 없는지 확인합니다.
+2. `D:\AppHome\framework\dstone`에서 `git pull`을 합니다.
+3. 엔진을 멈추고 `dstone-ai-engine`을 다시 빌드한 뒤 띄웁니다.
+4. 브라우저에서 `Ctrl`+`F5`를 누르고 팝업이 임시 명령 없이 스크롤되는지 확인합니다.
+
+앞서 커밋한 테스트 환경 수정(`74d59af8`)을 아직 반영하지 않았다면 이번에 함께 적용됩니다.
+
+그다음은 평가 사례 `dev-grid-delete-click`을 저장하고 **Agent 평가**에서 모델 칸을 비운 채 3번 돌리는 것입니다.
