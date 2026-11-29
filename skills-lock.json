@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "codebase-summary": {
+      "source": "smyrick/skills",
+      "sourceType": "github",
+      "skillPath": "skills/codebase-summary/SKILL.md",
+      "computedHash": "16603e020d8a58a55dddc8bb1f0acb5625e1cc4403fcebcd7a82fc9860e965a1"
+    }
+  }
+}
