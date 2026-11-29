@@ -976,7 +976,7 @@ var DstoneAiDeliverable = (function () {
 		var backupLabel = element("label", "wa-dl-backup");
 		var backup = element("input");
 		backup.type = "checkbox";
-		backup.checked = true;
+		backup.checked = false;
 		backupLabel.appendChild(backup);
 		backupLabel.appendChild(document.createTextNode(" 덮어쓰거나 지우는 파일을 백업 ZIP으로 받기"));
 		modalFoot.appendChild(backupLabel);
