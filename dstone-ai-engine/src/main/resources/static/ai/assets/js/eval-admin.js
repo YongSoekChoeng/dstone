@@ -102,6 +102,9 @@
 	}
 
 	function chooseCase(item) {
+		if (!selectedCase || selectedCase.id !== item.id) {
+			clearDetail();
+		}
 		selectedCase = item;
 		renderCases();
 		document.getElementById("ev-start-case").textContent = item.id;
@@ -275,11 +278,23 @@
 		compareBody.innerHTML = html;
 	}
 
+	/** 고른 평가를 풀고 상세 패널을 감춘다 */
+	function clearDetail() {
+		selectedRunId = null;
+		runBody.querySelectorAll("tr.ev-row-on").forEach(function (tr) { tr.classList.remove("ev-row-on"); });
+		document.getElementById("ev-detail-panel").style.display = "none";
+	}
+
 	function loadDetail(runId) {
+		// 답이 오기 전에 다른 평가나 사례를 골랐으면 늦게 온 답은 버린다
 		api("GET", "/api/ai/eval/runs/" + encodeURIComponent(runId)).then(function (run) {
-			renderDetail(run);
+			if (runId === selectedRunId) {
+				renderDetail(run);
+			}
 		}).catch(function (e) {
-			document.getElementById("ev-detail-meta").textContent = "상세를 읽지 못했습니다: " + e.message;
+			if (runId === selectedRunId) {
+				document.getElementById("ev-detail-meta").textContent = "상세를 읽지 못했습니다: " + e.message;
+			}
 		});
 	}
 
