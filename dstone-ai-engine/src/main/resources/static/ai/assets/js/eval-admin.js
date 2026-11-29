@@ -14,6 +14,7 @@
 	var selectedCase = null;
 	var selectedRunId = null;
 	var timer = null;
+	var runsRequest = 0;
 
 	var caseBody = document.getElementById("ev-case-body");
 	var startPanel = document.getElementById("ev-start-panel");
@@ -189,7 +190,12 @@
 		if (onlyCase.checked && selectedCase) {
 			url += "&caseId=" + encodeURIComponent(selectedCase.id);
 		}
+		// 사례를 빠르게 바꾸면 앞 사례의 목록이 늦게 올 수 있어, 마지막 요청의 답만 그린다
+		var request = ++runsRequest;
 		api("GET", url).then(function (runs) {
+			if (request !== runsRequest) {
+				return;
+			}
 			runs = runs || [];
 			renderRuns(runs);
 			renderCompare(runs);
@@ -202,6 +208,9 @@
 				loadDetail(selectedRunId);
 			}
 		}).catch(function (e) {
+			if (request !== runsRequest) {
+				return;
+			}
 			runBody.innerHTML = "<tr><td colspan=\"8\">결과를 읽지 못했습니다: " + esc(e.message) + "</td></tr>";
 		});
 	}
