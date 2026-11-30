@@ -70,3 +70,6 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 
 2026-11-30: SM 업무 요청 화면(`net.dstone.ai.sm`, `static/ai/sm/*.html`, `assets/js/sm-*.js`)과 sm-workflow 2.24.0(승인 전 참고 코드 수집 step78·79, `approverRole` ARCHITECT/DEVELOPER). 설계와 사용자 결정은 `docs/temp/dstone-ai-사용자화면설계/01.설계.md`.
 
+2026-11-30: SM 설계자·개발자용 실행 화면 `ai/sm/run.html`(사용자 지적: 관리자 화면으로 넘어감). `workflow-admin.js`의 `detailOnly`로 상세를 다시 쓴다. `ITOPS`·`DEV`에서 `WF_EXEC`를 빼고 `SmApiGuardFilter`가 SM 밖의 변경 호출을 막는다.
+
+2026-11-30: sm-workflow 2.24.1. 승인 전 참고 코드 수집(step78·79)이 본뜰 기능이 없을 때 "실패"로 보이던 것을 고쳤다. `readMarkdownSection`, `knowledgeFeatureCode`에 `optional` 인자를 더했다. 승인 뒤 step46·48은 그대로다.

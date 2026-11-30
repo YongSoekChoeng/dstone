@@ -69,11 +69,14 @@ class FileToolReadTest {
 		Path doc = this.dir.resolve("request.md");
 		Files.writeString(doc, "# 요청서\n## 현업요청\n게시판\n### 상세\n목록\n## 소스경로\n\n\tD:/AppHome/myApp  \n\n## 끝\n", StandardCharsets.UTF_8);
 
-		assertThat(this.tool.readMarkdownSection(doc.toString(), "소스경로")).isEqualTo("D:/AppHome/myApp");
+		assertThat(this.tool.readMarkdownSection(doc.toString(), "소스경로", null)).isEqualTo("D:/AppHome/myApp");
 		// 낮은 수준의 하위 제목은 내용에 들어가고, 같은 수준의 다음 제목에서 끝난다
-		assertThat(this.tool.readMarkdownSection(doc.toString(), " 현업요청 ")).isEqualTo("게시판\n### 상세\n목록");
-		assertThat(this.tool.readMarkdownSection(doc.toString(), "없는제목")).startsWith("실패:");
-		assertThat(this.tool.readMarkdownSection(doc.toString(), "끝")).startsWith("실패:");
+		assertThat(this.tool.readMarkdownSection(doc.toString(), " 현업요청 ", null)).isEqualTo("게시판\n### 상세\n목록");
+		assertThat(this.tool.readMarkdownSection(doc.toString(), "없는제목", null)).startsWith("실패:");
+		assertThat(this.tool.readMarkdownSection(doc.toString(), "끝", null)).startsWith("실패:");
+		// 없어도 되는 절(optional)은 빈 글
+		assertThat(this.tool.readMarkdownSection(doc.toString(), "없는제목", Boolean.TRUE)).isEmpty();
+		assertThat(this.tool.readMarkdownSection(doc.toString(), "끝", Boolean.TRUE)).isEmpty();
 	}
 
 	@Test

@@ -5,3 +5,5 @@ UPDATE ai_management_menu SET URL = NULL, ICON = NULL, SORT_ORDER = 34 WHERE MEN
 UPDATE ai_management_menu SET URL = NULL, ICON = NULL, SORT_ORDER = 37 WHERE MENU_ID = 'SM_DEV';
 UPDATE ai_management_menu SET ALL_USERS_YN = 'N' WHERE MENU_ID IN ('HOME', 'CHAT');
 DELETE FROM ai_management_auth_menu WHERE (AUTH_ID, MENU_ID) IN (('SM_REQUEST', 'SM_REQUEST'), ('SM_OPS', 'SM_OPS'), ('SM_DEV', 'SM_DEV'));
+-- 설계자·개발자는 SM 실행 화면(/ai/sm/run.html)을 쓴다. Workflow 실행관리 메뉴 연결을 뺀다(이 줄은 여러 번 실행해도 된다).
+DELETE FROM ai_management_auth_menu WHERE (AUTH_ID, MENU_ID) IN (('SM_OPS', 'WF_EXEC'), ('SM_DEV', 'WF_EXEC'));

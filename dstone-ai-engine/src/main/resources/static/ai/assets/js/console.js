@@ -96,7 +96,8 @@ var DstoneConsole = (function () {
 			+ "<button type=\"button\" id=\"cs-logout\">로그아웃</button></span></div>";
 
 		session().then(function (info) {
-			var current = location.pathname;
+			// 메뉴에 없는 화면은 <body data-menu="메뉴 주소">로 어느 메뉴에 속하는지 알린다
+			var current = document.body.getAttribute("data-menu") || location.pathname;
 			var html = "";
 			info.menus.forEach(function (menu) {
 				if (!menu.url) {

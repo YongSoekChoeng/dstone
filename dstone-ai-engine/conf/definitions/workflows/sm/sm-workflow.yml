@@ -110,6 +110,7 @@
 #   step49가 읽어 아키텍트(step12)에 넘깁니다. 보내는 쪽과 받는 쪽을 다른 기능에서 가져오거나 프로젝트 관례를 모르고 새로 짓는 일을 막습니다.
 #   '참고 기능'이 없거나 모으지 못하면 이유를 state.referenceError에 두고 그대로 설계합니다.
 #   영향도 승인(step09) 앞에서도 같은 일을 합니다(step78, 79). 승인하는 사람과 SM 화면의 검토용 실행이 02-1을 볼 수 있게 하려는 것입니다.
+#   여기서는 본뜰 기능이 없는 것도 정상이라(optional) 실패로 남기지 않습니다. 실패로 보이는 것은 분석 서버에 닿지 못하는 것 같은 오류뿐입니다.
 #
 # [승인 담당] approverRole은 설계 쪽 승인(step06, 09, 13)이 ARCHITECT, 개발 쪽 승인(step61, 69, 19)이 DEVELOPER입니다.
 #   SM 화면에서 시작한 실행은 그 역할의 담당자(와 관리자)만 결정할 수 있습니다(dstone.ai.sm.*-role).
@@ -119,7 +120,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 2.24.0
+version: 2.24.1
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -247,6 +248,7 @@ steps:
     with:
       fileFullPath: ${input}/${state.now}/02.impact.md
       heading: 참고 기능
+      optional: true
     save: previewEntries
     saveError: previewError
     next: step79
@@ -262,6 +264,7 @@ steps:
       entries: ${state.previewEntries}
       outputFile: ${input}/${state.now}/02-1.reference-code.md
       sourceRevision: ${state.projectRevision.revision:}
+      optional: true
     save: previewReference
     saveError: previewError
     next: step09

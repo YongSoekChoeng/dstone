@@ -99,6 +99,20 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 본뜰_기능이_없으면_승인_전_수집은_실패로_남지_않는다() throws IOException {
+		this.write("02.impact.md", "# 영향도\n참고 기능 없음");
+		WorkflowStepper flow = this.atStep("step78");
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		flow.step("step78");
+		assertThat(this.lastHistory(flow).success()).isTrue();
+		flow.step("step79");
+		assertThat(this.lastHistory(flow).success()).isTrue();
+
+		assertThat(flow.currentStepId()).isEqualTo("step09");
+		assertThat(this.workDir.resolve(NOW).resolve("02-1.reference-code.md")).doesNotExist();
+	}
+
+	@Test
 	void 영향도분석서가_있으면_리뷰_뒤에_새로_쓰지_않고_고친다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		Path impact = this.write("02.impact.md", "# 영향도\nIMPACT_FIX\n");

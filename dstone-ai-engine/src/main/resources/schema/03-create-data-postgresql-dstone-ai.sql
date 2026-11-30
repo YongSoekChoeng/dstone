@@ -6,8 +6,8 @@ dstone_ai 기본 데이터(사용자 관리). 02-create-table-postgresql-dstone-
 그룹과 권한
   ADMIN(관리자)  → 권한 ADMIN(관리자 표시)   → 관리자 메뉴 전부
   BIZ(현업)      → 권한 SM_REQUEST           → SM > 현업요청(고객요청서 작성·목록)
-  ITOPS(전산관리) → 권한 SM_OPS               → SM > 전산관리(검토·설계), Workflow 실행관리
-  DEV(개발)      → 권한 SM_DEV               → SM > 개발관리, Workflow 실행관리
+  ITOPS(전산관리) → 권한 SM_OPS               → SM > 전산관리(검토·설계)
+  DEV(개발)      → 권한 SM_DEV               → SM > 개발관리
 개요, 채팅은 전산관리·개발·관리자에게 보인다. 현업(BIZ)에게는 업무 요청 화면만 보인다.
 **********************************************/
 
@@ -57,8 +57,8 @@ INSERT INTO ai_management_auth_menu (AUTH_ID, MENU_ID) VALUES
     ('ADMIN', 'WF_TEST'), ('ADMIN', 'WF_EXEC'), ('ADMIN', 'WF_DESIGNER'), ('ADMIN', 'EVAL'),
     ('ADMIN', 'MG_USER'), ('ADMIN', 'MG_GROUP'), ('ADMIN', 'MG_MENU'), ('ADMIN', 'MG_AUTH'), ('ADMIN', 'MG_PROJECT'),
     ('SM_REQUEST', 'SM_REQ_WRITE'), ('SM_REQUEST', 'SM_REQ_LIST'),
-    ('SM_OPS', 'HOME'), ('SM_OPS', 'CHAT'), ('SM_OPS', 'SM_OPS_REVIEW'), ('SM_OPS', 'SM_OPS_DESIGN'), ('SM_OPS', 'WF_EXEC'),
-    ('SM_DEV', 'HOME'), ('SM_DEV', 'CHAT'), ('SM_DEV', 'SM_DEV_WORK'), ('SM_DEV', 'WF_EXEC'),
+    ('SM_OPS', 'HOME'), ('SM_OPS', 'CHAT'), ('SM_OPS', 'SM_OPS_REVIEW'), ('SM_OPS', 'SM_OPS_DESIGN'),
+    ('SM_DEV', 'HOME'), ('SM_DEV', 'CHAT'), ('SM_DEV', 'SM_DEV_WORK'),
     ('ADMIN', 'HOME'), ('ADMIN', 'CHAT')
 ON CONFLICT DO NOTHING;
 

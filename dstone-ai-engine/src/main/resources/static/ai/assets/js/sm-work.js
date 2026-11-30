@@ -1,6 +1,6 @@
 /**
  * 전산 쪽 화면 세 개(현업요청 검토, 설계, 개발)입니다. HTML의 #sm-app data-scope(ops / design / dev)로 구분합니다.
- * 위에는 처리할 목록, 아래에는 고른 요청의 상세를 둡니다. 설계·개발의 승인은 Workflow 실행관리 화면에서 합니다.
+ * 위에는 처리할 목록, 아래에는 고른 요청의 상세를 둡니다. 설계·개발의 승인은 실행 화면(sm/run.html)에서 합니다.
  */
 (function () {
 
@@ -34,7 +34,12 @@
 			options = result;
 			return loadList();
 		}).then(function () {
-			var id = new URLSearchParams(location.search).get("id");
+			var params = new URLSearchParams(location.search);
+			var id = params.get("id");
+			if (params.get("decided")) {
+				Sm.toast("결정을 보냈습니다. 이어서 실행합니다.");
+				history.replaceState(null, "", location.pathname + "?id=" + encodeURIComponent(id));
+			}
 			if (id) {
 				open(id);
 			}
@@ -59,8 +64,8 @@
 			+ (run.pendingRole ? " (" + (run.pendingRole === "ARCHITECT" ? "설계자" : run.pendingRole === "DEVELOPER" ? "개발자" : run.pendingRole) + " 결정)" : "");
 	}
 
-	function runUrl(run) {
-		return "/ai/admin/workflow/workflow.html?executionId=" + encodeURIComponent(run.executionId);
+	function runUrl(requestId, run) {
+		return "/ai/sm/run.html?from=" + scope + "&requestId=" + encodeURIComponent(requestId) + "&executionId=" + encodeURIComponent(run.executionId);
 	}
 
 	function loadList() {
@@ -160,7 +165,7 @@
 		if (run) {
 			var box = el("div", { "class": run.status === "FAILED" ? "sm-warn" : "sm-note" }, [
 				el("div", { "class": "sm-between" }, [el("span", { text: runText(run) }),
-					el("a", { "class": "cs-btn", href: runUrl(run), text: run.status === "WAITING_APPROVAL" && run.runType === "MAIN" ? "결정하러 가기" : "실행 화면 열기" })]),
+					el("a", { "class": "cs-btn", href: runUrl(requestId, run), text: run.status === "WAITING_APPROVAL" && run.runType === "MAIN" ? "결정하러 가기" : "실행 화면 열기" })]),
 				run.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: run.errorMessage }) : null,
 				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL"
 					? el("div", { "class": "sm-muted", text: "분석 문서가 준비되었습니다. 검토용 실행은 승인하지 않습니다." }) : null]);

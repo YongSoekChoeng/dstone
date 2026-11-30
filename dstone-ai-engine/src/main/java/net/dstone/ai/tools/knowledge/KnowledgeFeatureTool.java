@@ -43,6 +43,9 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   화면이 먼저인 까닭: 업로드 부품, 팝업 열기와 값 넘기기 같은 관례는 화면에 있고, 처리 메소드는 주소 표에 이름이 남으며
  *   깊은 메소드(DAO, 공통 유틸)는 짧고 뻔하다. (testApp에서 측정: 메소드와 SQL을 앞에 두면 업로드가 있는 팝업 화면이 한도에 걸려 빠졌다)
  *
+ * optional이 true면 본뜰 기능이 없는 것도 정상 결과입니다. 시작점이 비었거나 분석 결과에 없으면 파일을 만들지 않고 성공(included 0)으로 답합니다.
+ *   분석 서버에 닿지 못하는 것 같은 오류는 그대로 실패입니다.
+ *
  * 앱을 모릅니다. 어떤 프로젝트든 dstone-knowledge에 분석해 두었으면 씁니다.
  * </pre>
  */
@@ -89,18 +92,21 @@ public class KnowledgeFeatureTool extends BaseObject {
 
 	@ReplaySafe(read = { "sourceRoot" }, write = { "outputFile" })
 	@Tool(description = "본뜰 기존 기능 하나를 dstone-knowledge의 분석 결과로 화면부터 SQL까지(팝업 화면 포함) 모아 원본 코드 그대로 outputFile에 Markdown으로 쓴다. "
-		+ "entries에는 그 기능의 화면 파일 경로나 주소(/로 시작)를 한 줄에 하나씩 준다. 결과로 저장한 파일, 넣은 것의 수, 찾지 못한 시작점을 돌려준다.")
+		+ "entries에는 그 기능의 화면 파일 경로나 주소(/로 시작)를 한 줄에 하나씩 준다. 결과로 저장한 파일, 넣은 것의 수, 찾지 못한 시작점을 돌려준다. "
+		+ "optional이 true면 본뜰 기능이 없어도 실패가 아니며 파일을 만들지 않는다.")
 	public Map<String, Object> knowledgeFeatureCode(
 			@ToolParam(description = "프로젝트 ID(dstone-knowledge에 분석해 둔 것)") String projectId,
 			@ToolParam(description = "원본 소스 루트의 절대경로. 분석 결과의 상대경로를 여기에 붙여 읽는다") String sourceRoot,
 			@ToolParam(description = "본뜰 기능의 화면 파일 경로나 주소. 한 줄에 하나(목록 기호와 백틱은 무시)") String entries,
 			@ToolParam(description = "결과를 쓸 Markdown 파일의 절대경로") String outputFile,
 			@ToolParam(required = false, description = "문서 글자 수 한도. 비우면 56000") Integer maxChars,
-			@ToolParam(required = false, description = "sourceRoot의 형상관리 리비전. 분석한 리비전과 다르면 경고를 남긴다") String sourceRevision) {
+			@ToolParam(required = false, description = "sourceRoot의 형상관리 리비전. 분석한 리비전과 다르면 경고를 남긴다") String sourceRevision,
+			@ToolParam(required = false, description = "본뜰 기능이 없어도 되면 true") Boolean optional) {
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
 		List<String> entryList = splitEntries(entries);
 		if (entryList.isEmpty()) {
-			return fail(result, "본뜰 기능의 시작점(entries)이 비어 있습니다.");
+			return Boolean.TRUE.equals(optional) ? nothing(result, "본뜰 기능의 시작점이 없어 문서를 만들지 않았습니다.")
+				: fail(result, "본뜰 기능의 시작점(entries)이 비어 있습니다.");
 		}
 		if (StringUtil.isEmpty(projectId) || StringUtil.isEmpty(sourceRoot) || StringUtil.isEmpty(outputFile)) {
 			return fail(result, "projectId, sourceRoot, outputFile을 모두 주십시오.");
@@ -129,7 +135,8 @@ public class KnowledgeFeatureTool extends BaseObject {
 		}
 		if (feature.path("endpoints").size() == 0 && feature.path("screens").size() == 0) {
 			result.put("notFound", notFound);
-			return fail(result, "시작점에 맞는 화면이나 주소를 분석 결과에서 찾지 못했습니다: " + String.join(", ", entryList));
+			String message = "시작점에 맞는 화면이나 주소를 분석 결과에서 찾지 못했습니다: " + String.join(", ", entryList);
+			return Boolean.TRUE.equals(optional) ? nothing(result, message + " 문서를 만들지 않았습니다.") : fail(result, message);
 		}
 
 		List<Piece> pieces = piecesOf(feature);
@@ -172,6 +179,14 @@ public class KnowledgeFeatureTool extends BaseObject {
 		if (warning != null) {
 			result.put("warning", warning);
 		}
+		return result;
+	}
+
+	/** 본뜰 기능이 없는 것도 정상일 때(optional)의 답 */
+	private static Map<String, Object> nothing(Map<String, Object> result, String message) {
+		result.put("success", Boolean.TRUE);
+		result.put("included", Integer.valueOf(0));
+		result.put("message", message);
 		return result;
 	}
 

@@ -1,0 +1,263 @@
+<!DOCTYPE HTML>
+<html lang="ko">
+	<head>
+		<title>Dstone AI · 설계·개발 실행</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="stylesheet" href="/ai/assets/css/console.css" />
+		<link rel="stylesheet" href="/ai/assets/css/main.css" />
+		<script src="/ai/assets/js/console.js"></script>
+		<script src="/ai/assets/js/ai-menu.js"></script>
+		<script src="/ai/assets/js/ai-common.js"></script>
+		<script src="/ai/assets/js/ai-table.js"></script>
+		<link rel="stylesheet" href="/ai/assets/lib/github-markdown-light.css" />
+		<link rel="stylesheet" href="/ai/assets/lib/highlight-github.min.css" />
+		<link rel="stylesheet" href="/ai/assets/css/sm.css" />
+		<script src="/ai/assets/js/sm-common.js"></script>
+	</head>
+
+<!-- SM 요청에 딸린 실행 한 건의 화면. 아래 실행 상세와 문서 팝업의 마크업은 admin/workflow/workflow.html과 같다(고칠 때 둘 다 맞춘다) -->
+<body class="ai-body">
+	<div id="page-wrapper">
+		<aside id="header-wrapper" class="cs-sidebar"></aside>
+		<div id="main">
+			<div class="container">
+				<div class="row main-row">
+					<div class="col-12">
+			<!-- 어느 요청의 실행인지와 [목록으로]. sm-run.js가 그린다 -->
+			<div id="sm-app" class="sm-app"></div>
+
+			<section class="ai-panel wa-detail" id="workflow-admin-detail-panel" style="display:none;">
+				<header class="wa-head">
+					<div class="wa-head-title">
+						<h3 id="wa-head-workflow">-</h3>
+						<span id="workflow-admin-detail-badge" class="workflow-badge">-</span>
+						<span hidden><button type="button" id="wa-eval-flow" class="kn-plain" style="margin-left:auto;display:none">Workflow 평가 사례로 만들기</button></span>
+					</div>
+					<dl class="wa-head-meta">
+						<div><dt>실행 ID</dt><dd id="workflow-admin-detail-id" class="workflow-job-id">-</dd></div>
+						<div><dt>시작한 사람</dt><dd id="workflow-admin-detail-requester">-</dd></div>
+						<div><dt>시작</dt><dd id="wa-head-created">-</dd></div>
+						<div><dt>걸린 시간</dt><dd id="wa-head-elapsed">-</dd></div>
+					</dl>
+					<!-- step 흐름 카드. 카드를 누르면 그 step의 마지막 기록을 고른다 -->
+					<div class="wa-flow">
+						<ol id="wa-strip" class="wa-cards" aria-label="step 흐름"></ol>
+						<div id="wa-strip-text" class="wa-strip-text"></div>
+					</div>
+				</header>
+
+				<!-- 지금 할 일. 상태에 따라 하나만 보인다(승인 / 일시정지 / 재개 / 다시 실행). 끝난 실행이면 숨긴다 -->
+				<div id="wa-todo" class="wa-todo" style="display:none;">
+					<div id="wa-todo-title" class="wa-todo-title"></div>
+
+					<div id="workflow-admin-control" class="wa-todo-row" style="display:none;">
+						<div class="wa-control-text">
+							<div id="workflow-admin-control-message"></div>
+							<ul id="workflow-admin-control-warnings" class="wa-control-warnings"></ul>
+						</div>
+						<div class="wa-control-buttons">
+							<span id="workflow-admin-control-status" class="workflow-status"></span>
+							<button type="button" id="workflow-admin-pause-btn" class="kn-plain">일시정지</button>
+							<button type="button" id="workflow-admin-resume-btn">재개</button>
+						</div>
+					</div>
+
+					<!--
+						승인 대기. [안내 한 줄] 아래에 왼쪽은 결정 목록, 오른쪽은 의견과 보내기 단추.
+						결정을 먼저 고르고 단추로 보낸다(잘못 눌러 바로 넘어가지 않게). 목록은 승인 step의 routes 그대로다.
+					-->
+					<div id="workflow-admin-decision-form" class="wa-decide" style="display:none;">
+						<p id="workflow-admin-decision-step" class="wa-decide-guide"></p>
+						<!-- 승인 step의 approval.links(열어 볼 주소). 없으면 숨는다 -->
+						<p id="wa-decide-links" class="wa-decide-links" style="display:none;"></p>
+						<!-- 승인 step의 approval.notes(결정 전에 봐야 하는 앞 step의 답). 없으면 숨는다 -->
+						<div id="wa-decide-notes" class="wa-decide-notes" style="display:none;"></div>
+						<!-- 결정한 사람은 세션 사용자로 남는다(바꿀 수 없다). 값은 아래 스크립트가 세션 정보로 채운다 -->
+						<input type="hidden" id="workflow-admin-approver" value="" />
+
+						<div class="wa-decide-body">
+							<fieldset class="wa-decide-choices">
+								<legend class="wa-decide-label">결정</legend>
+								<div id="workflow-admin-route-buttons" class="wa-choice-list"></div>
+							</fieldset>
+
+							<div class="wa-decide-side">
+								<label class="wa-decide-label" for="workflow-admin-comment">의견 <small>선택</small></label>
+								<!-- 동작 문제를 맡길 때 증거를 붙이도록 안내한다. "안 된다"만 받은 Agent는 추측으로 고칠 수밖에 없다(2026-11-22 실행 f2cf12b3) -->
+								<textarea id="workflow-admin-comment" rows="4" placeholder="고칠 점이나 확인할 점을 적어 주세요.&#10;동작하지 않는 문제라면 재현 순서, 오류 메시지, 서버 로그나 브라우저 네트워크 응답을 붙여 주세요. 원인을 훨씬 정확히 찾습니다."></textarea>
+								<div id="wa-decide-receiver" class="wa-decide-receiver"></div>
+								<div class="wa-decide-foot">
+									<span id="workflow-admin-decision-status" class="workflow-status"></span>
+									<button type="button" id="wa-decide-submit" disabled>결정 보내기</button>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- 승인 step의 approval.deliverable(개발 결과 받기). 내용은 workflow-deliverable.js가 그린다. 승인하고 끝난 실행에서도 보인다 -->
+				<div id="wa-deliverable" class="wa-deliverable" hidden></div>
+
+				<!-- 진행 기록(한 줄씩) + 고른 step의 전체 내용. 좁은 화면에서는 위아래로 놓인다 -->
+				<div class="wa-run">
+					<div class="wa-run-list">
+						<div class="kn-section-title">진행 기록 <span id="wa-history-count" class="ai-hint"></span></div>
+						<div class="wa-table-scroll">
+							<table id="workflow-admin-history-table" class="document-list-table wa-table wa-history-table">
+								<colgroup>
+									<col style="width:150px" />
+									<col style="width:62px" />
+									<col style="width:72px" />
+									<col />
+									<col style="width:56px" />
+									<col style="width:84px" />
+								</colgroup>
+								<thead>
+									<tr>
+										<th>step</th>
+										<th>결과</th>
+										<th class="wa-num">소요</th>
+										<th>내용/사유</th>
+										<th class="wa-num">문서</th>
+										<th>시각</th>
+									</tr>
+								</thead>
+								<tbody id="workflow-admin-history-body"></tbody>
+							</table>
+						</div>
+						<div class="wa-pager wa-history-pager">
+							<div id="wa-history-pager" class="wa-pager-buttons" style="display:none;"></div>
+						</div>
+					</div>
+
+					<aside id="wa-step-pane" class="wa-step-pane" aria-live="polite">
+						<p id="wa-step-empty" class="wa-step-empty">진행 기록에서 줄을 고르면 그 step의 전체 내용과 문서를 여기서 봅니다.</p>
+						<div id="wa-step-body" style="display:none;">
+							<div class="wa-step-head">
+								<div class="wa-step-name"><span id="wa-step-dot" class="wa-type-dot"></span><b id="wa-step-id"></b> <span id="wa-step-title" class="wa-step-title"></span> <span id="wa-step-badge" class="workflow-badge"></span></div>
+								<div id="wa-step-meta" class="wa-step-meta"></div>
+							</div>
+							<pre id="wa-step-text" class="wa-step-text" tabindex="0"></pre>
+							<div class="wa-step-tools">
+								<span id="wa-step-copy-status" class="workflow-status"></span>
+								<button type="button" id="wa-step-copy" class="kn-plain">복사</button>
+							</div>
+							<div id="wa-step-docs" class="wa-step-docs"></div>
+							<div class="wa-step-actions">
+								<button type="button" id="wa-step-rewind" class="kn-plain">이 step부터 다시 실행</button>
+								<!-- hidden 으로 감싼 단추는 이 화면에서 쓰지 않는다. workflow-admin.js가 찾는 자리라 남겨 둔다 -->
+								<span hidden><button type="button" id="wa-step-replay" class="kn-plain">재현테스트</button></span>
+								<span hidden><button type="button" id="wa-step-eval" class="kn-plain" style="display:none">평가 사례로 만들기</button></span>
+							</div>
+
+							<!-- [이 step부터 다시 실행]을 누르면 나온다. 무엇이 남고 무엇을 지울지 보여 주고 확인을 받는다 -->
+							<div id="workflow-admin-rewind" class="wa-control wa-rewind" style="display:none;">
+								<div class="wa-control-text">
+									<div id="workflow-admin-rewind-message"></div>
+									<ul id="workflow-admin-rewind-warnings" class="wa-control-warnings"></ul>
+									<!-- 구간의 step이 새로 만든 파일(재실행할 때 지운다)과 원래 있던 파일을 고친 것(그대로 둔다) -->
+									<details id="workflow-admin-rewind-files" class="wa-rewind-files" style="display:none;">
+										<summary></summary>
+										<ul></ul>
+									</details>
+									<details id="workflow-admin-rewind-kept" class="wa-rewind-files" style="display:none;">
+										<summary></summary>
+										<ul></ul>
+									</details>
+									<label id="workflow-admin-rewind-clear-label" class="wa-rewind-clear" style="display:none;">
+										<input type="checkbox" id="workflow-admin-rewind-clear" /> <span></span>
+									</label>
+								</div>
+								<div class="wa-control-buttons">
+									<span id="workflow-admin-rewind-status" class="workflow-status"></span>
+									<button type="button" id="workflow-admin-rewind-cancel-btn" class="kn-plain">취소</button>
+									<button type="button" id="workflow-admin-rewind-run-btn">다시 실행</button>
+								</div>
+							</div>
+						</div>
+					</aside>
+				</div>
+
+				<div class="kn-section-title">결과</div>
+				<pre id="workflow-admin-detail-result" class="wa-result"></pre>
+				<details class="wa-context">
+					<summary>context 보기 (개발용)</summary>
+					<pre id="workflow-admin-detail-context" class="wa-result"></pre>
+				</details>
+
+				<div class="kn-section-title">산출 문서
+					<span id="workflow-admin-docs-count" class="ai-hint"></span>
+					<label class="wa-docs-all"><input type="checkbox" id="workflow-admin-docs-all" /> 모든 파일 보기</label>
+				</div>
+				<div class="wa-table-scroll">
+					<table id="workflow-admin-docs-table" class="document-list-table wa-table">
+						<colgroup>
+							<col />
+							<col style="width:22%" />
+							<col style="width:84px" />
+							<col style="width:160px" />
+							<col style="width:96px" />
+						</colgroup>
+						<thead>
+							<tr>
+								<th>파일</th>
+								<th>step</th>
+								<th class="wa-num">크기</th>
+								<th>수정시각</th>
+								<th></th>
+							</tr>
+						</thead>
+						<tbody id="workflow-admin-docs-body"></tbody>
+					</table>
+				</div>
+			</section>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- step 문서 팝업. [보기]는 Markdown을 HTML로, [수정]은 원문과 미리보기를 나란히 보여 준다(workflow-doc-viewer.js) -->
+	<div id="wa-doc-modal" class="wa-doc-modal" hidden>
+		<div class="wa-doc-box" role="dialog" aria-modal="true" aria-labelledby="wa-doc-title">
+			<div class="wa-doc-head">
+				<div class="wa-doc-titles">
+					<div id="wa-doc-title" class="wa-doc-title"></div>
+					<div id="wa-doc-path" class="wa-doc-path"></div>
+				</div>
+				<div class="wa-doc-tabs" role="tablist">
+					<button type="button" id="wa-doc-tab-view" class="on" role="tab">보기</button>
+					<button type="button" id="wa-doc-tab-edit" role="tab">수정</button>
+				</div>
+				<div class="wa-doc-head-buttons">
+					<button type="button" id="wa-doc-full" class="kn-plain">전체 화면</button>
+					<button type="button" id="wa-doc-close" class="kn-plain">닫기</button>
+				</div>
+			</div>
+			<div id="wa-doc-notice" class="wa-doc-notice" hidden></div>
+			<div class="wa-doc-body">
+				<div id="wa-doc-view" class="wa-doc-view markdown-body"></div>
+				<div id="wa-doc-edit" class="wa-doc-edit" hidden>
+					<textarea id="wa-doc-text" class="wa-doc-text" spellcheck="false" aria-label="문서 원문"></textarea>
+					<div id="wa-doc-preview" class="wa-doc-preview markdown-body" aria-label="미리보기"></div>
+				</div>
+			</div>
+			<div class="wa-doc-foot">
+				<span id="wa-doc-meta" class="wa-doc-meta"></span>
+				<span id="wa-doc-status" class="wa-doc-status"></span>
+				<button type="button" id="wa-doc-reload" class="kn-plain">다시 읽기</button>
+				<button type="button" id="wa-doc-save" hidden>저장 (Ctrl+S)</button>
+			</div>
+		</div>
+	</div>
+
+	<script src="/ai/assets/lib/marked.min.js"></script>
+	<script src="/ai/assets/lib/purify.min.js"></script>
+	<script src="/ai/assets/lib/highlight.min.js"></script>
+	<script src="/ai/assets/js/workflow-doc-viewer.js"></script>
+	<script src="/ai/assets/js/workflow-deliverable.js"></script>
+	<script src="/ai/assets/js/workflow-admin.js"></script>
+	<script src="/ai/assets/js/sm-run.js"></script>
+</body>
+</html>

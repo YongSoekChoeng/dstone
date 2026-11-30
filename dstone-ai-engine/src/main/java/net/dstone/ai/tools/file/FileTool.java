@@ -525,17 +525,20 @@ public class FileTool {
 	 * - heading은 '#'를 뺀 제목 글자입니다. 앞뒤 공백과 대소문자는 가리지 않습니다.
 	 * - 내용은 그 제목 다음 줄부터, 같은 수준이거나 더 높은 수준의 다음 제목 앞까지입니다(더 낮은 수준의 하위 제목은 내용에 포함).
 	 * - 파일이 없거나 제목이 없거나 내용이 비어 있으면 "실패: ..."로 돌려줍니다. TOOL step은 이것을 실패로 봅니다.
+	 * - optional이 true면 없어도 되는 절이라는 뜻이라, 제목이 없거나 내용이 비었을 때 빈 글을 돌려줍니다(파일을 못 읽는 것은 그대로 실패).
 	 * </pre>
 	 *
 	 * @param fileFullPath 마크다운 파일의 절대경로
 	 * @param heading      찾을 제목('#' 제외)
+	 * @param optional     절이 없어도 되는지. 비우면 false
 	 */
 	@ReplaySafe(read = { "fileFullPath" })
 	@Tool(description = "절대경로 fileFullPath의 마크다운 문서에서 제목 heading('#' 제외) 아래의 내용만 돌려준다. "
-		+ "다음 같은 수준 이상의 제목 앞까지이며 앞뒤 공백은 뗀다. 제목이 없거나 내용이 비면 '실패: ...'를 돌려준다.")
+		+ "다음 같은 수준 이상의 제목 앞까지이며 앞뒤 공백은 뗀다. 제목이 없거나 내용이 비면 '실패: ...'를 돌려준다(optional이 true면 빈 글).")
 	public String readMarkdownSection(
 			@ToolParam(description = "마크다운 파일의 절대경로") String fileFullPath,
-			@ToolParam(description = "찾을 제목. '#'는 빼고 적는다. 예: 소스경로") String heading) {
+			@ToolParam(description = "찾을 제목. '#'는 빼고 적는다. 예: 소스경로") String heading,
+			@ToolParam(required = false, description = "없어도 되는 절이면 true. 제목이 없거나 내용이 비어도 실패가 아니라 빈 글을 돌려준다") Boolean optional) {
 		String contents = this.readOrNull(fileFullPath);
 		if (contents == null) {
 			return CANNOT_READ_MESSAGE + fileFullPath;
@@ -560,10 +563,13 @@ public class FileTool {
 			}
 			section.append(line).append('\n');
 		}
+		String text = section.toString().strip();
+		if (text.isEmpty() && Boolean.TRUE.equals(optional)) {
+			return "";
+		}
 		if (level < 0) {
 			return "실패: 제목 '" + wanted + "'이(가) 없습니다: " + fileFullPath;
 		}
-		String text = section.toString().strip();
 		if (text.isEmpty()) {
 			return "실패: 제목 '" + wanted + "' 아래에 내용이 없습니다: " + fileFullPath;
 		}
