@@ -2830,7 +2830,10 @@ var DstoneAiDesigner = (function () {
 		return true;
 	}
 
-	/** 위치가 없는 노드에 자리를 줍니다. 위치가 하나도 없으면 전체를 자동 배치합니다. */
+	/**
+	 * 위치가 없는 노드에 자리를 줍니다. 위치가 하나도 없으면 전체를 자동 배치합니다.
+	 * 빠진 노드가 많아도 전체를 자동 배치하지만, 구간이 있으면 사람이 맞춰 둔 배치를 묻지 않고 바꾸지 않도록 빠진 것만 아래에 놓습니다.
+	 */
 	function placeMissingNodes() {
 		var all = [START_ID, END_ID, FAIL_ID];
 		steps().forEach(function (step) {
@@ -2844,7 +2847,7 @@ var DstoneAiDesigner = (function () {
 		if (missing.length === 0) {
 			return;
 		}
-		if (missing.length === all.length || missing.length > 3) {
+		if (missing.length === all.length || (missing.length > 3 && liveGroups().length === 0)) {
 			autoLayout();
 			return;
 		}
@@ -2853,7 +2856,7 @@ var DstoneAiDesigner = (function () {
 			bottom = Math.max(bottom, positions[id].y);
 		});
 		missing.forEach(function (id, index) {
-			positions[id] = { x: 40 + index * (STEP_W + 40), y: bottom + 120 };
+			positions[id] = { x: 40 + (index % 6) * (STEP_W + 40), y: bottom + 120 + Math.floor(index / 6) * (STEP_H + 40) };
 		});
 	}
 
@@ -2864,6 +2867,8 @@ var DstoneAiDesigner = (function () {
 	 * fail = 그림 오른쪽 끝과 FAIL 사이
 	 */
 	var GRID = { margin: 14, lane: 10, gapMargin: 12, track: 8, minGutter: 30, minGap: 26, fail: 24 };
+	/** 구간이 있을 때의 통로 최소 폭. 이웃한 상자의 여백과 제목이 겹치지 않을 만큼입니다 */
+	var GROUPED_GRID = { minGutter: 44, minGap: 36 };
 	/** 같은 두 노드 사이에 화살표가 여럿일 때 곧은 선을 받을 차례(앞이 먼저) */
 	var STRAIGHT_PRIORITY = ["start", "next", "route", "onFailure", "limitOver", "rejectTo"];
 
@@ -2883,6 +2888,7 @@ var DstoneAiDesigner = (function () {
 	 * 4. 통로 안에서는 화살표마다 자리(lane)를 따로 줍니다. 위아래(가로 통로는 좌우) 구간이 겹치는 선은 다른 자리에 두고,
 	 *    같은 노드의 같은 연결점으로 들어가는 선만 한 자리를 같이 씁니다(끝에서 어차피 합쳐집니다).
 	 *    통로 폭은 필요한 자리 수만큼만 잡습니다.
+	 * 구간이 있으면 2번 대신 구간별로 덩어리를 지어 상자가 겹치지 않게 놓습니다(arrangeGroupCells). 선을 놓는 규칙은 같습니다.
 	 * </pre>
 	 */
 	function autoLayout() {
@@ -2901,7 +2907,8 @@ var DstoneAiDesigner = (function () {
 		})) {
 			items.push(END_ID);
 		}
-		var arranged = arrangeCells(items, edges);
+		var grouped = liveGroups().length > 0;
+		var arranged = grouped ? arrangeGroupCells(order, items.indexOf(END_ID) >= 0) : arrangeCells(items, edges);
 		var rows = arranged.rows;
 		var cols = arranged.cols;
 		var cell = arranged.cell;
@@ -2916,10 +2923,11 @@ var DstoneAiDesigner = (function () {
 		var gapH = {};
 		for (var g = -1; g < cols; g++) {
 			var lanes = vLanes.count[g] || 0;
-			gutterW[g] = lanes === 0 ? GRID.minGutter : Math.max(GRID.minGutter, GRID.margin * 2 + (lanes - 1) * GRID.lane);
+			var minGutter = grouped ? GROUPED_GRID.minGutter : GRID.minGutter;
+			gutterW[g] = lanes === 0 ? minGutter : Math.max(minGutter, GRID.margin * 2 + (lanes - 1) * GRID.lane);
 		}
 		for (var k = -1; k < rows; k++) {
-			gapH[k] = gapHeight(k, hLanes.count[k] || 0);
+			gapH[k] = Math.max(gapHeight(k, hLanes.count[k] || 0), grouped && k >= 0 ? GROUPED_GRID.minGap : 0);
 		}
 		var frame = { colL: [], colR: [], rowT: [], rowB: [] };
 		var x = 20 + gutterW[-1];
@@ -2952,6 +2960,101 @@ var DstoneAiDesigner = (function () {
 		}
 		// 4) 꺾는 점과 연결점을 px로 적는다.
 		writeEdgeGeometry(plans, geo, vLanes, hLanes);
+	}
+
+	/**
+	 * <pre>
+	 * 구간이 있을 때의 노드 칸 배치입니다.
+	 * 1. 흐름 순서에서 처음 나오는 차례로 구간을 줄 세웁니다. 구간에 들지 않은 step은 이어진 것끼리 한 덩어리로 봅니다(상자는 없음).
+	 * 2. 덩어리 안은 흐름 순서대로 위에서 아래로 채우고, 정한 줄 수를 넘으면 덩어리를 두 단 이상으로 나눕니다.
+	 * 3. 덩어리를 왼쪽부터 놓습니다. 앞 덩어리 아래에 한 줄 띄우고 들어가면 아래에, 아니면 오른쪽 새 단에 놓습니다.
+	 *    덩어리끼리는 칸을 나눠 갖지 않으므로 상자가 겹치지 않습니다.
+	 * 4. 한 단의 줄 수는 그림 전체를 화면에 맞췄을 때 가장 크게 보이는 값으로 고릅니다.
+	 * 0번 줄에는 시작만 두고, END는 마지막 덩어리 아래에 둡니다.
+	 * </pre>
+	 * @param order  흐름 순서의 step 목록
+	 * @param hasEnd END로 가는 화살표가 있는지
+	 * @return {cell: {id: {c, r}}, rows, cols}
+	 */
+	function arrangeGroupCells(order, hasEnd) {
+		var blocks = [];
+		var byTitle = {};
+		var loose = null;
+		order.forEach(function (step) {
+			var group = groupOf(step.id);
+			if (!group) {
+				if (!loose) {
+					loose = [];
+					blocks.push(loose);
+				}
+				loose.push(step.id);
+				return;
+			}
+			loose = null;
+			var key = "g:" + group.title;
+			if (!byTitle[key]) {
+				byTitle[key] = [];
+				blocks.push(byTitle[key]);
+			}
+			byTitle[key].push(step.id);
+		});
+		// 한 단의 줄 수를 limit로 했을 때의 놓임
+		var packed = function (limit) {
+			var stacks = [];
+			blocks.forEach(function (ids) {
+				var width = Math.ceil(ids.length / limit);
+				var height = Math.ceil(ids.length / width);
+				var last = stacks[stacks.length - 1];
+				if (last && width <= last.width && last.used + 1 + height <= limit) {
+					last.items.push({ ids: ids, top: last.used + 1, height: height });
+					last.used += 1 + height;
+				} else {
+					stacks.push({ width: width, used: height, items: [{ ids: ids, top: 0, height: height }] });
+				}
+			});
+			return stacks;
+		};
+		var canvasW = els.canvas && els.canvas.clientWidth > 0 ? els.canvas.clientWidth : 900;
+		var canvasH = els.canvas && els.canvas.clientHeight > 0 ? els.canvas.clientHeight : 640;
+		var best = null;
+		var bestScale = 0;
+		var bestCols = Infinity;
+		for (var limit = 3; limit <= Math.max(3, order.length); limit++) {
+			var stacks = packed(limit);
+			var cols = 0;
+			var used = 0;
+			stacks.forEach(function (stack) {
+				cols += stack.width;
+				used = Math.max(used, stack.used);
+			});
+			var scale = Math.min(1, canvasW / (cols * (STEP_W + 70)), canvasH / ((used + 2) * (STEP_H + 40)));
+			// 크기가 거의 같으면 단이 적은 쪽(구간이 덜 흩어짐)을 고른다.
+			if (scale > bestScale * 1.02 || (scale >= bestScale * 0.98 && cols < bestCols)) {
+				best = stacks;
+				bestScale = Math.max(scale, bestScale);
+				bestCols = cols;
+			}
+		}
+		var cell = {};
+		var column = 0;
+		var rows = 1;
+		(best || []).forEach(function (stack) {
+			stack.items.forEach(function (item) {
+				item.ids.forEach(function (id, i) {
+					cell[id] = { c: column + Math.floor(i / item.height), r: 1 + item.top + i % item.height };
+					rows = Math.max(rows, cell[id].r + 1);
+				});
+			});
+			column += stack.width;
+		});
+		cell[START_ID] = { c: order.length > 0 ? cell[order[0].id].c : 0, r: 0 };
+		if (hasEnd) {
+			var lastStack = best[best.length - 1];
+			var lastBlock = lastStack.items[lastStack.items.length - 1];
+			cell[END_ID] = { c: cell[lastBlock.ids[0]].c, r: 1 + lastStack.used };
+			rows = Math.max(rows, cell[END_ID].r + 1);
+		}
+		return { cell: cell, rows: rows, cols: Math.max(column, 1) };
 	}
 
 	/** k번째 줄 아래 가로 통로의 높이입니다(k = -1은 맨 위). 선이 지나가는 자리 수만큼만 잡습니다. */
@@ -5935,9 +6038,6 @@ var DstoneAiDesigner = (function () {
 		document.getElementById("wd-reload-btn").addEventListener("click", reloadEngine);
 		document.getElementById("wd-layout-btn").addEventListener("click", function () {
 			if (!doc) {
-				return;
-			}
-			if (liveGroups().length > 0 && !window.confirm("자동 배치는 구간을 생각하지 않고 노드를 다시 놓아서 구간 상자가 겹칠 수 있습니다. 계속할까요? (되돌리기로 돌아갈 수 있습니다)")) {
 				return;
 			}
 			// 노드가 모두 움직이므로 손으로 놓은 꺾는 점·연결점도 버리고, 자동 배치가 새로 정한 것으로 바꾼다.

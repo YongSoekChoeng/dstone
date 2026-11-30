@@ -66,3 +66,5 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 
 2026-11-30: 디자이너 구간 상자와 접기(사용자 승인, 63개 노드를 한눈에 보기 어려워서). `<id>.layout.json`의 `groups`(`{title, color, steps}`)를 `workflow-designer.js`가 상자로 그리고, 접으면 노드 하나로 줄인다. 모두 접으면 세로 개요(가로로 놓으면 43% 배율이라 글자가 안 읽혀 세로로 바꿈). 서버는 배치 내용을 그대로 저장해 Java 변경은 없다. 그림(위치·선·구간)만 되돌릴 때는 YAML 글자를 다시 만들지 않는다(전에는 본문 주석이 사라질 수 있었다). `sm-workflow`는 구간 9개로 노드를 다시 배치하고, 디자이너 규칙대로 `name` 순번을 다시 매겼다. 확인은 headless Chromium + 정의 API를 흉내 낸 임시 서버(만들기·이름·색·풀기·되돌리기·접기·저장 값 보존). 실제 엔진 화면에서는 보지 않았다.
 
+2026-11-30: 구간을 아는 자동 배치(사용자 선택). 구간이 있을 때 [자동 배치]가 상자를 겹쳐 놓았고(`sm-workflow` 36쌍 중 16쌍), 위치 없는 노드가 4개 이상이면 열 때 확인 없이 자동 배치했다. `workflow-designer.js` `arrangeGroupCells`가 구간별 덩어리를 칸에 놓고 선은 기존 통로 규칙(`planEdges`)을 쓴다. headless Chromium(화면 폭 1366·1700·2400)에서 상자·노드 겹침 0, 남의 상자에 든 노드 0, step 위를 지나는 선 0. 구간 없는 Workflow의 배치 값은 이전과 같다. `sm-workflow.layout.json`은 폭 1700 전체 화면에서 만든 자동 배치 결과로 바꿨다(사용자 승인. 전체 맞춤 배율 43% → 65%).
+
