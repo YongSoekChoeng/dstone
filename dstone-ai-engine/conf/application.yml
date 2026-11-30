@@ -465,9 +465,16 @@ dstone:
         # urls: 브라우저가 여는 각 앱의 주소(값은 conf/env*.properties 의 *_PUBLIC_URL). 앱 사이 링크(코드 분석 화면)에 쓴다.
         #       앱마다 로그인이 따로라, 다른 앱 화면에서는 그 앱에 다시 로그인한다.
         ##########################################################################################
+        console:
+            urls:
+                ai: ${AI_ENGINE_PUBLIC_URL}
+                knowledge: ${KNOWLEDGE_PUBLIC_URL}
+                
         ##########################################################################################
+        # < 개별업무(dstone-ai-engine 외적으로 개발하는 업무)관련 설정 >
         # SM 업무 요청 화면(net.dstone.ai.sm). 현업요청 → 전산 검토 → 설계 → 개발.
-        # request-root: 요청 폴더({root}/{프로젝트ID}/{요청 번호}/00.request.md, 첨부, 실행 작업 폴더)를 두는 곳.
+        # request-root: 
+        #   요청 폴더({root}/{프로젝트ID}/{요청 번호}/00.request.md, 첨부, 실행 작업 폴더)를 두는 곳.
         #   비우면 {사용자 홈}/.dstone-ai-engine/sm-requests. 컨테이너에서는 재시작해도 남는 저장소를 지정한다.
         ##########################################################################################
         sm:
@@ -482,8 +489,3 @@ dstone:
             # 설계자의 결정이 이 글자로 시작하면 개발 단계로 본다. 검토용 실행은 stop-decision을 골라 끝낸다
             develop-decision-prefix: "승인(개발진행"
             stop-decision: "중지"
-
-        console:
-            urls:
-                ai: ${AI_ENGINE_PUBLIC_URL}
-                knowledge: ${KNOWLEDGE_PUBLIC_URL}
