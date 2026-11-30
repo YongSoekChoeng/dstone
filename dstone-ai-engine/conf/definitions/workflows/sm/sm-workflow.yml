@@ -7,6 +7,7 @@
 #   04~06  요구사항      분석 → 분석서 읽기 → 리뷰(step03, 04, 05)
 #   07~11  영향도        분석서가 있으면 맞추고(step38) 없으면 새로 씀(step08) → 승인(step09) → 읽기(step10)
 #   12~14  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
+#                승인하는 사람이 볼 수 있게 승인 앞에서도 한 번 모음(step78, 79)
 #   15~19  설계          설계서가 있으면 맞추고(step37) 없으면 새로 씀(step12) → 형식 확인(step50) → 승인(step13)
 #   20~34  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 보류 확인 → 컴파일(step18) → 형식 확인(step53)
 #   35~43  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → FAIL 확인(step36)
@@ -108,13 +109,17 @@
 #   dstone-knowledge의 관계(화면 → 주소 → 메소드 → SQL, 메소드 → 팝업 화면)를 따라 원본 코드를 02-1.reference-code.md에 모읍니다.
 #   step49가 읽어 아키텍트(step12)에 넘깁니다. 보내는 쪽과 받는 쪽을 다른 기능에서 가져오거나 프로젝트 관례를 모르고 새로 짓는 일을 막습니다.
 #   '참고 기능'이 없거나 모으지 못하면 이유를 state.referenceError에 두고 그대로 설계합니다.
+#   영향도 승인(step09) 앞에서도 같은 일을 합니다(step78, 79). 승인하는 사람과 SM 화면의 검토용 실행이 02-1을 볼 수 있게 하려는 것입니다.
+#
+# [승인 담당] approverRole은 설계 쪽 승인(step06, 09, 13)이 ARCHITECT, 개발 쪽 승인(step61, 69, 19)이 DEVELOPER입니다.
+#   SM 화면에서 시작한 실행은 그 역할의 담당자(와 관리자)만 결정할 수 있습니다(dstone.ai.sm.*-role).
 #
 # [작업 폴더] "입력 폴더/실행 시각(yyyyMMdd-HHmm)"입니다. settings.startTime이 첫 step 전에 시각을 state.now에 넣습니다.
 #
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 2.23.0
+version: 2.24.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -201,7 +206,7 @@ steps:
     name: 62-리뷰 불통과 처리 결정
     type: APPROVAL
     approval:
-      approverRole: PL
+      approverRole: ARCHITECT
     save: reviewDecision
     routes:
       그대로 진행: step07
@@ -232,14 +237,43 @@ steps:
       requirement: ${state.requirement}
       instruction: ${arrival:}
       history: ${decisions:}
-    next: step09
+    next: step78
     save: impactPath
+
+  # 승인하는 사람(과 검토용 실행)이 02-1.reference-code.md를 함께 보도록 승인 앞에서 한 번 모읍니다.
+  # 승인 화면에서 영향도분석서를 고칠 수 있어, 설계에 넘기는 것은 승인 뒤(step46, 48)에 다시 모읍니다.
+  - id: step78
+    name: 10-승인 전 참고 기능 시작점 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/${state.now}/02.impact.md
+      heading: 참고 기능
+    save: previewEntries
+    saveError: previewError
+    next: step79
+    onFailure: step09
+
+  - id: step79
+    name: 10-승인 전 참고 기능 코드 모으기
+    type: TOOL
+    tool: knowledgeFeatureCode
+    with:
+      projectId: ${state.projectId}
+      sourceRoot: ${state.projectRevision.sourceRoot}
+      entries: ${state.previewEntries}
+      outputFile: ${input}/${state.now}/02-1.reference-code.md
+      sourceRevision: ${state.projectRevision.revision:}
+    save: previewReference
+    saveError: previewError
+    next: step09
+    onFailure: step09
 
   - id: step09
     name: 10-영향도 분석 승인
     type: APPROVAL
     approval:
-      approverRole: PL
+      approverRole: ARCHITECT
     save: impactApproval
     routes:
       승인(설계진행): step10
@@ -292,7 +326,7 @@ steps:
     name: 19-설계 승인
     type: APPROVAL
     approval:
-      approverRole: PL
+      approverRole: ARCHITECT
       hints:
         승인(개발진행, 서버 검증): 개발한 뒤 테스트 서버를 띄우고 검증 Agent가 화면과 DB로 완료 기준을 확인합니다. 실패한 항목은 자동 수정을 시도합니다. 화면이나 실행 동작이 바뀌는 변경(배치, 외부 연동, 쿼리 포함)은 이것을 고르세요(몇 분 이상).
         승인(개발진행, 기본 검증): 서버를 띄우지 않습니다. 소스를 만들거나 고친 뒤 컴파일과 형식 오류만 확인합니다. 주석, 안내 문구, 설정값 하나처럼 동작이 바뀌지 않는 변경에 맞습니다.
@@ -379,7 +413,7 @@ steps:
     name: 55-개발완료 승인
     type: APPROVAL
     approval:
-      approverRole: PL
+      approverRole: DEVELOPER
       hints:
         재개발(서버 검증): 의견대로 다시 개발한 뒤 테스트 서버에서 검증 Agent가 확인합니다. 끝나면 [테스트 서버] 주소에서 직접 눌러 볼 수 있습니다. 서버는 승인 대기 30분(기본) 뒤에 내려가고 입력한 데이터는 원복됩니다(몇 분 이상).
         재개발(기본 검증): 의견대로 다시 개발한 뒤 컴파일·형식 오류를 확인하고, 바뀐 코드가 의견을 해결하는지 검토합니다(실행해 보지는 않음. '안 고쳐짐'이면 한 번 보완). 의견에는 '어느 화면에서 / 무엇을 했더니 / 무엇이 보였고 / 무엇이 보여야 하는지'를 적어 주세요. 테스트 서버에는 반영하지 않으니 '개발 결과 받기'의 [로컬에 반영]이나 ZIP으로 받아 내 환경에서 확인하세요. 검토 의견이 보이지 않으면 검토하지 못한 것입니다.
@@ -459,7 +493,7 @@ steps:
       instruction: ${arrival}
       history: ${decisions:}
     save: revision
-    next: step09
+    next: step78
 
   - id: step27
     name: 61-고객요구사항분석서 수정
@@ -505,7 +539,7 @@ steps:
     name: 53-DDL 반영 승인
     type: APPROVAL
     approval:
-      approverRole: PL
+      approverRole: DEVELOPER
       hints:
         DDL 반영함: 03-3.ddl(데이터베이스).md 의 DDL과 초기 데이터(INSERT)를 개발 DB에 반영하고 commit했습니다. 반영됐는지 다시 확인한 뒤 앞에서 고른 검증을 이어서 진행합니다.
         테스트 없이 진행: 아직 반영하지 않고 서버 기동 테스트 없이 개발 승인으로 갑니다.
@@ -612,7 +646,7 @@ steps:
     name: 31-코드 수정 없음 승인
     type: APPROVAL
     approval:
-      approverRole: PL
+      approverRole: DEVELOPER
       hints:
         재개발: 두 번 개발했지만 바뀐 파일이 없습니다. 증상이나 확인한 사실을 의견에 적으면 그 의견으로 다시 개발합니다.
         그대로 검증: 고칠 것이 없다고 보고 지금 개발 결과를 검증합니다.
@@ -814,7 +848,7 @@ steps:
         [요구사항분석서]
         ${state.requirement}
     save: revision
-    next: step09
+    next: step78
 
   - id: step39
     name: 63-리뷰 지적에 따른 요구사항분석서 수정
@@ -1138,6 +1172,9 @@ state:
   revision: 문서 수정(step25~27, 37~39)이 돌려준 답(고친 파일, 반영한 지시, 반영하지 않은 지시)
   compileResult: 컴파일 확인(step18)이 통과했을 때의 출력
   compileError: 컴파일 확인(step18)이 실패했을 때의 오류(통과하거나 step16가 개발 폴더를 비우면 비어 있다)
+  previewEntries: 승인 전에 읽은 영향도분석서의 '## 참고 기능'(step78)
+  previewReference: 승인 전 참고 기능 코드 모으기(step79) 결과
+  previewError: 승인 전에 참고 기능 코드를 모으지 못한 이유(step78, 79)
   referenceEntries: 영향도분석서의 '## 참고 기능'(본뜰 기존 기능의 화면 경로나 주소, step46)
   referenceResult: 참고 기능 코드 모으기(step48) 결과({success, file, included, omitted, notFound, message})
   referenceCode: 본뜰 기능의 코드 문서(02-1.reference-code.md, step49) 내용

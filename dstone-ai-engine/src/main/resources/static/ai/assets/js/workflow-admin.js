@@ -211,6 +211,11 @@ var DstoneAiWorkflowAdmin = (function () {
 		});
 
 		loadList(0);
+		// 다른 화면(업무 요청)에서 실행 하나를 바로 열 때: ?executionId=…
+		var linked = new URLSearchParams(location.search).get("executionId");
+		if (linked) {
+			loadDetail(linked);
+		}
 	}
 
 	function loadList(page) {

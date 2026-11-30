@@ -32,6 +32,10 @@ import net.dstone.ai.api.dto.WorkFlowFileSaveRequest;
 import net.dstone.ai.api.service.WorkFlowDeliverableService;
 import net.dstone.ai.api.service.WorkFlowExecutionService;
 import net.dstone.ai.api.service.WorkFlowFileService;
+import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
+import net.dstone.ai.common.security.ExecutionAccess;
+import net.dstone.common.utils.StringUtil;
+import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.common.security.RequesterContext;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.common.biz.BaseController;
@@ -50,6 +54,9 @@ import net.dstone.common.biz.BaseController;
 @RestController
 @RequestMapping("/api/ai/workflow/executions")
 public class WorkFlowExecutionController extends BaseController {
+	@Autowired
+	private ExecutionAccess executionAccess;
+
 
 	@Autowired
 	WorkFlowExecutionService workFlowExecutionService;
@@ -128,7 +135,17 @@ public class WorkFlowExecutionController extends BaseController {
 		String user = RequesterContext.userOf(servletRequest);
 		String approver = user != null ? user : request.approver();
 		try {
+			// 업무 규칙이 맡은 실행은 그 단계의 담당자만 결정할 수 있습니다(ExecutionAccess).
+			WorkFlowExecution before = this.workFlowExecutionService.find(executionId);
+			PendingApproval pending = this.workFlowExecutionService.pendingApproval(before);
+			String role = pending == null ? null : pending.approverRole();
+			String chosen = request.chosen();
+			if (StringUtil.isEmpty(chosen) && request.approved() != null) {
+				chosen = request.approved().booleanValue() ? ApprovalStepDefinition.DECISION_APPROVED : ApprovalStepDefinition.DECISION_REJECTED;
+			}
+			this.executionAccess.checkDecide(servletRequest, before, role, chosen == null ? "" : chosen);
 			WorkFlowExecution execution = this.workFlowExecutionService.decide(executionId, request.chosen(), request.approved(), approver, request.comment());
+			this.executionAccess.decided(servletRequest, execution, role, chosen);
 			return ResponseEntity.ok((Object) this.detailOf(execution, this.maxValueChars()));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
@@ -145,7 +162,7 @@ public class WorkFlowExecutionController extends BaseController {
 	@PostMapping("/{executionId}/pause")
 	public ResponseEntity<Object> pause(@PathVariable String executionId, HttpServletRequest servletRequest) {
 		try {
-			RequesterContext.checkOwner(servletRequest, this.workFlowExecutionService.find(executionId));
+			this.executionAccess.checkOperate(servletRequest, this.workFlowExecutionService.find(executionId));
 			return ResponseEntity.ok((Object) this.detailOf(this.workFlowExecutionService.pause(executionId), this.maxValueChars()));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
@@ -162,7 +179,7 @@ public class WorkFlowExecutionController extends BaseController {
 	@PostMapping("/{executionId}/resume")
 	public ResponseEntity<Object> resume(@PathVariable String executionId, HttpServletRequest servletRequest) {
 		try {
-			RequesterContext.checkOwner(servletRequest, this.workFlowExecutionService.find(executionId));
+			this.executionAccess.checkOperate(servletRequest, this.workFlowExecutionService.find(executionId));
 			return ResponseEntity.ok((Object) this.detailOf(this.workFlowExecutionService.resume(executionId), this.maxValueChars()));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
@@ -197,7 +214,7 @@ public class WorkFlowExecutionController extends BaseController {
 	@PostMapping("/{executionId}/rewind")
 	public ResponseEntity<Object> rewind(@PathVariable String executionId, @RequestBody WorkFlowRewindRequest request, HttpServletRequest servletRequest) {
 		try {
-			RequesterContext.checkOwner(servletRequest, this.workFlowExecutionService.find(executionId));
+			this.executionAccess.checkOperate(servletRequest, this.workFlowExecutionService.find(executionId));
 			WorkFlowExecution execution = this.workFlowExecutionService.rewind(executionId, request.fromStep(), request.clear());
 			return ResponseEntity.ok((Object) this.detailOf(execution, this.maxValueChars()));
 		} catch (ResponseStatusException e) {
@@ -248,7 +265,7 @@ public class WorkFlowExecutionController extends BaseController {
 	@PostMapping("/{executionId}/files/content")
 	public ResponseEntity<Object> saveFileContent(@PathVariable String executionId, @RequestBody WorkFlowFileSaveRequest request, HttpServletRequest servletRequest) {
 		try {
-			RequesterContext.checkOwner(servletRequest, this.workFlowExecutionService.find(executionId));
+			this.executionAccess.checkOperate(servletRequest, this.workFlowExecutionService.find(executionId));
 			return ResponseEntity.ok((Object) this.workFlowFileService.save(executionId, request.path(), request.text(), request.baseHash()));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
@@ -268,7 +285,7 @@ public class WorkFlowExecutionController extends BaseController {
 	@GetMapping("/{executionId}/deliverable")
 	public ResponseEntity<Object> deliverable(@PathVariable String executionId, @RequestParam(defaultValue = "false") boolean content, HttpServletRequest servletRequest) {
 		try {
-			RequesterContext.checkOwner(servletRequest, this.workFlowDeliverableService.execution(executionId));
+			this.executionAccess.checkOperate(servletRequest, this.workFlowDeliverableService.execution(executionId));
 			return ResponseEntity.ok((Object) this.workFlowDeliverableService.describe(executionId, content));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
@@ -284,7 +301,7 @@ public class WorkFlowExecutionController extends BaseController {
 	@GetMapping("/{executionId}/deliverable/zip")
 	public ResponseEntity<Object> deliverableZip(@PathVariable String executionId, HttpServletRequest servletRequest) {
 		try {
-			RequesterContext.checkOwner(servletRequest, this.workFlowDeliverableService.execution(executionId));
+			this.executionAccess.checkOperate(servletRequest, this.workFlowDeliverableService.execution(executionId));
 			byte[] zip = this.workFlowDeliverableService.zip(executionId);
 			String name = "deliverable-" + executionId.replaceAll("[^A-Za-z0-9_-]", "_") + ".zip";
 			return ResponseEntity.ok()

@@ -44,6 +44,14 @@
       "x" : 342,
       "y" : 374
     },
+    "step78" : {
+      "x" : 470,
+      "y" : 374
+    },
+    "step79" : {
+      "x" : 470,
+      "y" : 460
+    },
     "step10" : {
       "x" : 342,
       "y" : 460
@@ -1769,7 +1777,7 @@
   }, {
     "title" : "영향도",
     "color" : "teal",
-    "steps" : [ "step07", "step38", "step08", "step09", "step26", "step10", "step46", "step48", "step49" ]
+    "steps" : [ "step07", "step38", "step08", "step78", "step79", "step09", "step26", "step10", "step46", "step48", "step49" ]
   }, {
     "title" : "설계",
     "color" : "purple",

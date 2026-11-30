@@ -68,3 +68,5 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 
 2026-11-30: 구간을 아는 자동 배치(사용자 선택). 구간이 있을 때 [자동 배치]가 상자를 겹쳐 놓았고(`sm-workflow` 36쌍 중 16쌍), 위치 없는 노드가 4개 이상이면 열 때 확인 없이 자동 배치했다. `workflow-designer.js` `arrangeGroupCells`가 구간별 덩어리를 칸에 놓고 선은 기존 통로 규칙(`planEdges`)을 쓴다. headless Chromium(화면 폭 1366·1700·2400)에서 상자·노드 겹침 0, 남의 상자에 든 노드 0, step 위를 지나는 선 0. 구간 없는 Workflow의 배치 값은 이전과 같다. `sm-workflow.layout.json`은 폭 1700 전체 화면에서 만든 자동 배치 결과로 바꿨다(사용자 승인. 전체 맞춤 배율 43% → 65%).
 
+2026-11-30: SM 업무 요청 화면(`net.dstone.ai.sm`, `static/ai/sm/*.html`, `assets/js/sm-*.js`)과 sm-workflow 2.24.0(승인 전 참고 코드 수집 step78·79, `approverRole` ARCHITECT/DEVELOPER). 설계와 사용자 결정은 `docs/temp/dstone-ai-사용자화면설계/01.설계.md`.
+

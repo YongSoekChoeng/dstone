@@ -1,0 +1,132 @@
+/*
+ * SM 업무 요청 화면(ai/sm/*.html)의 모양. console.css, main.css 다음에 읽습니다.
+ * 현업 사용자가 쓰는 화면이라 콘솔보다 글자와 여백을 크게 둡니다. 색은 console.css의 변수를 씁니다.
+ */
+
+.ai-body .sm-app { font-size: 15px; }
+.ai-body .sm-app [hidden] { display: none !important; }
+
+.ai-body .sm-app textarea,
+.ai-body .sm-modal textarea {
+	display: block;
+	width: 100%;
+	height: auto;
+	min-height: 66px;
+	padding: 8px 10px;
+	font-size: 14px;
+	line-height: 1.6;
+	resize: vertical;
+}
+
+.ai-body .sm-app input[type="text"],
+.ai-body .sm-app select { max-width: 100%; }
+.ai-body .sm-app input.sm-wide { width: 100%; }
+.ai-body .sm-app input.sm-title { width: 100%; height: 42px; font-size: 19px; font-weight: 700; }
+
+.ai-body button.sm-link,
+.ai-body button.sm-link:hover {
+	height: auto;
+	padding: 2px 6px;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: var(--cs-primary);
+}
+.ai-body button.sm-link:hover { text-decoration: underline; }
+.ai-body button.sm-link:disabled { color: var(--cs-faint); background: none; }
+
+.sm-muted { color: var(--cs-muted); font-size: 13.5px; }
+.sm-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sm-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.sm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.sm-narrow { max-width: 820px; }
+.sm-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- 시작 ---------- */
+.sm-start { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
+.ai-body .sm-start button {
+	display: block;
+	height: auto;
+	padding: 24px 20px;
+	border-radius: var(--cs-radius-lg);
+	background: var(--cs-surface);
+	border-color: var(--cs-border-strong);
+	color: var(--cs-text);
+	text-align: left;
+	white-space: normal;
+}
+.ai-body .sm-start button:hover { background: var(--cs-primary-soft); border-color: var(--cs-primary); }
+.sm-start b { display: block; font-size: 17px; margin-bottom: 4px; }
+
+.sm-steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+.sm-steps span { padding: 3px 14px; border-radius: 999px; background: var(--cs-surface-3); color: var(--cs-muted); font-size: 13px; }
+.sm-steps span.sm-on { background: var(--cs-primary); color: #fff; font-weight: 700; }
+
+/* ---------- 작성 ---------- */
+.sm-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+.sm-cols > .ai-panel { display: flex; flex-direction: column; height: max(560px, calc(100vh - 250px)); margin: 0; }
+.sm-log, .sm-fields { flex: 1; min-height: 0; overflow: auto; position: relative; }
+.sm-msg { width: fit-content; max-width: 85%; margin: 0 0 10px; padding: 9px 14px; border-radius: 14px; white-space: pre-wrap; background: var(--cs-surface-3); }
+.sm-msg.sm-me { margin-left: auto; background: var(--cs-primary); color: #fff; border-bottom-right-radius: 4px; }
+.sm-msg.sm-wait { color: var(--cs-muted); }
+.sm-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ai-body .sm-choices button { height: auto; min-height: 32px; padding: 5px 14px; border-radius: 999px; white-space: normal; text-align: left; }
+.sm-composer { border-top: 1px solid var(--cs-border); padding-top: 10px; margin-top: 8px; }
+.sm-composer.sm-drag { background: var(--cs-primary-soft); }
+.sm-composer .sm-row { align-items: flex-end; flex-wrap: nowrap; margin-bottom: 0; }
+.ai-body .sm-composer textarea { flex: 1; resize: none; }
+.sm-files { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 13px; }
+.sm-files span { display: inline-flex; align-items: center; gap: 2px; }
+
+.sm-itemtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.ai-body .sm-itemtabs button { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; line-height: 30px; }
+.ai-body .sm-itemtabs button.sm-on { background: var(--cs-primary-soft); border-color: var(--cs-primary); color: var(--cs-primary); }
+.sm-mode { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+
+.sm-field { border: 1px solid var(--cs-border); border-radius: var(--cs-radius); padding: 9px 12px; margin-bottom: 8px; }
+.sm-field.sm-flash { animation: sm-flash 2.5s ease-out; }
+@keyframes sm-flash { from { background: #fde68a; } }
+@media (prefers-reduced-motion: reduce) { .sm-field.sm-flash { animation: none; border-color: var(--cs-warning); } }
+.sm-field-head { display: flex; justify-content: space-between; align-items: center; color: var(--cs-muted); font-size: 13px; }
+.sm-empty { color: var(--cs-faint); }
+
+.sm-tag { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.sm-tag-ok { background: var(--cs-success-soft); color: var(--cs-success); }
+.sm-tag-warn { background: var(--cs-warning-soft); color: var(--cs-warning); }
+.sm-tag-info { background: var(--cs-primary-soft); color: var(--cs-primary); }
+.sm-tag-off { background: var(--cs-surface-3); color: var(--cs-muted); }
+.sm-tag-bad { background: var(--cs-danger-soft); color: var(--cs-danger); }
+
+.sm-note { background: var(--cs-primary-soft); border-radius: var(--cs-radius); padding: 10px 12px; margin: 10px 0; }
+.sm-warn { background: var(--cs-warning-soft); border-radius: var(--cs-radius); padding: 10px 12px; margin: 10px 0; }
+.sm-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.sm-mobile-tabs { display: none; }
+
+/* ---------- 목록과 상세 ---------- */
+.sm-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.sm-card.sm-mine { border-left: 5px solid var(--cs-warning); }
+.sm-card b { display: block; margin: 4px 0 0; font-size: 16px; }
+
+.sm-modal { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; overflow: auto; padding: 40px 16px; background: rgba(15, 23, 38, 0.5); }
+.ai-body .sm-modal-card { width: 820px; max-width: 100%; margin: 0; font-size: 15px; }
+
+.sm-markdown.markdown-body { background: transparent; font-family: var(--cs-font); font-size: 14px; }
+.sm-scroll { max-height: 70vh; overflow: auto; }
+
+.sm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+
+.sm-toast { position: fixed; left: 50%; bottom: 24px; z-index: 60; transform: translateX(-50%); max-width: 90vw; padding: 10px 20px; border-radius: var(--cs-radius); background: #18212f; color: #fff; }
+.sm-toast[hidden] { display: none; }
+
+@media (max-width: 1100px) {
+	.sm-two { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 900px) {
+	.sm-start, .sm-cols { grid-template-columns: minmax(0, 1fr); }
+	.sm-mobile-tabs { display: flex; }
+	.sm-cols[data-tab="chat"] > .sm-draft, .sm-cols[data-tab="draft"] > .sm-chat { display: none; }
+}
+
+.sm-app .document-list-table tbody tr.wa-selected td { background: var(--cs-primary-soft); }
+.sm-app .document-list-table { width: 100%; }

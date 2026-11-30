@@ -113,7 +113,8 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step38");
 		flow.step("step38");
 
-		assertThat(flow.currentStepId()).isEqualTo("step09");
+		// 승인(step09) 앞에서 참고 기능 코드를 모으는 step78로 간다
+		assertThat(flow.currentStepId()).isEqualTo("step78");
 		assertThat(Files.readString(impact, StandardCharsets.UTF_8)).contains("IMPACT_FIX");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("NEW_REQUIREMENT");
 	}

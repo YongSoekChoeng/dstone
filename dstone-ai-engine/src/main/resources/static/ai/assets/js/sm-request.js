@@ -1,0 +1,680 @@
+/**
+ * 고객요청서 작성(ai/sm/request-write.html). 왼쪽은 대화와 첨부, 오른쪽은 요청서입니다.
+ * 주소에 ?id=요청번호 가 있으면 그 요청을 이어서 쓰고, 없으면 새 요청을 시작합니다.
+ * 원본은 서버의 요청 초안입니다. 직접 고친 내용은 바로 저장하고, 저장은 한 줄로 세워 순서대로 보냅니다.
+ */
+(function () {
+
+	var Sm = DstoneSm;
+	var el = Sm.el;
+	var button = Sm.button;
+
+	var app, options, view, requestId;
+	var state = { step: 1, current: 0, tab: "chat", busy: null, changed: [], undo: [], pending: [], typed: "", findings: null };
+	var saving = Promise.resolve();
+	var freeTimer = null;
+
+	document.addEventListener("DOMContentLoaded", function () {
+		app = document.getElementById("sm-app");
+		requestId = new URLSearchParams(location.search).get("id");
+		Sm.api("GET", "options").then(function (result) {
+			options = result;
+			if (!requestId) {
+				showStart();
+				return;
+			}
+			return reload().then(function () {
+				if (!view.editable) {
+					location.replace("/ai/sm/request-list.html?id=" + encodeURIComponent(requestId));
+					return;
+				}
+				render();
+			});
+		}).catch(function (error) {
+			Sm.fill(app, el("div", { "class": "ai-panel", text: error.message }));
+		});
+	});
+
+	/* ============================== 시작 ============================== */
+
+	function showStart() {
+		if (!options.projects.length) {
+			Sm.fill(app, el("div", { "class": "ai-panel", text: "등록된 대상 시스템이 없습니다. 전산팀에 문의해 주십시오." }));
+			return;
+		}
+		var project = el("select", { id: "sm-project" }, options.projects.map(function (one) {
+			return el("option", { value: one.projectId, text: one.projectName });
+		}));
+		function start(title, mode) {
+			Sm.api("POST", "requests", { projectId: project.value, title: title, mode: mode }).then(function (result) {
+				location.href = "/ai/sm/request-write.html?id=" + encodeURIComponent(result.requestId);
+			}).catch(Sm.fail);
+		}
+		function card(title, description) {
+			return el("button", { type: "button", onclick: function () { start(null, "talk"); } },
+				[el("b", { text: title }), el("span", { "class": "sm-muted", text: description })]);
+		}
+		Sm.fill(app, [
+			el("section", { "class": "cs-page-head" }, [el("h2", { text: "무엇을 도와드릴까요?" }),
+				el("p", { text: "대상 시스템을 고르고 가까운 것을 선택해 주십시오. 한 요청에 여러 사안을 담을 수 있습니다." })]),
+			el("div", { "class": "sm-row" }, [el("label", { "for": "sm-project", text: "대상 시스템" }), project]),
+			el("div", { "class": "sm-start" }, [
+				card("화면 개선", "항목 추가, 순서 변경, 내려받기"),
+				card("새 기능 요청", "지금은 수작업으로 하는 업무를 시스템에서"),
+				card("오류 신고", "동작하지 않거나 값이 이상한 경우")
+			]),
+			el("p", {}, button("정해진 순서 없이 자유롭게 작성하기", function () { start(null, "free"); }, "plain"))
+		]);
+	}
+
+	/* ============================== 읽기와 저장 ============================== */
+
+	function reload() {
+		return Sm.api("GET", Sm.requestPath(requestId)).then(function (result) {
+			view = result;
+			state.current = Math.min(state.current, view.content.items.length - 1);
+			if (view.content.items.length === 1 && view.content.items[0].mode === "free" && view.messages.length <= 1) {
+				state.tab = "draft";
+			}
+		});
+	}
+
+	function item() {
+		return view.content.items[state.current];
+	}
+
+	function itemName(one) {
+		return one.id + " " + (one.name || "새 항목");
+	}
+
+	function copy(value) {
+		return JSON.parse(JSON.stringify(value));
+	}
+
+	/** 바꾸기 전 모습을 남긴다([되돌리기]) */
+	function remember(content) {
+		state.undo.push(content || copy(view.content));
+		if (state.undo.length > 20) {
+			state.undo.shift();
+		}
+	}
+
+	/** 지금 화면의 내용을 저장한다. quiet면 입력 중이므로 화면을 다시 그리지 않는다 */
+	function save(quiet) {
+		clearTimeout(freeTimer);
+		freeTimer = null;
+		saving = saving.then(function () {
+			var revision = view.request.revision;
+			return Sm.api("PUT", Sm.requestPath(requestId), { title: view.request.title, content: view.content, revision: revision }).then(function () {
+				view.request.revision = revision + 1;
+				if (view.request.status === "CONFIRM_WAIT") {
+					view.request.status = "REVIEW";
+				}
+			});
+		}).catch(function (error) {
+			Sm.fail(error);
+			return reload().then(render);
+		});
+		if (!quiet) {
+			render();
+		}
+		return saving;
+	}
+
+	/** 아직 보내지 않은 입력을 저장하고 끝날 때까지 기다린다 */
+	function flush() {
+		if (freeTimer) {
+			save(true);
+		}
+		return saving;
+	}
+
+	function change(action) {
+		if (state.busy) {
+			return;
+		}
+		remember();
+		action();
+		save();
+	}
+
+	function undo() {
+		var last = state.undo.pop();
+		if (!last || state.busy) {
+			return;
+		}
+		last.seq = Math.max(last.seq, view.content.seq);
+		view.content = last;
+		state.current = Math.min(state.current, last.items.length - 1);
+		Sm.toast("방금 변경한 내용을 되돌렸습니다.");
+		save();
+	}
+
+	/* ============================== 대화 ============================== */
+
+	function say(text, attachmentIds, after) {
+		if (state.busy) {
+			return;
+		}
+		var ids = attachmentIds || state.pending.map(function (file) { return file.attachmentId; });
+		if (!text && !ids.length) {
+			return;
+		}
+		var before = copy(view.content);
+		var sent = state.pending;
+		state.busy = ids.length ? "첨부 파일을 확인하고 있습니다…" : "요청서에 정리하고 있습니다…";
+		state.typed = "";
+		state.pending = [];
+		view.messages.push({ role: "user", body: text + sent.map(function (file) { return "\n📎 " + file.fileName; }).join("") });
+		render();
+		flush().then(function () {
+			return Sm.api("POST", Sm.requestPath(requestId, "/messages"), { itemId: item().id, text: text, attachmentIds: ids });
+		}).then(function (result) {
+			return reload().then(function () {
+				state.busy = null;
+				state.changed = result.changed || [];
+				if (state.changed.length) {
+					remember(before);
+				}
+				if (after) {
+					after();
+				}
+				render();
+				if (result.newItem) {
+					suggestItem(result.newItem);
+				}
+			});
+		}).catch(function (error) {
+			// 입력한 말과 첨부는 그대로 되돌려, 다시 보낼 수 있게 한다.
+			state.busy = null;
+			state.typed = text;
+			state.pending = sent;
+			view.messages.pop();
+			Sm.fail(error);
+			render();
+		});
+	}
+
+	function suggestItem(title) {
+		var window_ = Sm.modal("새 사안을 따로 정리하시겠습니까?");
+		Sm.fill(window_.body, [
+			el("p", { text: "말씀하신 내용 중 \"" + title + "\"은(는) 다른 사안으로 보입니다." }),
+			el("div", { "class": "sm-actions" }, [
+				button("지금 항목에 그대로 둡니다", window_.close, "plain"),
+				button("새 항목으로 추가", function () {
+					window_.close();
+					addItem(title);
+				})
+			])
+		]);
+	}
+
+	function upload(files) {
+		if (state.busy || !files.length) {
+			return;
+		}
+		var list = Array.prototype.slice.call(files);
+		state.busy = "파일을 올리고 있습니다…";
+		render();
+		var chain = flush();
+		list.forEach(function (file) {
+			chain = chain.then(function () {
+				var form = new FormData();
+				form.append("file", file, file.name || "capture.png");
+				form.append("itemId", item().id);
+				return Sm.api("POST", Sm.requestPath(requestId, "/attachments"), form).then(function (result) {
+					state.pending.push({ attachmentId: result.attachmentId, fileName: file.name || "capture.png" });
+				});
+			});
+		});
+		chain.catch(Sm.fail).then(function () {
+			return reload();
+		}).then(function () {
+			state.busy = null;
+			render();
+		}).catch(Sm.fail);
+	}
+
+	function removeAttachment(attachment) {
+		if (state.busy || !confirm(attachment.fileName + " 파일을 삭제하시겠습니까?")) {
+			return;
+		}
+		Sm.api("DELETE", Sm.requestPath(requestId, "/attachments/" + attachment.attachmentId)).then(function () {
+			state.pending = state.pending.filter(function (file) { return file.attachmentId !== attachment.attachmentId; });
+			return reload();
+		}).then(render).catch(Sm.fail);
+	}
+
+	/* ============================== 항목 ============================== */
+
+	function addItem(name) {
+		change(function () {
+			var content = view.content;
+			var seq = content.seq + 1;
+			content.seq = seq;
+			content.items.push({ id: "R-" + (seq < 10 ? "0" : "") + seq, name: name || "", mode: "talk", free: "", fields: {}, extra: [] });
+			state.current = content.items.length - 1;
+			state.tab = "draft";
+		});
+	}
+
+	function removeItem() {
+		if (state.busy || !confirm(itemName(item()) + " 항목을 삭제하시겠습니까?")) {
+			return;
+		}
+		change(function () {
+			view.content.items.splice(state.current, 1);
+			state.current = Math.max(0, state.current - 1);
+		});
+	}
+
+	function isBlank(one) {
+		return !(one.free || "").trim() && !Object.keys(one.fields).length && !one.extra.length;
+	}
+
+	function remaining(one) {
+		if (one.mode === "free") {
+			return [];
+		}
+		return Object.keys(options.fields).filter(function (key) {
+			return !one.fields[key] || one.fields[key].status === "assumed";
+		}).map(function (key) { return options.fields[key]; });
+	}
+
+	/** 자유 작성 글을 칸으로 나눠 달라고 한다. 방식은 답을 받은 뒤에 바꿔, 나눈 내용이 모두 '확인 필요'가 되게 한다 */
+	function organize() {
+		var target = item();
+		if (!(target.free || "").trim()) {
+			Sm.toast("먼저 내용을 작성해 주십시오.");
+			return;
+		}
+		var id = target.id;
+		say(id + " 항목의 자유 작성 글을 항목별 칸으로 나눠 정리해 주십시오.", [], function () {
+			view.content.items.forEach(function (one) {
+				if (one.id === id && Object.keys(one.fields).length) {
+					one.mode = "talk";
+					save(true);
+				}
+			});
+		});
+	}
+
+	/* ============================== 화면: 작성 ============================== */
+
+	function render() {
+		if (state.step === 2) {
+			renderCheck();
+		} else if (state.step === 3) {
+			renderSend();
+		} else {
+			renderWrite();
+		}
+		state.changed = [];
+	}
+
+	function go(step) {
+		flush().then(function () {
+			state.step = step;
+			if (step === 2) {
+				state.findings = null;
+			}
+			render();
+			window.scrollTo(0, 0);
+			if (step === 2) {
+				check();
+			}
+		});
+	}
+
+	function draft() {
+		return view.request.status === "DRAFT";
+	}
+
+	function head() {
+		var title = el("input", { type: "text", "class": "sm-title", "aria-label": "요청 제목", value: view.request.title, maxlength: 200,
+			disabled: !!state.busy, onchange: function () {
+				if (title.value.trim()) {
+					view.request.title = title.value.trim();
+					save();
+				}
+			} });
+		var parts = [title,
+			el("div", { "class": "sm-muted" }, ["대상 시스템: " + (view.request.projectName || view.request.projectId) + "  ·  자동 저장됩니다  ·  지금 차례: "
+				+ Sm.turnOf(view.request.status) + "  ·  항목 " + view.content.items.length + "건  ", Sm.statusTag(view.request.status)])];
+		if (draft()) {
+			parts.push(el("div", { "class": "sm-steps" }, ["① 작성", "② 확인", "③ 보내기"].map(function (name, index) {
+				return el("span", { "class": state.step === index + 1 ? "sm-on" : null, text: name });
+			})));
+		} else {
+			parts.push(el("div", { "class": "sm-note", text: "전산팀에 보낸 요청입니다. 고친 내용은 바로 전달됩니다." }));
+		}
+		return el("div", {}, parts);
+	}
+
+	function openQuestions() {
+		return view.feedback.filter(function (one) { return !one.answer; });
+	}
+
+	function renderWrite() {
+		var tabs = el("div", { "class": "sm-tabs sm-mobile-tabs" }, [["chat", "대화"], ["draft", "요청서"]].map(function (one) {
+			return button(one[1], function () { state.tab = one[0]; render(); }, state.tab === one[0] ? null : "plain");
+		}));
+		var questions = openQuestions().length ? el("div", { "class": "sm-warn sm-between" }, [
+			el("span", { text: "전산팀의 질문이 " + openQuestions().length + "건 있습니다." }),
+			el("a", { href: "/ai/sm/request-list.html?id=" + encodeURIComponent(requestId), text: "답변하러 가기" })]) : null;
+		Sm.fill(app, [head(), questions, tabs, el("div", { "class": "sm-cols", "data-tab": state.tab }, [chatPanel(), draftPanel()])]);
+		var log = app.querySelector(".sm-log");
+		log.scrollTop = log.scrollHeight;
+		var changed = app.querySelector(".sm-flash");
+		var fields = app.querySelector(".sm-fields");
+		// 바뀐 칸이 보이지 않을 때만 그 칸으로 옮긴다.
+		if (changed && changed.offsetTop + changed.offsetHeight > fields.clientHeight) {
+			fields.scrollTop = changed.offsetTop - 8;
+		}
+	}
+
+	function chatPanel() {
+		var log = el("div", { "class": "sm-log", "aria-live": "polite" }, view.messages.map(function (message) {
+			return el("div", { "class": "sm-msg" + (message.role === "user" ? " sm-me" : ""), text: message.body });
+		}));
+		var last = view.messages[view.messages.length - 1];
+		if (state.busy) {
+			log.appendChild(el("div", { "class": "sm-msg sm-wait", text: state.busy }));
+		} else if (last && last.role === "assistant" && last.choices && last.choices.length) {
+			log.appendChild(el("div", { "class": "sm-choices" }, last.choices.concat("잘 모르겠습니다").map(function (choice) {
+				return button(String(choice), function () { say(String(choice)); }, "plain");
+			})));
+		}
+		var input = el("textarea", { placeholder: "내용을 입력해 주십시오 (Enter 전송, Shift+Enter 줄바꿈)", "aria-label": "메시지", rows: 2, value: state.typed,
+			maxlength: 8000, disabled: !!state.busy,
+			oninput: function () { state.typed = input.value; },
+			onkeydown: function (event) {
+				if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+					event.preventDefault();
+					say(input.value.trim());
+				}
+			},
+			onpaste: function (event) {
+				if (event.clipboardData.files.length) {
+					event.preventDefault();
+					upload(event.clipboardData.files);
+				}
+			} });
+		var file = el("input", { type: "file", multiple: true, hidden: true, onchange: function () { upload(file.files); } });
+		var pending = state.pending.length ? el("div", { "class": "sm-files" }, [el("span", { "class": "sm-muted", text: "[보내기]를 누르면 함께 확인합니다:" })]
+			.concat(state.pending.map(function (one) { return el("span", { text: "📎 " + one.fileName }); }))) : null;
+		var composer = el("div", { "class": "sm-composer",
+			ondragover: function (event) { event.preventDefault(); composer.classList.add("sm-drag"); },
+			ondragleave: function () { composer.classList.remove("sm-drag"); },
+			ondrop: function (event) { event.preventDefault(); composer.classList.remove("sm-drag"); upload(event.dataTransfer.files); } }, [
+			el("div", { "class": "sm-muted", text: "화면 캡처는 붙여 넣거나(Ctrl+V) 끌어다 놓으십시오. 이름·연락처 같은 개인정보는 가리고 올려 주십시오." }),
+			pending,
+			el("div", { "class": "sm-row" }, [button("파일 첨부", function () { file.click(); }, "plain", !!state.busy), input,
+				button("보내기", function () { say(input.value.trim()); }, null, !!state.busy)]),
+			file]);
+		return el("section", { "class": "ai-panel sm-chat", "aria-label": "대화" }, [log, composer]);
+	}
+
+	function box(label, tag, bodyText, actions, flash) {
+		return el("div", { "class": "sm-field" + (flash ? " sm-flash" : "") }, [
+			el("div", { "class": "sm-field-head" }, [el("span", { text: label }), tag]),
+			el("div", { "class": bodyText ? "sm-pre" : "sm-empty", text: bodyText || "아직 작성하지 않았습니다" }),
+			actions ? el("div", { "class": "sm-actions" }, actions) : null]);
+	}
+
+	/** 칸 하나를 그 자리에서 고친다 */
+	function edit(target, label, value, apply) {
+		if (state.busy) {
+			return;
+		}
+		var area = el("textarea", { "aria-label": label, value: value, rows: 4 });
+		Sm.fill(target, [el("div", { "class": "sm-field-head", text: label }), area, el("div", { "class": "sm-actions" }, [
+			button("취소", render, "link"),
+			button("저장", function () { change(function () { apply(area.value.trim()); }); })])]);
+		area.focus();
+	}
+
+	function fieldBox(one, key) {
+		var value = one.fields[key];
+		var label = options.fields[key];
+		var tag = !value ? null : value.status === "assumed" ? el("span", { "class": "sm-tag sm-tag-warn", text: "확인 필요" })
+			: el("span", { "class": "sm-tag sm-tag-ok", text: "✔ 작성됨" });
+		var node;
+		var actions = [];
+		if (value && value.status === "assumed") {
+			actions.push(button("맞습니다", function () { change(function () { value.status = "confirmed"; }); }, "link", !!state.busy));
+		}
+		actions.push(button("직접 수정", function () {
+			edit(node, label, value ? value.text : "", function (text) {
+				if (text) {
+					one.fields[key] = { text: text, status: "confirmed", source: "user" };
+				} else {
+					delete one.fields[key];
+				}
+			});
+		}, "link", !!state.busy));
+		node = box(label, tag, value && value.text, actions, state.changed.indexOf(one.id + "." + key) >= 0);
+		if (value && value.suggestion) {
+			node.appendChild(el("div", { "class": "sm-warn" }, [
+				el("div", { "class": "sm-muted", text: "AI의 수정 제안" }), el("div", { "class": "sm-pre", text: value.suggestion }),
+				el("div", { "class": "sm-actions" }, [
+					button("그대로 둡니다", function () { change(function () { delete value.suggestion; }); }, "link", !!state.busy),
+					button("제안대로 바꿉니다", function () {
+						change(function () { value.text = value.suggestion; delete value.suggestion; value.status = "confirmed"; });
+					}, "link", !!state.busy)])]));
+		}
+		return node;
+	}
+
+	function extraBox(one, extra, index) {
+		var node;
+		node = box(extra.label, el("span", { "class": "sm-tag sm-tag-info", text: "직접 추가" }), extra.text, [
+			button("삭제", function () { change(function () { one.extra.splice(index, 1); }); }, "link", !!state.busy),
+			button("직접 수정", function () { edit(node, extra.label, extra.text, function (text) { extra.text = text; }); }, "link", !!state.busy)]);
+		return node;
+	}
+
+	function addExtra(one, list) {
+		if (state.busy) {
+			return;
+		}
+		var name = el("input", { type: "text", "class": "sm-wide", maxlength: 100, placeholder: "칸 이름 (예: 희망 완료일, 관련 부서)", "aria-label": "칸 이름" });
+		var form = el("div", { "class": "sm-field" }, [name, el("div", { "class": "sm-actions" }, [button("취소", render, "link"), button("추가", function () {
+			if (name.value.trim()) {
+				change(function () { one.extra.push({ label: name.value.trim(), text: "" }); });
+			}
+		})])]);
+		list.appendChild(form);
+		list.scrollTop = list.scrollHeight;
+		name.focus();
+	}
+
+	function attachmentList(one) {
+		var mine = view.attachments.filter(function (file) { return file.itemId === one.id || !file.itemId; });
+		if (!mine.length) {
+			return null;
+		}
+		return el("div", { "class": "sm-field" }, [el("div", { "class": "sm-field-head", text: "첨부" })].concat(mine.map(function (file) {
+			var read = file.contentText ? "AI가 읽은 내용" : "내용을 읽지 않았습니다";
+			return el("div", {}, [el("div", { "class": "sm-row" }, [
+				el("a", { href: "/console/sm/" + Sm.requestPath(requestId, "/attachments/" + file.attachmentId), target: "_blank", text: "📎 " + file.fileName }),
+				button("삭제", function () { removeAttachment(file); }, "link", !!state.busy)]),
+				el("details", {}, [el("summary", { "class": "sm-muted", text: read }), el("div", { "class": "sm-pre sm-muted", text: file.contentText || "" })])]);
+		})));
+	}
+
+	function draftPanel() {
+		var one = item();
+		var left = remaining(one);
+		var tabs = el("div", { "class": "sm-itemtabs" }, view.content.items.map(function (other, index) {
+			var mark = isBlank(other) || remaining(other).length ? "● " : "✔ ";
+			return el("button", { type: "button", "class": index === state.current ? "sm-on" : "kn-plain", text: mark + itemName(other), title: itemName(other),
+				disabled: !!state.busy, onclick: function () { flush().then(function () { state.current = index; render(); }); } });
+		}).concat(button("+ 항목 추가", function () { addItem(""); }, "link", !!state.busy)));
+		var name = el("input", { type: "text", "class": "sm-wide", maxlength: 200, placeholder: "항목 이름", "aria-label": "항목 이름", value: one.name,
+			disabled: !!state.busy, onchange: function () { change(function () { one.name = name.value.trim(); }); } });
+		var mode = el("div", { "class": "sm-mode", role: "radiogroup", "aria-label": "작성 방식" }, [["talk", "항목별 작성"], ["free", "자유 작성"]].map(function (kind) {
+			var radio = el("input", { type: "radio", name: "sm-mode", checked: one.mode === kind[0], disabled: !!state.busy,
+				onchange: function () { change(function () { one.mode = kind[0]; }); } });
+			return el("label", {}, [radio, " " + kind[1]]);
+		}));
+		var list = el("div", { "class": "sm-fields" }, name);
+		if (one.mode === "free") {
+			var free = el("textarea", { "aria-label": "자유 작성 내용", rows: 9, maxlength: 20000, value: one.free, disabled: !!state.busy,
+				placeholder: "원하는 대로 작성해 주십시오. 메일이나 메신저 내용을 붙여 넣으셔도 됩니다.",
+				oninput: function () {
+					one.free = free.value;
+					clearTimeout(freeTimer);
+					freeTimer = setTimeout(function () { save(true); }, 1500);
+				},
+				onchange: function () {
+					if (freeTimer) {
+						save(true);
+					}
+				} });
+			list.appendChild(free);
+			list.appendChild(el("div", { "class": "sm-actions" }, button("AI에게 항목별 정리 맡기기", organize, "plain", !!state.busy)));
+		} else {
+			if ((one.free || "").trim()) {
+				list.appendChild(box("작성한 원문", null, one.free));
+			}
+			Object.keys(options.fields).forEach(function (key) { list.appendChild(fieldBox(one, key)); });
+		}
+		one.extra.forEach(function (extra, index) { list.appendChild(extraBox(one, extra, index)); });
+		list.appendChild(el("div", { "class": "sm-actions" }, button("+ 칸 추가", function () { addExtra(one, list); }, "link", !!state.busy)));
+		var files = attachmentList(one);
+		if (files) {
+			list.appendChild(files);
+		}
+		var note = one.mode === "free" ? "자유 작성 항목은 작성한 내용 그대로 보낼 수 있습니다."
+			: left.length ? "다음 내용을 알려 주시면 정확히 전달됩니다: " + left.join(", ") : "이 항목에 필요한 내용이 모두 작성되었습니다.";
+		return el("section", { "class": "ai-panel sm-draft", "aria-label": "요청서" }, [
+			el("div", { "class": "sm-between" }, [el("h3", { text: "요청서" }), el("div", {}, [
+				state.undo.length ? button("↶ 되돌리기", undo, "link", !!state.busy) : null,
+				view.content.items.length > 1 ? button("항목 삭제", removeItem, "link", !!state.busy) : null])]),
+			tabs, mode, list,
+			el("div", { "class": left.length ? "sm-warn" : "sm-note", text: note }),
+			el("div", { "class": "sm-actions" }, draft()
+				? [button("작성 취소", cancel, "link", !!state.busy), button("전체 확인", function () { go(2); }, null, !!state.busy)]
+				: [el("a", { "class": "cs-btn", href: "/ai/sm/request-list.html?id=" + encodeURIComponent(requestId), text: "요청 상세 보기" })])]);
+	}
+
+	function cancel() {
+		if (!confirm("이 요청을 취소하시겠습니까? 취소한 요청은 다시 쓸 수 없습니다.")) {
+			return;
+		}
+		Sm.api("POST", Sm.requestPath(requestId, "/cancel")).then(function () {
+			location.href = "/ai/sm/request-list.html";
+		}).catch(Sm.fail);
+	}
+
+	/* ============================== 화면: 확인 ============================== */
+
+	function check() {
+		Sm.api("POST", Sm.requestPath(requestId, "/check")).then(function (result) {
+			state.findings = result.findings || [];
+		}).catch(function (error) {
+			state.findings = error;
+		}).then(function () {
+			if (state.step === 2) {
+				render();
+			}
+		});
+	}
+
+	function goEdit(index) {
+		state.current = index;
+		state.tab = "draft";
+		go(1);
+	}
+
+	function summary(one, index) {
+		var panel = el("div", { "class": "ai-panel" }, el("div", { "class": "sm-between" }, [el("h3", { text: itemName(one) }),
+			button("수정", function () { goEdit(index); }, "link")]));
+		if ((one.free || "").trim()) {
+			panel.appendChild(box("작성한 원문", null, one.free));
+		}
+		Object.keys(options.fields).forEach(function (key) {
+			var value = one.fields[key];
+			if (one.mode === "free" && (!value || value.status === "assumed")) {
+				return;
+			}
+			var row = box(options.fields[key], null, value && value.text);
+			if (value && value.status === "assumed") {
+				row.appendChild(el("div", { "class": "sm-warn" }, ["AI가 추정해 작성했습니다. 확인하기 전에는 요청서에 넣지 않습니다.",
+					el("div", { "class": "sm-actions" }, [button("수정", function () { goEdit(index); }, "plain"),
+						button("맞습니다", function () { change(function () { value.status = "confirmed"; }); })])]));
+			}
+			panel.appendChild(row);
+		});
+		one.extra.forEach(function (extra) { panel.appendChild(box(extra.label, null, extra.text)); });
+		if (isBlank(one)) {
+			panel.appendChild(el("div", { "class": "sm-warn", text: "내용이 없는 항목입니다. 작성하거나 삭제해 주십시오." }));
+		}
+		return panel;
+	}
+
+	function findingsPanel() {
+		var body;
+		if (state.findings === null) {
+			body = el("p", { "class": "sm-muted", text: "AI가 요청서를 살펴보고 있습니다…" });
+		} else if (state.findings instanceof Error) {
+			body = el("div", {}, [el("p", { text: "지금은 살펴보지 못했습니다. 그대로 진행하셔도 됩니다." }),
+				button("다시 시도", function () { state.findings = null; render(); check(); }, "plain")]);
+		} else if (!state.findings.length) {
+			body = el("p", { text: "더 확인할 내용을 찾지 못했습니다." });
+		} else {
+			body = el("ul", {}, state.findings.map(function (finding) {
+				return el("li", { text: (finding.itemId ? finding.itemId + " · " : "") + finding.message });
+			}));
+		}
+		return el("div", { "class": "ai-panel" }, [el("h3", { text: "AI가 살펴본 의견 (참고용)" }), body]);
+	}
+
+	function renderCheck() {
+		Sm.fill(app, el("div", { "class": "sm-narrow" }, [head(), findingsPanel(),
+			el("p", { "class": "sm-muted", text: "전산팀에는 아래 내용으로 전달됩니다." })]
+			.concat(view.content.items.map(summary), [
+				view.attachments.length ? el("p", { "class": "sm-muted",
+					text: "첨부: " + view.attachments.map(function (file) { return file.fileName; }).join(", ") }) : null,
+				el("div", { "class": "sm-actions" }, [button("← 계속 작성", function () { go(1); }, "plain"),
+					button("다음: 보내기", function () { go(3); })])])));
+	}
+
+	/* ============================== 화면: 보내기 ============================== */
+
+	function renderSend() {
+		var blank = view.content.items.filter(isBlank);
+		var left = view.content.items.filter(function (one) { return !isBlank(one) && remaining(one).length; });
+		var who = el("select", { id: "sm-ops" }, options.opsUsers.map(function (user) {
+			return el("option", { value: user.userId, text: user.userName });
+		}));
+		var reason = left.length ? el("textarea", { id: "sm-reason", rows: 3, maxlength: 1000, placeholder: "예: 자세한 내용은 회의에서 설명하겠습니다",
+			oninput: function () { send.disabled = blank.length > 0 || !reason.value.trim(); } }) : null;
+		var send = button("전산팀에 보내기", function () {
+			send.disabled = true;
+			Sm.api("POST", Sm.requestPath(requestId, "/send"), { opsId: who.value, reason: reason ? reason.value : null }).then(function () {
+				location.href = "/ai/sm/request-list.html?sent=" + encodeURIComponent(requestId);
+			}).catch(function (error) {
+				send.disabled = false;
+				Sm.fail(error);
+			});
+		}, null, blank.length > 0 || left.length > 0 || !options.opsUsers.length);
+		var panel = el("div", { "class": "ai-panel" }, [el("h3", { text: "전산 담당자를 선택해 주십시오 (항목 " + view.content.items.length + "건)" }),
+			el("div", { "class": "sm-row" }, [el("label", { "for": "sm-ops", text: "전산 담당자" }), who]),
+			options.opsUsers.length ? null : el("div", { "class": "sm-warn", text: "지정할 수 있는 전산 담당자가 없습니다. 관리자에게 문의해 주십시오." })]);
+		if (blank.length) {
+			panel.appendChild(el("div", { "class": "sm-warn",
+				text: "내용이 없는 항목은 작성하거나 삭제해야 보낼 수 있습니다: " + blank.map(itemName).join(", ") }));
+		}
+		if (left.length) {
+			panel.appendChild(el("div", { "class": "sm-warn sm-pre", text: "작성하거나 확인하지 않은 내용이 있습니다.\n"
+				+ left.map(function (one) { return "· " + itemName(one) + ": " + remaining(one).join(", "); }).join("\n") }));
+			panel.appendChild(el("label", { "for": "sm-reason", text: "이대로 보내시려면 사유를 적어 주십시오." }));
+			panel.appendChild(reason);
+		}
+		Sm.fill(app, el("div", { "class": "sm-narrow" }, [head(), panel,
+			el("div", { "class": "sm-actions" }, [button("← 다시 확인", function () { go(2); }, "plain"), send])]));
+	}
+
+})();

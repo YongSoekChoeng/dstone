@@ -3,6 +3,8 @@ package net.dstone.ai.support;
 import javax.sql.DataSource;
 
 import org.mockito.Mockito;
+import org.mockito.invocation.InvocationOnMock;
+import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationContext;
@@ -10,6 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.core.RedisTemplate;
 
+import net.dstone.ai.sm.SmStore;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileStore;
 
@@ -21,6 +24,7 @@ import net.dstone.ai.runtime.workflow.file.WorkFlowFileStore;
  *   InMemoryWorkFlowExecutionStore  PostgreSQL 실행 기록   WorkFlowExecutor가 step마다 실행 상태를 저장합니다
  *   InMemoryWorkFlowFileStore       PostgreSQL 파일 기록   파일 Tool이 step별로 읽고 쓴 파일을 기록합니다
  *   InMemoryEvalRunStore            PostgreSQL 평가 실행   평가 기능(runtime.eval)이 평가 결과를 남깁니다
+ *   SmStore(Mockito)                PostgreSQL 업무 요청   실행 권한을 볼 때 요청에 딸린 실행인지 묻습니다(대역은 늘 아니라고 답합니다)
  *   DataSource(Mockito)             PostgreSQL 접속        ConfigMapper가 MyBatis 세션을 만들려면 DataSource가 있어야 합니다(쓰이지는 않음)
  *   RedisTemplate(Mockito)          Redis 접속             RateLimitFilter가 주입받습니다(테스트 설정에서 요청 제한은 꺼져 있음)
  *   TestChatProviders               model.provider의 ChatModel  기본이 아닌 provider도 대역을 쓰고, 어떤 provider를 만들었는지 기록합니다
@@ -52,6 +56,19 @@ public class TestEngineConfig {
 	@Primary
 	public InMemoryEvalRunStore inMemoryEvalRunStore() {
 		return new InMemoryEvalRunStore();
+	}
+
+	/** 업무 요청(SM) 저장소 대역입니다. 아무 값도 돌려주지 않아, 테스트의 실행은 요청에 딸리지 않은 실행이 됩니다. */
+	@Bean
+	@Primary
+	public SmStore smStoreDouble() {
+		return Mockito.mock(SmStore.class, new Answer<Object>() {
+			@Override
+			public Object answer(InvocationOnMock invocation) {
+				// Mockito 기본값은 Map에 빈 맵을 돌려주므로, "행이 없음"이 되도록 null을 답합니다.
+				return null;
+			}
+		});
 	}
 
 	/** MyBatis 세션을 만들 때만 필요한 DataSource입니다. 실제로 접속하는 일은 없습니다. */

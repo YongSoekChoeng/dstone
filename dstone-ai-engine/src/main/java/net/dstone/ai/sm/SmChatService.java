@@ -1,0 +1,247 @@
+package net.dstone.ai.sm;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.ai.content.Media;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import net.dstone.ai.common.definition.agent.AgentDefinition;
+import net.dstone.ai.common.registry.AgentRegistry;
+import net.dstone.ai.common.security.ApiKeyAuthFilter;
+import net.dstone.ai.runtime.agent.AgentExecutor;
+import net.dstone.ai.tools.knowledge.KnowledgeDocTool;
+import net.dstone.common.core.BaseObject;
+import net.dstone.common.utils.StringUtil;
+
+/**
+ * <pre>
+ * 업무 요청 화면에서 AI를 부르는 일입니다. 말 한 번에 Agent를 한 번 부릅니다.
+ * 대화 기억은 Redis가 아니라 DB의 요청 초안과 최근 대화를 입력으로 넘겨 이어 갑니다.
+ * </pre>
+ */
+@Service
+public class SmChatService extends BaseObject {
+
+	private static final int HISTORY_MESSAGES = 12;
+	private static final int PROMPT_ATTACHMENT_CHARS = 6000;
+	private static final int MAX_MESSAGE = 8000;
+	private static final int MAX_IMAGES = 4;
+	/** 이보다 짧은 말("네", 선택지 하나)은 문서를 찾지 않습니다 */
+	private static final int MIN_SEARCH_CHARS = 12;
+	private static final int SEARCH_COUNT = 3;
+
+	/** 답을 만드는 중인 요청. 같은 요청의 말이 겹치지 않게 합니다. */
+	private final Set<String> busy = ConcurrentHashMap.newKeySet();
+
+	@Autowired
+	private SmStore store;
+	@Autowired
+	private SmSettings settings;
+	@Autowired
+	private SmRequestService requestService;
+	@Autowired
+	private SmAttachmentService attachmentService;
+	@Autowired
+	private AgentRegistry agentRegistry;
+	@Autowired
+	private AgentExecutor agentExecutor;
+	@Autowired
+	private KnowledgeDocTool knowledgeDocTool;
+
+	/**
+	 * 작성자의 말과 첨부를 Agent에 넘기고, 답과 초안 변경분을 저장합니다.
+	 *
+	 * @return {changed: 바뀐 칸, newItem: 새 항목 제안(없으면 null)}
+	 */
+	public Map<String, Object> turn(String requestId, SmUser user, String itemId, String text, List<Long> attachmentIds) {
+		Map<String, Object> request = this.requestService.requireEditable(requestId, user);
+		String message = text == null ? "" : SmContent.cut(text.trim(), MAX_MESSAGE);
+		if (StringUtil.isEmpty(message) && attachmentIds.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "내용을 입력해 주십시오.");
+		}
+		if (!this.busy.add(requestId)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "앞의 말씀에 답하는 중입니다. 잠시만 기다려 주십시오.");
+		}
+		try {
+			String projectId = SmContent.text(request.get("projectId"));
+			List<Map<String, Object>> files = new ArrayList<Map<String, Object>>();
+			List<Media> images = new ArrayList<Media>();
+			StringBuilder names = new StringBuilder();
+			for (Map<String, Object> attachment : this.attachmentService.list(requestId)) {
+				if (!attachmentIds.contains(Long.valueOf(((Number) attachment.get("attachmentId")).longValue()))) {
+					continue;
+				}
+				Map<String, Object> file = new LinkedHashMap<String, Object>();
+				file.put("id", String.valueOf(attachment.get("attachmentId")));
+				file.put("name", attachment.get("fileName"));
+				String mediaType = SmContent.text(attachment.get("mediaType"));
+				if (mediaType.startsWith("image/") && images.size() < MAX_IMAGES) {
+					images.add(this.attachmentService.mediaOf(this.attachmentService.fileOf(projectId, requestId, attachment), mediaType));
+					file.put("content", "이 메시지에 함께 보낸 " + images.size() + "번째 이미지");
+				} else {
+					String content = SmContent.text(attachment.get("contentText"));
+					file.put("content", StringUtil.isEmpty(content) ? "(내용을 읽지 못했습니다)" : SmContent.cut(content, PROMPT_ATTACHMENT_CHARS));
+				}
+				files.add(file);
+				names.append("\n📎 ").append(attachment.get("fileName"));
+			}
+
+			Map<String, Object> input = new LinkedHashMap<String, Object>();
+			input.put("project_id", projectId);
+			input.put("project_name", SmContent.text(request.get("projectName")));
+			input.put("request_title", SmContent.text(request.get("title")));
+			input.put("draft", this.requestService.contentOf(request));
+			input.put("current_item", StringUtil.isEmpty(itemId) ? "" : itemId);
+			input.put("history", this.recentHistory(requestId));
+			input.put("questions", this.openQuestions(requestId));
+			input.put("message", StringUtil.isEmpty(message) ? "(파일만 올렸습니다)" : message);
+			input.put("attachments", files);
+			input.put("documents", this.relatedDocuments(projectId, message));
+
+			Map<?, ?> answer = (Map<?, ?>) this.agentExecutor.callWithMedia(this.agent(this.settings.interviewAgent()), ApiKeyAuthFilter.CONSOLE_CALLER, input, images);
+
+			this.requestService.addMessage(requestId, "user", user.userId(), itemId, (message + names).strip(), null);
+			List<String> changed = this.applyChanges(requestId, user, answer.get("changes"));
+			this.saveDescriptions(requestId, attachmentIds, answer.get("attachments"));
+
+			String reply = SmContent.text(answer.get("reply")).trim();
+			List<Object> choices = new ArrayList<Object>();
+			String questionItem = itemId;
+			if (answer.get("question") instanceof Map<?, ?> question && !StringUtil.isEmpty(SmContent.text(question.get("text")))) {
+				String asked = SmContent.text(question.get("text")).trim();
+				if (!reply.contains(asked)) {
+					reply = (reply + "\n\n" + asked).strip();
+				}
+				if (question.get("choices") instanceof List<?> list) {
+					choices.addAll(list);
+				}
+				questionItem = SmContent.text(question.get("itemId"));
+			}
+			this.requestService.addMessage(requestId, "assistant", null, SmContent.cut(questionItem, 10), reply, choices);
+			this.requestService.writeDocument(requestId);
+
+			Map<String, Object> result = new LinkedHashMap<String, Object>();
+			result.put("changed", changed);
+			result.put("newItem", answer.get("newItem") instanceof Map<?, ?> item ? item.get("title") : null);
+			return result;
+		} finally {
+			this.busy.remove(requestId);
+		}
+	}
+
+	/**
+	 * <pre>
+	 * 이번 말과 가까운 업무 문서 조각(묶음 이름 = 프로젝트ID)을 한 번 찾습니다.
+	 * Agent가 직접 검색하게 하면 대화 한 번에 검색을 수십 번 되풀이할 수 있어 서버가 정해진 만큼만 찾아 넘깁니다.
+	 * 문서가 없거나 검색 서버에 닿지 못하면 빈 글입니다.
+	 * </pre>
+	 */
+	private String relatedDocuments(String projectId, String message) {
+		if (message.length() < MIN_SEARCH_CHARS) {
+			return "";
+		}
+		try {
+			String found = this.knowledgeDocTool.knowledgeSearchDocs(SmContent.cut(message, 500), projectId, null, Integer.valueOf(SEARCH_COUNT));
+			return found != null && found.contains("documentId=") ? SmContent.cut(found, PROMPT_ATTACHMENT_CHARS) : "";
+		} catch (RuntimeException e) {
+			this.info("업무 문서를 찾지 못했습니다: " + e.getMessage());
+			return "";
+		}
+	}
+
+	/** 보내기 전에 요청서의 모호한 곳, 어긋난 곳, 빠진 곳을 AI가 짚습니다. 판정이 아니라 참고용입니다. */
+	public Object check(String requestId, SmUser user) {
+		Map<String, Object> request = this.requestService.require(requestId, user);
+		Map<String, Object> input = new LinkedHashMap<String, Object>();
+		input.put("document", this.requestService.document(request));
+		Map<?, ?> answer = (Map<?, ?>) this.agentExecutor.callWithMedia(this.agent(this.settings.reviewAgent()), ApiKeyAuthFilter.CONSOLE_CALLER, input, null);
+		return answer.get("findings");
+	}
+
+	/** 전산 담당자의 질문을 현업이 읽기 쉬운 말로 바꿔 제안합니다. 보낼지는 담당자가 정합니다. */
+	public Object polish(String requestId, SmUser user, String itemId, String question) {
+		Map<String, Object> request = this.requestService.requireOps(requestId, user);
+		if (StringUtil.isEmpty(question)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "바꿀 질문을 입력해 주십시오.");
+		}
+		Map<String, Object> input = new LinkedHashMap<String, Object>();
+		input.put("document", this.requestService.document(request));
+		input.put("item_id", StringUtil.isEmpty(itemId) ? "" : itemId);
+		input.put("question", SmContent.cut(question, 4000));
+		return this.agentExecutor.callWithMedia(this.agent(this.settings.questionAgent()), ApiKeyAuthFilter.CONSOLE_CALLER, input, null);
+	}
+
+	private AgentDefinition agent(String agentId) {
+		return this.agentRegistry.resolve(agentId, ApiKeyAuthFilter.CONSOLE_CALLER);
+	}
+
+	/** 답을 만드는 사이에 작성자가 직접 고쳤을 수 있어, 최신 내용을 다시 읽어 변경분만 얹습니다. */
+	private List<String> applyChanges(String requestId, SmUser user, Object changes) {
+		for (int attempt = 0; attempt < 3; attempt++) {
+			Map<String, Object> latest = this.requestService.requireEditable(requestId, user);
+			Map<String, Object> content = this.requestService.contentOf(latest);
+			List<String> changed = SmContent.apply(content, changes);
+			if (changed.isEmpty()) {
+				return changed;
+			}
+			String title = SmContent.text(latest.get("title"));
+			String firstName = SmContent.text(SmContent.items(content).get(0).get("name"));
+			if ("새 요청".equals(title) && !StringUtil.isEmpty(firstName)) {
+				title = firstName;
+			}
+			if (this.requestService.saveContent(requestId, title, content, ((Number) latest.get("revision")).intValue())) {
+				this.requestService.backToReview(latest, user);
+				return changed;
+			}
+		}
+		throw new ResponseStatusException(HttpStatus.CONFLICT, "저장이 겹쳤습니다. 다시 말씀해 주십시오.");
+	}
+
+	private void saveDescriptions(String requestId, List<Long> sentIds, Object descriptions) {
+		if (!(descriptions instanceof List<?> list)) {
+			return;
+		}
+		for (Map<String, Object> attachment : this.attachmentService.list(requestId)) {
+			long id = ((Number) attachment.get("attachmentId")).longValue();
+			// 문서는 뽑아 둔 글자를 그대로 두고, 이미지만 AI가 읽은 설명을 적습니다.
+			if (!sentIds.contains(Long.valueOf(id)) || !SmContent.text(attachment.get("mediaType")).startsWith("image/")) {
+				continue;
+			}
+			for (Object one : list) {
+				if (one instanceof Map<?, ?> found && String.valueOf(id).equals(SmContent.text(found.get("id")))) {
+					this.store.write("updateAttachmentText", SmStore.params("requestId", requestId, "attachmentId", Long.valueOf(id),
+						"contentText", SmContent.cut(SmContent.text(found.get("description")), 8000)));
+				}
+			}
+		}
+	}
+
+	private String recentHistory(String requestId) {
+		List<Map<String, Object>> messages = this.store.list("selectMessageList", SmStore.params("requestId", requestId));
+		StringBuilder history = new StringBuilder();
+		for (int i = Math.max(0, messages.size() - HISTORY_MESSAGES); i < messages.size(); i++) {
+			Map<String, Object> message = messages.get(i);
+			history.append("user".equals(message.get("role")) ? "작성자: " : "도우미: ").append(SmContent.cut(SmContent.text(message.get("body")), 1500)).append("\n");
+		}
+		return history.toString();
+	}
+
+	private String openQuestions(String requestId) {
+		StringBuilder questions = new StringBuilder();
+		for (Map<String, Object> one : this.store.list("selectFeedbackList", SmStore.params("requestId", requestId))) {
+			if (one.get("answer") == null) {
+				questions.append(SmContent.text(one.get("itemId"))).append(" ").append(one.get("question")).append("\n");
+			}
+		}
+		return questions.toString();
+	}
+
+}

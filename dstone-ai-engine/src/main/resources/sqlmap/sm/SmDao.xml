@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- SM 업무 요청(AI_SM_*). 테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql. net.dstone.ai.sm.SmStore 가 쓴다 -->
+<mapper namespace="net.dstone.ai.sm.SmStore">
+
+    <sql id="requestColumns">
+        R.REQUEST_ID AS "requestId", R.TITLE AS "title", R.PROJECT_ID AS "projectId", P.PROJECT_NAME AS "projectName", R.STATUS AS "status",
+        R.REQUESTER_ID AS "requesterId", U1.USER_NAME AS "requesterName", R.OPS_ID AS "opsId", U2.USER_NAME AS "opsName",
+        R.ARCHITECT_ID AS "architectId", U3.USER_NAME AS "architectName", R.DEVELOPER_ID AS "developerId", U4.USER_NAME AS "developerName",
+        R.SEND_REASON AS "sendReason", R.CONFIRMED_AT AS "confirmedAt", R.REVISION AS "revision", R.CREATED_AT AS "createdAt", R.UPDATED_AT AS "updatedAt"
+    </sql>
+
+    <sql id="requestJoins">
+          FROM AI_SM_REQUEST R
+          LEFT JOIN ai_management_project P ON P.PROJECT_ID = R.PROJECT_ID
+          LEFT JOIN ai_management_user U1 ON U1.USER_ID = R.REQUESTER_ID
+          LEFT JOIN ai_management_user U2 ON U2.USER_ID = R.OPS_ID
+          LEFT JOIN ai_management_user U3 ON U3.USER_ID = R.ARCHITECT_ID
+          LEFT JOIN ai_management_user U4 ON U4.USER_ID = R.DEVELOPER_ID
+    </sql>
+
+    <select id="selectRequest" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="requestColumns"/>, R.CONTENT_JSON AS "contentJson"
+        <include refid="requestJoins"/>
+         WHERE R.REQUEST_ID = #{requestId}
+    </select>
+
+    <!-- who: requester / ops / architect / developer. userId 가 없으면(관리자) 전부 -->
+    <select id="selectRequestList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="requestColumns"/>,
+               (SELECT COUNT(*) FROM AI_SM_FEEDBACK F WHERE F.REQUEST_ID = R.REQUEST_ID AND F.ANSWERED_AT IS NULL) AS "openQuestions",
+               R.CONTENT_JSON AS "contentJson"
+        <include refid="requestJoins"/>
+        <where>
+            <if test="userId != null">
+                <choose>
+                    <when test="who == 'ops'">R.OPS_ID = #{userId}</when>
+                    <when test="who == 'architect'">R.ARCHITECT_ID = #{userId}</when>
+                    <when test="who == 'developer'">R.DEVELOPER_ID = #{userId}</when>
+                    <otherwise>R.REQUESTER_ID = #{userId}</otherwise>
+                </choose>
+            </if>
+            <if test="statuses != null">
+                AND R.STATUS IN <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+            </if>
+        </where>
+         ORDER BY R.UPDATED_AT DESC
+         LIMIT 200
+    </select>
+
+    <select id="selectProjectOptions" resultType="java.util.LinkedHashMap">
+        SELECT PROJECT_ID AS "projectId", PROJECT_NAME AS "projectName" FROM ai_management_project WHERE USE_YN = 'Y' ORDER BY PROJECT_NAME
+    </select>
+
+    <select id="selectMaxRequestId" parameterType="java.util.Map" resultType="string">
+        SELECT MAX(REQUEST_ID) FROM AI_SM_REQUEST WHERE REQUEST_ID LIKE #{prefix} || '%'
+    </select>
+
+    <insert id="insertRequest" parameterType="java.util.Map">
+        INSERT INTO AI_SM_REQUEST (REQUEST_ID, TITLE, PROJECT_ID, STATUS, REQUESTER_ID, CONTENT_JSON)
+        VALUES (#{requestId}, #{title}, #{projectId}, #{status}, #{requesterId}, #{contentJson})
+    </insert>
+
+    <!-- 읽은 뒤에 다른 저장이 있었으면 0건이 바뀐다 -->
+    <update id="updateContent" parameterType="java.util.Map">
+        UPDATE AI_SM_REQUEST
+           SET TITLE = #{title}, CONTENT_JSON = #{contentJson}, REVISION = REVISION + 1, UPDATED_AT = now()
+         WHERE REQUEST_ID = #{requestId} AND REVISION = #{revision}
+    </update>
+
+    <!-- 상태는 지금 상태가 기대한 것일 때만 바꾼다 -->
+    <update id="updateStatus" parameterType="java.util.Map">
+        UPDATE AI_SM_REQUEST
+           SET STATUS = #{status}, UPDATED_AT = now()
+            <if test="opsId != null">, OPS_ID = #{opsId}</if>
+            <if test="architectId != null">, ARCHITECT_ID = #{architectId}</if>
+            <if test="developerId != null">, DEVELOPER_ID = #{developerId}</if>
+            <if test="sendReason != null">, SEND_REASON = #{sendReason}</if>
+            <if test="confirmedDocument != null">, CONFIRMED_DOCUMENT = #{confirmedDocument}, CONFIRMED_AT = now()</if>
+         WHERE REQUEST_ID = #{requestId} AND STATUS = #{expected}
+    </update>
+
+    <insert id="insertMessage" parameterType="java.util.Map">
+        INSERT INTO AI_SM_MESSAGE (REQUEST_ID, ROLE, AUTHOR_ID, ITEM_ID, BODY, CHOICES_JSON)
+        VALUES (#{requestId}, #{role}, #{authorId,jdbcType=VARCHAR}, #{itemId,jdbcType=VARCHAR}, #{body}, #{choicesJson,jdbcType=VARCHAR})
+    </insert>
+
+    <select id="selectMessageList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT MESSAGE_ID AS "messageId", ROLE AS "role", AUTHOR_ID AS "authorId", ITEM_ID AS "itemId", BODY AS "body", CHOICES_JSON AS "choicesJson", CREATED_AT AS "createdAt"
+          FROM AI_SM_MESSAGE
+         WHERE REQUEST_ID = #{requestId}
+         ORDER BY MESSAGE_ID
+    </select>
+
+    <insert id="insertAttachment" parameterType="java.util.Map" useGeneratedKeys="true" keyProperty="attachmentId" keyColumn="attachment_id">
+        INSERT INTO AI_SM_ATTACHMENT (REQUEST_ID, ITEM_ID, FILE_NAME, STORED_NAME, MEDIA_TYPE, FILE_SIZE, CONTENT_TEXT)
+        VALUES (#{requestId}, #{itemId,jdbcType=VARCHAR}, #{fileName}, #{storedName}, #{mediaType}, #{fileSize}, #{contentText,jdbcType=VARCHAR})
+    </insert>
+
+    <select id="selectAttachmentList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT ATTACHMENT_ID AS "attachmentId", ITEM_ID AS "itemId", FILE_NAME AS "fileName", STORED_NAME AS "storedName", MEDIA_TYPE AS "mediaType",
+               FILE_SIZE AS "fileSize", CONTENT_TEXT AS "contentText", CREATED_AT AS "createdAt"
+          FROM AI_SM_ATTACHMENT
+         WHERE REQUEST_ID = #{requestId}
+         ORDER BY ATTACHMENT_ID
+    </select>
+
+    <update id="updateAttachmentText" parameterType="java.util.Map">
+        UPDATE AI_SM_ATTACHMENT SET CONTENT_TEXT = #{contentText} WHERE REQUEST_ID = #{requestId} AND ATTACHMENT_ID = #{attachmentId}
+    </update>
+
+    <delete id="deleteAttachment" parameterType="java.util.Map">
+        DELETE FROM AI_SM_ATTACHMENT WHERE REQUEST_ID = #{requestId} AND ATTACHMENT_ID = #{attachmentId}
+    </delete>
+
+    <insert id="insertFeedback" parameterType="java.util.Map">
+        INSERT INTO AI_SM_FEEDBACK (REQUEST_ID, ITEM_ID, QUESTION, ASKED_BY) VALUES (#{requestId}, #{itemId,jdbcType=VARCHAR}, #{question}, #{askedBy})
+    </insert>
+
+    <select id="selectFeedbackList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT F.FEEDBACK_ID AS "feedbackId", F.ITEM_ID AS "itemId", F.QUESTION AS "question", F.ANSWER AS "answer", F.ASKED_BY AS "askedBy",
+               U.USER_NAME AS "askedByName", F.ASKED_AT AS "askedAt", F.ANSWERED_AT AS "answeredAt"
+          FROM AI_SM_FEEDBACK F
+          LEFT JOIN ai_management_user U ON U.USER_ID = F.ASKED_BY
+         WHERE F.REQUEST_ID = #{requestId}
+         ORDER BY F.FEEDBACK_ID
+    </select>
+
+    <update id="updateAnswer" parameterType="java.util.Map">
+        UPDATE AI_SM_FEEDBACK SET ANSWER = #{answer}, ANSWERED_AT = now() WHERE REQUEST_ID = #{requestId} AND FEEDBACK_ID = #{feedbackId}
+    </update>
+
+    <insert id="insertRun" parameterType="java.util.Map">
+        INSERT INTO AI_SM_RUN (EXECUTION_ID, REQUEST_ID, RUN_TYPE, STARTED_BY) VALUES (#{executionId}, #{requestId}, #{runType}, #{startedBy})
+    </insert>
+
+    <select id="selectRunList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT EXECUTION_ID AS "executionId", REQUEST_ID AS "requestId", RUN_TYPE AS "runType", STARTED_BY AS "startedBy", CREATED_AT AS "createdAt"
+          FROM AI_SM_RUN
+         WHERE REQUEST_ID = #{requestId}
+         ORDER BY CREATED_AT DESC
+    </select>
+
+    <!-- 이 실행이 요청에 딸린 것인지(실행 조작 권한 확인용) -->
+    <select id="selectRunOwner" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT N.RUN_TYPE AS "runType", R.REQUEST_ID AS "requestId", R.OPS_ID AS "opsId", R.ARCHITECT_ID AS "architectId", R.DEVELOPER_ID AS "developerId"
+          FROM AI_SM_RUN N
+          JOIN AI_SM_REQUEST R ON R.REQUEST_ID = N.REQUEST_ID
+         WHERE N.EXECUTION_ID = #{executionId}
+    </select>
+
+    <insert id="insertHistory" parameterType="java.util.Map">
+        INSERT INTO AI_SM_HISTORY (REQUEST_ID, STATUS, NOTE, ACTOR_ID) VALUES (#{requestId}, #{status}, #{note,jdbcType=VARCHAR}, #{actorId,jdbcType=VARCHAR})
+    </insert>
+
+    <select id="selectHistoryList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT H.STATUS AS "status", H.NOTE AS "note", H.ACTOR_ID AS "actorId", U.USER_NAME AS "actorName", H.CREATED_AT AS "createdAt"
+          FROM AI_SM_HISTORY H
+          LEFT JOIN ai_management_user U ON U.USER_ID = H.ACTOR_ID
+         WHERE H.REQUEST_ID = #{requestId}
+         ORDER BY H.HISTORY_ID
+    </select>
+
+    <!-- 이 메뉴를 볼 수 있는 권한을 가진 사용자(담당자 고르기) -->
+    <select id="selectUsersByMenu" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT DISTINCT U.USER_ID AS "userId", U.USER_NAME AS "userName"
+          FROM ai_management_user U
+          JOIN ai_management_group_user GU ON GU.USER_ID = U.USER_ID
+          JOIN ai_management_group_auth GA ON GA.GROUP_ID = GU.GROUP_ID
+          JOIN ai_management_auth_menu AM ON AM.AUTH_ID = GA.AUTH_ID
+         WHERE AM.MENU_ID = #{menuId} AND U.USE_YN = 'Y'
+         ORDER BY U.USER_NAME
+    </select>
+</mapper>

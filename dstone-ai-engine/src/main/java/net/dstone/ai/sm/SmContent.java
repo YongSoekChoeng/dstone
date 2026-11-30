@@ -1,0 +1,282 @@
+package net.dstone.ai.sm;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.dstone.common.utils.StringUtil;
+
+/**
+ * <pre>
+ * 요청 내용(CONTENT_JSON)의 모양을 다루는 곳입니다.
+ *
+ * {
+ *   seq: 지금까지 만든 항목 번호,
+ *   items: [ { id: "R-01", name, mode: "talk"|"free", free: "자유 작성 원문",
+ *              fields: { purpose: {text, status: "confirmed"|"assumed", source: "user"|"ai", suggestion} },
+ *              extra: [ {label, text} ] } ]
+ * }
+ *
+ * 화면에서 온 값은 normalize()를 거쳐 이 모양만 남깁니다.
+ * </pre>
+ */
+public final class SmContent {
+
+	/** 정해진 칸의 이름과 문서·화면에 쓰는 말. 순서가 곧 문서의 순서입니다. */
+	public static final Map<String, String> FIELDS = new LinkedHashMap<String, String>();
+	static {
+		FIELDS.put("purpose", "필요한 이유");
+		FIELDS.put("target", "대상 화면·업무");
+		FIELDS.put("current", "현재 상태");
+		FIELDS.put("desired", "바뀌어야 할 모습");
+		FIELDS.put("rules", "업무 규칙과 예외");
+		FIELDS.put("done", "완료 확인 방법");
+	}
+
+	public static final String TALK = "talk";
+	public static final String FREE = "free";
+	public static final String CONFIRMED = "confirmed";
+	public static final String ASSUMED = "assumed";
+	public static final String BY_USER = "user";
+	public static final String BY_AI = "ai";
+
+	private static final int MAX_ITEMS = 30;
+	private static final int MAX_EXTRA = 20;
+	private static final int MAX_TEXT = 20000;
+
+	private SmContent() {
+	}
+
+	/** 빈 항목 하나를 가진 새 내용 */
+	public static Map<String, Object> create(String mode) {
+		Map<String, Object> content = new LinkedHashMap<String, Object>();
+		content.put("seq", Integer.valueOf(0));
+		content.put("items", new ArrayList<Map<String, Object>>());
+		addItem(content, "", mode);
+		return content;
+	}
+
+	/** 항목을 하나 더하고 돌려줍니다. 항목이 너무 많으면 null입니다. */
+	public static Map<String, Object> addItem(Map<String, Object> content, String name, String mode) {
+		List<Map<String, Object>> items = items(content);
+		if (items.size() >= MAX_ITEMS) {
+			return null;
+		}
+		int seq = number(content.get("seq")) + 1;
+		content.put("seq", Integer.valueOf(seq));
+		Map<String, Object> item = new LinkedHashMap<String, Object>();
+		item.put("id", String.format("R-%02d", Integer.valueOf(seq)));
+		item.put("name", cut(name, 200));
+		item.put("mode", FREE.equals(mode) ? FREE : TALK);
+		item.put("free", "");
+		item.put("fields", new LinkedHashMap<String, Object>());
+		item.put("extra", new ArrayList<Object>());
+		items.add(item);
+		return item;
+	}
+
+	@SuppressWarnings("unchecked")
+	public static List<Map<String, Object>> items(Map<String, Object> content) {
+		Object items = content.get("items");
+		if (!(items instanceof List)) {
+			items = new ArrayList<Map<String, Object>>();
+			content.put("items", items);
+		}
+		return (List<Map<String, Object>>) items;
+	}
+
+	public static Map<String, Object> find(Map<String, Object> content, String itemId) {
+		for (Map<String, Object> item : items(content)) {
+			if (item.get("id").equals(itemId)) {
+				return item;
+			}
+		}
+		return null;
+	}
+
+	@SuppressWarnings("unchecked")
+	public static Map<String, Object> fields(Map<String, Object> item) {
+		return (Map<String, Object>) item.get("fields");
+	}
+
+	/** 칸 하나({text, status, source, suggestion}). 없으면 null */
+	@SuppressWarnings("unchecked")
+	public static Map<String, Object> field(Map<String, Object> item, String key) {
+		return (Map<String, Object>) fields(item).get(key);
+	}
+
+	@SuppressWarnings("unchecked")
+	public static List<Map<String, Object>> extra(Map<String, Object> item) {
+		return (List<Map<String, Object>>) item.get("extra");
+	}
+
+	/** 아무것도 쓰지 않은 항목인가 */
+	public static boolean isBlank(Map<String, Object> item) {
+		return StringUtil.isEmpty(text(item.get("free")).trim()) && fields(item).isEmpty() && extra(item).isEmpty();
+	}
+
+	/** 항목별 작성에서 비어 있거나 확인하지 않은 칸의 이름. 자유 작성은 늘 비어 있습니다. */
+	public static List<String> remaining(Map<String, Object> item) {
+		List<String> result = new ArrayList<String>();
+		if (FREE.equals(item.get("mode"))) {
+			return result;
+		}
+		for (Map.Entry<String, String> field : FIELDS.entrySet()) {
+			Map<String, Object> value = field(item, field.getKey());
+			if (value == null || ASSUMED.equals(value.get("status"))) {
+				result.add(field.getValue());
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * <pre>
+	 * 화면이 보낸 내용을 정해진 모양으로 다시 만듭니다. 모르는 키는 버리고 길이를 자릅니다.
+	 * 항목 번호(seq)는 지금 값보다 작아지지 않게 해, 지운 항목의 번호를 다시 쓰지 않습니다.
+	 * </pre>
+	 *
+	 * @param input   화면이 보낸 내용
+	 * @param current 지금 저장된 내용
+	 * @throws IllegalArgumentException 항목이 없거나 번호가 겹칠 때
+	 */
+	public static Map<String, Object> normalize(Map<?, ?> input, Map<String, Object> current) {
+		Map<String, Object> content = new LinkedHashMap<String, Object>();
+		int seq = number(current.get("seq"));
+		List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+		Object rawItems = input == null ? null : input.get("items");
+		if (!(rawItems instanceof List<?> list) || list.isEmpty() || list.size() > MAX_ITEMS) {
+			throw new IllegalArgumentException("요청 항목은 1개 이상 " + MAX_ITEMS + "개 이하여야 합니다.");
+		}
+		List<String> ids = new ArrayList<String>();
+		for (Object raw : (List<?>) rawItems) {
+			Map<?, ?> source = raw instanceof Map<?, ?> map ? map : new LinkedHashMap<Object, Object>();
+			String id = text(source.get("id"));
+			if (!id.matches("R-\\d{2,3}") || ids.contains(id)) {
+				throw new IllegalArgumentException("항목 번호가 올바르지 않습니다: " + id);
+			}
+			ids.add(id);
+			seq = Math.max(seq, Integer.parseInt(id.substring(2)));
+			Map<String, Object> item = new LinkedHashMap<String, Object>();
+			item.put("id", id);
+			item.put("name", cut(text(source.get("name")), 200));
+			item.put("mode", FREE.equals(source.get("mode")) ? FREE : TALK);
+			item.put("free", cut(text(source.get("free")), MAX_TEXT));
+			Map<String, Object> fields = new LinkedHashMap<String, Object>();
+			Map<?, ?> rawFields = source.get("fields") instanceof Map<?, ?> map ? map : new LinkedHashMap<Object, Object>();
+			for (String key : FIELDS.keySet()) {
+				if (!(rawFields.get(key) instanceof Map<?, ?> value) || StringUtil.isEmpty(text(value.get("text")).trim())) {
+					continue;
+				}
+				Map<String, Object> field = value(cut(text(value.get("text")).trim(), MAX_TEXT), ASSUMED.equals(value.get("status")) ? ASSUMED : CONFIRMED,
+					BY_AI.equals(value.get("source")) ? BY_AI : BY_USER);
+				if (!StringUtil.isEmpty(text(value.get("suggestion")))) {
+					field.put("suggestion", cut(text(value.get("suggestion")), MAX_TEXT));
+				}
+				fields.put(key, field);
+			}
+			item.put("fields", fields);
+			List<Map<String, Object>> extra = new ArrayList<Map<String, Object>>();
+			if (source.get("extra") instanceof List<?> rawExtra) {
+				for (Object one : rawExtra) {
+					if (extra.size() < MAX_EXTRA && one instanceof Map<?, ?> value && !StringUtil.isEmpty(text(value.get("label")).trim())) {
+						Map<String, Object> entry = new LinkedHashMap<String, Object>();
+						entry.put("label", cut(text(value.get("label")).trim(), 100));
+						entry.put("text", cut(text(value.get("text")), MAX_TEXT));
+						extra.add(entry);
+					}
+				}
+			}
+			item.put("extra", extra);
+			items.add(item);
+		}
+		content.put("seq", Integer.valueOf(seq));
+		content.put("items", items);
+		return content;
+	}
+
+	/**
+	 * <pre>
+	 * 대화 Agent가 답한 변경분을 내용에 반영합니다.
+	 * - 없는 항목이나 모르는 칸은 무시합니다.
+	 * - 사용자가 직접 쓴 칸은 덮어쓰지 않고 제안(suggestion)으로만 남깁니다.
+	 * - 자유 작성 항목의 칸은 늘 추정으로 넣어, 사용자가 확인해야 문서에 들어갑니다.
+	 * </pre>
+	 *
+	 * @param content 지금 내용(직접 고칩니다)
+	 * @param changes Agent 답의 changes
+	 * @return 바뀐 칸("R-01.purpose")
+	 */
+	public static List<String> apply(Map<String, Object> content, Object changes) {
+		List<String> changed = new ArrayList<String>();
+		if (!(changes instanceof List<?> list)) {
+			return changed;
+		}
+		for (Object one : list) {
+			if (!(one instanceof Map<?, ?> change)) {
+				continue;
+			}
+			Map<String, Object> item = find(content, text(change.get("itemId")));
+			String key = text(change.get("field"));
+			if (item == null) {
+				continue;
+			}
+			String value = cut(text(change.get("value")).trim(), MAX_TEXT);
+			if ("title".equals(key)) {
+				if (!StringUtil.isEmpty(value) && StringUtil.isEmpty(text(item.get("name")))) {
+					item.put("name", cut(value, 200));
+					changed.add(item.get("id") + ".title");
+				}
+				continue;
+			}
+			if (!FIELDS.containsKey(key)) {
+				continue;
+			}
+			Map<String, Object> old = field(item, key);
+			boolean byUser = old != null && BY_USER.equals(old.get("source"));
+			if ("remove".equals(change.get("op")) || StringUtil.isEmpty(value)) {
+				if (old != null && !byUser) {
+					fields(item).remove(key);
+					changed.add(item.get("id") + "." + key);
+				}
+				continue;
+			}
+			if (byUser) {
+				if (!value.equals(old.get("text"))) {
+					old.put("suggestion", value);
+					changed.add(item.get("id") + "." + key);
+				}
+				continue;
+			}
+			boolean sure = CONFIRMED.equals(change.get("status")) && TALK.equals(item.get("mode"));
+			fields(item).put(key, value(value, sure ? CONFIRMED : ASSUMED, BY_AI));
+			changed.add(item.get("id") + "." + key);
+		}
+		return changed;
+	}
+
+	private static Map<String, Object> value(String text, String status, String source) {
+		Map<String, Object> field = new LinkedHashMap<String, Object>();
+		field.put("text", text);
+		field.put("status", status);
+		field.put("source", source);
+		return field;
+	}
+
+	public static String text(Object value) {
+		return value == null ? "" : String.valueOf(value);
+	}
+
+	public static String cut(String value, int max) {
+		if (value == null) {
+			return "";
+		}
+		return value.length() > max ? value.substring(0, max) : value;
+	}
+
+	private static int number(Object value) {
+		return value instanceof Number number ? number.intValue() : 0;
+	}
+
+}

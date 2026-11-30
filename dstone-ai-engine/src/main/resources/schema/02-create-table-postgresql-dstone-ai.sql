@@ -404,3 +404,76 @@ COMMENT ON COLUMN ai_management_project.BUILD_TYPE       IS '빌드 종류(MAVEN
 COMMENT ON COLUMN ai_management_project.BUILD_ARGS       IS '정해진 빌드 명령 뒤에 붙는 인자. SHELL 이면 등록된 스크립트 이름';
 COMMENT ON COLUMN ai_management_project.CURRENT_REVISION IS '테스트 서버가 쓰는 현재 리비전';
 COMMENT ON TABLE  ai_management_project_revision          IS '리비전 빌드 기록([Build] 한 번 = 1행)';
+
+-- =====================================================================================
+-- SM 업무 요청 (net.dstone.ai.sm). 요청서의 원본은 이 테이블이고 00.request.md 는 저장할 때마다 다시 만든다.
+-- =====================================================================================
+CREATE TABLE IF NOT EXISTS AI_SM_REQUEST (
+    REQUEST_ID          VARCHAR(30)  PRIMARY KEY,                -- REQ-yyyyMMdd-NNN
+    TITLE               VARCHAR(200) NOT NULL,
+    PROJECT_ID          VARCHAR(50)  NOT NULL,
+    STATUS              VARCHAR(20)  NOT NULL,                   -- DRAFT/REVIEW/FEEDBACK/CONFIRM_WAIT/CONFIRMED/DESIGN/DEVELOP/DONE/REJECTED/CANCELED
+    REQUESTER_ID        VARCHAR(50)  NOT NULL,
+    OPS_ID              VARCHAR(50),                             -- 전산관리 담당자
+    ARCHITECT_ID        VARCHAR(50),                             -- 설계자
+    DEVELOPER_ID        VARCHAR(50),                             -- 개발자
+    CONTENT_JSON        TEXT         NOT NULL,                   -- 요청 항목(R-01 …)
+    SEND_REASON         VARCHAR(1000),                           -- 빈 내용이 있는데 보낸 사유
+    CONFIRMED_DOCUMENT  TEXT,                                    -- 확정 시점의 00.request.md
+    CONFIRMED_AT        TIMESTAMPTZ,
+    REVISION            INT          NOT NULL DEFAULT 0,         -- 동시 저장 확인용
+    CREATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    UPDATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS AI_SM_MESSAGE (
+    MESSAGE_ID          BIGSERIAL    PRIMARY KEY,
+    REQUEST_ID          VARCHAR(30)  NOT NULL,
+    ROLE                VARCHAR(20)  NOT NULL,                   -- user / assistant
+    AUTHOR_ID           VARCHAR(50),
+    ITEM_ID             VARCHAR(10),
+    BODY                TEXT         NOT NULL,
+    CHOICES_JSON        TEXT,                                    -- 질문의 선택지
+    CREATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS IDX_AI_SM_MESSAGE ON AI_SM_MESSAGE (REQUEST_ID, MESSAGE_ID);
+
+CREATE TABLE IF NOT EXISTS AI_SM_ATTACHMENT (
+    ATTACHMENT_ID       BIGSERIAL    PRIMARY KEY,
+    REQUEST_ID          VARCHAR(30)  NOT NULL,
+    ITEM_ID             VARCHAR(10),
+    FILE_NAME           VARCHAR(300) NOT NULL,
+    STORED_NAME         VARCHAR(300) NOT NULL,                   -- 요청 폴더의 attachments 아래 파일 이름
+    MEDIA_TYPE          VARCHAR(100) NOT NULL,
+    FILE_SIZE           BIGINT       NOT NULL,
+    CONTENT_TEXT        TEXT,                                    -- 문서에서 뽑은 글, 이미지는 AI 가 읽은 설명
+    CREATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS AI_SM_FEEDBACK (
+    FEEDBACK_ID         BIGSERIAL    PRIMARY KEY,
+    REQUEST_ID          VARCHAR(30)  NOT NULL,
+    ITEM_ID             VARCHAR(10),
+    QUESTION            TEXT         NOT NULL,
+    ANSWER              TEXT,
+    ASKED_BY            VARCHAR(50)  NOT NULL,
+    ASKED_AT            TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    ANSWERED_AT         TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS AI_SM_RUN (
+    EXECUTION_ID        VARCHAR(36)  PRIMARY KEY,                -- AI_WORKFLOW_EXECUTION
+    REQUEST_ID          VARCHAR(30)  NOT NULL,
+    RUN_TYPE            VARCHAR(10)  NOT NULL,                   -- REVIEW(검토용 분석) / MAIN(설계·개발)
+    STARTED_BY          VARCHAR(50)  NOT NULL,
+    CREATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS AI_SM_HISTORY (
+    HISTORY_ID          BIGSERIAL    PRIMARY KEY,
+    REQUEST_ID          VARCHAR(30)  NOT NULL,
+    STATUS              VARCHAR(20)  NOT NULL,
+    NOTE                VARCHAR(1000),
+    ACTOR_ID            VARCHAR(50),
+    CREATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
+);

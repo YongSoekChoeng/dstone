@@ -18,6 +18,8 @@ import java.util.regex.Pattern;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.content.Media;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.model.tool.ToolCallLimitExceededException;
@@ -175,6 +177,10 @@ public class AgentExecutor extends BaseObject {
 	 * @throws AgentContractException input이나 LLM의 답이 Agent 계약과 맞지 않을 때
 	 */
 	public Object call(AgentDefinition agent, String conversationId, String caller, Object input, List<String> extraTools, String modelOverride, String engineRule, StepRef stepRef) {
+		return this.call(agent, conversationId, caller, input, extraTools, modelOverride, engineRule, stepRef, List.<Media>of());
+	}
+
+	private Object call(AgentDefinition agent, String conversationId, String caller, Object input, List<String> extraTools, String modelOverride, String engineRule, StepRef stepRef, List<Media> media) {
 		String userMessage = this.toUserMessage(agent, input);
 		// 답이 계약(output 모양 등)을 지키지 않았을 때만 다시 부릅니다(execution.onInvalidOutput: RETRY, maxAttempts).
 		// 넣는 값이 틀린 것은 다시 불러도 같으므로 위에서 바로 실패하고, 외부 연결 오류 같은 예외는 잡지 않고 그대로 올려보냅니다.
@@ -191,7 +197,7 @@ public class AgentExecutor extends BaseObject {
 				// 다시 부를 때는 지난 시도가 왜 실패했고 무엇을 답했는지 함께 보냅니다. 지난 시도가 조사해 둔 내용을 처음부터 다시 조사하지 않게 하려는 것입니다.
 				String message = last == null ? userMessage : userMessage + this.retryNote(last);
 				this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(message, agent.outputSchema()));
-				Object answer = this.ask(spec, message, agent.outputSchema(), agent, modelOverride);
+				Object answer = this.ask(spec, message, agent.outputSchema(), agent, modelOverride, media);
 				this.checkRequiredTools(agent, succeededTools, answer);
 				this.checkRequiredWrites(agent, input, writtenPaths, answer);
 				return answer;
@@ -214,6 +220,21 @@ public class AgentExecutor extends BaseObject {
 			throw new AgentContractException(maxAttempts + "번 불렀지만 계약에 맞는 답을 받지 못했습니다. 마지막 사유: " + last.getMessage());
 		}
 		throw last;
+	}
+
+	/**
+	 * <pre>
+	 * Agent를 한 번 부르되, 사용자 메시지에 이미지 같은 파일(media)을 함께 보냅니다. 대화 기억 없이 부릅니다.
+	 * 이미지를 읽을 수 있는 모델이어야 합니다. 답과 재시도 규칙은 call()과 같습니다.
+	 * </pre>
+	 *
+	 * @param agent  호출할 Agent의 정의
+	 * @param caller 이 호출을 보낸 앱/서비스의 식별자
+	 * @param input  Agent에게 넣을 값(Agent input 모양)
+	 * @param media  함께 보낼 파일. null이나 빈 목록이면 글자만 보냅니다
+	 */
+	public Object callWithMedia(AgentDefinition agent, String caller, Object input, List<Media> media) {
+		return this.call(agent, null, caller, input, null, null, null, null, media == null ? List.<Media>of() : media);
 	}
 
 	/** 다시 부를 때 붙이는 지난 답의 최대 글자 수입니다. 넘으면 앞부분만 붙입니다. */
@@ -270,7 +291,7 @@ public class AgentExecutor extends BaseObject {
 		try {
 			ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, null, null, engineRule, tasks, stepRef, succeededTools, writtenPaths);
 			this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(userMessage, schema));
-			Object answer = this.ask(spec, userMessage, schema, agent, null);
+			Object answer = this.ask(spec, userMessage, schema, agent, null, List.<Media>of());
 			this.checkRequiredTools(agent, succeededTools, answer);
 			this.checkRequiredWrites(agent, input, writtenPaths, answer);
 			return answer;
@@ -351,9 +372,9 @@ public class AgentExecutor extends BaseObject {
 	 * @param schema      답이 따라야 할 JSON Schema입니다.
 	 * @throws AgentContractException 답이 스키마에 맞지 않을 때
 	 */
-	private Object ask(ChatClient.ChatClientRequestSpec spec, String userMessage, Map<String, Object> schema, AgentDefinition agent, String modelOverride) {
+	private Object ask(ChatClient.ChatClientRequestSpec spec, String userMessage, Map<String, Object> schema, AgentDefinition agent, String modelOverride, List<Media> media) {
 		if (JsonSchemaUtil.STRING.equals(JsonSchemaUtil.typeOf(schema))) {
-			String answer = this.textOf(spec.user(userMessage).call().chatResponse());
+			String answer = this.textOf(this.withUser(spec, userMessage, media).call().chatResponse());
 			if (answer == null) {
 				throw new AgentContractException("LLM 응답이 비어 있습니다.");
 			}
@@ -367,7 +388,7 @@ public class AgentExecutor extends BaseObject {
 		String answer = "";
 		String jsonSchema = JsonSchemaUtil.toPrettyJson(schema);
 		
-		ChatResponse response = spec.user(this.questionOf(userMessage, schema)).call().chatResponse();
+		ChatResponse response = this.withUser(spec, this.questionOf(userMessage, schema), media).call().chatResponse();
 		answer = this.textOf(response);
 		try {
 			return this.convert(answer, schema);
@@ -377,6 +398,14 @@ public class AgentExecutor extends BaseObject {
 			}
 			return this.reshape(agent, modelOverride, answer, schema, jsonSchema, e);
 		}
+	}
+
+	/** 사용자 메시지를 붙입니다. 함께 보낼 파일이 있으면 메시지에 담습니다(글자는 틀 치환을 하지 않고 그대로 보냅니다). */
+	private ChatClient.ChatClientRequestSpec withUser(ChatClient.ChatClientRequestSpec spec, String text, List<Media> media) {
+		if (media.isEmpty()) {
+			return spec.user(text);
+		}
+		return spec.messages(UserMessage.builder().text(text).media(media).build());
 	}
 
 	/**

@@ -1,0 +1,219 @@
+package net.dstone.ai.sm;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import net.dstone.ai.api.dto.PendingApproval;
+import net.dstone.ai.api.service.WorkFlowExecutionService;
+import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
+import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
+import net.dstone.ai.common.expression.ContextResolver;
+import net.dstone.ai.common.registry.WorkFlowRegistry;
+import net.dstone.ai.common.security.ApiKeyAuthFilter;
+import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
+import net.dstone.common.core.BaseObject;
+
+/**
+ * <pre>
+ * 업무 요청과 Workflow 실행을 잇습니다.
+ * - 검토용 실행(REVIEW): 전산 담당자가 요청을 판단할 분석 문서를 만듭니다. 승인하지 않고 버립니다.
+ * - 본 실행(MAIN): 확정된 요청을 처음부터 실행합니다. 설계자와 개발자가 실행 관리 화면에서 승인합니다.
+ * </pre>
+ */
+@Service
+public class SmRunService extends BaseObject {
+
+	public static final String REVIEW = "REVIEW";
+	public static final String MAIN = "MAIN";
+
+	private static final long MAX_DOCUMENT_BYTES = 1024L * 1024;
+
+	@Autowired
+	private SmStore store;
+	@Autowired
+	private SmSettings settings;
+	@Autowired
+	private SmRequestService requestService;
+	@Autowired
+	private WorkFlowExecutionService executionService;
+	@Autowired
+	private WorkFlowRegistry workFlowRegistry;
+
+	public String startReview(String requestId, SmUser user) {
+		Map<String, Object> request = this.requestService.requireOps(requestId, user);
+		if (!List.of(SmStatus.REVIEW, SmStatus.FEEDBACK, SmStatus.CONFIRM_WAIT).contains(request.get("status"))) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "검토 중인 요청만 분석할 수 있습니다.");
+		}
+		synchronized (this) {
+			this.stopReviews(requestId, user.userId(), true);
+			return this.start(requestId, REVIEW, user.userId());
+		}
+	}
+
+	public String startMain(String requestId, SmUser user, String architectId, String developerId) {
+		Map<String, Object> request = this.requestService.requireOps(requestId, user);
+		this.requestService.requireAssignable(architectId, SmUser.MENU_DESIGN, "설계자를 선택해 주십시오.");
+		this.requestService.requireAssignable(developerId, SmUser.MENU_DEVELOP, "개발자를 선택해 주십시오.");
+		synchronized (this) {
+			this.sync(request);
+			Object status = request.get("status");
+			if (!SmStatus.CONFIRMED.equals(status)) {
+				Map<String, Object> last = this.latest(requestId, MAIN);
+				// 본 실행이 실패하거나 취소된 요청만 다시 시작할 수 있습니다.
+				if (!(SmStatus.DESIGN.equals(status) || SmStatus.DEVELOP.equals(status)) || last == null || !isEnded(SmContent.text(last.get("status")))) {
+					throw new ResponseStatusException(HttpStatus.CONFLICT, "확정된 요청만 설계를 시작할 수 있습니다.");
+				}
+			}
+			this.stopReviews(requestId, user.userId(), false);
+			this.requestService.writeDocument(requestId);
+			// 실행 목록의 "내 실행"에 보이도록 설계자가 시작한 실행으로 남깁니다.
+			String executionId = this.start(requestId, MAIN, architectId);
+			this.requestService.move(request, SmStatus.DESIGN, "설계를 시작함", user.userId(), SmStore.params("architectId", architectId, "developerId", developerId));
+			return executionId;
+		}
+	}
+
+	private String start(String requestId, String runType, String requestedBy) {
+		File document = this.requestService.writeDocument(requestId);
+		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(this.settings.workflowId(), ApiKeyAuthFilter.CONSOLE_CALLER);
+		String input = document.getParentFile().getAbsolutePath().replace('\\', '/');
+		String executionId = this.executionService.submitAsync(workflow, UUID.randomUUID().toString(), ApiKeyAuthFilter.CONSOLE_CALLER, input, requestedBy);
+		this.store.write("insertRun", SmStore.params("executionId", executionId, "requestId", requestId, "runType", runType, "startedBy", requestedBy));
+		return executionId;
+	}
+
+	/**
+	 * 승인을 기다리는 검토용 실행을 끝냅니다.
+	 *
+	 * @param refuseRunning true면 아직 돌고 있는 검토용 실행이 있을 때 409로 거절합니다
+	 */
+	private void stopReviews(String requestId, String userId, boolean refuseRunning) {
+		for (Map<String, Object> run : this.runs(requestId)) {
+			if (!REVIEW.equals(run.get("runType"))) {
+				continue;
+			}
+			String status = SmContent.text(run.get("status"));
+			if (refuseRunning && (WorkFlowExecutionStatus.QUEUED.name().equals(status) || WorkFlowExecutionStatus.RUNNING.name().equals(status))) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "검토용 분석이 아직 실행 중입니다. 끝난 뒤에 다시 시작해 주십시오.");
+			}
+			if (WorkFlowExecutionStatus.WAITING_APPROVAL.name().equals(status)) {
+				try {
+					this.executionService.decide(SmContent.text(run.get("executionId")), this.settings.stopDecision(), null, userId, "검토용 실행 종료");
+				} catch (ResponseStatusException e) {
+					this.info("검토용 실행을 끝내지 못했습니다(" + run.get("executionId") + "): " + e.getReason());
+				}
+			}
+		}
+	}
+
+	/** 요청의 실행 목록(최근 것부터). 지금 상태와 기다리는 승인을 함께 담습니다. */
+	public List<Map<String, Object>> runs(String requestId) {
+		List<Map<String, Object>> runs = this.store.list("selectRunList", SmStore.params("requestId", requestId));
+		for (Map<String, Object> run : runs) {
+			try {
+				WorkFlowExecution execution = this.executionService.find(SmContent.text(run.get("executionId")));
+				run.put("status", execution.status().name());
+				run.put("errorMessage", execution.errorMessage());
+				PendingApproval approval = this.executionService.pendingApproval(execution);
+				if (approval != null) {
+					run.put("pendingRole", approval.approverRole());
+					run.put("pendingStepId", approval.stepId());
+				}
+			} catch (RuntimeException e) {
+				// 실행 기록을 지웠거나 Workflow 정의가 바뀐 경우에도 요청 화면은 열려야 합니다.
+				run.put("status", "UNKNOWN");
+				run.put("errorMessage", e.getMessage());
+			}
+		}
+		return runs;
+	}
+
+	private Map<String, Object> latest(String requestId, String runType) {
+		for (Map<String, Object> run : this.runs(requestId)) {
+			if (runType == null || runType.equals(run.get("runType"))) {
+				return run;
+			}
+		}
+		return null;
+	}
+
+	/** 설계·개발 중인 요청의 상태를 본 실행의 진행에 맞춥니다. */
+	public void sync(Map<String, Object> request) {
+		Object status = request.get("status");
+		if (!SmStatus.DESIGN.equals(status) && !SmStatus.DEVELOP.equals(status)) {
+			return;
+		}
+		Map<String, Object> run = this.latest(SmContent.text(request.get("requestId")), MAIN);
+		if (run == null) {
+			return;
+		}
+		String next = null;
+		if (WorkFlowExecutionStatus.DONE.name().equals(run.get("status"))) {
+			next = SmStatus.DONE;
+		} else if (this.settings.developerRole().equals(run.get("pendingRole"))) {
+			next = SmStatus.DEVELOP;
+		} else if (this.settings.architectRole().equals(run.get("pendingRole"))) {
+			next = SmStatus.DESIGN;
+		}
+		if (next != null && !next.equals(status)) {
+			try {
+				this.requestService.move(request, next, SmStatus.DONE.equals(next) ? "개발 완료를 승인함" : "실행 진행", null, null);
+			} catch (ResponseStatusException e) {
+				// 다른 조회가 먼저 맞췄습니다.
+				this.info("요청 상태를 이미 맞췄습니다: " + request.get("requestId"));
+			}
+		}
+	}
+
+	/** 가장 최근 실행의 작업 폴더에 있는 문서(md). 아직 없으면 빈 목록 */
+	public List<Map<String, Object>> documents(String requestId) {
+		List<Map<String, Object>> documents = new ArrayList<Map<String, Object>>();
+		Map<String, Object> run = this.latest(requestId, null);
+		if (run == null) {
+			return documents;
+		}
+		WorkFlowExecution execution = this.executionService.find(SmContent.text(run.get("executionId")));
+		Object folder = ContextResolver.resolve("${input}/${state.now:}", execution.context(), null);
+		File directory = new File(SmContent.text(folder));
+		if (SmContent.text(folder).endsWith("/") || !directory.isDirectory()) {
+			return documents;
+		}
+		File[] files = directory.listFiles();
+		if (files == null) {
+			return documents;
+		}
+		Arrays.sort(files);
+		for (File file : files) {
+			if (!file.isFile() || !file.getName().endsWith(".md") || file.length() > MAX_DOCUMENT_BYTES) {
+				continue;
+			}
+			try {
+				Map<String, Object> document = new LinkedHashMap<String, Object>();
+				document.put("name", file.getName());
+				document.put("text", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+				documents.add(document);
+			} catch (IOException e) {
+				this.warn("문서를 읽지 못했습니다: " + file + " (" + e.getMessage() + ")");
+			}
+		}
+		return documents;
+	}
+
+	private static boolean isEnded(String status) {
+		return "FAILED".equals(status) || "CANCELLED".equals(status) || "UNKNOWN".equals(status);
+	}
+
+}
