@@ -1,5 +1,5 @@
 /*
- * Workflow 실행 관리 화면. SM의 실행 화면(sm/run.html)도 상세 부분만 이 스크립트를 씁니다(init 옵션 detailOnly).
+ * Workflow 실행 관리 화면.
  * 실행 상세는 위에서부터 [머리: 무슨 실행이고 어디까지 왔나] → [지금 할 일] → [진행 기록 + 고른 step] → [결과] → [산출 문서] 순서다.
  * - 진행 기록 표는 모든 줄을 한 줄로 그린다(줄 높이가 고르게). 줄을 고르면 오른쪽 구역에 그 step의 전체 내용, 문서, [다시 실행]이 나온다.
  * - 실행 중이면 3초마다 상세를 다시 읽는다. 사람이 줄을 고르지 않았으면 새로 생긴 마지막 줄을 따라간다.
@@ -185,20 +185,6 @@ var DstoneAiWorkflowAdmin = (function () {
 			}
 		});
 
-		pauseBtn.addEventListener("click", pause);
-		resumeBtn.addEventListener("click", resume);
-		decideSubmitBtn.addEventListener("click", function () {
-			if (selectedChoice) {
-				decide(selectedChoice.name);
-			}
-		});
-
-		// 실행 한 건만 보는 화면에는 조회 조건과 목록이 없다
-		if (urls.detailOnly) {
-			loadDetail(urls.executionId);
-			return;
-		}
-
 		refreshBtn.addEventListener("click", function () { loadList(0); });
 		resetBtn.addEventListener("click", function () {
 			statusFilterEl.value = "";
@@ -216,13 +202,18 @@ var DstoneAiWorkflowAdmin = (function () {
 				}
 			});
 		});
+		pauseBtn.addEventListener("click", pause);
+		resumeBtn.addEventListener("click", resume);
+		decideSubmitBtn.addEventListener("click", function () {
+			if (selectedChoice) {
+				decide(selectedChoice.name);
+			}
+		});
+
 		loadList(0);
 	}
 
 	function loadList(page) {
-		if (urls.detailOnly) {
-			return;
-		}
 		var params = new URLSearchParams();
 		params.set("status", statusFilterEl.value);
 		params.set("workflowId", workflowFilterEl.value.trim());
@@ -347,7 +338,7 @@ var DstoneAiWorkflowAdmin = (function () {
 		if (window.DstoneAiDeliverable) {
 			window.DstoneAiDeliverable.show(detail);
 		}
-		if (newExecution && !urls.detailOnly) {
+		if (newExecution) {
 			detailPanelEl.scrollIntoView({ behavior: "smooth", block: "start" });
 		}
 	}
@@ -1221,9 +1212,6 @@ var DstoneAiWorkflowAdmin = (function () {
 	}
 
 	function markSelectedRow() {
-		if (!listBodyEl) {
-			return;
-		}
 		Array.prototype.forEach.call(listBodyEl.children, function (tr) {
 			tr.className = tr.getAttribute("data-execution-id") === activeExecutionId ? "wa-selected" : "";
 		});
@@ -1454,9 +1442,6 @@ var DstoneAiWorkflowAdmin = (function () {
 
 	// 목록에 지금 보이는 그 실행의 상태(QUEUED → RUNNING처럼 바뀌면 목록도 새로 읽으려고 본다).
 	function currentListStatus(executionId) {
-		if (!listBodyEl) {
-			return null;
-		}
 		var tr = listBodyEl.querySelector("tr[data-execution-id=\"" + executionId + "\"] .workflow-badge");
 		// 글자는 한글 이름이라 원래 상태 코드(data-status)를 본다
 		return tr ? tr.getAttribute("data-status") : null;
@@ -1660,9 +1645,6 @@ var DstoneAiWorkflowAdmin = (function () {
 				decisionStatusEl.textContent = "결정을 전달했습니다. 이어서 실행합니다 (" + detail.status + ")";
 				renderDetail(detail);
 				loadList(currentPage);
-				if (urls.onDecided) {
-					urls.onDecided(decision, detail);
-				}
 			})
 			.catch(function (err) {
 				setDeciding(false);

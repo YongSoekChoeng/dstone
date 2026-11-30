@@ -1,46 +1,553 @@
 /**
  * SM 요청에 딸린 실행 한 건의 화면(ai/sm/run.html?from=design&requestId=…&executionId=…)입니다.
- * 실행 상세(진행 기록, 문서, 결정, 되감기, 결과 받기)는 workflow-admin.js가 그리고, 여기서는 요청 정보와 오가는 길을 맡습니다.
- * 결정을 보내면 온 목록(검토 / 설계 / 개발)으로 돌아갑니다. 할 수 있는 일은 서버(SmAccessPolicy)가 정합니다.
+ * 설계자·개발자가 [지금 할 일 → 문서 → 결과 받기 → 진행 경과] 순서로 봅니다. 관리자용 실행 상세와는 따로 만듭니다.
+ *
+ * 결정 필요 사항: 문서의 '결정 필요 사항' 절을 모아 항목마다 답하게 하고, 답을 의견 앞에 "==>> 답" 모양으로 붙여 보냅니다
+ * (Agent가 이 모양의 답을 확정으로 반영합니다. Skill handling-instructions). 가장 최근에 쓴 문서의 항목이 '이번에 확인할 것'이고,
+ * 다른 문서에 남은 항목은 접어 둡니다.
+ *
+ * 문서 보기·고치기는 workflow-doc-viewer.js, 개발 결과 받기는 workflow-deliverable.js를 같이 씁니다.
+ * 할 수 있는 일은 서버(SmAccessPolicy)가 정하며, 화면은 담당이 아닌 단계의 입력을 숨길 뿐입니다.
  */
 document.addEventListener("DOMContentLoaded", function () {
 
 	var Sm = DstoneSm;
 	var el = Sm.el;
+	var button = Sm.button;
+
 	var PAGES = { ops: "/ai/sm/ops-review.html", design: "/ai/sm/ops-design.html", dev: "/ai/sm/dev.html" };
+	var ROLES = { ARCHITECT: "설계자", DEVELOPER: "개발자" };
+	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "결정 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패", CANCELLED: "취소됨" };
+	var DECISION_HEADING = /^(#{1,6})\s+.*결정\s*필요/;
+	var STOP_RECEIVER = "실패로 끝냄";
+	var POLL_MILLIS = 3000;
 
 	var params = new URLSearchParams(location.search);
 	var requestId = params.get("requestId") || "";
 	var executionId = params.get("executionId") || "";
 	var page = PAGES.hasOwnProperty(params.get("from")) ? PAGES[params.get("from")] : PAGES.design;
 	var listUrl = page + "?id=" + encodeURIComponent(requestId);
+	var executionUrl = DstoneAi.executionUrl(executionId);
+
 	var app = document.getElementById("sm-app");
+	var headBox = el("div", {});
+	var todoBox = el("div", {});
+	var docsBox = el("div", {});
+	var historyBox = el("div", {});
+
+	var request, run, session, detail, files;
+	var stepNames = {};
+	var decisions = null;          // {primary: 문서 항목 묶음, others: [묶음]} / null이면 읽는 중
+	var timer = null;
+	var input = { choice: null, comment: "", answers: {} };
 
 	// 왼쪽 메뉴에서 온 화면을 고른 것으로 보이게 한다
 	document.body.setAttribute("data-menu", page);
 
 	Promise.all([Sm.api("GET", Sm.requestPath(requestId)), DstoneConsole.session()]).then(function (results) {
-		var view = results[0];
-		var request = view.request;
-		var run = (view.runs || []).filter(function (one) { return one.executionId === executionId; })[0];
+		request = results[0].request;
+		session = results[1];
+		run = (results[0].runs || []).filter(function (one) { return one.executionId === executionId; })[0];
 		if (!run) {
 			throw new Error("이 요청의 실행이 아닙니다.");
 		}
-		Sm.fill(app, el("div", { "class": "ai-panel" }, [
-			el("div", { "class": "sm-between" }, [el("h3", {}, [request.requestId + " · " + request.title + " ", Sm.statusTag(request.status, true)]),
-				el("a", { "class": "cs-btn", href: listUrl, text: "목록으로" })]),
-			el("div", { "class": "sm-muted", text: (run.runType === "REVIEW" ? "검토용 분석" : "설계·개발 실행") + "  ·  대상 시스템 "
-				+ (request.projectName || request.projectId) + "  ·  설계자 " + (request.architectName || "-") + "  ·  개발자 " + (request.developerName || "-") }),
-			Sm.stageBar(request.status)]));
-		document.getElementById("workflow-admin-approver").value = results[1].userId || "";
-		DstoneAiWorkflowAdmin.init({
-			detailOnly: true,
-			executionId: executionId,
-			onDecided: function () {
-				location.href = listUrl + "&decided=1";
-			}
-		});
+		DstoneAiDocViewer.init({ onSaved: function () { loadFiles(); } });
+		var deliverable = document.getElementById("wa-deliverable");
+		Sm.fill(app, [headBox, todoBox, docsBox, deliverable, historyBox]);
+		return load();
 	}).catch(function (error) {
 		Sm.fill(app, el("div", { "class": "ai-panel" }, [el("p", { text: error.message }), el("a", { "class": "cs-btn", href: page, text: "목록으로" })]));
 	});
+
+	/* ============================== 읽기 ============================== */
+
+	function load() {
+		clearTimeout(timer);
+		return Sm.api("GET", executionUrl).then(function (result) {
+			detail = result;
+			var names = stepNames[detail.workflowId] ? Promise.resolve() : Sm.api("GET", "/api/ai/workflow/" + encodeURIComponent(detail.workflowId) + "/steps")
+				.then(function (overview) {
+					var map = {};
+					(overview.steps || []).forEach(function addStep(step) { map[step.id] = String(step.name || step.id).replace(/^\d+-/, ""); });
+					stepNames[detail.workflowId] = map;
+				}).catch(function () { stepNames[detail.workflowId] = {}; });
+			return names.then(function () {
+				restoreInput();
+				renderHead();
+				decisions = null;
+				renderTodo();
+				renderHistory();
+				DstoneAiDeliverable.show(detail);
+				schedule();
+				return loadFiles();
+			});
+		});
+	}
+
+	function isActive() {
+		return detail.status === "RUNNING" || detail.status === "QUEUED";
+	}
+
+	/** 실행 중에는 바뀐 것이 있을 때만 다시 읽는다(입력하던 글을 지우지 않게) */
+	function schedule() {
+		clearTimeout(timer);
+		if (!isActive()) {
+			return;
+		}
+		timer = setTimeout(function () {
+			Sm.api("GET", executionUrl).then(function (latest) {
+				if (latest.updatedAt === detail.updatedAt && latest.status === detail.status && latest.pauseRequested === detail.pauseRequested) {
+					schedule();
+					return;
+				}
+				// 요청 상태(설계 → 개발 → 완료)도 함께 바뀐다
+				return Sm.api("GET", Sm.requestPath(requestId)).then(function (view) {
+					request = view.request;
+					return load();
+				});
+			}).catch(schedule);
+		}, POLL_MILLIS);
+	}
+
+	function loadFiles() {
+		return Sm.api("GET", executionUrl + "/files").then(function (result) {
+			files = documentsOf(result);
+			renderDocs();
+			return loadDecisions();
+		}).catch(function (error) {
+			files = [];
+			decisions = { primary: null, others: [] };
+			Sm.fill(docsBox, el("div", { "class": "ai-panel", text: "문서를 읽지 못했습니다: " + error.message }));
+			renderTodo();
+		});
+	}
+
+	/** md 문서만, 같은 이름은 가장 최근 것만 */
+	function documentsOf(result) {
+		var latest = {};
+		(result.files || []).forEach(function (file) {
+			if (file.exists && file.extension === "md" && (!latest[file.name] || latest[file.name].lastModified < file.lastModified)) {
+				latest[file.name] = file;
+			}
+		});
+		return Object.keys(latest).sort().map(function (name) { return latest[name]; });
+	}
+
+	function loadDecisions() {
+		var written = files.filter(function (file) { return file.written; });
+		return Promise.all(written.map(function (file) {
+			return Sm.api("GET", executionUrl + "/files/content?path=" + encodeURIComponent(file.path)).then(function (content) {
+				return { file: file, items: decisionItems(content.text) };
+			});
+		})).then(function (documents) {
+			var withSection = documents.filter(function (one) { return one.items !== null; });
+			withSection.sort(function (a, b) { return String(b.file.lastModified).localeCompare(String(a.file.lastModified)); });
+			decisions = { primary: withSection[0] || null, others: withSection.slice(1).filter(function (one) { return one.items.length; }) };
+			renderTodo();
+		});
+	}
+
+	/**
+	 * 문서의 '결정 필요 사항' 절을 항목으로 나눈다. 맨 앞에 붙인 번호·글머리표 하나가 항목 하나이고, 들여 쓴 줄은 그 항목에 속한다.
+	 * 절이 없으면 null, '없음'뿐이면 빈 목록
+	 */
+	function decisionItems(text) {
+		var level = 0;
+		var items = [];
+		var found = false;
+		var open = false;
+		String(text || "").split(/\r?\n/).forEach(function (line) {
+			var heading = line.match(/^(#{1,6})\s/);
+			if (heading) {
+				var start = line.match(DECISION_HEADING);
+				if (start) {
+					level = start[1].length;
+					found = true;
+					open = false;
+					return;
+				}
+				if (level && heading[1].length <= level) {
+					level = 0;
+				}
+			}
+			if (!level || !line.trim()) {
+				return;
+			}
+			var head = line.match(/^(?:\d+[.)]|[-*])\s+(.*)$/);
+			if (head || !open) {
+				items.push(head ? head[1] : line.trim());
+				open = true;
+			} else {
+				items[items.length - 1] += "\n" + line.replace(/^ {2,3}/, "");
+			}
+		});
+		if (!found) {
+			return null;
+		}
+		return items.filter(function (item) { return !/^\**없음\**[.\s]*$/.test(item.trim()); });
+	}
+
+	/* ============================== 머리 ============================== */
+
+	function renderHead() {
+		Sm.fill(headBox, el("div", { "class": "ai-panel sm-run-head" }, [
+			el("div", { "class": "sm-between" }, [
+				el("div", {}, [el("div", { "class": "sm-muted", text: request.requestId + " · " + (request.projectName || request.projectId) }),
+					el("h2", { text: request.title })]),
+				el("a", { "class": "cs-btn", href: listUrl, text: "목록으로" })]),
+			Sm.stageBar(request.status),
+			el("div", { "class": "sm-muted", text: "전산 담당 " + (request.opsName || "-") + "  ·  설계자 " + (request.architectName || "-") + "  ·  개발자 "
+				+ (request.developerName || "-") + (run.runType === "REVIEW" ? "  ·  검토용 분석" : "") })]));
+	}
+
+	function stepName(stepId) {
+		if (!stepId) {
+			return "-";
+		}
+		var base = String(stepId).replace(/\[.*$/, "");
+		return (stepNames[detail.workflowId] || {})[base] || stepId;
+	}
+
+	/* ============================== 지금 할 일 ============================== */
+
+	function renderTodo() {
+		if (detail.status === "WAITING_APPROVAL") {
+			Sm.fill(todoBox, approvalPanel());
+		} else if (isActive()) {
+			var current = detail.context && detail.context.currentStep;
+			Sm.fill(todoBox, el("div", { "class": "ai-panel sm-run-now" }, [
+				el("h3", { text: detail.status === "QUEUED" ? "실행 차례를 기다리고 있습니다" : "AI가 작업하고 있습니다" }),
+				el("p", { text: current ? "지금 단계: " + stepName(current) : "" }),
+				el("p", { "class": "sm-muted", text: "끝나거나 결정이 필요하면 이 화면이 자동으로 바뀝니다. 화면을 닫아도 작업은 계속됩니다." }),
+				button(detail.pauseRequested ? "이 단계가 끝나면 멈춥니다" : "일시정지", function () { control("/pause"); }, "plain", detail.pauseRequested)]));
+		} else if (detail.resumePoint) {
+			var point = detail.resumePoint;
+			Sm.fill(todoBox, el("div", { "class": "ai-panel sm-run-now sm-run-stop" }, [
+				el("h3", { text: detail.status === "FAILED" ? "작업이 실패해 멈췄습니다" : "작업이 멈춰 있습니다" }),
+				detail.errorMessage ? el("div", { "class": "sm-warn sm-pre", text: detail.errorMessage }) : null,
+				el("p", { text: point.resumable ? "이어서 할 단계: " + stepName(point.stepId) : point.problem }),
+				(point.warnings || []).length ? el("ul", {}, point.warnings.map(function (warning) { return el("li", { text: warning }); })) : null,
+				point.resumable ? button("이 단계부터 이어서 실행", function () {
+					if (confirm(stepName(point.stepId) + " 단계부터 이어서 실행합니다.")) {
+						control("/resume");
+					}
+				}) : null]));
+		} else {
+			Sm.fill(todoBox, el("div", { "class": "ai-panel sm-run-now" }, [
+				el("h3", { text: detail.status === "DONE" ? "모든 작업이 끝났습니다" : "이 실행은 끝났습니다 (" + (RUN_STATUS[detail.status] || detail.status) + ")" }),
+				detail.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: detail.errorMessage }) : null]));
+		}
+	}
+
+	function control(action) {
+		Sm.api("POST", executionUrl + action).then(load).catch(function (error) {
+			Sm.fail(error);
+			load();
+		});
+	}
+
+	/** 이 단계를 결정할 사람. 내가 아니면 안내 글, 나면 null */
+	function waitingFor(role) {
+		if (session.admin) {
+			return null;
+		}
+		if (run.runType === "REVIEW") {
+			return session.userId === request.opsId ? null : "전산 담당자(" + (request.opsName || "-") + ")가 처리합니다.";
+		}
+		var owner = role === "ARCHITECT" ? [request.architectId, request.architectName] : role === "DEVELOPER" ? [request.developerId, request.developerName] : null;
+		return !owner || session.userId === owner[0] ? null : ROLES[role] + "(" + (owner[1] || owner[0]) + ")의 결정을 기다립니다.";
+	}
+
+	function approvalPanel() {
+		var pending = detail.pendingApproval;
+		if (!pending) {
+			return el("div", { "class": "ai-panel sm-warn", text: "결정할 단계를 지금 작업 정의에서 찾지 못했습니다. 관리자에게 문의해 주십시오." });
+		}
+		var blocked = waitingFor(pending.approverRole);
+		var review = run.runType === "REVIEW";
+		var panel = el("div", { "class": "ai-panel sm-run-now" }, [
+			el("div", { "class": "sm-between" }, [el("h3", { text: stepName(pending.stepId) }),
+				el("span", { "class": "sm-tag sm-tag-warn", text: blocked ? "다른 담당자의 차례" : review ? "검토용 분석" : "내 결정이 필요합니다" })])]);
+		if (blocked) {
+			panel.appendChild(el("div", { "class": "sm-note", text: blocked }));
+		}
+		if (review && !blocked) {
+			panel.appendChild(el("div", { "class": "sm-note", text: "분석 문서를 확인하는 단계입니다. 설계로 넘기지 않으며, 다 보았으면 [중지]로 끝냅니다." }));
+		}
+		var editable = !blocked && !review;
+		var links = Object.keys(pending.links || {});
+		var notes = Object.keys(pending.notes || {});
+		if (links.length) {
+			panel.appendChild(el("div", { "class": "sm-note" }, links.map(function (name) {
+				return el("div", {}, [name + ": ", el("a", { href: pending.links[name], target: "_blank", rel: "noopener noreferrer", text: pending.links[name] })]);
+			})));
+		}
+		if (notes.length) {
+			panel.appendChild(el("div", { "class": "sm-warn" }, notes.map(function (name) {
+				return el("div", {}, [el("strong", { text: name }), el("ul", {}, pending.notes[name].map(function (line) { return el("li", { text: line }); }))]);
+			})));
+		}
+		panel.appendChild(decisionSection(editable));
+		if (!blocked) {
+			panel.appendChild(choiceSection(pending, review));
+		}
+		return panel;
+	}
+
+	/* ---------- 결정 필요 사항 ---------- */
+
+	function answerKey(document_, item) {
+		return document_.file.name + "|" + item.split("\n")[0];
+	}
+
+	function decisionSection(editable) {
+		var section = el("section", { "class": "sm-decisions", "aria-label": "결정 필요 사항" });
+		if (!decisions) {
+			section.appendChild(el("p", { "class": "sm-muted", text: "결정 필요 사항을 확인하고 있습니다…" }));
+			return section;
+		}
+		var primary = decisions.primary;
+		var count = primary ? primary.items.length : 0;
+		section.appendChild(el("div", { "class": "sm-between" }, [
+			el("h4", { text: count ? "결정 필요 사항 " + count + "건" : "결정 필요 사항이 없습니다" }),
+			primary ? button(primary.file.name + " 보기", function () { openDocument(primary.file); }, "link") : null]));
+		if (count) {
+			if (editable) {
+				section.appendChild(el("p", { "class": "sm-muted", id: "sm-answer-count" }));
+			}
+			primary.items.forEach(function (item, index) { section.appendChild(decisionCard(primary, item, index, editable)); });
+		}
+		var rest = decisions.others.reduce(function (sum, one) { return sum + one.items.length; }, 0);
+		if (rest) {
+			section.appendChild(el("details", {}, [el("summary", { text: "앞 단계 문서에 남아 있는 항목 " + rest + "건 (이미 정한 것은 건너뛰어도 됩니다)" })]
+				.concat(decisions.others.map(function (one) {
+					return el("div", {}, [button(one.file.name, function () { openDocument(one.file); }, "link")]
+						.concat(one.items.map(function (item, index) { return decisionCard(one, item, index, editable); })));
+				}))));
+		}
+		setTimeout(updateAnswerCount, 0);
+		return section;
+	}
+
+	function decisionCard(document_, item, index, editable) {
+		var key = answerKey(document_, item);
+		var card = el("div", { "class": "sm-decision" + (input.answers[key] ? " sm-answered" : "") }, [
+			el("div", { "class": "sm-decision-body" }, [el("span", { "class": "sm-decision-no", text: String(index + 1) }), Sm.markdown(item)])]);
+		if (!editable) {
+			return card;
+		}
+		var area = el("textarea", { rows: 2, "aria-label": "결정 " + (index + 1), placeholder: "어떻게 정할지 적어 주십시오", value: input.answers[key] || "" });
+		function set(value) {
+			input.answers[key] = value;
+			card.className = "sm-decision" + (value.trim() ? " sm-answered" : "");
+			keepInput();
+			updateAnswerCount();
+		}
+		area.oninput = function () { set(area.value); };
+		// 문서가 '대안 A', '대안 B'를 적었으면 눌러서 채운다
+		var options = [];
+		(item.match(/^\s*[-*]\s*\**대안\s*[A-Z0-9]/gm) || []).forEach(function (found) {
+			var name = found.replace(/^\s*[-*]\s*\**/, "");
+			if (options.indexOf(name) < 0) {
+				options.push(name);
+			}
+		});
+		function fill(text) {
+			area.value = text;
+			set(text);
+			area.focus();
+		}
+		var quick = options.map(function (name) { return button(name, function () { fill(name + "로 합니다. "); }, "plain"); });
+		quick.push(button("문서에 적힌 임시안대로", function () { fill("문서에 적힌 임시안(채택안)대로 합니다."); }, "plain"));
+		quick.push(button("이번에는 정하지 않음", function () { fill("이번에는 정하지 않습니다. 결정 필요 사항에 남겨 주세요."); }, "plain"));
+		card.appendChild(el("div", { "class": "sm-quick" }, quick));
+		card.appendChild(area);
+		return card;
+	}
+
+	function unanswered() {
+		var primary = decisions && decisions.primary;
+		return primary ? primary.items.filter(function (item) { return !(input.answers[answerKey(primary, item)] || "").trim(); }).length : 0;
+	}
+
+	function updateAnswerCount() {
+		var node = document.getElementById("sm-answer-count");
+		if (node) {
+			var left = unanswered();
+			node.textContent = left ? "항목마다 답을 적어 주십시오. 남은 항목 " + left + "건. 답은 아래 결정과 함께 전달됩니다."
+				: "모두 답했습니다. 아래에서 결정을 골라 보내 주십시오.";
+		}
+	}
+
+	/** 답을 의견 앞에 붙인다: 문서 이름, 항목 첫 줄, ==>> 답 */
+	function composeComment() {
+		var lines = [];
+		(decisions && decisions.primary ? [decisions.primary].concat(decisions.others) : []).forEach(function (one) {
+			var answered = one.items.filter(function (item) { return (input.answers[answerKey(one, item)] || "").trim(); });
+			if (answered.length) {
+				lines.push("[결정 필요 사항에 대한 답 - " + one.file.name + "]");
+				answered.forEach(function (item) {
+					lines.push("- " + item.split("\n")[0].replace(/\*\*/g, "") + "\n  ==>> " + input.answers[answerKey(one, item)].trim());
+				});
+			}
+		});
+		if (input.comment.trim()) {
+			lines.push((lines.length ? "\n[의견]\n" : "") + input.comment.trim());
+		}
+		return lines.join("\n");
+	}
+
+	/* ---------- 결정 ---------- */
+
+	function choiceSection(pending, review) {
+		var receivers = pending.receivers || {};
+		var hints = pending.hints || {};
+		var routes = (pending.routes || []).filter(function (route) { return !review || route === "중지"; });
+		var send = button("결정 보내기", submit, null, routes.indexOf(input.choice) < 0);
+		var list = el("div", { "class": "sm-choice-list", role: "radiogroup", "aria-label": "결정" }, routes.map(function (route) {
+			var radio = el("input", { type: "radio", name: "sm-choice", checked: input.choice === route, onchange: function () {
+				input.choice = route;
+				keepInput();
+				send.disabled = false;
+			} });
+			var stop = String(receivers[route] || "").indexOf(STOP_RECEIVER) >= 0;
+			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") }, [radio,
+				el("span", {}, [el("b", { text: route }), el("span", { "class": "sm-muted",
+					text: hints[route] || (stop ? "작업을 여기서 끝냅니다." : receivers[route] === "끝(END)" ? "작업을 마칩니다." : "") })])]);
+		}));
+		var comment = review ? null : el("textarea", { rows: 3, id: "sm-comment", value: input.comment,
+			placeholder: "그 밖에 전할 의견. 동작하지 않는 문제라면 재현 순서와 오류 메시지를 함께 적어 주십시오.",
+			oninput: function () { input.comment = comment.value; keepInput(); } });
+
+		function submit() {
+			var choice = input.choice;
+			var receiver = String(receivers[choice] || "");
+			var stop = receiver.indexOf(STOP_RECEIVER) >= 0;
+			if (!decisions && !review) {
+				Sm.toast("결정 필요 사항을 확인하는 중입니다. 잠시만 기다려 주십시오.");
+				return;
+			}
+			var left = review || stop ? 0 : unanswered();
+			var body = review ? "" : composeComment();
+			var message = "'" + choice + "'(으)로 결정합니다.";
+			if (left) {
+				message = "아직 답하지 않은 결정 필요 사항이 " + left + "건 있습니다.\n그대로 '" + choice + "'(으)로 보내시겠습니까?";
+			}
+			if (body && receiver === "끝(END)") {
+				message += "\n\n이 결정 뒤에는 이어지는 작업이 없어, 적은 내용은 기록으로만 남습니다.";
+			}
+			if (!confirm(message)) {
+				var first = todoBox.querySelector(".sm-decision:not(.sm-answered) textarea");
+				if (left && first) {
+					first.scrollIntoView({ behavior: "smooth", block: "center" });
+					first.focus();
+				}
+				return;
+			}
+			send.disabled = true;
+			Sm.api("POST", executionUrl + "/decision", { decision: choice, approver: session.userId, comment: body || null }).then(function () {
+				sessionStorage.removeItem(storageKey());
+				location.href = listUrl + "&decided=1";
+			}).catch(function (error) {
+				send.disabled = false;
+				Sm.fail(error);
+			});
+		}
+
+		return el("section", { "class": "sm-choose" }, [el("h4", { text: "결정" }), list,
+			comment ? el("label", { "for": "sm-comment", text: "의견 (선택)" }) : null, comment,
+			el("div", { "class": "sm-actions" }, send)]);
+	}
+
+	/* 입력하던 내용은 새로 고쳐도 남긴다(이 탭에서만) */
+	function storageKey() {
+		return "sm-run|" + executionId + "|" + (detail.pendingApproval ? detail.pendingApproval.stepId : "");
+	}
+
+	function keepInput() {
+		try {
+			sessionStorage.setItem(storageKey(), JSON.stringify(input));
+		} catch (e) {
+			// 저장하지 못해도 화면의 입력은 그대로다
+		}
+	}
+
+	function restoreInput() {
+		var saved = null;
+		try {
+			saved = JSON.parse(sessionStorage.getItem(storageKey()));
+		} catch (e) {
+			saved = null;
+		}
+		input = saved || { choice: null, comment: "", answers: {} };
+	}
+
+	/* ============================== 문서 ============================== */
+
+	function openDocument(file) {
+		var shown = Object.assign({}, file, { steps: (file.steps || []).map(function (step) {
+			return Object.assign({}, step, { stepName: stepName(step.stepId) });
+		}) });
+		DstoneAiDocViewer.open(executionId, file.path, shown, detail.status);
+	}
+
+	function renderDocs() {
+		Sm.fill(docsBox, el("div", { "class": "ai-panel" }, [el("h3", { text: "문서" }),
+			files.length ? el("div", { "class": "sm-docs" }, files.map(function (file) {
+				return el("button", { type: "button", "class": "sm-doc", onclick: function () { openDocument(file); } }, [
+					el("b", { text: file.name }),
+					el("span", { "class": "sm-muted", text: Sm.time(file.lastModified) + (file.written ? "" : " · 참고") })]);
+			})) : el("p", { "class": "sm-muted", text: "아직 만든 문서가 없습니다." })]));
+	}
+
+	/* ============================== 진행 경과 ============================== */
+
+	function renderHistory() {
+		var rows = (detail.history || []).slice().reverse();
+		var open = historyBox.querySelector("details[open]") !== null;
+		Sm.fill(historyBox, el("details", { "class": "ai-panel sm-history", open: open }, [
+			el("summary", { text: "진행 경과 " + rows.length + "단계 (최근 것부터)" })].concat(rows.map(function (row) {
+			var text = row.failureReason || row.outputSummary || "";
+			return el("div", { "class": "sm-history-row" }, [
+				el("span", { "class": "sm-tag sm-tag-" + (row.success ? "ok" : "bad"), text: row.success ? "성공" : "실패" }),
+				el("div", {}, [el("b", { text: stepName(row.stepId) }), el("span", { "class": "sm-muted", text: "  " + Sm.time(row.executedAt) }),
+					text ? el("details", {}, [el("summary", { "class": "sm-muted", text: "내용" }), el("div", { "class": "sm-pre sm-muted", text: text })]) : null]),
+				isActive() ? null : button("여기부터 다시 실행", function () { rewind(String(row.stepId).replace(/\[.*$/, "")); }, "link")]);
+		}))));
+	}
+
+	function rewind(stepId) {
+		var dialog = Sm.modal(stepName(stepId) + " 단계부터 다시 실행");
+		Sm.fill(dialog.body, el("p", { "class": "sm-muted", text: "확인하고 있습니다…" }));
+		Sm.api("GET", executionUrl + "/rewind?fromStep=" + encodeURIComponent(stepId)).then(function (point) {
+			if (!point.rewindable) {
+				Sm.fill(dialog.body, el("p", { text: point.problem }));
+				return;
+			}
+			function list(title, items) {
+				return items && items.length ? el("details", {}, [el("summary", { text: title + " " + items.length + "개" }),
+					el("ul", {}, items.map(function (one) { return el("li", { text: one }); }))]) : null;
+			}
+			var clear = el("input", { type: "checkbox" });
+			var go = button("다시 실행", function () {
+				go.disabled = true;
+				Sm.api("POST", executionUrl + "/rewind", { fromStep: point.fromStep, clearState: clear.checked }).then(function () {
+					dialog.close();
+					return load();
+				}).catch(function (error) {
+					go.disabled = false;
+					Sm.fail(error);
+				});
+			});
+			Sm.fill(dialog.body, [
+				el("p", { text: "되돌리는 단계: " + (point.steps || []).map(stepName).join(" → ") }),
+				(point.warnings || []).length ? el("div", { "class": "sm-warn" }, point.warnings.map(function (warning) { return el("div", { text: warning }); })) : null,
+				list("지우는 파일(이 구간에서 새로 만든 것, 되살릴 수 없습니다)", point.deleteFiles),
+				list("지우지 않는 파일", point.keptFiles),
+				(point.savedNames || []).length ? el("label", {}, [clear, " 남아 있는 값을 지우고 시작 (" + point.savedNames.join(", ") + ")"]) : null,
+				el("div", { "class": "sm-actions" }, [button("취소", dialog.close, "plain"), go])]);
+		}).catch(function (error) {
+			Sm.fill(dialog.body, el("p", { text: error.message }));
+		});
+	}
 });
