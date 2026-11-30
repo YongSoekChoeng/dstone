@@ -57,7 +57,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 
 		PendingApproval pending = this.pendingApproval(flow.execution());
 		assertThat(pending.receivers().get("승인(설계진행)")).isEqualTo("step37 16-기존 설계서 맞춤 · document-revise-agent 또는 step12 17-아키텍처 설계 · sm-architect-agent");
-		assertThat(pending.receivers().get("영향도 수정")).isEqualTo("step26 53-영향도분석서 수정 · document-revise-agent");
+		assertThat(pending.receivers().get("영향도 수정")).isEqualTo("step26 60-영향도분석서 수정 · document-revise-agent");
 		assertThat(pending.receivers().get("중지")).isEqualTo("실패로 끝냄(FAIL)");
 
 		flow.decide("승인(설계진행)", "공통 코드 테이블도 같이 봐 주세요");
@@ -116,7 +116,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.step("step19");
 		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
 		PendingApproval pending = this.pendingApproval(flow.execution());
-		assertThat(pending.receivers().get("재개발(서버 검증)")).isEqualTo("step17 25-개발 · sm-developer-agent");
+		assertThat(pending.receivers().get("재개발(서버 검증)")).isEqualTo("step17 27-개발 · sm-developer-agent");
 		assertThat(pending.links()).containsEntry("테스트 서버(마지막으로 반영한 코드)", "http://localhost:18080");
 		assertThat(pending.notes()).containsEntry("마지막 개발이 확인하지 못한 것", List.of("삭제 버튼 → 원인 추정 → 눌러서 확인"));
 
@@ -124,6 +124,8 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step20");
 		flow.step("step20");
 		flow.step("step65"); // 개발에 넘길 검증 결과(PASS 제외)
+		flow.step("step71");
+		flow.step("step72");
 		flow.step("step70"); // 개발 전 개발 폴더 상태
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
@@ -156,6 +158,8 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.put("verificationAll", List.of(Map.of("id", "T1", "result", "PASS"), Map.of("id", "T2", "result", "FAIL"), Map.of("id", "T3", "result", "BLOCKED")));
 		flow.step("step65");
 		assertThat(String.valueOf(flow.state("verificationOpen"))).contains("T2").contains("T3").doesNotContain("T1");
+		flow.step("step71");
+		flow.step("step72");
 		flow.step("step70");
 		// 개발이 아무것도 바꾸지 않고 끝난 것처럼 바로 비교합니다.
 		flow.jumpTo("step66");
@@ -202,6 +206,8 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		this.folder();
 		WorkflowStepper flow = this.atStep("step65");
 		flow.step("step65");
+		flow.step("step71"); // 지난 검토 의견과 보완 결과를 비운다
+		flow.step("step72");
 		flow.step("step70"); // 개발 폴더가 없으면 실패 갈래로 개발에 간다
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);

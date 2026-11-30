@@ -109,6 +109,15 @@ var DstoneAiDesigner = (function () {
 	var undoStack = [];
 	/** FAIL로 가는 실패 화살표를 숨길지(step이 많으면 그 선들이 그림을 덮습니다) */
 	var hideFailEdges = false;
+	/**
+	 * 구간: step 몇 개를 묶어 상자로 보여 주고 접을 수 있게 합니다. [{title, color, steps: [step id]}]
+	 * 그림에만 쓰는 값이라 이름.layout.json의 groups에 저장합니다. step 하나는 구간 하나에만 들어갑니다.
+	 */
+	var groups = [];
+	/** 접은 구간(제목 → true). 파일에는 넣지 않고 이 브라우저에만 Workflow별로 기억합니다 */
+	var collapsed = {};
+	/** 모두 접어 개요 모양으로 그리는 중인지(이때 놓인 자리는 저장하지 않습니다) */
+	var overview = false;
 
 	/**
 	 * 화살표 모양. router = 길 찾기, connector = 선을 그리는 법(X6 기본 제공).
@@ -336,6 +345,8 @@ var DstoneAiDesigner = (function () {
 		positions = info.layout && info.layout.nodes ? info.layout.nodes : {};
 		edgeVertices = info.layout && info.layout.edges ? info.layout.edges : {};
 		edgePorts = info.layout && info.layout.ports ? info.layout.ports : {};
+		groups = normalizeGroups(info.layout && info.layout.groups);
+		loadCollapsed();
 		selected = null;
 		undoStack = [];
 		dirty = false;
@@ -386,7 +397,7 @@ var DstoneAiDesigner = (function () {
 		model.id = id.trim();
 		var keep = positions;
 		var text = buildText(doc.header, model);
-		loadDoc(text, { id: null, path: currentFolder() + "/" + model.id + ".yml", originalPath: null, layout: { nodes: clone(keep), edges: clone(edgeVertices), ports: clone(edgePorts) } });
+		loadDoc(text, { id: null, path: currentFolder() + "/" + model.id + ".yml", originalPath: null, layout: { nodes: clone(keep), edges: clone(edgeVertices), ports: clone(edgePorts), groups: clone(groups) } });
 		dirty = true;
 		showMessage("info", "복사본입니다. 저장하면 " + els.path.value + " 파일이 새로 생깁니다.");
 	}
@@ -404,6 +415,10 @@ var DstoneAiDesigner = (function () {
 		};
 		if (withLayout) {
 			body.layout = { nodes: positions, edges: liveEdgeVertices(), ports: liveEdgePorts() };
+			var saved = liveGroups();
+			if (saved.length > 0) {
+				body.layout.groups = saved;
+			}
 		}
 		return body;
 	}
@@ -759,7 +774,7 @@ var DstoneAiDesigner = (function () {
 
 	/** 되돌리기용으로 지금 상태(model, 노드 위치, 꺾는 점, 연결점)를 글자로 남깁니다. */
 	function snapshot() {
-		return JSON.stringify({ model: doc.model, positions: positions, edges: edgeVertices, ports: edgePorts });
+		return JSON.stringify({ model: doc.model, positions: positions, edges: edgeVertices, ports: edgePorts, groups: groups });
 	}
 
 	function afterModelChange() {
@@ -777,14 +792,25 @@ var DstoneAiDesigner = (function () {
 			return;
 		}
 		var before = JSON.parse(undoStack.pop());
-		doc.model = before.model;
+		var sameModel = JSON.stringify(before.model) === JSON.stringify(doc.model);
 		positions = before.positions;
 		edgeVertices = before.edges || {};
 		edgePorts = before.ports || {};
+		groups = before.groups || [];
+		if (!sameModel) {
+			doc.model = before.model;
+		}
 		if (selected && selected.type === "step" && !stepById(selected.id)) {
 			selected = null;
 		}
-		afterModelChange();
+		if (sameModel) {
+			// 그림(위치, 선, 구간)만 되돌릴 때는 YAML 글자를 다시 만들지 않는다(다시 만들면 본문 주석이 사라진다).
+			dirty = true;
+			redraw();
+			showPanel();
+		} else {
+			afterModelChange();
+		}
 	}
 
 	/**
@@ -1241,6 +1267,7 @@ var DstoneAiDesigner = (function () {
 					});
 				});
 				delete positions[id];
+				removeFromGroups([id]);
 				selected = null;
 			});
 		} else if (selected.type === "edge") {
@@ -1366,6 +1393,11 @@ var DstoneAiDesigner = (function () {
 			panning: { enabled: true, modifiers: "shift" },
 			mousewheel: { enabled: true, modifiers: ["ctrl", "meta"], minScale: 0.2, maxScale: 2 },
 			interacting: {
+				// 구간 상자와 접은 구간은 끌어 옮기지 않는다. 개요 모양에서는 아무것도 옮기지 않는다(그 자리는 저장하지 않으므로).
+				nodeMovable: function (view) {
+					var data = view.cell.getData() || {};
+					return !overview && !isGroupKind(data.kind);
+				},
 				edgeMovable: false,
 				arrowheadMovable: false,
 				// 꺾는 점은 고른 화살표에 붙이는 vertices 도구로만 다룬다(redraw() 참고). 도구가 없는 화살표는 끌어도 점이 생기지 않는다.
@@ -1395,6 +1427,10 @@ var DstoneAiDesigner = (function () {
 				validateConnection: function (args) {
 					// 막는 것은 흐름상 말이 안 되는 경우뿐이다. 시작으로 들어오거나 END/FAIL에서 나가는 화살표는 없다.
 					if (!args.targetCell || !args.sourceCell || args.sourceCell.id === END_ID || args.sourceCell.id === FAIL_ID) {
+						return false;
+					}
+					// 구간 상자와 접은 구간에는 잇지 않는다(펼친 뒤 step에 잇는다).
+					if (isGroupKind((args.sourceCell.getData() || {}).kind) || isGroupKind((args.targetCell.getData() || {}).kind)) {
 						return false;
 					}
 					var target = args.targetCell.id;
@@ -1441,12 +1477,23 @@ var DstoneAiDesigner = (function () {
 				return;
 			}
 			var data = args.node.getData() || {};
-			selected = data.kind === "step" ? { type: "step", id: args.node.id } : null;
+			if (data.kind === "grouptoggle" || data.kind === "groupnode") {
+				toggleGroup(data.title);
+				return;
+			}
+			if (data.kind === "grouptitle") {
+				selected = { type: "group", title: data.title };
+			} else {
+				selected = data.kind === "step" ? { type: "step", id: args.node.id } : null;
+			}
 			redraw();
 			showPanel();
 		});
 		graph.on("edge:click", function (args) {
 			var data = args.edge.getData() || {};
+			if (data.kind === "merged") {
+				return;
+			}
 			if (data.kind === "start") {
 				selected = null;
 			} else {
@@ -1537,6 +1584,12 @@ var DstoneAiDesigner = (function () {
 				positions[moved[j].id] = { x: Math.round(p.x), y: Math.round(p.y) };
 			}
 			dirty = true;
+		});
+		// step을 끄는 동안 구간 상자가 따라온다.
+		graph.on("node:change:position", function (args) {
+			if (((args.node.getData() || {}).kind) === "step") {
+				fitGroupBoxes();
+			}
 		});
 	}
 
@@ -1871,8 +1924,8 @@ var DstoneAiDesigner = (function () {
 		};
 	}
 
-	function terminalNodeConfig(id, text, color) {
-		var p = positions[id] || { x: 0, y: 0 };
+	function terminalNodeConfig(id, text, color, position) {
+		var p = position || positions[id] || { x: 0, y: 0 };
 		return {
 			id: id,
 			shape: "circle",
@@ -1931,23 +1984,91 @@ var DstoneAiDesigner = (function () {
 		}
 		var cells = [];
 		var ids = {};
+		// 고른 step이 접은 구간에 들어 있으면(설정 칸의 step 링크, 되돌리기 등) 그 구간을 펼친다.
+		if (selected && selected.type === "step") {
+			var holder = groupOf(selected.id);
+			if (holder && collapsed[holder.title]) {
+				delete collapsed[holder.title];
+				saveCollapsed();
+			}
+		}
+		if (selected && selected.type === "group" && !groupByTitle(selected.title)) {
+			selected = null;
+		}
+		var shown = shownGroups();
+		// 접은 구간에 든 step id → 접은 구간 노드 id
+		var folded = {};
+		shown.forEach(function (item) {
+			if (collapsed[item.group.title]) {
+				item.members.forEach(function (id) {
+					folded[id] = item.nodeId;
+				});
+			}
+		});
+		var plan = overviewPlan(shown, folded);
+		overview = plan !== null;
 		// step 하나를 골랐으면 이어진 화살표와 노드만 또렷하게, 나머지는 흐리게 그린다.
 		var focus = focusOf();
-		cells.push(graph.createNode(focusNode(terminalNodeConfig(START_ID, "시작", "#007b9d"), focus)));
-		cells.push(graph.createNode(focusNode(terminalNodeConfig(END_ID, "END", "#15803d"), focus)));
-		cells.push(graph.createNode(focusNode(terminalNodeConfig(FAIL_ID, "FAIL", "#b91c1c"), focus)));
+		if (focus) {
+			// 이어진 step이 접은 구간에 있으면 접은 구간 노드를 강조한다.
+			Object.keys(focus.nodes).forEach(function (id) {
+				if (folded[id]) {
+					focus.nodes[folded[id]] = (focus.nodes[folded[id]] || 0) | focus.nodes[id];
+				}
+			});
+		}
+		var terminals = [[START_ID, "시작", "#007b9d"], [END_ID, "END", "#15803d"], [FAIL_ID, "FAIL", "#b91c1c"]];
+		terminals.forEach(function (t) {
+			cells.push(graph.createNode(focusNode(terminalNodeConfig(t[0], t[1], t[2], plan ? plan.positions[t[0]] : null), focus)));
+		});
 		steps().forEach(function (step) {
 			if (!step || !step.id || ids[step.id]) {
 				return;
 			}
 			ids[step.id] = true;
-			cells.push(graph.createNode(focusNode(stepNodeConfig(step, positions[step.id] || { x: 0, y: 0 }), focus)));
+			if (!folded[step.id]) {
+				cells.push(graph.createNode(focusNode(stepNodeConfig(step, positions[step.id] || { x: 0, y: 0 }), focus)));
+			}
+		});
+		shown.forEach(function (item) {
+			if (collapsed[item.group.title]) {
+				cells.push(graph.createNode(focusNode(collapsedNodeConfig(item, plan ? plan.positions[item.nodeId] : null), focus)));
+			} else {
+				groupBoxConfigs(item).forEach(function (config) {
+					cells.push(graph.createNode(config));
+				});
+			}
 		});
 		var missing = {};
+		// 접은 구간이 끼는 화살표는 두 끝이 같은 것끼리 하나로 합친다.
+		var merged = {};
+		var mergedKeys = [];
+		function addEdge(from, rawTarget, target, kind, route) {
+			var shownFrom = folded[from] || from;
+			var shownTo = folded[target] || target;
+			if (shownFrom === from && shownTo === target) {
+				var config = edgeConfig(from, target, kind, route);
+				if (kind === "start") {
+					config.id = "edge|start";
+				}
+				cells.push(graph.createEdge(focusEdge(config, from, rawTarget, focus)));
+				return;
+			}
+			if (shownFrom === shownTo) {
+				return;
+			}
+			var key = shownFrom + ">" + shownTo;
+			if (!merged[key]) {
+				merged[key] = { from: shownFrom, to: shownTo, kinds: [], related: false };
+				mergedKeys.push(key);
+			}
+			merged[key].kinds.push(kind);
+			if (focus && !focus.edgeId && (from === focus.id || rawTarget === focus.id)) {
+				merged[key].related = true;
+			}
+		}
 		if (steps().length > 0 && steps()[0] && steps()[0].id) {
-			var startEdge = edgeConfig(START_ID, steps()[0].id, "start", null);
-			startEdge.id = "edge|start";
-			cells.push(graph.createEdge(focusEdge(startEdge, START_ID, steps()[0].id, focus)));
+			addEdge(START_ID, steps()[0].id, steps()[0].id, "start", null);
 		}
 		steps().forEach(function (step) {
 			outgoing(step).forEach(function (edge) {
@@ -1958,7 +2079,7 @@ var DstoneAiDesigner = (function () {
 				if (!ids[target] && target !== END_ID && target !== FAIL_ID) {
 					// 없는 step을 가리키면 빨간 점선 상자로 보여 준다(엔진 검사에서도 걸립니다).
 					var missingId = "missing:" + target;
-					if (!missing[missingId]) {
+					if (!missing[missingId] && !folded[step.id]) {
 						missing[missingId] = true;
 						var p = positions[step.id] || { x: 0, y: 0 };
 						cells.push(graph.createNode(focusNode({
@@ -1971,10 +2092,31 @@ var DstoneAiDesigner = (function () {
 							ports: { groups: PORT_GROUPS, items: portItems() }
 						}, focus)));
 					}
+					if (folded[step.id]) {
+						return;
+					}
 					target = missingId;
 				}
-				cells.push(graph.createEdge(focusEdge(edgeConfig(step.id, target, edge.kind, edge.route), step.id, edge.target, focus)));
+				addEdge(step.id, edge.target, target, edge.kind, edge.route);
 			});
+		});
+		var boxes = {};
+		cells.forEach(function (cell) {
+			if (cell.isNode()) {
+				var p = cell.getPosition();
+				var size = cell.getSize();
+				boxes[cell.id] = { x: p.x, y: p.y, w: size.width, h: size.height };
+			}
+		});
+		mergedKeys.forEach(function (key) {
+			var item = merged[key];
+			var config = mergedEdgeConfig(item, boxes, plan);
+			if (focus) {
+				var lit = !focus.edgeId && item.related;
+				cells.push(graph.createEdge(focusEdge(config, lit ? focus.id : "", "", focus)));
+			} else {
+				cells.push(graph.createEdge(config));
+			}
 		});
 		// 영역 선택은 그림을 다시 그리면 풀린다. 먼저 비워야 지워진 노드 둘레에 선택 상자가 남지 않는다.
 		if (selection) {
@@ -1988,6 +2130,568 @@ var DstoneAiDesigner = (function () {
 				picked.addTools([{ name: "vertices", args: { addable: true, removable: true, removeRedundancies: true, attrs: { r: 6, fill: "#fff", stroke: "#007b9d", "stroke-width": 2, cursor: "move" } } }]);
 			}
 		}
+	}
+
+	/* ====================================================================
+	 * 구간: step 묶음을 상자로 보여 주고, 접으면 노드 하나로 줄입니다.
+	 * 그림에만 쓰는 값이라 정의 파일(YAML)과 실행에는 영향이 없습니다.
+	 * ==================================================================== */
+
+	var GROUP_COLORS = {
+		blue: { name: "파랑", stroke: "#3b82f6", fill: "#dbeafe" },
+		green: { name: "초록", stroke: "#16a34a", fill: "#dcfce7" },
+		orange: { name: "주황", stroke: "#ea580c", fill: "#ffedd5" },
+		purple: { name: "보라", stroke: "#7c3aed", fill: "#ede9fe" },
+		pink: { name: "분홍", stroke: "#db2777", fill: "#fce7f3" },
+		teal: { name: "청록", stroke: "#0d9488", fill: "#ccfbf1" },
+		yellow: { name: "노랑", stroke: "#ca8a04", fill: "#fef9c3" },
+		gray: { name: "회색", stroke: "#6b7280", fill: "#e5e7eb" }
+	};
+	/** 상자가 step 바깥으로 더 차지하는 여백(px). 위쪽은 제목이 들어간다 */
+	var GROUP_PAD = { side: 14, top: 28, bottom: 8 };
+	var COLLAPSED_H = 56;
+	/** 개요 모양의 칸 간격(px) */
+	var OVERVIEW_GAP = { x: 70, y: 48 };
+	var COLLAPSED_KEY = "dstone.designer.collapsed.";
+
+	function isGroupKind(kind) {
+		return kind === "groupbox" || kind === "grouptitle" || kind === "grouptoggle" || kind === "groupnode";
+	}
+
+	/** 파일에서 읽은 구간을 쓸 수 있는 모양으로 고릅니다(제목이 없거나 겹치는 것, 두 구간에 든 step은 뺍니다). */
+	function normalizeGroups(list) {
+		var titles = {};
+		var taken = {};
+		var result = [];
+		(Array.isArray(list) ? list : []).forEach(function (group) {
+			var title = group && group.title ? String(group.title).trim() : "";
+			if (!title || titles[title] || !Array.isArray(group.steps)) {
+				return;
+			}
+			titles[title] = true;
+			var members = group.steps.map(String).filter(function (id) {
+				if (taken[id]) {
+					return false;
+				}
+				taken[id] = true;
+				return true;
+			});
+			result.push({ title: title, color: GROUP_COLORS[group.color] ? group.color : "gray", steps: members });
+		});
+		return result;
+	}
+
+	/** 저장할 구간: 지금 있는 step만 남기고, 빈 구간은 버립니다. */
+	function liveGroups() {
+		return shownGroups().map(function (item) {
+			return { title: item.group.title, color: item.group.color, steps: item.members };
+		});
+	}
+
+	/** 그릴 구간: [{group, members(지금 있는 step id), nodeId(접었을 때의 노드 id)}] */
+	function shownGroups() {
+		var result = [];
+		groups.forEach(function (group, index) {
+			var members = group.steps.filter(function (id) {
+				return !!stepById(id);
+			});
+			if (members.length > 0) {
+				result.push({ group: group, members: members, nodeId: "group:" + index });
+			}
+		});
+		return result;
+	}
+
+	function groupByTitle(title) {
+		for (var i = 0; i < groups.length; i++) {
+			if (groups[i].title === title) {
+				return groups[i];
+			}
+		}
+		return null;
+	}
+
+	function groupOf(stepId) {
+		for (var i = 0; i < groups.length; i++) {
+			if (groups[i].steps.indexOf(stepId) >= 0) {
+				return groups[i];
+			}
+		}
+		return null;
+	}
+
+	function removeFromGroups(ids) {
+		groups.forEach(function (group) {
+			group.steps = group.steps.filter(function (id) {
+				return ids.indexOf(id) < 0;
+			});
+		});
+		groups = groups.filter(function (group) {
+			return group.steps.length > 0;
+		});
+	}
+
+	/** 구간만 고칩니다. YAML은 건드리지 않고 되돌리기에는 남깁니다. */
+	function changeGroups(fn) {
+		pushUndo();
+		fn();
+		dirty = true;
+		redraw();
+		showPanel();
+	}
+
+	/** step들을 title 구간에 넣습니다. 없는 구간이면 만들고, 다른 구간에 있던 step은 옮깁니다. */
+	function assignGroup(ids, title) {
+		changeGroups(function () {
+			var target = groupByTitle(title);
+			var color = target ? target.color : nextGroupColor();
+			var kept = target ? target.steps.filter(function (id) {
+				return ids.indexOf(id) < 0;
+			}) : [];
+			removeFromGroups(ids);
+			if (!target || groups.indexOf(target) < 0) {
+				target = { title: title, color: color, steps: kept };
+				groups.push(target);
+			}
+			ids.forEach(function (id) {
+				target.steps.push(id);
+			});
+		});
+	}
+
+	function nextGroupColor() {
+		var used = {};
+		groups.forEach(function (group) {
+			used[group.color] = true;
+		});
+		var names = Object.keys(GROUP_COLORS);
+		for (var i = 0; i < names.length; i++) {
+			if (!used[names[i]]) {
+				return names[i];
+			}
+		}
+		return names[groups.length % names.length];
+	}
+
+	/** [구간으로 묶기]: 영역 선택한 step들(없으면 고른 step 하나)을 묶습니다. */
+	function groupSelectedSteps() {
+		if (!doc) {
+			return;
+		}
+		var ids = selection.getSelectedCells().filter(function (cell) {
+			return cell.isNode() && (cell.getData() || {}).kind === "step";
+		}).map(function (cell) {
+			return cell.id;
+		});
+		if (selected && selected.type === "step" && ids.indexOf(selected.id) < 0 && ids.length === 0) {
+			ids.push(selected.id);
+		}
+		if (ids.length === 0) {
+			showMessage("info", "묶을 step을 먼저 고르십시오. 빈 곳을 끌어 네모 안의 step을 고르거나, Ctrl+누르기로 하나씩 고릅니다.");
+			return;
+		}
+		var title = window.prompt("step " + ids.length + "개를 묶을 구간 이름을 적으십시오. 이미 있는 이름이면 그 구간에 넣습니다.", "");
+		if (title === null || !title.trim()) {
+			return;
+		}
+		selected = { type: "group", title: title.trim() };
+		assignGroup(ids, title.trim());
+		showMessage("", "");
+	}
+
+	function loadCollapsed() {
+		collapsed = {};
+		try {
+			var saved = JSON.parse(window.localStorage.getItem(COLLAPSED_KEY + (doc.model.id || "")) || "[]");
+			saved.forEach(function (title) {
+				collapsed[title] = true;
+			});
+		} catch (e) {
+			// 브라우저 저장소를 쓸 수 없으면 모두 펼친 상태로 연다.
+		}
+	}
+
+	function saveCollapsed() {
+		try {
+			window.localStorage.setItem(COLLAPSED_KEY + (doc.model.id || ""), JSON.stringify(Object.keys(collapsed)));
+		} catch (e) {
+			// 기억하지 못해도 지금 화면에는 반영한다.
+		}
+	}
+
+	/** 접은 구간에 든 것은 고른 상태를 풉니다(보이지 않는 것을 Delete로 지우지 않게). */
+	function dropHiddenSelection() {
+		if (!selected || (selected.type !== "step" && selected.type !== "edge")) {
+			return;
+		}
+		var holder = groupOf(selected.type === "step" ? selected.id : selected.from);
+		if (holder && collapsed[holder.title]) {
+			selected = null;
+		}
+	}
+
+	function toggleGroup(title) {
+		var wasOverview = overview;
+		if (collapsed[title]) {
+			delete collapsed[title];
+		} else {
+			collapsed[title] = true;
+		}
+		saveCollapsed();
+		dropHiddenSelection();
+		redraw();
+		showPanel();
+		// 개요 모양으로 바뀌거나 벗어나면 노드 자리가 크게 달라지므로 전체가 보이게 맞춘다.
+		if (wasOverview !== overview) {
+			graph.zoomToFit({ padding: 30, maxScale: 1 });
+		}
+	}
+
+	function collapseAll(on) {
+		if (!doc) {
+			return;
+		}
+		if (groups.length === 0) {
+			showMessage("info", "이 Workflow에는 구간이 없습니다. step을 골라 [구간으로 묶기]를 누르십시오.");
+			return;
+		}
+		collapsed = {};
+		if (on) {
+			groups.forEach(function (group) {
+				collapsed[group.title] = true;
+			});
+		}
+		saveCollapsed();
+		dropHiddenSelection();
+		redraw();
+		showPanel();
+		graph.zoomToFit({ padding: 30, maxScale: 1 });
+	}
+
+	/** step들의 지금 자리를 감싸는 네모 */
+	function boundsOf(ids, positionOf) {
+		var b = null;
+		ids.forEach(function (id) {
+			var p = positionOf(id);
+			if (!p) {
+				return;
+			}
+			if (!b) {
+				b = { x: p.x, y: p.y, right: p.x + STEP_W, bottom: p.y + STEP_H };
+			} else {
+				b.x = Math.min(b.x, p.x);
+				b.y = Math.min(b.y, p.y);
+				b.right = Math.max(b.right, p.x + STEP_W);
+				b.bottom = Math.max(b.bottom, p.y + STEP_H);
+			}
+		});
+		return b || { x: 0, y: 0, right: STEP_W, bottom: STEP_H };
+	}
+
+	/**
+	 * 펼친 구간의 상자, [－] 단추, 제목입니다. 상자는 마우스를 받지 않아(pointerEvents) 그 위에서도 빈 곳처럼
+	 * 영역 선택을 할 수 있고, 설정은 제목을 눌러 엽니다.
+	 */
+	function groupBoxConfigs(item) {
+		var group = item.group;
+		var color = GROUP_COLORS[group.color];
+		var b = boundsOf(item.members, function (id) {
+			return positions[id];
+		});
+		var x = b.x - GROUP_PAD.side;
+		var y = b.y - GROUP_PAD.top;
+		var picked = selected && selected.type === "group" && selected.title === group.title;
+		var titleWidth = Math.min(STEP_W - 20, 24 + group.title.length * 13);
+		return [{
+			id: "gbox:" + item.nodeId, shape: "rect", x: x, y: y, zIndex: -2,
+			width: b.right - b.x + GROUP_PAD.side * 2, height: b.bottom - b.y + GROUP_PAD.top + GROUP_PAD.bottom,
+			data: { kind: "groupbox", title: group.title },
+			attrs: {
+				body: { fill: color.fill, fillOpacity: 0.45, stroke: color.stroke, strokeWidth: picked ? 3 : 1.2, rx: 10, ry: 10, pointerEvents: "none" },
+				label: { text: "", pointerEvents: "none" }
+			}
+		}, {
+			id: "gtoggle:" + item.nodeId, shape: "rect", x: x + 5, y: y + 4, width: 18, height: 18, zIndex: 3,
+			data: { kind: "grouptoggle", title: group.title },
+			attrs: {
+				body: { fill: "#fff", stroke: color.stroke, strokeWidth: 1.2, rx: 4, ry: 4, cursor: "pointer" },
+				label: { text: "－", fill: color.stroke, fontSize: 12, fontWeight: "bold", cursor: "pointer" }
+			}
+		}, {
+			id: "gtitle:" + item.nodeId, shape: "rect", x: x + 27, y: y + 4, width: titleWidth, height: 18, zIndex: 3,
+			data: { kind: "grouptitle", title: group.title },
+			attrs: {
+				body: { fill: picked ? "#fef08a" : color.stroke, stroke: color.stroke, strokeWidth: 1, rx: 4, ry: 4, cursor: "pointer" },
+				label: { text: shorten(group.title, 13), fill: picked ? "#1f2937" : "#fff", fontSize: 12, fontWeight: "bold", cursor: "pointer" }
+			}
+		}];
+	}
+
+	/** step을 옮기는 동안 펼친 구간의 상자와 제목을 step 자리에 맞춥니다. */
+	function fitGroupBoxes() {
+		shownGroups().forEach(function (item) {
+			var box = graph.getCellById("gbox:" + item.nodeId);
+			if (!box) {
+				return;
+			}
+			var b = boundsOf(item.members, function (id) {
+				var node = graph.getCellById(id);
+				return node ? node.getPosition() : null;
+			});
+			var x = b.x - GROUP_PAD.side;
+			var y = b.y - GROUP_PAD.top;
+			box.setPosition(x, y);
+			box.resize(b.right - b.x + GROUP_PAD.side * 2, b.bottom - b.y + GROUP_PAD.top + GROUP_PAD.bottom);
+			graph.getCellById("gtoggle:" + item.nodeId).setPosition(x + 5, y + 4);
+			graph.getCellById("gtitle:" + item.nodeId).setPosition(x + 27, y + 4);
+		});
+	}
+
+	/** 접은 구간 노드: 이름, step 수, 사람의 결정(승인)이 있으면 ✋. position이 없으면 구간이 있던 자리 한가운데에 둡니다. */
+	function collapsedNodeConfig(item, position) {
+		var color = GROUP_COLORS[item.group.color];
+		var approvals = item.members.filter(function (id) {
+			return stepById(id).type === "APPROVAL";
+		}).length;
+		if (!position) {
+			var b = boundsOf(item.members, function (id) {
+				return positions[id];
+			});
+			position = { x: Math.round((b.x + b.right - STEP_W) / 2), y: Math.round((b.y + b.bottom - COLLAPSED_H) / 2) };
+		}
+		var ports = PORTS.map(function (port) {
+			// 접은 구간에서는 선을 새로 끌 수 없으므로 연결점을 숨긴다.
+			return { id: port, group: port, attrs: { circle: { r: 0, magnet: false } } };
+		});
+		return {
+			id: item.nodeId, shape: "rect", x: position.x, y: position.y, width: STEP_W, height: COLLAPSED_H, zIndex: 2,
+			data: { kind: "groupnode", title: item.group.title },
+			attrs: {
+				body: { fill: color.fill, stroke: color.stroke, strokeWidth: 2.5, rx: 10, ry: 10, cursor: "pointer" },
+				label: {
+					text: "＋ " + shorten(item.group.title, 13) + (approvals > 0 ? "  ✋" : "") + "\nstep " + item.members.length + "개" + (approvals > 0 ? " · 승인 " + approvals : ""),
+					fill: "#1f2937", fontSize: 13, fontWeight: "bold", cursor: "pointer"
+				}
+			},
+			ports: { groups: PORT_GROUPS, items: ports }
+		};
+	}
+
+	/**
+	 * <pre>
+	 * 모든 step이 구간에 들어 있고 구간을 모두 접었으면 개요 모양의 자리를 정합니다. 아니면 null입니다.
+	 * 구간을 흐름 순서(flowOrderSteps에서 처음 나오는 차례)로 줄 세우고, 앞으로 가는 화살표를 따라 위에서 아래로 줄을 정합니다.
+	 * 같은 줄의 구간은 옆으로 놓습니다. 가로로 늘어놓으면 화면에 맞출 때 글자가 너무 작아져서 세로로 놓습니다.
+	 * 이 자리는 화면에만 쓰고 저장하지 않습니다.
+	 * </pre>
+	 * @return {positions: {노드 id: {x, y}}, layer: {노드 id: 줄 번호}} 또는 null
+	 */
+	function overviewPlan(shown, folded) {
+		var list = steps().filter(function (step) {
+			return step && step.id;
+		});
+		if (shown.length === 0 || list.some(function (step) {
+			return !folded[step.id];
+		})) {
+			return null;
+		}
+		var rank = {};
+		var order = [];
+		flowOrderSteps().forEach(function (step) {
+			var node = folded[step.id];
+			if (node && rank[node] === undefined) {
+				rank[node] = order.length;
+				order.push(node);
+			}
+		});
+		var layer = {};
+		order.forEach(function (node) {
+			layer[node] = 0;
+		});
+		// 흐름 순서대로 보며, 앞 구간에서 들어오는 화살표가 있으면 그보다 아래 줄에 둔다(되돌아가는 화살표는 세지 않는다).
+		order.forEach(function (node) {
+			list.forEach(function (step) {
+				outgoing(step).forEach(function (edge) {
+					var to = folded[edge.target];
+					if (folded[step.id] === node && to && rank[to] > rank[node]) {
+						layer[to] = Math.max(layer[to], layer[node] + 1);
+					}
+				});
+			});
+		});
+		var lines = [];
+		order.forEach(function (node) {
+			lines[layer[node]] = lines[layer[node]] || [];
+			lines[layer[node]].push(node);
+		});
+		var columnWidth = STEP_W + OVERVIEW_GAP.x;
+		var rowHeight = COLLAPSED_H + OVERVIEW_GAP.y;
+		var widest = lines.reduce(function (max, line) {
+			return Math.max(max, line.length);
+		}, 1);
+		var middle = 40 + (widest - 1) * columnWidth / 2;
+		var top = 40 + TERM_SIZE + OVERVIEW_GAP.y;
+		var result = { positions: {}, layer: {} };
+		lines.forEach(function (line, row) {
+			line.forEach(function (node, i) {
+				result.positions[node] = { x: Math.round(middle + (i - (line.length - 1) / 2) * columnWidth), y: top + row * rowHeight };
+				result.layer[node] = row;
+			});
+		});
+		var endY = top + lines.length * rowHeight;
+		var termX = Math.round(middle + (STEP_W - TERM_SIZE) / 2);
+		result.positions[START_ID] = { x: termX, y: 40 };
+		result.positions[END_ID] = { x: termX, y: endY };
+		result.positions[FAIL_ID] = { x: Math.round(middle + widest * columnWidth / 2 + STEP_W / 2 + OVERVIEW_GAP.x), y: endY };
+		result.layer[START_ID] = -1;
+		result.layer[END_ID] = lines.length;
+		result.layer[FAIL_ID] = lines.length;
+		return result;
+	}
+
+	/** 접은 구간이 끼는 합친 화살표의 연결점. 개요 모양이면 칸 차이로, 아니면 두 노드의 놓인 방향으로 고릅니다. */
+	function mergedPorts(item, boxes, plan) {
+		if (plan) {
+			var d = plan.layer[item.to] - plan.layer[item.from];
+			// 바로 아래 줄은 곧게, 건너뛰어 내려가면 오른쪽으로, 되돌아 올라가면 왼쪽으로 돌아간다. FAIL은 오른쪽 아래에 있다.
+			if (item.to === FAIL_ID) {
+				return { source: "right", target: "in" };
+			}
+			if (d === 1) {
+				return { source: "out", target: "in" };
+			}
+			if (d > 1) {
+				return { source: "right", target: "right" };
+			}
+			if (d < 0) {
+				return { source: "left", target: "left" };
+			}
+		}
+		var a = boxes[item.from];
+		var b = boxes[item.to];
+		if (!a || !b) {
+			return { source: "out", target: "in" };
+		}
+		if (b.y >= a.y + a.h) {
+			return { source: "out", target: "in" };
+		}
+		if (b.x >= a.x + a.w) {
+			return { source: "right", target: "left" };
+		}
+		if (b.x + b.w <= a.x) {
+			return { source: "left", target: "right" };
+		}
+		return { source: "left", target: "left" };
+	}
+
+	function mergedEdgeConfig(item, boxes, plan) {
+		var first = item.kinds[0];
+		var same = item.kinds.every(function (kind) {
+			return kind === first;
+		});
+		var style = EDGE_STYLES[same ? first : "next"] || EDGE_STYLES.next;
+		var ports = mergedPorts(item, boxes, plan);
+		return {
+			shape: "edge",
+			id: "merged|" + item.from + "|" + item.to,
+			source: { cell: item.from, port: ports.source },
+			target: { cell: item.to, port: ports.target },
+			router: routerOf(ports.source, ports.target, false),
+			connector: LINE_STYLES[lineStyle].connector,
+			zIndex: 1,
+			data: { kind: "merged" },
+			attrs: {
+				line: { stroke: style.stroke, strokeWidth: 1.6, strokeDasharray: style.dash, targetMarker: { name: "block", width: 10, height: 7 } }
+			},
+			labels: item.kinds.length > 1 ? [{ position: { distance: 0.5 }, attrs: { text: { text: "×" + item.kinds.length, fill: style.stroke, fontSize: 11 } } }] : []
+		};
+	}
+
+	/** 구간 제목을 눌렀을 때의 설정 칸 */
+	function showGroupPanel(group) {
+		var colors = Object.keys(GROUP_COLORS).map(function (name) {
+			return "<option value=\"" + name + "\"" + (name === group.color ? " selected" : "") + ">" + GROUP_COLORS[name].name + "</option>";
+		}).join("");
+		var members = group.steps.filter(function (id) {
+			return !!stepById(id);
+		});
+		els.props.innerHTML = "<h4>구간</h4>"
+			+ "<p class=\"ai-hint\">그림에만 쓰는 묶음이라 실행에는 영향이 없습니다. [저장]하면 배치 파일(.layout.json)에 들어갑니다.</p>"
+			+ row("이름", "", "<input type=\"text\" id=\"wd-group-title\" value=\"" + escapeHtml(group.title) + "\" />")
+			+ row("색", "", "<select id=\"wd-group-color\">" + colors + "</select>")
+			+ "<div class=\"wd-inline-actions\"><button type=\"button\" class=\"kn-plain\" id=\"wd-group-toggle-btn\">" + (collapsed[group.title] ? "펼치기" : "접기") + "</button>"
+			+ "<button type=\"button\" class=\"kn-plain\" id=\"wd-group-remove-btn\" title=\"묶음만 없애고 step은 남깁니다\">풀기</button></div>"
+			+ "<h4>step " + members.length + "개</h4><ul class=\"wd-group-members\">" + members.map(function (id) {
+				return "<li>" + stepLink(id) + "</li>";
+			}).join("") + "</ul>"
+			+ "<p class=\"ai-hint\">step을 더 넣거나 빼려면 그 step을 누르고 설정의 '구간'에서 고릅니다.</p>";
+		document.getElementById("wd-group-title").addEventListener("change", function (e) {
+			var title = e.target.value.trim();
+			if (!title || title === group.title) {
+				showPanel();
+				return;
+			}
+			if (groupByTitle(title)) {
+				showMessage("error", "같은 이름의 구간이 이미 있습니다: " + title);
+				showPanel();
+				return;
+			}
+			var was = collapsed[group.title];
+			delete collapsed[group.title];
+			if (was) {
+				collapsed[title] = true;
+			}
+			saveCollapsed();
+			changeGroups(function () {
+				group.title = title;
+				selected = { type: "group", title: title };
+			});
+		});
+		document.getElementById("wd-group-color").addEventListener("change", function (e) {
+			changeGroups(function () {
+				group.color = e.target.value;
+			});
+		});
+		document.getElementById("wd-group-toggle-btn").addEventListener("click", function () {
+			toggleGroup(group.title);
+		});
+		document.getElementById("wd-group-remove-btn").addEventListener("click", function () {
+			delete collapsed[group.title];
+			saveCollapsed();
+			changeGroups(function () {
+				groups.splice(groups.indexOf(group), 1);
+				selected = null;
+			});
+		});
+		bindStepLinks();
+	}
+
+	/** step 설정 칸의 '구간' 고르기 */
+	function groupSelect(step) {
+		var holder = groupOf(step.id);
+		return "<select id=\"wd-step-group\"><option value=\"\">(없음)</option>" + groups.map(function (group, index) {
+			return "<option value=\"" + index + "\"" + (group === holder ? " selected" : "") + ">" + escapeHtml(group.title) + "</option>";
+		}).join("") + "<option value=\"new\">새 구간…</option></select>";
+	}
+
+	function bindGroupSelect(step) {
+		document.getElementById("wd-step-group").addEventListener("change", function (e) {
+			var value = e.target.value;
+			if (value === "new") {
+				var title = window.prompt("새 구간 이름을 적으십시오.", "");
+				if (title && title.trim()) {
+					assignGroup([step.id], title.trim());
+				} else {
+					showPanel();
+				}
+			} else if (value === "") {
+				changeGroups(function () {
+					removeFromGroups([step.id]);
+				});
+			} else {
+				assignGroup([step.id], groups[Number(value)].title);
+			}
+		});
 	}
 
 	/* ====================================================================
@@ -2956,6 +3660,8 @@ var DstoneAiDesigner = (function () {
 			showStepPanel(stepById(selected.id));
 		} else if (selected && selected.type === "edge" && stepById(selected.from)) {
 			showEdgePanel(selected);
+		} else if (selected && selected.type === "group" && groupByTitle(selected.title)) {
+			showGroupPanel(groupByTitle(selected.title));
 		} else {
 			selected = null;
 			showWorkflowPanel();
@@ -3153,6 +3859,7 @@ var DstoneAiDesigner = (function () {
 		var html = "<h4><span class=\"wd-type-chip wd-type-" + escapeHtml(step.type) + "\">" + escapeHtml(step.type) + "</span> step</h4>"
 			+ row("id", "한 번 정하면 바꾸지 않음(새 step은 가장 큰 번호 다음). 테스트·평가 사례·실행 기록이 이 id로 step을 찾음", "<input type=\"text\" id=\"wd-step-id\" value=\"" + escapeHtml(step.id) + "\" readonly />")
 			+ row("name", "사람이 읽는 이름(예: 요구사항 분석). 화면에는 이 이름이 보임. 앞의 순번(01-)은 [검사]·[저장] 때 흐름 순서대로 붙음", "<input type=\"text\" id=\"wd-step-name\" value=\"" + escapeHtml(step.name === undefined || step.name === null ? "" : String(step.name)) + "\" />");
+		html += row("구간", "그림에서 묶어 보여 주는 이름. 실행에는 영향 없음", groupSelect(step));
 		fields.forEach(function (key) {
 			var value = getValue(step, key);
 			if (key === "agent") {
@@ -3221,6 +3928,7 @@ var DstoneAiDesigner = (function () {
 			});
 		});
 		bindStepLinks();
+		bindGroupSelect(step);
 		document.getElementById("wd-delete-step-btn").addEventListener("click", deleteSelected);
 		var openAgentBtn = document.getElementById("wd-open-agent-btn");
 		if (openAgentBtn) {
@@ -5229,6 +5937,9 @@ var DstoneAiDesigner = (function () {
 			if (!doc) {
 				return;
 			}
+			if (liveGroups().length > 0 && !window.confirm("자동 배치는 구간을 생각하지 않고 노드를 다시 놓아서 구간 상자가 겹칠 수 있습니다. 계속할까요? (되돌리기로 돌아갈 수 있습니다)")) {
+				return;
+			}
 			// 노드가 모두 움직이므로 손으로 놓은 꺾는 점·연결점도 버리고, 자동 배치가 새로 정한 것으로 바꾼다.
 			pushUndo();
 			autoLayout();
@@ -5250,6 +5961,13 @@ var DstoneAiDesigner = (function () {
 				: "노드가 겹치거나 어긋나 있어 통로를 정할 수 없어, 연결점만 고르고 길은 선 모양의 길 찾기에 맡겼습니다.");
 		});
 		document.getElementById("wd-undo-btn").addEventListener("click", undo);
+		document.getElementById("wd-group-btn").addEventListener("click", groupSelectedSteps);
+		document.getElementById("wd-collapse-all-btn").addEventListener("click", function () {
+			collapseAll(true);
+		});
+		document.getElementById("wd-expand-all-btn").addEventListener("click", function () {
+			collapseAll(false);
+		});
 		document.getElementById("wd-delete-btn").addEventListener("click", deleteWorkflow);
 		document.getElementById("wd-check-btn").addEventListener("click", checkWorkflow);
 		document.getElementById("wd-save-btn").addEventListener("click", saveWorkflow);

@@ -984,17 +984,36 @@
 	font-size: 12.5px;
 }
 
+/* 구간 단추 묶음과 구간 설정의 step 목록 */
+.wd-group-tools {
+	display: inline-flex;
+	gap: 4px;
+	margin-left: 12px;
+}
+
+.wd-group-members {
+	margin: 0 0 8px;
+	padding-left: 18px;
+	font-size: 12.5px;
+	line-height: 1.7;
+}
+
 .wd-tabs label.wd-hide-fail {
 	margin-left: 12px;
 	font-size: 12.5px;
 }
 
 /* 노드는 그대로 두고 화살표만 다시 놓는 버튼 */
-.ai-body .wd-tabs button.wd-reroute-btn {
+.ai-body .wd-tabs button.wd-reroute-btn,
+.ai-body .wd-tabs .wd-group-tools button {
 	margin-left: 8px;
 	height: 30px;
 	padding: 0 12px;
 	font-size: 12.5px;
+}
+
+.ai-body .wd-tabs .wd-group-tools button {
+	margin-left: 0;
 }
 
 .wd-tabs .ai-hint {

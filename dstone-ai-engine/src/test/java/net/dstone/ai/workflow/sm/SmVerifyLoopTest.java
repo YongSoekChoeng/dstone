@@ -96,7 +96,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 
 	@Test
 	void 재개발할_때_고른_검증_수준이_설계_승인의_선택보다_앞선다() {
-		String[][] cases = { { "재개발(서버 검증)", "step41" }, { "재개발(기본 검증)", "step19" } };
+		String[][] cases = { { "재개발(서버 검증)", "step41" }, { "재개발(기본 검증)", "step73" } };
 		for (String[] one : cases) {
 			WorkflowStepper flow = this.atStep("step43");
 			flow.put("designApproval", Map.of("decision", "승인(개발진행, 기본 검증)"));
