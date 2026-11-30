@@ -126,9 +126,10 @@ echo "[History] 저장 완료: ${FILEPATH}" >&2
   # 지난 달 이력은 월 단위 zip으로 묶어 같이 커밋 (History/YYYYMM.zip)
   bash "$(dirname "$0")/archive-history.sh" "History" 2>/dev/null
   git add -A History 2>/dev/null
-  git diff --cached --quiet && exit 0
+  # History 아래만 커밋한다. 경로를 주지 않으면 작업 중에 git add 해 둔 다른 변경까지 함께 커밋된다
+  git diff --cached --quiet -- History && exit 0
   git commit -m "history: ${DATE_DIR} ${HHMM} - ${TOPIC}" \
-    --no-gpg-sign 2>/dev/null || exit 0
+    --no-gpg-sign -- History 2>/dev/null || exit 0
   git push 2>/dev/null \
     && echo "[History] Git 푸시 완료" >&2 \
     || echo "[History] Git 푸시 실패 (로컬 저장은 완료)" >&2
