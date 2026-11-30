@@ -96,6 +96,34 @@ class StepReplayTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void Sub_Agent를_쓰는_step도_다시_돌_수_있고_JSON_답_지시문이_기록에_남는다() {
+		if (this.chatModel.isLlmCall()) {
+			return;
+		}
+		this.scriptDelegation();
+		WorkFlowExecution execution = this.run("sample-agent-subagent-delegate", "이 SQL 좀 봐 줘: SELECT 1 FROM dual");
+		StepHistoryEntry ask = this.entry(execution, "ask");
+
+		this.scriptDelegation();
+		Map<String, Object> result = this.replay(execution, ask);
+		assertThat(result.get("success")).isEqualTo(Boolean.TRUE);
+		List<Map<String, Object>> trace = list(result.get("trace"));
+		Map<String, Object> delegated = trace.stream().filter(item -> "sample-structured-extract-agent".equals(item.get("name"))).findFirst().orElseThrow();
+		assertThat(delegated.get("ok")).isEqualTo(Boolean.TRUE);
+		assertThat(trace).anySatisfy(item -> {
+			assertThat(item.get("agent")).isEqualTo("sample-structured-extract-agent");
+			assertThat(item.get("role")).isEqualTo("user");
+			assertThat(String.valueOf(item.get("text"))).contains("strictly follow this JSON Schema");
+		});
+	}
+
+	/** 부모가 Sub Agent에게 한 번 맡기고, 그 답을 받아 마무리하는 LLM 답을 넣습니다. */
+	private void scriptDelegation() {
+		this.chatModel.answerToolCalls("sample-structured-extract-agent", "{\"input\": \"SELECT 1 FROM dual\"}");
+		this.chatModel.answer("{\"sql\": \"SELECT 1 FROM dual\"}", "끝");
+	}
+
+	@Test
 	void 재현이_열려_있지_않으면_어떤_Tool도_실행하지_않는다(@TempDir Path dir) {
 		Path target = dir.resolve("x.txt");
 		String answer = this.toolExecutor.call(null, new StepRef(StepRef.REPLAY_PREFIX + "none", "s"), "writeFile",

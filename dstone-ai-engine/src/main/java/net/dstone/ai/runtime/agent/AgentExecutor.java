@@ -190,7 +190,7 @@ public class AgentExecutor extends BaseObject {
 				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths);
 				// 다시 부를 때는 지난 시도가 왜 실패했고 무엇을 답했는지 함께 보냅니다. 지난 시도가 조사해 둔 내용을 처음부터 다시 조사하지 않게 하려는 것입니다.
 				String message = last == null ? userMessage : userMessage + this.retryNote(last);
-				this.snapshotRecorder.prompt(stepRef, agent.id(), "user", message);
+				this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(message, agent.outputSchema()));
 				Object answer = this.ask(spec, message, agent.outputSchema(), agent, modelOverride);
 				this.checkRequiredTools(agent, succeededTools, answer);
 				this.checkRequiredWrites(agent, input, writtenPaths, answer);
@@ -269,7 +269,7 @@ public class AgentExecutor extends BaseObject {
 		Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
 		try {
 			ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, null, null, engineRule, tasks, stepRef, succeededTools, writtenPaths);
-			this.snapshotRecorder.prompt(stepRef, agent.id(), "user", userMessage);
+			this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(userMessage, schema));
 			Object answer = this.ask(spec, userMessage, schema, agent, null);
 			this.checkRequiredTools(agent, succeededTools, answer);
 			this.checkRequiredWrites(agent, input, writtenPaths, answer);
@@ -364,17 +364,10 @@ public class AgentExecutor extends BaseObject {
 			return answer;
 		}
 		
-		StringBuffer question = new StringBuffer();
 		String answer = "";
 		String jsonSchema = JsonSchemaUtil.toPrettyJson(schema);
-		question.append(userMessage).append("\n");
-		question.append("-------------------------------------------------------------------------------").append("\n");
-		question.append("Your response must be a single JSON value only.").append("\n");
-		question.append("Do not include any explanations, markdown code blocks, or text outside the JSON.").append("\n");
-		question.append("The JSON value must strictly follow this JSON Schema:").append("\n");
-		question.append(jsonSchema).append("\n");
 		
-		ChatResponse response = spec.user(question.toString()).call().chatResponse();
+		ChatResponse response = spec.user(this.questionOf(userMessage, schema)).call().chatResponse();
 		answer = this.textOf(response);
 		try {
 			return this.convert(answer, schema);
@@ -384,6 +377,29 @@ public class AgentExecutor extends BaseObject {
 			}
 			return this.reshape(agent, modelOverride, answer, schema, jsonSchema, e);
 		}
+	}
+
+	/**
+	 * <pre>
+	 * LLM에게 실제로 보내는 사용자 메시지입니다. 답이 글자가 아니면 뒤에 "이 스키마 모양의 JSON으로만 답하라"는 지시문이 붙습니다.
+	 * 부를 때와 step 기록(trace)이 같은 글을 쓰도록 한곳에서 만듭니다.
+	 * </pre>
+	 *
+	 * @param userMessage 처리할 데이터
+	 * @param schema      답이 따라야 할 JSON Schema
+	 */
+	private String questionOf(String userMessage, Map<String, Object> schema) {
+		if (JsonSchemaUtil.STRING.equals(JsonSchemaUtil.typeOf(schema))) {
+			return userMessage;
+		}
+		StringBuilder question = new StringBuilder();
+		question.append(userMessage).append("\n");
+		question.append("-------------------------------------------------------------------------------").append("\n");
+		question.append("Your response must be a single JSON value only.").append("\n");
+		question.append("Do not include any explanations, markdown code blocks, or text outside the JSON.").append("\n");
+		question.append("The JSON value must strictly follow this JSON Schema:").append("\n");
+		question.append(JsonSchemaUtil.toPrettyJson(schema)).append("\n");
+		return question.toString();
 	}
 
 	/** 출력 토큰 한도에 걸려 답이 중간에 끊겼는가. 끊긴 답을 옮기게 하면 나머지를 지어낼 수 있어서 구분합니다. */

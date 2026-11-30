@@ -334,6 +334,9 @@ public class ReplayService extends BaseObject {
 		if (target.step instanceof ToolStepDefinition tool && !this.gate.allowed(tool.tool())) {
 			target.reasons.add(tool.tool() + " Tool은 바깥을 바꿀 수 있어 재현하지 않습니다.");
 		}
+		// Sub Agent(그 아래의 Sub Agent 포함) 호출은 재현 때도 됩니다. 그 안의 Tool 호출이 따로 막힙니다.
+		Set<String> subAgents = new LinkedHashSet<String>();
+		this.collectSubAgents(target.agent, subAgents);
 		Set<String> blocked = new LinkedHashSet<String>();
 		try {
 			Object tools = ReplayRecordView.json(target.snapshot.resolve(StepSnapshotRecorder.TOOLS_FILE));
@@ -341,8 +344,7 @@ public class ReplayService extends BaseObject {
 				for (Object item : calls) {
 					Map<String, Object> call = (Map<String, Object>) item;
 					String name = String.valueOf(call.get("name"));
-					// Sub Agent 이름의 호출은 그 안의 Tool 호출이 따로 막힙니다.
-					if (Boolean.TRUE.equals(call.get("ok")) && !this.gate.allowed(name) && (target.agent == null || !target.agent.subAgentIds().contains(name))) {
+					if (Boolean.TRUE.equals(call.get("ok")) && !this.gate.allowed(name) && !subAgents.contains(name)) {
 						blocked.add(name);
 					}
 				}
@@ -357,7 +359,7 @@ public class ReplayService extends BaseObject {
 			for (String entry : target.agent.requiredTools()) {
 				boolean possible = false;
 				for (String name : entry.split("\\|")) {
-					possible = possible || this.gate.allowed(name.strip());
+					possible = possible || this.gate.allowed(name.strip()) || subAgents.contains(name.strip());
 				}
 				if (!possible) {
 					target.reasons.add("Agent가 꼭 성공해야 하는 Tool " + entry + "은 재현 때 막습니다.");
@@ -378,6 +380,17 @@ public class ReplayService extends BaseObject {
 		}
 		if (target.agent != null) {
 			target.warnings.add("LLM은 같은 입력에도 답이 달라질 수 있습니다. 대화 기억(memory)은 쓰지 않습니다.");
+		}
+	}
+
+	private void collectSubAgents(AgentDefinition agent, Set<String> result) {
+		if (agent == null) {
+			return;
+		}
+		for (String id : agent.subAgentIds()) {
+			if (result.add(id)) {
+				this.collectSubAgents(this.agentRegistry.find(id), result);
+			}
 		}
 	}
 

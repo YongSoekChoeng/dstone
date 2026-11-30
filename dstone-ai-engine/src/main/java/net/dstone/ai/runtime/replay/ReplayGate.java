@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.aop.support.AopUtils;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
@@ -19,6 +20,7 @@ import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.annotation.ReplaySafe;
 import net.dstone.ai.runtime.agent.SkillTool;
 import net.dstone.ai.runtime.agent.SubAgentTasks;
+import net.dstone.ai.runtime.agent.SubAgentToolCallback;
 import net.dstone.ai.runtime.tool.StepRef;
 
 /**
@@ -28,7 +30,8 @@ import net.dstone.ai.runtime.tool.StepRef;
  *   - @ReplaySafe가 없는 Tool(MCP Tool 포함)은 실행하지 않습니다.
  *   - 경로 인자는 격리 사본(ReplaySandbox)으로 바꾸고, 사본 밖에 쓰는 호출은 실행하지 않습니다.
  *   - 재현이 끝났거나 중단된 뒤에 온 호출(백그라운드 Sub Agent 등)은 실행하지 않습니다.
- * Skill Tool과 TaskOutput은 파일을 쓰지 않으므로 그대로 둡니다.
+ * Skill Tool, TaskOutput, Sub Agent 호출은 그 자체로는 아무것도 쓰지 않으므로 그대로 둡니다.
+ * Sub Agent가 부르는 Tool은 같은 재현의 호출이라 하나하나 여기를 다시 거칩니다.
  * </pre>
  */
 @Component
@@ -76,12 +79,16 @@ public class ReplayGate {
 	 * @param stepRef   재현 호출의 StepRef
 	 * @param toolName  Tool 이름
 	 * @param toolInput Tool 인자(JSON 글자)
+	 * @param delegate  실제로 부를 ToolCallback. Sub Agent인지 이름이 아니라 종류로 가립니다(같은 이름의 MCP Tool이 통과하지 않게)
 	 */
 	@SuppressWarnings("unchecked")
-	public Decision check(StepRef stepRef, String toolName, String toolInput) {
+	public Decision check(StepRef stepRef, String toolName, String toolInput, ToolCallback delegate) {
 		ReplaySandbox sandbox = this.sandboxes.get(stepRef.executionId());
 		if (sandbox == null) {
 			return Decision.refuse("재현이 이미 끝났거나 중단되어 Tool을 실행하지 않습니다.");
+		}
+		if (delegate instanceof SubAgentToolCallback) {
+			return new Decision(null, toolInput, sandbox);
 		}
 		if (!this.allowed(toolName)) {
 			return Decision.refuse("재현 테스트에서는 " + toolName + " Tool을 실행하지 않습니다(바깥을 바꿀 수 있어 막음). 이 Tool 없이 가능한 데까지 하십시오.");

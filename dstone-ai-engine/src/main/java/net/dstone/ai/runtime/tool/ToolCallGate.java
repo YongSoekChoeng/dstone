@@ -107,7 +107,7 @@ public class ToolCallGate extends BaseObject {
 		// 재현 실행이면 막을 Tool은 막고, 경로 인자를 격리 사본으로 바꿉니다(runtime.replay.ReplayGate).
 		ReplayGate.Decision replay = null;
 		if (stepRef != null && stepRef.replay()) {
-			replay = this.replayGate.check(stepRef, toolName, toolInput);
+			replay = this.replayGate.check(stepRef, toolName, toolInput, delegate);
 			if (replay.problem() != null) {
 				return "실패: " + replay.problem();
 			}
