@@ -23,6 +23,7 @@ import net.dstone.ai.common.exception.KnowledgeCallException;
 import net.dstone.ai.common.knowledge.KnowledgeClient;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -74,6 +75,7 @@ public class KnowledgeTool extends BaseObject {
 	/** 빈 속성(properties_json 글)을 읽을 때 쓴다 */
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
+	@ReplaySafe
 	@Tool(description = "dstone-knowledge에 분석해 둔 Java 프로젝트 목록을 돌려준다. 다른 knowledge Tool에 넘길 projectId를 모를 때 먼저 부른다.")
 	public String knowledgeListProjects() {
 		try {
@@ -96,6 +98,7 @@ public class KnowledgeTool extends BaseObject {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "분석한 프로젝트에서 질문과 가까운 코드(메소드/타입), SQL, 화면(JSP)을 찾아 그 내용을 돌려준다. "
 		+ "뜻으로도 찾고(\"주문 취소는 어디서 처리하나\"), 질문에 들어 있는 클래스/메소드/테이블 이름이나 주소로도 찾는다. "
 		+ "어디를 봐야 할지 모를 때 가장 먼저 쓴다. 올린 문서(개발 가이드, 설계서)는 여기서 찾지 않는다(knowledgeSearchDocs).")
@@ -143,6 +146,7 @@ public class KnowledgeTool extends BaseObject {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "메소드 이름으로 메소드를 찾아 methodId를 돌려준다. knowledgeCallers / knowledgeCallees / knowledgeImpact에 넘길 methodId가 필요할 때 쓴다.")
 	public String knowledgeFindMethods(@ToolParam(description = "프로젝트 ID") String projectId, @ToolParam(description = "메소드 이름(정확히 일치)") String name,
 		@ToolParam(description = "타입 이름의 일부(예: OrderService). 같은 이름의 메소드가 여러 타입에 있을 때 좁힌다", required = false) String owner) {
@@ -169,6 +173,7 @@ public class KnowledgeTool extends BaseObject {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "이 메소드를 부르는 쪽을 거슬러 올라가며 돌려준다(부르는 메소드, 그 주소를 요청하는 화면). 인터페이스를 통해 부르는 호출도 포함한다. "
 		+ "신뢰도가 LOW인 줄은 이름만 보고 짐작한 것이니 참고로만 본다.")
 	public String knowledgeCallers(@ToolParam(description = "프로젝트 ID") String projectId, @ToolParam(description = "메소드 ID(knowledgeFindMethods나 knowledgeSearch 결과에 있다)") String methodId,
@@ -176,6 +181,7 @@ public class KnowledgeTool extends BaseObject {
 		return this.callGraph(projectId, methodId, depth, "callers");
 	}
 
+	@ReplaySafe
 	@Tool(description = "이 메소드가 부르는 쪽을 따라 내려가며 돌려준다. 부르는 메소드뿐 아니라 실행하는 SQL, 그 SQL이 읽고 쓰는 테이블, 여는 화면(JSP)까지 나온다. "
 		+ "신뢰도가 LOW인 줄은 이름만 보고 짐작한 것이니 참고로만 본다.")
 	public String knowledgeCallees(@ToolParam(description = "프로젝트 ID") String projectId, @ToolParam(description = "메소드 ID(knowledgeFindMethods나 knowledgeSearch 결과에 있다)") String methodId,
@@ -183,6 +189,7 @@ public class KnowledgeTool extends BaseObject {
 		return this.callGraph(projectId, methodId, depth, "callees");
 	}
 
+	@ReplaySafe
 	@Tool(description = "테이블 하나를 읽거나 쓰는 SQL statement와 그 SQL을 실행하는 메소드를 돌려준다. crud는 C(넣기)/R(읽기)/U(고치기)/D(지우기)다.")
 	public String knowledgeTableUsage(@ToolParam(description = "프로젝트 ID") String projectId, @ToolParam(description = "테이블 이름") String table) {
 		try {
@@ -207,6 +214,7 @@ public class KnowledgeTool extends BaseObject {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "영향도 분석: 대상을 고치면 닿는 진입점(주소), 화면(JSP), 메소드를 한 번에 돌려준다. "
 		+ "대상은 테이블 / 컬럼 / SQL statement / 타입 / 메소드 / 변경분(앞 리비전과 견줘 바뀐 메소드·SQL) 가운데 하나다. 줄마다 신뢰도가 붙는다: HIGH는 확실한 관계만 따라온 것, MEDIUM은 덜 확실한 관계가 낀 것, "
 		+ "LOW는 짐작이 낀 것이라 참고로만 본다. 리플렉션이나 문자열로 조립한 주소처럼 분석이 잇지 못한 호출은 나오지 않으므로, 결과가 전부라고 단정하지 않는다.")
@@ -261,6 +269,7 @@ public class KnowledgeTool extends BaseObject {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "분석한 애플리케이션이 쓰는 DB(데이터소스) 설정을 찾아 돌려준다: 설정 파일(application.yml, *.properties)의 JDBC 주소, 계정, 드라이버, JNDI 이름과 "
 		+ "Spring XML의 DataSource 빈. 값마다 정의된 파일과 줄이 붙고, ${...} 변수는 같은 프로젝트 설정에서 찾아 풀어 본다. 비밀번호는 분석 결과에 없다(****). "
 		+ "그 DB를 실제로 조회하려면 dbListConnections에서 같은 JDBC 주소의 별칭을 찾는다.")

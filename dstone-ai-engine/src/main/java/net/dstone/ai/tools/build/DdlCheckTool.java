@@ -25,6 +25,7 @@ import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.project.ProjectStore;
 import net.dstone.ai.tools.build.sandbox.SandboxDdl;
 import net.dstone.common.core.BaseObject;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -57,6 +58,7 @@ public class DdlCheckTool extends BaseObject {
 	@Autowired
 	private ProjectStore projectStore;
 
+	@ReplaySafe(read = { "ddlFile" })
 	@Tool(description = "DDL 문서의 CREATE TABLE·ALTER TABLE ADD 대상이 프로젝트의 개발 DB에 실제로 있는지 확인한다. "
 		+ "{route: none | ok | missing, missing, checked, message}")
 	public Map<String, Object> checkDdlApplied(@ToolParam(description = "프로젝트ID") String projectId,

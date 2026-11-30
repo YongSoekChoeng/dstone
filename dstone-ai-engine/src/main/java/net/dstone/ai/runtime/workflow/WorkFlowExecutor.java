@@ -33,6 +33,7 @@ import net.dstone.ai.runtime.step.ApprovalStepExecutor;
 import net.dstone.ai.runtime.step.RouterStepExecutor;
 import net.dstone.ai.runtime.step.StepOutcome;
 import net.dstone.ai.runtime.step.SupervisorStepExecutor;
+import net.dstone.ai.runtime.tool.StepRef;
 import net.dstone.ai.runtime.workflow.snapshot.StepSnapshotRecorder;
 import net.dstone.ai.runtime.step.ToolStepExecutor;
 import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
@@ -449,14 +450,21 @@ public class WorkFlowExecutor extends BaseObject {
 
 		String itemKey = StepDefinition.itemKeyOf(step);
 		List<CompletableFuture<StepOutcome>> futures = new ArrayList<>(items.size());
+		int index = 0;
 		for (Object item : items) {
+			final Integer iteration = Integer.valueOf(index++);
 			final Map<String, Object> variables = new HashMap<>();
 			variables.put(itemKey, item);
 			futures.add(CompletableFuture.supplyAsync(new Supplier<StepOutcome>() {
 				@Override
 				public StepOutcome get() {
-					// 반복마다 이번 항목을 변수로 넣습니다.
-					return WorkFlowExecutor.this.call(step, execution, variables, NO_INPUT);
+					// 반복마다 이번 항목을 변수로 넣습니다. 순번은 step 스냅숏과 Tool 호출이 반복을 가르는 데 씁니다.
+					StepRef.iterationOfThread(iteration);
+					try {
+						return WorkFlowExecutor.this.call(step, execution, variables, NO_INPUT);
+					} finally {
+						StepRef.iterationOfThread(null);
+					}
 				}
 			}, this.threadPools.forEachExecutor())); // 공용 풀이 아니라 forEach 전용 풀에서 돕니다(WorkFlowThreadPools).
 		}
@@ -532,7 +540,7 @@ public class WorkFlowExecutor extends BaseObject {
 		StepOutcome outcome;
 		try {
 			resolvedInput = inputOverride != NO_INPUT ? inputOverride : this.resolveInput(step, execution.context(), variables);
-			outcome = this.runSnapshotted(execution, step, resolvedInput, variables == null);
+			outcome = this.runSnapshotted(execution, step, resolvedInput);
 		} catch (ExpressionException e) {
 			outcome = StepOutcome.failure(null, "input을 채우지 못했습니다 - " + e.getMessage());
 		}
@@ -541,22 +549,16 @@ public class WorkFlowExecutor extends BaseObject {
 
 	/**
 	 * <pre>
-	 * step을 실행하되, Agent가 판단하는 step(AGENT, SUPERVISOR)이면 그 장면을 스냅숏으로 남깁니다(StepSnapshotRecorder).
-	 * forEach 반복은 남기지 않습니다. 반복들이 같은 step id로 동시에 돌아 서로의 Tool 호출을 가를 수 없기 때문입니다.
+	 * step을 실행하면서 그 장면을 스냅숏으로 남깁니다(StepSnapshotRecorder). APPROVAL step은 남기지 않습니다.
 	 * StepExecutor가 예외를 던져도 스냅숏은 실패로 닫고 예외는 그대로 올려보냅니다.
 	 * </pre>
 	 */
-	private StepOutcome runSnapshotted(WorkFlowExecution execution, StepDefinition step, Object resolvedInput, boolean single) {
-		String agentId = null;
-		if (step instanceof AgentStepDefinition agent) {
-			agentId = agent.agent();
-		} else if (step instanceof SupervisorStepDefinition supervisor) {
-			agentId = supervisor.agent();
-		}
-		if (!single || agentId == null) {
+	private StepOutcome runSnapshotted(WorkFlowExecution execution, StepDefinition step, Object resolvedInput) {
+		if (step instanceof ApprovalStepDefinition) {
 			return this.runStep(execution, step, resolvedInput);
 		}
-		this.snapshotRecorder.beginStep(execution.workflowId(), execution.executionId(), step.id(), step.type().name(), agentId, resolvedInput);
+		StepRef stepRef = StepRef.of(execution.executionId(), step.id());
+		this.snapshotRecorder.beginStep(stepRef, execution.workflowId(), step.type().name(), StepDefinition.refOf(step), resolvedInput);
 		StepOutcome outcome = null;
 		String thrown = null;
 		try {
@@ -567,9 +569,9 @@ public class WorkFlowExecutor extends BaseObject {
 			throw e;
 		} finally {
 			if (outcome != null) {
-				this.snapshotRecorder.endStep(execution.executionId(), step.id(), outcome.success(), outcome.output(), outcome.error());
+				this.snapshotRecorder.endStep(stepRef, outcome.success(), outcome.output(), outcome.error());
 			} else {
-				this.snapshotRecorder.endStep(execution.executionId(), step.id(), false, null, thrown);
+				this.snapshotRecorder.endStep(stepRef, false, null, thrown);
 			}
 		}
 	}

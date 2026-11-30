@@ -56,7 +56,7 @@ public class ToolStepExecutor {
 	 */
 	@SuppressWarnings("unchecked")
 	public StepOutcome run(WorkFlowExecution execution, ToolStepDefinition step, Map<String, Object> arguments) {
-		String toolResult = this.toolExecutor.call(execution.caller(), new StepRef(execution.executionId(), step.id()), step.tool(), this.toJson(arguments));
+		String toolResult = this.toolExecutor.call(execution.caller(), StepRef.of(execution.executionId(), step.id()), step.tool(), this.toJson(arguments));
 		Object output = this.parse(toolResult);
 
 		if (output instanceof Map && ((Map<String, Object>) output).get("success") instanceof Boolean success) {

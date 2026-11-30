@@ -196,6 +196,15 @@ dstone:
                 max-dir-bytes: 20971520
                 max-dir-files: 3000
                 retention-days: 30
+            # step 재현 테스트(runtime.replay.ReplayService). 실행 관리 > 진행 기록 > [재현테스트]. 위 snapshot을 읽어 격리 사본에서 step 하나를 다시 돌린다.
+            # 사본은 {root}/{server.port}/ 아래에 만들고 끝나면 바로 지운다. 결과는 메모리에만 두며 result-ttl-minutes가 지나면 버린다.
+            # root: 비우면 {APP_HOME}/LOGS/dstone-ai-engine/replay. threads: 동시에 도는 재현 수. max-jobs: 기다리는 것까지의 상한.
+            replay:
+                enabled: true
+                root:
+                threads: 1
+                max-jobs: 5
+                result-ttl-minutes: 30
             # 실행 스레드 풀(runtime.workflow.WorkFlowThreadPools). 여러 사람이 동시에 돌려도 이 수만큼만 돌고, 나머지는 QUEUED로 차례를 기다린다.
             # max-running: 동시에 도는 Workflow 수. LLM 동시 요청 한도(dstone.ai.llm.gate)와 함께 잡는다.
             # max-queued: 차례를 기다릴 수 있는 Workflow 수. 넘치면 새 실행·재개·승인을 503으로 거절한다.

@@ -38,6 +38,7 @@ import net.dstone.ai.tools.build.testserver.TestServerRegistry;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.LogUtil;
 import net.dstone.common.utils.StringUtil;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -111,6 +112,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "조회할 수 있도록 등록된 DB의 별칭 목록을 돌려준다(JDBC 주소, 계정, 설명). 다른 db Tool에 넘길 alias를 모를 때 먼저 부른다. "
 		+ "knowledgeDatasources로 찾은 애플리케이션의 JDBC 주소와 같은 주소의 별칭을 고르면 그 애플리케이션의 DB다.")
 	public String dbListConnections() {
@@ -135,6 +137,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		return sb.toString();
 	}
 
+	@ReplaySafe
 	@Tool(description = "등록된 DB의 테이블과 뷰 목록을 돌려준다(종류, 스키마.이름, 코멘트). 이름 일부로 좁힐 수 있다.")
 	public String dbListTables(@ToolParam(description = "DB 별칭(dbListConnections 결과)") String alias,
 		@ToolParam(description = "테이블 이름에 들어 있는 글자. 생략하면 전부", required = false) String nameContains,
@@ -187,6 +190,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "테이블 하나의 컬럼(순서, 이름, 타입, NULL 허용, PK, 코멘트)을 돌려준다. 쿼리를 쓰기 전에 컬럼 이름을 확인할 때 쓴다.")
 	public String dbDescribeTable(@ToolParam(description = "DB 별칭(dbListConnections 결과)") String alias,
 		@ToolParam(description = "테이블 이름(정확히). 대소문자는 DB에 맞춰 찾아 본다") String table,
@@ -230,6 +234,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "등록된 DB에서 조회(SELECT) 문장 하나를 실행하고 결과를 돌려준다. INSERT/UPDATE/DELETE/DDL과 여러 문장은 실행하지 않는다. "
 		+ "결과는 정해진 행 수까지만 오므로, 필요한 컬럼과 조건(WHERE)을 좁혀서 쓴다. 컬럼 이름을 모르면 dbDescribeTable을 먼저 부른다.")
 	public String dbQuery(@ToolParam(description = "DB 별칭(dbListConnections 결과)") String alias,

@@ -19,6 +19,7 @@ import net.dstone.ai.common.exception.KnowledgeCallException;
 import net.dstone.ai.common.knowledge.KnowledgeClient;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -63,6 +64,7 @@ public class KnowledgeDocTool extends BaseObject {
 	@Autowired
 	private Environment environment;
 
+	@ReplaySafe
 	@Tool(description = "올린 문서(개발 가이드, 설계서, 매뉴얼 등)와 묶음(collection) 목록을 돌려준다. 문서마다 documentId, 제목, 조각 수가 나온다. "
 		+ "어떤 문서가 있는지 모를 때 먼저 부르고, 여기서 본 묶음 이름과 documentId로 knowledgeSearchDocs의 범위를 좁힌다.")
 	public String knowledgeListDocs(@ToolParam(description = "이 묶음의 문서만. 생략하면 전부", required = false) String collection) {
@@ -110,6 +112,7 @@ public class KnowledgeDocTool extends BaseObject {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "올린 문서(개발 가이드, 설계서, 매뉴얼 등)에서 질문과 가까운 조각을 찾아 돌려준다. 뜻으로도 찾고, 질문에 든 영문 이름(함수, 속성, 컴포넌트)으로도 찾는다. "
 		+ "조각마다 documentId, chunkNo, 문서 안의 위치(장/절 제목 경로, 쪽)가 붙는다. 조각이 중간에서 끊겼거나 앞뒤 설명이 더 필요하면 knowledgeGetChunks로 이어 읽는다. "
 		+ "묶음이나 문서를 모르면 knowledgeListDocs로 먼저 본다. 분석한 소스 코드는 여기서 찾지 않는다(knowledgeSearch).")
@@ -157,6 +160,7 @@ public class KnowledgeDocTool extends BaseObject {
 		}
 	}
 
+	@ReplaySafe
 	@Tool(description = "올린 문서 하나의 조각을 chunkNo 앞뒤로 이어서 돌려준다. knowledgeSearchDocs로 찾은 조각이 중간에서 끊겼거나, 그 앞뒤의 설명(절차의 이전 단계, 예제의 나머지)이 필요할 때 쓴다.")
 	public String knowledgeGetChunks(@ToolParam(description = "문서 ID(knowledgeSearchDocs나 knowledgeListDocs 결과의 documentId)") String documentId,
 		@ToolParam(description = "가운데 조각 번호(knowledgeSearchDocs 결과의 chunkNo)") Integer chunkNo,

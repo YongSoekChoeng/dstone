@@ -51,6 +51,7 @@ import net.dstone.ai.common.registry.SkillRegistry;
 import net.dstone.ai.common.schema.JsonSchemaUtil;
 import net.dstone.ai.runtime.prompt.EnginePrompt;
 import net.dstone.ai.runtime.tool.StepRef;
+import net.dstone.ai.runtime.workflow.snapshot.StepSnapshotRecorder;
 import net.dstone.ai.runtime.workflow.file.FileAccessRule;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;
@@ -131,6 +132,9 @@ public class AgentExecutor extends BaseObject {
 	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
 	@Autowired
+	private StepSnapshotRecorder snapshotRecorder;
+
+	@Autowired
 	private ConfigProviders configProviders;
 	@Autowired
 	private LlmCallGate llmCallGate;
@@ -186,6 +190,7 @@ public class AgentExecutor extends BaseObject {
 				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths);
 				// 다시 부를 때는 지난 시도가 왜 실패했고 무엇을 답했는지 함께 보냅니다. 지난 시도가 조사해 둔 내용을 처음부터 다시 조사하지 않게 하려는 것입니다.
 				String message = last == null ? userMessage : userMessage + this.retryNote(last);
+				this.snapshotRecorder.prompt(stepRef, agent.id(), "user", message);
 				Object answer = this.ask(spec, message, agent.outputSchema(), agent, modelOverride);
 				this.checkRequiredTools(agent, succeededTools, answer);
 				this.checkRequiredWrites(agent, input, writtenPaths, answer);
@@ -264,6 +269,7 @@ public class AgentExecutor extends BaseObject {
 		Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
 		try {
 			ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, null, null, engineRule, tasks, stepRef, succeededTools, writtenPaths);
+			this.snapshotRecorder.prompt(stepRef, agent.id(), "user", userMessage);
 			Object answer = this.ask(spec, userMessage, schema, agent, null);
 			this.checkRequiredTools(agent, succeededTools, answer);
 			this.checkRequiredWrites(agent, input, writtenPaths, answer);
@@ -573,7 +579,9 @@ public class AgentExecutor extends BaseObject {
 			- 이번에 처리할 데이터(input)는 사용자 메시지로도 함께 들어갑니다.
 		************************************************************************/
 		String taskPrompt = PromptText.render(agent.promptText(), input, agent.outputSchema()) + this.preloadedSkills(agent, input);
-		spec = spec.system(EnginePrompt.compose(engineRule, taskPrompt));
+		String systemPrompt = EnginePrompt.compose(engineRule, taskPrompt);
+		this.snapshotRecorder.prompt(stepRef, agent.id(), "system", systemPrompt);
+		spec = spec.system(systemPrompt);
 
 		/************************************************************************
 		4. Tool, Skill, Sub Agent를 붙입니다.

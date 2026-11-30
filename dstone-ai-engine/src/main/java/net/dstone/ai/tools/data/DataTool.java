@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.tools.file.FileTool;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -45,6 +46,7 @@ public class DataTool {
 	 *     pick: item
 	 * </pre>
 	 */
+	@ReplaySafe
 	@Tool(description = "목록에서 조건에 맞는 항목만 골라 돌려준다. where(필드: 값 - 같아야 함), notEmpty(모두 비어 있지 않아야 하는 필드들), empty(모두 비어 있어야 하는 필드들), "
 		+ "anyNotEmpty(하나라도 비어 있지 않아야 하는 필드들)를 함께 적으면 모두 맞아야 한다. pick을 적으면 항목의 그 필드 값만 돌려준다. 필드는 a.b처럼 안쪽을 가리킬 수 있다.")
 	public List<Object> filterList(
@@ -70,6 +72,7 @@ public class DataTool {
 	 * 예전에는 없으면 실패로 돌려주고 onFailure로 나눴습니다. 그러면 "FAIL 없음"처럼 좋은 결과도 실행 이력에 실패로 남았습니다(2026-11-24).
 	 * </pre>
 	 */
+	@ReplaySafe
 	@Tool(description = "value(목록이면 항목마다, 하나면 그 값)에 expected와 같은 것이 있으면 true, 없으면 false를 돌려준다. field를 적으면 항목의 그 필드를 본다.")
 	public boolean containsValue(
 			@ToolParam(required = false, description = "볼 값이나 목록") Object value,
@@ -91,6 +94,7 @@ public class DataTool {
 	 *   onFailure: step41
 	 * </pre>
 	 */
+	@ReplaySafe
 	@Tool(description = "value를 글자로 그대로 돌려준다(비었으면 empty). TOOL step이 그 값을 routes 이름으로 받아 갈 곳을 나눈다.")
 	public String routeValue(
 			@ToolParam(required = false, description = "갈 곳을 고를 값") Object value,
@@ -110,6 +114,7 @@ public class DataTool {
 	 * scope가 지난번과 다르면 처음부터 셉니다. 예를 들어 scope에 사람의 결정 기록을 주면, 사람이 새로 시킬 때마다 자동 재시도 횟수가 새로 생깁니다.
 	 * </pre>
 	 */
+	@ReplaySafe
 	@Tool(description = "횟수를 하나 올려 {route, count, scope, message}로 돌려준다. route는 max 안이면 within, 다 썼으면 over다. previous에 지난 결과를 넘기고, scope가 달라지면 처음부터 센다.")
 	public Map<String, Object> countUp(
 			@ToolParam(required = false, description = "지난번 결과(save해 둔 값). 처음이면 비움") Object previous,
@@ -130,6 +135,7 @@ public class DataTool {
 	 *   save: allResults
 	 * </pre>
 	 */
+	@ReplaySafe
 	@Tool(description = "previous 목록에 current 목록을 key 필드 값으로 겹쳐 돌려준다. 같은 key는 current 항목으로 바뀌고, current에 없는 항목은 남고, 새 key는 뒤에 붙는다. "
 		+ "mark를 적으면 항목마다 이번에 없어서 남긴 것인지 true/false로 적는다. 아무것도 넘기지 않으면 빈 목록이다.")
 	public List<Object> mergeByKey(
@@ -161,6 +167,7 @@ public class DataTool {
 	 *         message: 수정이라고 했는데 없는 파일입니다
 	 * </pre>
 	 */
+	@ReplaySafe(read = { "rules" })
 	@Tool(description = "규칙들로 값을 맞춰 보고 {ok, problems, text, feedback}을 돌려준다. 규칙마다 rule(unique: 값이 서로 달라야 함, allIn: 값이 모두 inList 안에 있어야 함, "
 		+ "filesExist: 그 경로에 파일이 있어야 함, filesAbsent: 없어야 함), list(볼 목록), where(볼 항목의 조건), field(값으로 볼 필드), inList/inField(allIn에서 견줄 쪽), message(걸렸을 때 보여 줄 말)를 적는다.")
 	public Map<String, Object> checkData(@ToolParam(description = "규칙 목록") List<Map<String, Object>> rules) {

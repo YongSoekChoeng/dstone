@@ -196,7 +196,8 @@ public record WorkFlowExecution(
 	 * @param step LLM을 부를 step
 	 */
 	public String conversationIdOf(StepDefinition step) {
-		return StepDefinition.memoryOf(step) ? this.sessionId + ":" + step.id() : null;
+		// sessionId가 없는 실행(재현 실행)은 대화 기억을 읽지도 쓰지도 않습니다.
+		return this.sessionId != null && StepDefinition.memoryOf(step) ? this.sessionId + ":" + step.id() : null;
 	}
 
 }

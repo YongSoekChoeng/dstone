@@ -53,7 +53,7 @@ public class SupervisorStepExecutor {
 		AgentDefinition agent = this.agentRegistry.resolve(step.agent(), execution.caller());
 		Map<String, Object> answer = null;
 		try {
-			answer = (Map<String, Object>) this.agentExecutor.callForSchema(agent, execution.conversationIdOf(step), execution.caller(), input, JsonSchemaUtil.verdict(), EnginePrompt.SUPERVISOR, new StepRef(execution.executionId(), step.id()));
+			answer = (Map<String, Object>) this.agentExecutor.callForSchema(agent, execution.conversationIdOf(step), execution.caller(), input, JsonSchemaUtil.verdict(), EnginePrompt.SUPERVISOR, StepRef.of(execution.executionId(), step.id()));
 		} catch (AgentContractException e) {
 			// 왜 못 받았는지(답이 비었는지, JSON이 아닌지, 출력 한도에 걸렸는지)는 예외 메시지에 들어 있습니다.
 			return StepOutcome.failure(null, "감독 Agent 응답을 {pass, reason} 모양으로 받지 못했습니다: " + e.getMessage());

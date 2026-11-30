@@ -82,7 +82,8 @@ public class WorkFlowFileRecorder {
 		if (stepRef != null) {
 			this.snapshotRecorder.afterTool(stepRef, toolName, toolInput, result);
 		}
-		if (stepRef == null || FileAccessRule.isFailure(result)) {
+		// 재현 실행은 trace만 남기고, 산출 문서 기록(DB)에는 쓰지 않습니다.
+		if (stepRef == null || stepRef.replay() || FileAccessRule.isFailure(result)) {
 			return;
 		}
 		List<FileAccessRule.FileAccess> accesses = FileAccessRule.of(toolName, toolInput);

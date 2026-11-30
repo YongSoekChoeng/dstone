@@ -18,10 +18,45 @@ import net.dstone.ai.common.consts.Constants;
  * 채팅 API처럼 Workflow 밖에서 부를 때는 null을 넘깁니다. 그때는 기록하지 않습니다.
  * </pre>
  *
- * @param executionId Workflow 실행 id
+ * @param executionId Workflow 실행 id(재현 실행이면 "replay-"로 시작)
  * @param stepId      step id
+ * @param iteration   forEach 반복 순번(forEach가 아니면 null)
  */
-public record StepRef(String executionId, String stepId) {
+public record StepRef(String executionId, String stepId, Integer iteration) {
+
+	/** 재현 실행(runtime.replay)의 실행 id 앞에 붙는 말입니다. 이 호출은 격리 사본에서만 파일을 씁니다. */
+	public static final String REPLAY_PREFIX = "replay-";
+
+	/** forEach 반복을 도는 스레드가 지금 몇 번째인지 */
+	private static final ThreadLocal<Integer> ITERATION = new ThreadLocal<Integer>();
+
+	public StepRef(String executionId, String stepId) {
+		this(executionId, stepId, null);
+	}
+
+	/** 지금 스레드의 forEach 순번을 담은 StepRef입니다. step 실행기가 씁니다. */
+	public static StepRef of(String executionId, String stepId) {
+		return new StepRef(executionId, stepId, ITERATION.get());
+	}
+
+	/** 이 스레드가 forEach의 몇 번째 반복을 도는지 둡니다. null이면 지웁니다. */
+	public static void iterationOfThread(Integer iteration) {
+		if (iteration == null) {
+			ITERATION.remove();
+		} else {
+			ITERATION.set(iteration);
+		}
+	}
+
+	/** 실행 기록에 남는 step id입니다(forEach 반복이면 "id[0]"). */
+	public String recordId() {
+		return this.iteration == null ? this.stepId : this.stepId + "[" + this.iteration + "]";
+	}
+
+	/** 재현 실행의 호출인지 봅니다. */
+	public boolean replay() {
+		return this.executionId.startsWith(REPLAY_PREFIX);
+	}
 
 	/**
 	 * <pre>
@@ -38,6 +73,9 @@ public record StepRef(String executionId, String stepId) {
 		if (stepRef != null) {
 			context.put(Constants.Tool.CONTEXT_EXECUTION_ID, stepRef.executionId());
 			context.put(Constants.Tool.CONTEXT_STEP_ID, stepRef.stepId());
+			if (stepRef.iteration() != null) {
+				context.put(Constants.Tool.CONTEXT_ITERATION, stepRef.iteration());
+			}
 		}
 		return context;
 	}
@@ -56,7 +94,8 @@ public record StepRef(String executionId, String stepId) {
 		if (executionId == null || stepId == null) {
 			return null;
 		}
-		return new StepRef(executionId.toString(), stepId.toString());
+		Object iteration = toolContext.getContext().get(Constants.Tool.CONTEXT_ITERATION);
+		return new StepRef(executionId.toString(), stepId.toString(), iteration instanceof Integer number ? number : null);
 	}
 
 }

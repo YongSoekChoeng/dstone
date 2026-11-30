@@ -40,6 +40,7 @@ import net.dstone.ai.tools.file.FileTool;
 import net.dstone.common.config.ConfigProperty;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -120,6 +121,7 @@ public class StaticCheckTool extends BaseObject {
 
 	/* ============================== 문서 ============================== */
 
+	@ReplaySafe(read = { "files", "ddlFile", "sizeLimits" })
 	@Tool(description = "Markdown 문서들의 형식 오류를 찾는다: 닫히지 않은 코드 블록(```), 칸 수가 머리줄과 다른 표 줄. ddlFile을 주면 격리 시험 서버와 같은 규칙으로 DDL을 읽어 본다. sizeLimits를 주면 글자 수 상한을 넘은 문서도 찾는다. "
 		+ "{route: ok | problem, problems(파일:줄 내용), checked, skipped, message}를 돌려준다. 없는 문서는 건너뛴다.")
 	public Map<String, Object> checkDocuments(
@@ -252,6 +254,7 @@ public class StaticCheckTool extends BaseObject {
 
 	/* ============================== 소스 ============================== */
 
+	@ReplaySafe(read = { "overlayDir" })
 	@Tool(description = "개발 결과 폴더의 형식 오류를 서버를 띄우지 않고 찾는다: XML이 올바른지와 MyBatis statement id 중복, JSP의 <% %>와 태그 라이브러리 태그의 짝, "
 		+ "JavaScript 구문(.js 파일과 JSP 코드가 섞이지 않은 <script> 블록, node가 있을 때). Java는 compileJava로 본다. "
 		+ "{route: ok | problem, problems(파일:줄 내용), checked, skipped, message}를 돌려준다.")

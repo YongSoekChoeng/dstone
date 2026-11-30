@@ -34,6 +34,7 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.runtime.tool.ToolOutcome;
 import net.dstone.common.core.BaseObject;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -70,6 +71,7 @@ public class JavaCompileTool extends BaseObject {
 	/** 파일을 찾을 때 들어가지 않는 폴더 */
 	private static final Set<String> SKIP_DIRS = Set.of(".git", ".svn", "node_modules", ".gradle", ".idea", ".settings");
 
+	@ReplaySafe(read = { "sourceRoot", "overlayDir", "deleteList", "sourceDirs", "classesDirs", "libs" }, write = { "outputDir" })
 	@Tool(description = "바뀐 Java 파일만 원본의 컴파일 결과를 참조해 컴파일해 본다(원본 전체를 빌드하지 않는다). "
 		+ "overlayDir에는 원본 루트 기준 같은 경로로 바뀐 파일과 새 파일이 있다. 원본은 읽기만 하고, 결과와 캐시는 outputDir에 둔다. "
 		+ "소스 폴더, 클래스 폴더, 의존성 jar를 주지 않으면 원본 폴더(Maven, Gradle, Eclipse .classpath, WEB-INF)를 보고 찾는다. "

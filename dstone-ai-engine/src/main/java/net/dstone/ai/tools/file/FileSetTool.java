@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.consts.Constants;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -65,6 +66,7 @@ public class FileSetTool {
 	 *
 	 * @param paths 읽을 파일들. 경로 글자의 목록이어도 되고, {path, name, maxChars, required}가 든 항목의 목록이어도 됩니다.
 	 */
+	@ReplaySafe(read = { "paths" })
 	@Tool(description = "파일 여러 개를 읽어 {files: {경로: 내용}, missing: [없는 경로], text: 전부 이은 글자}로 돌려준다. 있는 파일만, 같은 경로는 한 번만 읽는다. "
 		+ "항목을 {path, name, maxChars, required}로 주면 name으로도 내용을 두고, maxChars를 넘거나 required인데 없으면 실패한다.")
 	public Map<String, Object> readFiles(@ToolParam(description = "읽을 파일의 절대경로 목록. 경로 글자이거나 {path, name, maxChars, required}가 든 항목") List<Object> paths) {
@@ -138,6 +140,7 @@ public class FileSetTool {
 	 * @param read        붙일 이름 → 경로가 들어 있는 필드 이름
 	 * @param lineNumbers true면 줄 번호를 붙여 읽습니다.
 	 */
+	@ReplaySafe(read = { "items" })
 	@Tool(description = "목록의 항목마다 항목의 필드가 가리키는 파일을 읽어 [{item: 원래 항목, 이름: 파일 내용}]으로 돌려준다. read에 '붙일 이름: 경로가 든 필드 이름'을 적는다. 없는 파일의 내용은 빈 글자다.")
 	public List<Map<String, Object>> readItemFiles(
 			@ToolParam(description = "항목 목록") List<Object> items,
@@ -237,6 +240,7 @@ public class FileSetTool {
 		return this.fileChanges(basePath, previous, excludeDirs, null);
 	}
 
+	@ReplaySafe(read = { "basePath" }, write = { "copyDir" })
 	@Tool(description = "폴더 아래 파일의 스냅샷을 만들고 지난 스냅샷(previous)과 비교해 바뀐 파일을 {route, first, changed, snapshot, summary, diff}로 돌려준다. route는 first, changed, unchanged 가운데 하나다. diff는 copyDir을 줄 때만.")
 	public Map<String, Object> fileChanges(
 			@ToolParam(description = "볼 폴더의 절대경로") String basePath,

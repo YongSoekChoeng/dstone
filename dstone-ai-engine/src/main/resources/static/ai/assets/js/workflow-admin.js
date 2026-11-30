@@ -23,7 +23,7 @@ var DstoneAiWorkflowAdmin = (function () {
 	var headWorkflowEl, headCreatedEl, headElapsedEl, stripEl, stripTextEl;
 	var todoEl, todoTitleEl, todoReasonEl, historyCountEl;
 	var historyPagerEl;
-	var paneEmptyEl, paneBodyEl, paneDotEl, paneIdEl, paneNameEl, paneBadgeEl, paneMetaEl, paneTextEl, paneDocsEl, paneRewindBtn, paneEvalBtn, flowEvalBtn, paneCopyStatusEl;
+	var paneEmptyEl, paneBodyEl, paneDotEl, paneIdEl, paneNameEl, paneBadgeEl, paneMetaEl, paneTextEl, paneDocsEl, paneRewindBtn, paneEvalBtn, paneReplayBtn, flowEvalBtn, paneCopyStatusEl;
 	// 엔진의 step 스냅숏이 켜져 있을 때만 평가 사례 단추를 보인다(dstone.ai.workflow.snapshot.enabled). 확인하기 전에는 숨긴다.
 	var snapshotEnabled = false;
 	// [다시 실행]으로 고른 step의 미리보기(엔진 GET .../rewind 응답). 패널을 닫으면 비운다.
@@ -103,6 +103,13 @@ var DstoneAiWorkflowAdmin = (function () {
 		paneDocsEl = document.getElementById("wa-step-docs");
 		paneRewindBtn = document.getElementById("wa-step-rewind");
 		paneEvalBtn = document.getElementById("wa-step-eval");
+		paneReplayBtn = document.getElementById("wa-step-replay");
+		paneReplayBtn.addEventListener("click", function () {
+			var h = selectedHistory();
+			if (h && currentDetail) {
+				DstoneAiStepReplay.open(currentDetail.executionId, h);
+			}
+		});
 		paneEvalBtn.addEventListener("click", function () {
 			var h = selectedHistory();
 			if (h && currentDetail) {
@@ -863,6 +870,10 @@ var DstoneAiWorkflowAdmin = (function () {
 				paneDocsEl.appendChild(noNewDocWarning(earlier));
 			}
 		}
+
+		// 재현테스트: 승인 step은 사람의 결정이라 없다
+		paneReplayBtn.style.display = h.stepType === "APPROVAL" ? "none" : "";
+		paneReplayBtn.title = "이 회차의 입력·출력을 자세히 보고, 이 step 하나를 다시 돌려 봅니다. 실행 기록과 산출 문서는 바뀌지 않습니다";
 
 		// 평가 사례: Agent가 판단한 step(AGENT, SUPERVISOR)의 한 회차만. forEach 반복(id[0])은 스냅숏이 없다
 		var evalable = (h.stepType === "AGENT" || h.stepType === "SUPERVISOR") && !/\[\d+\]$/.test(h.stepId);

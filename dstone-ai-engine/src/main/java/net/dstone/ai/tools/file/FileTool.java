@@ -27,6 +27,7 @@ import org.springframework.core.env.Environment;
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.config.ConfigTool;
 import net.dstone.ai.common.consts.Constants;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -80,6 +81,7 @@ public class FileTool {
 	@Autowired
 	private Environment environment;
 
+	@ReplaySafe(read = { "basePath" })
 	@Tool(description = "basePath 디렉토리와 하위디렉토리의 파일목록을 절대경로로 반환한다(files). 사용자가 '파일목록 읽기' 등을 요청할 때 사용한다. "
 		+ ".git, target 같은 폴더는 제외한다. 파일이 많으면 파일 이름 대신 폴더별 파일 수(folders)와 truncated=true, 안내(message)를 준다 - 그때는 필요한 하위 폴더를 basePath로 다시 호출한다. "
 		+ "프로젝트 루트 전체를 조회하지 말고 소스 폴더로 좁혀서 호출하라. 특정 내용이 들어 있는 파일을 찾을 때는 이 Tool 대신 searchInFiles를 사용한다. 같은 경로를 다시 조회하지 마라.")
@@ -161,6 +163,7 @@ public class FileTool {
 		return result;
 	}
 
+	@ReplaySafe(read = { "basePath" })
 	@Tool(description = "basePath 디렉토리와 하위디렉토리의 파일 내용에서 keyword가 들어 있는 줄을 찾아 '파일절대경로:줄번호: 그 줄 내용' 목록으로 반환한다(matches). "
 		+ "basePath에 파일 경로를 주면 그 파일 하나에서만 찾는다(fileNamePattern은 보지 않는다). "
 		+ "어떤 소스가 특정 컬럼명/테이블명/클래스명/메서드명/URL/문구를 쓰는지 찾을 때 사용한다. 파일을 하나씩 열어 보기 전에 먼저 이 Tool로 후보를 찾아라. "
@@ -353,6 +356,7 @@ public class FileTool {
 	 * @param fileFullPath 읽을 파일의 절대경로
 	 * @param maxChars     통째로 받을 수 있는 최대 글자 수. 비우거나 0 이하면 설정값까지만 읽음
 	 */
+	@ReplaySafe(read = { "fileFullPath" })
 	@Tool(description = "절대경로 fileFullPath의 파일을 읽어서 파일내용을 스트링형식으로 반환한다. 사용자가 '파일 읽기' 등을 요청할 때 사용한다. "
 		+ "maxChars를 비우면 큰 파일은 앞부분만 반환하고 잘렸다는 안내를 붙인다. 로그처럼 끝부분이 중요한 큰 파일은 readFileTail을 사용한다. 같은 파일을 다시 읽지 마라.")
 	public String readFile(
@@ -412,6 +416,7 @@ public class FileTool {
 	 * 줄 번호는 searchInFiles가 알려 주는 줄 번호와 같은 방식으로 셉니다.
 	 * </pre>
 	 */
+	@ReplaySafe(read = { "fileFullPath" })
 	@Tool(description = "절대경로 fileFullPath의 파일을 '줄번호: 그 줄 내용' 형식으로 읽어서 반환한다. 어느 줄에 무엇이 있는지(줄 번호) 확인하거나 문서에 줄 번호를 적을 때 사용한다. "
 		+ "줄을 직접 세지 말고 이 Tool의 줄 번호를 그대로 써라. startLine/endLine으로 필요한 구간만 읽어라(searchInFiles가 알려 준 줄 번호의 앞뒤를 볼 때 좋다). "
 		+ "startLine과 endLine을 둘 다 비우면 파일이 길 때 앞부분만 반환한다. "
@@ -525,6 +530,7 @@ public class FileTool {
 	 * @param fileFullPath 마크다운 파일의 절대경로
 	 * @param heading      찾을 제목('#' 제외)
 	 */
+	@ReplaySafe(read = { "fileFullPath" })
 	@Tool(description = "절대경로 fileFullPath의 마크다운 문서에서 제목 heading('#' 제외) 아래의 내용만 돌려준다. "
 		+ "다음 같은 수준 이상의 제목 앞까지이며 앞뒤 공백은 뗀다. 제목이 없거나 내용이 비면 '실패: ...'를 돌려준다.")
 	public String readMarkdownSection(
@@ -576,6 +582,7 @@ public class FileTool {
 		return count;
 	}
 
+	@ReplaySafe(read = { "fileFullPath" })
 	@Tool(description = "절대경로 fileFullPath 파일의 끝부분만 읽어서 반환한다. 로그 파일처럼 크고 최근 내용(끝부분)이 중요한 파일을 읽을 때 사용한다.")
 	public String readFileTail(@ToolParam String fileFullPath) {
 		String contents = this.readOrNull(fileFullPath);
@@ -590,11 +597,13 @@ public class FileTool {
 			+ contents.substring(contents.length() - maxChars);
 	}
 
+	@ReplaySafe(write = { "fileFullPath" })
 	@Tool(description = "절대경로 filePath의 파일을 삭제한다. 사용자가 '파일 삭제' 등을 요청할 때 사용한다.")
 	public void deleteFile(@ToolParam String fileFullPath) {
 		net.dstone.common.utils.FileUtil.deleteFile(fileFullPath);
 	}
 	
+	@ReplaySafe(write = { "fileFullPath" })
 	@Tool(description = "절대경로 filePath의 디렉토리(폴더)를 삭제한다. 사용자가 '경로 삭제'/'폴더 삭제'/'디렉토리 삭제' 등을 요청할 때 사용한다.")
 	public void deleteDir(@ToolParam String fileFullPath) {
 		net.dstone.common.utils.FileUtil.deleteDir(fileFullPath);
@@ -612,6 +621,7 @@ public class FileTool {
 	 * 저장하지 못하면 "실패: ..."로 답합니다. 그래서 TOOL step이 저장 실패를 실패로 알아봅니다.
 	 * </pre>
 	 */
+	@ReplaySafe(write = { "filePath" })
 	@Tool(description = "절대경로 filePath(폴더+파일명)에 fileContents 내용으로 파일을 저장한다. 폴더가 없으면 만들고, 파일이 있으면 덮어쓴다. 저장 결과 안내 문구를 돌려준다. "
 		+ "이미 있는 파일의 일부만 고칠 때는 이 Tool로 전체를 다시 쓰지 말고 replaceInFile이나 editFileTexts를 사용한다.")
 	public String writeFile(@ToolParam(description = "저장할 파일의 절대경로(파일명 포함)") String filePath, @ToolParam (description = "파일 내용")String fileContents) {
@@ -641,6 +651,7 @@ public class FileTool {
 	 * 글자셋은 writeFile과 같습니다(실행 환경의 기본 글자셋).
 	 * </pre>
 	 */
+	@ReplaySafe(write = { "filePath" })
 	@Tool(description = "절대경로 filePath 파일의 끝에 fileContents를 이어 붙인다(파일이 없으면 새로 만든다). 긴 문서를 나눠서 저장할 때 사용한다: "
 		+ "writeFile로 앞부분을 저장한 뒤 이 Tool로 나머지를 순서대로 이어 붙인다. 줄바꿈은 자동으로 넣지 않으므로 fileContents의 첫머리에 필요한 줄바꿈을 직접 넣어라. "
 		+ "저장한 뒤 파일의 전체 글자 수를 알려 준다.")
@@ -698,6 +709,7 @@ public class FileTool {
 	 * - oldText와 newText가 같으면 바꾸지 않고 "실패: ..."로 답합니다. 할 일을 마친 모델이 아무것도 바뀌지 않는 호출을 이어 가는 것을 끊습니다.
 	 * </pre>
 	 */
+	@ReplaySafe(write = { "filePath" })
 	@Tool(description = "절대경로 filePath 파일에서 oldText를 newText로 바꾼다. 이미 있는 파일의 일부를 고칠 때 쓴다(파일 전체를 writeFile로 다시 쓰지 않는다). "
 		+ "oldText는 파일에 정확히 한 번만 나와야 한다. 없거나 여러 번 나오면 아무것도 바꾸지 않고 '실패: ...'로 답한다 - 그때는 앞뒤 줄을 더 포함해 한 곳만 가리키게 한다. "
 		+ "줄 단위로 적은 oldText는 들여쓰기·공백 개수가 파일과 조금 달라도 글자가 같으면 찾아서 파일의 들여쓰기에 맞춰 바꾼다. "
@@ -774,6 +786,7 @@ public class FileTool {
 	 * - 덧붙이는 내용이 줄바꿈으로 시작하지 않으면 앞에 줄바꿈을 하나 넣습니다.
 	 * </pre>
 	 */
+	@ReplaySafe(write = { "filePath" })
 	@Tool(description = "절대경로 filePath 파일의 여러 곳을 한 번에 고친다. edits의 항목마다 before(파일에 정확히 한 번 나오는 글자)를 after로 바꾸고, append가 true인 항목은 after를 파일 끝에 덧붙인다. "
 		+ "하나라도 맞지 않으면 아무것도 바꾸지 않고 '실패: ...'로 이유를 알려 준다. dryRun이 true면 파일을 바꾸지 않고 고칠 수 있는지만 확인한다.")
 	public String editFileTexts(
@@ -862,6 +875,7 @@ public class FileTool {
 	 * - 원본의 글자셋과 줄바꿈 방식은 그대로 갑니다.
 	 * </pre>
 	 */
+	@ReplaySafe(read = { "sourcePath" }, write = { "targetPath" })
 	@Tool(description = "절대경로 sourcePath 파일을 targetPath로 복사하면서 replacements의 이름 바꿈 표대로 글자를 바꾼다. 기존 파일을 본떠 새 파일을 만들 때 쓴다 - "
 		+ "이름만 바뀌는 부분은 이 Tool이 하고, 빼거나 더할 부분만 그 뒤에 replaceInFile로 고친다. 긴 이름부터 맞추고 한 번 바꾼 자리는 다시 바꾸지 않는다. "
 		+ "대소문자를 구분한다. targetPath에 파일이 이미 있으면 복사하지 않고 '실패: ...'로 답한다. 결과에 이름마다 몇 군데를 바꿨는지 알려 준다(0군데면 그 이름이 원본에 없었다는 뜻이다).")
@@ -929,6 +943,7 @@ public class FileTool {
 	 * - 고친 뒤에 괄호의 짝이 고치기 전과 달라졌으면 답 끝에 "주의: ..."를 붙입니다(bracketNotice). 고친 것은 되돌리지 않습니다.
 	 * </pre>
 	 */
+	@ReplaySafe(write = { "filePath" })
 	@Tool(description = "절대경로 filePath 파일을 줄 번호로 고친다. 여러 곳을 edits에 한 번에 담는다. 줄 번호는 모두 고치기 전의 파일 기준이다(readFileLines가 보여 준 번호. 앞의 변경으로 밀리는 것은 계산하지 않는다). "
 		+ "action이 delete면 startLine~endLine 줄을 지우고, replace면 그 줄들을 newText로 바꾸고, insertAfter면 startLine 줄 뒤에 newText를 넣는다(0이면 맨 앞). "
 		+ "startText와 endText에 그 줄의 내용을 적으면 번호가 맞는지 확인해 준다. 하나라도 틀리면 아무것도 바꾸지 않고 '실패: ...'로 이유를 알려 준다. "
@@ -1600,6 +1615,7 @@ public class FileTool {
 	 *
 	 * @param filePath 확인할 파일의 절대경로
 	 */
+	@ReplaySafe(read = { "filePath" })
 	@Tool(description = "절대경로 filePath(폴더+파일명)의 파일이 있으면 true, 없으면 false를 반환한다. 파일 내용은 읽지 않는다. 파일이 있는지만 알면 될 때 사용한다.")
 	public boolean isFileExist(@ToolParam(description = "확인할 파일의 절대경로(파일명 포함)") String filePath) {
 		return net.dstone.common.utils.FileUtil.isFileExist(filePath);

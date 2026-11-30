@@ -24,6 +24,7 @@ import net.dstone.ai.common.knowledge.KnowledgeClient;
 import net.dstone.ai.tools.file.FileTool;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;
+import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
@@ -86,6 +87,7 @@ public class KnowledgeFeatureTool extends BaseObject {
 		}
 	}
 
+	@ReplaySafe(read = { "sourceRoot" }, write = { "outputFile" })
 	@Tool(description = "본뜰 기존 기능 하나를 dstone-knowledge의 분석 결과로 화면부터 SQL까지(팝업 화면 포함) 모아 원본 코드 그대로 outputFile에 Markdown으로 쓴다. "
 		+ "entries에는 그 기능의 화면 파일 경로나 주소(/로 시작)를 한 줄에 하나씩 준다. 결과로 저장한 파일, 넣은 것의 수, 찾지 못한 시작점을 돌려준다.")
 	public Map<String, Object> knowledgeFeatureCode(

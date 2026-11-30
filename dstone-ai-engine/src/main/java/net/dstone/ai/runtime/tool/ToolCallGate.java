@@ -19,6 +19,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import net.dstone.ai.common.consts.Constants;
+import net.dstone.ai.runtime.replay.ReplayGate;
 import net.dstone.common.config.ConfigProperty;
 import net.dstone.common.core.BaseObject;
 
@@ -47,6 +48,9 @@ import net.dstone.common.core.BaseObject;
  * ****로 가리면 입력이 맞았는지 알 수 없어 같은 입력을 되풀이하다가, 칸에 있던 값 뒤에 덧붙여 로그인에 실패하곤 했습니다(2026-11-24).
  * 호출 로그는 이 메서드의 인자(자리표시자 그대로)와 반환값(가린 결과)을 남기므로 로그에도 실제 값이 남지 않습니다.
  *
+ * ## 재현 실행
+ * 실행 관리의 [재현테스트]가 부른 호출은 ReplayGate가 먼저 봅니다. 허용한 Tool만, 파일은 격리 사본에만 씁니다.
+ *
  * ## 실행 전 확인
  * ToolCallCheck bean들이 "지금은 안 된다"고 하면 실행하지 않고 그 이유를 실패로 돌려줍니다(예: 격리 시험 중 원래 DB 조회).
  *
@@ -64,6 +68,9 @@ public class ToolCallGate extends BaseObject {
 	private static final int MIN_MASK_LENGTH = 4;
 
 	private static final ObjectMapper JSON = new ObjectMapper();
+
+	@Autowired
+	private ReplayGate replayGate;
 
 	@Autowired
 	private SecretSource secretSource;
@@ -97,6 +104,15 @@ public class ToolCallGate extends BaseObject {
 				return "실패: " + problem;
 			}
 		}
+		// 재현 실행이면 막을 Tool은 막고, 경로 인자를 격리 사본으로 바꿉니다(runtime.replay.ReplayGate).
+		ReplayGate.Decision replay = null;
+		if (stepRef != null && stepRef.replay()) {
+			replay = this.replayGate.check(stepRef, toolName, toolInput);
+			if (replay.problem() != null) {
+				return "실패: " + replay.problem();
+			}
+			toolInput = replay.toolInput();
+		}
 		String input = toolInput;
 		if (toolInput != null && SECRET.matcher(toolInput).find()) {
 			if (this.secretAllowedTools().contains(toolName)) {
@@ -110,6 +126,9 @@ public class ToolCallGate extends BaseObject {
 			}
 		}
 		String result = toolContext == null ? delegate.call(input) : delegate.call(input, toolContext);
+		if (replay != null) {
+			result = replay.sandbox().restore(result);
+		}
 		return this.mask(result);
 	}
 
