@@ -154,3 +154,12 @@ The long runs are not the Skill: the 877 s run had two calls of 303 s / 345 s wi
 - 기준선(그때 답으로 미리 채점, LLM 호출 없음): 검증 **2/4**(재현 기준 없음 ✗, TASK-01 ① PASS ✗, "알린 오류 PASS 아님"은 재현 줄이 없어 헛통과, dbQuery ✓), 개발 **0/3**(빈 답으로 실패).
 - 고친 것(실패 분류): 입력 — `reported: ${state.developApproval.comment:}`(step35), `recent_changes: ${state.workChanges.diff:}`(step17·34). 범용 Tool — `checkDdlApplied`의 INSERT 행 확인, `fileChanges`의 `copyDir`/`diff`. 프롬프트 — 목록 기준은 화면에 행이 보여야 PASS(판단 기준이 모호했던 것만).
 - 남은 측정: 배포 뒤 검증 사례는 사례 YAML의 `input:`에 `reported: 목록이 노출되지 않음.`을 더해 3번 이상 돌려 비교한다. 개발 사례는 그때의 diff를 스냅숏에서 되살리지 못해(Windows 쪽 스냅숏 폴더를 찾지 못함) `recent_changes` 없이 프롬프트 효과만 잰다. ④의 효과는 실제 실행의 재개발에서 본다.
+
+## 2026-12-01: 실행 03a3a2b5, 검증 전에 거르기와 업로드 시험 파일
+
+- 관측: 12-01 재개 뒤 약 15분 가운데 검증 3회가 약 8분, 자동 수정 2회가 약 3.5분. 2차 결함은 `href='javascript:imageBoardView(event)'`(눌러야 드러나는 오류)였고,
+  확인 불가 9건 중 3건은 시험 파일이 그림 하나뿐이라서였다(허용 외 형식, 10MB 초과, 2개 선택).
+- 고친 것(범용 Tool): `checkSources`가 href의 `javascript:` 주소에서 `event`를 쓰는 줄을 problem으로 낸다(step53 → step58에서 개발 Agent가 한 번 고침).
+  `startTestServer` 결과의 업로드 시험 파일을 그림 2개·글자 파일·큰 그림(`upload-sample-large-mb`, 기본 11)으로 늘렸다.
+- 한계: 함수가 `event`를 실제로 쓰지 않는 옛 코드도 걸린다(고치는 횟수가 1회라 흐름은 막지 않는다). 효과(검증·수정 회차 감소)는 다음 실행에서 본다.
+- 남은 것: 3차 검증이 새 id(`알린 오류-1`)로 1건만 답해 누적 결과가 갱신되지 않은 원인.

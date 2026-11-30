@@ -1,5 +1,7 @@
 package net.dstone.ai.tools.build;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -9,6 +11,7 @@ import java.net.ServerSocket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -849,9 +852,12 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 		message.append("테스트 DB 별칭(dbQuery의 alias, 커밋하지 않은 테스트 데이터가 보임): ").append(String.join(", ", run.aliases.keySet())).append('\n');
 		message.append("DB: 고객사 개발 DB를 쓰되 커밋하지 않습니다. 실행이 멈추거나 끝나면 원복합니다. 테스트 중 DDL은 실행되지 않습니다.\n");
 		message.append(this.accountLine(run.projectId));
-		String sample = this.uploadSample();
-		if (sample != null) {
-			message.append("\n업로드 테스트용 파일(browser_file_upload의 paths): ").append(sample);
+		List<String> samples = this.uploadSamples();
+		if (!samples.isEmpty()) {
+			message.append("\n업로드 테스트용 파일(browser_file_upload의 paths):");
+			for (String sample : samples) {
+				message.append("\n- ").append(sample);
+			}
 		}
 		for (String note : run.notes) {
 			message.append('\n').append(note);
@@ -901,22 +907,63 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 		}
 	}
 
-	/** 업로드 화면을 테스트할 그림 파일(설정 upload-sample-dir). */
-	private String uploadSample() {
+	/** 업로드 화면을 테스트할 파일들(설정 upload-sample-dir). 둘 곳이 없거나 만들지 못하면 빈 목록 */
+	private List<String> uploadSamples() {
 		String dir = this.config("upload-sample-dir", "");
 		if (dir.isEmpty() || dir.equals("/output") || new File(dir).getParentFile() == null || !new File(dir).getParentFile().isDirectory()) {
-			return null;
+			return new ArrayList<String>();
 		}
-		File sample = new File(dir, "dstone-upload-sample.png");
+		return writeUploadSamples(new File(dir), Integer.parseInt(this.config("upload-sample-large-mb", "11")));
+	}
+
+	/**
+	 * <pre>
+	 * 업로드 기능의 완료 기준을 확인할 파일을 만들고(있으면 다시 쓰지 않음) "쓰임: 경로" 줄로 돌려줍니다.
+	 * 정상 그림, 두 번째 그림(여러 개 선택·바꿔 올리기), 그림이 아닌 파일(확장자 제한), 큰 그림(크기 제한)입니다.
+	 * 큰 그림은 올바른 PNG 뒤를 0으로 채워 largeMb MB로 만듭니다. largeMb가 0 이하면 만들지 않습니다.
+	 * </pre>
+	 */
+	static List<String> writeUploadSamples(File dir, int largeMb) {
+		List<String> lines = new ArrayList<String>();
 		try {
-			if (!sample.isFile()) {
-				Files.createDirectories(sample.getParentFile().toPath());
-				ImageIO.write(new BufferedImage(320, 240, BufferedImage.TYPE_INT_RGB), "png", sample);
+			Files.createDirectories(dir.toPath());
+			File first = writeImage(new File(dir, "dstone-upload-sample.png"), Color.BLACK);
+			lines.add("그림: " + first.getAbsolutePath());
+			File second = writeImage(new File(dir, "dstone-upload-sample-2.png"), Color.ORANGE);
+			lines.add("두 번째 그림(여러 개 선택, 바꿔 올리기): " + second.getAbsolutePath());
+			File text = new File(dir, "dstone-upload-sample.txt");
+			if (!text.isFile()) {
+				Files.write(text.toPath(), "dstone upload sample".getBytes(StandardCharsets.UTF_8));
 			}
-			return sample.getAbsolutePath();
+			lines.add("그림이 아닌 글자 파일(확장자 제한 확인): " + text.getAbsolutePath());
+			if (largeMb > 0) {
+				File large = new File(dir, "dstone-upload-sample-large.png");
+				long size = largeMb * 1024L * 1024L;
+				if (large.length() != size) {
+					Files.copy(first.toPath(), large.toPath(), StandardCopyOption.REPLACE_EXISTING);
+					try (RandomAccessFile file = new RandomAccessFile(large, "rw")) {
+						file.setLength(size);
+					}
+				}
+				lines.add("큰 그림 " + largeMb + "MB(크기 제한 확인): " + large.getAbsolutePath());
+			}
 		} catch (IOException e) {
-			return null;
+			// 만든 것까지만 알린다
+			return lines;
 		}
+		return lines;
+	}
+
+	private static File writeImage(File file, Color color) throws IOException {
+		if (!file.isFile()) {
+			BufferedImage image = new BufferedImage(320, 240, BufferedImage.TYPE_INT_RGB);
+			Graphics2D graphics = image.createGraphics();
+			graphics.setColor(color);
+			graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
+			graphics.dispose();
+			ImageIO.write(image, "png", file);
+		}
+		return file;
 	}
 
 	/* ---------------------------------------------------------------- 설정과 도우미 */

@@ -155,4 +155,18 @@ public class TestServerToolTest {
 		Files.writeString(file.toPath(), text, StandardCharsets.UTF_8);
 	}
 
+	@Test
+	void 업로드_시험_파일은_그림_둘과_글자_파일과_큰_그림이다(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+		java.util.List<String> lines = TestServerTool.writeUploadSamples(dir.resolve("output").toFile(), 2);
+		assertThat(lines).hasSize(4);
+		java.io.File out = dir.resolve("output").toFile();
+		assertThat(javax.imageio.ImageIO.read(new java.io.File(out, "dstone-upload-sample.png"))).isNotNull();
+		assertThat(javax.imageio.ImageIO.read(new java.io.File(out, "dstone-upload-sample-2.png"))).isNotNull();
+		assertThat(new java.io.File(out, "dstone-upload-sample.txt")).isFile();
+		java.io.File large = new java.io.File(out, "dstone-upload-sample-large.png");
+		assertThat(large.length()).isEqualTo(2L * 1024 * 1024);
+		assertThat(javax.imageio.ImageIO.read(large)).isNotNull();
+		assertThat(TestServerTool.writeUploadSamples(out, 0)).hasSize(3);
+	}
+
 }

@@ -101,6 +101,22 @@ public class StaticCheckToolTest {
 	}
 
 	@Test
+	void href의_javascript_주소에서_event를_쓰는_코드를_찾는다() throws IOException {
+		this.write("dev/bad.jsp", "<script>\nfunction link(e) { return \"<a href='javascript:view(event)'>\" + e.title + \"</a>\"; }\n</script>\n"
+			+ "<a href=\"javascript:go('${row.id}', event.target)\">x</a>\n");
+		this.write("dev/bad.js", "var h = '<a href=\"javascript:del(' + id + ', event)\">x</a>';\nvar j = \"<a href=\\\"javascript:go(event)\\\">y</a>\";\n");
+		this.write("dev/ok.jsp", "<a href='javascript:void(0)' onclick='view(event)'>a</a>\n<a href=\"javascript:go('event', eventId, row.event, {event: 1})\">b</a>\n"
+			+ "<a href='javascript:view(\" + event.id + \")'>c</a>\n<%-- <a href='javascript:view(event)'> --%>\n// <a href='javascript:view(event)'>\n"
+			+ "<a href=\"/event/list\" onclick=\"view(event)\">d</a>\n");
+		Map<String, Object> result = new StaticCheckTool().checkSources(this.dir.resolve("dev").toString());
+		assertThat(has(problems(result), "bad.jsp:2 ", "javascript:")).isTrue();
+		assertThat(has(problems(result), "bad.jsp:4 ", "javascript:")).isTrue();
+		assertThat(has(problems(result), "bad.js:1 ", "javascript:")).isTrue();
+		assertThat(has(problems(result), "bad.js:2 ", "javascript:")).isTrue();
+		assertThat(has(problems(result), "ok.jsp", "javascript:")).isFalse();
+	}
+
+	@Test
 	void JavaScript는_JSP_코드가_섞이지_않은_블록만_검사한다() throws IOException {
 		this.write("dev/a.jsp", "<html>\n<script type=\"text/x-kendo-template\">#= name #</script>\n"
 			+ "<script>\nvar a = '${x}'; if (\n</script>\n"

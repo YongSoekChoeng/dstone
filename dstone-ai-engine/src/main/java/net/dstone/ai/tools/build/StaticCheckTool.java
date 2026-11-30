@@ -50,7 +50,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   checkDocuments  Markdown 문서: 닫히지 않은 코드 블록(```), 칸 수가 머리줄과 다른 표 줄, DDL 파일을 격리 서버와 같은 규칙으로 읽기
  *                   (실행 ff9ec3c7: DDL 문서 끝의 ``` 하나로 기동이 두 번 실패했고, 사람은 승인할 때 보지 못했다)
  *   checkSources    개발 결과 폴더: XML이 올바른지와 MyBatis statement id 중복, JSP의 스크립틀릿(<% %>)과 태그 라이브러리 태그의 짝,
- *                   JavaScript 구문(node --check). Java는 compileJava가 본다.
+ *                   JavaScript 구문(node --check), href의 javascript: 주소에서 event를 쓰는 코드. Java는 compileJava가 본다.
  *
  * 결과는 {route: ok | problem, problems, checked, skipped, message}입니다. 걸린 것이 있어도 Tool은 성공이고,
  * Workflow가 routes로 고치는 쪽과 넘어가는 쪽을 나눕니다(DataTool.countUp과 같은 모양).
@@ -60,6 +60,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   - type이 JavaScript가 아닌 <script>(화면 템플릿 등)는 검사하지 않는다
  *   - 태그 짝은 그 JSP가 taglib으로 선언한 접두어의 태그만 본다
  *   - node가 없으면 JavaScript 검사는 건너뛴다(설정 dstone.ai.tool.static-check.node-command, 기본 node)
+ *   - javascript: 주소 검사는 주석 줄과, 그 주소 안에서 함수를 새로 정의하는 것은 보지 않는다
  * 앱을 모릅니다. 확장자와 문법만 봅니다.
  * </pre>
  */
@@ -79,6 +80,12 @@ public class StaticCheckTool extends BaseObject {
 	private static final Pattern SCRIPT_SRC = Pattern.compile("(?is)\\bsrc\\s*=");
 	private static final Pattern MODULE_SYNTAX = Pattern.compile("(?m)^\\s*(import|export)\\s");
 	private static final Pattern NODE_ERROR_LINE = Pattern.compile(":(\\d+)\\s*$");
+	/** href의 javascript: 주소가 시작하는 곳. 1번 묶음은 값을 여는 따옴표(JavaScript 문자열 안이면 \" 모양) */
+	private static final Pattern JAVASCRIPT_HREF = Pattern.compile("(?i)\\bhref\\s*=\\s*(\\\\?[\"'])\\s*javascript:");
+	/** 주소 안에서 실행할 때의 코드가 아닌 부분: 서버·화면 템플릿 자리와 따옴표 안의 글 */
+	private static final Pattern NOT_URL_CODE = Pattern.compile("<%.*?%>|\\$\\{[^}]*\\}|#[=:][^#]*#|&quot;.*?&quot;|&#39;.*?&#39;|\\\\'.*?\\\\'|'[^']*'|\"[^\"]*\"");
+	/** 혼자 쓰인 event 이름(x.event, eventId, {event: 1}은 아니다) */
+	private static final Pattern BARE_EVENT = Pattern.compile("(?<![\\w$.])event(?![\\w$])(?!\\s*:)");
 
 	@Autowired
 	private ConfigProperty configProperty;
@@ -256,7 +263,7 @@ public class StaticCheckTool extends BaseObject {
 
 	@ReplaySafe(read = { "overlayDir" })
 	@Tool(description = "개발 결과 폴더의 형식 오류를 서버를 띄우지 않고 찾는다: XML이 올바른지와 MyBatis statement id 중복, JSP의 <% %>와 태그 라이브러리 태그의 짝, "
-		+ "JavaScript 구문(.js 파일과 JSP 코드가 섞이지 않은 <script> 블록, node가 있을 때). Java는 compileJava로 본다. "
+		+ "JavaScript 구문(.js 파일과 JSP 코드가 섞이지 않은 <script> 블록, node가 있을 때), href의 javascript: 주소에서 event를 쓰는 코드. Java는 compileJava로 본다. "
 		+ "{route: ok | problem, problems(파일:줄 내용), checked, skipped, message}를 돌려준다.")
 	public Map<String, Object> checkSources(
 			@ToolParam(description = "개발 결과 폴더의 절대경로(원본 루트 기준 같은 경로로 파일이 들어 있다)") String overlayDir) {
@@ -292,6 +299,9 @@ public class StaticCheckTool extends BaseObject {
 					checkJsp(name, text, report);
 				}
 				this.checkScripts(name, text, report);
+			}
+			if (!lower.endsWith(".xml")) {
+				checkJavaScriptUrls(name, text, report);
 			}
 		}
 		return report.toResult("파일");
@@ -340,6 +350,35 @@ public class StaticCheckTool extends BaseObject {
 			String id = ((Element) node).getAttribute("id");
 			if (!StringUtil.isEmpty(id) && !ids.add(id)) {
 				report.add(name, 0, "MyBatis statement id가 두 번 나옴: " + id);
+			}
+		}
+	}
+
+	/**
+	 * <pre>
+	 * href="javascript:함수(event)"를 찾습니다. javascript: 주소로 실행할 때는 event가 없어(undefined)
+	 * event.target 같은 코드가 실패합니다. 구문은 맞아서 node 검사에는 걸리지 않고, 눌러 봐야 드러납니다.
+	 * JSP가 섞인 <script>의 문자열로 만드는 링크도 보려고 파일 전체를 줄 단위로 읽습니다.
+	 * </pre>
+	 */
+	static void checkJavaScriptUrls(String name, String text, Report report) {
+		String[] lines = blankComments(text.replace("\r\n", "\n")).split("\n", -1);
+		int before = report.problems.size();
+		for (int i = 0; i < lines.length && report.problems.size() - before < MAX_PROBLEMS_PER_FILE; i++) {
+			String trimmed = lines[i].trim();
+			if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*") || trimmed.startsWith("<!--")) {
+				continue;
+			}
+			Matcher href = JAVASCRIPT_HREF.matcher(lines[i]);
+			while (href.find()) {
+				int end = lines[i].indexOf(href.group(1), href.end());
+				String url = lines[i].substring(href.end(), end < 0 ? lines[i].length() : end);
+				String code = NOT_URL_CODE.matcher(url).replaceAll("");
+				if (!code.contains("function") && !code.contains("=>") && BARE_EVENT.matcher(code).find()) {
+					report.add(name, i + 1, "href의 javascript: 주소에서 event를 씀. 이때는 event가 없어(undefined) 클릭 처리가 실패할 수 있다. "
+						+ "onclick=\"함수(event)\"처럼 이벤트 속성에서 넘기고 href는 javascript:void(0)으로 둔다");
+					break;
+				}
 			}
 		}
 	}

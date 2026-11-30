@@ -328,6 +328,8 @@ dstone:
                 vendor-api-prefixes: weblogic.,com.bea.,com.ibm.websphere.,com.ibm.ws.,jeus.,tmax.
                 # 업로드 테스트용 파일을 둘 곳. 브라우저 MCP가 읽어도 되는 폴더여야 한다
                 upload-sample-dir: ${PLAYWRIGHT_MCP_HOME:}/output
+                # 크기 제한을 확인할 큰 그림 파일의 크기(MB). 앱의 업로드 상한보다 크게 둔다. 0이면 만들지 않는다
+                upload-sample-large-mb: 11
                 # Maven 실행 파일(리비전 빌드). Windows는 cmd.exe /c 로 감싸 부른다.
                 maven-command: ${TEST_SERVER_MAVEN_COMMAND:mvn}
                 # 서버 기동·다시 올리기를 기다리는 시간
