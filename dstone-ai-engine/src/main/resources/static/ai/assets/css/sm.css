@@ -40,6 +40,7 @@
 .sm-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .sm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .sm-narrow { max-width: 820px; }
+.sm-list-actions { margin-bottom: 16px; }
 .sm-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---------- 시작 ---------- */

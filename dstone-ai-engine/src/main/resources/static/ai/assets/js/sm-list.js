@@ -41,7 +41,7 @@
 			el("section", { "class": "cs-page-head" }, [
 				el("h2", { text: waiting ? "확인이 필요한 요청이 " + waiting + "건 있습니다" : "내 요청" }),
 				el("p", { text: "작성자의 확인이 필요한 요청을 먼저 표시합니다." })]),
-			el("div", { "class": "sm-actions" }, el("a", { "class": "cs-btn", href: "/ai/sm/request-write.html", text: "새 요청 쓰기" })),
+			el("div", { "class": "sm-actions sm-list-actions" }, el("a", { "class": "cs-btn", href: "/ai/sm/request-write.html", text: "새 요청 쓰기" })),
 			rows.length ? null : el("div", { "class": "ai-panel", text: "아직 작성한 요청이 없습니다." })
 		].concat(rows.map(card))));
 	}
