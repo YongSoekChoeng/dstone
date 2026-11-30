@@ -68,13 +68,18 @@
 		return "/ai/sm/run.html?from=" + scope + "&requestId=" + encodeURIComponent(requestId) + "&executionId=" + encodeURIComponent(run.executionId);
 	}
 
+	/** 설계·개발 화면에 보이는 실행ID. 로그 확인이나 문의에 쓰도록 전체를 보이고, 누르면 통째로 선택된다 */
+	function runId(run) {
+		return run && scope !== "ops" ? el("div", { "class": "sm-run-id", text: run.executionId }) : null;
+	}
+
 	function loadList() {
 		return Sm.api("GET", "requests?scope=" + scope).then(function (rows) {
 			var mine = SCOPES[scope].mine;
 			rows.sort(function (a, b) { return (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0); });
 			var count = rows.filter(mine).length;
 			var table = el("table", { "class": "document-list-table" }, [
-				el("thead", {}, el("tr", {}, ["요청 번호", "제목", "대상 시스템", "상태", "요청자", "실행", "마지막 변경"].map(function (name) {
+				el("thead", {}, el("tr", {}, ["요청 번호", "제목", "대상 시스템", "상태", "요청자", scope === "ops" ? "실행" : "실행 · 실행ID", "마지막 변경"].map(function (name) {
 					return el("th", { text: name });
 				}))),
 				el("tbody", {}, rows.map(function (row) {
@@ -84,7 +89,7 @@
 						el("td", { text: row.projectName || row.projectId }),
 						el("td", {}, [Sm.statusTag(row.status, true), row.openQuestions ? " 질문 " + row.openQuestions : null]),
 						el("td", { text: row.requesterName || row.requesterId }),
-						el("td", { text: runText(row.run) }),
+						el("td", {}, [runText(row.run), runId(row.run)]),
 						el("td", { text: Sm.time(row.updatedAt) })]);
 				}))]);
 			Sm.fill(listBox, el("div", { "class": "ai-panel" }, [
@@ -164,7 +169,7 @@
 
 		if (run) {
 			var box = el("div", { "class": run.status === "FAILED" ? "sm-warn" : "sm-note" }, [
-				el("div", { "class": "sm-between" }, [el("span", { text: runText(run) }),
+				el("div", { "class": "sm-between" }, [el("div", {}, [el("span", { text: runText(run) }), runId(run)]),
 					el("a", { "class": "cs-btn", href: runUrl(requestId, run), text: run.status === "WAITING_APPROVAL" && run.runType === "MAIN" ? "결정하러 가기" : "실행 화면 열기" })]),
 				run.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: run.errorMessage }) : null,
 				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL"

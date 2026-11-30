@@ -131,6 +131,7 @@
 
 .sm-app .document-list-table tbody tr.wa-selected td { background: var(--cs-primary-soft); }
 .sm-app .document-list-table { width: 100%; }
+.sm-run-id { font-family: var(--cs-mono); font-size: 11px; color: var(--cs-muted); white-space: nowrap; user-select: all; }
 
 /* ---------- 실행 화면(run.html) ---------- */
 .sm-run { max-width: 980px; }
@@ -151,6 +152,7 @@
 .sm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
 .ai-body .sm-quick button { height: auto; min-height: 28px; padding: 2px 12px; border-radius: 999px; font-size: 12px; }
 
+.sm-comment { margin-top: 18px; }
 .sm-choose { margin-top: 18px; }
 .sm-choose h4 { margin-bottom: 8px; }
 .sm-choice-list { display: grid; gap: 8px; margin-bottom: 14px; }

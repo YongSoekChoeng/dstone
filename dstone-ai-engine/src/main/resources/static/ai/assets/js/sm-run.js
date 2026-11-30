@@ -288,6 +288,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			})));
 		}
 		panel.appendChild(decisionSection(editable));
+		if (editable) {
+			panel.appendChild(commentSection());
+		}
 		if (!blocked) {
 			panel.appendChild(choiceSection(pending, review));
 		}
@@ -397,6 +400,16 @@ document.addEventListener("DOMContentLoaded", function () {
 		return lines.join("\n");
 	}
 
+	/* ---------- 의견 ---------- */
+
+	/** 결정 필요 사항의 답에 덧붙이는 의견이라 그 바로 아래에 둔다 */
+	function commentSection() {
+		var comment = el("textarea", { rows: 3, id: "sm-comment", value: input.comment,
+			placeholder: "그 밖에 전할 의견. 동작하지 않는 문제라면 재현 순서와 오류 메시지를 함께 적어 주십시오.",
+			oninput: function () { input.comment = comment.value; keepInput(); } });
+		return el("section", { "class": "sm-comment" }, [el("label", { "for": "sm-comment", text: "의견 (선택)" }), comment]);
+	}
+
 	/* ---------- 결정 ---------- */
 
 	function choiceSection(pending, review) {
@@ -415,9 +428,6 @@ document.addEventListener("DOMContentLoaded", function () {
 				el("span", {}, [el("b", { text: route }), el("span", { "class": "sm-muted",
 					text: hints[route] || (stop ? "작업을 여기서 끝냅니다." : receivers[route] === "끝(END)" ? "작업을 마칩니다." : "") })])]);
 		}));
-		var comment = review ? null : el("textarea", { rows: 3, id: "sm-comment", value: input.comment,
-			placeholder: "그 밖에 전할 의견. 동작하지 않는 문제라면 재현 순서와 오류 메시지를 함께 적어 주십시오.",
-			oninput: function () { input.comment = comment.value; keepInput(); } });
 
 		function submit() {
 			var choice = input.choice;
@@ -454,9 +464,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			});
 		}
 
-		return el("section", { "class": "sm-choose" }, [el("h4", { text: "결정" }), list,
-			comment ? el("label", { "for": "sm-comment", text: "의견 (선택)" }) : null, comment,
-			el("div", { "class": "sm-actions" }, send)]);
+		return el("section", { "class": "sm-choose" }, [el("h4", { text: "결정" }), list, el("div", { "class": "sm-actions" }, send)]);
 	}
 
 	/* 입력하던 내용은 새로 고쳐도 남긴다(이 탭에서만) */
