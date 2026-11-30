@@ -81,7 +81,7 @@
 		     azure-openai는 Spring AI 2.x에서 chat model provider로는 완전히 제거되어
 		     (spring-ai-starter-model-azure-openai가 2.0.0-M4 이후 더 이상 배포되지 않음,
 		     Azure는 vector-store 용도만 남음) 더 이상 지원 목록에 없다. -->
-		<!-- 업무 요청에 첨부한 문서(PDF, 오피스)의 글자를 뽑는다(net.dstone.ai.sm.SmAttachmentService). dstone-knowledge와 같은 라이브러리 -->
+		<!-- 업무 요청에 첨부한 문서(PDF, 오피스)의 글자를 뽑는다(net.dstone.ai.sm.request.SmAttachmentService). dstone-knowledge와 같은 라이브러리 -->
 		<dependency>
 			<groupId>org.springframework.ai</groupId>
 			<artifactId>spring-ai-tika-document-reader</artifactId>

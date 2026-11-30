@@ -1,5 +1,5 @@
 ---
-# 업무 요청 화면(SM > 현업요청)의 대화 Agent입니다. 말 한 번에 한 번 불립니다(net.dstone.ai.sm.SmChatService).
+# 업무 요청 화면(SM > 현업요청)의 대화 Agent입니다. 말 한 번에 한 번 불립니다(net.dstone.ai.sm.chat.SmChatService).
 # 요청 초안의 원본은 DB에 있고, 이 Agent는 답과 "바뀐 부분"만 돌려줍니다. 문서(00.request.md)는 Java가 만듭니다.
 # 칸 이름(purpose …)은 SmContent.FIELDS와 같아야 합니다.
 id: sm-request-interview-agent

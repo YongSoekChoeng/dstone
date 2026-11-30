@@ -1,4 +1,4 @@
-package net.dstone.ai.sm;
+package net.dstone.ai.sm.security;
 
 import java.util.Set;
 

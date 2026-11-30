@@ -1,5 +1,5 @@
 ---
-# 업무 요청을 보내기 전 "확인" 단계에서 부릅니다(net.dstone.ai.sm.SmChatService.check). 참고 의견만 내며 보내기를 막지 않습니다.
+# 업무 요청을 보내기 전 "확인" 단계에서 부릅니다(net.dstone.ai.sm.chat.SmChatService.check). 참고 의견만 내며 보내기를 막지 않습니다.
 id: sm-request-review-agent
 version: 1.0.0
 description: 업무 요청서에서 모호한 곳, 서로 어긋나는 곳, 설계에 필요한데 빠진 곳을 짚는다.

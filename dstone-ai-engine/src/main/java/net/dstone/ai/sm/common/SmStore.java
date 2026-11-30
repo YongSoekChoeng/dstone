@@ -1,4 +1,4 @@
-package net.dstone.ai.sm;
+package net.dstone.ai.sm.common;
 
 import java.util.HashMap;
 import java.util.List;
@@ -16,7 +16,7 @@ import net.dstone.ai.common.biz.BaseDao;
 @Repository
 public class SmStore extends BaseDao {
 
-	private static final String NS = "net.dstone.ai.sm.SmStore.";
+	private static final String NS = "net.dstone.ai.sm.common.SmStore.";
 
 	/** 값 이름과 값을 번갈아 받아 SQL에 넘길 맵을 만듭니다. */
 	public static Map<String, Object> params(Object... pairs) {

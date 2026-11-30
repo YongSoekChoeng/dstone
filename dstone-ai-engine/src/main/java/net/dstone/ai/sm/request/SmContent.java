@@ -1,4 +1,4 @@
-package net.dstone.ai.sm;
+package net.dstone.ai.sm.request;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

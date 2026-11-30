@@ -1,4 +1,4 @@
-package net.dstone.ai.sm;
+package net.dstone.ai.sm.chat;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,6 +17,12 @@ import net.dstone.ai.common.definition.agent.AgentDefinition;
 import net.dstone.ai.common.registry.AgentRegistry;
 import net.dstone.ai.common.security.ApiKeyAuthFilter;
 import net.dstone.ai.runtime.agent.AgentExecutor;
+import net.dstone.ai.sm.common.SmSettings;
+import net.dstone.ai.sm.common.SmStore;
+import net.dstone.ai.sm.request.SmAttachmentService;
+import net.dstone.ai.sm.request.SmContent;
+import net.dstone.ai.sm.request.SmRequestService;
+import net.dstone.ai.sm.security.SmUser;
 import net.dstone.ai.tools.knowledge.KnowledgeDocTool;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;

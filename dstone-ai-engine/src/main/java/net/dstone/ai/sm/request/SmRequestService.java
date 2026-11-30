@@ -1,4 +1,4 @@
-package net.dstone.ai.sm;
+package net.dstone.ai.sm.request;
 
 import java.io.File;
 import java.io.IOException;
@@ -22,6 +22,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import net.dstone.ai.sm.common.SmStore;
+import net.dstone.ai.sm.security.SmUser;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;
 

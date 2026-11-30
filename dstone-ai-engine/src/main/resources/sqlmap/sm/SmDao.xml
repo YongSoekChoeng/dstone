@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
-<!-- SM 업무 요청(AI_SM_*). 테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql. net.dstone.ai.sm.SmStore 가 쓴다 -->
-<mapper namespace="net.dstone.ai.sm.SmStore">
+<!-- SM 업무 요청(AI_SM_*). 테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql. net.dstone.ai.sm.common.SmStore 가 쓴다 -->
+<mapper namespace="net.dstone.ai.sm.common.SmStore">
 
     <sql id="requestColumns">
         R.REQUEST_ID AS "requestId", R.TITLE AS "title", R.PROJECT_ID AS "projectId", P.PROJECT_NAME AS "projectName", R.STATUS AS "status",

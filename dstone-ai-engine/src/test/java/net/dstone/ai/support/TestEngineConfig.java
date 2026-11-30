@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.core.RedisTemplate;
 
-import net.dstone.ai.sm.SmStore;
+import net.dstone.ai.sm.common.SmStore;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileStore;
 

@@ -1,4 +1,4 @@
-package net.dstone.ai.sm;
+package net.dstone.ai.sm.request;
 
 import java.io.File;
 import java.io.IOException;
@@ -20,6 +20,8 @@ import org.springframework.util.MimeType;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import net.dstone.ai.sm.common.SmSettings;
+import net.dstone.ai.sm.common.SmStore;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;
 
