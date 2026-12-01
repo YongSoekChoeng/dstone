@@ -205,6 +205,7 @@ public class SmController extends BaseObject {
 
 	@PostMapping("/requests/{requestId}/feedback")
 	public Map<String, Object> ask(@PathVariable String requestId, @RequestBody Map<String, Object> body, HttpServletRequest servletRequest) {
+		this.runService.requireIdle(requestId, this.user(servletRequest));
 		this.requestService.ask(requestId, this.user(servletRequest), text(body, "itemId"), text(body, "question"));
 		return answer("ok", Boolean.TRUE);
 	}
@@ -222,6 +223,7 @@ public class SmController extends BaseObject {
 
 	@PostMapping("/requests/{requestId}/confirm-request")
 	public Map<String, Object> requestConfirm(@PathVariable String requestId, HttpServletRequest servletRequest) {
+		this.runService.requireIdle(requestId, this.user(servletRequest));
 		this.requestService.requestConfirm(requestId, this.user(servletRequest));
 		return answer("ok", Boolean.TRUE);
 	}
@@ -240,6 +242,7 @@ public class SmController extends BaseObject {
 
 	@PostMapping("/requests/{requestId}/reject")
 	public Map<String, Object> reject(@PathVariable String requestId, @RequestBody Map<String, Object> body, HttpServletRequest servletRequest) {
+		this.runService.requireIdle(requestId, this.user(servletRequest));
 		this.requestService.reject(requestId, this.user(servletRequest), text(body, "note"));
 		return answer("ok", Boolean.TRUE);
 	}

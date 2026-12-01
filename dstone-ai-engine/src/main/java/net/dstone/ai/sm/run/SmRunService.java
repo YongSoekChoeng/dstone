@@ -75,6 +75,21 @@ public class SmRunService extends BaseObject {
 		}
 	}
 
+	/**
+	 * <pre>
+	 * 분석이나 설계·개발이 도는 동안(대기 포함)에는 전산 담당자도 요청을 바꿀 수 없습니다.
+	 * 실행은 시작할 때의 요청 내용으로 문서를 만들고 있어, 그사이 바꾸면 요청과 문서가 어긋납니다.
+	 * </pre>
+	 */
+	public void requireIdle(String requestId, SmUser user) {
+		this.requestService.requireOps(requestId, user);
+		for (Map<String, Object> run : this.runs(requestId)) {
+			if (isActive(SmContent.text(run.get("status")))) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "실행 중에는 바꿀 수 없습니다. 끝나거나 결정을 기다릴 때 다시 해 주십시오.");
+			}
+		}
+	}
+
 	public String startMain(String requestId, SmUser user, String architectId, String developerId) {
 		Map<String, Object> request = this.requestService.requireOps(requestId, user);
 		this.requestService.requireAssignable(architectId, SmUser.MENU_DESIGN, "설계자를 선택해 주십시오.");
@@ -162,7 +177,7 @@ public class SmRunService extends BaseObject {
 				continue;
 			}
 			String status = SmContent.text(run.get("status"));
-			if (refuseRunning && (WorkFlowExecutionStatus.QUEUED.name().equals(status) || WorkFlowExecutionStatus.RUNNING.name().equals(status))) {
+			if (refuseRunning && isActive(status)) {
 				throw new ResponseStatusException(HttpStatus.CONFLICT, "검토용 분석이 아직 실행 중입니다. 끝난 뒤에 다시 시작해 주십시오.");
 			}
 			if (WorkFlowExecutionStatus.WAITING_APPROVAL.name().equals(status)) {
@@ -269,6 +284,10 @@ public class SmRunService extends BaseObject {
 			}
 		}
 		return documents;
+	}
+
+	private static boolean isActive(String status) {
+		return WorkFlowExecutionStatus.QUEUED.name().equals(status) || WorkFlowExecutionStatus.RUNNING.name().equals(status);
 	}
 
 	private static boolean isEnded(String status) {

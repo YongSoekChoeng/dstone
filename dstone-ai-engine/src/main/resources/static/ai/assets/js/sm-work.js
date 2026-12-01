@@ -22,6 +22,7 @@
 	var app, scope, options, listBox, detailBox;
 	var selected = null;
 	var timer = null;
+	var listTimer = null;
 
 	document.addEventListener("DOMContentLoaded", function () {
 		app = document.getElementById("sm-app");
@@ -77,15 +78,24 @@
 		return Sm.api("GET", "requests?scope=" + scope).then(function (rows) {
 			var mine = SCOPES[scope].mine;
 			rows.sort(function (a, b) { return (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0); });
-			var count = rows.filter(mine).length;
+			// 실행 중인 것은 지금 처리할 수 없으므로 따로 센다
+			var count = rows.filter(function (row) { return mine(row) && !isActive(row.run); }).length;
+			var running = rows.filter(function (row) { return isActive(row.run); }).length;
+			clearTimeout(listTimer);
+			if (running) {
+				listTimer = setTimeout(function () { loadList().catch(function () {}); }, 7000);
+			}
 			var table = el("table", { "class": "document-list-table" }, [
 				el("thead", {}, el("tr", {}, ["요청 번호", "제목", "대상 시스템", "상태", "요청자", "실행 · 실행ID", "마지막 변경"].map(function (name) {
 					return el("th", { text: name });
 				}))),
 				el("tbody", {}, rows.map(function (row) {
-					return el("tr", { "class": row.requestId === selected ? "wa-selected" : null }, [
+					var busy = isActive(row.run);
+					var marks = [row.requestId === selected ? "wa-selected" : "", busy ? "sm-row-running" : ""].join(" ").trim();
+					return el("tr", { "class": marks || null }, [
 						el("td", {}, button(row.requestId, function () { open(row.requestId); }, "link")),
-						el("td", {}, [mine(row) ? el("span", { "class": "sm-tag sm-tag-warn", text: "처리 필요" }) : null, " " + row.title]),
+						el("td", {}, [busy ? el("span", { "class": "sm-tag sm-tag-running", text: RUN_STATUS[row.run.status] })
+							: mine(row) ? el("span", { "class": "sm-tag sm-tag-warn", text: "처리 필요" }) : null, " " + row.title]),
 						el("td", { text: row.projectName || row.projectId }),
 						el("td", {}, [Sm.statusTag(row.status, true), row.openQuestions ? " 질문 " + row.openQuestions : null]),
 						el("td", { text: row.requesterName || row.requesterId }),
@@ -93,7 +103,7 @@
 						el("td", { text: Sm.time(row.updatedAt) })]);
 				}))]);
 			Sm.fill(listBox, el("div", { "class": "ai-panel" }, [
-				el("div", { "class": "sm-between" }, [el("h3", { text: "지금 처리할 것 " + count + "건 / 전체 " + rows.length + "건" }),
+				el("div", { "class": "sm-between" }, [el("h3", { text: "지금 처리할 것 " + count + "건 / " + (running ? "실행 중 " + running + "건 / " : "") + "전체 " + rows.length + "건" }),
 					button("새로 읽기", function () { loadList().then(function () { if (selected) { open(selected, true); } }).catch(Sm.fail); }, "plain")]),
 				rows.length ? el("div", { style: "overflow:auto" }, table) : el("p", { "class": "sm-muted", text: "맡은 요청이 없습니다." })]));
 		});
@@ -143,6 +153,7 @@
 		var run = (view.runs || [])[0];
 		var question = null;
 		var itemSelect = null;
+		var busy = isActive(run);
 
 		function act(path, body, message, control) {
 			if (control) {
@@ -177,6 +188,10 @@
 			head.appendChild(box);
 		}
 
+		if (busy) {
+			head.appendChild(el("div", { "class": "sm-note", role: "status", text: "실행 중에는 바꿀 수 없습니다. 끝나거나 결정을 기다리면 이 화면이 자동으로 바뀝니다." }));
+		}
+
 		if (scope === "ops" && view.ops) {
 			var reviewing = ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;
 			var actions = el("div", { "class": "sm-actions" });
@@ -185,7 +200,7 @@
 					if (confirm("지금 요청 내용으로 영향도 분석까지 실행합니다. 앞서 만든 분석 문서가 있으면 이어받아 달라진 부분을 맞춥니다. 몇 분 걸립니다. 시작하시겠습니까?")) {
 						act("/review-run", {}, "검토용 분석을 시작했습니다.", start);
 					}
-				}, "plain", isActive(run));
+				}, "plain", busy);
 				actions.appendChild(start);
 			}
 			if (request.status === "REVIEW") {
@@ -193,7 +208,7 @@
 					if (confirm("현업에게 지금 내용으로 확정해 달라고 요청합니다.")) {
 						act("/confirm-request", {}, "확정을 요청했습니다.", ask);
 					}
-				});
+				}, null, busy);
 				actions.appendChild(ask);
 			}
 			if (reviewing || request.status === "CONFIRMED") {
@@ -202,7 +217,7 @@
 					if (note && note.trim()) {
 						act("/reject", { note: note }, "반려했습니다.");
 					}
-				}, "link"));
+				}, "link", busy));
 			}
 			head.appendChild(actions);
 
@@ -215,7 +230,7 @@
 					if (confirm("확정한 요청서로 설계를 처음부터 실행합니다. 승인은 지정한 설계자와 개발자가 합니다.")) {
 						act("/main-run", { architectId: architect.value, developerId: developer.value }, "설계를 시작했습니다.", begin);
 					}
-				}, null, !options.architects.length || !options.developers.length);
+				}, null, busy || !options.architects.length || !options.developers.length);
 				head.appendChild(el("div", { "class": "sm-note sm-row" }, [el("label", { "for": "sm-architect", text: "설계자" }), architect,
 					el("label", { "for": "sm-developer", text: "개발자" }), developer, begin]));
 			}
@@ -302,6 +317,9 @@
 			questions.appendChild(el("div", { "class": "sm-row" }, [itemSelect, take]));
 			questions.appendChild(question);
 			questions.appendChild(el("div", { "class": "sm-actions" }, [polish, send]));
+			if (busy) {
+				[itemSelect, take, question, polish, send].forEach(function (control) { control.disabled = true; });
+			}
 		} else if (!view.feedback.length) {
 			questions = null;
 		}

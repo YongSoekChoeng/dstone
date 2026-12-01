@@ -132,6 +132,14 @@
 
 .sm-app .document-list-table tbody tr.wa-selected td { background: var(--cs-primary-soft); }
 .sm-app .document-list-table { width: 100%; }
+/* 실행 중인 줄: 왼쪽 막대, 바탕색, 깜빡이는 점으로 눈에 띄게 한다 */
+.sm-app .document-list-table tbody tr.sm-row-running td { background: var(--cs-success-soft); }
+.sm-app .document-list-table tbody tr.sm-row-running td:first-child { box-shadow: inset 4px 0 0 var(--cs-success); }
+.sm-app .document-list-table tbody tr.sm-row-running.wa-selected td { background: var(--cs-primary-soft); }
+.sm-tag-running { background: var(--cs-success); color: #fff; white-space: nowrap; }
+.sm-tag-running::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: currentColor; animation: sm-blink 1.2s ease-in-out infinite; }
+@keyframes sm-blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .sm-tag-running::before { animation: none; } }
 .sm-run-id { font-family: var(--cs-mono); font-size: 11px; color: var(--cs-muted); white-space: nowrap; user-select: all; }
 
 /* ---------- 실행 화면(run.html) ---------- */
