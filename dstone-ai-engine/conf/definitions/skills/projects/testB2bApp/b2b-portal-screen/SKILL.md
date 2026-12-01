@@ -23,12 +23,19 @@ description: 소스의 패키지가 com.test.b2b로 시작하는 프로젝트에
 - `pom.xml`에서 뺀 Redis, Kafka, RabbitMQ, WebFlux와 그것을 쓰는 `dstone-common` 클래스를 쓰지 않는다. 넣으면 테스트 서버가 뜨지 않는다. 꼭 필요하면 사람에게 알린다.
 - `repo/`의 jar는 직접 고치지 않는다.
 
+## 로그인
+
+- 로그인 상태는 세션의 `LoginUser`(`LoginUser.SESSION_KEY`)다. Controller에서는 `@SessionAttribute`로 받는다.
+- 새 주소는 `LoginCheckInterceptor`가 기본으로 막는다. 로그인 없이 열 주소만 `ConfigWebMvc`에 더한다.
+- Spring Security는 쓰지 않는다. 계정 확인은 `login/service/LoginService`에 만든다.
+- 세션 값을 JSP에 찍을 때는 `HtmlUtils.htmlEscape`로 바꿔 넘긴다(MainController).
+
 ## 화면 JavaScript
 
-- `static/js/portal/`의 파일은 main.jsp에 적힌 순서(art, data, common, promo, catalog, drawer, main)로 읽는 일반 스크립트다. 전역 이름을 함께 쓰므로 겹치지 않게 한다.
+- `static/js/portal/`의 파일은 main.jsp에 적힌 순서(art, data, common, promo, catalog, drawer, main. login.jsp는 data, common, login)로 읽는 일반 스크립트다. 전역 이름을 함께 쓰므로 겹치지 않게 한다.
 - 화면 문구는 `data.js`의 `T.ko`, `T.en`에 둘 다 적는다. 화면에서는 `L().키`로 읽는다.
 - 아이콘은 `static/images/icons.svg`에 두고 `icon('이름')`으로 쓴다.
-- 새 화면(장바구니, 로그인 등)은 `static/js/portal/pending/`의 원본 코드와 `docs/mockup`의 마크업을 바탕으로 옮긴다. `main.js`의 `view()`와 "준비 중" 처리에 연결하고, main.jsp에 영역과 script를 더한다. `pending/`의 파일을 그대로 연결하지 않는다.
+- 새 화면(장바구니, 주문 등)은 `static/js/portal/pending/`의 원본 코드와 `docs/mockup`의 마크업을 바탕으로 옮긴다. `main.js`의 `view()`와 "준비 중" 처리에 연결하고, main.jsp에 영역과 script를 더한다. `pending/`의 파일을 그대로 연결하지 않는다.
 
 ## 설정과 DB
 
