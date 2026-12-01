@@ -246,9 +246,9 @@ var DstoneAiWorkflowAdmin = (function () {
 				tr.className = "wa-selected";
 			}
 			tr.innerHTML =
-				"<td><a href=\"javascript:void(0)\" class=\"workflow-history-jobid\">" + escapeHtml(row.executionId) + "</a></td>" +
-				"<td>" + escapeHtml(row.workflowId) + "</td>" +
-				"<td>" + participantsCell(row.participants) + "</td>" +
+				"<td><a href=\"javascript:void(0)\" class=\"workflow-history-jobid wa-cell-ellipsis\" title=\"" + escapeHtml(row.executionId) + "\">" + escapeHtml(row.executionId) + "</a></td>" +
+				"<td><span class=\"wa-cell-ellipsis\" title=\"" + escapeHtml(row.workflowId) + "\">" + escapeHtml(row.workflowId) + "</span></td>" +
+				participantsCell(row.participants) +
 				"<td>" + DstoneAi.badgeHtml(row.status) + "</td>" +
 				currentStepCell(row) +
 				"<td>" + escapeHtml(formatTime(row.updatedAt)) + "</td>";
@@ -262,15 +262,15 @@ var DstoneAiWorkflowAdmin = (function () {
 		}
 	}
 
-	// 관련자 칸. "역할 id(이름)"을 한 줄씩 보여 준다(시작한 사람이 맨 위).
+	// 관련자 칸. "시작 id(이름) · 현업 id(이름) …"을 한 줄로 보여 주고, 넘치면 말줄임 + 풍선 도움말(줄마다 한 명)로 전체를 보여 준다.
 	function participantsCell(list) {
 		if (!list || list.length === 0) {
-			return "-";
+			return "<td>-</td>";
 		}
-		return list.map(function (p) {
-			var who = p.userName ? p.userId + "(" + p.userName + ")" : p.userId;
-			return "<div class=\"wa-participant\"><span class=\"wa-participant-role\">" + escapeHtml(p.role) + "</span> " + escapeHtml(who) + "</div>";
-		}).join("");
+		var parts = list.map(function (p) {
+			return p.role + " " + (p.userName ? p.userId + "(" + p.userName + ")" : p.userId);
+		});
+		return "<td><span class=\"wa-cell-ellipsis\" title=\"" + escapeHtml(parts.join("\n")) + "\">" + escapeHtml(parts.join(" · ")) + "</span></td>";
 	}
 
 	// 현재 스텝 칸. step id를 보여 주고, 길면 말줄임 + 풍선 도움말로 전체를 보여 준다.
