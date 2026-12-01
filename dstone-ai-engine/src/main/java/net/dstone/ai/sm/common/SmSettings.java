@@ -28,6 +28,11 @@ public class SmSettings {
 		return StringUtil.isEmpty(root) ? new File(System.getProperty("user.home"), ".dstone-ai-engine/sm-requests") : new File(root);
 	}
 
+	/** 검토용 실행이 이 승인 step까지 가면 분석을 마친 것으로 봅니다(영향도 분석 승인) */
+	public String reviewDoneStep() {
+		return this.get("review-done-step", "step09");
+	}
+
 	public String workflowId() {
 		return this.get("workflow-id", "sm-workflow");
 	}

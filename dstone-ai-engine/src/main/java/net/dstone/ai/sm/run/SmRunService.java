@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.expression.ContextResolver;
 import net.dstone.ai.common.registry.WorkFlowRegistry;
 import net.dstone.ai.common.security.ApiKeyAuthFilter;
+import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.sm.common.SmSettings;
 import net.dstone.ai.sm.common.SmStore;
@@ -33,6 +35,7 @@ import net.dstone.ai.sm.request.SmRequestService;
 import net.dstone.ai.sm.request.SmStatus;
 import net.dstone.ai.sm.security.SmUser;
 import net.dstone.common.core.BaseObject;
+import net.dstone.common.utils.StringUtil;
 
 /**
  * <pre>
@@ -48,6 +51,11 @@ public class SmRunService extends BaseObject {
 
 	public static final String REVIEW = "REVIEW";
 	public static final String MAIN = "MAIN";
+
+	/** 검토용 분석 상태: 끝낸 분석이 없음 / 분석 뒤에 요청이 바뀜 / 지금 요청 내용으로 분석함 */
+	public static final String ANALYSIS_NONE = "NONE";
+	public static final String ANALYSIS_STALE = "STALE";
+	public static final String ANALYSIS_CURRENT = "CURRENT";
 
 	private static final long MAX_DOCUMENT_BYTES = 1024L * 1024;
 
@@ -96,6 +104,86 @@ public class SmRunService extends BaseObject {
 
 	/**
 	 * <pre>
+	 * 지금 요청 내용을 검토용 분석이 보았는지 알려 줍니다(ANALYSIS_*).
+	 * 영향도 분석 승인(review-done-step)까지 간 가장 최근 검토용 실행을 봅니다. 그 실행을 시작한 뒤에
+	 * 요청 내용이 바뀌었거나 현업이 답변 또는 첨부를 더했으면 STALE입니다.
+	 * </pre>
+	 *
+	 * @param request 요청 행(requestId, revision)
+	 * @param runs    runs(requestId)의 결과(최근 것부터)
+	 */
+	public String analysisState(Map<String, Object> request, List<Map<String, Object>> runs) {
+		for (Map<String, Object> run : runs) {
+			if (REVIEW.equals(run.get("runType")) && this.isAnalyzed(run)) {
+				return this.isChangedSince(request, run) ? ANALYSIS_STALE : ANALYSIS_CURRENT;
+			}
+		}
+		return ANALYSIS_NONE;
+	}
+
+	/**
+	 * <pre>
+	 * 현업에게 확정을 요청합니다. 지금 요청 내용을 분석하지 않았으면 그대로 보내는 사유가 있어야 하고,
+	 * 사유는 요청 이력에 남습니다.
+	 * </pre>
+	 */
+	public void requestConfirm(String requestId, SmUser user, String reason) {
+		this.requireIdle(requestId, user);
+		Map<String, Object> request = this.requestService.require(requestId, user);
+		String state = this.analysisState(request, this.runs(requestId));
+		String skipped = null;
+		if (!ANALYSIS_CURRENT.equals(state)) {
+			if (StringUtil.isEmpty(reason) || reason.trim().isEmpty()) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, (ANALYSIS_NONE.equals(state) ? "검토용 분석을 하지 않았습니다." : "분석한 뒤에 요청 내용이 바뀌었습니다.")
+					+ " 이대로 확정을 요청하시려면 사유를 적어 주십시오.");
+			}
+			skipped = (ANALYSIS_NONE.equals(state) ? "분석 없이 요청: " : "내용이 바뀐 뒤 다시 분석하지 않고 요청: ") + reason.trim();
+		}
+		this.requestService.requestConfirm(requestId, user, skipped);
+	}
+
+	/** 영향도 분석 승인을 기다리고 있거나, 그 step을 지나간 실행인지 */
+	private boolean isAnalyzed(Map<String, Object> run) {
+		String status = SmContent.text(run.get("status"));
+		if (isActive(status) || "UNKNOWN".equals(status)) {
+			return false;
+		}
+		String doneStep = this.settings.reviewDoneStep();
+		if (doneStep.equals(run.get("pendingStepId"))) {
+			return true;
+		}
+		for (StepHistoryEntry entry : this.executionService.history(SmContent.text(run.get("executionId")))) {
+			if (doneStep.equals(entry.stepId())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private boolean isChangedSince(Map<String, Object> request, Map<String, Object> run) {
+		Number analyzed = (Number) run.get("requestRevision");
+		// 리비전을 남기기 전의 실행은 무엇을 보았는지 알 수 없어 바뀐 것으로 봅니다.
+		if (analyzed == null || analyzed.intValue() != ((Number) request.get("revision")).intValue()) {
+			return true;
+		}
+		Date started = (Date) run.get("createdAt");
+		Map<String, Object> key = SmStore.params("requestId", request.get("requestId"));
+		return isAnyAfter(this.store.list("selectFeedbackList", key), "answeredAt", started)
+			|| isAnyAfter(this.store.list("selectAttachmentList", key), "createdAt", started);
+	}
+
+	private static boolean isAnyAfter(List<Map<String, Object>> rows, String column, Date time) {
+		for (Map<String, Object> row : rows) {
+			Date value = (Date) row.get(column);
+			if (value != null && value.after(time)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * <pre>
 	 * 분석이나 설계·개발이 도는 동안(대기 포함)에는 전산 담당자도 요청을 바꿀 수 없습니다.
 	 * 실행은 시작할 때의 요청 내용으로 문서를 만들고 있어, 그사이 바꾸면 요청과 문서가 어긋납니다.
 	 * </pre>
@@ -134,12 +222,15 @@ public class SmRunService extends BaseObject {
 	}
 
 	private String start(String requestId, String runType, String requestedBy) {
+		// 문서를 쓰기 전에 읽습니다. 그사이 내용이 바뀌면 "바뀐 것"으로 보는 쪽이 안전합니다.
+		Object revision = this.store.one("selectRequest", SmStore.params("requestId", requestId)).get("revision");
 		File document = this.requestService.writeDocument(requestId);
 		this.carryOver(requestId, document.getParentFile());
 		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(this.settings.workflowId(), ApiKeyAuthFilter.CONSOLE_CALLER);
 		String input = document.getParentFile().getAbsolutePath().replace('\\', '/');
 		String executionId = this.executionService.submitAsync(workflow, UUID.randomUUID().toString(), ApiKeyAuthFilter.CONSOLE_CALLER, input, requestedBy);
-		this.store.write("insertRun", SmStore.params("executionId", executionId, "requestId", requestId, "runType", runType, "startedBy", requestedBy));
+		this.store.write("insertRun", SmStore.params("executionId", executionId, "requestId", requestId, "runType", runType, "startedBy", requestedBy,
+			"requestRevision", revision));
 		return executionId;
 	}
 

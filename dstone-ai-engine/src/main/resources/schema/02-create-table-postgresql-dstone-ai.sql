@@ -466,8 +466,11 @@ CREATE TABLE IF NOT EXISTS AI_SM_RUN (
     REQUEST_ID          VARCHAR(30)  NOT NULL,
     RUN_TYPE            VARCHAR(10)  NOT NULL,                   -- REVIEW(검토용 분석) / MAIN(설계·개발)
     STARTED_BY          VARCHAR(50)  NOT NULL,
+    REQUEST_REVISION    INT,                                     -- 실행을 시작할 때의 AI_SM_REQUEST.REVISION
     CREATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
+-- 2026-12-01 전에 만든 테이블에 컬럼을 더한다(여러 번 실행해도 된다).
+ALTER TABLE AI_SM_RUN ADD COLUMN IF NOT EXISTS REQUEST_REVISION INT;
 
 CREATE TABLE IF NOT EXISTS AI_SM_HISTORY (
     HISTORY_ID          BIGSERIAL    PRIMARY KEY,

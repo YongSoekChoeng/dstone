@@ -19,6 +19,8 @@
 	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "승인 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패",
 		CANCELLED: "취소됨", UNKNOWN: "확인할 수 없음" };
 
+	var ANALYSIS_NOTICE = { NONE: "아직 검토용 분석을 하지 않았습니다.", STALE: "분석한 뒤에 요청 내용이 바뀌었습니다." };
+
 	var app, scope, options, listBox, detailBox;
 	var selected = null;
 	var timer = null;
@@ -202,21 +204,38 @@
 		if (scope === "ops" && view.ops) {
 			var reviewing = ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;
 			var actions = el("div", { "class": "sm-actions" });
+			// 지금 요청 내용을 분석하기 전에는 [검토용 분석 시작]을 대표 단추로 둔다
+			var analyzed = view.analysis === "CURRENT";
 			if (reviewing) {
 				var start = button("검토용 분석 시작", function () {
 					if (confirm("지금 요청 내용으로 영향도 분석까지 실행합니다. 앞서 만든 분석 문서가 있으면 이어받아 달라진 부분을 맞춥니다. 몇 분 걸립니다. 시작하시겠습니까?")) {
 						act("/review-run", {}, "검토용 분석을 시작했습니다.", start);
 					}
-				}, "plain", busy);
+				}, analyzed ? "plain" : null, busy);
 				actions.appendChild(start);
 			}
 			if (request.status === "REVIEW") {
 				var ask = button("현업에 확정 요청", function () {
-					if (confirm("현업에게 지금 내용으로 확정해 달라고 요청합니다.")) {
-						act("/confirm-request", {}, "확정을 요청했습니다.", ask);
+					if (analyzed) {
+						if (confirm("현업에게 지금 내용으로 확정해 달라고 요청합니다.")) {
+							act("/confirm-request", {}, "확정을 요청했습니다.", ask);
+						}
+						return;
 					}
-				}, null, busy);
+					var reason = prompt(ANALYSIS_NOTICE[view.analysis] + "\n그래도 확정을 요청하시려면 사유를 적어 주십시오. 요청 이력에 남습니다.");
+					if (reason === null) {
+						return;
+					}
+					if (!reason.trim()) {
+						Sm.toast("사유를 적어야 확정을 요청할 수 있습니다.");
+						return;
+					}
+					act("/confirm-request", { reason: reason }, "확정을 요청했습니다.", ask);
+				}, analyzed ? null : "plain", busy);
 				actions.appendChild(ask);
+				if (!analyzed && !busy) {
+					head.appendChild(el("div", { "class": "sm-warn", text: ANALYSIS_NOTICE[view.analysis] + " [검토용 분석 시작]으로 확인한 뒤 확정을 요청하십시오." }));
+				}
 			}
 			if (reviewing || request.status === "CONFIRMED") {
 				actions.appendChild(button("진행하지 않음", function () {

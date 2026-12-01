@@ -122,6 +122,7 @@ public class SmController extends BaseObject {
 		return answer("requestId", this.requestService.create(user, text(body, "projectId"), text(body, "title"), text(body, "mode")));
 	}
 
+	@SuppressWarnings("unchecked")
 	@GetMapping("/requests/{requestId}")
 	public Map<String, Object> detail(@PathVariable String requestId, HttpServletRequest servletRequest) {
 		SmUser user = this.user(servletRequest);
@@ -129,7 +130,9 @@ public class SmController extends BaseObject {
 		Map<String, Object> view = this.requestService.view(requestId, user);
 		// 실행 정보는 전산 쪽 사람에게만 보여 줍니다.
 		if (!Boolean.TRUE.equals(view.get("requester")) || user.admin()) {
-			view.put("runs", this.runService.markActions(this.runService.runs(requestId), user));
+			List<Map<String, Object>> runs = this.runService.markActions(this.runService.runs(requestId), user);
+			view.put("runs", runs);
+			view.put("analysis", this.runService.analysisState((Map<String, Object>) view.get("request"), runs));
 		}
 		return view;
 	}
@@ -222,9 +225,9 @@ public class SmController extends BaseObject {
 	}
 
 	@PostMapping("/requests/{requestId}/confirm-request")
-	public Map<String, Object> requestConfirm(@PathVariable String requestId, HttpServletRequest servletRequest) {
-		this.runService.requireIdle(requestId, this.user(servletRequest));
-		this.requestService.requestConfirm(requestId, this.user(servletRequest));
+	public Map<String, Object> requestConfirm(@PathVariable String requestId, @RequestBody(required = false) Map<String, Object> body,
+			HttpServletRequest servletRequest) {
+		this.runService.requestConfirm(requestId, this.user(servletRequest), body == null ? null : text(body, "reason"));
 		return answer("ok", Boolean.TRUE);
 	}
 

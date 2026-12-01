@@ -149,11 +149,13 @@
     </update>
 
     <insert id="insertRun" parameterType="java.util.Map">
-        INSERT INTO AI_SM_RUN (EXECUTION_ID, REQUEST_ID, RUN_TYPE, STARTED_BY) VALUES (#{executionId}, #{requestId}, #{runType}, #{startedBy})
+        INSERT INTO AI_SM_RUN (EXECUTION_ID, REQUEST_ID, RUN_TYPE, STARTED_BY, REQUEST_REVISION)
+        VALUES (#{executionId}, #{requestId}, #{runType}, #{startedBy}, #{requestRevision})
     </insert>
 
     <select id="selectRunList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
-        SELECT EXECUTION_ID AS "executionId", REQUEST_ID AS "requestId", RUN_TYPE AS "runType", STARTED_BY AS "startedBy", CREATED_AT AS "createdAt"
+        SELECT EXECUTION_ID AS "executionId", REQUEST_ID AS "requestId", RUN_TYPE AS "runType", STARTED_BY AS "startedBy", CREATED_AT AS "createdAt",
+               REQUEST_REVISION AS "requestRevision"
           FROM AI_SM_RUN
          WHERE REQUEST_ID = #{requestId}
          ORDER BY CREATED_AT DESC

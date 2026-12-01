@@ -267,10 +267,11 @@ public class SmRequestService extends BaseObject {
 		this.writeDocument(requestId);
 	}
 
-	public void requestConfirm(String requestId, SmUser user) {
+	/** @param note 분석 없이 보내는 사유 등 이력에 덧붙일 말(없으면 null). 분석 상태 확인은 SmRunService.requestConfirm이 합니다. */
+	public void requestConfirm(String requestId, SmUser user, String note) {
 		Map<String, Object> request = this.requireOps(requestId, user);
 		requireStatus(request, List.of(SmStatus.REVIEW));
-		this.move(request, SmStatus.CONFIRM_WAIT, "전산팀이 확정을 요청함", user.userId(), null);
+		this.move(request, SmStatus.CONFIRM_WAIT, "전산팀이 확정을 요청함" + (note == null ? "" : " (" + note + ")"), user.userId(), null);
 	}
 
 	public void confirm(String requestId, SmUser user, int revision) {
