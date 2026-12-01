@@ -68,9 +68,9 @@
 		return "/ai/sm/run.html?from=" + scope + "&requestId=" + encodeURIComponent(requestId) + "&executionId=" + encodeURIComponent(run.executionId);
 	}
 
-	/** 설계·개발 화면에 보이는 실행ID. 로그 확인이나 문의에 쓰도록 전체를 보이고, 누르면 통째로 선택된다 */
+	/** 목록과 상세에 보이는 실행ID. 로그 확인이나 문의에 쓰도록 전체를 보이고, 누르면 통째로 선택된다 */
 	function runId(run) {
-		return run && scope !== "ops" ? el("div", { "class": "sm-run-id", text: run.executionId }) : null;
+		return run ? el("div", { "class": "sm-run-id", text: run.executionId }) : null;
 	}
 
 	function loadList() {
@@ -79,7 +79,7 @@
 			rows.sort(function (a, b) { return (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0); });
 			var count = rows.filter(mine).length;
 			var table = el("table", { "class": "document-list-table" }, [
-				el("thead", {}, el("tr", {}, ["요청 번호", "제목", "대상 시스템", "상태", "요청자", scope === "ops" ? "실행" : "실행 · 실행ID", "마지막 변경"].map(function (name) {
+				el("thead", {}, el("tr", {}, ["요청 번호", "제목", "대상 시스템", "상태", "요청자", "실행 · 실행ID", "마지막 변경"].map(function (name) {
 					return el("th", { text: name });
 				}))),
 				el("tbody", {}, rows.map(function (row) {

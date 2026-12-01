@@ -135,7 +135,6 @@
 .sm-run-id { font-family: var(--cs-mono); font-size: 11px; color: var(--cs-muted); white-space: nowrap; user-select: all; }
 
 /* ---------- 실행 화면(run.html) ---------- */
-.sm-run { max-width: 980px; }
 .sm-run-head h2 { margin: 2px 0 0; font-size: 21px; }
 .sm-run-now { border-top: 4px solid var(--cs-primary); }
 .sm-run-stop { border-top-color: var(--cs-danger); }
