@@ -48,8 +48,8 @@ public class SmAccessPolicy implements ExecutionAccessPolicy {
 	public String denyDecide(WorkFlowExecution execution, String userId, String approverRole, String decision) {
 		Map<String, Object> owner = this.ownerOf(execution);
 		if (SmRunService.REVIEW.equals(owner.get("runType"))) {
-			if (!this.settings.stopDecision().equals(decision)) {
-				return "검토용 실행은 승인하지 않습니다. 요청이 확정되면 '현업요청 검토'에서 설계를 시작하십시오.";
+			if (!this.settings.stopDecision().equals(decision) && !this.settings.reviewReviseDecisions().contains(decision)) {
+				return "검토용 실행은 승인하지 않습니다. 문서를 고치거나 끝낼 수만 있습니다. 요청이 확정되면 '현업요청 검토'에서 설계를 시작하십시오.";
 			}
 			return this.denyOperate(execution, userId);
 		}

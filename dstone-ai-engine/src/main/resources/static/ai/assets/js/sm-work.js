@@ -61,7 +61,7 @@
 			return "-";
 		}
 		return (run.runType === "REVIEW" ? "검토용 분석 " : "설계·개발 ") + (RUN_STATUS[run.status] || run.status)
-			+ (run.pendingRole ? " (" + (run.pendingRole === "ARCHITECT" ? "설계자" : run.pendingRole === "DEVELOPER" ? "개발자" : run.pendingRole) + " 결정)" : "");
+			+ (run.pendingRole && run.runType === "MAIN" ? " (" + (run.pendingRole === "ARCHITECT" ? "설계자" : run.pendingRole === "DEVELOPER" ? "개발자" : run.pendingRole) + " 결정)" : "");
 	}
 
 	function runUrl(requestId, run) {
@@ -170,10 +170,10 @@
 		if (run) {
 			var box = el("div", { "class": run.status === "FAILED" ? "sm-warn" : "sm-note" }, [
 				el("div", { "class": "sm-between" }, [el("div", {}, [el("span", { text: runText(run) }), runId(run)]),
-					el("a", { "class": "cs-btn", href: runUrl(requestId, run), text: run.status === "WAITING_APPROVAL" && run.runType === "MAIN" ? "결정하러 가기" : "실행 화면 열기" })]),
+					el("a", { "class": "cs-btn", href: runUrl(requestId, run), text: run.status !== "WAITING_APPROVAL" ? "실행 화면 열기" : run.runType === "MAIN" ? "결정하러 가기" : "의견 주고 문서 고치기" })]),
 				run.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: run.errorMessage }) : null,
 				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL"
-					? el("div", { "class": "sm-muted", text: "분석 문서가 준비되었습니다. 검토용 실행은 승인하지 않습니다." }) : null]);
+					? el("div", { "class": "sm-muted", text: "분석 문서가 준비되었습니다. 잘못된 내용이 있으면 [의견 주고 문서 고치기]에서 바로잡으십시오. 고친 내용은 설계에 이어집니다." }) : null]);
 			head.appendChild(box);
 		}
 
@@ -182,7 +182,7 @@
 			var actions = el("div", { "class": "sm-actions" });
 			if (reviewing) {
 				var start = button("검토용 분석 시작", function () {
-					if (confirm("지금 요청 내용으로 영향도 분석까지 실행합니다. 몇 분 걸립니다. 시작하시겠습니까?")) {
+					if (confirm("지금 요청 내용으로 영향도 분석까지 실행합니다. 앞서 만든 분석 문서가 있으면 이어받아 달라진 부분을 맞춥니다. 몇 분 걸립니다. 시작하시겠습니까?")) {
 						act("/review-run", {}, "검토용 분석을 시작했습니다.", start);
 					}
 				}, "plain", isActive(run));

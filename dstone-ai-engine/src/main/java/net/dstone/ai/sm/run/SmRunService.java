@@ -14,6 +14,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.util.FileSystemUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import net.dstone.ai.api.dto.PendingApproval;
@@ -35,8 +36,10 @@ import net.dstone.common.core.BaseObject;
 /**
  * <pre>
  * 업무 요청과 Workflow 실행을 잇습니다.
- * - 검토용 실행(REVIEW): 전산 담당자가 요청을 판단할 분석 문서를 만듭니다. 승인하지 않고 버립니다.
+ * - 검토용 실행(REVIEW): 전산 담당자가 요청을 판단할 분석 문서를 만듭니다. 승인해 설계로 넘기지는 않습니다.
+ *   전산 담당자는 의견을 주어 문서를 고칠 수 있습니다.
  * - 본 실행(MAIN): 확정된 요청을 처음부터 실행합니다. 설계자와 개발자가 실행 관리 화면에서 승인합니다.
+ * - 새 실행은 앞선 실행의 분석 문서를 이어받습니다. 검토하며 바로잡은 내용이 사라지지 않게 하기 위해서입니다.
  * </pre>
  */
 @Service
@@ -46,6 +49,9 @@ public class SmRunService extends BaseObject {
 	public static final String MAIN = "MAIN";
 
 	private static final long MAX_DOCUMENT_BYTES = 1024L * 1024;
+
+	/** 요청 폴더 아래, 다음 실행에 넘길 문서를 두는 폴더. sm-workflow가 읽는 이름입니다. */
+	private static final String CARRY_OVER_FOLDER = "carry-over";
 
 	@Autowired
 	private SmStore store;
@@ -83,7 +89,8 @@ public class SmRunService extends BaseObject {
 					throw new ResponseStatusException(HttpStatus.CONFLICT, "확정된 요청만 설계를 시작할 수 있습니다.");
 				}
 			}
-			this.stopReviews(requestId, user.userId(), false);
+			// 검토용 실행이 문서를 고치는 중이면 반쯤 고친 문서를 넘기게 되므로 거절합니다.
+			this.stopReviews(requestId, user.userId(), true);
 			this.requestService.writeDocument(requestId);
 			// 실행 목록의 "내 실행"에 보이도록 설계자가 시작한 실행으로 남깁니다.
 			String executionId = this.start(requestId, MAIN, architectId);
@@ -94,11 +101,54 @@ public class SmRunService extends BaseObject {
 
 	private String start(String requestId, String runType, String requestedBy) {
 		File document = this.requestService.writeDocument(requestId);
+		this.carryOver(requestId, document.getParentFile());
 		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(this.settings.workflowId(), ApiKeyAuthFilter.CONSOLE_CALLER);
 		String input = document.getParentFile().getAbsolutePath().replace('\\', '/');
 		String executionId = this.executionService.submitAsync(workflow, UUID.randomUUID().toString(), ApiKeyAuthFilter.CONSOLE_CALLER, input, requestedBy);
 		this.store.write("insertRun", SmStore.params("executionId", executionId, "requestId", requestId, "runType", runType, "startedBy", requestedBy));
 		return executionId;
+	}
+
+	/**
+	 * <pre>
+	 * 앞선 실행이 만든 분석 문서를 요청 폴더의 carry-over/에 모읍니다. 새 실행의 workflow가 가져다 씁니다.
+	 * 문서마다 그 문서가 있는 가장 최근 실행의 것을 고릅니다. 중간에 실패해 문서를 못 만든 실행은 건너뜁니다.
+	 * </pre>
+	 */
+	private void carryOver(String requestId, File requestFolder) {
+		File target = new File(requestFolder, CARRY_OVER_FOLDER);
+		List<Map<String, Object>> runs = this.store.list("selectRunList", SmStore.params("requestId", requestId));
+		try {
+			FileSystemUtils.deleteRecursively(target.toPath());
+			for (String name : this.settings.carryOverDocuments()) {
+				for (Map<String, Object> run : runs) {
+					File folder = this.workFolderOf(SmContent.text(run.get("executionId")));
+					File source = folder == null ? null : new File(folder, name);
+					if (source != null && source.isFile()) {
+						Files.createDirectories(target.toPath());
+						Files.copy(source.toPath(), new File(target, name).toPath());
+						break;
+					}
+				}
+			}
+		} catch (IOException e) {
+			// 넘기지 못한 채 시작하면 검토한 내용이 조용히 사라지므로 시작하지 않습니다.
+			throw new IllegalStateException("앞선 분석 문서를 넘기지 못했습니다: " + target + " (" + e.getMessage() + ")", e);
+		}
+	}
+
+	/** 실행의 작업 폴더. 실행 기록이 없거나 폴더가 아직 없으면 null */
+	private File workFolderOf(String executionId) {
+		WorkFlowExecution execution;
+		try {
+			execution = this.executionService.find(executionId);
+		} catch (RuntimeException e) {
+			this.info("실행을 찾지 못했습니다(" + executionId + "): " + e.getMessage());
+			return null;
+		}
+		String folder = SmContent.text(ContextResolver.resolve("${input}/${state.now:}", execution.context(), null));
+		File directory = new File(folder);
+		return folder.endsWith("/") || !directory.isDirectory() ? null : directory;
 	}
 
 	/**
@@ -134,6 +184,10 @@ public class SmRunService extends BaseObject {
 				run.put("status", execution.status().name());
 				run.put("errorMessage", execution.errorMessage());
 				PendingApproval approval = this.executionService.pendingApproval(execution);
+				if (REVIEW.equals(run.get("runType"))) {
+					run.put("reviseDecisions", this.settings.reviewReviseDecisions());
+					run.put("stopDecision", this.settings.stopDecision());
+				}
 				if (approval != null) {
 					run.put("pendingRole", approval.approverRole());
 					run.put("pendingStepId", approval.stepId());
@@ -191,10 +245,8 @@ public class SmRunService extends BaseObject {
 		if (run == null) {
 			return documents;
 		}
-		WorkFlowExecution execution = this.executionService.find(SmContent.text(run.get("executionId")));
-		Object folder = ContextResolver.resolve("${input}/${state.now:}", execution.context(), null);
-		File directory = new File(SmContent.text(folder));
-		if (SmContent.text(folder).endsWith("/") || !directory.isDirectory()) {
+		File directory = this.workFolderOf(SmContent.text(run.get("executionId")));
+		if (directory == null) {
 			return documents;
 		}
 		File[] files = directory.listFiles();

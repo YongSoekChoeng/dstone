@@ -272,9 +272,10 @@ document.addEventListener("DOMContentLoaded", function () {
 			panel.appendChild(el("div", { "class": "sm-note", text: blocked }));
 		}
 		if (review && !blocked) {
-			panel.appendChild(el("div", { "class": "sm-note", text: "분석 문서를 확인하는 단계입니다. 설계로 넘기지 않으며, 다 보았으면 [중지]로 끝냅니다." }));
+			panel.appendChild(el("div", { "class": "sm-note", text: "분석 문서를 확인하는 단계입니다. 설계로 넘기지는 않습니다. 잘못된 내용은 의견에 적고 수정 결정을 보내면 문서를 고쳐 다시 보여 주며, "
+				+ "고친 내용은 다음 분석과 설계에 이어집니다. 다 보았으면 그대로 두거나 [" + run.stopDecision + "]로 끝냅니다." }));
 		}
-		var editable = !blocked && !review;
+		var editable = !blocked;
 		var links = Object.keys(pending.links || {});
 		var notes = Object.keys(pending.notes || {});
 		if (links.length) {
@@ -415,7 +416,9 @@ document.addEventListener("DOMContentLoaded", function () {
 	function choiceSection(pending, review) {
 		var receivers = pending.receivers || {};
 		var hints = pending.hints || {};
-		var routes = (pending.routes || []).filter(function (route) { return !review || route === "중지"; });
+		var routes = (pending.routes || []).filter(function (route) {
+			return !review || route === run.stopDecision || (run.reviseDecisions || []).indexOf(route) >= 0;
+		});
 		var send = button("결정 보내기", submit, null, routes.indexOf(input.choice) < 0);
 		var list = el("div", { "class": "sm-choice-list", role: "radiogroup", "aria-label": "결정" }, routes.map(function (route) {
 			var radio = el("input", { type: "radio", name: "sm-choice", checked: input.choice === route, onchange: function () {
@@ -433,12 +436,17 @@ document.addEventListener("DOMContentLoaded", function () {
 			var choice = input.choice;
 			var receiver = String(receivers[choice] || "");
 			var stop = receiver.indexOf(STOP_RECEIVER) >= 0;
-			if (!decisions && !review) {
+			if (!decisions) {
 				Sm.toast("결정 필요 사항을 확인하는 중입니다. 잠시만 기다려 주십시오.");
 				return;
 			}
-			var left = review || stop ? 0 : unanswered();
-			var body = review ? "" : composeComment();
+			var left = stop ? 0 : unanswered();
+			var body = composeComment();
+			// 검토용 실행의 수정 결정은 무엇을 고칠지 알아야 한다
+			if (review && !stop && !body) {
+				Sm.toast("무엇을 고칠지 의견이나 결정 필요 사항의 답을 적어 주십시오.");
+				return;
+			}
 			var message = "'" + choice + "'(으)로 결정합니다.";
 			if (left) {
 				message = "아직 답하지 않은 결정 필요 사항이 " + left + "건 있습니다.\n그대로 '" + choice + "'(으)로 보내시겠습니까?";

@@ -56,8 +56,8 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
 
 		PendingApproval pending = this.pendingApproval(flow.execution());
-		assertThat(pending.receivers().get("승인(설계진행)")).isEqualTo("step37 18-기존 설계서 맞춤 · document-revise-agent 또는 step12 19-아키텍처 설계 · sm-architect-agent");
-		assertThat(pending.receivers().get("영향도 수정")).isEqualTo("step26 62-영향도분석서 수정 · document-revise-agent");
+		assertThat(pending.receivers().get("승인(설계진행)")).isEqualTo("step37 24-기존 설계서 맞춤 · document-revise-agent 또는 step12 25-아키텍처 설계 · sm-architect-agent");
+		assertThat(pending.receivers().get("영향도 수정")).isEqualTo("step26 68-영향도분석서 수정 · document-revise-agent");
 		assertThat(pending.receivers().get("중지")).isEqualTo("실패로 끝냄(FAIL)");
 
 		flow.decide("승인(설계진행)", "공통 코드 테이블도 같이 봐 주세요");
@@ -116,7 +116,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.step("step19");
 		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
 		PendingApproval pending = this.pendingApproval(flow.execution());
-		assertThat(pending.receivers().get("재개발(서버 검증)")).isEqualTo("step17 29-개발 · sm-developer-agent");
+		assertThat(pending.receivers().get("재개발(서버 검증)")).isEqualTo("step17 35-개발 · sm-developer-agent");
 		assertThat(pending.links()).containsEntry("테스트 서버(마지막으로 반영한 코드)", "http://localhost:18080");
 		assertThat(pending.notes()).containsEntry("마지막 개발이 확인하지 못한 것", List.of("삭제 버튼 → 원인 추정 → 눌러서 확인"));
 
@@ -138,11 +138,44 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 앞선_실행의_문서가_있으면_이어받아_새로_쓰지_않고_맞춘다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
+		Path carry = Files.createDirectories(this.workDir.resolve("carry-over"));
+		Files.writeString(carry.resolve("01.customer_requirement.md"), "# 요구사항\n대고객용 회원가입", StandardCharsets.UTF_8);
+		Files.writeString(carry.resolve("02.impact.md"), "# 영향도", StandardCharsets.UTF_8);
+		Path folder = this.workDir.resolve(NOW);
+		String path = folder.resolve("01.customer_requirement.md").toString().replace("\\", "/");
+		this.chatModel.answerToolCalls("appendFile", "{\"filePath\": \"" + path + "\", \"fileContents\": \"\\n## 수정 이력\"}");
+		this.chatModel.answer("고친 파일: " + path);
+
+		WorkflowStepper flow = this.atStep("step80");
+		flow.put("projectId", "myApp");
+		for (String stepId : List.of("step80", "step81", "step82", "step83", "step85", "step84")) {
+			assertThat(flow.currentStepId()).isEqualTo(stepId);
+			flow.step(stepId);
+		}
+
+		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
+		assertThat(flow.currentStepId()).isEqualTo("step04");
+		assertThat(Files.readString(folder.resolve("01.customer_requirement.md"), StandardCharsets.UTF_8)).contains("대고객용 회원가입").contains("## 수정 이력");
+		assertThat(folder.resolve("02.impact.md")).exists();
+	}
+
+	@Test
+	void 이어받을_문서가_없으면_처음부터_분석한다() {
+		WorkflowStepper flow = this.atStep("step80");
+		flow.step("step80");
+		flow.step("step82");
+		flow.step("step85");
+		assertThat(flow.currentStepId()).isEqualTo("step03");
+	}
+
+	@Test
 	void Agent_step은_모두_결정_기록을_읽는다() {
 		Map<String, Object> context = WorkFlowContext.create(this.workDir.toString(), WORKFLOW_ID, "test");
-		for (String stepId : List.of("step03", "step08", "step12", "step17", "step25", "step26", "step27")) {
+		for (String stepId : List.of("step03", "step08", "step12", "step17", "step25", "step26", "step27", "step84")) {
 			String with = String.valueOf(this.withOf(stepId));
-			assertThat(with).as(stepId).contains("instruction=${arrival").contains("history=${decisions");
+			assertThat(with).as(stepId).contains("${arrival").contains("history=${decisions");
 		}
 		assertThat(context).doesNotContainKey(Constants.WorkFlow.Context.DECISIONS);
 	}

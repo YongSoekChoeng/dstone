@@ -1,6 +1,8 @@
 package net.dstone.ai.sm.common;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
@@ -60,6 +62,26 @@ public class SmSettings {
 	/** 검토용 실행을 끝낼 때 고르는 결정 */
 	public String stopDecision() {
 		return this.get("stop-decision", "중지");
+	}
+
+	/** 검토용 실행에서 고를 수 있는 문서 수정 결정 */
+	public List<String> reviewReviseDecisions() {
+		return this.list("review-revise-decisions", "요구사항 수정, 영향도 수정, 요구사항분석서 수정");
+	}
+
+	/** 다음 실행이 이어받는 문서의 파일 이름 */
+	public List<String> carryOverDocuments() {
+		return this.list("carry-over-documents", "01.customer_requirement.md, 02.impact.md");
+	}
+
+	private List<String> list(String key, String fallback) {
+		List<String> values = new ArrayList<String>();
+		for (String value : this.get(key, fallback).split(",")) {
+			if (!value.trim().isEmpty()) {
+				values.add(value.trim());
+			}
+		}
+		return values;
 	}
 
 	private String get(String key, String fallback) {

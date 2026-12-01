@@ -75,3 +75,5 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 2026-11-30: sm-workflow 2.24.1. 승인 전 참고 코드 수집(step78·79)이 본뜰 기능이 없을 때 "실패"로 보이던 것을 고쳤다. `readMarkdownSection`, `knowledgeFeatureCode`에 `optional` 인자를 더했다. 승인 뒤 step46·48은 그대로다.
 
 2026-11-30: SM 실행 화면(`sm/run.html`)을 전용 화면으로 다시 만들었다(사용자 요청: 결정 필요 사항을 놓치지 않게, 관리자용이 아닌 정돈된 UI). `workflow-admin.js`의 `detailOnly`와 상세 마크업 복사는 없앴고 문서 팝업·결과 받기 스크립트만 같이 쓴다.
+
+2026-12-01: sm-workflow 2.25.0. 검토용 실행에서 고친 분석 문서가 [설계 시작] 때 버려지던 것을 고쳤다(요청 `REQ-20261201-009`, 실행 `2b4a9da2`). 요청 폴더의 `carry-over/` 문서를 가져와 맞추는 step80~85를 더했고, 전산 담당자가 검토용 실행에 의견을 주어 문서를 고칠 수 있게 했다. step id는 그대로이고 name 순번만 다시 매겼다.
