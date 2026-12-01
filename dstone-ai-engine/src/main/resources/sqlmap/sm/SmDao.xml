@@ -114,6 +114,23 @@
         DELETE FROM AI_SM_ATTACHMENT WHERE REQUEST_ID = #{requestId} AND ATTACHMENT_ID = #{attachmentId}
     </delete>
 
+    <!-- 작성 중인 요청 삭제. 그 사이에 보냈으면 지우지 않는다(0건) -->
+    <delete id="deleteDraftRequest" parameterType="java.util.Map">
+        DELETE FROM AI_SM_REQUEST WHERE REQUEST_ID = #{requestId} AND STATUS = 'DRAFT'
+    </delete>
+
+    <delete id="deleteMessages" parameterType="java.util.Map">
+        DELETE FROM AI_SM_MESSAGE WHERE REQUEST_ID = #{requestId}
+    </delete>
+
+    <delete id="deleteAttachments" parameterType="java.util.Map">
+        DELETE FROM AI_SM_ATTACHMENT WHERE REQUEST_ID = #{requestId}
+    </delete>
+
+    <delete id="deleteHistories" parameterType="java.util.Map">
+        DELETE FROM AI_SM_HISTORY WHERE REQUEST_ID = #{requestId}
+    </delete>
+
     <insert id="insertFeedback" parameterType="java.util.Map">
         INSERT INTO AI_SM_FEEDBACK (REQUEST_ID, ITEM_ID, QUESTION, ASKED_BY) VALUES (#{requestId}, #{itemId,jdbcType=VARCHAR}, #{question}, #{askedBy})
     </insert>

@@ -114,6 +114,8 @@ public class SmChatService extends BaseObject {
 
 			Map<?, ?> answer = (Map<?, ?>) this.agentExecutor.callWithMedia(this.agent(this.settings.interviewAgent()), ApiKeyAuthFilter.CONSOLE_CALLER, input, images);
 
+			// 답을 만드는 사이에 요청을 지웠거나 넘겼으면 아무것도 남기지 않는다
+			this.requestService.requireEditable(requestId, user);
 			this.requestService.addMessage(requestId, "user", user.userId(), itemId, (message + names).strip(), null);
 			List<String> changed = this.applyChanges(requestId, user, answer.get("changes"));
 			this.saveDescriptions(requestId, attachmentIds, answer.get("attachments"));

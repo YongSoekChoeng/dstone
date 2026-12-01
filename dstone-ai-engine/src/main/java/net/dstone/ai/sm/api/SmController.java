@@ -244,6 +244,13 @@ public class SmController extends BaseObject {
 		return answer("ok", Boolean.TRUE);
 	}
 
+	/** 작성 중인 요청 삭제(작성자만) */
+	@DeleteMapping("/requests/{requestId}")
+	public Map<String, Object> delete(@PathVariable String requestId, HttpServletRequest servletRequest) {
+		this.requestService.delete(requestId, this.user(servletRequest));
+		return answer("ok", Boolean.TRUE);
+	}
+
 	@PostMapping("/requests/{requestId}/cancel")
 	public Map<String, Object> cancel(@PathVariable String requestId, HttpServletRequest servletRequest) {
 		this.requestService.cancel(requestId, this.user(servletRequest));

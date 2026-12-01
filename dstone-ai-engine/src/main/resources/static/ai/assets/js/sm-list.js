@@ -53,13 +53,15 @@
 			el("div", {}, [Sm.statusTag(row.status), el("b", { text: row.title }),
 				el("div", { "class": "sm-muted", text: (row.projectName || row.projectId) + "  ·  항목 " + row.itemCount + "건  ·  전산 담당: "
 					+ (row.opsName || "-") + "  ·  마지막 변경: " + Sm.time(row.updatedAt) + "  ·  지금 차례: " + Sm.turnOf(row.status) })]),
-			button(label, function () {
-				if (row.status === "DRAFT") {
-					location.href = "/ai/sm/request-write.html?id=" + encodeURIComponent(row.requestId);
-				} else {
-					open(row.requestId);
-				}
-			}, mine ? null : "plain")]);
+			el("div", { "class": "sm-card-actions" }, [
+				row.status === "DRAFT" ? button("삭제", function () { Sm.removeDraft(row.requestId, row.title, load); }, "link") : null,
+				button(label, function () {
+					if (row.status === "DRAFT") {
+						location.href = "/ai/sm/request-write.html?id=" + encodeURIComponent(row.requestId);
+					} else {
+						open(row.requestId);
+					}
+				}, mine ? null : "plain")])]);
 	}
 
 	function open(requestId) {
@@ -142,7 +144,9 @@
 
 		if (view.editable) {
 			parts.push(el("div", { "class": "sm-actions" }, [
-				button("요청 취소", function () {
+				request.status === "DRAFT" ? button("삭제", function () {
+					Sm.removeDraft(requestId, request.title, function () { location.href = "/ai/sm/request-list.html"; });
+				}, "link") : button("요청 취소", function () {
 					if (confirm("이 요청을 취소하시겠습니까? 취소한 요청은 다시 쓸 수 없습니다.")) {
 						act("/cancel", null, "요청을 취소했습니다.");
 					}

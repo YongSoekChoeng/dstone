@@ -11,10 +11,17 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+
+import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.FileSystemUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -50,6 +57,8 @@ public class SmRequestService extends BaseObject {
 	private SmStore store;
 	@Autowired
 	private SmAttachmentService attachmentService;
+	@Autowired
+	private DataSource dataSource;
 
 	/* ============================== 조회 ============================== */
 
@@ -297,6 +306,37 @@ public class SmRequestService extends BaseObject {
 		requireRequester(request, user);
 		requireStatus(request, EDITABLE);
 		this.move(request, SmStatus.CANCELED, "작성자가 취소함", user.userId(), null);
+	}
+
+	/**
+	 * <pre>
+	 * 작성 중인(전산팀에 보낸 적 없는) 요청을 지웁니다. 대화, 첨부, 이력과 요청 폴더도 함께 지웁니다.
+	 * 보낸 뒤의 요청은 지우지 않고 취소(cancel)로 이력을 남깁니다.
+	 * </pre>
+	 */
+	public void delete(String requestId, SmUser user) {
+		Map<String, Object> request = this.require(requestId, user);
+		requireRequester(request, user);
+		requireStatus(request, List.of(SmStatus.DRAFT));
+		final Map<String, Object> param = SmStore.params("requestId", requestId);
+		new TransactionTemplate(new DataSourceTransactionManager(this.dataSource)).executeWithoutResult(new Consumer<TransactionStatus>() {
+			@Override
+			public void accept(TransactionStatus status) {
+				// 요청 행을 먼저 지운다. 그 사이에 보냈으면 0건이라 딸린 것도 두고 끝낸다
+				if (store.write("deleteDraftRequest", param) != 1) {
+					throw new ResponseStatusException(HttpStatus.CONFLICT, "지금 상태에서는 할 수 없습니다. 화면을 새로 읽어 주십시오.");
+				}
+				store.write("deleteMessages", param);
+				store.write("deleteAttachments", param);
+				store.write("deleteHistories", param);
+			}
+		});
+		File folder = this.attachmentService.folderOf(SmContent.text(request.get("projectId")), requestId);
+		try {
+			FileSystemUtils.deleteRecursively(folder.toPath());
+		} catch (IOException e) {
+			this.warn("삭제한 요청의 폴더를 지우지 못했습니다: " + folder + " (" + e.getMessage() + ")");
+		}
 	}
 
 	/* ============================== 공통 ============================== */

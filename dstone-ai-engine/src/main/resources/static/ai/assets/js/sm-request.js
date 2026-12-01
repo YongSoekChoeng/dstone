@@ -555,17 +555,14 @@
 			tabs, mode, list,
 			el("div", { "class": left.length ? "sm-warn" : "sm-note", text: note }),
 			el("div", { "class": "sm-actions" }, draft()
-				? [button("작성 취소", cancel, "link", !!state.busy), button("전체 확인", function () { go(2); }, null, !!state.busy)]
+				? [button("삭제", remove, "link", !!state.busy), button("전체 확인", function () { go(2); }, null, !!state.busy)]
 				: [el("a", { "class": "cs-btn", href: "/ai/sm/request-list.html?id=" + encodeURIComponent(requestId), text: "요청 상세 보기" })])]);
 	}
 
-	function cancel() {
-		if (!confirm("이 요청을 취소하시겠습니까? 취소한 요청은 다시 쓸 수 없습니다.")) {
-			return;
-		}
-		Sm.api("POST", Sm.requestPath(requestId, "/cancel")).then(function () {
+	function remove() {
+		Sm.removeDraft(requestId, view.request.title, function () {
 			location.href = "/ai/sm/request-list.html";
-		}).catch(Sm.fail);
+		});
 	}
 
 	/* ============================== 화면: 확인 ============================== */

@@ -156,6 +156,20 @@ var DstoneSm = (function () {
 		toast(error.message);
 	}
 
+	/** 작성 중인(보낸 적 없는) 요청을 확인받고 지운다. done은 지운 뒤에, 실패해도(이미 보냈거나 지운 경우) 부른다 */
+	function removeDraft(requestId, title, done) {
+		if (!confirm("'" + title + "' 요청을 삭제하시겠습니까?\n대화와 첨부 파일도 함께 지워지며 되돌릴 수 없습니다.")) {
+			return;
+		}
+		api("DELETE", requestPath(requestId)).then(function () {
+			toast("삭제했습니다.");
+			setTimeout(done, 600);
+		}).catch(function (error) {
+			fail(error);
+			setTimeout(done, 1500);
+		});
+	}
+
 	/** 창을 띄운다. 돌려주는 객체의 body를 채우고 close()로 닫는다 */
 	function modal(title, onClose) {
 		var body = el("div", {});
@@ -202,6 +216,7 @@ var DstoneSm = (function () {
 		markdown: markdown,
 		toast: toast,
 		fail: fail,
+		removeDraft: removeDraft,
 		modal: modal
 	};
 })();
