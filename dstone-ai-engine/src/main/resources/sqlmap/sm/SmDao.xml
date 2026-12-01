@@ -161,7 +161,7 @@
 
     <!-- 이 실행이 요청에 딸린 것인지(실행 조작 권한 확인용) -->
     <select id="selectRunOwner" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
-        SELECT N.RUN_TYPE AS "runType", R.REQUEST_ID AS "requestId", R.OPS_ID AS "opsId", R.ARCHITECT_ID AS "architectId", R.DEVELOPER_ID AS "developerId"
+        SELECT N.RUN_TYPE AS "runType", R.REQUEST_ID AS "requestId", R.STATUS AS "status", R.OPS_ID AS "opsId", R.ARCHITECT_ID AS "architectId", R.DEVELOPER_ID AS "developerId"
           FROM AI_SM_RUN N
           JOIN AI_SM_REQUEST R ON R.REQUEST_ID = N.REQUEST_ID
          WHERE N.EXECUTION_ID = #{executionId}

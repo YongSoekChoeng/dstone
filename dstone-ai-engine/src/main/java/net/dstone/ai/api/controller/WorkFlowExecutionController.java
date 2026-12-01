@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import net.dstone.ai.api.dto.WorkFlowFileContent;
 import net.dstone.ai.api.dto.RewindPoint;
 import net.dstone.ai.api.dto.WorkFlowDecisionRequest;
 import net.dstone.ai.api.dto.WorkFlowRewindRequest;
@@ -95,13 +96,17 @@ public class WorkFlowExecutionController extends BaseController {
 	 */
 	@GetMapping
 	public WorkFlowExecutionPage list(@RequestParam(required = false) String status, @RequestParam(required = false) String workflowId, @RequestParam(required = false) String caller,
-		@RequestParam(required = false) String executionId, @RequestParam(required = false) String requestedBy, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+		@RequestParam(required = false) String executionId, @RequestParam(required = false) String requestedBy, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+		HttpServletRequest servletRequest) {
 		int safePage = Math.max(page, 0);
 		int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
 		List<WorkFlowExecution> executions = this.workFlowExecutionService.search(status, workflowId, executionId, caller, requestedBy, safePage, safeSize);
 		List<WorkFlowExecutionSummary> summaries = new ArrayList<WorkFlowExecutionSummary>();
 		for (WorkFlowExecution execution : executions) {
-			summaries.add(WorkFlowExecutionSummary.from(execution));
+			// 업무 규칙이 맡은 실행은 볼 수 있는 사람의 목록에만 담습니다(전체 건수는 거르기 전 값입니다).
+			if (this.executionAccess.canRead(servletRequest, execution)) {
+				summaries.add(WorkFlowExecutionSummary.from(execution));
+			}
 		}
 		return new WorkFlowExecutionPage(summaries, this.workFlowExecutionService.count(status, workflowId, executionId, caller, requestedBy), safePage, safeSize);
 	}
@@ -116,8 +121,10 @@ public class WorkFlowExecutionController extends BaseController {
 	 * @param full        true면 context를 줄이지 않고 전부 돌려줍니다. 기본값은 false입니다.
 	 */
 	@GetMapping("/{executionId}")
-	public WorkFlowExecutionDetail detail(@PathVariable String executionId, @RequestParam(defaultValue = "false") boolean full) {
-		return this.detailOf(this.workFlowExecutionService.find(executionId), full ? 0 : this.maxValueChars());
+	public WorkFlowExecutionDetail detail(@PathVariable String executionId, @RequestParam(defaultValue = "false") boolean full, HttpServletRequest servletRequest) {
+		WorkFlowExecution execution = this.workFlowExecutionService.find(executionId);
+		this.executionAccess.checkRead(servletRequest, execution);
+		return this.detailOf(execution, full ? 0 : this.maxValueChars());
 	}
 
 	/**
@@ -196,8 +203,10 @@ public class WorkFlowExecutionController extends BaseController {
 	 * @param fromStep    다시 시작할 step의 id(실행 기록에 있는 step)
 	 */
 	@GetMapping("/{executionId}/rewind")
-	public RewindPoint rewindPoint(@PathVariable String executionId, @RequestParam String fromStep) {
-		return this.workFlowExecutionService.rewindPoint(this.workFlowExecutionService.find(executionId), fromStep);
+	public RewindPoint rewindPoint(@PathVariable String executionId, @RequestParam String fromStep, HttpServletRequest servletRequest) {
+		WorkFlowExecution execution = this.workFlowExecutionService.find(executionId);
+		this.executionAccess.checkRead(servletRequest, execution);
+		return this.workFlowExecutionService.rewindPoint(execution, fromStep);
 	}
 
 	/**
@@ -229,8 +238,9 @@ public class WorkFlowExecutionController extends BaseController {
 	 * @param executionId 실행 id
 	 */
 	@GetMapping("/{executionId}/files")
-	public ResponseEntity<Object> files(@PathVariable String executionId) {
+	public ResponseEntity<Object> files(@PathVariable String executionId, HttpServletRequest servletRequest) {
 		try {
+			this.executionAccess.checkRead(servletRequest, this.workFlowExecutionService.find(executionId));
 			return ResponseEntity.ok((Object) this.workFlowFileService.list(executionId));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
@@ -244,9 +254,18 @@ public class WorkFlowExecutionController extends BaseController {
 	 * @param path        파일 경로(목록에 나온 값)
 	 */
 	@GetMapping("/{executionId}/files/content")
-	public ResponseEntity<Object> fileContent(@PathVariable String executionId, @RequestParam String path) {
+	public ResponseEntity<Object> fileContent(@PathVariable String executionId, @RequestParam String path, HttpServletRequest servletRequest) {
 		try {
-			return ResponseEntity.ok((Object) this.workFlowFileService.read(executionId, path));
+			WorkFlowExecution execution = this.workFlowExecutionService.find(executionId);
+			this.executionAccess.checkRead(servletRequest, execution);
+			WorkFlowFileContent content = this.workFlowFileService.read(executionId, path);
+			// 볼 수만 있는 사람에게는 화면이 [수정]을 열지 않게 보기 전용으로 알려 줍니다.
+			String denial = content.editable() ? this.executionAccess.operateDenial(servletRequest, execution) : null;
+			if (denial != null) {
+				content = new WorkFlowFileContent(content.path(), content.name(), content.text(), content.charset(), content.lineBreak(), content.hash(), content.size(),
+					content.lastModified(), false, denial);
+			}
+			return ResponseEntity.ok((Object) content);
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
 		}
@@ -285,7 +304,7 @@ public class WorkFlowExecutionController extends BaseController {
 	@GetMapping("/{executionId}/deliverable")
 	public ResponseEntity<Object> deliverable(@PathVariable String executionId, @RequestParam(defaultValue = "false") boolean content, HttpServletRequest servletRequest) {
 		try {
-			this.executionAccess.checkOperate(servletRequest, this.workFlowDeliverableService.execution(executionId));
+			this.executionAccess.checkDownload(servletRequest, this.workFlowDeliverableService.execution(executionId));
 			return ResponseEntity.ok((Object) this.workFlowDeliverableService.describe(executionId, content));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
@@ -301,7 +320,7 @@ public class WorkFlowExecutionController extends BaseController {
 	@GetMapping("/{executionId}/deliverable/zip")
 	public ResponseEntity<Object> deliverableZip(@PathVariable String executionId, HttpServletRequest servletRequest) {
 		try {
-			this.executionAccess.checkOperate(servletRequest, this.workFlowDeliverableService.execution(executionId));
+			this.executionAccess.checkDownload(servletRequest, this.workFlowDeliverableService.execution(executionId));
 			byte[] zip = this.workFlowDeliverableService.zip(executionId);
 			String name = "deliverable-" + executionId.replaceAll("[^A-Za-z0-9_-]", "_") + ".zip";
 			return ResponseEntity.ok()

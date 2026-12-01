@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
+import net.dstone.ai.common.security.ExecutionAccess;
 import net.dstone.ai.api.dto.WorkFlowRequest;
 import net.dstone.ai.api.dto.WorkFlowResponse;
 import net.dstone.ai.api.dto.WorkFlowStatusResponse;
@@ -63,6 +64,9 @@ import net.dstone.common.utils.StringUtil;
 @RestController
 @RequestMapping("/api/ai/workflow")
 public class WorkFlowController extends BaseController {
+
+	@Autowired
+	private ExecutionAccess executionAccess;
 
 	@Autowired
 	WorkFlowRegistry workFlowRegistry;
@@ -183,8 +187,9 @@ public class WorkFlowController extends BaseController {
 	 */
 	@GetMapping("/status/{executionId}")
 	@NoAspectLog
-	public WorkFlowStatusResponse status(@PathVariable String executionId) {
+	public WorkFlowStatusResponse status(@PathVariable String executionId, HttpServletRequest servletRequest) {
 		WorkFlowExecution execution = this.workFlowExecutionService.find(executionId);
+		this.executionAccess.checkRead(servletRequest, execution);
 		return new WorkFlowStatusResponse(execution.executionId(), execution.status().name(), execution.output(), execution.errorMessage());
 	}
 

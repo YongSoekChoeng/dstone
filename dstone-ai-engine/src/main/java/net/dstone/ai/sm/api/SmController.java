@@ -110,7 +110,7 @@ public class SmController extends BaseObject {
 			this.runService.sync(row);
 			if (!"requester".equals(who)) {
 				List<Map<String, Object>> runs = this.runService.runs((String) row.get("requestId"));
-				row.put("run", runs.isEmpty() ? null : runs.get(0));
+				row.put("run", runs.isEmpty() ? null : this.runService.markActions(runs.subList(0, 1), user).get(0));
 			}
 		}
 		return rows;
@@ -129,7 +129,7 @@ public class SmController extends BaseObject {
 		Map<String, Object> view = this.requestService.view(requestId, user);
 		// 실행 정보는 전산 쪽 사람에게만 보여 줍니다.
 		if (!Boolean.TRUE.equals(view.get("requester")) || user.admin()) {
-			view.put("runs", this.runService.runs(requestId));
+			view.put("runs", this.runService.markActions(this.runService.runs(requestId), user));
 		}
 		return view;
 	}

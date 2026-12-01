@@ -63,8 +63,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	function load() {
 		clearTimeout(timer);
-		return Sm.api("GET", executionUrl).then(function (result) {
-			detail = result;
+		// 단계가 바뀌면 할 수 있는 사람도 바뀌므로 요청 정보를 함께 다시 읽는다
+		return Promise.all([Sm.api("GET", executionUrl), Sm.api("GET", Sm.requestPath(requestId))]).then(function (results) {
+			detail = results[0];
+			request = results[1].request;
+			run = (results[1].runs || []).filter(function (one) { return one.executionId === executionId; })[0] || run;
 			var names = stepNames[detail.workflowId] ? Promise.resolve() : Sm.api("GET", "/api/ai/workflow/" + encodeURIComponent(detail.workflowId) + "/steps")
 				.then(function (overview) {
 					var map = {};
@@ -100,11 +103,7 @@ document.addEventListener("DOMContentLoaded", function () {
 					schedule();
 					return;
 				}
-				// 요청 상태(설계 → 개발 → 완료)도 함께 바뀐다
-				return Sm.api("GET", Sm.requestPath(requestId)).then(function (view) {
-					request = view.request;
-					return load();
-				});
+				return load();
 			}).catch(schedule);
 		}, POLL_MILLIS);
 	}
@@ -219,7 +218,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				el("h3", { text: detail.status === "QUEUED" ? "실행 차례를 기다리고 있습니다" : "AI가 작업하고 있습니다" }),
 				el("p", { text: current ? "지금 단계: " + stepName(current) : "" }),
 				el("p", { "class": "sm-muted", text: "끝나거나 결정이 필요하면 이 화면이 자동으로 바뀝니다. 화면을 닫아도 작업은 계속됩니다." }),
-				button(detail.pauseRequested ? "이 단계가 끝나면 멈춥니다" : "일시정지", function () { control("/pause"); }, "plain", detail.pauseRequested)]));
+				run.canAct ? button(detail.pauseRequested ? "이 단계가 끝나면 멈춥니다" : "일시정지", function () { control("/pause"); }, "plain", detail.pauseRequested) : null]));
 		} else if (detail.resumePoint) {
 			var point = detail.resumePoint;
 			Sm.fill(todoBox, el("div", { "class": "ai-panel sm-run-now sm-run-stop" }, [
@@ -227,7 +226,8 @@ document.addEventListener("DOMContentLoaded", function () {
 				detail.errorMessage ? el("div", { "class": "sm-warn sm-pre", text: detail.errorMessage }) : null,
 				el("p", { text: point.resumable ? "이어서 할 단계: " + stepName(point.stepId) : point.problem }),
 				(point.warnings || []).length ? el("ul", {}, point.warnings.map(function (warning) { return el("li", { text: warning }); })) : null,
-				point.resumable ? button("이 단계부터 이어서 실행", function () {
+				point.resumable && !run.canAct ? el("p", { "class": "sm-muted", text: "이 단계의 담당자가 이어서 실행할 수 있습니다." }) : null,
+				point.resumable && run.canAct ? button("이 단계부터 이어서 실행", function () {
 					if (confirm(stepName(point.stepId) + " 단계부터 이어서 실행합니다.")) {
 						control("/resume");
 					}
@@ -248,14 +248,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/** 이 단계를 결정할 사람. 내가 아니면 안내 글, 나면 null */
 	function waitingFor(role) {
-		if (session.admin) {
+		if (run.canAct) {
 			return null;
 		}
 		if (run.runType === "REVIEW") {
-			return session.userId === request.opsId ? null : "전산 담당자(" + (request.opsName || "-") + ")가 처리합니다.";
+			return "전산 담당자(" + (request.opsName || "-") + ")가 처리합니다.";
 		}
-		var owner = role === "ARCHITECT" ? [request.architectId, request.architectName] : role === "DEVELOPER" ? [request.developerId, request.developerName] : null;
-		return !owner || session.userId === owner[0] ? null : ROLES[role] + "(" + (owner[1] || owner[0]) + ")의 결정을 기다립니다.";
+		var name = role === "ARCHITECT" ? request.architectName : role === "DEVELOPER" ? request.developerName : null;
+		return (ROLES[role] ? ROLES[role] + "(" + (name || "-") + ")" : "담당자") + "의 결정을 기다립니다.";
 	}
 
 	function approvalPanel() {
@@ -529,7 +529,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				el("span", { "class": "sm-tag sm-tag-" + (row.success ? "ok" : "bad"), text: row.success ? "성공" : "실패" }),
 				el("div", {}, [el("b", { text: stepName(row.stepId) }), el("span", { "class": "sm-muted", text: "  " + Sm.time(row.executedAt) }),
 					text ? el("details", {}, [el("summary", { "class": "sm-muted", text: "내용" }), el("div", { "class": "sm-pre sm-muted", text: text })]) : null]),
-				isActive() ? null : button("여기부터 다시 실행", function () { rewind(String(row.stepId).replace(/\[.*$/, "")); }, "link")]);
+				isActive() || !run.canAct ? null : button("여기부터 다시 실행", function () { rewind(String(row.stepId).replace(/\[.*$/, "")); }, "link")]);
 		}))));
 	}
 

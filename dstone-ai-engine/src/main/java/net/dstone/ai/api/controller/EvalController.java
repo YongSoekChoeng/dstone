@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.servlet.http.HttpServletRequest;
+import net.dstone.ai.api.service.WorkFlowExecutionService;
+import net.dstone.ai.common.security.ExecutionAccess;
 import net.dstone.ai.api.dto.EvalCaseDraftRequest;
 import net.dstone.ai.api.dto.EvalRunRequest;
 import net.dstone.ai.common.security.RequesterContext;
@@ -49,6 +51,12 @@ import net.dstone.common.biz.BaseController;
 public class EvalController extends BaseController {
 
 	private static final int MAX_LIST = 200;
+
+	@Autowired
+	private ExecutionAccess executionAccess;
+
+	@Autowired
+	private WorkFlowExecutionService workFlowExecutionService;
 
 	@Autowired
 	private EvalCaseLoader loader;
@@ -139,7 +147,8 @@ public class EvalController extends BaseController {
 
 	/** 실행 하나의 step 스냅숏 목록입니다. 진행 기록의 줄과 짝을 맞출 때 씁니다. */
 	@GetMapping("/drafts/snapshots")
-	public ResponseEntity<Object> snapshots(@RequestParam String executionId) {
+	public ResponseEntity<Object> snapshots(@RequestParam String executionId, HttpServletRequest servletRequest) {
+		this.executionAccess.checkRead(servletRequest, this.workFlowExecutionService.find(executionId));
 		try {
 			return ResponseEntity.ok((Object) this.caseBuilder.snapshots(executionId));
 		} catch (IllegalArgumentException e) {
@@ -149,7 +158,8 @@ public class EvalController extends BaseController {
 
 	/** Agent 사례 초안(step 스냅숏 한 회차)입니다. */
 	@GetMapping("/drafts/step")
-	public ResponseEntity<Object> stepDraft(@RequestParam String executionId, @RequestParam String snapshot) {
+	public ResponseEntity<Object> stepDraft(@RequestParam String executionId, @RequestParam String snapshot, HttpServletRequest servletRequest) {
+		this.executionAccess.checkRead(servletRequest, this.workFlowExecutionService.find(executionId));
 		try {
 			return ResponseEntity.ok((Object) this.caseBuilder.stepDraft(executionId, snapshot));
 		} catch (IllegalArgumentException e) {
@@ -161,7 +171,8 @@ public class EvalController extends BaseController {
 
 	/** Workflow 사례 초안(실행 하나)입니다. */
 	@GetMapping("/drafts/execution")
-	public ResponseEntity<Object> executionDraft(@RequestParam String executionId) {
+	public ResponseEntity<Object> executionDraft(@RequestParam String executionId, HttpServletRequest servletRequest) {
+		this.executionAccess.checkRead(servletRequest, this.workFlowExecutionService.find(executionId));
 		try {
 			return ResponseEntity.ok((Object) this.caseBuilder.executionDraft(executionId));
 		} catch (IllegalArgumentException e) {

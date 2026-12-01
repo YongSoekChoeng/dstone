@@ -17,6 +17,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import net.dstone.ai.api.service.WorkFlowExecutionService;
+import net.dstone.ai.common.security.ExecutionAccess;
 import net.dstone.ai.common.security.RequesterContext;
 import net.dstone.ai.runtime.replay.ReplayService;
 import net.dstone.common.biz.BaseController;
@@ -34,10 +36,17 @@ public class ReplayController extends BaseController {
 	@Autowired
 	private ReplayService replayService;
 
+	@Autowired
+	private ExecutionAccess executionAccess;
+
+	@Autowired
+	private WorkFlowExecutionService workFlowExecutionService;
+
 	/** 진행 기록 한 줄의 당시 IN/OUT과, 재현할 수 있는지입니다. */
 	@GetMapping("/executions/{executionId}")
-	public ResponseEntity<Object> detail(@PathVariable String executionId, @RequestParam String stepId, @RequestParam String executedAt) {
+	public ResponseEntity<Object> detail(@PathVariable String executionId, @RequestParam String stepId, @RequestParam String executedAt, HttpServletRequest request) {
 		try {
+			this.executionAccess.checkRead(request, this.workFlowExecutionService.find(executionId));
 			return ResponseEntity.ok((Object) this.replayService.detail(executionId, stepId, executedAt));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
@@ -48,6 +57,7 @@ public class ReplayController extends BaseController {
 	@PostMapping("/executions/{executionId}")
 	public ResponseEntity<Object> start(@PathVariable String executionId, @RequestBody Map<String, String> body, HttpServletRequest request) {
 		try {
+			this.executionAccess.checkRead(request, this.workFlowExecutionService.find(executionId));
 			return ResponseEntity.ok((Object) this.replayService.start(executionId, String.valueOf(body.get("stepId")), String.valueOf(body.get("executedAt")), RequesterContext.userOf(request)));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);

@@ -12,7 +12,7 @@
 		ops: { title: "현업요청 검토", description: "현업이 보낸 요청을 검토해 질문하고, 확정되면 설계자와 개발자를 정해 설계를 시작합니다.",
 			mine: function (row) { return row.status === "REVIEW" || row.status === "CONFIRMED" || isBroken(row.run); } },
 		design: { title: "설계", description: "내가 설계를 맡은 요청입니다. 승인할 단계가 있으면 실행 화면에서 문서를 확인하고 결정합니다.",
-			mine: function (row) { return row.run && row.run.pendingRole === "ARCHITECT" || isBroken(row.run); } },
+			mine: function (row) { return row.run && row.run.pendingRole === "ARCHITECT" || row.status === "DESIGN" && isBroken(row.run); } },
 		dev: { title: "개발", description: "내가 개발을 맡은 요청입니다. 승인할 단계가 있으면 실행 화면에서 결과를 확인하고 결정합니다.",
 			mine: function (row) { return row.run && row.run.pendingRole === "DEVELOPER" || row.status === "DEVELOP" && isBroken(row.run); } }
 	};
@@ -51,6 +51,11 @@
 
 	function isBroken(run) {
 		return !!run && run.runType === "MAIN" && (run.status === "FAILED" || run.status === "PAUSED");
+	}
+
+	function waitingText(role, request) {
+		var architect = role === "ARCHITECT";
+		return (architect ? "설계자(" + (request.architectName || "-") : "개발자(" + (request.developerName || "-")) + ")의 결정을 기다립니다.";
 	}
 
 	function isActive(run) {
@@ -181,9 +186,11 @@
 		if (run) {
 			var box = el("div", { "class": run.status === "FAILED" ? "sm-warn" : "sm-note" }, [
 				el("div", { "class": "sm-between" }, [el("div", {}, [el("span", { text: runText(run) }), runId(run)]),
-					el("a", { "class": "cs-btn", href: runUrl(requestId, run), text: run.status !== "WAITING_APPROVAL" ? "실행 화면 열기" : run.runType === "MAIN" ? "결정하러 가기" : "의견 주고 문서 고치기" })]),
+					el("a", { "class": "cs-btn", href: runUrl(requestId, run), text: run.status !== "WAITING_APPROVAL" || !run.canAct ? "실행 화면 열기" : run.runType === "MAIN" ? "결정하러 가기" : "의견 주고 문서 고치기" })]),
 				run.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: run.errorMessage }) : null,
-				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL"
+				run.runType === "MAIN" && run.status === "WAITING_APPROVAL" && !run.canAct && run.pendingRole
+					? el("div", { "class": "sm-muted", text: waitingText(run.pendingRole, request) }) : null,
+				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL" && run.canAct
 					? el("div", { "class": "sm-muted", text: "분석 문서가 준비되었습니다. 잘못된 내용이 있으면 [의견 주고 문서 고치기]에서 바로잡으십시오. 고친 내용은 설계에 이어집니다." }) : null]);
 			head.appendChild(box);
 		}

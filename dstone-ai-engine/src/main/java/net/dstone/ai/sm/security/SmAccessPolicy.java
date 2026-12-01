@@ -5,6 +5,8 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import net.dstone.ai.api.service.WorkFlowExecutionService;
+import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.common.security.ExecutionAccessPolicy;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.sm.common.SmSettings;
@@ -29,6 +31,8 @@ public class SmAccessPolicy implements ExecutionAccessPolicy {
 	private SmSettings settings;
 	@Autowired
 	private SmRequestService requestService;
+	@Autowired
+	private WorkFlowExecutionService executionService;
 
 	@Override
 	public boolean covers(WorkFlowExecution execution) {
@@ -36,12 +40,42 @@ public class SmAccessPolicy implements ExecutionAccessPolicy {
 	}
 
 	@Override
+	public String denyRead(WorkFlowExecution execution, String userId) {
+		Map<String, Object> owner = this.ownerOf(execution);
+		return userId.equals(owner.get("opsId")) || userId.equals(owner.get("architectId")) || userId.equals(owner.get("developerId"))
+			? null : "이 요청의 담당자만 볼 수 있습니다.";
+	}
+
+	@Override
+	public String denyDownload(WorkFlowExecution execution, String userId) {
+		Map<String, Object> owner = this.ownerOf(execution);
+		return userId.equals(owner.get("architectId")) || userId.equals(owner.get("developerId")) ? null : "이 요청의 설계자나 개발자만 받을 수 있습니다.";
+	}
+
+	/** 검토용 실행은 전산 담당자가, 본 실행은 지금 단계의 담당자(설계는 설계자, 개발은 개발자)가 조작합니다. */
+	@Override
 	public String denyOperate(WorkFlowExecution execution, String userId) {
 		Map<String, Object> owner = this.ownerOf(execution);
 		if (SmRunService.REVIEW.equals(owner.get("runType"))) {
 			return userId.equals(owner.get("opsId")) ? null : "이 요청의 전산 담당자만 할 수 있습니다.";
 		}
-		return userId.equals(owner.get("architectId")) || userId.equals(owner.get("developerId")) ? null : "이 요청의 설계자나 개발자만 할 수 있습니다.";
+		if (this.isDeveloperStage(execution, owner)) {
+			return userId.equals(owner.get("developerId")) ? null : "개발 단계입니다. 개발자(" + owner.get("developerId") + ")만 할 수 있습니다.";
+		}
+		return userId.equals(owner.get("architectId")) ? null : "설계 단계입니다. 설계자(" + owner.get("architectId") + ")만 할 수 있습니다.";
+	}
+
+	/** 승인을 기다리면 그 승인의 담당 쪽, 아니면 요청 상태로 지금 단계를 정합니다. */
+	private boolean isDeveloperStage(WorkFlowExecution execution, Map<String, Object> owner) {
+		PendingApproval pending = this.executionService.pendingApproval(execution);
+		if (pending != null && this.settings.developerRole().equals(pending.approverRole())) {
+			return true;
+		}
+		if (pending != null && this.settings.architectRole().equals(pending.approverRole())) {
+			return false;
+		}
+		Object status = owner.get("status");
+		return SmStatus.DEVELOP.equals(status) || SmStatus.DONE.equals(status);
 	}
 
 	@Override

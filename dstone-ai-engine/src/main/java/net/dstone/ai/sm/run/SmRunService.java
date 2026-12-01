@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import net.dstone.ai.sm.security.SmAccessPolicy;
 import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.api.service.WorkFlowExecutionService;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
@@ -63,6 +64,24 @@ public class SmRunService extends BaseObject {
 	private WorkFlowExecutionService executionService;
 	@Autowired
 	private WorkFlowRegistry workFlowRegistry;
+	@Autowired
+	private SmAccessPolicy accessPolicy;
+
+	/**
+	 * 실행마다 이 사람이 지금 결정하고 조작할 수 있는지(canAct)를 담습니다. 화면은 이 값으로 버튼을 보입니다.
+	 * 규칙은 서버가 거절할 때와 같은 SmAccessPolicy를 씁니다.
+	 */
+	public List<Map<String, Object>> markActions(List<Map<String, Object>> runs, SmUser user) {
+		for (Map<String, Object> run : runs) {
+			boolean canAct = false;
+			if (!"UNKNOWN".equals(run.get("status"))) {
+				WorkFlowExecution execution = this.executionService.find(SmContent.text(run.get("executionId")));
+				canAct = user.admin() || this.accessPolicy.denyOperate(execution, user.userId()) == null;
+			}
+			run.put("canAct", Boolean.valueOf(canAct));
+		}
+		return runs;
+	}
 
 	public String startReview(String requestId, SmUser user) {
 		Map<String, Object> request = this.requestService.requireOps(requestId, user);
