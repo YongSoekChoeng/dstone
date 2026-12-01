@@ -1,6 +1,7 @@
 package net.dstone.ai.sm.chat;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,8 @@ public class SmChatService extends BaseObject {
 
 	private static final int HISTORY_MESSAGES = 12;
 	private static final int PROMPT_ATTACHMENT_CHARS = 6000;
+	/** 앞에서 올린 파일의 내용을 다시 넘길 때의 전체 글자 수 상한 */
+	private static final int PROMPT_EARLIER_CHARS = 12000;
 	private static final int MAX_MESSAGE = 8000;
 	private static final int MAX_IMAGES = 4;
 	/** 이보다 짧은 말("네", 선택지 하나)은 문서를 찾지 않습니다 */
@@ -110,6 +113,7 @@ public class SmChatService extends BaseObject {
 			input.put("questions", this.openQuestions(requestId));
 			input.put("message", StringUtil.isEmpty(message) ? "(파일만 올렸습니다)" : message);
 			input.put("attachments", files);
+			input.put("previous_attachments", this.earlierAttachments(requestId, attachmentIds));
 			input.put("documents", this.relatedDocuments(projectId, message));
 
 			Map<?, ?> answer = (Map<?, ?>) this.agentExecutor.callWithMedia(this.agent(this.settings.interviewAgent()), ApiKeyAuthFilter.CONSOLE_CALLER, input, images);
@@ -143,6 +147,41 @@ public class SmChatService extends BaseObject {
 		} finally {
 			this.busy.remove(requestId);
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 앞에서 올린 파일의 읽은 내용입니다. 문서는 뽑아 둔 글, 이미지는 올렸을 때 AI가 읽어 둔 설명이라 이미지를 다시 보내지 않습니다.
+	 * 이 값이 없으면 Agent는 다음 말부터 파일을 알 수 없습니다. 최근 파일부터 정해진 글자 수까지만 담고, 같은 내용은 한 번만 넣습니다.
+	 * </pre>
+	 */
+	private List<Map<String, Object>> earlierAttachments(String requestId, List<Long> sentIds) {
+		List<Map<String, Object>> all = this.attachmentService.list(requestId);
+		List<Map<String, Object>> files = new ArrayList<Map<String, Object>>();
+		Set<String> seen = new HashSet<String>();
+		int left = PROMPT_EARLIER_CHARS;
+		for (int i = all.size() - 1; i >= 0; i--) {
+			Map<String, Object> attachment = all.get(i);
+			long id = ((Number) attachment.get("attachmentId")).longValue();
+			String content = SmContent.text(attachment.get("contentText"));
+			if (sentIds.contains(Long.valueOf(id)) || (!StringUtil.isEmpty(content) && !seen.add(content))) {
+				continue;
+			}
+			Map<String, Object> file = new LinkedHashMap<String, Object>();
+			file.put("id", String.valueOf(id));
+			file.put("name", attachment.get("fileName"));
+			if (StringUtil.isEmpty(content)) {
+				file.put("content", "(읽어 둔 내용이 없습니다)");
+			} else if (left <= 0) {
+				file.put("content", "(앞의 파일이 많아 내용을 생략했습니다)");
+			} else {
+				String part = SmContent.cut(content, Math.min(PROMPT_ATTACHMENT_CHARS, left));
+				left -= part.length();
+				file.put("content", part);
+			}
+			files.add(file);
+		}
+		return files;
 	}
 
 	/**
