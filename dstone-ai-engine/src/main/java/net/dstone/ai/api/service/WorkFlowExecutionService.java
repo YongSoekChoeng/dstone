@@ -770,12 +770,17 @@ public class WorkFlowExecutionService extends BaseService {
 	 * @param workflowId  id에 이 글자가 들어 있는 Workflow만 봅니다(비우면 전체).
 	 * @param executionId id에 이 글자가 들어 있는 실행만 봅니다(비우면 전체).
 	 * @param caller      이 호출 주체만 봅니다(비우면 전체).
-	 * @param requestedBy 이 사용자가 시작한 실행만 봅니다(비우면 전체).
+	 * @param requestedBy 관련자 검색어입니다(시작한 사람과 업무 쪽 관련자의 id나 이름 일부, 비우면 전체).
 	 * @param page        0부터 시작하는 페이지 번호입니다.
 	 * @param size        한 페이지에 담을 개수입니다.
 	 */
 	public List<WorkFlowExecution> search(String status, String workflowId, String executionId, String caller, String requestedBy, int page, int size) {
 		return this.executionStore.search(status, workflowId, executionId, caller, requestedBy, page, size);
+	}
+
+	/** 실행들의 관련자를 실행 id별로 돌려줍니다(시작한 사람이 맨 앞). */
+	public java.util.Map<String, List<net.dstone.ai.common.security.ExecutionParticipant>> participantsOf(List<WorkFlowExecution> executions) {
+		return this.executionStore.participantsOf(executions);
 	}
 
 	/** search()와 같은 조건에 맞는 실행이 모두 몇 건인지 돌려줍니다. */

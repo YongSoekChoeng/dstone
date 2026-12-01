@@ -161,6 +161,38 @@
          ORDER BY CREATED_AT DESC
     </select>
 
+    <!-- 실행 목록의 관련자 검색: 요청의 현업·전산·설계·개발자나 실행을 시작한 사람의 id·이름에 검색어가 들어 있는 실행 -->
+    <select id="selectRunIdsByParticipant" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT DISTINCT N.EXECUTION_ID AS "executionId"
+          FROM AI_SM_RUN N
+          JOIN AI_SM_REQUEST R ON R.REQUEST_ID = N.REQUEST_ID
+          LEFT JOIN ai_management_user U ON U.USER_ID IN (R.REQUESTER_ID, R.OPS_ID, R.ARCHITECT_ID, R.DEVELOPER_ID, N.STARTED_BY)
+         WHERE POSITION(LOWER(#{keyword}) IN LOWER(U.USER_ID)) > 0
+            OR POSITION(LOWER(#{keyword}) IN LOWER(U.USER_NAME)) > 0
+            OR POSITION(LOWER(#{keyword}) IN LOWER(COALESCE(R.REQUESTER_ID, ''))) > 0
+            OR POSITION(LOWER(#{keyword}) IN LOWER(COALESCE(R.OPS_ID, ''))) > 0
+            OR POSITION(LOWER(#{keyword}) IN LOWER(COALESCE(R.ARCHITECT_ID, ''))) > 0
+            OR POSITION(LOWER(#{keyword}) IN LOWER(COALESCE(R.DEVELOPER_ID, ''))) > 0
+            OR POSITION(LOWER(#{keyword}) IN LOWER(COALESCE(N.STARTED_BY, ''))) > 0
+    </select>
+
+    <!-- 실행들의 관련자(목록 표시용) -->
+    <select id="selectRunParticipants" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT N.EXECUTION_ID AS "executionId",
+               R.REQUESTER_ID AS "requesterId", U1.USER_NAME AS "requesterName",
+               R.OPS_ID AS "opsId", U2.USER_NAME AS "opsName",
+               R.ARCHITECT_ID AS "architectId", U3.USER_NAME AS "architectName",
+               R.DEVELOPER_ID AS "developerId", U4.USER_NAME AS "developerName"
+          FROM AI_SM_RUN N
+          JOIN AI_SM_REQUEST R ON R.REQUEST_ID = N.REQUEST_ID
+          LEFT JOIN ai_management_user U1 ON U1.USER_ID = R.REQUESTER_ID
+          LEFT JOIN ai_management_user U2 ON U2.USER_ID = R.OPS_ID
+          LEFT JOIN ai_management_user U3 ON U3.USER_ID = R.ARCHITECT_ID
+          LEFT JOIN ai_management_user U4 ON U4.USER_ID = R.DEVELOPER_ID
+         WHERE N.EXECUTION_ID IN
+        <foreach collection="executionIds" item="eid" open="(" separator="," close=")">#{eid}</foreach>
+    </select>
+
     <!-- 이 실행이 요청에 딸린 것인지(실행 조작 권한 확인용) -->
     <select id="selectRunOwner" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
         SELECT N.RUN_TYPE AS "runType", R.REQUEST_ID AS "requestId", R.STATUS AS "status", R.OPS_ID AS "opsId", R.ARCHITECT_ID AS "architectId", R.DEVELOPER_ID AS "developerId"

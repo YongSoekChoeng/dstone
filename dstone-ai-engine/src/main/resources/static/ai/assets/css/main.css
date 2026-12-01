@@ -2808,6 +2808,8 @@ body.wd-full-on {
 }
 
 /* 실행 목록의 '현재 스텝' 칸. 길면 말줄임, 전체는 풍선 도움말(title)로. 칸 너비는 ai-table.js가 굳히므로 칸을 넓히면 더 보인다 */
+.wa-participant { line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wa-participant-role { display: inline-block; min-width: 2.2em; color: #6b7280; font-size: 0.9em; }
 .wa-cell-ellipsis {
 	display: block;
 	max-width: 100%;

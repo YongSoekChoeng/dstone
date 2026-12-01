@@ -67,8 +67,8 @@
 					<tr>
 						<th><label for="workflow-admin-execution-filter">실행 ID</label></th>
 						<td><input type="text" id="workflow-admin-execution-filter" placeholder="일부만 적어도 찾습니다" /></td>
-						<th><label for="workflow-admin-mine-filter">시작한 사람</label></th>
-						<td><label class="wa-check"><input type="checkbox" id="workflow-admin-mine-filter" checked /> 내 실행만</label></td>
+						<th><label for="workflow-admin-participant-filter">관련자</label></th>
+						<td><input type="text" id="workflow-admin-participant-filter" placeholder="id나 이름 일부 (시작·현업·전산·설계·개발)" /></td>
 					</tr>
 				</table>
 				<div class="ai-form-actions">
@@ -84,7 +84,7 @@
 						<colgroup>
 							<col />
 							<col style="width:22%" />
-							<col style="width:110px" />
+							<col style="width:260px" />
 							<col style="width:150px" />
 							<col style="width:140px" />
 							<col style="width:160px" />
@@ -93,7 +93,7 @@
 							<tr>
 								<th>실행 ID</th>
 								<th>Workflow</th>
-								<th>시작한 사람</th>
+								<th>관련자</th>
 								<th>상태</th>
 								<th>현재 스텝</th>
 								<th>수정시각</th>

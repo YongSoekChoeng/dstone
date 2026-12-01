@@ -1,7 +1,10 @@
 package net.dstone.ai.api.dto;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
+import net.dstone.ai.common.security.ExecutionParticipant;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowContext;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 
@@ -21,8 +24,9 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
  * @param createdAt        이 실행이 처음 생성된 시각입니다.
  * @param updatedAt        상태가 마지막으로 바뀐 시각입니다.
  * @param requestedBy      이 실행을 시작한 사용자(dstone-boot 로그인 id)입니다. API로 직접 시작했으면 null입니다.
+ * @param participants     이 실행의 관련자 전부입니다(시작한 사람이 맨 앞, 그 뒤는 업무 쪽이 알려 준 사람들).
  */
-public record WorkFlowExecutionSummary(String executionId, String workflowId, String caller, String status, int currentStepIndex, String currentStepId, Instant createdAt, Instant updatedAt, String requestedBy) {
+public record WorkFlowExecutionSummary(String executionId, String workflowId, String caller, String status, int currentStepIndex, String currentStepId, Instant createdAt, Instant updatedAt, String requestedBy, List<ExecutionParticipant> participants) {
 
 	/**
 	 * WorkFlowExecution(실행 상태)을 받아, 목록에 보여줄 요약 항목 하나로 바꿔줍니다.
@@ -30,7 +34,12 @@ public record WorkFlowExecutionSummary(String executionId, String workflowId, St
 	 * @param execution 요약으로 바꿔줄 실행 상태입니다.
 	 */
 	public static WorkFlowExecutionSummary from(WorkFlowExecution execution) {
-		return new WorkFlowExecutionSummary(execution.executionId(), execution.workflowId(), execution.caller(), execution.status().name(), execution.currentStepIndex(), WorkFlowContext.currentStep(execution.context()), execution.createdAt(), execution.updatedAt(), execution.requestedBy());
+		return new WorkFlowExecutionSummary(execution.executionId(), execution.workflowId(), execution.caller(), execution.status().name(), execution.currentStepIndex(), WorkFlowContext.currentStep(execution.context()), execution.createdAt(), execution.updatedAt(), execution.requestedBy(), new ArrayList<ExecutionParticipant>());
+	}
+
+	/** 관련자 목록을 채운 사본을 돌려줍니다. */
+	public WorkFlowExecutionSummary withParticipants(List<ExecutionParticipant> list) {
+		return new WorkFlowExecutionSummary(this.executionId, this.workflowId, this.caller, this.status, this.currentStepIndex, this.currentStepId, this.createdAt, this.updatedAt, this.requestedBy, list);
 	}
 
 }

@@ -4,10 +4,12 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -19,6 +21,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import net.dstone.ai.common.biz.BaseDao;
 import net.dstone.ai.common.consts.StepType;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
+import net.dstone.ai.common.security.ExecutionParticipant;
+import net.dstone.ai.common.security.ExecutionParticipants;
 
 /**
  * <pre>
@@ -71,6 +75,10 @@ public class WorkFlowExecutionStore extends BaseDao {
 
 	@Autowired
 	private EngineInstance engineInstance;
+
+	/** 업무 쪽이 알려 주는 관련자(없을 수 있음) */
+	@Autowired(required = false)
+	private List<ExecutionParticipants> participantProviders = new ArrayList<ExecutionParticipants>();
 
 	/** 새 실행 상태를 한 행으로 저장합니다. 이 인스턴스가 맡은 실행으로 적습니다. @param execution 새로 저장할 실행 상태입니다. */
 	public void insert(WorkFlowExecution execution) {
@@ -143,7 +151,7 @@ public class WorkFlowExecutionStore extends BaseDao {
 	 * @param workflowId  id에 이 글자가 들어 있는 Workflow만 봅니다(비우면 전체).
 	 * @param executionId id에 이 글자가 들어 있는 실행만 봅니다(비우면 전체).
 	 * @param caller      이 호출 주체만 봅니다(비우면 전체).
-	 * @param requestedBy 이 사용자가 시작한 실행만 봅니다(비우면 전체).
+	 * @param requestedBy 관련자 검색어입니다. 시작한 사람과 업무 쪽 관련자의 id나 이름에 이 글자가 들어 있으면 찾습니다(비우면 전체).
 	 * @param page        0부터 시작하는 페이지 번호입니다.
 	 * @param size        한 페이지에 담을 개수입니다.
 	 */
@@ -172,7 +180,67 @@ public class WorkFlowExecutionStore extends BaseDao {
 		param.put("executionId", executionId);
 		param.put("caller", caller);
 		param.put("requestedBy", requestedBy);
+		if (StringUtils.hasText(requestedBy)) {
+			Set<String> ids = new java.util.LinkedHashSet<String>();
+			for (ExecutionParticipants provider : this.participantProviders) {
+				ids.addAll(provider.executionIdsOf(requestedBy.trim()));
+			}
+			param.put("participantExecutionIds", new ArrayList<String>(ids));
+		}
 		return param;
+	}
+
+	/**
+	 * 실행들의 관련자를 돌려줍니다(실행 id별). 맨 앞은 시작한 사람이고, 그 뒤는 업무 쪽이 알려 준 사람들입니다.
+	 *
+	 * @param executions 관련자를 알고 싶은 실행들입니다.
+	 */
+	public Map<String, List<ExecutionParticipant>> participantsOf(List<WorkFlowExecution> executions) {
+		Map<String, List<ExecutionParticipant>> result = new HashMap<String, List<ExecutionParticipant>>();
+		if (executions.isEmpty()) {
+			return result;
+		}
+		List<String> ids = new ArrayList<String>();
+		List<String> starters = new ArrayList<String>();
+		for (WorkFlowExecution execution : executions) {
+			ids.add(execution.executionId());
+			if (StringUtils.hasText(execution.requestedBy())) {
+				starters.add(execution.requestedBy());
+			}
+		}
+		Map<String, String> names = new HashMap<String, String>();
+		if (!starters.isEmpty()) {
+			Map<String, Object> param = new HashMap<String, Object>();
+			param.put("userIds", starters);
+			List<Map<String, Object>> rows = this.sqlSessionCommon.selectList(NS + "selectUserNames", param);
+			for (Map<String, Object> row : rows) {
+				names.put(this.textOf(row.get("userId")), this.textOf(row.get("userName")));
+			}
+		}
+		Map<String, List<ExecutionParticipant>> extra = new HashMap<String, List<ExecutionParticipant>>();
+		for (ExecutionParticipants provider : this.participantProviders) {
+			Map<String, List<ExecutionParticipant>> part = provider.participantsOf(ids);
+			for (Map.Entry<String, List<ExecutionParticipant>> entry : part.entrySet()) {
+				List<ExecutionParticipant> list = extra.get(entry.getKey());
+				if (list == null) {
+					list = new ArrayList<ExecutionParticipant>();
+					extra.put(entry.getKey(), list);
+				}
+				list.addAll(entry.getValue());
+			}
+		}
+		for (WorkFlowExecution execution : executions) {
+			List<ExecutionParticipant> list = new ArrayList<ExecutionParticipant>();
+			if (StringUtils.hasText(execution.requestedBy())) {
+				list.add(new ExecutionParticipant("시작", execution.requestedBy(), names.get(execution.requestedBy())));
+			}
+			List<ExecutionParticipant> more = extra.get(execution.executionId());
+			if (more != null) {
+				list.addAll(more);
+			}
+			result.put(execution.executionId(), list);
+		}
+		return result;
 	}
 
 	/**

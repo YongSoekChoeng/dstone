@@ -7,7 +7,7 @@
 var DstoneAiWorkflowAdmin = (function () {
 
 	var urls = {};
-	var statusFilterEl, workflowFilterEl, executionFilterEl, mineFilterEl, refreshBtn, resetBtn, listBodyEl, totalEl, pagerEl;
+	var statusFilterEl, workflowFilterEl, executionFilterEl, participantFilterEl, refreshBtn, resetBtn, listBodyEl, totalEl, pagerEl;
 	var detailPanelEl, detailIdEl, detailBadgeEl, detailRequesterEl, detailResultEl, detailContextEl, historyBodyEl;
 	var decisionFormEl, approverEl, commentEl, decisionStatusEl, decisionStepEl, routeButtonsEl, decisionBodyEl, decideSubmitBtn, decideReceiverEl;
 	// 지금 보이는 결정 목록과 고른 결정. 자동 갱신으로 목록을 다시 그려도 같은 이름이면 고른 것을 그대로 둔다
@@ -56,7 +56,7 @@ var DstoneAiWorkflowAdmin = (function () {
 		statusFilterEl = document.getElementById("workflow-admin-status-filter");
 		workflowFilterEl = document.getElementById("workflow-admin-workflow-filter");
 		executionFilterEl = document.getElementById("workflow-admin-execution-filter");
-		mineFilterEl = document.getElementById("workflow-admin-mine-filter");
+		participantFilterEl = document.getElementById("workflow-admin-participant-filter");
 		refreshBtn = document.getElementById("workflow-admin-refresh-btn");
 		resetBtn = document.getElementById("workflow-admin-reset-btn");
 		totalEl = document.getElementById("workflow-admin-total");
@@ -190,12 +190,11 @@ var DstoneAiWorkflowAdmin = (function () {
 			statusFilterEl.value = "";
 			workflowFilterEl.value = "";
 			executionFilterEl.value = "";
-			mineFilterEl.checked = true;
+			participantFilterEl.value = "";
 			loadList(0);
 		});
 		statusFilterEl.addEventListener("change", function () { loadList(0); });
-		mineFilterEl.addEventListener("change", function () { loadList(0); });
-		[workflowFilterEl, executionFilterEl].forEach(function (input) {
+		[workflowFilterEl, executionFilterEl, participantFilterEl].forEach(function (input) {
 			input.addEventListener("keydown", function (event) {
 				if (event.key === "Enter") {
 					loadList(0);
@@ -220,12 +219,9 @@ var DstoneAiWorkflowAdmin = (function () {
 		params.set("executionId", executionFilterEl.value.trim());
 		params.set("page", page);
 		params.set("size", PAGE_SIZE);
-		// 여러 사람이 함께 쓰므로 기본은 내가 시작한 실행만 본다(세션 사용자 id 로 거른다).
-		DstoneConsole.session()
-			.then(function (info) {
-				params.set("requestedBy", mineFilterEl.checked && info.userId ? info.userId : "");
-				return DstoneAi.api("GET", urls.listUrl + "?" + params.toString());
-			})
+		// 관련자: 시작한 사람과 현업·전산·설계·개발 담당 중 누구든 id나 이름 일부가 맞으면 찾는다.
+		params.set("requestedBy", participantFilterEl.value.trim());
+		DstoneAi.api("GET", urls.listUrl + "?" + params.toString())
 			.then(function (result) {
 				var total = result.total || 0;
 				var lastPage = Math.max(Math.ceil(total / PAGE_SIZE) - 1, 0);
@@ -252,7 +248,7 @@ var DstoneAiWorkflowAdmin = (function () {
 			tr.innerHTML =
 				"<td><a href=\"javascript:void(0)\" class=\"workflow-history-jobid\">" + escapeHtml(row.executionId) + "</a></td>" +
 				"<td>" + escapeHtml(row.workflowId) + "</td>" +
-				"<td>" + escapeHtml(row.requestedBy || "-") + "</td>" +
+				"<td>" + participantsCell(row.participants) + "</td>" +
 				"<td>" + DstoneAi.badgeHtml(row.status) + "</td>" +
 				currentStepCell(row) +
 				"<td>" + escapeHtml(formatTime(row.updatedAt)) + "</td>";
@@ -264,6 +260,17 @@ var DstoneAiWorkflowAdmin = (function () {
 		if (!executions || executions.length === 0) {
 			listBodyEl.innerHTML = "<tr><td colspan=\"6\">조건에 맞는 실행이 없습니다.</td></tr>";
 		}
+	}
+
+	// 관련자 칸. "역할 id(이름)"을 한 줄씩 보여 준다(시작한 사람이 맨 위).
+	function participantsCell(list) {
+		if (!list || list.length === 0) {
+			return "-";
+		}
+		return list.map(function (p) {
+			var who = p.userName ? p.userId + "(" + p.userName + ")" : p.userId;
+			return "<div class=\"wa-participant\"><span class=\"wa-participant-role\">" + escapeHtml(p.role) + "</span> " + escapeHtml(who) + "</div>";
+		}).join("");
 	}
 
 	// 현재 스텝 칸. step id를 보여 주고, 길면 말줄임 + 풍선 도움말로 전체를 보여 준다.

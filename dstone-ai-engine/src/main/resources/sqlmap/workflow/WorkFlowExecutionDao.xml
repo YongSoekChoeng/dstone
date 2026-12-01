@@ -165,8 +165,27 @@
         <if test="workflowId != null and workflowId != ''">AND POSITION(LOWER(#{workflowId}) IN LOWER(WORKFLOW_ID)) > 0</if>
         <if test="executionId != null and executionId != ''">AND POSITION(LOWER(#{executionId}) IN LOWER(EXECUTION_ID)) > 0</if>
         <if test="caller != null and caller != ''">AND CALLER = #{caller}</if>
-        <if test="requestedBy != null and requestedBy != ''">AND REQUESTED_BY = #{requestedBy}</if>
+        <!-- 관련자: 시작한 사람의 id·이름, 또는 업무 쪽이 알려 준 관련자가 걸린 실행(participantExecutionIds) -->
+        <if test="requestedBy != null and requestedBy != ''">
+            AND (POSITION(LOWER(#{requestedBy}) IN LOWER(COALESCE(REQUESTED_BY, ''))) > 0
+                 OR EXISTS (SELECT 1 FROM ai_management_user U
+                             WHERE U.USER_ID = AI_WORKFLOW_EXECUTION.REQUESTED_BY
+                               AND POSITION(LOWER(#{requestedBy}) IN LOWER(U.USER_NAME)) > 0)
+                <if test="participantExecutionIds != null and participantExecutionIds.size() > 0">
+                 OR EXECUTION_ID IN
+                    <foreach collection="participantExecutionIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+                </if>
+                )
+        </if>
     </sql>
+
+    <!-- 사용자 id로 이름을 읽는다(목록의 관련자 표시용) -->
+    <select id="selectUserNames" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT USER_ID AS "userId", USER_NAME AS "userName"
+          FROM ai_management_user
+         WHERE USER_ID IN
+        <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+    </select>
 
     <select id="searchExecutionList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
         SELECT <include refid="executionSummaryColumns"/>

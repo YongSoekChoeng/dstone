@@ -90,7 +90,7 @@ public class WorkFlowExecutionController extends BaseController {
 	 * @param workflowId id에 이 글자가 들어 있는 Workflow의 실행만 보고 싶을 때 씁니다(비우면 전체).
 	 * @param caller     특정 호출 주체(caller)의 실행만 보고 싶을 때 씁니다(비우면 전체).
 	 * @param executionId id에 이 글자가 들어 있는 실행만 보고 싶을 때 씁니다(비우면 전체).
-	 * @param requestedBy 이 사용자가 시작한 실행만 보고 싶을 때 씁니다(비우면 전체. 화면의 "내 실행만").
+	 * @param requestedBy 관련자 검색어입니다. 시작한 사람과 업무 쪽 관련자의 id나 이름에 이 글자가 들어 있으면 찾습니다(비우면 전체).
 	 * @param page       조회할 페이지 번호입니다. 0부터 시작하며, 기본값은 0입니다.
 	 * @param size       한 페이지에 몇 개씩 보여줄지입니다. 기본값은 20이고 최대 100입니다.
 	 */
@@ -102,10 +102,11 @@ public class WorkFlowExecutionController extends BaseController {
 		int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
 		List<WorkFlowExecution> executions = this.workFlowExecutionService.search(status, workflowId, executionId, caller, requestedBy, safePage, safeSize);
 		List<WorkFlowExecutionSummary> summaries = new ArrayList<WorkFlowExecutionSummary>();
+		java.util.Map<String, List<net.dstone.ai.common.security.ExecutionParticipant>> participants = this.workFlowExecutionService.participantsOf(executions);
 		for (WorkFlowExecution execution : executions) {
 			// 업무 규칙이 맡은 실행은 볼 수 있는 사람의 목록에만 담습니다(전체 건수는 거르기 전 값입니다).
 			if (this.executionAccess.canRead(servletRequest, execution)) {
-				summaries.add(WorkFlowExecutionSummary.from(execution));
+				summaries.add(WorkFlowExecutionSummary.from(execution).withParticipants(participants.get(execution.executionId())));
 			}
 		}
 		return new WorkFlowExecutionPage(summaries, this.workFlowExecutionService.count(status, workflowId, executionId, caller, requestedBy), safePage, safeSize);
