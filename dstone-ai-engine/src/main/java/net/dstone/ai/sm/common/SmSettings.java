@@ -69,6 +69,11 @@ public class SmSettings {
 		return this.list("review-revise-decisions", "요구사항 수정, 영향도 수정, 요구사항분석서 수정");
 	}
 
+	/** 검토용 실행에서 문서를 고치지 않고 다음 단계로 가는 결정. 설계로 넘어가는 결정은 아닙니다 */
+	public List<String> reviewProceedDecisions() {
+		return this.list("review-proceed-decisions", "그대로 진행");
+	}
+
 	/** 다음 실행이 이어받는 문서의 파일 이름 */
 	public List<String> carryOverDocuments() {
 		return this.list("carry-over-documents", "01.customer_requirement.md, 02.impact.md");

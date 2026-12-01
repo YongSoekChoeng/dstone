@@ -335,13 +335,13 @@ body.ai-body {
 .ai-body .cs-nav-user-actions {
 	display: flex;
 	flex-basis: 100%;
-	justify-content: flex-end;
 	gap: 6px;
 }
 
 .ai-body .cs-nav-user-actions a,
 .ai-body .cs-nav-user-actions button {
 	display: inline-flex;
+	flex: 1 1 0;
 	align-items: center;
 	justify-content: center;
 	height: 28px;

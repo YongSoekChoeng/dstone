@@ -417,7 +417,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		var receivers = pending.receivers || {};
 		var hints = pending.hints || {};
 		var routes = (pending.routes || []).filter(function (route) {
-			return !review || route === run.stopDecision || (run.reviseDecisions || []).indexOf(route) >= 0;
+			return !review || route === run.stopDecision || (run.reviseDecisions || []).indexOf(route) >= 0
+				|| (run.proceedDecisions || []).indexOf(route) >= 0;
 		});
 		var send = button("결정 보내기", submit, null, routes.indexOf(input.choice) < 0);
 		var list = el("div", { "class": "sm-choice-list", role: "radiogroup", "aria-label": "결정" }, routes.map(function (route) {
@@ -443,7 +444,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			var left = stop ? 0 : unanswered();
 			var body = composeComment();
 			// 검토용 실행의 수정 결정은 무엇을 고칠지 알아야 한다
-			if (review && !stop && !body) {
+			if (review && (run.reviseDecisions || []).indexOf(choice) >= 0 && !body) {
 				Sm.toast("무엇을 고칠지 의견이나 결정 필요 사항의 답을 적어 주십시오.");
 				return;
 			}

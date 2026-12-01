@@ -162,6 +162,29 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 리뷰_Agent는_사람의_결정을_근거로_받는다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
+		Path folder = this.folder();
+		Path requirement = folder.resolve("01.customer_requirement.md");
+		Files.writeString(requirement, "| TASK-01 | 회원가입 |", StandardCharsets.UTF_8);
+		String path = requirement.toString().replace("\\", "/");
+		this.chatModel.answerToolCalls("editFileTexts", "{\"filePath\": \"" + path + "\", \"edits\": [{\"before\": \"회원가입\", \"after\": \"외부 고객 회원가입\"}]}");
+		this.chatModel.answer("고친 파일: " + path);
+		this.chatModel.answer("{\"pass\": true, \"reason\": \"문제 없음\"}");
+
+		WorkflowStepper flow = this.atStep("step06");
+		flow.step("step06");
+		flow.decide("요구사항분석서 수정", "회원은 외부 고객입니다");
+		flow.step("step39");
+		flow.step("step04");
+		flow.step("step05");
+
+		assertThat(flow.currentStepId()).isEqualTo("step07");
+		String prompt = ScriptedChatModel.textOf(this.chatModel.prompts().get(this.chatModel.prompts().size() - 1));
+		assertThat(prompt).contains("[판정의 근거]").contains("회원은 외부 고객입니다");
+	}
+
+	@Test
 	void 이어받을_문서가_없으면_처음부터_분석한다() {
 		WorkflowStepper flow = this.atStep("step80");
 		flow.step("step80");

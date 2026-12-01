@@ -186,6 +186,7 @@ public class SmRunService extends BaseObject {
 				PendingApproval approval = this.executionService.pendingApproval(execution);
 				if (REVIEW.equals(run.get("runType"))) {
 					run.put("reviseDecisions", this.settings.reviewReviseDecisions());
+					run.put("proceedDecisions", this.settings.reviewProceedDecisions());
 					run.put("stopDecision", this.settings.stopDecision());
 				}
 				if (approval != null) {
