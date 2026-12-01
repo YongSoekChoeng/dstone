@@ -37,7 +37,7 @@
 	function render(rows) {
 		rows.sort(function (a, b) { return rank(a) - rank(b); });
 		var waiting = rows.filter(function (row) { return row.status === "FEEDBACK" || row.status === "CONFIRM_WAIT"; }).length;
-		Sm.fill(app, el("div", { "class": "sm-narrow" }, [
+		Sm.fill(app, el("div", {}, [
 			el("section", { "class": "cs-page-head" }, [
 				el("h2", { text: waiting ? "확인이 필요한 요청이 " + waiting + "건 있습니다" : "내 요청" }),
 				el("p", { text: "작성자의 확인이 필요한 요청을 먼저 표시합니다." })]),
