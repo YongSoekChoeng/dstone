@@ -28,6 +28,17 @@ public class ScannerTest {
 	private final ScanPass scanPass = new ScanPass();
 
 	@Test
+	public void 경로로_적은_제외_폴더는_패키지_폴더를_빼지_않는다() {
+		java.util.Set<String> excludes = new java.util.HashSet<String>(java.util.Arrays.asList("target", "src/test"));
+		assertTrue(scanPass.isExcluded("target", excludes));
+		assertTrue(scanPass.isExcluded("module-a/target", excludes));
+		assertTrue(scanPass.isExcluded("src/test", excludes));
+		assertTrue(scanPass.isExcluded("module-a/src/test", excludes));
+		assertFalse(scanPass.isExcluded("src/main/java/com/test", excludes));
+		assertFalse(scanPass.isExcluded("mysrc/test", excludes));
+	}
+
+	@Test
 	public void 표본의_EUC_KR_파일을_알아보고_한글이_깨지지_않는다() throws Exception {
 		byte[] bytes = Files.readAllBytes(Paths.get(LEGACY_APP + "WEB-INF/src/com/legacy/order/dao/OrderDAO.java"));
 		EncodingDetector.Result result = encodingDetector.detect(bytes, "JAVA", null);

@@ -133,7 +133,7 @@ public class ScanPass extends BaseObject implements AnalysisPass {
 			@Override
 			public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
 				boolean isRoot = dir.equals(root);
-				if (!isRoot && excludeDirs.contains(dir.getFileName().toString())) {
+				if (!isRoot && isExcluded(relativePath(root, dir), excludeDirs)) {
 					return FileVisitResult.SKIP_SUBTREE;
 				}
 				String parentModule = moduleStack.isEmpty() ? "" : moduleStack.peek();
@@ -371,7 +371,27 @@ public class ScanPass extends BaseObject implements AnalysisPass {
 		return sb.toString();
 	}
 
-	/** 훑지 않을 폴더 이름들(dstone.knowledge.scan.exclude-dirs, 쉼표 구분) */
+	/**
+	 * <pre>
+	 * 훑지 않을 폴더인지 봅니다. "/"가 없는 항목(target)은 폴더 이름이 같으면, "/"가 있는 항목(src/test)은
+	 * 경로가 그 항목으로 끝나면 해당합니다. 그래서 src/test는 빼고 패키지 폴더 com/test는 훑습니다.
+	 * </pre>
+	 *
+	 * @param relativePath 프로젝트 루트 기준 폴더 경로("/" 구분)
+	 */
+	boolean isExcluded(String relativePath, Set<String> excludeDirs) {
+		if (excludeDirs.contains(relativePath.substring(relativePath.lastIndexOf('/') + 1))) {
+			return true;
+		}
+		for (String entry : excludeDirs) {
+			if (entry.indexOf('/') >= 0 && (relativePath.equals(entry) || relativePath.endsWith("/" + entry))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** 훑지 않을 폴더 이름이나 경로들(dstone.knowledge.scan.exclude-dirs, 쉼표 구분) */
 	private Set<String> excludeDirs() {
 		Set<String> dirs = new HashSet<String>();
 		String configured = configProperty.getProperty("dstone.knowledge.scan.exclude-dirs");
