@@ -544,12 +544,25 @@ document.addEventListener("DOMContentLoaded", function () {
 				Sm.fill(dialog.body, el("p", { text: point.problem }));
 				return;
 			}
-			function list(title, items) {
-				return items && items.length ? el("details", {}, [el("summary", { text: title + " " + items.length + "개" }),
-					el("ul", {}, items.map(function (one) { return el("li", { text: one }); }))]) : null;
+			// 요청 폴더 안의 파일은 앞 경로를 떼어 어느 파일인지 바로 보이게 한다
+			function shortName(path) {
+				var at = String(path).indexOf("/sm-requests/");
+				return at < 0 ? path : String(path).substring(at + "/sm-requests/".length);
+			}
+			function list(title, items, opened) {
+				var details = items && items.length ? el("details", {}, [el("summary", { text: title + " " + items.length + "개" }),
+					el("ul", {}, items.map(function (one) { return el("li", { text: shortName(one) }); }))]) : null;
+				if (details && opened) {
+					details.open = true;
+				}
+				return details;
 			}
 			var clear = el("input", { type: "checkbox" });
 			var go = button("다시 실행", function () {
+				var deleting = (point.deleteFiles || []).length;
+				if (deleting && !confirm("이 구간에서 새로 만든 파일 " + deleting + "개를 지우고 다시 실행합니다. 지운 파일은 되살릴 수 없습니다. 계속할까요?")) {
+					return;
+				}
 				go.disabled = true;
 				Sm.api("POST", executionUrl + "/rewind", { fromStep: point.fromStep, clearState: clear.checked }).then(function () {
 					dialog.close();
@@ -562,8 +575,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			Sm.fill(dialog.body, [
 				el("p", { text: "되돌리는 단계: " + (point.steps || []).map(stepName).join(" → ") }),
 				(point.warnings || []).length ? el("div", { "class": "sm-warn" }, point.warnings.map(function (warning) { return el("div", { text: warning }); })) : null,
-				list("지우는 파일(이 구간에서 새로 만든 것, 되살릴 수 없습니다)", point.deleteFiles),
-				list("지우지 않는 파일", point.keptFiles),
+				list("지우는 파일(이 구간에서 새로 만든 것, 되살릴 수 없습니다)", point.deleteFiles, true),
+				list("지우지 않는 파일(앞에서 만들었거나 원래 있던 파일을 고친 것)", point.keptFiles, false),
 				(point.savedNames || []).length ? el("label", {}, [clear, " 남아 있는 값을 지우고 시작 (" + point.savedNames.join(", ") + ")"]) : null,
 				el("div", { "class": "sm-actions" }, [button("취소", dialog.close, "plain"), go])]);
 		}).catch(function (error) {

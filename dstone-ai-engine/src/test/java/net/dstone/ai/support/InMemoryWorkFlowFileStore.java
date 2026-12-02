@@ -41,12 +41,13 @@ public class InMemoryWorkFlowFileStore extends WorkFlowFileStore {
 	private final List<Row> rows = new ArrayList<Row>();
 
 	@Override
-	public synchronized void record(String executionId, String stepId, String path, String action, boolean created) {
-		Instant now = Instant.now();
+	public synchronized void record(String executionId, String stepId, String path, String action, boolean created, Instant now) {
 		for (Row row : this.rows) {
 			if (row.executionId.equals(executionId) && row.stepId.equals(stepId) && row.path.equals(path) && row.action.equals(action)) {
 				row.accessCount++;
-				row.lastAt = now;
+				if (now.isAfter(row.lastAt)) {
+					row.lastAt = now;
+				}
 				row.created = row.created || created;
 				return;
 			}
@@ -66,10 +67,10 @@ public class InMemoryWorkFlowFileStore extends WorkFlowFileStore {
 	}
 
 	@Override
-	public synchronized void deleteSteps(String executionId, List<String> stepIds) {
+	public synchronized void deleteSteps(String executionId, List<String> stepIds, Instant since) {
 		for (int i = this.rows.size() - 1; i >= 0; i--) {
 			Row row = this.rows.get(i);
-			if (row.executionId.equals(executionId) && stepIds.contains(row.stepId)) {
+			if (row.executionId.equals(executionId) && stepIds.contains(row.stepId) && (since == null || !row.firstAt.isBefore(since))) {
 				this.rows.remove(i);
 			}
 		}

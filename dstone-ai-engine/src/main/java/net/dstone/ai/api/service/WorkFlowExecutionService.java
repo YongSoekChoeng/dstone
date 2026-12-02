@@ -1,6 +1,7 @@
 package net.dstone.ai.api.service;
 
 import java.io.File;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -377,24 +378,38 @@ public class WorkFlowExecutionService extends BaseService {
 		if (!this.executionStore.markQueued(execution, point.stepIndex())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "실행[" + executionId + "]의 상태가 그사이 바뀌었습니다. 다시 조회하십시오.");
 		}
+		// 실행을 먼저 저장하고, 되돌릴 수 없는 일(파일 지우기)은 그 뒤에 합니다. 저장이 실패하면 파일은 그대로 두고 실행을 FAILED로 남겨
+		// 화면에서 다시 시도할 수 있게 합니다(그러지 않으면 QUEUED로 멈춘 채 파일만 사라집니다).
 		Map<String, Object> context = execution.context();
-		if (clearState) {
-			WorkFlowContext.removeState(context, point.savedNames());
-			// 그 구간 step의 횟수 한도도 처음부터 다시 센다(예전에 countUp step이 state에 두던 것과 같게)
+		WorkFlowExecution rewound;
+		try {
+			if (clearState) {
+				WorkFlowContext.removeState(context, point.savedNames());
+			}
+			// 그 구간 step의 횟수 한도는 state 지우기와 상관없이 처음부터 다시 센다. 되돌려 다시 도는 구간은 처음 도는 것과 같아야 하는데,
+			// 예전 횟수가 남으면 결정이 새로 들어오지 않는 한 step이 한 번도 돌지 못하고 한도를 넘었다며 건너뛰어진다.
 			WorkFlowContext.clearLimitCounts(context, point.steps());
+			for (String stepId : point.steps()) {
+				WorkFlowContext.clearApproval(context, stepId);
+			}
+			// 다시 시작하는 step이 받을 지시(${arrival})를 되살립니다. 그 step으로 오게 했던 마지막 결정입니다.
+			WorkFlowContext.restoreArrival(context, this.arrivalFor(workflow, context, point.fromStep()));
+			WorkFlowContext.setCurrentStep(context, point.fromStep());
+			// 실행 이력에 되감기로 이 step에 왔다고 남깁니다(앞 step에서 이어진 것이 아닙니다).
+			WorkFlowContext.setArrivedFrom(context, null, "rewind");
+			rewound = execution.rewound(point.stepIndex());
+			this.executionStore.update(rewound);
+		} catch (RuntimeException e) {
+			this.executionStore.update(execution.failed("되감기를 저장하지 못했습니다: " + e.getMessage()));
+			throw e;
 		}
-		for (String stepId : point.steps()) {
-			WorkFlowContext.clearApproval(context, stepId);
-		}
-		// 다시 시작하는 step이 받을 지시(${arrival})를 되살립니다. 그 step으로 오게 했던 마지막 결정입니다.
-		WorkFlowContext.restoreArrival(context, this.arrivalFor(workflow, context, point.fromStep()));
-		WorkFlowContext.setCurrentStep(context, point.fromStep());
-		// 실행 이력에 되감기로 이 step에 왔다고 남깁니다(앞 step에서 이어진 것이 아닙니다).
-		WorkFlowContext.setArrivedFrom(context, null, "rewind");
 		List<String> deleted = this.deleteFiles(executionId, point.deleteFiles());
-		this.fileStore.deleteSteps(executionId, point.steps());
-		WorkFlowExecution rewound = execution.rewound(point.stepIndex());
-		this.executionStore.update(rewound);
+		try {
+			this.fileStore.deleteSteps(executionId, point.steps(), point.since());
+		} catch (RuntimeException e) {
+			// 기록이 남아도 다시 돌며 덮어쓰이므로 실행은 계속 진행합니다.
+			this.warn("실행[" + executionId + "] 재실행: 구간의 파일 기록을 지우지 못했습니다 - " + e.getMessage());
+		}
 		this.info("workflow[" + workflow.id() + "] 실행[" + executionId + "]을 step[" + point.fromStep() + "]으로 되돌려 다시 돌립니다"
 			+ (clearState ? "(지운 state: " + point.savedNames() + ")" : "(state는 그대로 둡니다)")
 			+ " - 지운 파일 " + deleted.size() + "개: " + deleted);
@@ -442,6 +457,9 @@ public class WorkFlowExecutionService extends BaseService {
 		while (start > 0 && fromStep.equals(baseStepId(history.get(start - 1).stepId()))) {
 			start--;
 		}
+
+		// 구간이 시작되는 시각: fromStep 바로 앞 step이 끝난 때(첫 step이면 실행을 만든 때). 이 앞에서 만든 파일은 구간의 것이 아닙니다.
+		Instant since = start > 0 ? history.get(start - 1).executedAt() : execution.createdAt();
 
 		// 2) 지금 정의에서 그 step을 찾습니다.
 		List<StepDefinition> definitionSteps = workflow.steps();
@@ -500,7 +518,12 @@ public class WorkFlowExecutionService extends BaseService {
 			if (!FileAccessRule.WRITE.equals(entry.action()) || !rangeSteps.contains(entry.stepId())) {
 				continue;
 			}
-			if (createdByRun(entry, fileEntries)) {
+			// 기록은 (step, 경로) 하나로 합쳐져 있어서, 같은 step이 구간 앞의 반복에서 쓴 파일도 여기 들어옵니다.
+			// 구간 안에서 건드리지 않은 파일은 상관이 없고, 구간 앞에서 만든 파일은 지우지 않습니다(고쳤다면 kept로만 알립니다).
+			if (!touchedSince(entry, since)) {
+				continue;
+			}
+			if (startedSince(entry, since) && createdByRun(entry, fileEntries)) {
 				if (!deleteFiles.contains(entry.path())) {
 					deleteFiles.add(entry.path());
 				}
@@ -513,7 +536,7 @@ public class WorkFlowExecutionService extends BaseService {
 			warnings.add("이 구간의 step이 새로 만든 파일 " + deleteFiles.size() + "개를 지웁니다(파일이 지워진 뒤 빈 폴더도 지웁니다).");
 		}
 		if (!keptFiles.isEmpty()) {
-			warnings.add("이 구간의 step이 쓴 파일 " + keptFiles.size() + "개는 지우지 않습니다. 원래 있던 파일을 고친 것이거나, "
+			warnings.add("이 구간의 step이 쓴 파일 " + keptFiles.size() + "개는 지우지 않습니다. 원래 있던 파일이나 구간 앞에서 만든 파일을 고친 것이거나, "
 				+ "기록이 오래되어 새로 만든 것인지 알 수 없는 파일입니다. 원래대로 돌아가지도 않으므로, 고친 파일을 다시 고치는 step은 원문을 찾지 못해 실패할 수 있습니다.");
 		}
 
@@ -522,7 +545,17 @@ public class WorkFlowExecutionService extends BaseService {
 			warnings.add("정의 버전이 시작할 때(" + startedVersion + ")와 다릅니다(지금 " + workflow.version() + "). 지금 정의로 다시 돕니다.");
 		}
 		StepDefinition step = definitionSteps.get(index);
-		return new RewindPoint(fromStep, step.type().name(), index, true, null, rangeSteps, savedNames, deleteFiles, keptFiles, warnings);
+		return new RewindPoint(fromStep, step.type().name(), index, true, null, rangeSteps, savedNames, deleteFiles, keptFiles, warnings, since);
+	}
+
+	/** 구간이 시작된 뒤에 이 기록의 파일을 건드렸는지(마지막으로 건드린 때가 구간 시작 이후인지) 봅니다. 시각을 모르면 건드린 것으로 봅니다. */
+	private static boolean touchedSince(WorkFlowFileEntry entry, Instant since) {
+		return since == null || entry.lastAt() == null || !entry.lastAt().isBefore(since);
+	}
+
+	/** 이 기록의 파일을 구간이 시작된 뒤에 처음 건드렸는지 봅니다. 시각을 모르면 구간 안에서 시작한 것으로 보지 않습니다(지우지 않는 쪽). */
+	private static boolean startedSince(WorkFlowFileEntry entry, Instant since) {
+		return since == null || (entry.firstAt() != null && !entry.firstAt().isBefore(since));
 	}
 
 	/**

@@ -44,12 +44,26 @@ public class WorkFlowFileStore extends BaseDao {
 	 * @param created     WRITE일 때 이 호출 전에는 없던 파일이면 true
 	 */
 	public void record(String executionId, String stepId, String path, String action, boolean created) {
+		this.record(executionId, stepId, path, action, created, Instant.now());
+	}
+
+	/**
+	 * 파일 하나를 건드렸다고 정해진 시각으로 기록합니다. 시각을 직접 줄 일은 시험뿐입니다(되감기가 시각으로 구간을 가르는지 보려고).
+	 *
+	 * @param executionId 실행 id
+	 * @param stepId      step id
+	 * @param path        파일 경로
+	 * @param action      READ 또는 WRITE
+	 * @param created     WRITE일 때 이 호출 전에는 없던 파일이면 true
+	 * @param at          건드린 시각
+	 */
+	public void record(String executionId, String stepId, String path, String action, boolean created, Instant at) {
 		Map<String, Object> param = new HashMap<String, Object>();
 		param.put("executionId", executionId);
 		param.put("stepId", stepId);
 		param.put("filePath", path);
 		param.put("action", action);
-		param.put("accessedAt", Timestamp.from(Instant.now()));
+		param.put("accessedAt", Timestamp.from(at));
 		param.put("created", Boolean.valueOf(created));
 		this.sqlSessionCommon.insert(NS + "upsertFile", param);
 	}
@@ -87,17 +101,21 @@ public class WorkFlowFileStore extends BaseDao {
 
 	/**
 	 * 재실행할 때 되돌리는 구간의 step 기록을 지웁니다. 그 step이 다시 돌면서 새로 남깁니다.
+	 * 같은 step이 구간 앞에서 처음 건드린 파일의 기록은 남깁니다. 그 파일은 구간 앞의 반복이 만든 것이라,
+	 * 지우면 다음 되감기가 "새로 만든 파일"인지 알 수 없게 됩니다.
 	 *
 	 * @param executionId 실행 id
 	 * @param stepIds     기록을 지울 step id들(비어 있으면 아무것도 하지 않습니다)
+	 * @param since       이 시각 뒤에 처음 건드린 기록만 지웁니다(null이면 step의 기록을 모두 지웁니다)
 	 */
-	public void deleteSteps(String executionId, List<String> stepIds) {
+	public void deleteSteps(String executionId, List<String> stepIds, Instant since) {
 		if (stepIds == null || stepIds.isEmpty()) {
 			return;
 		}
 		Map<String, Object> param = new HashMap<String, Object>();
 		param.put("executionId", executionId);
 		param.put("stepIds", stepIds);
+		param.put("since", since == null ? null : Timestamp.from(since));
 		this.sqlSessionCommon.delete(NS + "deleteStepFiles", param);
 	}
 

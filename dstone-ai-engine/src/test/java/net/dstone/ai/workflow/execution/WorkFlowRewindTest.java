@@ -7,6 +7,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -165,6 +166,65 @@ public class WorkFlowRewindTest extends WorkflowTestBase {
 			paths.add(entry.path());
 		}
 		assertThat(paths).contains(path(report2)).doesNotContain(path(report));
+	}
+
+	@Test
+	void 구간_앞의_반복이_만든_파일은_같은_step이_썼어도_지우지_않는다() throws Exception {
+		WorkFlowExecution done = this.run(TOOL_WORKFLOW, "SELECT 1 FROM dual");
+		String id = done.executionId();
+		// validate가 끝난 때가 "now" 되감기 구간의 시작입니다.
+		Instant since = this.history(done).get(0).executedAt();
+		File early = this.touch("early.txt");     // 구간 앞 반복이 만든 뒤, 구간 안에서 다시 고친 파일
+		File earlyOnly = this.touch("early-only.txt");   // 구간 앞 반복이 만들고 구간 안에서는 건드리지 않은 파일
+		File inRange = this.touch("in-range.txt"); // 구간 안에서 처음 만든 파일
+		this.workFlowFileStore.record(id, "now", path(early), "WRITE", true, since.minusSeconds(3600));
+		this.workFlowFileStore.record(id, "now", path(early), "WRITE", false, since.plusSeconds(1));
+		this.workFlowFileStore.record(id, "now", path(earlyOnly), "WRITE", true, since.minusSeconds(7200));
+		this.workFlowFileStore.record(id, "now", path(inRange), "WRITE", true, since.plusSeconds(2));
+
+		RewindPoint point = this.workFlowExecutionService.rewindPoint(done, "now");
+		assertThat(point.since()).isEqualTo(since);
+		assertThat(point.deleteFiles()).containsExactly(path(inRange));
+		assertThat(point.keptFiles()).containsExactly(path(early));
+
+		this.workFlowExecutionService.rewind(id, "now", false);
+		this.await(id);
+
+		assertThat(inRange).doesNotExist();
+		assertThat(early).isFile();
+		assertThat(earlyOnly).isFile();
+		// 구간 안에서 처음 만든 파일의 기록만 지우고, 구간 앞에서 만든 파일의 기록은 다음 되감기를 위해 남깁니다.
+		List<String> paths = new ArrayList<>();
+		for (WorkFlowFileEntry entry : this.workFlowFileStore.list(id)) {
+			paths.add(entry.path());
+		}
+		assertThat(paths).contains(path(early), path(earlyOnly)).doesNotContain(path(inRange));
+	}
+
+	@Test
+	void clearState가_아니어도_구간_step의_횟수_한도는_처음부터_다시_센다() throws Exception {
+		WorkFlowExecution done = this.run(TOOL_WORKFLOW, "SELECT 1 FROM dual");
+		WorkFlowExecution stored = this.workFlowExecutionStore.find(done.executionId());
+		java.util.Map<String, Object> limits = new java.util.LinkedHashMap<String, Object>();
+		limits.put("now", java.util.Map.of("count", 1));
+		limits.put("validate", java.util.Map.of("count", 1));
+		stored.context().put(Constants.WorkFlow.Context.LIMITS, limits);
+		this.workFlowExecutionStore.update(stored);
+
+		this.workFlowExecutionService.rewind(done.executionId(), "now", false);
+		WorkFlowExecution again = this.await(done.executionId());
+
+		Object after = again.context().get(Constants.WorkFlow.Context.LIMITS);
+		assertThat(after).isInstanceOf(java.util.Map.class);
+		java.util.Set<?> keys = ((java.util.Map<?, ?>) after).keySet();
+		assertThat(keys.contains("validate")).isTrue();
+		assertThat(keys.contains("now")).isFalse();
+	}
+
+	private File touch(String name) throws Exception {
+		File file = this.workDir.resolve(name).toFile();
+		Files.write(file.toPath(), "x".getBytes(StandardCharsets.UTF_8));
+		return file;
 	}
 
 	private String editReportInput(File source, File report) {

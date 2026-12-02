@@ -49,6 +49,9 @@
         <foreach collection="stepIds" item="stepId" open="(" separator="," close=")">
                #{stepId}
         </foreach>
+        <if test="since != null">
+           AND FIRST_AT &gt;= #{since, jdbcType=TIMESTAMP}
+        </if>
     </delete>
 
 </mapper>
