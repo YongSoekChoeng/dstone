@@ -82,7 +82,7 @@ public class StaticCheckToolTest {
 			+ "<!DOCTYPE mapper PUBLIC \"-//mybatis.org//DTD Mapper 3.0//EN\" \"http://mybatis.org/dtd/mybatis-3-mapper.dtd\">\n"
 			+ "<mapper namespace=\"A\">\n  <select id=\"list\">SELECT 1 WHERE a &lt; 2</select>\n  <insert id=\"list\">INSERT</insert>\n</mapper>\n");
 		this.write("dev/src/main/resources/sqlmap/b-mapper.xml", "<mapper namespace=\"B\">\n  <select id=\"x\">SELECT 1 WHERE a < 2</select>\n</mapper>\n");
-		Map<String, Object> result = new StaticCheckTool().checkSources(this.dir.resolve("dev").toString());
+		Map<String, Object> result = new StaticCheckTool().checkSources(this.dir.resolve("dev").toString(), null, (String) null);
 		assertThat(result.get("route")).isEqualTo("problem");
 		assertThat(has(problems(result), "src/main/resources/sqlmap/a-mapper.xml", "두 번")).isTrue();
 		assertThat(has(problems(result), "src/main/resources/sqlmap/b-mapper.xml:2", "XML 형식 오류")).isTrue();
@@ -94,7 +94,7 @@ public class StaticCheckToolTest {
 			+ "<c:if test=\"${a > b}\"><c:out value=\"x\"/></c:if>\n<% if (a < b) { %><div><% } %>\n");
 		this.write("dev/bad.jsp", "<%@ taglib prefix=\"c\" uri=\"http://java.sun.com/jsp/jstl/core\" %>\n<c:forEach items=\"${list}\" var=\"i\">\n<c:if test=\"${i}\">\n</c:forEach>\n");
 		this.write("dev/open.jsp", "<div>\n<% String a = \"x\";\n</div>\n");
-		Map<String, Object> result = new StaticCheckTool().checkSources(this.dir.resolve("dev").toString());
+		Map<String, Object> result = new StaticCheckTool().checkSources(this.dir.resolve("dev").toString(), null, (String) null);
 		assertThat(problems(result)).hasSize(2);
 		assertThat(has(problems(result), "bad.jsp:4 ", "</c:forEach>")).isTrue();
 		assertThat(has(problems(result), "open.jsp:2 ", "%>")).isTrue();
@@ -108,7 +108,7 @@ public class StaticCheckToolTest {
 		this.write("dev/ok.jsp", "<a href='javascript:void(0)' onclick='view(event)'>a</a>\n<a href=\"javascript:go('event', eventId, row.event, {event: 1})\">b</a>\n"
 			+ "<a href='javascript:view(\" + event.id + \")'>c</a>\n<%-- <a href='javascript:view(event)'> --%>\n// <a href='javascript:view(event)'>\n"
 			+ "<a href=\"/event/list\" onclick=\"view(event)\">d</a>\n");
-		Map<String, Object> result = new StaticCheckTool().checkSources(this.dir.resolve("dev").toString());
+		Map<String, Object> result = new StaticCheckTool().checkSources(this.dir.resolve("dev").toString(), null, (String) null);
 		assertThat(has(problems(result), "bad.jsp:2 ", "javascript:")).isTrue();
 		assertThat(has(problems(result), "bad.jsp:4 ", "javascript:")).isTrue();
 		assertThat(has(problems(result), "bad.js:1 ", "javascript:")).isTrue();
@@ -122,7 +122,7 @@ public class StaticCheckToolTest {
 			+ "<script>\nvar a = '${x}'; if (\n</script>\n"
 			+ "<script type=\"text/javascript\">\nfunction ok() { return 1; }\nfunction bad() { return (1; }\n</script>\n</html>\n");
 		this.write("dev/b.js", "export function f() { return 1 }\n");
-		Map<String, Object> result = new StaticCheckTool().checkSources(this.dir.resolve("dev").toString());
+		Map<String, Object> result = new StaticCheckTool().checkSources(this.dir.resolve("dev").toString(), null, (String) null);
 		List<?> skipped = (List<?>) result.get("skipped");
 		if (skipped.toString().contains("node를 실행할 수 없음")) {
 			return;

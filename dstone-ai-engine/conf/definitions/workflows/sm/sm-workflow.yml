@@ -66,6 +66,7 @@
 #   개발 뒤(step54): 개발 Agent가 손대지 못한 보류(unfinished)가 있으면 한 번 더 부릅니다(step57, 결정마다 1번).
 #     사람의 결정이나 DB 반영이 필요한 보류는 다시 불러도 할 일이 없어서 세지 않습니다. 답에 unfinished가 없으면 0으로 봅니다.
 #   컴파일 뒤(step53): checkSources가 XML, JSP의 <% %>와 태그 짝, JavaScript 구문을 봅니다. 걸리면 개발 Agent가 고칩니다(step58, 결정마다 1번).
+#     프로젝트 Skill 폴더에 screen-check.yml이 있으면 화면 관례도 봅니다. 수준이 error인 것만 고치는 쪽으로 가고, warn은 결과(sourceCheck)에 남깁니다.
 #   "몇 번까지"는 그 step의 limit(max, scope: ${decisions:}, over)이 셉니다. 엔진이 실행 전에 세고, 넘으면 실행하지 않고 over로 갑니다.
 #   다시 부를 때는 step17이 아니라 step57·58을 씁니다. 지난 지적을 그 경로에서만 넘겨, 새 개발에 묵은 지적이 따라가지 않게 합니다.
 #
@@ -127,7 +128,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 2.27.0
+version: 2.28.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1080,6 +1081,8 @@ steps:
     tool: checkSources
     with:
       overlayDir: ${input}/${state.now}/dev-resources
+      sourceDir: ${state.projectRevision.sourceRoot}
+      ruleSkills: projects/${state.projectId}
     save: sourceCheck
     routes:
       ok: step86

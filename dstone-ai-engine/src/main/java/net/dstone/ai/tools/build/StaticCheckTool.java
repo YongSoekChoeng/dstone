@@ -35,6 +35,8 @@ import org.xml.sax.SAXParseException;
 
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.consts.Constants;
+import net.dstone.ai.common.definition.skill.SkillDefinition;
+import net.dstone.ai.common.registry.SkillRegistry;
 import net.dstone.ai.tools.build.sandbox.SandboxDdl;
 import net.dstone.ai.tools.file.FileTool;
 import net.dstone.common.config.ConfigProperty;
@@ -51,8 +53,10 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *                   (실행 ff9ec3c7: DDL 문서 끝의 ``` 하나로 기동이 두 번 실패했고, 사람은 승인할 때 보지 못했다)
  *   checkSources    개발 결과 폴더: XML이 올바른지와 MyBatis statement id 중복, JSP의 스크립틀릿(<% %>)과 태그 라이브러리 태그의 짝,
  *                   JavaScript 구문(node --check), href의 javascript: 주소에서 event를 쓰는 코드. Java는 compileJava가 본다.
+ *                   ruleSkills를 주면 프로젝트 Skill 폴더의 screen-check.yml로 화면 관례도 본다(ScreenCheck).
  *
- * 결과는 {route: ok | problem, problems, checked, skipped, message}입니다. 걸린 것이 있어도 Tool은 성공이고,
+ * 결과는 {route: ok | problem, problems, warnings, checked, skipped, message}입니다. 걸린 것이 있어도 Tool은 성공이고,
+ * warnings는 알리기만 하고 route를 바꾸지 않습니다(화면 관례 가운데 수준을 warn으로 둔 것).
  * Workflow가 routes로 고치는 쪽과 넘어가는 쪽을 나눕니다(DataTool.countUp과 같은 모양).
  *
  * 틀렸다고 확신할 수 있는 것만 problem으로 냅니다. 확인할 수 없는 것은 건너뛰고 skipped에 적습니다.
@@ -90,12 +94,16 @@ public class StaticCheckTool extends BaseObject {
 	@Autowired
 	private ConfigProperty configProperty;
 
+	@Autowired
+	private SkillRegistry skillRegistry;
+
 	/** node를 쓸 수 있는지(처음 한 번만 확인). null이면 아직 모름 */
 	private volatile Boolean nodeAvailable;
 
 	/** 문제 목록과 건너뛴 것 */
 	static class Report {
 		final List<String> problems = new ArrayList<String>();
+		final List<String> warnings = new ArrayList<String>();
 		final Set<String> skipped = new LinkedHashSet<String>();
 		int checked;
 
@@ -103,10 +111,16 @@ public class StaticCheckTool extends BaseObject {
 			problems.add(file + (line > 0 ? ":" + line : "") + " " + message);
 		}
 
+		/** 알리기만 하고 route는 바꾸지 않는 것 */
+		void warn(String file, int line, String message) {
+			warnings.add(file + (line > 0 ? ":" + line : "") + " " + message);
+		}
+
 		Map<String, Object> toResult(String what) {
 			Map<String, Object> result = new LinkedHashMap<String, Object>();
 			result.put("route", problems.isEmpty() ? "ok" : "problem");
 			result.put("problems", problems);
+			result.put("warnings", warnings);
 			result.put("checked", Integer.valueOf(checked));
 			result.put("skipped", new ArrayList<String>(skipped));
 			StringBuilder message = new StringBuilder();
@@ -118,8 +132,14 @@ public class StaticCheckTool extends BaseObject {
 					message.append("- ").append(problems.get(i)).append('\n');
 				}
 			}
+			if (!warnings.isEmpty()) {
+				message.append(problems.isEmpty() ? "\n" : "").append("확인할 것 ").append(warnings.size()).append("건(흐름은 막지 않음. 프로젝트 관례대로 고칠 수 있으면 고친다):\n");
+				for (int i = 0; i < warnings.size(); i++) {
+					message.append("- ").append(warnings.get(i)).append('\n');
+				}
+			}
 			if (!skipped.isEmpty()) {
-				message.append(problems.isEmpty() ? " " : "").append("검사하지 않은 것: ").append(String.join("; ", skipped));
+				message.append(problems.isEmpty() && warnings.isEmpty() ? " " : "").append("검사하지 않은 것: ").append(String.join("; ", skipped));
 			}
 			result.put("message", message.toString().trim());
 			return result;
@@ -261,12 +281,20 @@ public class StaticCheckTool extends BaseObject {
 
 	/* ============================== 소스 ============================== */
 
-	@ReplaySafe(read = { "overlayDir" })
+	@ReplaySafe(read = { "overlayDir", "sourceDir" })
 	@Tool(description = "개발 결과 폴더의 형식 오류를 서버를 띄우지 않고 찾는다: XML이 올바른지와 MyBatis statement id 중복, JSP의 <% %>와 태그 라이브러리 태그의 짝, "
 		+ "JavaScript 구문(.js 파일과 JSP 코드가 섞이지 않은 <script> 블록, node가 있을 때), href의 javascript: 주소에서 event를 쓰는 코드. Java는 compileJava로 본다. "
-		+ "{route: ok | problem, problems(파일:줄 내용), checked, skipped, message}를 돌려준다.")
+		+ "ruleSkills를 주면 그 Skill 폴더의 screen-check.yml로 화면 관례(없는 CSS 클래스, 외부 주소의 자원, style 속성, 금지 패턴)도 본다. 원본에 있던 줄은 지적하지 않는다. "
+		+ "{route: ok | problem, problems(파일:줄 내용), warnings(알리기만 함), checked, skipped, message}를 돌려준다.")
 	public Map<String, Object> checkSources(
-			@ToolParam(description = "개발 결과 폴더의 절대경로(원본 루트 기준 같은 경로로 파일이 들어 있다)") String overlayDir) {
+			@ToolParam(description = "개발 결과 폴더의 절대경로(원본 루트 기준 같은 경로로 파일이 들어 있다)") String overlayDir,
+			@ToolParam(required = false, description = "원본 소스 루트의 절대경로. 화면 관례 검사에서 CSS 정의를 읽고 원본에 있던 줄을 가리는 데 쓴다. 없으면 비운다") String sourceDir,
+			@ToolParam(required = false, description = "화면 관례 규칙을 찾을 Skill 폴더(예: projects/프로젝트ID). 없으면 비운다") String ruleSkills) {
+		return this.checkSources(overlayDir, sourceDir, this.loadScreenRules(ruleSkills));
+	}
+
+	/** 규칙을 이미 읽어 둔 checkSources(테스트도 이것을 부른다) */
+	Map<String, Object> checkSources(String overlayDir, String sourceDir, List<Object> screenRules) {
 		Report report = new Report();
 		File root = StringUtil.isEmpty(overlayDir) ? null : new File(overlayDir.trim());
 		if (root == null || !root.isDirectory()) {
@@ -304,7 +332,63 @@ public class StaticCheckTool extends BaseObject {
 				checkJavaScriptUrls(name, text, report);
 			}
 		}
+		if (screenRules != null && !screenRules.isEmpty()) {
+			File source = StringUtil.isEmpty(sourceDir) ? null : new File(sourceDir.trim());
+			if (source != null && !source.isDirectory()) {
+				report.skipped.add("원본 소스 경로가 없음: " + sourceDir);
+				source = null;
+			}
+			for (int i = 0; i < screenRules.size(); i++) {
+				Object rules = screenRules.get(i);
+				if (rules instanceof ScreenCheck.Rules) {
+					ScreenCheck.run((ScreenCheck.Rules) rules, root, source, files, report);
+				} else {
+					report.skipped.add(String.valueOf(rules));
+				}
+			}
+		}
 		return report.toResult("파일");
+	}
+
+	/**
+	 * <pre>
+	 * Skill 폴더(예: projects/my-project) 아래 Skill들의 screen-check.yml을 읽습니다.
+	 * 읽지 못한 파일은 그 이유를 글자로 넣어 skipped에 남게 합니다(규칙 파일의 오타를 숨기지 않으려고).
+	 * </pre>
+	 */
+	List<Object> loadScreenRules(String ruleSkills) {
+		List<Object> result = new ArrayList<Object>();
+		if (StringUtil.isEmpty(ruleSkills) || this.skillRegistry == null) {
+			return result;
+		}
+		String folder = ruleSkills.trim().replace('\\', '/');
+		while (folder.endsWith("/") || folder.endsWith("*")) {
+			folder = folder.substring(0, folder.length() - 1);
+		}
+		if (folder.isEmpty()) {
+			return result;
+		}
+		List<String> entries = new ArrayList<String>();
+		entries.add(folder + SkillRegistry.FOLDER_PATTERN_SUFFIX);
+		List<SkillDefinition> skills = SkillRegistry.select(entries, this.skillRegistry.all());
+		for (int i = 0; i < skills.size(); i++) {
+			SkillDefinition skill = skills.get(i);
+			if (skill.baseDir() == null) {
+				continue;
+			}
+			File file = new File(skill.baseDir(), ScreenCheck.RULE_FILE);
+			if (!file.isFile()) {
+				continue;
+			}
+			String origin = skill.name() + "/" + ScreenCheck.RULE_FILE;
+			try {
+				String text = FileTool.readText(file);
+				result.add(ScreenCheck.parse(text == null ? "" : text, origin));
+			} catch (Exception e) {
+				result.add("화면 관례 규칙 " + origin + "을 읽지 못함(" + e.getMessage() + ")");
+			}
+		}
+		return result;
 	}
 
 	/** XML이 올바른지(외부 DTD는 읽지 않음)와 MyBatis mapper의 statement id 중복 */
@@ -666,6 +750,11 @@ public class StaticCheckTool extends BaseObject {
 				files.add(children[i]);
 			}
 		}
+	}
+
+	/** 개발 결과 폴더 기준 경로(ScreenCheck도 쓴다) */
+	static String relativePath(File root, File file) {
+		return relative(root, file);
 	}
 
 	private static String relative(File root, File file) {

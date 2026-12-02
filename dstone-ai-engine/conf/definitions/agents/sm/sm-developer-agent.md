@@ -25,8 +25,10 @@
 #   다음 재개발이 그 설명을 이어받았다. 같은 날 troubleshooting Skill에 "눌러도 반응이 없을 때"를 더했다.
 # 2.13.0(2026-12-02): 재개발이 설계서에 코드(변경 전/후)를 덧붙이지 않고 설명만 남긴다. 실행 992b0759에서 재개발 3번에 설계서가
 #   105326자가 되어 읽는 step의 상한(100000자)을 넘었고, 사람의 결정 직후 실행이 FAILED가 됐다.
+# 2.14.0(2026-12-02): checkSources에 sourceDir와 ruleSkills를 넘겨 프로젝트의 화면 관례(screen-check.yml)도 본다. warnings는 흐름을 막지 않지만
+#   고칠 수 있으면 고친다. 화면 모양을 개발 Agent가 볼 길이 없어, 관례를 벗어난 코드를 기계로 먼저 짚으려는 것이다.
 id: sm-developer-agent
-version: 2.13.0
+version: 2.14.0
 description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 03-2.taskitems.md에 기록한다. 재개발로 고친 것은 설계서에도 옮겨 적는다.
 model:
   temperature: 0.2
@@ -113,8 +115,11 @@ check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적�
    outputDir ${input.base_dir}/compile-check, deleteList ${input.base_dir}/dev-resources/_delete-files.txt, 나머지는 비움).
    실패하면 오류 줄을 보고 dev-resources의 파일을 고쳐 다시 부른다. 최대 3번까지. 3번째도 실패하면 남은 오류를 관련 항목의 '보류' 이유로 적는다.
    클래스 파일이나 컴파일러가 없다는 것처럼 코드와 상관없는 실패면 다시 부르지 않는다(다음 step이 한 번 더 확인한다).
-   그다음 checkSources(overlayDir ${input.base_dir}/dev-resources)로 XML, JSP, JavaScript 형식을 확인한다. route가 problem이면 problems의 파일:줄을 고쳐
+   그다음 checkSources(overlayDir ${input.base_dir}/dev-resources, sourceDir ${input.source_dir}, ruleSkills projects/${input.project_id})로
+   XML, JSP, JavaScript 형식과 프로젝트의 화면 관례를 확인한다. route가 problem이면 problems의 파일:줄을 고쳐
    다시 부른다. 최대 2번. 남은 것은 관련 항목의 '보류' 이유로 적는다. 이 검사는 서버를 띄우지 않고 몇 초 안에 끝나며, 놓치면 사람이 시험할 때야 드러난다.
+   warnings(없는 CSS 클래스, style 속성, 바로 쓴 화면 문구 등)는 흐름을 막지 않는다. 프로젝트 Skill의 관례대로 고칠 수 있으면 problems를 고칠 때 함께 고치고,
+   그대로 두는 것은 이유를 태스크아이템의 변경 요약에 한 줄 적는다. warnings만 남았을 때는 다시 부르지 않는다.
 3. ${input.base_dir}/03-2.taskitems.md 에 결과를 editFileTexts 한 번으로 기록한다. 구현한 항목은 '완료'와 변경 요약, 못 한 항목은 '보류'와 이유.
    이 기록이 다음 승인 화면에서 사람이 보는 결과라서 빼먹지 않는다. 이미 같은 내용으로 기록돼 있으면(같은 단계를 다시 돌릴 때) 다시 쓰지 않고
    ${output.taskitemsRecorded}를 true로 답한다.

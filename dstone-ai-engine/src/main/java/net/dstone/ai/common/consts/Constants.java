@@ -322,6 +322,8 @@ public final class Constants {
 		/** Skill 하나는 skills/<폴더>/<Skill 이름>/SKILL.md 파일 하나입니다. 같은 폴더의 다른 파일은 Agent가 readFile로 읽는 참고 자료입니다. */
 		public final static String SKILL_DIR = "skills";
 		public final static String SKILL_FILE = "SKILL.md";
+		/** Skill 폴더에 두는 화면 점검 규칙 파일입니다. Agent가 아니라 checkSources(tools.build.ScreenCheck)가 읽으므로 참고 자료로 치지 않습니다. */
+		public final static String SCREEN_CHECK_FILE = "screen-check.yml";
 		/** Workflow 파일 옆에 두는, 화면의 노드 위치를 담은 파일의 꼬리입니다(예: sample-chain.yml → sample-chain.layout.json). 엔진은 읽지 않습니다. */
 		public final static String LAYOUT_SUFFIX = ".layout.json";
 	}

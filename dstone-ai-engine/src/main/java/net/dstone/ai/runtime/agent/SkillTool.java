@@ -99,6 +99,7 @@ public final class SkillTool {
 	 * <pre>
 	 * Skill 폴더에 SKILL.md 말고 다른 파일(참고 자료)이 있는지 봅니다.
 	 * 있으면 그 Skill을 쓰는 Agent에게 readFile이 있어야 합니다(AgentRegistry가 기동할 때 경고합니다).
+	 * 엔진이 읽는 화면 점검 규칙(screen-check.yml)은 참고 자료가 아니라서 세지 않습니다.
 	 * </pre>
 	 *
 	 * @param skill 살펴볼 Skill
@@ -115,7 +116,8 @@ public final class SkillTool {
 			Iterator<Path> iterator = paths.iterator();
 			while (iterator.hasNext()) {
 				Path path = iterator.next();
-				if (Files.isRegularFile(path) && !Constants.Definition.SKILL_FILE.equals(path.getFileName().toString())) {
+				String fileName = path.getFileName().toString();
+				if (Files.isRegularFile(path) && !Constants.Definition.SKILL_FILE.equals(fileName) && !Constants.Definition.SCREEN_CHECK_FILE.equals(fileName)) {
 					return true;
 				}
 			}
