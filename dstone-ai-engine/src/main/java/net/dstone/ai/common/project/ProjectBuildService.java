@@ -459,7 +459,7 @@ public class ProjectBuildService extends BaseObject {
 		if (!STATUS_OK.equals(outputs.get("status"))) {
 			return this.remember(projectId, BuildOutcome.failure(revision, String.valueOf(outputs.get("message"))));
 		}
-		writeLayout(revDir, outputs);
+		writeLayout(revDir, outputs, text(project, "compileLibDirs"));
 		this.projectStore.setCurrentRevision(projectId, revision);
 		this.lastFailures.remove(projectId);
 		this.cleanup(projectId, revision);
@@ -736,14 +736,19 @@ public class ProjectBuildService extends BaseObject {
 		return result;
 	}
 
-	/** 산출물 위치를 리비전 폴더에 남깁니다. compileJava가 리비전 소스를 받으면 이것으로 클래스·lib를 찾습니다. */
-	static void writeLayout(File revDir, Map<String, Object> outputs) throws IOException {
+	/** 산출물 위치와 서버 제공 jar 폴더를 리비전 폴더에 남깁니다. compileJava가 리비전 소스를 받으면 이것으로 클래스·lib를 찾습니다. */
+	static void writeLayout(File revDir, Map<String, Object> outputs, String compileLibDirs) throws IOException {
 		java.util.Properties props = new java.util.Properties();
 		for (String key : new String[] { "classesDir", "libDir", "webRoot" }) {
 			Object value = outputs.get(key);
 			if (value != null) {
 				props.setProperty(key, new File(revDir, String.valueOf(value)).getAbsolutePath());
 			}
+		}
+		// 서버가 제공해 프로젝트 안에 없는 jar 폴더(servlet-api 등). 절대경로 그대로 적는다.
+		List<String> extraLibs = splitList(compileLibDirs);
+		if (!extraLibs.isEmpty()) {
+			props.setProperty("compileLibDirs", String.join(",", extraLibs));
 		}
 		try (java.io.Writer writer = Files.newBufferedWriter(new File(revDir, LAYOUT_FILE).toPath(), StandardCharsets.UTF_8)) {
 			props.store(writer, "dstone revision build layout");

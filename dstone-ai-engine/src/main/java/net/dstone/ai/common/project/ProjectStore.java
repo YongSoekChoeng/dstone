@@ -146,6 +146,7 @@ public class ProjectStore extends BaseDao implements SecretSource {
 		param.put("buildClassesDir", relativePath(text(project, "buildClassesDir"), "클래스 폴더"));
 		param.put("buildLibDir", relativePath(text(project, "buildLibDir"), "lib 폴더"));
 		param.put("buildSourceDirs", text(project, "buildSourceDirs"));
+		param.put("compileLibDirs", text(project, "compileLibDirs"));
 		// 테스트계정: 비밀번호 칸을 비워 두면 저장된 것을 그대로 쓴다. ID를 지우면 비밀번호도 지운다.
 		String testUserId = text(project, "testUserId");
 		String testPassword = project.get("testPassword") == null ? null : String.valueOf(project.get("testPassword"));

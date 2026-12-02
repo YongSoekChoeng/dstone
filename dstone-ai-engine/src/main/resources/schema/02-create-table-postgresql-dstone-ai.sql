@@ -225,6 +225,8 @@ ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS BUILD_WEB_ROOT VARCHA
 ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS BUILD_CLASSES_DIR VARCHAR(1000);
 ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS BUILD_LIB_DIR VARCHAR(1000);
 ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS BUILD_SOURCE_DIRS VARCHAR(1000);
+-- 서버(Tomcat 등)가 제공해 프로젝트 안에 없는 jar 폴더(예: servlet-api). 컴파일 확인이 클래스패스에 더한다. 절대경로, 쉼표·줄바꿈으로 구분
+ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS COMPILE_LIB_DIRS VARCHAR(2000);
 ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS CURRENT_REVISION VARCHAR(100);
 -- 앱이 JNDI 로 DB 를 찾을 때 이 DB 와 짝짓는 이름(예: jdbc/myDS)
 ALTER TABLE ai_management_project_db ADD COLUMN IF NOT EXISTS JNDI_NAME VARCHAR(200);

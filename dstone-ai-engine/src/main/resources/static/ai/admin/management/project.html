@@ -75,6 +75,8 @@
 								<label for="pj-buildLibDir">lib</label> <input type="text" id="pj-buildLibDir" class="pj-short" placeholder="WebContent/WEB-INF/lib" />
 								<label for="pj-buildSourceDirs">소스 폴더</label> <input type="text" id="pj-buildSourceDirs" class="pj-short" placeholder="src (빌드 없음일 때, 쉼표로 여러 개)" />
 							</div>
+							<div><label for="pj-compileLibDirs">서버 제공 jar 폴더</label> <input type="text" id="pj-compileLibDirs" placeholder="예: C:/apache-tomcat-10.1/lib (여러 개는 쉼표로)" />
+								<div class="ai-hint">servlet-api처럼 원래 서버(Tomcat 등)가 제공해 프로젝트 안에 없는 jar가 든 폴더(이 AI 엔진 서버의 절대경로)입니다. 컴파일 확인이 이 폴더의 jar를 더해 참조합니다. 바꾼 뒤에는 Build를 다시 해야 반영됩니다.</div></div>
 							<div class="pj-build-bar"><button type="button" id="pj-build" class="kn-plain" disabled>Build</button> <span id="pj-buildStatus" class="ai-hint"></span></div>
 							<div class="ai-hint">저장한 설정으로 빌드합니다. 형상관리가 있으면 소스를 먼저 받습니다. 성공하면 그 리비전이 현재 리비전이 되고, 이미 시작한 실행은 시작할 때의 리비전을 계속 씁니다.</div>
 						</td></tr>

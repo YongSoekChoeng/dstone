@@ -49,6 +49,8 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   Gradle(build.gradle)    소스 src/main/java, 클래스 build/classes/java/main, 의존성은 libs로 줘야 한다
  *   Eclipse(.classpath)     src / output / lib 항목
  *   WEB-INF 구조            WEB-INF/classes, WEB-INF/lib
+ * 리비전 빌드는 빌드 결과의 WEB-INF/lib에 더해, 프로젝트 관리의 "서버 제공 jar 폴더"(build-layout.properties의 compileLibDirs)도 참조합니다.
+ *   서버가 제공하는 servlet-api처럼 WEB-INF/lib에 없는 jar를 위한 것입니다.
  * 찾은 것과 직접 준 것은 합칩니다(예: Maven 프로젝트에 libs를 더 줄 수 있다).
  *
  * 함께 확인하는 것
@@ -139,6 +141,9 @@ public class JavaCompileTool extends BaseObject {
 			if (problem != null) {
 				return ToolOutcome.fail(problem);
 			}
+		}
+		if (!layout.missingServerLibs.isEmpty()) {
+			notes.add("프로젝트 관리의 '서버 제공 jar 폴더'가 이 서버에 없습니다: " + layout.missingServerLibs);
 		}
 		if (layout.gradle && (libsArg == null || libsArg.isEmpty())) {
 			notes.add("Gradle 프로젝트는 의존성을 찾지 않습니다. 의존성 클래스가 없다는 오류가 나면 libs로 jar 폴더를 주십시오.");
@@ -460,6 +465,21 @@ public class JavaCompileTool extends BaseObject {
 				layout.kind = "리비전 빌드";
 				layout.classesDirs.add(new File(classes));
 				addJars(new File(lib), layout.jars);
+				// 서버(Tomcat 등)가 제공해 프로젝트 안에 없는 jar(servlet-api 등). 프로젝트 관리의 "서버 제공 jar 폴더"
+				String serverLibs = props.getProperty("compileLibDirs");
+				if (serverLibs != null) {
+					for (String entry : serverLibs.split(",")) {
+						if (entry.isBlank()) {
+							continue;
+						}
+						File serverLib = new File(entry.trim());
+						if (serverLib.exists()) {
+							addJars(serverLib, layout.jars);
+						} else {
+							layout.missingServerLibs.add(entry.trim());
+						}
+					}
+				}
 				for (String candidate : new String[] { "src/main/java", "src", "JavaSource" }) {
 					if (new File(root, candidate).isDirectory()) {
 						layout.sourceDirs.add(new File(root, candidate));
@@ -801,6 +821,8 @@ public class JavaCompileTool extends BaseObject {
 		final List<File> sourceDirs = new ArrayList<File>();
 		final List<File> classesDirs = new ArrayList<File>();
 		final Set<File> jars = new LinkedHashSet<File>();
+		/** 프로젝트 관리에 적었지만 이 서버에 없는 서버 제공 jar 폴더 */
+		final List<String> missingServerLibs = new ArrayList<String>();
 
 		boolean mavenOrGradle() {
 			return this.mavenPom != null || this.gradle;

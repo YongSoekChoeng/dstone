@@ -104,6 +104,59 @@ class JavaCompileToolTest {
 		assertThat(outcome.message()).contains("클래스 파일").contains("classesDirs");
 	}
 
+	@Test
+	void 리비전_빌드는_서버_제공_jar_폴더를_참조한다() throws IOException {
+		// 리비전 폴더: rev/src(소스), rev/classes, rev/lib(WEB-INF/lib 역할), rev/build-layout.properties
+		Path rev = this.dir.resolve("rev");
+		Path src = rev.resolve("src");
+		write(src.resolve("src/main/java/a/A.java"), "package a; public class A {}\n");
+		compileOriginal(rev.resolve("classes"), src.resolve("src/main/java/a/A.java"));
+		Files.createDirectories(rev.resolve("lib"));
+		// 서버가 제공하는 jar(servlet-api 역할): srv.Api 클래스 하나가 든 jar
+		Path apiSource = this.dir.resolve("api/srv/Api.java");
+		write(apiSource, "package srv; public class Api { public static String id() { return \"x\"; } }\n");
+		Path apiClasses = this.dir.resolve("api/classes");
+		compileOriginal(apiClasses, apiSource);
+		Path serverLib = this.dir.resolve("server-lib");
+		Files.createDirectories(serverLib);
+		try (java.util.jar.JarOutputStream jar = new java.util.jar.JarOutputStream(Files.newOutputStream(serverLib.resolve("api.jar")))) {
+			jar.putNextEntry(new java.util.jar.JarEntry("srv/Api.class"));
+			jar.write(Files.readAllBytes(apiClasses.resolve("srv/Api.class")));
+			jar.closeEntry();
+		}
+		write(this.overlay.resolve("src/main/java/a/B.java"), "package a; public class B { String n = srv.Api.id(); }\n");
+
+		// 폴더를 적지 않았으면 서버 제공 클래스를 못 찾는다
+		writeLayout(rev, null);
+		ToolOutcome without = this.tool.compileJava(src.toString(), this.overlay.toString(), this.output.toString(), null, null, null, null, null, null);
+		assertThat(without.success()).isFalse();
+		assertThat(without.message()).contains("srv");
+
+		// 폴더를 적으면 통과한다
+		writeLayout(rev, serverLib.toString());
+		ToolOutcome with = this.tool.compileJava(src.toString(), this.overlay.toString(), this.dir.resolve("work/check2").toString(), null, null, null, null, null, null);
+		assertThat(with.success()).as(with.message()).isTrue();
+
+		// 없는 폴더를 적으면 통과 여부와 상관없이 알려 준다
+		writeLayout(rev, serverLib + "," + this.dir.resolve("no-such"));
+		ToolOutcome missing = this.tool.compileJava(src.toString(), this.overlay.toString(), this.dir.resolve("work/check3").toString(), null, null, null, null, null, null);
+		assertThat(missing.message()).contains("'서버 제공 jar 폴더'가 이 서버에 없습니다");
+	}
+
+	private void writeLayout(Path rev, String compileLibDirs) throws IOException {
+		StringBuilder text = new StringBuilder();
+		text.append("classesDir=").append(escape(rev.resolve("classes"))).append('\n');
+		text.append("libDir=").append(escape(rev.resolve("lib"))).append('\n');
+		if (compileLibDirs != null) {
+			text.append("compileLibDirs=").append(compileLibDirs.replace("\\", "\\\\")).append('\n');
+		}
+		Files.writeString(rev.resolve("build-layout.properties"), text.toString(), StandardCharsets.UTF_8);
+	}
+
+	private static String escape(Path path) {
+		return path.toString().replace("\\", "\\\\");
+	}
+
 	private ToolOutcome compile(String deleteList) {
 		return this.tool.compileJava(this.root.toString(), this.overlay.toString(), this.output.toString(), deleteList, null, null, null, null, null);
 	}
