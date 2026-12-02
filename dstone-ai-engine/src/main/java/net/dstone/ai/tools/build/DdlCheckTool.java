@@ -193,6 +193,10 @@ public class DdlCheckTool extends BaseObject {
 				if (names.get(i) == null) {
 					continue;
 				}
+				if (isPlaceholder(value)) {
+					// 설계 문서의 자리표시 값('<비밀번호>', ENC(<...>))은 사람이 실제 값으로 바꿔 넣으므로 비교할 수 없다
+					continue;
+				}
 				if (value.length() >= 2 && value.startsWith("'") && value.endsWith("'")) {
 					row.put(names.get(i), value.substring(1, value.length() - 1).replace("''", "'"));
 				} else if (NUMBER.matcher(value).matches()) {
@@ -202,6 +206,12 @@ public class DdlCheckTool extends BaseObject {
 			rows.add(row);
 		}
 		return rows;
+	}
+
+	/** 값 글자 안에 "<...>" 모양이 있으면 자리표시입니다(예: 'ENC(<비밀번호 자리표시>)') */
+	static boolean isPlaceholder(String value) {
+		int open = value.indexOf('<');
+		return open >= 0 && value.indexOf('>', open + 1) > open;
 	}
 
 	/**
@@ -283,6 +293,7 @@ public class DdlCheckTool extends BaseObject {
 				continue;
 			}
 			List<String> keys = primaryKeys(meta, connection.getCatalog(), schema, table);
+			List<List<String>> uniques = null;
 			boolean tableChecked = false;
 			for (Map<String, Object> row : entry.getValue()) {
 				Map<String, Object> where = new LinkedHashMap<String, Object>();
@@ -294,7 +305,21 @@ public class DdlCheckTool extends BaseObject {
 					}
 				}
 				if (where.isEmpty() || where.size() < keys.size()) {
-					where = row;
+					// 기본키 값을 다 알 수 없다(예: 자동 증가 번호라 INSERT에 없음). 행에 값이 다 있는 유니크 키가 있으면 그것으로 찾는다
+					if (uniques == null) {
+						uniques = uniqueIndexes(meta, connection.getCatalog(), schema, table);
+					}
+					Map<String, Object> byUnique = pickUnique(uniques, row);
+					if (byUnique != null) {
+						where = byUnique;
+					} else if (keys.isEmpty()) {
+						// 기본키도 유니크 키도 없는 표: 값이 있는 컬럼 전부로 찾는다
+						where = row;
+					} else {
+						// 기본키가 있는데 그 값을 모른다: 나머지 컬럼은 운영 중에 바뀔 수 있어(비밀번호, 실패 횟수) 행을 특정하지 않는다
+						// 표에 행이 하나라도 있는지만 본다(없다고 확신할 수 없는 것은 문제로 알리지 않는다)
+						where = new LinkedHashMap<String, Object>();
+					}
 				}
 				if (!where.isEmpty() && checkedRows < MAX_ROW_CHECKS) {
 					Boolean found = this.rowExists(connection, prefix + table, where);
@@ -338,6 +363,54 @@ public class DdlCheckTool extends BaseObject {
 			}
 		}
 		return keys;
+	}
+
+	/** 테이블의 유니크 인덱스별 컬럼 목록입니다(기본키 포함). 모르면 빈 목록입니다. 이름은 그대로, 대문자, 소문자로 찾습니다. */
+	private static List<List<String>> uniqueIndexes(DatabaseMetaData meta, String catalog, String schema, String table) {
+		String[] schemas = schema == null || schema.isBlank() ? new String[] { null } : new String[] { schema, schema.toUpperCase(Locale.ROOT), null };
+		for (String s : schemas) {
+			for (String t : new String[] { table, table.toUpperCase(Locale.ROOT), table.toLowerCase(Locale.ROOT) }) {
+				Map<String, List<String>> byName = new LinkedHashMap<String, List<String>>();
+				try (ResultSet rs = meta.getIndexInfo(catalog, s, t, true, false)) {
+					while (rs.next()) {
+						String indexName = rs.getString("INDEX_NAME");
+						String column = rs.getString("COLUMN_NAME");
+						if (indexName == null || column == null || rs.getBoolean("NON_UNIQUE")) {
+							continue;
+						}
+						if (!byName.containsKey(indexName)) {
+							byName.put(indexName, new ArrayList<String>());
+						}
+						byName.get(indexName).add(column);
+					}
+				} catch (SQLException e) {
+					return new ArrayList<List<String>>();
+				}
+				if (!byName.isEmpty()) {
+					return new ArrayList<List<String>>(byName.values());
+				}
+			}
+		}
+		return new ArrayList<List<String>>();
+	}
+
+	/** 행에 값이 모두 있는 유니크 인덱스 가운데 컬럼이 가장 적은 것의 {컬럼: 값}입니다. 없으면 null. */
+	private static Map<String, Object> pickUnique(List<List<String>> uniques, Map<String, Object> row) {
+		Map<String, Object> best = null;
+		for (List<String> columns : uniques) {
+			Map<String, Object> where = new LinkedHashMap<String, Object>();
+			for (String column : columns) {
+				for (Map.Entry<String, Object> value : row.entrySet()) {
+					if (value.getKey().equalsIgnoreCase(column)) {
+						where.put(value.getKey(), value.getValue());
+					}
+				}
+			}
+			if (where.size() == columns.size() && (best == null || where.size() < best.size())) {
+				best = where;
+			}
+		}
+		return best;
 	}
 
 	/** "컬럼=값, 컬럼=값" 모양입니다. 사람이 어떤 행인지 알아볼 수 있게 씁니다. */

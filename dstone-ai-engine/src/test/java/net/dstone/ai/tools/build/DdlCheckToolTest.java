@@ -46,10 +46,13 @@ class DdlCheckToolTest {
 		this.sql("DROP TABLE IF EXISTS TB_CODE");
 		this.sql("DROP TABLE IF EXISTS TB_RESOURCE");
 		this.sql("DROP TABLE IF EXISTS TB_LOG");
+		this.sql("DROP TABLE IF EXISTS TB_USER");
 		this.sql("CREATE TABLE TB_ROOM (ROOM_NO VARCHAR(10) PRIMARY KEY, ROOM_NM VARCHAR(50), SEAT INT)");
 		this.sql("CREATE TABLE TB_CODE (CODE_ID INT PRIMARY KEY, CODE_NM VARCHAR(50))");
 		this.sql("CREATE TABLE TB_RESOURCE (MB_ID VARCHAR(10), RESOURCE_ID VARCHAR(10), RESOURCE_NAME VARCHAR(50), IN_DTM TIMESTAMP, PRIMARY KEY (MB_ID, RESOURCE_ID))");
 		this.sql("CREATE TABLE TB_LOG (LOG_TYPE VARCHAR(10), LOG_MSG VARCHAR(50))");
+		// 기본키는 자동 증가 번호, 사람이 알아보는 키는 (COMPANY_NO, USER_ID) 유니크
+		this.sql("CREATE TABLE TB_USER (USER_NO INT AUTO_INCREMENT PRIMARY KEY, COMPANY_NO INT, USER_ID VARCHAR(20), PW VARCHAR(200), FAIL_CNT INT, UNIQUE (COMPANY_NO, USER_ID))");
 
 		Map<String, String> db = new LinkedHashMap<String, String>();
 		db.put("url", URL);
@@ -160,4 +163,40 @@ class DdlCheckToolTest {
 		assertThat((List<String>) result.get("missingRows")).isEmpty();
 	}
 
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void 자리표시_비밀번호와_바뀐_실패횟수가_있어도_유니크_키로_행을_찾는다() throws Exception {
+		// 사람이 진짜 암호문을 넣었고 로그인 실패로 FAIL_CNT도 바뀐 행
+		this.sql("INSERT INTO TB_USER (COMPANY_NO, USER_ID, PW, FAIL_CNT) VALUES (1, 'admin', 'ENC(real-secret)', 3)");
+		String file = this.ddl("INSERT INTO tb_user (company_no, user_id, pw, fail_cnt) VALUES (1, 'admin', 'ENC(<비밀번호 자리표시>)', 0);");
+
+		Map<String, Object> result = this.tool.checkDdlApplied("testApp", file);
+		assertThat((List<String>) result.get("missingRows")).isEmpty();
+		assertThat(result.get("route")).isEqualTo("ok");
+
+		// 다른 사용자라면 없는 것이다
+		String other = this.ddl("INSERT INTO tb_user (company_no, user_id, pw, fail_cnt) VALUES (1, 'nobody', 'ENC(<자리표시>)', 0);");
+		assertThat((List<String>) this.tool.checkDdlApplied("testApp", other).get("missingRows")).containsExactly("tb_user(company_no=1, user_id=nobody)");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void 기본키_값도_유니크_키도_모르면_행_하나라도_있는지만_본다() throws Exception {
+		this.sql("INSERT INTO TB_USER (COMPANY_NO, USER_ID, PW, FAIL_CNT) VALUES (7, 'other', 'x', 0)");
+		// 유니크 키 컬럼(user_id)이 INSERT에 없다: 기본키(자동 증가)도 모른다
+		String file = this.ddl("INSERT INTO tb_user (pw, fail_cnt) VALUES ('ENC(<자리표시>)', 0);");
+
+		Map<String, Object> result = this.tool.checkDdlApplied("testApp", file);
+		assertThat((List<String>) result.get("missingRows")).isEmpty();
+		assertThat(result.get("route")).isEqualTo("ok");
+	}
+
+	@Test
+	void 자리표시_값을_알아본다() {
+		assertThat(DdlCheckTool.isPlaceholder("'ENC(<비밀번호 자리표시>)'")).isTrue();
+		assertThat(DdlCheckTool.isPlaceholder("'<password>'")).isTrue();
+		assertThat(DdlCheckTool.isPlaceholder("'a < b'")).isFalse();
+		assertThat(DdlCheckTool.isPlaceholder("'RM_001'")).isFalse();
+	}
 }
