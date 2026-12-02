@@ -189,4 +189,22 @@ class ProjectBuildServiceTest {
 		}
 	}
 
+
+	@Test
+	void 이미_만든_리비전도_서버_제공_jar_폴더만_지금_설정으로_바꾼다() throws IOException {
+		File rev = this.temp.resolve("rev").toFile();
+		rev.mkdirs();
+		Map<String, Object> outputs = new HashMap<String, Object>();
+		outputs.put("classesDir", "classes");
+		outputs.put("libDir", "lib");
+		ProjectBuildService.writeLayout(rev, outputs, null);
+		assertFalse(Files.readString(new File(rev, ProjectBuildService.LAYOUT_FILE).toPath()).contains("compileLibDirs"));
+
+		ProjectBuildService.updateCompileLibDirs(rev, "C:/tomcat/lib, /opt/tomcat/lib");
+		String text = Files.readString(new File(rev, ProjectBuildService.LAYOUT_FILE).toPath());
+		assertTrue(text.contains("compileLibDirs=") && text.contains("classesDir="), text);
+
+		ProjectBuildService.updateCompileLibDirs(rev, null);
+		assertFalse(Files.readString(new File(rev, ProjectBuildService.LAYOUT_FILE).toPath()).contains("compileLibDirs"));
+	}
 }

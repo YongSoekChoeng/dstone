@@ -404,6 +404,8 @@ public class ProjectBuildService extends BaseObject {
 		Map<String, Object> previous = this.projectStore.revision(projectId, revision);
 		if (previous != null && STATUS_OK.equals(previous.get("status")) && revDir.isDirectory()) {
 			this.projectStore.setCurrentRevision(projectId, revision);
+			// 소스가 같아 다시 빌드하지 않아도, 설정만 바뀐 서버 제공 jar 폴더는 이 리비전에 반영한다
+			updateCompileLibDirs(revDir, text(project, "compileLibDirs"));
 			Files.deleteIfExists(log.toPath());
 			return BuildOutcome.success(revision, "이미 빌드한 리비전이라 다시 빌드하지 않고 현재 리비전으로 정했습니다: " + revision);
 		}
@@ -734,6 +736,31 @@ public class ProjectBuildService extends BaseObject {
 		result.put("status", STATUS_INPUT);
 		result.put("message", message);
 		return result;
+	}
+
+	/** 이미 만든 리비전의 build-layout.properties에서 서버 제공 jar 폴더만 지금 설정으로 바꿉니다(없으면 지웁니다). */
+	static void updateCompileLibDirs(File revDir, String compileLibDirs) throws IOException {
+		File file = new File(revDir, LAYOUT_FILE);
+		if (!file.isFile()) {
+			return;
+		}
+		java.util.Properties props = new java.util.Properties();
+		try (java.io.Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+			props.load(reader);
+		}
+		List<String> extraLibs = splitList(compileLibDirs);
+		String now = String.join(",", extraLibs);
+		if (now.equals(props.getProperty("compileLibDirs", ""))) {
+			return;
+		}
+		if (extraLibs.isEmpty()) {
+			props.remove("compileLibDirs");
+		} else {
+			props.setProperty("compileLibDirs", now);
+		}
+		try (java.io.Writer writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
+			props.store(writer, "dstone revision build layout");
+		}
 	}
 
 	/** 산출물 위치와 서버 제공 jar 폴더를 리비전 폴더에 남깁니다. compileJava가 리비전 소스를 받으면 이것으로 클래스·lib를 찾습니다. */
