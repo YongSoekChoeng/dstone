@@ -298,7 +298,70 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (!blocked) {
 			panel.appendChild(choiceSection(pending, review));
 		}
+		var referred = referredOpinions(pending);
+		if (referred.length) {
+			panel.appendChild(el("section", { "class": "sm-referred", "aria-label": "다른 단계에서 온 의견" }, [el("h4", { text: "다른 단계에서 이 승인으로 보낸 의견" })]
+				.concat(referred.map(function (one) {
+					return el("div", { "class": "sm-decision" }, [
+						el("div", {}, [el("b", { text: stepName(one.stepId).replace(/^\d+-/, "") }), el("span", { "class": "sm-tag sm-tag-warn", text: one.decision }),
+							el("span", { "class": "sm-muted", text: "  " + one.approver + " · " + Sm.time(one.executedAt) })]),
+						one.comment ? el("div", { "class": "sm-pre" }, [Sm.markdown(one.comment)]) : el("p", { "class": "sm-muted", text: "(적은 의견 없음)" })]);
+				}))));
+		}
 		return panel;
+	}
+
+	/**
+	 * <pre>
+	 * 다른 승인 step의 결정이 이 승인으로 이어진 것을 진행 경과에서 찾습니다.
+	 * 예) 개발완료 승인에서 개발자가 [설계 수정]과 의견을 남기면 설계서 수정을 거쳐 설계 승인으로 돌아옵니다. 그때 설계자가 그 의견을 봅니다.
+	 * 방법: 이 승인을 마지막으로 결정한 뒤의 기록 가운데, 바로 앞 step이 (이 승인이 아닌) 다른 승인이고 그 결정으로 온 것(arrivedVia)만 모읍니다.
+	 * 이 승인을 처음 맞는 때(첫 설계 승인 등)는 앞 승인의 통과 결정뿐이라 아무것도 그리지 않습니다.
+	 * </pre>
+	 */
+	function referredOpinions(pending) {
+		var rows = detail.history || [];
+		var own = String(pending.stepId).replace(/\[.*$/, "");
+		var from = 0;
+		for (var i = 0; i < rows.length; i++) {
+			if (String(rows[i].stepId).replace(/\[.*$/, "") === own) {
+				from = i + 1;
+			}
+		}
+		var found = [];
+		if (from === 0) {
+			// 이 승인을 처음 맞는 때는 앞 승인의 통과 결정만 있다. 되돌아온 승인에만 보낸 의견이 있다
+			return found;
+		}
+		for (var j = from; j < rows.length; j++) {
+			var via = rows[j].arrivedFrom ? String(rows[j].arrivedFrom).replace(/\[.*$/, "") : "";
+			if (!via || via === own || !rows[j].arrivedVia) {
+				continue;
+			}
+			// 그 승인 step의 가장 가까운 앞 기록
+			for (var k = j - 1; k >= 0; k--) {
+				if (String(rows[k].stepId).replace(/\[.*$/, "") === via) {
+					if (rows[k].stepType === "APPROVAL") {
+						var decided = parseDecision(rows[k].outputSummary);
+						if (decided && decided.decision === rows[j].arrivedVia) {
+							found.push({ stepId: via, decision: decided.decision, approver: decided.approver || "-", comment: decided.comment || "", executedAt: rows[k].executedAt });
+						}
+					}
+					break;
+				}
+			}
+		}
+		return found;
+	}
+
+	/** 승인 기록의 결과 요약({"decision":…,"approver":…,"comment":…})을 읽습니다. 모양이 다르면 null */
+	function parseDecision(text) {
+		try {
+			var value = JSON.parse(text);
+			return value && typeof value.decision === "string" ? value : null;
+		} catch (e) {
+			return null;
+		}
 	}
 
 	/* ---------- 결정 필요 사항 ---------- */

@@ -513,8 +513,6 @@ steps:
       재개발(서버 검증): step20
       재개발(기본 검증): step20
       설계 수정: step25
-      영향도 수정: step26
-      요구사항 수정: step27
       실패: FAIL
 
   - id: step20
@@ -745,8 +743,6 @@ steps:
       재개발(기본 검증): step73
       설계 승인: step64
       설계 수정: step64
-      영향도 수정: step64
-      요구사항 수정: step64
     onFailure: step41
 
   - id: step64
