@@ -266,8 +266,11 @@ document.addEventListener("DOMContentLoaded", function () {
 		var blocked = waitingFor(pending.approverRole);
 		var review = run.runType === "REVIEW";
 		var panel = el("div", { "class": "ai-panel sm-run-now" }, [
-			el("div", { "class": "sm-between" }, [el("h3", { text: stepName(pending.stepId) }),
+			el("div", { "class": "sm-between" }, [el("h3", { text: stepName(pending.stepId).replace(/^\d+-/, "") }),
 				el("span", { "class": "sm-tag sm-tag-warn", text: blocked ? "다른 담당자의 차례" : review ? "검토용 분석" : "내 결정이 필요합니다" })])]);
+		if (pending.artifact) {
+			panel.appendChild(el("p", { "class": "sm-muted", text: pending.artifact }));
+		}
 		if (blocked) {
 			panel.appendChild(el("div", { "class": "sm-note", text: blocked }));
 		}
