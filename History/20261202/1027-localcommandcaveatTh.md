@@ -483,3 +483,15 @@ Tomcat 11.0.29가 설치됐고 Java 21로 정상 인식됩니다. 이제 소프�
 testB2bApp은 Windows 쪽 엔진을 쓰므로, 프로젝트 관리의 "서버 제공 jar 폴더"에는 Windows 경로(`C:/DEV/WAS/Tomcat/11.0.29/lib`)를 적어야 합니다. `/opt/tomcat11/lib`는 WSL에서 도는 엔진용입니다.
 
 커밋하고 푸시할까요?
+
+---
+
+## 질문
+
+커밋 푸시해줘.
+
+---
+
+## 답변
+
+커밋하고 `main`에 푸시했습니다(`7d84f28d`). 포함한 파일은 `docs/02.environment.md`, `docs/software/17.tomcat.md`, `dstone-ai-engine/conf/env-wsl.properties` 세 개입니다.
