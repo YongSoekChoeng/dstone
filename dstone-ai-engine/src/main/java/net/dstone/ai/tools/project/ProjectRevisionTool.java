@@ -43,7 +43,7 @@ public class ProjectRevisionTool extends BaseObject {
 	private WorkFlowExecutionStore executionStore;
 
 	@Tool(description = "프로젝트 관리에 등록된 프로젝트의 현재 리비전(빌드된 소스와 산출물 위치)을 돌려준다. refresh=true면 형상관리에서 새 소스를 받아 빌드한 뒤 돌려준다. "
-		+ "{success, route: ok | none, projectId, revision, sourceRoot, kind, webRoot, classesDir, libDir, message}. 빌드한 리비전이 없으면 route=none.")
+		+ "{success, route: ok | none, projectId, revision, sourceRoot, kind, webRoot, classesDir, libDir, referenceProjects, message}. 빌드한 리비전이 없으면 route=none.")
 	public Map<String, Object> resolveProjectRevision(@ToolParam(description = "프로젝트ID(요청서의 프로젝트ID)") String projectId,
 			@ToolParam(required = false, description = "true면 형상관리에서 새 소스를 받아 빌드한 뒤 그 리비전을 쓴다. 기본 false") Boolean refresh,
 			ToolContext toolContext) {
@@ -86,6 +86,9 @@ public class ProjectRevisionTool extends BaseObject {
 			return fail(result, "리비전을 준비하지 못했습니다: " + e.getMessage());
 		}
 		result.put("success", Boolean.TRUE);
+		// 설계 Agent가 본뜰 기능을 찾을 때 함께 볼 다른 프로젝트('프로젝트ID: 용도' 한 줄에 하나). 없으면 빈 글
+		Object references = this.projectStore.settings(id).get("referenceProjects");
+		result.put("referenceProjects", references == null ? "" : String.valueOf(references));
 		if (resolved == null) {
 			result.put("route", "none");
 			result.put("projectId", id);

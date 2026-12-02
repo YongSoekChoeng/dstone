@@ -77,6 +77,8 @@
 							</div>
 							<div><label for="pj-compileLibDirs">서버 제공 jar 폴더</label> <input type="text" id="pj-compileLibDirs" placeholder="예: C:/apache-tomcat-10.1/lib (여러 개는 쉼표로)" />
 								<div class="ai-hint">servlet-api처럼 원래 서버(Tomcat 등)가 제공해 프로젝트 안에 없는 jar가 든 폴더(이 AI 엔진 서버의 절대경로)입니다. 컴파일 확인이 이 폴더의 jar를 더해 참조합니다. 바꾼 뒤에는 Build를 다시 해야 반영됩니다.</div></div>
+							<div><label for="pj-referenceProjects">참고 프로젝트</label> <textarea id="pj-referenceProjects" rows="3" placeholder="한 줄에 하나: 프로젝트ID: 용도 (예: base-portal: 같은 B2B 포털의 로그인·목록·팝업 관례)"></textarea>
+								<div class="ai-hint">본뜰 기능이 이 프로젝트에 아직 없을 때 설계 Agent가 참고할 다른 프로젝트입니다. dstone-knowledge에 분석해 둔 프로젝트 ID를 적습니다. 코드는 그 분석 결과에서 받으므로 이 서버에 소스가 없어도 됩니다. 이름과 의존은 이 프로젝트 것을 쓰고, 참고는 형태만 합니다.</div></div>
 							<div class="pj-build-bar"><button type="button" id="pj-build" class="kn-plain" disabled>Build</button> <span id="pj-buildStatus" class="ai-hint"></span></div>
 							<div class="ai-hint">저장한 설정으로 빌드합니다. 형상관리가 있으면 소스를 먼저 받습니다. 성공하면 그 리비전이 현재 리비전이 되고, 이미 시작한 실행은 시작할 때의 리비전을 계속 씁니다.</div>
 						</td></tr>

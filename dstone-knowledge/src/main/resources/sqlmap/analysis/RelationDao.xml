@@ -756,6 +756,21 @@
            AND f.file_id = #{fileId}
     </select>
 
+    <!-- 경로로 찾는 소스 파일. 원문을 돌려주는 API(SourceService)가 쓴다 -->
+    <select id="selectSourceFileByPath" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT f.file_id AS "fileId"
+             , f.path AS "path"
+             , f.checksum AS "checksum"
+             , f.encoding AS "encoding"
+             , f.line_count AS "lineCount"
+             , p.local_path AS "localPath"
+          FROM analysis_file f
+          JOIN analysis_revision v ON v.revision_id = f.revision_id
+          JOIN analysis_project p ON p.project_id = v.project_id
+         WHERE f.revision_id = #{revisionId}
+           AND f.path = #{path}
+    </select>
+
     <!-- 닿는 메소드. anonymous 는 익명 클래스의 메소드인지(목록에서는 빼고, 근거 길에서는 이름으로 쓴다) -->
     <select id="selectImpactMethods" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
         <include refid="impactReach"/>

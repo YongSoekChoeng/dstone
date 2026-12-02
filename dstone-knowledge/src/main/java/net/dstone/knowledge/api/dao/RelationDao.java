@@ -202,6 +202,18 @@ public class RelationDao extends BaseDao {
 
 	/**
 	 * <pre>
+	 * 경로로 찾는 소스 파일(fileId, path, checksum, encoding, localPath). 그 리비전의 파일이 아니면 null 입니다.
+	 * </pre>
+	 */
+	public Map<String, Object> selectSourceFileByPath(long revisionId, String path) {
+		Map<String, Object> condition = new HashMap<String, Object>();
+		condition.put("revisionId", Long.valueOf(revisionId));
+		condition.put("path", path);
+		return sqlSessionCommon.selectOne(NS + "selectSourceFileByPath", condition);
+	}
+
+	/**
+	 * <pre>
 	 * 닿는 메소드 전부(methodId, method, layer, path, lineStart, anonymous). 거리와 신뢰도는 붙어 있지 않습니다.
 	 * </pre>
 	 */

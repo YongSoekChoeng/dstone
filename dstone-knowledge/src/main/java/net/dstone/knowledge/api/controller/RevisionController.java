@@ -19,6 +19,7 @@ import net.dstone.knowledge.api.service.DiffService;
 import net.dstone.knowledge.api.service.FeatureService;
 import net.dstone.knowledge.api.service.ImpactService;
 import net.dstone.knowledge.api.service.RevisionService;
+import net.dstone.knowledge.api.service.SourceService;
 import net.dstone.knowledge.api.service.SymbolService;
 import net.dstone.knowledge.api.service.ProgramService;
 import net.dstone.knowledge.api.service.StructureService;
@@ -47,6 +48,9 @@ public class RevisionController {
 
 	@Autowired
 	private FeatureService featureService;
+
+	@Autowired
+	private SourceService sourceService;
 
 	@Autowired
 	private DiffService diffService;
@@ -356,6 +360,21 @@ public class RevisionController {
 			, @RequestParam(name = "line") int line
 			, @RequestParam(name = "around", defaultValue = "2") int around) {
 		return impactService.getSourceLines(revisionId, fileId, line, around);
+	}
+
+
+	/**
+	 * <pre>
+	 * 분석한 파일의 원문. path 는 프로젝트 루트 기준 상대 경로, from ~ to 는 줄 범위(생략하면 처음부터 끝까지, 최대 3000줄)입니다.
+	 * 원문은 저장하지 않고 분석한 프로젝트 폴더에서 읽습니다. 분석한 뒤에 파일이 바뀌었으면 changed = true 입니다.
+	 * </pre>
+	 */
+	@GetMapping("/{revisionId}/source")
+	public Map<String, Object> getSource(@PathVariable("revisionId") long revisionId
+			, @RequestParam(name = "path") String path
+			, @RequestParam(name = "from", defaultValue = "0") int from
+			, @RequestParam(name = "to", defaultValue = "0") int to) {
+		return sourceService.getSource(revisionId, path, from, to);
 	}
 
 }

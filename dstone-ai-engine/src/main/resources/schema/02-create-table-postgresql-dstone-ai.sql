@@ -227,6 +227,10 @@ ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS BUILD_LIB_DIR VARCHAR
 ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS BUILD_SOURCE_DIRS VARCHAR(1000);
 -- 서버(Tomcat 등)가 제공해 프로젝트 안에 없는 jar 폴더(예: servlet-api). 컴파일 확인이 클래스패스에 더한다. 절대경로, 쉼표·줄바꿈으로 구분
 ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS COMPILE_LIB_DIRS VARCHAR(2000);
+
+-- 참고 프로젝트: 설계 Agent가 본뜰 기능을 찾을 때 이 프로젝트 말고도 보게 할 다른 프로젝트(dstone-knowledge에 분석해 둔 것).
+-- 한 줄에 하나, '프로젝트ID: 용도' 모양(용도는 생략해도 된다). 초기 프로젝트라 본뜰 기능이 적을 때 쓴다.
+ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS REFERENCE_PROJECTS VARCHAR(2000);
 ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS CURRENT_REVISION VARCHAR(100);
 -- 앱이 JNDI 로 DB 를 찾을 때 이 DB 와 짝짓는 이름(예: jdbc/myDS)
 ALTER TABLE ai_management_project_db ADD COLUMN IF NOT EXISTS JNDI_NAME VARCHAR(200);

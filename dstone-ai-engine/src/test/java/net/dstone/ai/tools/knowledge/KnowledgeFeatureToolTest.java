@@ -84,4 +84,43 @@ public class KnowledgeFeatureToolTest {
 		assertThat(small).contains("글자 한도로 위치만 적음");
 	}
 
+	@Test
+	void 받아온_원문의_위치만_적은_것은_임시_폴더_경로_대신_안내_문구로_적는다() throws Exception {
+		// 팝업 화면과 DAO만 빠진 상태(원문을 받지 못한 파일)
+		this.write("web/views/board/list.jsp", "<html>\n" + "<div>list</div>\n".repeat(300) + "</html>\n");
+		this.write("src/BoardController.java", "class C {\n  Object list(Vo vo) {\n    return dao.select(vo);\n  }\n}\n");
+		this.write("src/board-mapper.xml", "<mapper>\n<select id=\"select\">SELECT * FROM TB_BOARD</select>\n</mapper>\n");
+		JsonNode feature = new ObjectMapper().readTree(FEATURE);
+		List<String> notFound = new ArrayList<String>();
+
+		String markdown = KnowledgeFeatureTool.render(feature, KnowledgeFeatureTool.piecesOf(feature), this.dir.toFile(), "프로젝트 ref의 분석 원본(이 서버에서는 읽을 수 없음)", 50000, notFound);
+		assertThat(markdown).contains("위치만 적은 것(프로젝트 ref의 분석 원본(이 서버에서는 읽을 수 없음)의 경로):");
+		assertThat(markdown).doesNotContain("readFileLines로 읽는다");
+		assertThat(markdown).doesNotContain(this.dir.toString().replace('\\', '/'));
+	}
+
+	@Test
+	void 시작점_글의_프로젝트_줄에서_참고_프로젝트_ID를_읽는다() {
+		assertThat(KnowledgeFeatureTool.referenceProjectOf("## 참고 기능\n- 프로젝트: base-portal\n- /member/list.do\n")).isEqualTo("base-portal");
+		assertThat(KnowledgeFeatureTool.referenceProjectOf("참고 프로젝트: `base.portal_2`\n/x.do")).isEqualTo("base.portal_2");
+		assertThat(KnowledgeFeatureTool.referenceProjectOf("/member/list.do\nviews/a.jsp")).isNull();
+		// 프로젝트 줄은 시작점이 아니다
+		assertThat(KnowledgeFeatureTool.splitEntries("- 프로젝트: base-portal\n- /member/list.do\n")).containsExactly("/member/list.do");
+	}
+
+	@Test
+	void 참고해도_되는_프로젝트는_등록한_줄의_ID만() {
+		assertThat(KnowledgeFeatureTool.allowedIds("base-portal: 로그인·목록 관례\n- lib-common : 공통\n\n")).containsExactly("base-portal", "lib-common");
+		assertThat(KnowledgeFeatureTool.allowedIds(null)).isEmpty();
+		assertThat(KnowledgeFeatureTool.allowedIds("")).isEmpty();
+	}
+
+	@Test
+	void 등록하지_않은_프로젝트는_참고할_수_없다() {
+		KnowledgeFeatureTool tool = new KnowledgeFeatureTool();
+		java.util.Map<String, Object> result = tool.knowledgeFeatureCode("my-app", "/src", "- 프로젝트: other\n- /a.do", this.dir.resolve("out.md").toString(), null, null, null, "base-portal: 관례");
+		assertThat(result.get("success")).isEqualTo(Boolean.FALSE);
+		assertThat(String.valueOf(result.get("message"))).contains("참고 프로젝트로 등록되지 않은 프로젝트입니다: other");
+	}
+
 }
