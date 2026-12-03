@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -17,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -69,6 +71,10 @@ public class SmController extends BaseObject {
 	@Autowired
 	private ConsoleManagementService consoleManagementService;
 
+	/** 첨부 파일 하나의 크기 상한(spring.servlet.multipart.max-file-size) */
+	@Value("${spring.servlet.multipart.max-file-size:20MB}")
+	private DataSize maxFileSize;
+
 	/** 화면이 처음 읽는 선택 값(대상 시스템, 담당자, 내가 할 수 있는 일) */
 	@GetMapping("/options")
 	public Map<String, Object> options(HttpServletRequest servletRequest) {
@@ -81,6 +87,8 @@ public class SmController extends BaseObject {
 		options.put("opsUsers", this.usersOf(SmUser.MENU_REVIEW));
 		options.put("architects", this.usersOf(SmUser.MENU_DESIGN));
 		options.put("developers", this.usersOf(SmUser.MENU_DEVELOP));
+		// 화면이 올리기 전에 크기를 확인한다
+		options.put("maxFileBytes", Long.valueOf(this.maxFileSize.toBytes()));
 		return options;
 	}
 
@@ -293,7 +301,7 @@ public class SmController extends BaseObject {
 
 	@ExceptionHandler(MaxUploadSizeExceededException.class)
 	public ResponseEntity<Object> tooLarge(MaxUploadSizeExceededException e) {
-		return errorOf(HttpStatus.BAD_REQUEST.value(), "파일이 너무 큽니다.");
+		return errorOf(HttpStatus.BAD_REQUEST.value(), "파일이 너무 큽니다. 파일 하나는 " + this.maxFileSize.toMegabytes() + "MB까지 올릴 수 있습니다.");
 	}
 
 	/** LLM 호출 실패 등. 현업 화면에 내부 사정을 보이지 않고, 원인은 로그에 남깁니다. */

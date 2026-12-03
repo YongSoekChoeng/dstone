@@ -26,8 +26,11 @@ spring:
     # 업무 요청 화면의 첨부 파일 크기 상한
     servlet:
         multipart:
-            max-file-size: 10MB
-            max-request-size: 11MB
+            max-file-size: 20MB
+            max-request-size: 21MB
+            # 파일을 컨트롤러 안에서 읽는다. 상한을 넘으면 SmController가 "몇 MB까지"를 알려 준다
+            # (미리 읽으면 컨트롤러에 들어가기 전에 오류가 나 화면에 원인이 보이지 않는다)
+            resolve-lazily: true
     # 콘솔 화면 파일(HTML·JS·CSS)을 브라우저가 매번 서버에 확인하게 한다(바뀌지 않았으면 304라 가볍다).
     # 캐시 지시가 없으면 브라우저가 예전 JS를 한동안 그대로 써서, 새 화면에 예전 스크립트가 돌며 저장 값이 빠질 수 있다(2026-11-26).
     web:

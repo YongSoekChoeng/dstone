@@ -213,7 +213,22 @@
 		if (state.busy || !files.length) {
 			return;
 		}
-		var list = Array.prototype.slice.call(files);
+		// 크기 상한을 넘는 파일은 보내지 않는다(서버가 받다 말고 연결을 끊어 원인이 안 보일 수 있다)
+		var limit = options.maxFileBytes || 0;
+		var tooLarge = [];
+		var list = Array.prototype.slice.call(files).filter(function (file) {
+			if (limit && file.size > limit) {
+				tooLarge.push(file.name + "(" + (file.size / 1048576).toFixed(1) + "MB)");
+				return false;
+			}
+			return true;
+		});
+		if (tooLarge.length) {
+			Sm.fail(new Error("파일 하나는 " + Math.floor(limit / 1048576) + "MB까지 올릴 수 있습니다: " + tooLarge.join(", ")));
+		}
+		if (!list.length) {
+			return;
+		}
 		state.busy = "파일을 올리고 있습니다…";
 		render();
 		var chain = flush();
