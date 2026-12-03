@@ -970,3 +970,22 @@ Sources:
 - 이미 돌고 있는 실행 `b48716d5`의 아키텍처 설계 step에는 적용되지 않습니다. 새 설정으로 보려면 이 step을 다시 돌려야 합니다.
 
 커밋하고 푸시할까요?
+
+---
+
+## 질문
+
+응
+
+---
+
+## 답변
+
+커밋하고 `main`에 푸시했습니다. 커밋은 `a0f167a2` "설계 Agent의 추론 수준을 medium으로 낮춘다"입니다.
+
+이 커밋에는 아래 세 파일이 들어갔습니다.
+- `sm-architect-agent.md`: 추론 수준 `medium`, 버전 2.8.0
+- `docs/09.dstone-ai-engine-sm-workflow.md`: 표기 수정
+- `.claude/docs/ai-engine-tuning.md`: 오늘 추적 기록
+
+Windows 엔진(8081)에는 아직 반영되지 않았습니다. Windows 쪽에서 이 커밋을 받은 뒤, 엔진이 정의를 다시 읽게 하거나 재시작해야 적용됩니다.
