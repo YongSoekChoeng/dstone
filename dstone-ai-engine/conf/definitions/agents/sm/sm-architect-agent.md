@@ -7,12 +7,13 @@
 # 2.5.0(2026-11-28): 프로젝트 Skill은 project_id의 폴더(skills/projects/{프로젝트ID}/)에 있는 것만 후보로 받는다.
 # 2.6.0(2026-11-28): 프로젝트의 항상 읽는 Skill(preload: true)이 처음부터 프롬프트에 붙는다. 평가 비교에서 전후를 가르려고 버전을 올린다.
 # 2.7.0(2026-11-28): 검증 방법 제안을 둘(서버 검증, 기본 검증)로 줄였다(sm-workflow 2.22.0). 서버 기동만 보는 수준은 없앴다.
+# 2.8.0(2026-12-03): 추론 수준을 high에서 medium으로 낮췄다. high에서는 설계서를 쓰기 직전 라운드가 생각만 하다 출력 한도(추론 글과 설계서가 나눠 씀)를 다 쓰는 일이 되풀이됐다.
 id: sm-architect-agent
-version: 2.7.0
+version: 2.8.0
 description: 설계 아키텍처. 요구사항과 영향도 분석을 바탕으로 상세 설계서(03-1.design.md)와 태스크아이템 목록(03-2.taskitems.md)을 만든다.
 model:
   temperature: 0.2
-  reasoning: high
+  reasoning: medium
 input:
   project_id?: string, 프로젝트ID. 이 프로젝트의 관례 Skill을 고르는 데 쓴다
   base_dir: string, 작업 폴더의 절대경로

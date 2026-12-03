@@ -163,3 +163,10 @@ The long runs are not the Skill: the 877 s run had two calls of 303 s / 345 s wi
   `startTestServer` 결과의 업로드 시험 파일을 그림 2개·글자 파일·큰 그림(`upload-sample-large-mb`, 기본 11)으로 늘렸다.
 - 한계: 함수가 `event`를 실제로 쓰지 않는 옛 코드도 걸린다(고치는 횟수가 1회라 흐름은 막지 않는다). 효과(검증·수정 회차 감소)는 다음 실행에서 본다.
 - 남은 것: 3차 검증이 새 id(`알린 오류-1`)로 1건만 답해 누적 결과가 갱신되지 않은 원인.
+
+**`sm-architect-agent` 2.8.0 — reasoning high → medium (2026-12-03, Windows run `b48716d5`, REQ-20261203-004 testB2bApp).**
+- 증상: step12에서 설계서를 쓰기 직전 라운드가 답도 Tool 호출도 없이 `max-tokens` 60000을 다 썼다(186~212초씩). qwen3.8-27b에서 3번, `deepseek/deepseek-v4.1-flash`로 바꾼 뒤에도 1번 났다. 평소에는 로그 3,400라운드 중 2번뿐이었다.
+- 추정 방아쇠(미확인, 버린 라운드의 추론 글이 남지 않음): 영향도분석서는 "신규기능"이었지만 결정은 기존 `catalog.js` 재사용·일부 수정이었다. 그래서 [설계하는 법]의 두 갈래 어디에도 맞지 않았다. 분석서 경로 `src/main/...`도 실제 `src/src/main/...`과 달랐다.
+- 조치: `reasoning: medium`. 추론 글과 설계서(`writeFile` 내용, 1.7만~3.1만 토큰)가 같은 출력 한도를 나눠 쓰기 때문이다. `document-writing` Skill의 "머릿속에서 미리 써 보지 말고 바로 writeFile"은 이미 preload로 들어가 있었는데도 맴돌았다.
+- 바꾸지 않은 것: `max-tokens` 60000. 정상 라운드가 최대 39,915토큰까지 쓴다(`sm-developer-agent`).
+- 남은 것: 설계서 품질 비교(high로 쓴 qwen 설계서와 비교). 버린 라운드의 추론 글 끝을 `RunawayRetryAdvisor`가 남기게 하는 엔진 변경은 제안만 함.
