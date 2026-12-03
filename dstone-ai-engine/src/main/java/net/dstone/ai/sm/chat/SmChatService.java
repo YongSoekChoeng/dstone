@@ -38,7 +38,8 @@ import net.dstone.common.utils.StringUtil;
 public class SmChatService extends BaseObject {
 
 	private static final int HISTORY_MESSAGES = 12;
-	private static final int PROMPT_ATTACHMENT_CHARS = 6000;
+	/** 첨부 하나의 내용을 Agent에 넘기는 글자 수 상한. 화면 요약(SmAttachmentService)도 이 길이에 맞춘다 */
+	public static final int PROMPT_ATTACHMENT_CHARS = 6000;
 	/** 앞에서 올린 파일의 내용을 다시 넘길 때의 전체 글자 수 상한 */
 	private static final int PROMPT_EARLIER_CHARS = 12000;
 	private static final int MAX_MESSAGE = 8000;

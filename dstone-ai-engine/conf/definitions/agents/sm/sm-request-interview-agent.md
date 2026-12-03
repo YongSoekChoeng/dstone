@@ -4,8 +4,9 @@
 # 칸 이름(purpose …)은 SmContent.FIELDS와 같아야 합니다.
 # 1.2.0(2026-12-01): 앞에서 올린 파일의 읽은 내용(previous_attachments)을 매번 받는다. REQ-20261201-009에서 이미지를 올린 다음 말에
 #   "이미지의 세부 내용을 다시 확인하지 못하겠습니다"라고 답해 같은 이미지를 다시 올려야 했다. 이미지의 글은 뒤에 쓸 수 있게 빠짐없이 옮긴다.
+# 1.3.0(2026-12-03): 화면(HTML, zip)을 첨부로 받는다. content는 서버가 만든 화면별 기능 요약(입력 칸, 버튼 → 함수 → 주소, 확인·알림 문구)이다.
 id: sm-request-interview-agent
-version: 1.2.0
+version: 1.3.0
 description: 현업 사용자와 대화해 업무 요청을 항목별로 정리한다. 답과 초안 변경분만 돌려주고 파일은 만들지 않는다.
 model:
   temperature: 0.2
@@ -23,7 +24,7 @@ input:
   attachments?(array, 이번에 올린 파일):
     id: string, 첨부 id
     name: string, 파일 이름
-    content: string, 파일에서 뽑은 글. 이미지는 몇 번째 이미지인지만 적혀 있고 이미지가 메시지에 함께 온다
+    content: string, 파일에서 뽑은 글. 이미지는 몇 번째 이미지인지만 적혀 있고 이미지가 메시지에 함께 온다. 화면(HTML, zip)은 화면마다 입력 칸, 버튼과 버튼이 부르는 함수·서버 주소·이동 화면·확인과 알림 문구를 정리한 요약이다
   previous_attachments?(array, 앞에서 올린 파일. 최근 것부터):
     id: string, 첨부 id
     name: string, 파일 이름

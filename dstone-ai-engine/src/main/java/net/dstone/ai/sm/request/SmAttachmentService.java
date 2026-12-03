@@ -20,6 +20,8 @@ import org.springframework.util.MimeType;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import net.dstone.ai.common.webpage.WebBundleReader;
+import net.dstone.ai.sm.chat.SmChatService;
 import net.dstone.ai.sm.common.SmSettings;
 import net.dstone.ai.sm.common.SmStore;
 import net.dstone.common.core.BaseObject;
@@ -54,6 +56,10 @@ public class SmAttachmentService extends BaseObject {
 		TYPES.put("txt", "text/plain");
 		TYPES.put("md", "text/markdown");
 		TYPES.put("csv", "text/csv");
+		// 화면: HTML 한 장, 또는 HTML·스크립트·CSS·그림을 묶은 zip. 입력 칸·버튼과 버튼이 하는 일을 요약해 둔다
+		TYPES.put("html", "text/html");
+		TYPES.put("htm", "text/html");
+		TYPES.put("zip", "application/zip");
 	}
 
 	private static final int MAX_TEXT = 20000;
@@ -90,7 +96,7 @@ public class SmAttachmentService extends BaseObject {
 		String extension = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
 		String mediaType = TYPES.get(extension);
 		if (mediaType == null) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "올릴 수 없는 형식입니다. 이미지, PDF, 오피스 문서, 글자 파일만 올릴 수 있습니다.");
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "올릴 수 없는 형식입니다. 이미지, PDF, 오피스 문서, 글자 파일, 화면(HTML, zip)만 올릴 수 있습니다.");
 		}
 		if (file.isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "빈 파일입니다.");
@@ -108,7 +114,7 @@ public class SmAttachmentService extends BaseObject {
 			throw new IllegalStateException("첨부 파일을 저장하지 못했습니다: " + e.getMessage(), e);
 		}
 		Map<String, Object> row = SmStore.params("requestId", requestId, "itemId", itemId, "fileName", SmContent.cut(fileName, 300), "storedName", storedName,
-			"mediaType", mediaType, "fileSize", Long.valueOf(target.length()), "contentText", mediaType.startsWith("image/") ? null : this.extract(target));
+			"mediaType", mediaType, "fileSize", Long.valueOf(target.length()), "contentText", mediaType.startsWith("image/") ? null : this.extract(target, mediaType, fileName));
 		this.store.write("insertAttachment", row);
 		return row;
 	}
@@ -130,9 +136,21 @@ public class SmAttachmentService extends BaseObject {
 		}
 	}
 
-	/** 문서에서 글자를 뽑습니다. 못 읽으면 null(파일은 그대로 둡니다). */
-	private String extract(File file) {
+	/**
+	 * <pre>
+	 * 문서에서 글자를 뽑습니다. 못 읽으면 null(파일은 그대로 둡니다).
+	 * 화면(HTML, zip)은 본문 글자 대신 화면별 기능 요약(입력 칸, 버튼 → 함수 → 서버 주소 …)을 만듭니다.
+	 * 대화 Agent에는 첨부 하나에 SmChatService.PROMPT_ATTACHMENT_CHARS 까지만 가므로 요약도 그 길이에 맞춥니다.
+	 * </pre>
+	 */
+	private String extract(File file, String mediaType, String fileName) {
 		try {
+			if ("text/html".equals(mediaType)) {
+				return WebBundleReader.summarizeHtml(fileName, Files.readAllBytes(file.toPath()), SmChatService.PROMPT_ATTACHMENT_CHARS);
+			}
+			if ("application/zip".equals(mediaType)) {
+				return WebBundleReader.summarizeZip(file, SmChatService.PROMPT_ATTACHMENT_CHARS);
+			}
 			StringBuilder text = new StringBuilder();
 			for (Document document : new TikaDocumentReader(new FileSystemResource(file)).read()) {
 				if (document.getText() != null) {
@@ -144,7 +162,7 @@ public class SmAttachmentService extends BaseObject {
 				result = result.substring(0, MAX_TEXT) + "\n…(뒷부분 생략)";
 			}
 			return result.isEmpty() ? null : result;
-		} catch (RuntimeException e) {
+		} catch (IOException | RuntimeException e) {
 			this.warn("첨부에서 글자를 뽑지 못했습니다(" + file.getName() + "): " + e.getMessage());
 			return null;
 		}
