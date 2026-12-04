@@ -232,6 +232,17 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step34");
 	}
 
+	@Test
+	void 환경_때문에_확인하지_못한_것은_개발_승인_화면에_보인다() throws Exception {
+		WorkflowStepper flow = this.atStep("step36");
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "BLOCKED")));
+		flow.put("verification", Map.of("environmentProblem", "로그인 화면이 500", "scenarios", List.of()));
+		flow.step("step36");
+		flow.step("step19");
+
+		assertThat(this.pendingApproval(flow.execution()).notes()).containsEntry("환경 때문에 확인하지 못함(마지막 서버 검증)", List.of("로그인 화면이 500"));
+	}
+
 	/** 그 step의 마지막 실행 이력입니다. */
 	private StepHistoryEntry lastHistory(WorkflowStepper flow, String stepId) {
 		StepHistoryEntry found = null;
