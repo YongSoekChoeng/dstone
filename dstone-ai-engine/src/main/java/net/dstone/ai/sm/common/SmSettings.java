@@ -49,6 +49,11 @@ public class SmSettings {
 		return this.get("question-agent", "sm-request-question-agent");
 	}
 
+	/** [작업 나누기] 초안을 만드는 Agent */
+	public String splitAgent() {
+		return this.get("split-agent", "sm-request-split-agent");
+	}
+
 	/** 승인 step의 approverRole 가운데 설계자가 결정하는 값 */
 	public String architectRole() {
 		return this.get("architect-role", "ARCHITECT");

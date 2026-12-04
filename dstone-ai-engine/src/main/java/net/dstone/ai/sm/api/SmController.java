@@ -42,6 +42,7 @@ import net.dstone.ai.sm.request.SmRequestService;
 import net.dstone.ai.sm.request.SmStatus;
 import net.dstone.ai.sm.run.SmRunService;
 import net.dstone.ai.sm.security.SmUser;
+import net.dstone.ai.sm.split.SmSplitService;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.web.console.ConsoleLoginFilter;
 import net.dstone.common.web.console.SessionUser;
@@ -64,6 +65,8 @@ public class SmController extends BaseObject {
 	private SmRequestService requestService;
 	@Autowired
 	private SmChatService chatService;
+	@Autowired
+	private SmSplitService splitService;
 	@Autowired
 	private SmRunService runService;
 	@Autowired
@@ -295,6 +298,12 @@ public class SmController extends BaseObject {
 	}
 
 	/* ============================== 공통 ============================== */
+
+	/** [작업 나누기] 초안. 저장하지 않습니다. */
+	@PostMapping("/requests/{requestId}/split-draft")
+	public Map<String, Object> splitDraft(@PathVariable String requestId, @RequestBody Map<String, Object> body, HttpServletRequest servletRequest) {
+		return this.splitService.draft(requestId, this.user(servletRequest), text(body, "current"));
+	}
 
 	@ExceptionHandler(ResponseStatusException.class)
 	public ResponseEntity<Object> rejected(ResponseStatusException e) {

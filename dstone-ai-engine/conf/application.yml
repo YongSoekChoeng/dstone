@@ -484,6 +484,7 @@ dstone:
             request-root: ""
             workflow-id: sm-workflow
             interview-agent: sm-request-interview-agent
+            split-agent: sm-request-split-agent
             review-agent: sm-request-review-agent
             question-agent: sm-request-question-agent
             # workflow의 승인 step approverRole 가운데 설계자/개발자가 결정하는 값
