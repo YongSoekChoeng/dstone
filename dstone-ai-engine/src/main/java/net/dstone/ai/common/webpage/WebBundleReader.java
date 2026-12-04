@@ -53,6 +53,9 @@ public final class WebBundleReader {
 	private static final long MAX_TOTAL_BYTES = 30L * 1024 * 1024;
 	/** 화면 하나에 주는 최소 글자 수 */
 	private static final int MIN_PAGE_CHARS = 1200;
+	/** 화면 하나에 덧붙이는 스크립트 문구의 최대 글자 수 */
+	private static final int MAX_TEXT_CHARS = 8000;
+	private static final String TEXT_HEAD = "스크립트에 있는 화면 문구: ";
 
 	/** 이름으로 알아보는 라이브러리 */
 	private static final Pattern LIBRARY = Pattern.compile("^(?:jquery|bootstrap|lodash|underscore|moment|vue|react|react-dom|angular|axios|d3|chart|echarts"
@@ -257,7 +260,12 @@ public final class WebBundleReader {
 			if (!external.isEmpty()) {
 				notes.add("외부 스크립트(읽지 않음): " + String.join(", ", external));
 			}
-			return new HtmlScreenReader().summarize(path, doc, scripts, notes);
+			String summary = new HtmlScreenReader().summarize(path, doc, scripts, notes);
+			String texts = String.join(" / ", scripts.texts());
+			if (texts.isEmpty()) {
+				return summary;
+			}
+			return summary + "\n" + TEXT_HEAD + (texts.length() > MAX_TEXT_CHARS ? texts.substring(0, MAX_TEXT_CHARS) + "…" : texts);
 		}
 
 		/** 화면 기준의 src 경로로 묶음 안의 파일을 찾습니다. 없거나 여럿이면 null */
@@ -499,6 +507,10 @@ public final class WebBundleReader {
 		String tail = "\n…(나머지는 생략)";
 		int limit = Math.max(0, max - tail.length());
 		int end = text.lastIndexOf('\n', limit);
-		return (end <= 0 ? text.substring(0, limit) : text.substring(0, end)) + tail;
+		// 스크립트 문구는 한 줄이 길어, 줄째 버리지 않고 들어가는 데까지 남긴다
+		if (end <= 0 || text.startsWith(TEXT_HEAD, end + 1)) {
+			return text.substring(0, limit) + tail;
+		}
+		return text.substring(0, end) + tail;
 	}
 }

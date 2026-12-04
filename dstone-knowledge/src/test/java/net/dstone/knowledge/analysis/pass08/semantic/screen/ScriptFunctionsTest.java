@@ -30,6 +30,23 @@ public class ScriptFunctionsTest {
 	private final ScreenScript screenScript = new ScreenScript();
 
 	@Test
+	public void 템플릿_문자열_안에_템플릿이_있어도_뒤의_함수를_찾는다() {
+		String text = "var row = `<tr>${x.ok ? `<b>{</b>` : ''}</tr>`;\n"
+				+ "var cell = `<div>${items.map(function (i) { return `<i>${i.name}</i>`; }).join('')}'</div>`;\n"
+				+ "function gfnOpen() { var s = `${`{`}`; return s; }\n"
+				+ "function gfnClose() { }\n";
+
+		List<ScriptFunctions.Function> functions = scriptFunctions.findFunctions(text);
+
+		List<String> names = new ArrayList<String>();
+		for (int i = 0; i < functions.size(); i++) {
+			names.add(functions.get(i).getName());
+		}
+		assertEquals("[gfnOpen, gfnClose]", names.toString());
+		assertTrue(functions.get(0).getBody().endsWith("return s; }"));
+	}
+
+	@Test
 	public void 공통_스크립트의_함수를_찾는다() throws Exception {
 		String text = read("js/shop_lib.js");
 		List<ScriptFunctions.Function> functions = scriptFunctions.findFunctions(text);

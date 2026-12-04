@@ -112,6 +112,11 @@ public class ScriptIndex {
 			"Array", "String", "Number", "Boolean", "Date", "RegExp", "Error", "Promise", "Map", "Set", "FormData", "XMLHttpRequest",
 			"URLSearchParams", "localStorage", "sessionStorage", "Intl", "Symbol"));
 
+	/** 따옴표 글자 안에서 화면 문구를 나누는 곳, 한글, 문구가 아니라 코드 조각이라는 표시 */
+	private static final Pattern TEXT_BREAK = Pattern.compile("<[^<>]*>|\\$\\{|\\\\n|[{}\"'`<>\\n]");
+	private static final Pattern HANGUL = Pattern.compile("[가-힣]");
+	private static final Pattern CODE_MARK = Pattern.compile("=>|===|&&|\\|\\||;|\\(\\)|=\\s*$|^[?:]|\\.map\\(");
+
 	/** 정규식 글자(/ab+c/)가 시작될 수 있는 바로 앞 글자. 그 밖의 / 는 나눗셈이다 */
 	private static final String REGEX_BEFORE = "(,=:[!&|?{};+-*%<>~^";
 
@@ -237,6 +242,31 @@ public class ScriptIndex {
 
 	public List<Binding> getBindings() {
 		return this.bindings;
+	}
+
+	/**
+	 * <pre>
+	 * 스크립트의 따옴표 글자에 있는 한글 문구를 나온 순서대로 모읍니다(같은 것은 한 번).
+	 * 화면을 스크립트로 그리면 칸 이름과 버튼 글자가 HTML에는 없고 여기에만 있습니다.
+	 * </pre>
+	 */
+	public Set<String> texts() {
+		Set<String> texts = new LinkedHashSet<String>();
+		for (Source source : this.sources) {
+			for (int[] literal : source.literals) {
+				if (literal[1] - literal[0] < 3) {
+					continue;
+				}
+				// 태그, ${…}, 따옴표에서 잘라 글만 남긴다
+				for (String piece : TEXT_BREAK.split(source.text.substring(literal[0] + 1, literal[1] - 1))) {
+					String text = piece.trim();
+					if (text.length() >= 2 && text.length() <= 60 && HANGUL.matcher(text).find() && !CODE_MARK.matcher(text).find()) {
+						texts.add(text);
+					}
+				}
+			}
+		}
+		return texts;
 	}
 
 	public boolean hasFunctions() {
@@ -587,7 +617,7 @@ public class ScriptIndex {
 				continue;
 			}
 			Function function = this.lookup(call.group(1));
-			if (function == null && depth == 0 && !isBuiltIn(call.group(1))) {
+			if (function == null && depth == 0 && !isBuiltIn(call.group(1)) && !isCallOnLocal(source, call.group(1))) {
 				// 이 화면에서 처음 부르는데 정의가 없는 함수(같이 올리지 않은 스크립트의 함수일 수 있다)
 				Trace.add(trace.missing, call.group(1) + "()");
 				continue;
@@ -665,6 +695,19 @@ public class ScriptIndex {
 		int dot = name.indexOf('.');
 		String head = dot < 0 ? name : name.substring(0, dot);
 		return BUILT_IN.contains(head);
+	}
+
+	/** e.preventDefault() 처럼 변수나 인자에 붙은 호출인지. 그 객체의 함수라 정의를 찾을 대상이 아닙니다. */
+	private static boolean isCallOnLocal(Source source, String written) {
+		int dot = written.indexOf('.');
+		if (dot < 0) {
+			return false;
+		}
+		String root = Pattern.quote(written.substring(0, dot));
+		Pattern declared = Pattern.compile("(?:\\b(?:var|let|const)\\s+" + root + "(?![A-Za-z0-9_$]))"
+				+ "|(?:" + NOT_AFTER_NAME + root + "\\s*=>)"
+				+ "|(?:\\(\\s*(?:" + NAME + "\\s*,\\s*)*" + root + "\\s*(?:,[^()]*)?\\)\\s*(?:=>|\\{))");
+		return declared.matcher(source.text).find();
 	}
 
 	private static boolean masked(List<int[]> masks, int at) {
@@ -782,7 +825,7 @@ public class ScriptIndex {
 				end = end < 0 ? length : end;
 				comment = true;
 			} else if (c == '"' || c == '\'' || c == '`') {
-				end = endOfQuoted(text, pos, c, c != '`');
+				end = c == '`' ? endOfTemplate(text, pos) : endOfQuoted(text, pos, c, true);
 				// 닫힌 따옴표 글자만 담는다
 				if (end > pos + 1 && text.charAt(end - 1) == c) {
 					literals.add(new int[] { pos, end });
@@ -815,6 +858,59 @@ public class ScriptIndex {
 				return i + 1;
 			} else if (c == '\n' && stopAtNewline) {
 				return i;
+			}
+		}
+		return text.length();
+	}
+
+	/** 템플릿 문자열(`…`)이 끝난 바로 다음 자리. ${…} 안에는 따옴표와 템플릿이 또 있을 수 있어 건너뛰며 읽습니다. */
+	private static int endOfTemplate(String text, int start) {
+		for (int i = start + 1; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (c == '\\') {
+				i++;
+			} else if (c == '`') {
+				return i + 1;
+			} else if (c == '$' && i + 1 < text.length() && text.charAt(i + 1) == '{') {
+				i = endOfInterpolation(text, i + 2) - 1;
+			}
+		}
+		return text.length();
+	}
+
+	/** ${ 다음 자리에서 시작해, 짝이 되는 } 의 바로 다음 자리 */
+	private static int endOfInterpolation(String text, int from) {
+		int depth = 1;
+		char previous = '{';
+		int i = from;
+		while (i < text.length()) {
+			char c = text.charAt(i);
+			int end = -1;
+			if (c == '`') {
+				end = endOfTemplate(text, i);
+			} else if (c == '"' || c == '\'') {
+				end = endOfQuoted(text, i, c, true);
+			} else if (c == '/' && i + 1 < text.length() && text.charAt(i + 1) == '*') {
+				int found = text.indexOf("*/", i + 2);
+				end = found < 0 ? text.length() : found + 2;
+			} else if (c == '/' && REGEX_BEFORE.indexOf(previous) >= 0) {
+				end = endOfRegex(text, i);
+			} else if (c == '{') {
+				depth++;
+			} else if (c == '}') {
+				depth--;
+				if (depth == 0) {
+					return i + 1;
+				}
+			}
+			if (end < 0) {
+				if (!Character.isWhitespace(c)) {
+					previous = c;
+				}
+				i++;
+			} else {
+				previous = 'a';
+				i = end;
 			}
 		}
 		return text.length();

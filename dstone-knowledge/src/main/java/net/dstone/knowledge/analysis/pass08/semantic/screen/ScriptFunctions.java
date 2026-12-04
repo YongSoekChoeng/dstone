@@ -354,7 +354,7 @@ public class ScriptFunctions {
 				end = found < 0 ? length : found + 2;
 				comment = true;
 			} else if (c == '"' || c == '\'' || c == '`') {
-				end = endOfQuoted(text, pos, c, c != '`');
+				end = c == '`' ? endOfTemplate(text, pos) : endOfQuoted(text, pos, c, true);
 			} else if (c == '/' && (previous == 0 || REGEX_BEFORE.indexOf(previous) >= 0)) {
 				end = endOfRegex(text, pos);
 			}
@@ -385,6 +385,59 @@ public class ScriptFunctions {
 				return i + 1;
 			} else if (c == '\n' && stopAtNewline) {
 				return i;
+			}
+		}
+		return text.length();
+	}
+
+	/** 템플릿 문자열(`…`)의 끝(닫는 ` 다음 자리). ${…} 안에는 따옴표와 템플릿이 또 있을 수 있어 건너뛰며 읽는다 */
+	private int endOfTemplate(String text, int start) {
+		for (int i = start + 1; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (c == '\\') {
+				i++;
+			} else if (c == '`') {
+				return i + 1;
+			} else if (c == '$' && i + 1 < text.length() && text.charAt(i + 1) == '{') {
+				i = endOfInterpolation(text, i + 2) - 1;
+			}
+		}
+		return text.length();
+	}
+
+	/** ${ 다음 자리에서 시작해, 짝이 되는 } 의 다음 자리 */
+	private int endOfInterpolation(String text, int from) {
+		int depth = 1;
+		char previous = '{';
+		int i = from;
+		while (i < text.length()) {
+			char c = text.charAt(i);
+			int end = -1;
+			if (c == '`') {
+				end = endOfTemplate(text, i);
+			} else if (c == '"' || c == '\'') {
+				end = endOfQuoted(text, i, c, true);
+			} else if (c == '/' && i + 1 < text.length() && text.charAt(i + 1) == '*') {
+				int found = text.indexOf("*/", i + 2);
+				end = found < 0 ? text.length() : found + 2;
+			} else if (c == '/' && REGEX_BEFORE.indexOf(previous) >= 0) {
+				end = endOfRegex(text, i);
+			} else if (c == '{') {
+				depth++;
+			} else if (c == '}') {
+				depth--;
+				if (depth == 0) {
+					return i + 1;
+				}
+			}
+			if (end < 0) {
+				if (!Character.isWhitespace(c)) {
+					previous = c;
+				}
+				i++;
+			} else {
+				previous = 'a';
+				i = end;
 			}
 		}
 		return text.length();

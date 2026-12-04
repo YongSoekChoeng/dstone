@@ -151,6 +151,33 @@ public class WebBundleReaderTest {
 	}
 
 	@Test
+	void readsScriptDrawnScreens() {
+		String html = "<html><body><button onclick=\"fnOpen()\">열기</button><script>\n"
+				+ "const list = items.map(x => `<tr><td>${x.ok ? `<b>세금계산서</b>` : ''}</td></tr>`).join('');\n"
+				+ "const row = `<div>${items.map(x => `<i>${x.name}</i>`).join('')}'</div>`;\n"
+				+ "function fnOpen(){ document.addEventListener('keydown', e => e.preventDefault()); alert('배송지를 고르세요'); }\n"
+				+ "</script></body></html>";
+
+		String summary = WebBundleReader.summarizeHtml("a.html", utf8(html), 6000);
+
+		// 템플릿 문자열 안에 템플릿 문자열이 있어도 뒤의 함수를 찾는다
+		assertThat(summary).contains("- [열기] 버튼 클릭 → fnOpen() · 알림 \"배송지를 고르세요\"");
+		// 지역 변수에 붙은 호출은 정의를 찾지 못한 함수가 아니다
+		assertThat(summary).doesNotContain("preventDefault");
+		// 스크립트가 그리는 화면의 글
+		assertThat(summary).contains("스크립트에 있는 화면 문구: 세금계산서 / 배송지를 고르세요");
+	}
+
+	@Test
+	void cutsScriptTextLineInsteadOfDroppingIt() {
+		String html = "<html><body><script>const t = ['세금계산서', '거래명세서', '결제 방법', '희망 납기일', '설치 장소'];</script></body></html>";
+
+		String summary = WebBundleReader.summarizeHtml("a.html", utf8(html), 60);
+
+		assertThat(summary).contains("스크립트에 있는 화면 문구: 세금계산서").endsWith("…(나머지는 생략)");
+	}
+
+	@Test
 	void readsKoreanEntryNamesWrittenAsCp949() throws IOException {
 		Map<String, byte[]> files = new LinkedHashMap<String, byte[]>();
 		files.put("화면/주문.html", "<html><head><title>주문</title></head><body><button onclick=\"alert('준비 중')\">확인</button></body></html>"
