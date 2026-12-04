@@ -170,12 +170,12 @@ var DstoneSm = (function () {
 		});
 	}
 
-	/** 창을 띄운다. 돌려주는 객체의 body를 채우고 close()로 닫는다 */
-	function modal(title, onClose) {
+	/** 창을 띄운다. 돌려주는 객체의 body를 채우고 close()로 닫는다. canClose가 false를 돌려주면 닫지 않는다 */
+	function modal(title, onClose, canClose) {
 		var body = el("div", {});
 		var back;
 		function close() {
-			if (!back.parentNode) {
+			if (!back.parentNode || canClose && !canClose()) {
 				return;
 			}
 			back.parentNode.removeChild(back);

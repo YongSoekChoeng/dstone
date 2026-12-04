@@ -157,6 +157,28 @@
         DELETE FROM AI_SM_HISTORY WHERE REQUEST_ID = #{requestId}
     </delete>
 
+    <!-- 작업 나누기 단계표 -->
+    <select id="selectPlan" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT P.PLAN_JSON AS "planJson", P.REVISION AS "revision", P.UPDATED_BY AS "updatedBy", U.USER_NAME AS "updatedByName", P.UPDATED_AT AS "updatedAt"
+          FROM AI_SM_PLAN P
+          LEFT JOIN ai_management_user U ON U.USER_ID = P.UPDATED_BY
+         WHERE P.REQUEST_ID = #{requestId}
+    </select>
+
+    <!-- 이미 있으면 0건 -->
+    <insert id="insertPlan" parameterType="java.util.Map">
+        INSERT INTO AI_SM_PLAN (REQUEST_ID, PLAN_JSON, REVISION, UPDATED_BY)
+        VALUES (#{requestId}, #{planJson}, 1, #{userId})
+        ON CONFLICT (REQUEST_ID) DO NOTHING
+    </insert>
+
+    <!-- 읽은 뒤에 다른 저장이 있었으면 0건이 바뀐다 -->
+    <update id="updatePlan" parameterType="java.util.Map">
+        UPDATE AI_SM_PLAN
+           SET PLAN_JSON = #{planJson}, REVISION = REVISION + 1, UPDATED_BY = #{userId}, UPDATED_AT = now()
+         WHERE REQUEST_ID = #{requestId} AND REVISION = #{revision}
+    </update>
+
     <insert id="insertFeedback" parameterType="java.util.Map">
         INSERT INTO AI_SM_FEEDBACK (REQUEST_ID, ITEM_ID, QUESTION, ASKED_BY) VALUES (#{requestId}, #{itemId,jdbcType=VARCHAR}, #{question}, #{askedBy})
     </insert>

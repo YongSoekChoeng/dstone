@@ -299,6 +299,20 @@ public class SmController extends BaseObject {
 
 	/* ============================== 공통 ============================== */
 
+	@GetMapping("/requests/{requestId}/plan")
+	public Map<String, Object> plan(@PathVariable String requestId, HttpServletRequest servletRequest) {
+		return this.splitService.load(requestId, this.user(servletRequest));
+	}
+
+	/** [작업 나누기] 단계표 저장. 본문 {plan, revision} */
+	@PutMapping("/requests/{requestId}/plan")
+	public Map<String, Object> savePlan(@PathVariable String requestId, @RequestBody Map<String, Object> body, HttpServletRequest servletRequest) {
+		if (!(body.get("plan") instanceof Map<?, ?> plan)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "plan 값이 필요합니다.");
+		}
+		return this.splitService.save(requestId, this.user(servletRequest), plan, (int) number(body, "revision"));
+	}
+
 	/** [작업 나누기] 초안. 저장하지 않습니다. */
 	@PostMapping("/requests/{requestId}/split-draft")
 	public Map<String, Object> splitDraft(@PathVariable String requestId, @RequestBody Map<String, Object> body, HttpServletRequest servletRequest) {

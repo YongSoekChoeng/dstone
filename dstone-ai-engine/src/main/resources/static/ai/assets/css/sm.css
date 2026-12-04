@@ -113,6 +113,19 @@
 .sm-modal { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; overflow: auto; padding: 40px 16px; background: rgba(15, 23, 38, 0.5); }
 .ai-body .sm-modal-card { width: 820px; max-width: 100%; margin: 0; font-size: 15px; }
 
+/* ---------- 작업 나누기 ---------- */
+.ai-body .sm-modal-card.sm-modal-wide { width: 1400px; }
+.sm-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; align-items: start; }
+.sm-split-source { position: sticky; top: 0; max-height: 85vh; overflow: auto; }
+.sm-stage { border: 1px solid var(--cs-faint); border-radius: var(--cs-radius); padding: 10px 12px; margin-bottom: 10px; }
+.sm-line { display: flex; align-items: center; gap: 6px; margin: 4px 0; flex-wrap: wrap; }
+.ai-body .sm-modal .sm-line input[type="text"] { flex: 1 1 180px; min-width: 0; width: auto; }
+.ai-body .sm-modal .sm-line select { width: auto; flex: 0 0 auto; }
+@media (max-width: 1100px) {
+	.sm-split { grid-template-columns: minmax(0, 1fr); }
+	.sm-split-source { position: static; max-height: 40vh; }
+}
+
 .sm-markdown.markdown-body { background: transparent; font-family: var(--cs-font); font-size: 14px; }
 .sm-scroll { max-height: 70vh; overflow: auto; }
 

@@ -143,73 +143,6 @@
 		}).catch(Sm.fail);
 	}
 
-	/* ============================== 작업 나누기(초안) ============================== */
-
-	function splitDialog(requestId) {
-		var dialog = Sm.modal("작업 나누기(초안)");
-		var current = el("textarea", { rows: 5, maxlength: 4000, "aria-label": "지금 앱에 있는 것",
-			placeholder: "예) 로그인은 구현됨. 상품 목록 화면은 있으나 데이터는 예시. 주문 기능과 관리 화면은 없음." });
-		var output = el("div", {});
-		var make = button("초안 만들기", function () {
-			make.disabled = true;
-			Sm.fill(output, el("p", { "class": "sm-muted", role: "status", text: "요청서와 첨부를 읽고 나누고 있습니다. 1~2분 걸립니다…" }));
-			Sm.api("POST", Sm.requestPath(requestId, "/split-draft"), { current: current.value }).then(function (result) {
-				renderSplit(output, result);
-			}).catch(function (error) {
-				Sm.fill(output, el("p", { "class": "sm-warn", text: error.message }));
-			}).then(function () {
-				make.disabled = false;
-				make.textContent = "다시 만들기";
-			});
-		});
-		Sm.fill(dialog.body, [
-			el("p", { "class": "sm-muted", text: "넓은 요청을 단계로 나눠 본 초안입니다. 저장하지 않으며 요청 내용도 바뀌지 않습니다. 빠진 기능이 있을 수 있으니 첨부 화면과 대조해 주십시오." }),
-			el("div", { "class": "sm-field" }, [el("label", { text: "지금 앱에 있는 것(적을수록 '다시 만들기'가 줄어듭니다)" }), current]),
-			el("div", { "class": "sm-actions" }, make),
-			output]);
-	}
-
-	function renderSplit(output, result) {
-		var draft = result.draft;
-		var names = {};
-		(draft.features || []).forEach(function (one) { names[one.id] = one; });
-		function feature(id) {
-			var one = names[id];
-			return el("li", { text: one ? one.name + (one.state === "일부" ? " (일부 있음)" : "") + " — " + one.screen : id });
-		}
-		function section(title, rows) {
-			return rows.length ? el("div", { "class": "sm-field" }, [el("h3", { text: title })].concat(rows)) : null;
-		}
-		var stages = (draft.stages || []).map(function (stage) {
-			var features = stage.featureIds || [];
-			return el("div", { "class": "sm-field" }, [
-				el("b", { text: stage.step + "단계. " + stage.title + " (기능 " + features.length + "개)" }),
-				el("ul", {}, features.map(feature)),
-				el("div", { "class": "sm-muted", text: "확인 방법: " + stage.check }),
-				(stage.after || []).length ? el("div", { "class": "sm-muted", text: "먼저 끝날 단계: " + stage.after.join(", ") + (stage.why ? " — " + stage.why : "") }) : null]);
-		});
-		var parts = [
-			result.problems.length ? el("div", { "class": "sm-warn" }, [el("div", { text: "기계 검사에서 걸린 것" }),
-				el("ul", {}, result.problems.map(function (text) { return el("li", { text: text }); }))]) : null,
-			section("모든 단계에 걸치는 것", (draft.common || []).map(function (one) {
-				return el("p", { text: one.name + " (" + one.firstStage + "단계부터): " + one.detail });
-			})),
-			section("단계 " + stages.length + "개 · 기능 " + (draft.features || []).length + "개", stages),
-			section("만들지 않는 것", (draft.excluded || []).map(function (one) {
-				return el("p", { text: (names[one.featureId] ? names[one.featureId].name : one.featureId) + " — " + one.reason });
-			})),
-			section("현업에게 물을 것", (draft.businessQuestions || []).map(function (one) {
-				return el("p", { text: "[" + one.stage + "단계] " + one.text + " (답이 없으면: " + one["default"] + ")" });
-			})),
-			section("전산 메모", (draft.itNotes || []).map(function (text) { return el("p", { text: text }); }))];
-		var body = el("div", {}, parts);
-		var copy = button("글로 복사", function () {
-			navigator.clipboard.writeText(body.innerText).then(function () { Sm.toast("복사했습니다."); },
-				function () { Sm.toast("복사하지 못했습니다. 글을 직접 선택해 주십시오."); });
-		}, "plain");
-		Sm.fill(output, [el("div", { "class": "sm-actions" }, copy), body]);
-	}
-
 	/** 실행이 도는 동안에는 상태만 지켜보고, 달라지면 다시 그린다(입력하던 글이 지워지지 않게) */
 	function watch(requestId, status) {
 		clearTimeout(timer);
@@ -312,7 +245,7 @@
 				}
 			}
 			if (reviewing || request.status === "CONFIRMED") {
-				actions.appendChild(button("작업 나누기", function () { splitDialog(requestId); }, "plain", busy));
+				actions.appendChild(button("작업 나누기", function () { DstoneSmSplit.open(requestId, text, view.attachments); }, "plain", busy));
 				actions.appendChild(button("진행하지 않음", function () {
 					var note = prompt("진행하지 않는 사유를 적어 주십시오. 현업에게 보입니다.");
 					if (note && note.trim()) {

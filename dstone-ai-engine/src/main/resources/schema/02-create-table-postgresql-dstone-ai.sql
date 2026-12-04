@@ -432,6 +432,15 @@ CREATE TABLE IF NOT EXISTS AI_SM_REQUEST (
     UPDATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
+-- 작업 나누기 단계표. 2026-12-04 전에 만든 DB는 이 문장을 한 번 실행한다.
+CREATE TABLE IF NOT EXISTS AI_SM_PLAN (
+    REQUEST_ID          VARCHAR(30)  PRIMARY KEY,                -- AI_SM_REQUEST
+    PLAN_JSON           TEXT         NOT NULL,                   -- 공통 사항, 기능, 단계, 제외, 현업 질문, 전산 메모
+    REVISION            INT          NOT NULL,                   -- 동시 저장 확인용
+    UPDATED_BY          VARCHAR(50)  NOT NULL,
+    UPDATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS AI_SM_MESSAGE (
     MESSAGE_ID          BIGSERIAL    PRIMARY KEY,
     REQUEST_ID          VARCHAR(30)  NOT NULL,
