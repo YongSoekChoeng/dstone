@@ -49,6 +49,8 @@ public class SmRequestService extends BaseObject {
 		+ "정해진 순서 없이 직접 쓰시려면 요청서에서 [자유 작성]을 선택하십시오.";
 
 	/** 작성자가 내용을 고칠 수 있는 상태 */
+	/** 목록 한 쪽의 요청 수 */
+	private static final int PAGE_SIZE = 10;
 	private static final List<String> EDITABLE = List.of(SmStatus.DRAFT, SmStatus.REVIEW, SmStatus.FEEDBACK, SmStatus.CONFIRM_WAIT);
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
@@ -107,15 +109,35 @@ public class SmRequestService extends BaseObject {
 		return view;
 	}
 
-	public List<Map<String, Object>> list(String who, SmUser user, List<String> statuses) {
-		List<Map<String, Object>> rows = this.store.list("selectRequestList",
-			SmStore.params("who", who, "userId", user.admin() && !"requester".equals(who) ? null : user.userId(), "statuses", statuses));
+	/**
+	 * <pre>
+	 * 목록 한 쪽을 {rows, page, pages, total, waiting}으로 돌려줍니다.
+	 * 관리자는 모든 요청을, 나머지는 자기 요청만 받습니다. 행의 requester는 내가 쓴 요청인지입니다.
+	 * 쪽 번호가 범위를 벗어나면(마지막 쪽의 요청을 지운 경우 등) 가까운 쪽을 보여 줍니다.
+	 * </pre>
+	 */
+	public Map<String, Object> list(String who, SmUser user, List<String> statuses, int page) {
+		Map<String, Object> param = SmStore.params("who", who, "userId", user.admin() ? null : user.userId(), "me", user.userId(), "statuses", statuses);
+		Map<String, Object> count = this.store.one("selectRequestCount", param);
+		long total = ((Number) count.get("total")).longValue();
+		int pages = (int) Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+		int current = Math.min(Math.max(page, 1), pages);
+		param.put("size", Integer.valueOf(PAGE_SIZE));
+		param.put("offset", Integer.valueOf((current - 1) * PAGE_SIZE));
+		List<Map<String, Object>> rows = this.store.list("selectRequestList", param);
 		for (Map<String, Object> row : rows) {
 			Map<String, Object> content = this.contentOf(row);
 			row.remove("contentJson");
+			row.put("requester", Boolean.valueOf(isRequester(row, user)));
 			row.put("itemCount", Integer.valueOf(SmContent.items(content).size()));
 		}
-		return rows;
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("rows", rows);
+		result.put("page", Integer.valueOf(current));
+		result.put("pages", Integer.valueOf(pages));
+		result.put("total", Long.valueOf(total));
+		result.put("waiting", count.get("waiting"));
+		return result;
 	}
 
 	/** 지금 내용으로 만든 00.request.md */

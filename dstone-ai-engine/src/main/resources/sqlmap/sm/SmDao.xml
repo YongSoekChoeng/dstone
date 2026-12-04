@@ -26,12 +26,8 @@
          WHERE R.REQUEST_ID = #{requestId}
     </select>
 
-    <!-- who: requester / ops / architect / developer. userId 가 없으면(관리자) 전부 -->
-    <select id="selectRequestList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
-        SELECT <include refid="requestColumns"/>,
-               (SELECT COUNT(*) FROM AI_SM_FEEDBACK F WHERE F.REQUEST_ID = R.REQUEST_ID AND F.ANSWERED_AT IS NULL) AS "openQuestions",
-               R.CONTENT_JSON AS "contentJson"
-        <include refid="requestJoins"/>
+    <!-- 목록과 건수가 같이 쓰는 조건. who: requester / ops / architect / developer. userId 가 없으면(관리자) 전부 -->
+    <sql id="requestListWhere">
         <where>
             <if test="userId != null">
                 <choose>
@@ -45,8 +41,38 @@
                 AND R.STATUS IN <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
             </if>
         </where>
-         ORDER BY R.UPDATED_AT DESC
-         LIMIT 200
+    </sql>
+
+    <!-- 한 쪽만 읽는다. 이 화면에서 처리할 상태를 앞에 두어 1쪽에 보이게 한다. me 는 보는 사람 -->
+    <select id="selectRequestList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="requestColumns"/>,
+               (SELECT COUNT(*) FROM AI_SM_FEEDBACK F WHERE F.REQUEST_ID = R.REQUEST_ID AND F.ANSWERED_AT IS NULL) AS "openQuestions",
+               R.CONTENT_JSON AS "contentJson"
+        <include refid="requestJoins"/>
+        <include refid="requestListWhere"/>
+         ORDER BY
+        <choose>
+            <when test="who == 'ops'">CASE WHEN R.STATUS IN ('REVIEW', 'CONFIRMED') THEN 0 ELSE 1 END</when>
+            <when test="who == 'architect'">CASE WHEN R.STATUS = 'DESIGN' THEN 0 ELSE 1 END</when>
+            <when test="who == 'developer'">CASE WHEN R.STATUS = 'DEVELOP' THEN 0 ELSE 1 END</when>
+            <otherwise>
+                CASE WHEN R.REQUESTER_ID != #{me} THEN 3
+                     WHEN R.STATUS = 'FEEDBACK' THEN 0
+                     WHEN R.STATUS = 'CONFIRM_WAIT' THEN 1
+                     WHEN R.STATUS = 'DRAFT' THEN 2
+                     ELSE 3 END
+            </otherwise>
+        </choose>,
+        R.UPDATED_AT DESC, R.REQUEST_ID DESC
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- total: 조건에 맞는 전체 건수, waiting: 보는 사람의 답변·확정을 기다리는 건수 -->
+    <select id="selectRequestCount" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS "total",
+               COALESCE(SUM(CASE WHEN R.REQUESTER_ID = #{me} AND R.STATUS IN ('FEEDBACK', 'CONFIRM_WAIT') THEN 1 ELSE 0 END), 0) AS "waiting"
+          FROM AI_SM_REQUEST R
+        <include refid="requestListWhere"/>
     </select>
 
     <select id="selectProjectOptions" resultType="java.util.LinkedHashMap">

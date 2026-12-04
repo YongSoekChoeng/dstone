@@ -92,9 +92,10 @@ public class SmController extends BaseObject {
 		return options;
 	}
 
-	/** @param scope mine(내가 쓴 것) / ops(내가 검토) / design(내가 설계) / dev(내가 개발) */
+	/** @param scope mine(내가 쓴 것) / ops(내가 검토) / design(내가 설계) / dev(내가 개발). 관리자는 어느 scope든 담당자와 관계없이 모두 봅니다 */
+	@SuppressWarnings("unchecked")
 	@GetMapping("/requests")
-	public List<Map<String, Object>> requests(@RequestParam(defaultValue = "mine") String scope, HttpServletRequest servletRequest) {
+	public Map<String, Object> requests(@RequestParam(defaultValue = "mine") String scope, @RequestParam(defaultValue = "1") int page, HttpServletRequest servletRequest) {
 		SmUser user = this.user(servletRequest);
 		String who = "requester";
 		List<String> statuses = null;
@@ -113,7 +114,8 @@ public class SmController extends BaseObject {
 		} else {
 			user.require(SmUser.MENU_WRITE);
 		}
-		List<Map<String, Object>> rows = this.requestService.list(who, user, statuses);
+		Map<String, Object> result = this.requestService.list(who, user, statuses, page);
+		List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("rows");
 		for (Map<String, Object> row : rows) {
 			this.runService.sync(row);
 			if (!"requester".equals(who)) {
@@ -121,7 +123,7 @@ public class SmController extends BaseObject {
 				row.put("run", runs.isEmpty() ? null : this.runService.markActions(runs.subList(0, 1), user).get(0));
 			}
 		}
-		return rows;
+		return result;
 	}
 
 	@PostMapping("/requests")

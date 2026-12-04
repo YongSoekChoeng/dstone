@@ -203,7 +203,19 @@ var DstoneSm = (function () {
 		return { body: body, close: close };
 	}
 
+	/** 목록 아래의 쪽 이동. 한 쪽뿐이면 null */
+	function pager(page, pages, go) {
+		if (pages <= 1) {
+			return null;
+		}
+		return el("nav", { "class": "sm-pager", "aria-label": "쪽 이동" }, [
+			button("이전", function () { go(page - 1); }, "plain", page <= 1),
+			el("span", { text: page + " / " + pages }),
+			button("다음", function () { go(page + 1); }, "plain", page >= pages)]);
+	}
+
 	return {
+		pager: pager,
 		api: api,
 		requestPath: requestPath,
 		el: el,

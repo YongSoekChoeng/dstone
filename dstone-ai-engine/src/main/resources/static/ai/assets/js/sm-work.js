@@ -23,6 +23,7 @@
 
 	var app, scope, options, listBox, detailBox;
 	var selected = null;
+	var page = 1;
 	var timer = null;
 	var listTimer = null;
 
@@ -82,7 +83,9 @@
 	}
 
 	function loadList() {
-		return Sm.api("GET", "requests?scope=" + scope).then(function (rows) {
+		return Sm.api("GET", "requests?scope=" + scope + "&page=" + page).then(function (result) {
+			var rows = result.rows;
+			page = result.page;
 			var mine = SCOPES[scope].mine;
 			rows.sort(function (a, b) { return (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0); });
 			// 실행 중인 것은 지금 처리할 수 없으므로 따로 센다
@@ -110,9 +113,13 @@
 						el("td", { text: Sm.time(row.updatedAt) })]);
 				}))]);
 			Sm.fill(listBox, el("div", { "class": "ai-panel" }, [
-				el("div", { "class": "sm-between" }, [el("h3", { text: "지금 처리할 것 " + count + "건 / " + (running ? "실행 중 " + running + "건 / " : "") + "전체 " + rows.length + "건" }),
+				el("div", { "class": "sm-between" }, [el("h3", { text: "전체 " + result.total + "건 / 이 쪽에서 처리할 것 " + count + "건" + (running ? " / 실행 중 " + running + "건" : "") }),
 					button("새로 읽기", function () { loadList().then(function () { if (selected) { open(selected, true); } }).catch(Sm.fail); }, "plain")]),
-				rows.length ? el("div", { style: "overflow:auto" }, table) : el("p", { "class": "sm-muted", text: "맡은 요청이 없습니다." })]));
+				rows.length ? el("div", { style: "overflow:auto" }, table) : el("p", { "class": "sm-muted", text: "맡은 요청이 없습니다." }),
+				Sm.pager(result.page, result.pages, function (next) {
+					page = next;
+					loadList().catch(Sm.fail);
+				})]));
 		});
 	}
 

@@ -1,5 +1,5 @@
 /**
- * 고객요청서 목록(ai/sm/request-list.html). 내가 쓴 요청을 카드로 보여 주고, 상세 창에서 질문에 답하고 확정합니다.
+ * 고객요청서 목록(ai/sm/request-list.html). 내가 쓴 요청(관리자는 모든 요청)을 카드로 보여 주고, 상세 창에서 질문에 답하고 확정합니다.
  * 주소의 ?id=요청번호 는 그 상세를 바로 열고, ?sent=요청번호 는 방금 보냈다는 안내를 보여 줍니다.
  */
 (function () {
@@ -7,8 +7,8 @@
 	var Sm = DstoneSm;
 	var el = Sm.el;
 	var button = Sm.button;
-	var MINE = { FEEDBACK: 0, CONFIRM_WAIT: 1, DRAFT: 2 };
 	var app;
+	var page = 1;
 
 	document.addEventListener("DOMContentLoaded", function () {
 		app = document.getElementById("sm-app");
@@ -25,38 +25,41 @@
 	});
 
 	function load() {
-		return Sm.api("GET", "requests?scope=mine").then(render).catch(function (error) {
+		return Sm.api("GET", "requests?scope=mine&page=" + page).then(render).catch(function (error) {
 			Sm.fill(app, el("div", { "class": "ai-panel", text: error.message }));
 		});
 	}
 
-	function rank(row) {
-		return MINE.hasOwnProperty(row.status) ? MINE[row.status] : 3;
+	function go(next) {
+		page = next;
+		load().then(function () { window.scrollTo(0, 0); });
 	}
 
-	function render(rows) {
-		rows.sort(function (a, b) { return rank(a) - rank(b); });
-		var waiting = rows.filter(function (row) { return row.status === "FEEDBACK" || row.status === "CONFIRM_WAIT"; }).length;
+	// 정렬(답변·확정이 필요한 요청 먼저)과 건수는 서버가 정한다
+	function render(result) {
+		var rows = result.rows;
+		page = result.page;
 		Sm.fill(app, el("div", {}, [
 			el("section", { "class": "cs-page-head" }, [
-				el("h2", { text: waiting ? "확인이 필요한 요청이 " + waiting + "건 있습니다" : "내 요청" }),
-				el("p", { text: "작성자의 확인이 필요한 요청을 먼저 표시합니다." })]),
+				el("h2", { text: result.waiting ? "확인이 필요한 요청이 " + result.waiting + "건 있습니다" : "요청목록" }),
+				el("p", { text: "작성자의 확인이 필요한 요청을 먼저 표시합니다. 전체 " + result.total + "건" })]),
 			el("div", { "class": "sm-actions sm-list-actions" }, el("a", { "class": "cs-btn", href: "/ai/sm/request-write.html", text: "새 요청 쓰기" })),
-			rows.length ? null : el("div", { "class": "ai-panel", text: "아직 작성한 요청이 없습니다." })
-		].concat(rows.map(card))));
+			rows.length ? null : el("div", { "class": "ai-panel", text: "아직 요청이 없습니다." })
+		].concat(rows.map(card), [Sm.pager(result.page, result.pages, go)])));
 	}
 
 	function card(row) {
-		var mine = row.status === "FEEDBACK" || row.status === "CONFIRM_WAIT";
-		var label = row.status === "FEEDBACK" ? "답변하기" : row.status === "CONFIRM_WAIT" ? "확인 후 확정" : row.status === "DRAFT" ? "이어서 쓰기" : "보기";
+		var mine = row.requester && (row.status === "FEEDBACK" || row.status === "CONFIRM_WAIT");
+		var draft = row.requester && row.status === "DRAFT";
+		var label = !row.requester ? "보기" : row.status === "FEEDBACK" ? "답변하기" : row.status === "CONFIRM_WAIT" ? "확인 후 확정" : draft ? "이어서 쓰기" : "보기";
 		return el("div", { "class": "ai-panel sm-card" + (mine ? " sm-mine" : "") }, [
 			el("div", {}, [Sm.statusTag(row.status), el("b", { text: row.title }),
-				el("div", { "class": "sm-muted", text: (row.projectName || row.projectId) + "  ·  항목 " + row.itemCount + "건  ·  전산 담당: "
+				el("div", { "class": "sm-muted", text: (row.projectName || row.projectId) + (row.requester ? "" : "  ·  작성자: " + (row.requesterName || row.requesterId)) + "  ·  항목 " + row.itemCount + "건  ·  전산 담당: "
 					+ (row.opsName || "-") + "  ·  마지막 변경: " + Sm.time(row.updatedAt) + "  ·  지금 차례: " + Sm.turnOf(row.status) })]),
 			el("div", { "class": "sm-card-actions" }, [
-				row.status === "DRAFT" ? button("삭제", function () { Sm.removeDraft(row.requestId, row.title, load); }, "link") : null,
+				draft ? button("삭제", function () { Sm.removeDraft(row.requestId, row.title, load); }, "link") : null,
 				button(label, function () {
-					if (row.status === "DRAFT") {
+					if (draft) {
 						location.href = "/ai/sm/request-write.html?id=" + encodeURIComponent(row.requestId);
 					} else {
 						open(row.requestId);
