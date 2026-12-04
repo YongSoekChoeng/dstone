@@ -2643,3 +2643,23 @@ CREATE TABLE IF NOT EXISTS AI_SM_PLAN (
 - **남아 있는 것:** 2차(단계표 고치기, 저장, 빠짐 검사)의 파일 14개입니다. 수정 10개, 새 파일 3개, 삭제 1개이고, 삭제한 테스트는 `SmPlanTest.java`로 바꾼 것입니다.
 
 2차도 커밋·푸시할까요? 푸시한 뒤 서버에 반영하기 전에 `AI_SM_PLAN` 테이블을 만들어야 [작업 나누기] 창이 열립니다.
+
+---
+
+## 질문
+
+응 모두 커밋푸시해줘.
+
+---
+
+## 답변
+
+모두 커밋하고 푸시했습니다(`7f53b967`). 남은 변경은 없고 로컬 main은 원격과 같습니다.
+
+**서버에 반영하는 순서**
+
+1. `dstone_ai` DB에 `AI_SM_PLAN` 테이블을 만듭니다. 문장은 `dstone-ai-engine/src/main/resources/schema/02-create-table-postgresql-dstone-ai.sql`의 `CREATE TABLE IF NOT EXISTS AI_SM_PLAN` 부분입니다.
+2. 8081(AI 엔진)에서 git pull 뒤 다시 빌드하고 재시작합니다.
+3. 4081(knowledge)도 앞서 고친 것을 쓰려면 같이 다시 빌드하고 재시작합니다.
+
+테이블을 만들지 않으면 [작업 나누기] 창이 오류를 보입니다. 다른 화면은 그대로 동작합니다.
