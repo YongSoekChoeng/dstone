@@ -241,24 +241,68 @@ body.ai-body {
 	flex: 1;
 }
 
+/* 묶음 줄: 누르면 바로 아래의 .cs-nav-children 이 접히고 펴진다. --cs-depth 는 트리 깊이(console.js) */
 .ai-body .cs-nav-group {
-	margin: 20px 10px 6px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	height: auto;
+	margin: 14px 0 2px;
+	padding: 6px 10px 6px calc(10px + var(--cs-depth, 0) * 12px);
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	box-shadow: none;
+	font-family: inherit;
 	font-size: 11px;
 	font-weight: 700;
+	line-height: 1.5;
 	letter-spacing: 0.06em;
+	text-align: left;
 	text-transform: uppercase;
 	color: var(--cs-side-muted);
+	cursor: pointer;
+}
+
+.ai-body .cs-nav-group:hover {
+	background: var(--cs-side-hover);
+	color: #fff;
 }
 
 .ai-body .cs-nav-group:first-child {
 	margin-top: 4px;
 }
 
+.ai-body .cs-nav-children .cs-nav-group {
+	margin-top: 4px;
+}
+
+/* 펼치면 아래, 접으면 오른쪽을 가리키는 꺾쇠 */
+.cs-nav-caret {
+	flex: 0 0 6px;
+	width: 6px;
+	height: 6px;
+	border-right: 1.5px solid currentColor;
+	border-bottom: 1.5px solid currentColor;
+	transform: rotate(45deg);
+	transition: transform 0.12s ease;
+}
+
+.cs-nav-group[aria-expanded="false"] .cs-nav-caret {
+	transform: rotate(-45deg);
+}
+
+.cs-nav-group[aria-expanded="false"] + .cs-nav-children {
+	display: none;
+}
+
 .ai-body .cs-nav-item {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	padding: 8px 10px;
+	padding: 8px 10px 8px calc(10px + var(--cs-depth, 0) * 12px);
 	margin: 1px 0;
 	border-radius: 8px;
 	color: var(--cs-side-text);
@@ -436,8 +480,14 @@ body.ai-body {
 		gap: 2px;
 	}
 
+	/* 가로 막대에서는 묶음 없이 화면 메뉴만 모두 늘어놓는다 */
 	.ai-body .cs-nav-group {
 		display: none;
+	}
+
+	.cs-nav-children,
+	.cs-nav-group[aria-expanded="false"] + .cs-nav-children {
+		display: contents;
 	}
 
 	.ai-body .cs-nav-item {

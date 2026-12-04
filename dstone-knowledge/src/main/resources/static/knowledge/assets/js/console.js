@@ -3,7 +3,7 @@
  *
  * 하는 일:
  *   - 왼쪽 메뉴를 그린다. 메뉴는 서버가 정한 "이 사람이 볼 수 있는 메뉴"다(GET /console/session 의 menus, 사용자 관리의 메뉴·권한).
- *     URL 이 없는 메뉴는 묶음 제목 줄이다. 맨 아래에 사용자 이름, [비밀번호 변경], [로그아웃]을 둔다.
+ *     URL 이 없는 메뉴는 묶음이다. 누르면 아래 메뉴가 접히고 펴지며, 접은 묶음은 브라우저에 기억한다. 맨 아래에 사용자 이름, [비밀번호 변경], [로그아웃]을 둔다.
  *   - 세션 정보(GET /console/session)를 한 번 받아 둔다. 로그인이 끊겼으면(401) 로그인 화면으로 보낸다.
  *   - 다른 앱으로 가는 링크(data-app-link="knowledge:/knowledge/search/search.html")의 주소를 채운다.
  *     앱마다 로그인이 따로라, 다른 앱 화면에서는 그 앱에 다시 로그인한다.
@@ -78,6 +78,80 @@ var DstoneConsole = (function () {
 		return "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">" + (ICONS[name] || "") + "</svg>";
 	}
 
+	/** 접어 둔 묶음의 menuId 를 담아 두는 곳. 앱마다 따로 기억한다 */
+	function closedKey() {
+		return "dstone.menu.closed:" + (location.pathname.split("/")[1] || "");
+	}
+
+	/** 접어 둔 묶음 목록. 저장소를 못 쓰는 브라우저에서는 모두 펼친다 */
+	function readClosed() {
+		try {
+			var list = JSON.parse(localStorage.getItem(closedKey()));
+			return Array.isArray(list) ? list : [];
+		} catch (e) {
+			return [];
+		}
+	}
+
+	function saveClosed(menuId, closed) {
+		var list = readClosed().filter(function (id) {
+			return id !== menuId;
+		});
+		if (closed) {
+			list.push(menuId);
+		}
+		try {
+			localStorage.setItem(closedKey(), JSON.stringify(list));
+		} catch (e) {
+			// 기억하지 못해도 접고 펴기는 된다
+		}
+	}
+
+	/**
+	 * 메뉴 목록을 parentId 에 따라 트리로 그린다. 지금 화면이 들어 있는 묶음은 접어 두었어도 펼친다.
+	 * 목록은 서버가 트리 순서(부모 다음에 자식)로 준다.
+	 */
+	function menuTree(menus, current) {
+		var byId = {};
+		var children = {};
+		menus.forEach(function (menu) {
+			byId[menu.menuId] = menu;
+		});
+		menus.forEach(function (menu) {
+			var parent = byId[menu.parentId] ? menu.parentId : "";
+			(children[parent] = children[parent] || []).push(menu);
+		});
+
+		var onPath = {};
+		menus.forEach(function (menu) {
+			if (menu.url === current) {
+				for (var up = byId[menu.parentId]; up && !onPath[up.menuId]; up = byId[up.parentId]) {
+					onPath[up.menuId] = true;
+				}
+			}
+		});
+		var closed = readClosed();
+
+		function draw(parentId, depth) {
+			var html = "";
+			(children[parentId] || []).forEach(function (menu) {
+				var indent = " style=\"--cs-depth:" + depth + "\"";
+				if (menu.url) {
+					var on = current === menu.url;
+					html += "<a href=\"" + escapeHtml(menu.url) + "\" class=\"cs-nav-item" + (on ? " cs-nav-on" : "") + "\"" + indent + (on ? " aria-current=\"page\"" : "") + ">"
+						+ icon(menu.icon) + "<span>" + escapeHtml(menu.menuName) + "</span></a>" + draw(menu.menuId, depth + 1);
+					return;
+				}
+				var open = onPath[menu.menuId] || closed.indexOf(menu.menuId) < 0;
+				html += "<button type=\"button\" class=\"cs-nav-group\" data-menu-id=\"" + escapeHtml(menu.menuId) + "\" aria-expanded=\"" + (open ? "true" : "false") + "\"" + indent + ">"
+					+ "<span>" + escapeHtml(menu.menuName) + "</span><i class=\"cs-nav-caret\" aria-hidden=\"true\"></i></button>"
+					+ "<div class=\"cs-nav-children\">" + draw(menu.menuId, depth + 1) + "</div>";
+			});
+			return html;
+		}
+		return draw("", 0);
+	}
+
 	/**
 	 * 왼쪽 메뉴를 그린다.
 	 * options: {brand: "AI", mark: "AI", home: "/ai/index.html"}. 메뉴 목록은 서버가 준다(session().menus).
@@ -98,17 +172,7 @@ var DstoneConsole = (function () {
 		session().then(function (info) {
 			// 메뉴에 없는 화면은 <body data-menu="메뉴 주소">로 어느 메뉴에 속하는지 알린다
 			var current = document.body.getAttribute("data-menu") || location.pathname;
-			var html = "";
-			info.menus.forEach(function (menu) {
-				if (!menu.url) {
-					html += "<p class=\"cs-nav-group\">" + escapeHtml(menu.menuName) + "</p>";
-					return;
-				}
-				var on = current === menu.url;
-				html += "<a href=\"" + escapeHtml(menu.url) + "\" class=\"cs-nav-item" + (on ? " cs-nav-on" : "") + "\"" + (on ? " aria-current=\"page\"" : "") + ">"
-					+ icon(menu.icon) + "<span>" + escapeHtml(menu.menuName) + "</span></a>";
-			});
-			document.getElementById("cs-nav").innerHTML = html;
+			document.getElementById("cs-nav").innerHTML = menuTree(info.menus, current);
 			if (info.userId) {
 				var user = document.getElementById("cs-nav-user");
 				user.querySelector(".cs-nav-user-name").textContent = info.userName || info.userId;
@@ -117,6 +181,13 @@ var DstoneConsole = (function () {
 			}
 		});
 		aside.addEventListener("click", function (event) {
+			var group = event.target.closest ? event.target.closest("button.cs-nav-group") : null;
+			if (group) {
+				var open = group.getAttribute("aria-expanded") !== "true";
+				group.setAttribute("aria-expanded", open ? "true" : "false");
+				saveClosed(group.getAttribute("data-menu-id"), !open);
+				return;
+			}
 			if (event.target && event.target.id === "cs-logout") {
 				fetch("/console/logout", { method: "POST" }).then(function () {
 					location.href = loginPage();
