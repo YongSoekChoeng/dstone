@@ -60,15 +60,19 @@ public class TestServerToolTest {
 	Path dir;
 
 	@Test
-	void Context_파일은_실행_층을_먼저_리비전을_나중에_겹친다() {
+	void Context_파일은_실행_층을_먼저_리비전을_나중에_겹친다() throws IOException {
 		File run = this.dir.resolve("run").toFile();
 		File rev = this.dir.resolve("rev/webapp").toFile();
+		write(new File(rev, "index.jsp"), "x");
+		write(new File(rev, "WEB-INF/lib/a.jar"), "x");
+		write(new File(rev, "WEB-INF/classes/sqlmap/LoginDao.xml"), "x");
 		TomcatBase.JndiResource jndi = new TomcatBase.JndiResource();
 		jndi.name = "jdbc/main";
 		jndi.url = "jdbc:mysql://db:3306/app";
 		jndi.username = "app";
 		jndi.password = "p&w";
-		String xml = TomcatBase.contextXml(new File(run, "webapp"), new File(run, "classes"), rev, new File(rev, "WEB-INF/classes"), new File(rev, "WEB-INF/lib"), List.of(jndi));
+		String xml = TomcatBase.contextXml(new File(run, "webapp"), new File(run, "classes"), rev, new File(rev, "WEB-INF/lib"), List.of(jndi));
+		assertThat(xml).contains("webAppMount=\"/index.jsp\"").contains("webAppMount=\"/WEB-INF/lib\"").doesNotContain(new File(rev, "WEB-INF/classes").getAbsolutePath());
 		assertThat(xml).contains("PreResources").contains("webAppMount=\"/WEB-INF/classes\"").contains("PostResources");
 		assertThat(xml.indexOf("PreResources")).isLessThan(xml.indexOf("PostResources"));
 		assertThat(xml).contains("url=\"jdbc:dstonetest:jdbc:mysql://db:3306/app\"").contains("password=\"p&amp;w\"").contains("RewriteValve");
@@ -115,6 +119,9 @@ public class TestServerToolTest {
 		write(new File(src, "src/main/java/a/Keep.java"), "class Keep {}");
 		File overlay = this.dir.resolve("dev").toFile();
 		write(new File(overlay, "src/main/webapp/list.jsp"), "<p>new</p>");
+		write(new File(overlay, "src/main/resources/sqlmap/catalog/EquipmentDao.xml"), "<new/>");
+		write(new File(src, "target/classes/sqlmap/login/LoginDao.xml"), "<login/>");
+		write(new File(src, "target/classes/sqlmap/catalog/EquipmentDao.xml"), "<old/>");
 		File deleteList = this.dir.resolve("delete.txt").toFile();
 		write(deleteList, "src/main/webapp/old.jsp\n");
 		RunLayer.Spec spec = new RunLayer.Spec();
@@ -142,6 +149,10 @@ public class TestServerToolTest {
 		assertThat(new File(spec.stageDir, "webapp/WEB-INF/web.xml")).as("web.xml의 res-ref-name은 바꾸지 않아 바뀐 파일이 아님").doesNotExist();
 		assertThat(new File(spec.stageDir, "webapp/list.jsp")).isFile();
 		assertThat(Files.readString(new File(spec.stageDir, "webapp/WEB-INF/rewrite.config").toPath(), StandardCharsets.UTF_8)).contains("^/old\\.jsp$ - [G]");
+
+		// 새 매퍼가 하나 들어와도 리비전의 매퍼가 같은 폴더에 남고, 같은 파일은 개발 결과가 덮는다
+		assertThat(new File(spec.stageDir, "classes/sqlmap/login/LoginDao.xml")).hasContent("<login/>");
+		assertThat(new File(spec.stageDir, "classes/sqlmap/catalog/EquipmentDao.xml")).hasContent("<new/>");
 
 		File live = this.dir.resolve("run/webapp").toFile();
 		assertThat(RunLayer.sync(new File(spec.stageDir, "webapp"), live)).containsExactlyInAnyOrder("list.jsp", "WEB-INF/rewrite.config");

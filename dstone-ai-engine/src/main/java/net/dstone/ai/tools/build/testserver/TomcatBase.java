@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,8 +20,8 @@ import java.util.regex.Pattern;
  * 설치된 Tomcat(CATALINA_HOME)의 conf를 복사하고, HTTP 포트만 빈 포트로 바꾸고, shutdown 포트와 AJP는 끄고, 사람이 등록한 다른 앱의 Context는 뺍니다.
  * 앱은 Context 파일(conf/Catalina/localhost/{이름}.xml) 하나로 올립니다.
  *   docBase       = runs/{실행ID}/webapp (실행 층, 쓰기 가능)
- *   PreResources  = runs/{실행ID}/classes → /WEB-INF/classes (컴파일·바꾼 설정이 먼저 읽힘)
- *   PostResources = 리비전의 웹 루트 → / (그리고 따로 입력한 클래스·lib 폴더)
+ *   PreResources  = runs/{실행ID}/classes → /WEB-INF/classes (리비전의 클래스·리소스 전체 + 바뀐 것. RunLayer가 만듦)
+ *   PostResources = 리비전의 웹 루트의 항목들 → / (WEB-INF/classes는 뺌. 그리고 따로 입력한 lib 폴더)
  * Resources는 Tomcat 8.5 이상에서만 됩니다. Context 파일의 수정 시각을 바꾸면 Tomcat이 그 앱을 다시 올립니다(context reload).
  * </pre>
  */
@@ -43,7 +44,7 @@ public final class TomcatBase {
 	 * @param staticPaths [주소, 폴더] 목록(테스트서버 정적 경로)
 	 */
 	public static File prepare(File tomcatHome, File base, int port, String contextPath, File runWebapp, File runClasses, File revWebRoot,
-		File revClasses, File revLib, List<JndiResource> resources, File driverJar, List<String[]> staticPaths, List<String> notes) throws IOException {
+		File revLib, List<JndiResource> resources, File driverJar, List<String[]> staticPaths, List<String> notes) throws IOException {
 		for (String name : new String[] { "conf", "work", "temp", "lib", "webapps" }) {
 			RunLayer.deleteTree(new File(base, name).toPath());
 			Files.createDirectories(new File(base, name).toPath());
@@ -68,7 +69,7 @@ public final class TomcatBase {
 		File contexts = new File(base, "conf/Catalina/localhost");
 		Files.createDirectories(contexts.toPath());
 		File descriptor = new File(contexts, contextName(contextPath) + ".xml");
-		Files.writeString(descriptor.toPath(), contextXml(runWebapp, runClasses, revWebRoot, revClasses, revLib, resources), StandardCharsets.UTF_8);
+		Files.writeString(descriptor.toPath(), contextXml(runWebapp, runClasses, revWebRoot, revLib, resources), StandardCharsets.UTF_8);
 		// 비밀번호가 들어 있으므로 주인만 읽게 한다(Windows는 무시됨)
 		descriptor.setReadable(false, false);
 		descriptor.setReadable(true, true);
@@ -84,7 +85,7 @@ public final class TomcatBase {
 	}
 
 	/** 앱의 Context 파일 내용입니다. */
-	public static String contextXml(File runWebapp, File runClasses, File revWebRoot, File revClasses, File revLib, List<JndiResource> resources) {
+	public static String contextXml(File runWebapp, File runClasses, File revWebRoot, File revLib, List<JndiResource> resources) {
 		StringBuilder out = new StringBuilder();
 		out.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
 		out.append("<!-- dstone-ai-engine 테스트 서버. 실행 층이 먼저, 리비전이 나중에 읽힙니다 -->\n");
@@ -93,12 +94,7 @@ public final class TomcatBase {
 		out.append("    <PreResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"").append(xml(runClasses.getAbsolutePath()))
 			.append("\" webAppMount=\"/WEB-INF/classes\" />\n");
 		if (revWebRoot != null) {
-			out.append("    <PostResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"").append(xml(revWebRoot.getAbsolutePath()))
-				.append("\" webAppMount=\"/\" />\n");
-		}
-		if (revClasses != null && (revWebRoot == null || !isUnder(revClasses, new File(revWebRoot, "WEB-INF/classes")))) {
-			out.append("    <PostResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"").append(xml(revClasses.getAbsolutePath()))
-				.append("\" webAppMount=\"/WEB-INF/classes\" />\n");
+			appendWebRoot(out, revWebRoot);
 		}
 		if (revLib != null && revLib.isDirectory() && (revWebRoot == null || !isUnder(revLib, new File(revWebRoot, "WEB-INF/lib")))) {
 			out.append("    <PostResources className=\"org.apache.catalina.webresources.DirResourceSet\" base=\"").append(xml(revLib.getAbsolutePath()))
@@ -115,6 +111,41 @@ public final class TomcatBase {
 		}
 		out.append("</Context>\n");
 		return out.toString();
+	}
+
+	/**
+	 * <pre>
+	 * 리비전의 웹 루트를 항목별로 겹칩니다. WEB-INF/classes는 뺍니다.
+	 * 통째로 겹치면 같은 클래스·리소스가 두 곳에 보여 classpath*:로 읽는 앱이 같은 매퍼를 두 번 읽습니다.
+	 * </pre>
+	 */
+	private static void appendWebRoot(StringBuilder out, File revWebRoot) {
+		for (File child : children(revWebRoot)) {
+			if (!"WEB-INF".equals(child.getName())) {
+				appendPost(out, child, "/" + child.getName());
+				continue;
+			}
+			for (File inner : children(child)) {
+				if (!"classes".equals(inner.getName())) {
+					appendPost(out, inner, "/WEB-INF/" + inner.getName());
+				}
+			}
+		}
+	}
+
+	private static File[] children(File dir) {
+		File[] files = dir.listFiles();
+		if (files == null) {
+			return new File[0];
+		}
+		Arrays.sort(files);
+		return files;
+	}
+
+	private static void appendPost(StringBuilder out, File file, String mount) {
+		String type = file.isDirectory() ? "DirResourceSet" : "FileResourceSet";
+		out.append("    <PostResources className=\"org.apache.catalina.webresources.").append(type).append("\" base=\"").append(xml(file.getAbsolutePath()))
+			.append("\" webAppMount=\"").append(xml(mount)).append("\" />\n");
 	}
 
 	/** Context 파일 이름(/ → ROOT, /a/b → a#b) */

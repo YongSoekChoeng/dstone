@@ -456,7 +456,7 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 				run.contextPath = contextPathOf(project, was);
 				List<String[]> staticPaths = this.staticPaths(project, run);
 				run.descriptor = TomcatBase.prepare(run.tomcatHome, new File(run.dir, "tomcat"), run.port, run.contextPath, new File(run.dir, "webapp"),
-					new File(run.dir, "classes"), webRoot, classesDir, libDir, jndi, run.driverJar, staticPaths, run.notes);
+					new File(run.dir, "classes"), webRoot, libDir, jndi, run.driverJar, staticPaths, run.notes);
 				run.differences.add("설치된 Tomcat에 사람이 등록해 둔 다른 앱(Context)은 띄우지 않았습니다.");
 			}
 			String problem = this.startProcess(run);
@@ -632,7 +632,7 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 				command.add("-Dspring.datasource.driver-class-name=" + TestDriverJar.DRIVER_CLASS);
 			}
 			command.add("-cp");
-			command.add(new File(run.dir, "classes").getAbsolutePath() + File.pathSeparator + run.resolved.get("classesDir") + File.pathSeparator
+			command.add(new File(run.dir, "classes").getAbsolutePath() + File.pathSeparator
 				+ run.resolved.get("libDir") + File.separator + "*" + File.pathSeparator + run.driverJar.getAbsolutePath());
 			command.add(String.valueOf(run.resolved.get("mainClass")));
 			command.add("--server.port=" + run.port);

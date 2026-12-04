@@ -35,7 +35,8 @@ import net.dstone.ai.tools.build.sandbox.SandboxPaths;
  *    - 프로젝트 DB의 JDBC URL → jdbc:dstonetest:{원래 URL}, 알려진 드라이버 클래스 → 테스트 드라이버 (개발 DB를 원복하려고)
  *    - JNDI 이름(프로젝트 DB의 JNDI 이름)을 java:comp/env 없이 찾는 리터럴 → java:comp/env/… (Tomcat은 그 아래에 둠)
  *    리비전 안에서 바꿀 후보 파일은 리비전마다 한 번만 찾아 둡니다(scan-*.txt).
- * 2. 합친 변경을 자리에 놓습니다. 웹 쪽 파일 → webapp, 리소스·소스 폴더의 Java 밖 파일 → classes, .java → compileJava로 컴파일해 classes.
+ * 2. classes에 리비전의 클래스·리소스를 모두 깔고, 그 위에 합친 변경을 놓습니다. 웹 쪽 파일 → webapp, 리소스·소스 폴더의 Java 밖 파일 → classes, .java → compileJava로 컴파일해 classes.
+ *    바뀐 것만 두면 classpath:sqlmap/&#42;&#42;처럼 '처음 찾은 폴더 하나'만 훑는 앱이 리비전의 파일을 놓칩니다. 그래서 리비전의 클래스 폴더는 따로 읽지 않습니다.
  * 3. 삭제 목록 가운데 웹 쪽 파일은 RewriteValve 규칙(WEB-INF/rewrite.config)으로 막습니다(410).
  * 결과는 stage 폴더에 만들고, 테스트 서버가 떠 있는 층과 비교해 바뀐 것만 옮깁니다(sync).
  * </pre>
@@ -135,7 +136,11 @@ public final class RunLayer {
 		}
 		Set<String> deleted = readDeleteList(spec.deleteList);
 
-		// 3) 자리에 놓기
+		// 3) 자리에 놓기. 리비전의 클래스·리소스를 먼저 깔고 바뀐 것으로 덮는다
+		if (spec.webRoot != null) {
+			copyIfDirectory(new File(spec.webRoot, "WEB-INF/classes"), classes);
+		}
+		copyIfDirectory(spec.classesDir, classes);
 		String webSource = webSourceOf(spec);
 		List<String> resourceSources = resourceSourcesOf(spec);
 		boolean hasJava = false;
@@ -479,6 +484,12 @@ public final class RunLayer {
 	private static void copy(File from, File to) throws IOException {
 		Files.createDirectories(to.getParentFile().toPath());
 		Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+	}
+
+	private static void copyIfDirectory(File from, File to) throws IOException {
+		if (from != null && from.isDirectory()) {
+			copyTree(from.toPath(), to.toPath());
+		}
 	}
 
 	public static void copyTree(final Path from, final Path to) throws IOException {
