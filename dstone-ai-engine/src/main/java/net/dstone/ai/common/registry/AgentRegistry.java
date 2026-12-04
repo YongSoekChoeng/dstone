@@ -247,6 +247,9 @@ public class AgentRegistry extends BaseObject {
 		if (definition.temperature() != null && (definition.temperature().doubleValue() < 0 || definition.temperature().doubleValue() > 2)) {
 			throw new IllegalStateException(where + "model.temperature는 0 이상 2 이하여야 합니다: " + definition.temperature());
 		}
+		if (definition.maxTokens() != null && definition.maxTokens().intValue() < 1) {
+			throw new IllegalStateException(where + "model.maxTokens는 1 이상이어야 합니다: " + definition.maxTokens());
+		}
 		// execution
 		AgentDefinition.Execution execution = definition.execution();
 		if (execution == null) {

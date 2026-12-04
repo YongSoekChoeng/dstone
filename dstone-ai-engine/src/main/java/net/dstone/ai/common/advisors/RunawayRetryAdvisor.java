@@ -32,6 +32,10 @@ import org.springframework.ai.chat.prompt.Prompt;
  * 지금처럼 AgentExecutor가 실패로 처리합니다.
  * 안내 줄은 다시 부르는 이번 요청에만 붙습니다. Tool 고리가 들고 있는 대화와 대화 기억(Redis)은 바꾸지 않습니다.
  *
+ * 버린 라운드는 LLM 로그 폴더에 "-RUNAWAY.log"로 남깁니다(추론 글의 앞과 끝, 출력 토큰).
+ * LlmLoggerAdvisor는 Tool 고리 바깥에 있어서 버린 응답을 보지 못합니다. 남기지 않으면 맴돈 이유를 나중에 볼 길이 없습니다
+ * (2026-12-03 실행 b48716d5: 아키텍처 설계가 네 번 맴돌았지만 무엇을 되풀이했는지 알 수 없었습니다).
+ *
  * 어디서 도는가:
  * ReasoningStripAdvisor(-110)·ToolResultCompactionAdvisor(-100)보다 안쪽, AgentCallStatsAdvisor(-50)보다 바깥입니다.
  * 그래서 버린 라운드와 다시 부른 라운드가 회차 로그에 모두 남습니다.
@@ -48,6 +52,12 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 
 	/** 안내에 붙일 버린 생각의 최대 글자 수입니다. */
 	static final int REASONING_HEAD_CHARS = 800;
+
+	/** 기록 파일에 남길 추론 글의 앞부분 글자 수입니다. */
+	static final int LOG_HEAD_CHARS = 3000;
+
+	/** 기록 파일에 남길 추론 글의 끝부분 글자 수입니다. 맴돈 모양은 끝에서 잘 보입니다. */
+	static final int LOG_TAIL_CHARS = 12000;
 
 	/** 다시 부를 때 붙이는 엔진 안내입니다. */
 	static final String NOTE = "[엔진 안내] 바로 앞 응답은 같은 생각을 되풀이하다가 출력 한도에 걸려 버려졌습니다. "
@@ -85,6 +95,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		this.retried = true;
 		String head = reasoningHead(response.chatResponse());
 		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를 버리고 한 번 다시 부릅니다");
+		LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, response.chatResponse()));
 		return callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, head));
 	}
 
@@ -123,6 +134,39 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		}
 		String text = String.valueOf(reasoning).strip();
 		return text.length() <= REASONING_HEAD_CHARS ? text : text.substring(0, REASONING_HEAD_CHARS) + " …";
+	}
+
+	/**
+	 * <pre>
+	 * 버린 라운드의 기록 글입니다. 추론 글의 앞부분과 끝부분, 출력 토큰 수를 담습니다.
+	 * 추론 글이 짧으면 통째로 담습니다.
+	 * </pre>
+	 *
+	 * @param agentId  Agent id
+	 * @param response 버린 응답
+	 */
+	static String discardedLog(String agentId, ChatResponse response) {
+		StringBuilder log = new StringBuilder();
+		log.append("[버린 라운드] agent=").append(agentId).append(" finishReason=LENGTH, 답 글과 Tool 호출 없음\n");
+		if (response != null && response.getMetadata() != null && response.getMetadata().getUsage() != null) {
+			log.append("출력 토큰=").append(response.getMetadata().getUsage().getCompletionTokens())
+				.append(", 입력 토큰=").append(response.getMetadata().getUsage().getPromptTokens()).append("\n");
+		}
+		Object reasoning = null;
+		if (response != null && response.getResult() != null && response.getResult().getOutput() != null
+			&& response.getResult().getOutput().getMetadata() != null) {
+			reasoning = response.getResult().getOutput().getMetadata().get(ReasoningStripAdvisor.REASONING_CONTENT);
+		}
+		String text = reasoning == null ? "" : String.valueOf(reasoning);
+		log.append("추론 글 길이=").append(text.length()).append("자\n\n");
+		if (text.length() <= LOG_HEAD_CHARS + LOG_TAIL_CHARS) {
+			log.append(text);
+		} else {
+			log.append("----- 앞부분 -----\n").append(text, 0, LOG_HEAD_CHARS)
+				.append("\n\n----- (가운데 ").append(text.length() - LOG_HEAD_CHARS - LOG_TAIL_CHARS).append("자 생략) -----\n\n")
+				.append("----- 끝부분 -----\n").append(text.substring(text.length() - LOG_TAIL_CHARS));
+		}
+		return log.toString();
 	}
 
 	/** 요청 대화 끝에 엔진 안내를 붙인 사본을 만듭니다. 받은 요청은 바꾸지 않습니다. */

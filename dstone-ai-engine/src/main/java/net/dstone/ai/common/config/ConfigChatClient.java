@@ -184,6 +184,19 @@ public class ConfigChatClient {
 	 * @param timeoutSeconds 이번 호출이 답을 기다리는 시간(초)입니다. 비어 있으면 provider 설정값을 씁니다. 지금은 provider가 openai일 때만 적용됩니다.
 	 */
 	public ChatOptions.Builder<?> requestOptions(String provider, String model, String reasoning, Double temperature, Integer timeoutSeconds) {
+		return this.requestOptions(provider, model, reasoning, temperature, timeoutSeconds, null);
+	}
+
+	/**
+	 * <pre>
+	 * 위와 같고, 응답 한 번의 출력 토큰 상한(Agent의 model.maxTokens)도 넣습니다.
+	 * 상한은 provider와 상관없이 같은 값(max_tokens)으로 갑니다. 추론 글도 이 상한을 함께 씁니다.
+	 * anthropic은 thinking 예산이 이 값보다 작아야 합니다(reasoning high면 4096보다 크게).
+	 * </pre>
+	 *
+	 * @param maxTokens 이번 호출의 출력 토큰 상한입니다. 비어 있으면 provider 설정값을 씁니다.
+	 */
+	public ChatOptions.Builder<?> requestOptions(String provider, String model, String reasoning, Double temperature, Integer timeoutSeconds, Integer maxTokens) {
 		ChatOptions.Builder<?> options = null;
 		if ("openai".equals(provider)) {
 			options = this.openAiOptions(reasoning, timeoutSeconds);
@@ -203,6 +216,12 @@ public class ConfigChatClient {
 				options = ChatOptions.builder();
 			}
 			options = options.temperature(temperature);
+		}
+		if (maxTokens != null) {
+			if (options == null) {
+				options = ChatOptions.builder();
+			}
+			options = options.maxTokens(maxTokens);
 		}
 		return options;
 	}

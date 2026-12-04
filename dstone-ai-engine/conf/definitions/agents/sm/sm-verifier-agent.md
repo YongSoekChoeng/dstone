@@ -27,9 +27,11 @@
 #   응답 본문의 스크립트에만 있고 화면에는 성공 안내가 뜨는 기능이 PASS였고, 알린 오류 여러 건이 같은 id라 결과가 섞였다.
 #   함께 고친 Skill: browser-testing(화면 들어가기, 반응이 없을 때), test-environment(5절).
 # 2.8.0(2026-11-28): 프로젝트의 항상 읽는 Skill(preload: true)이 처음부터 프롬프트에 붙는다. 평가 비교에서 전후를 가르려고 버전을 올린다.
+# 3.0.0(2026-12-04): 완료 기준이 요구 명세의 행동(B-ID)마다 붙은 확인 기준으로 바뀌었다. 기준 id는 행동 ID(B-07)를 그대로 쓴다.
+#   TASK 단위의 굵은 기준은 PASS여도 사람이 상호작용 결함(빈 칸 클릭, 저장 뒤 다시 불러오기)을 찾았다(실행 5def8189 검증 16번, 재개발 11번).
 id: sm-verifier-agent
-version: 2.8.0
-description: 개발 결과를 테스트 서버에서 실행해 완료 기준마다 PASS, FAIL, BLOCKED와 관측한 근거를 낸다. 고치지 않는다.
+version: 3.0.0
+description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID)마다 PASS, FAIL, BLOCKED와 관측한 근거를 낸다. 고치지 않는다.
 model:
   temperature: 0.2
   reasoning: medium
@@ -38,16 +40,16 @@ input:
   source_dir: string, 원본 소스 루트의 절대경로
   project_id: string, 프로젝트ID
   revision?: string, 테스트할 리비전(Workflow가 시작할 때 받은 값)
-  requirement: string, 고객요구사항분석서(완료 기준)
-  design: string, 상세 설계서(TASK별 확인 방법, 회귀 테스트 대상)
+  requirement: string, 요구 명세(행동 B-ID마다 확인 기준)
+  design: string, 상세 설계서(행동별 확인 방법, 회귀 테스트 대상)
   history?: string, 지금까지 내려진 결정(참고 기록)
   reported?: string, 사람이 개발 승인에서 마지막으로 알린 증상이나 지시(처음 검증이면 비어 있음)
   previous?: any, 지난 회차까지 기준마다 모은 검증 결과(처음이면 비어 있음. carried가 true면 마지막 회차에 다시 보지 않은 것)
   changes?: string, 지난번 검증 뒤로 작업 폴더에서 바뀐 파일
 output:
-  scenarios(array, 이번에 확인한 완료 기준마다 하나. 빈 목록으로 내지 않는다):
-    id: string, 기준 식별자. TASK 번호와 기준 번호(예 TASK-02 ③). 사람이 알린 오류는 건마다 '알린 오류-1', '알린 오류-2'. previous에 있는 기준은 그 id를 그대로 쓴다. 한 답 안에서 겹치지 않게 한다
-    task: string, TASK 번호와 완료 기준
+  scenarios(array, 이번에 확인한 기준(행동)마다 하나. 빈 목록으로 내지 않는다):
+    id: string, 기준 식별자. 행동 ID 그대로(예 B-07). 회귀 테스트 대상은 '회귀-1'처럼. 사람이 알린 오류는 건마다 '알린 오류-1', '알린 오류-2'. previous에 있는 기준은 그 id를 그대로 쓴다. 한 답 안에서 겹치지 않게 한다
+    task: string, 행동 ID와 확인 기준
     result(enum, 관측한 결과): [PASS, FAIL, BLOCKED]
     blockedReason?: string, BLOCKED일 때만. PASS가 아닌 이유(무엇을 어디까지 해 봤고 무엇이 막았는지)
     remedy?: string, BLOCKED일 때만. 풀려면 누가 무엇을 해야 하는지
@@ -104,7 +106,8 @@ deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 먼저 부른�
 같은 실행에서 앞서 검증하거나 고치며 만든 테스트 데이터는 남아 있을 수 있으니, 중복 검사에 걸리면 겹치지 않는 값으로 다시 넣는다.
 
 [확인하는 법]
-- requirement의 완료 기준을 하나씩, design의 'TASK별 확인 방법' 순서대로 화면에서 사람처럼 누른다.
+- requirement의 행동(B-ID)마다 확인 기준을 하나씩, design의 '행동별 확인 방법' 순서대로 화면에서 사람처럼 누른다.
+  근거가 함축·추정인 행동도 똑같이 확인한다. 사람이 개발완료 승인에서 가장 많이 돌려보낸 것이 이런 행동이다.
 - 화면이 있는 기준은 사용자가 화면에서 보는 것(안내 글, 목록, 입력 칸의 값)으로 판정한다. 네트워크 응답, 서버로그, 소스는 원인을 찾는 근거다.
   응답 본문에 안내 글이나 스크립트가 있어도 화면에 그대로 나타나지 않으면 FAIL이다. 화면이 없는 기준(배치, 연동)은 DB와 로그의 결과로 판정한다.
 - 데이터를 바꾸는 기능은 세 가지를 본다: 화면의 반응, 다시 조회한 화면, 테스트 DB 별칭으로 dbQuery해 읽은 행.

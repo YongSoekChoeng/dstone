@@ -158,20 +158,20 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 	@Test
 	void 리뷰어의_지적은_사람의_결정과_함께_수정_Agent에_간다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
-		Path requirement = this.write("01.customer_requirement.md", "# 요구사항\n");
-		this.chatModel.answerToolCalls("appendFile", this.appendArguments(requirement));
-		this.chatModel.answer("고친 파일: 01.customer_requirement.md");
+		// 요구 명세는 sm-requirement-analyze-agent가 지난 명세(previous)를 받아 JSON으로 다시 낸다(sm-workflow 3.0.0).
+		this.chatModel.answer("{\"projectId\": \"myApp\", \"summary\": \"s\", \"requests\": [], \"screens\": [], \"behaviors\": [], \"questions\": []}");
 
 		Map<String, Object> review = new LinkedHashMap<String, Object>();
 		review.put("pass", Boolean.FALSE);
 		review.put("reason", "REVIEWER_REASON");
 		WorkflowStepper flow = this.atStep("step06");
 		flow.put("review", review);
+		flow.put("spec", new LinkedHashMap<String, Object>(Map.of("projectId", "myApp")));
 		flow.step("step06");
 		flow.decide("요구사항분석서 수정", "HUMAN_COMMENT");
 		flow.step("step39");
 
-		assertThat(flow.currentStepId()).isEqualTo("step04");
+		assertThat(flow.currentStepId()).isEqualTo("step88");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("REVIEWER_REASON", "HUMAN_COMMENT");
 	}
 

@@ -170,3 +170,12 @@ The long runs are not the Skill: the 877 s run had two calls of 303 s / 345 s wi
 - 조치: `reasoning: medium`. 추론 글과 설계서(`writeFile` 내용, 1.7만~3.1만 토큰)가 같은 출력 한도를 나눠 쓰기 때문이다. `document-writing` Skill의 "머릿속에서 미리 써 보지 말고 바로 writeFile"은 이미 preload로 들어가 있었는데도 맴돌았다.
 - 바꾸지 않은 것: `max-tokens` 60000. 정상 라운드가 최대 39,915토큰까지 쓴다(`sm-developer-agent`).
 - 남은 것: 설계서 품질 비교(high로 쓴 qwen 설계서와 비교). 버린 라운드의 추론 글 끝을 `RunawayRetryAdvisor`가 남기게 하는 엔진 변경은 제안만 함.
+
+## 2026-12-04: sm-workflow 3.0.0 요구 명세와 엔진 보완(M1)
+
+- 근거·계획: `docs/temp/dstone-ai-sm-workflow-v2/01.계획.md`(7장이 반영 결과).
+- 맴돈 라운드의 추론 글: `RunawayRetryAdvisor`가 버리는 라운드를 LLM 로그에 `RUNAWAY`로 남긴다(토큰 수, 추론 앞 3천 자·끝 1만2천 자). 다음에 맴돌면 방아쇠를 로그로 확인한다.
+- `model.maxTokens`: Agent별 출력 상한. 아직 어느 Agent에도 적지 않았다(정상 라운드가 최대 39,915토큰). 맴도는 Agent가 다시 나오면 RUNAWAY 로그를 본 뒤 줄여 본다.
+- 공통 프롬프트에 "답과 문서는 한국어로". 1,168라운드 중 651이 영어였다.
+- `sm-requirement-analyze-reviewer-agent` `reasoning: low`: 통과/불통과 하나에 평균 출력 8,000토큰, 38초(23회).
+- 요구 명세 Agent 실측(qwen3.8-27b, 회의실 예약 요청서): Tool 없이 JSON 한 번, 43초, 행동 24·질문 8.

@@ -81,7 +81,7 @@ public class SmSettings {
 
 	/** 다음 실행이 이어받는 문서의 파일 이름 */
 	public List<String> carryOverDocuments() {
-		return this.list("carry-over-documents", "01.customer_requirement.md, 02.impact.md");
+		return this.list("carry-over-documents", "01.customer_requirement.json, 02.impact.md");
 	}
 
 	private List<String> list(String key, String fallback) {

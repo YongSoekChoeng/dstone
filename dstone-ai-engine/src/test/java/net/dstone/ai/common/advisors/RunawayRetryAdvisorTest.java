@@ -106,4 +106,16 @@ public class RunawayRetryAdvisorTest {
 		assertThat(RunawayRetryAdvisor.isRunaway(null)).isFalse();
 	}
 
+	@Test
+	void 버린_라운드의_기록에는_추론_글의_앞과_끝이_남는다() {
+		assertThat(RunawayRetryAdvisor.discardedLog("a", runaway())).contains("agent=a").contains("세션 설정이 빠져 있다. 이것이 원인이다.");
+
+		String longText = "앞" + "가".repeat(RunawayRetryAdvisor.LOG_HEAD_CHARS + RunawayRetryAdvisor.LOG_TAIL_CHARS) + "끝";
+		AssistantMessage message = AssistantMessage.builder().content("").properties(Map.of(ReasoningStripAdvisor.REASONING_CONTENT, longText)).build();
+		String log = RunawayRetryAdvisor.discardedLog("a",
+			new ChatResponse(List.of(new Generation(message, ChatGenerationMetadata.builder().finishReason("LENGTH").build()))));
+
+		assertThat(log).contains("----- 앞부분 -----\n앞").contains("(가운데 2자 생략)").endsWith("가끝");
+	}
+
 }

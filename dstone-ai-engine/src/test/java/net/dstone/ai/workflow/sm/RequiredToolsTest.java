@@ -25,7 +25,8 @@ import net.dstone.ai.support.WorkflowTestBase;
 /**
  * <pre>
  * Agent의 execution.requiredTools(꼭 성공해야 하는 Tool)를 확인합니다.
- * sm-requirement-analyze-agent(sm-workflow step03)는 requiredTools: [writeFile], onInvalidOutput: RETRY, maxAttempts: 2입니다.
+ * sm-architect-agent(sm-workflow step12 아키텍처 설계)는 requiredTools: [writeFile], onInvalidOutput: RETRY, maxAttempts: 2입니다.
+ * (sm-workflow 3.0.0 전에는 sm-requirement-analyze-agent로 확인했습니다. 그 Agent는 이제 JSON으로 답하고 Tool을 쓰지 않습니다.)
  * - writeFile 없이 "이제 작성합니다"라고만 답하면 한 번 더 부르고, 두 번 다 그러면 step이 실패합니다.
  * - 두 번째에 writeFile을 부르면 step은 성공합니다.
  * - tools.allowed에 없는 이름을 requiredTools에 적으면 [검사]에서 막힙니다.
@@ -35,9 +36,9 @@ public class RequiredToolsTest extends WorkflowTestBase {
 
 	private static final String WORKFLOW_ID = "sm-workflow";
 
-	private static final String STEP_ID = "step03";
+	private static final String STEP_ID = "step12";
 
-	private static final String AGENT_ID = "sm-requirement-analyze-agent";
+	private static final String AGENT_ID = "sm-architect-agent";
 
 	@Autowired
 	private DefinitionReloader reloader;
@@ -69,17 +70,17 @@ public class RequiredToolsTest extends WorkflowTestBase {
 	@Test
 	void 다시_불렀을_때_저장하면_성공한다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
-		Path doc = this.workDir.resolve("01.customer_requirement.md");
+		Path doc = this.workDir.resolve("03-1.design.md");
 		this.chatModel.answer("이제 산출물을 작성합니다.");
-		this.chatModel.answerToolCalls("writeFile", "{\"filePath\": \"" + doc.toString().replace("\\", "/") + "\", \"fileContents\": \"# 고객 요구사항\"}");
+		this.chatModel.answerToolCalls("writeFile", "{\"filePath\": \"" + doc.toString().replace("\\", "/") + "\", \"fileContents\": \"# 설계\"}");
 		this.chatModel.answer(doc.toString());
 
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, STEP_ID, this.stepInput());
 		flow.step(STEP_ID);
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
-		assertThat(flow.currentStepId()).isEqualTo("step04");
-		assertThat(Files.readString(doc)).isEqualTo("# 고객 요구사항");
+		assertThat(flow.currentStepId()).isEqualTo("step50");
+		assertThat(Files.readString(doc)).isEqualTo("# 설계");
 		assertThat(this.chatModel.prompts()).hasSize(3);
 	}
 
@@ -164,6 +165,8 @@ public class RequiredToolsTest extends WorkflowTestBase {
 		Map<String, Object> input = new LinkedHashMap<>();
 		input.put("base_dir", this.workDir.toString().replace("\\", "/"));
 		input.put("request", "## 현업요청\n이미지 게시판을 만들어 주세요.");
+		input.put("requirement", "# 요구 명세\n| B-01 | 목록을 보인다 |");
+		input.put("impact", "# 영향도\n| R-01 | B-01 | 신규 |");
 		return input;
 	}
 

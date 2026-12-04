@@ -48,7 +48,7 @@ import net.dstone.ai.common.definition.SchemaDefinition;
  *   id, version      (필수) 이름과 버전. 프롬프트나 계약을 바꾸면 version을 올립니다.
  *   role             사람이 읽는 역할 이름. 동작에는 영향이 없습니다.
  *   description      무엇을 하는 Agent인지. Sub Agent로 쓰이면 필수입니다(부모 LLM이 이걸 보고 고릅니다).
- *   model            provider / name / temperature / reasoning. 비우면 provider 기본값을 씁니다.
+ *   model            provider / name / temperature / reasoning / maxTokens. 비우면 provider 기본값을 씁니다.
  *   input, output    무엇을 받고 무엇을 돌려주는지(Picoschema). 비우면 둘 다 글자입니다.
  *   tools.allowed    LLM에게 보여 줄 Tool 이름. 비우면 Tool을 쓰지 않습니다.
  *   skills.allowed   필요할 때 꺼내 읽을 Skill 이름. 비우면 Skill을 쓰지 않습니다.
@@ -83,6 +83,9 @@ import net.dstone.ai.common.definition.SchemaDefinition;
  *     뽑아내기, 분류처럼 단순한 일은 none으로 끄면 빨라집니다.
  *     끄는 값이 off가 아니라 none인 이유: YAML은 off를 false로 읽습니다.
  *     provider마다 실제로 보내는 값은 common.config.ConfigChatClient.requestOptions()를 보세요.
+ *   - maxTokens: 응답 한 번에 쓸 수 있는 출력 토큰 상한. 비우면 provider 설정(spring.ai.{provider}.chat.options.max-tokens)입니다.
+ *     추론 글도 이 상한을 함께 씁니다. 판정처럼 답이 짧은 Agent에 낮게 두면, 생각이 맴돌 때 버리는 시간이 줄어듭니다.
+ *     너무 낮으면 긴 문서를 쓰는 라운드가 끊깁니다. 이 Agent의 평소 라운드 출력(AgentCallStatsAdvisor 로그)보다 넉넉하게 잡습니다.
  *
  * ■ tools.allowed
  *   tools: { allowed: [searchInFiles, readFile] }   ← 이 두 개만
@@ -177,8 +180,9 @@ public record AgentDefinition(
 	 * @param name        이 Agent만 다른 모델을 쓸 때 적는 모델 이름입니다. 없으면 provider 공통 기본 모델을 씁니다.
 	 * @param temperature 답의 무작위 정도입니다.
 	 * @param reasoning   추론 세기입니다(none / low / medium / high).
+	 * @param maxTokens   응답 한 번의 출력 토큰 상한입니다(추론 글 포함). 없으면 provider 설정값입니다.
 	 */
-	public record Model(String provider, String name, Double temperature, String reasoning) {
+	public record Model(String provider, String name, Double temperature, String reasoning, Integer maxTokens) {
 	}
 
 	/**
@@ -292,6 +296,11 @@ public record AgentDefinition(
 	/** model.temperature 값입니다. 적지 않았으면 null입니다. */
 	public Double temperature() {
 		return this.model == null ? null : this.model.temperature();
+	}
+
+	/** model.maxTokens 값입니다. 적지 않았으면 null입니다. */
+	public Integer maxTokens() {
+		return this.model == null ? null : this.model.maxTokens();
 	}
 
 	/** model.reasoning 값을 소문자로 다듬어 돌려줍니다. 적지 않았으면 null입니다. */

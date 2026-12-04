@@ -71,6 +71,29 @@ public class LlmLoggerAdvisor extends BaseObject implements CallAdvisor, StreamA
 		if(configProperty == null) {
 			configProperty = (ConfigProperty)SpringUtil.getBean(ConfigProperty.class);
 		}
+		write(configProperty, reqRes, msg);
+	}
+
+	/**
+	 * <pre>
+	 * REQ/RES 로그와 같은 폴더에 다른 기록을 하나 남깁니다. 파일 이름 끝이 "-{kind}.log"입니다.
+	 * 이 Advisor 바깥에서 버려지는 응답(예: RunawayRetryAdvisor가 버린 라운드)은 RES 로그에 남지 않아서, 그 Advisor가 직접 부릅니다.
+	 * 기록에 실패해도 호출을 막지 않습니다.
+	 * </pre>
+	 *
+	 * @param kind 파일 이름 끝에 붙일 종류(예: RUNAWAY)
+	 * @param msg  남길 내용
+	 */
+	public static void writeExtra(String kind, String msg) {
+		try {
+			write((ConfigProperty) SpringUtil.getBean(ConfigProperty.class), kind, msg);
+		} catch (RuntimeException e) {
+			// 기록은 덤입니다. 못 남겨도 LLM 호출은 그대로 갑니다.
+		}
+	}
+
+	/** 실행·step·Agent별 LLM 로그 폴더에 파일 하나를 씁니다. */
+	private static void write(ConfigProperty configProperty, String reqRes, String msg) {
 		String logPath = configProperty.getProperty("APP_HOME") + "/LOGS/" + configProperty.getProperty("APP_NAME") + "/llm/"+DateUtil.getToDate("yyyyMMdd");
 		String logFile =  DateUtil.getToDate("yyyyMMddHHmmss") + "-" + StringUtil.getRandomNumber(6);
 		

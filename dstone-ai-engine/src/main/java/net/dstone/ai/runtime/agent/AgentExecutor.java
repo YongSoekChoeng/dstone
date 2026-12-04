@@ -723,12 +723,12 @@ public class AgentExecutor extends BaseObject {
 			- 이 모델명은 이 Agent가 쓰는 provider(model.provider, 없으면 spring.ai.model.chat)의 것이어야 합니다.
 			  다른 provider가 쓰는 모델명을 넣으면, 지금 이 호출 시점에 그 provider의 API가 오류를
 			  돌려줍니다(앱이 시작될 때는 이 값이 맞는지 미리 검사해 주지 않습니다).
-			- Agent에 model.reasoning(추론 세기), model.temperature, execution.timeoutSeconds가 적혀 있으면 그것도 여기서 함께 실립니다.
+			- Agent에 model.reasoning(추론 세기), model.temperature, model.maxTokens, execution.timeoutSeconds가 적혀 있으면 그것도 여기서 함께 실립니다.
 			  적혀 있지 않으면 모델과 provider 설정의 기본 동작 그대로입니다.
 			- provider가 openai면 응답 대기 시간(spring.ai.openai.timeout)도 여기서 함께 실립니다.
 			  설정만으로는 적용되지 않아서 호출마다 넣어야 합니다(ConfigChatClient.requestOptions() 설명 참고).
 		************************************************************************/
-		ChatOptions.Builder<?> requestOptions = this.configChatClient.requestOptions(provider, model, agent.reasoningLevel(), agent.temperature(), agent.timeoutSeconds());
+		ChatOptions.Builder<?> requestOptions = this.configChatClient.requestOptions(provider, model, agent.reasoningLevel(), agent.temperature(), agent.timeoutSeconds(), agent.maxTokens());
 		if (requestOptions != null) {
 			spec = spec.options(requestOptions);
 		}
