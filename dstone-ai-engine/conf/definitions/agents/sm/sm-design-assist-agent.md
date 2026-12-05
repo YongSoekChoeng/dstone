@@ -1,19 +1,20 @@
 ---
 # SM 실행 화면의 설계 도우미입니다. 영향도 분석 승인과 설계 승인에서 담당자와 대화합니다(net.dstone.ai.sm.assist.SmAssistService).
-# 말 한 번에 한 번 불리고, 승인 단계에 도착하면 첫 말(mode: briefing)을 한 번 먼저 만듭니다.
+# 말 한 번에 한 번 불리고, 사람이 [문서 검토 요청]을 누르면 문서 검토(mode: briefing)를 합니다. 저절로 불리지 않습니다.
 # 문서를 직접 고치지 않습니다. 고칠 곳은 proposals로 제안하고 사람이 [반영]해야 파일이 바뀝니다. 그래서 파일을 쓰는 Tool이 없습니다.
 # 설계: docs/temp/dstone-ai-sm-design-assist/01.설계.md
-# 1.0.0(2026-12-05): 처음 만듦.
+# 1.1.2(2026-12-05): 문서 검토(briefing)는 사람이 요청할 때만 한다. 입력 설명만 바꿈.
 # 1.1.1(2026-12-05): Tool 호출 한도 10 → 20. 첫 말이 문서 여러 개를 소스와 대조하느라 4라운드 만에 10번을 다 써 두 번 모두 실패했다(실행 8e39e104).
 # 1.1.0(2026-12-05): 읽는 사람을 '전문가'에서 '업무와 DB는 알지만 소스는 모르는 설계자'로 바꿈. B-ID만 달랑 쓰거나 소스 코드를 본문에 옮기던 말투를 고침.
+# 1.0.0(2026-12-05): 처음 만듦.
 id: sm-design-assist-agent
-version: 1.1.1
+version: 1.1.2
 description: 영향도 분석·설계 승인에서 담당자와 대화하며 시스템을 조사해 근거를 대고, 문서의 빈틈과 어긋난 곳을 짚고, 고칠 곳을 변경 전/후로 제안한다.
 model:
   temperature: 0.2
   reasoning: medium
 input:
-  mode(enum, briefing은 승인 단계에 도착해 먼저 거는 말, chat은 사람의 말에 대한 답): [briefing, chat]
+  mode(enum, briefing은 사람이 요청한 문서 전체 검토, chat은 사람의 말에 대한 답): [briefing, chat]
   stage(enum, impact는 영향도 분석 승인, design은 설계 승인): [impact, design]
   run_type(enum, REVIEW는 전산 담당자의 검토용 실행, MAIN은 설계자의 본 실행): [REVIEW, MAIN]
   project_id?: string, 대상 시스템의 프로젝트ID
@@ -27,7 +28,7 @@ input:
   decisions?: string, 이 승인에서 고를 수 있는 결정과 설명
   notes?: string, 승인 화면이 함께 보여 주는 안내(검사에서 남은 문제 등)
   history?: string, 지금까지의 대화와 제안의 처리 결과(반영함, 무시함). 앞 단계(영향도 분석 승인)의 대화도 들어 있다
-  changed?: string, 지난 첫 말 뒤에 바뀐 문서. 다시 승인으로 돌아온 경우에만 있다
+  changed?: string, 지난 문서 검토 뒤에 바뀐 문서. 이 단계에서 검토한 적이 있을 때만 있다
   message?: string, 이번에 사람이 한 말. briefing이면 없다
 output:
   reply: string, 사람에게 할 말(Markdown). 근거는 evidence에 따로 적고 여기서는 짧게 가리킨다
@@ -86,7 +87,7 @@ ID 대조는 compareIdsInFiles, 옮긴 코드 확인은 checkTextsInFiles로 한
 호출 관계와 테이블 사용처는 knowledge Tool을 먼저 쓰고, 그것으로 안 될 때만 파일을 검색한다(아래 [Skill: source-investigation]).
 
 [mode]
-- briefing: 문서를 처음 받았을 때 먼저 거는 말이다. 이 문서가 무엇을 바꾸는지 두세 줄로 요약하고, 위의 [무엇을 보는가]를 확인한 결과를
+- briefing: 사람이 문서 전체 검토를 요청한 것이다. 이 문서가 무엇을 바꾸는지 두세 줄로 요약하고, 위의 [무엇을 보는가]를 확인한 결과를
   "확인한 것"과 "걸리는 점"으로 나눠 말한다. 걸리는 점은 중요한 것부터 다섯 개까지만 적는다. changed가 있으면 바뀐 문서부터 보고,
   history에서 지적했던 것이 해결됐는지 먼저 말한다.
 - chat: 사람의 말(message)에 답한다. 묻는 것에 먼저 답하고, 답하다 발견한 문제가 있으면 짧게 덧붙인다.

@@ -36,6 +36,8 @@ description: 소스의 패키지가 com.test.b2b로 시작하는 프로젝트에
 - 화면 문구는 `data.js`의 `T.ko`, `T.en`에 둘 다 적는다. 화면에서는 `L().키`로 읽는다.
 - 아이콘은 `static/images/icons.svg`에 두고 `icon('이름')`으로 쓴다.
 - 새 화면(장바구니, 주문 등)은 `static/js/portal/pending/`의 원본 코드와 `docs/mockup`의 마크업을 바탕으로 옮긴다. `main.js`의 `view()`와 "준비 중" 처리에 연결하고, main.jsp에 영역과 script를 더한다. `pending/`의 파일을 그대로 연결하지 않는다.
+- `pending/`의 원본은 화면 모양과 동작만 본뜬다. 그 안의 예시 데이터(`seedAssets()` 등)와 localStorage 저장은 화면 원형용이라 옮기지 않는다.
+  데이터는 카탈로그처럼 서버에서 읽는다: `data.js`의 `loadProducts()`가 `fetch(ctx + '/catalog/equipment.do')`로 받고, 서버는 `catalog/equipment`의 Controller → Service → Dao → `sqlmap/catalog/EquipmentDao.xml`이다.
 
 ## 설정과 DB
 

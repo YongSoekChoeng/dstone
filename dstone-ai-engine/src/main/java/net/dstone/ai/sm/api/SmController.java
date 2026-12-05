@@ -302,13 +302,13 @@ public class SmController extends BaseObject {
 
 	/* ============================== 설계 도우미 ============================== */
 
-	/** 실행 화면의 도우미 대화. 도우미가 붙는 승인에서 기다리면 첫 말 준비도 여기서 확인합니다 */
+	/** 실행 화면의 도우미 대화. 읽기만 하고 도우미를 부르지 않습니다 */
 	@GetMapping("/requests/{requestId}/runs/{executionId}/assist")
 	public Map<String, Object> assist(@PathVariable String requestId, @PathVariable String executionId, HttpServletRequest servletRequest) {
 		return this.assistService.view(requestId, executionId, this.user(servletRequest));
 	}
 
-	/** 도우미에게 말하기. 본문 {message}. 답은 뒤에서 만들고, 화면은 busy가 풀릴 때까지 다시 읽습니다. {recheck: true}면 첫 말을 새로 만듭니다 */
+	/** 도우미에게 말하기. 본문 {message}. 답은 뒤에서 만들고, 화면은 busy가 풀릴 때까지 다시 읽습니다. {recheck: true}면 문서 검토([문서 검토 요청])를 합니다 */
 	@PostMapping("/requests/{requestId}/runs/{executionId}/assist")
 	public Map<String, Object> talk(@PathVariable String requestId, @PathVariable String executionId, @RequestBody Map<String, Object> body,
 			HttpServletRequest servletRequest) {

@@ -54,8 +54,8 @@ import net.dstone.common.utils.StringUtil;
  * <pre>
  * 설계 도우미입니다. 영향도 분석 승인과 설계 승인에서 담당자와 대화합니다(설정 dstone.ai.sm.assist-*).
  *
- * - 첫 말: 실행이 그 승인에서 멈추면(SmAssistTrigger) 도우미가 문서를 먼저 확인해 말을 겁니다.
- *   문서가 지난번 첫 말 때와 같으면 다시 만들지 않습니다. 화면을 열 때도 한 번 더 확인합니다(서버를 다시 띄운 경우 등).
+ * - 문서 검토: 사람이 [문서 검토 요청]을 누를 때만 도우미가 문서 전체를 소스와 대조해 확인한 것과 걸리는 점을 말합니다(mode briefing).
+ *   승인에 도착하거나 화면을 열 때 저절로 하지 않습니다. 한 번에 1~5분이 걸리는데, 읽지 않는 검토가 결정·반영마다 되풀이됐기 때문입니다(2026-12-05).
  * - 대화: 사람의 말 한 번에 Agent를 한 번 부릅니다. Agent는 Tool로 시스템을 조사하므로 시간이 걸려 뒤에서 돌리고,
  *   화면은 busy가 풀릴 때까지 다시 읽습니다.
  * - 반영: Agent는 문서를 고치지 않고 변경 전/후만 제안합니다. 사람이 [반영]하면 실행 문서 저장과 같은 규칙(WorkFlowFileService)으로 고칩니다.
@@ -80,7 +80,7 @@ public class SmAssistService extends BaseObject {
 	public static final String STATE_APPLIED = "applied";
 	public static final String STATE_IGNORED = "ignored";
 
-	/** 도우미가 일하는 중인 요청. 같은 요청에서 첫 말과 대화가 겹치지 않게 합니다. */
+	/** 도우미가 일하는 중인 요청. 같은 요청에서 문서 검토와 대화가 겹치지 않게 합니다. */
 	private final Set<String> busy = ConcurrentHashMap.newKeySet();
 	/** 제안 반영은 문서와 처리 결과를 함께 바꾸므로 하나씩 합니다. */
 	private final Object applyLock = new Object();
@@ -125,7 +125,7 @@ public class SmAssistService extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 실행 화면이 읽는 대화입니다. 지금 도우미가 붙는 승인에서 기다리는데 첫 말이 없거나 지난 것이면 뒤에서 만들기 시작합니다.
+	 * 실행 화면이 읽는 대화입니다. 읽기만 하고 도우미를 부르지 않습니다(문서 검토는 [문서 검토 요청]으로만).
 	 * </pre>
 	 *
 	 * @return {active, stage, stepId, canTalk, busy, editable, messages}
@@ -133,16 +133,12 @@ public class SmAssistService extends BaseObject {
 	public Map<String, Object> view(String requestId, String executionId, SmUser user) {
 		WorkFlowExecution execution = this.requireRead(requestId, executionId, user);
 		Scene scene = this.sceneOf(executionId);
-		boolean preparing = false;
-		if (scene != null && !this.busy.contains(requestId) && !scene.hash.equals(this.lastBriefingHash(scene))) {
-			preparing = this.submitBriefing(executionId, false);
-		}
 		Map<String, Object> view = new LinkedHashMap<String, Object>();
 		view.put("active", Boolean.valueOf(scene != null));
 		view.put("stage", scene == null ? null : scene.stage);
 		view.put("stepId", scene == null ? null : scene.stepId);
 		view.put("canTalk", Boolean.valueOf(scene != null && this.canOperate(execution, user)));
-		view.put("busy", Boolean.valueOf(preparing || this.busy.contains(requestId)));
+		view.put("busy", Boolean.valueOf(this.busy.contains(requestId)));
 		view.put("editable", scene == null ? Collections.emptyList() : this.settings.assistEditable(scene.stage));
 		view.put("messages", this.messages(requestId));
 		return view;
@@ -185,13 +181,33 @@ public class SmAssistService extends BaseObject {
 		return this.view(requestId, executionId, user);
 	}
 
-	/** [다시 확인]: 문서가 그대로여도 첫 말을 새로 만듭니다. */
+	/** [문서 검토 요청]: 도우미가 지금 문서를 소스와 대조해 확인한 것과 걸리는 점을 말합니다. 답은 뒤에서 만듭니다. */
 	public Map<String, Object> recheck(String requestId, String executionId, SmUser user) {
 		this.requireTalk(requestId, executionId, user);
-		if (this.busy.contains(requestId)) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "도우미가 앞의 일을 하는 중입니다.");
+		if (!this.busy.add(requestId)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "도우미가 앞의 일을 하는 중입니다. 끝나면 다시 눌러 주십시오.");
 		}
-		this.submitBriefing(executionId, true);
+		final String finalExecutionId = executionId;
+		try {
+			this.workers.execute(new Runnable() {
+				@Override
+				public void run() {
+					try {
+						Scene latest = sceneOf(finalExecutionId);
+						if (latest != null) {
+							answer(latest, "briefing", null);
+						}
+					} catch (RuntimeException e) {
+						info("도우미가 문서 검토를 하지 못했습니다(executionId=" + finalExecutionId + "): " + e.getMessage());
+					} finally {
+						busy.remove(requestId);
+					}
+				}
+			});
+		} catch (RejectedExecutionException e) {
+			this.busy.remove(requestId);
+			throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "도우미가 다른 요청을 처리하느라 바쁩니다. 잠시 뒤에 다시 눌러 주십시오.");
+		}
 		return this.view(requestId, executionId, user);
 	}
 
@@ -268,54 +284,6 @@ public class SmAssistService extends BaseObject {
 		this.fileService.save(scene.executionId, path, changed, content.hash());
 	}
 
-	/* ============================== 첫 말 ============================== */
-
-	/** 실행이 승인 대기로 멈췄습니다(SmAssistTrigger). 도우미가 붙는 승인이면 첫 말을 준비합니다. */
-	public void arrived(String executionId) {
-		this.submitBriefing(executionId, false);
-	}
-
-	/** @return 뒤에서 만들기 시작했으면 true */
-	private boolean submitBriefing(final String executionId, final boolean force) {
-		try {
-			this.workers.execute(new Runnable() {
-				@Override
-				public void run() {
-					brief(executionId, force);
-				}
-			});
-			return true;
-		} catch (RejectedExecutionException e) {
-			this.info("도우미가 바빠 첫 말을 미뤘습니다(executionId=" + executionId + ")");
-			return false;
-		}
-	}
-
-	private void brief(String executionId, boolean force) {
-		Scene scene;
-		try {
-			scene = this.sceneOf(executionId);
-		} catch (RuntimeException e) {
-			this.info("도우미가 실행을 읽지 못했습니다(executionId=" + executionId + "): " + e.getMessage());
-			return;
-		}
-		if (scene == null || (!force && scene.hash.equals(this.lastBriefingHash(scene)))) {
-			return;
-		}
-		if (!this.busy.add(scene.requestId)) {
-			return;
-		}
-		try {
-			this.answer(scene, "briefing", null);
-		} finally {
-			this.busy.remove(scene.requestId);
-		}
-	}
-
-	private String lastBriefingHash(Scene scene) {
-		return this.store.text("selectLastBriefingHash", SmStore.params("requestId", scene.requestId, "executionId", scene.executionId, "stepId", scene.stepId));
-	}
-
 	/* ============================== Agent 부르기 ============================== */
 
 	/** Agent를 부르고 답을 남깁니다. 실패해도 예외를 올리지 않고 실패했다는 말을 남깁니다(뒤에서 돌기 때문입니다). */
@@ -372,8 +340,8 @@ public class SmAssistService extends BaseObject {
 			if (briefing) {
 				detail.put("docHashes", docHashes);
 			}
-			// 첫 말이 실패해도 지문을 남겨, 화면을 열 때마다 다시 부르지 않게 합니다. [다시 확인]으로 다시 부릅니다.
-			this.save(scene, "assistant", "failed", null, "답을 만들지 못했습니다. 잠시 뒤에 " + (briefing ? "[다시 확인]을 누르거나 " : "") + "다시 말씀해 주십시오. ("
+			// 문서 검토가 실패해도 그때의 지문을 남겨 둡니다. [문서 검토 요청]으로 다시 부릅니다.
+			this.save(scene, "assistant", "failed", null, "답을 만들지 못했습니다. 잠시 뒤에 " + (briefing ? "[문서 검토 요청]을 다시 누르거나 " : "") + "다시 말씀해 주십시오. ("
 				+ SmContent.cut(ProviderErrorMessage.of(e), 300) + ")", detail, briefing ? scene.hash : null);
 		}
 	}
@@ -500,7 +468,7 @@ public class SmAssistService extends BaseObject {
 		return text.toString();
 	}
 
-	/** 같은 단계의 지난 첫 말 뒤에 바뀐 문서. 처음이면 빈 글 */
+	/** 같은 단계의 지난 문서 검토 뒤에 바뀐 문서. 처음이면 빈 글 */
 	private String changedText(Scene scene, List<Map<String, Object>> messages) {
 		for (int i = messages.size() - 1; i >= 0; i--) {
 			Map<String, Object> message = messages.get(i);
@@ -515,7 +483,7 @@ public class SmAssistService extends BaseObject {
 					changed.add(doc.name + (before.containsKey(doc.name) ? " (바뀜)" : " (새로 생김)"));
 				}
 			}
-			return changed.isEmpty() ? "지난 첫 말 뒤에 바뀐 문서가 없습니다." : String.join(", ", changed);
+			return changed.isEmpty() ? "지난 문서 검토 뒤에 바뀐 문서가 없습니다." : String.join(", ", changed);
 		}
 		return "";
 	}
@@ -686,7 +654,7 @@ public class SmAssistService extends BaseObject {
 		PendingApproval pending;
 		Map<String, Object> request;
 		List<Doc> docs = new ArrayList<Doc>();
-		/** 단계와 문서 내용의 지문. 바뀌면 첫 말을 새로 만듭니다 */
+		/** 단계와 문서 내용의 지문. 문서 검토 기록에 남깁니다 */
 		String hash;
 
 		Doc doc(String name) {

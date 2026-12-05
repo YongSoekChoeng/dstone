@@ -3,7 +3,9 @@
  *
  * - 영향도 분석 승인·설계 승인에서 기다릴 때만 말할 수 있습니다(어느 승인인지는 서버 설정 dstone.ai.sm.assist-stages).
  *   그 밖의 때에는 지난 대화를 접어서 보여 줍니다.
- * - 도우미는 승인에 도착하면 먼저 문서를 확인해 말을 겁니다. 답은 서버가 뒤에서 만들어 busy가 풀릴 때까지 다시 읽습니다.
+ * - 도우미는 사람이 부를 때만 일합니다. [문서 검토 요청]은 문서 전체를 소스와 대조하고, [보내기]는 물은 것에 답합니다.
+ *   저절로 검토하지 않는 이유: 한 번에 1~5분이 걸려, 승인에 올 때마다 하면 읽지 않는 검토에 시간과 비용을 씁니다.
+ *   답은 서버가 뒤에서 만들어 busy가 풀릴 때까지 다시 읽습니다.
  *   다시 읽은 내용이 같으면 다시 그리지 않습니다(그리면 스크롤·펼친 근거·입력 포커스가 풀려 화면이 흔들려 보입니다).
  * - 도우미가 답을 만드는 동안에는 입력창과 [보내기]를 비활성화합니다.
  * - 수정 제안은 [반영]해야 문서가 바뀝니다. 의견 초안은 [의견에 넣기]로 승인 패널의 의견 칸에 붙입니다(결정은 사람이 보냅니다).
@@ -90,13 +92,15 @@ var DstoneSmAssist = (function () {
 		}
 		var head = el("div", { "class": "sm-between" }, [
 			el("div", {}, [el("h3", { text: "설계 도우미" }), el("span", { "class": "sm-muted", text: STAGES[view.stage] || view.stage })]),
-			view.canTalk ? button("다시 확인", recheck, "plain", view.busy) : null]);
+			view.canTalk ? button("문서 검토 요청", recheck, "plain", view.busy || sending) : null]);
 		var log = el("div", { "class": "sm-assist-log", "aria-live": "polite" }, messages.map(messageNode));
 		if (view.busy) {
 			log.appendChild(el("div", { "class": "sm-msg sm-wait" }, [el("span", { "class": "sm-spinner", "aria-hidden": "true" }),
 				"도우미가 문서와 시스템을 확인하고 있습니다… (몇십 초에서 몇 분)"]));
 		} else if (!messages.length) {
-			log.appendChild(el("p", { "class": "sm-muted", text: "아직 나눈 대화가 없습니다." }));
+			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk
+				? "궁금한 것을 아래에 물어보시거나, 문서 전체를 소스와 대조해 보려면 오른쪽 위 [문서 검토 요청]을 누르십시오. 검토는 몇십 초에서 몇 분 걸립니다."
+				: "아직 나눈 대화가 없습니다." }));
 		}
 		Sm.fill(box, el("div", { "class": "ai-panel sm-assist" }, [head,
 			el("p", { "class": "sm-muted sm-assist-guide", text: "시스템(분석 결과, 소스, DB)을 조사해 근거와 함께 답합니다. 고칠 곳은 제안만 하며, [반영]해야 문서가 바뀝니다." }),
@@ -141,7 +145,7 @@ var DstoneSmAssist = (function () {
 	}
 
 	function recheck() {
-		if (!confirm("도우미가 지금 문서를 처음부터 다시 확인합니다.")) {
+		if (!confirm("도우미가 지금 문서 전체를 소스와 대조해 확인한 것과 걸리는 점을 알려 드립니다. 몇십 초에서 몇 분 걸립니다.")) {
 			return;
 		}
 		Sm.api("POST", path(), { recheck: true }).then(show).catch(function (error) {
@@ -164,7 +168,7 @@ var DstoneSmAssist = (function () {
 		}
 		var detail = message.detail || {};
 		var bubble = el("div", { "class": "sm-assist-answer" + (message.kind === "failed" ? " sm-warn" : "") }, [
-			el("div", { "class": "sm-muted sm-assist-meta", text: (message.kind === "briefing" ? "도우미가 먼저 확인한 내용" : "도우미") + " · " + Sm.time(message.createdAt) }),
+			el("div", { "class": "sm-muted sm-assist-meta", text: (message.kind === "briefing" ? "도우미 문서 검토" : "도우미") + " · " + Sm.time(message.createdAt) }),
 			Sm.markdown(message.body)]);
 		var evidence = detail.evidence || [];
 		if (evidence.length) {

@@ -203,15 +203,6 @@
          WHERE REQUEST_ID = #{requestId} AND MESSAGE_ID = #{messageId}
     </select>
 
-    <!-- 이 실행·승인 step에서 마지막으로 만든 첫 말의 문서 지문. 같으면 첫 말을 다시 만들지 않는다 -->
-    <select id="selectLastBriefingHash" parameterType="java.util.Map" resultType="string">
-        SELECT DOC_HASH
-          FROM AI_SM_ASSIST_MESSAGE
-         WHERE REQUEST_ID = #{requestId} AND EXECUTION_ID = #{executionId} AND STEP_ID = #{stepId} AND KIND IN ('briefing', 'failed') AND DOC_HASH IS NOT NULL
-         ORDER BY MESSAGE_ID DESC
-         LIMIT 1
-    </select>
-
     <!-- 제안의 처리 결과를 적는다. 읽은 뒤에 다른 사람이 먼저 적었으면 0건 -->
     <update id="updateAssistDetail" parameterType="java.util.Map">
         UPDATE AI_SM_ASSIST_MESSAGE SET DETAIL_JSON = #{detailJson}
