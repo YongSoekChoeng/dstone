@@ -207,6 +207,11 @@
 }
 .sm-assist h3 { margin: 0; font-size: 18px; }
 .sm-assist-guide { margin: 4px 0 8px; }
+/* 도우미가 답을 만드는 동안: 입력창을 회색으로 막고, 대기 말에 도는 표시를 붙인다(크기가 고정이라 화면이 움직이지 않는다) */
+.ai-body .sm-composer-wait textarea:disabled { background: var(--cs-surface-3); color: var(--cs-muted); border-style: dashed; cursor: not-allowed; }
+.ai-body .sm-composer-wait button:disabled { cursor: not-allowed; opacity: 0.6; }
+.sm-spinner { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid var(--cs-border-strong); border-top-color: var(--cs-primary); border-radius: 50%; animation: sm-spin 0.9s linear infinite; }
+@keyframes sm-spin { to { transform: rotate(360deg); } }
 .sm-assist-log { flex: 1; min-height: 0; overflow: auto; padding-right: 4px; }
 .sm-assist-log-past { max-height: 560px; margin-top: 10px; }
 .sm-assist-past > summary { cursor: pointer; font-weight: 700; }

@@ -4,6 +4,8 @@
  * - 영향도 분석 승인·설계 승인에서 기다릴 때만 말할 수 있습니다(어느 승인인지는 서버 설정 dstone.ai.sm.assist-stages).
  *   그 밖의 때에는 지난 대화를 접어서 보여 줍니다.
  * - 도우미는 승인에 도착하면 먼저 문서를 확인해 말을 겁니다. 답은 서버가 뒤에서 만들어 busy가 풀릴 때까지 다시 읽습니다.
+ *   다시 읽은 내용이 같으면 다시 그리지 않습니다(그리면 스크롤·펼친 근거·입력 포커스가 풀려 화면이 흔들려 보입니다).
+ * - 도우미가 답을 만드는 동안에는 입력창과 [보내기]를 비활성화합니다.
  * - 수정 제안은 [반영]해야 문서가 바뀝니다. 의견 초안은 [의견에 넣기]로 승인 패널의 의견 칸에 붙입니다(결정은 사람이 보냅니다).
  */
 var DstoneSmAssist = (function () {
@@ -16,6 +18,7 @@ var DstoneSmAssist = (function () {
 	var POLL_MILLIS = 3000;
 
 	var box, options, view = null, timer = null, draft = "", sending = false;
+	var shown = null;   // 마지막으로 그린 대화(JSON). 같으면 다시 그리지 않는다
 
 	/**
 	 * @param target  대화 창을 그릴 자리
@@ -35,19 +38,18 @@ var DstoneSmAssist = (function () {
 		clearTimeout(timer);
 		return Sm.api("GET", path()).then(show).catch(function (error) {
 			view = null;
+			shown = null;
 			Sm.fill(box, el("div", { "class": "ai-panel sm-assist", text: "도우미 대화를 읽지 못했습니다: " + error.message }));
 			setActive(false);
 		});
 	}
 
 	function show(next) {
-		var keepScroll = box.querySelector(".sm-assist-log");
-		var atBottom = !keepScroll || keepScroll.scrollTop + keepScroll.clientHeight >= keepScroll.scrollHeight - 30;
-		view = next;
-		render();
-		var log = box.querySelector(".sm-assist-log");
-		if (log && atBottom) {
-			log.scrollTop = log.scrollHeight;
+		var text = JSON.stringify(next);
+		if (text !== shown) {
+			shown = text;
+			view = next;
+			redraw();
 		}
 		if (view.busy) {
 			timer = setTimeout(refresh, POLL_MILLIS);
@@ -58,6 +60,18 @@ var DstoneSmAssist = (function () {
 	function setActive(active) {
 		if (options.onLayout) {
 			options.onLayout(active);
+		}
+	}
+
+	/** 대화 목록이 맨 아래였으면 새 말이 보이게 맨 아래로, 아니면 보던 자리를 그대로 둔다 */
+	function redraw() {
+		var before = box.querySelector(".sm-assist-log");
+		var atBottom = !before || before.scrollTop + before.clientHeight >= before.scrollHeight - 30;
+		var top = before ? before.scrollTop : 0;
+		render();
+		var log = box.querySelector(".sm-assist-log");
+		if (log) {
+			log.scrollTop = atBottom ? log.scrollHeight : top;
 		}
 	}
 
@@ -79,7 +93,8 @@ var DstoneSmAssist = (function () {
 			view.canTalk ? button("다시 확인", recheck, "plain", view.busy) : null]);
 		var log = el("div", { "class": "sm-assist-log", "aria-live": "polite" }, messages.map(messageNode));
 		if (view.busy) {
-			log.appendChild(el("div", { "class": "sm-msg sm-wait" }, "도우미가 문서와 시스템을 확인하고 있습니다… (몇십 초에서 몇 분)"));
+			log.appendChild(el("div", { "class": "sm-msg sm-wait" }, [el("span", { "class": "sm-spinner", "aria-hidden": "true" }),
+				"도우미가 문서와 시스템을 확인하고 있습니다… (몇십 초에서 몇 분)"]));
 		} else if (!messages.length) {
 			log.appendChild(el("p", { "class": "sm-muted", text: "아직 나눈 대화가 없습니다." }));
 		}
@@ -89,17 +104,20 @@ var DstoneSmAssist = (function () {
 	}
 
 	function composer() {
-		var area = el("textarea", { rows: 3, value: draft, "aria-label": "도우미에게 할 말",
-			placeholder: "예: 이 메소드를 부르는 다른 화면이 있나요? / B-03의 설계가 빠진 것 같아요. (Ctrl+Enter로 보내기)",
+		// 도우미가 답을 만드는 동안에는 말을 받지 않으므로, 입력창부터 막아 기다리라는 뜻을 보여 준다
+		var waiting = view.busy || sending;
+		var area = el("textarea", { rows: 3, value: draft, "aria-label": "도우미에게 할 말", disabled: waiting,
+			placeholder: waiting ? "도우미가 답을 만드는 중입니다. 답이 오면 입력할 수 있습니다."
+				: "예: 이 메소드를 부르는 다른 화면이 있나요? / B-03의 설계가 빠진 것 같아요. (Ctrl+Enter로 보내기)",
 			oninput: function () { draft = area.value; } });
-		var send = button("보내기", function () { talk(area.value); }, null, view.busy || sending);
+		var send = button(waiting ? "답 기다리는 중" : "보내기", function () { talk(area.value); }, null, waiting);
 		area.onkeydown = function (event) {
 			if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
 				event.preventDefault();
 				talk(area.value);
 			}
 		};
-		return el("div", { "class": "sm-composer" }, [el("div", { "class": "sm-row" }, [area, send])]);
+		return el("div", { "class": "sm-composer" + (waiting ? " sm-composer-wait" : "") }, [el("div", { "class": "sm-row" }, [area, send])]);
 	}
 
 	function talk(text) {
@@ -107,12 +125,16 @@ var DstoneSmAssist = (function () {
 			return;
 		}
 		sending = true;
+		draft = text;
+		redraw();
 		Sm.api("POST", path(), { message: text }).then(function (next) {
 			draft = "";
 			sending = false;
+			shown = null;
 			show(next);
 		}).catch(function (error) {
 			sending = false;
+			shown = null;
 			Sm.fail(error);
 			refresh();
 		});
