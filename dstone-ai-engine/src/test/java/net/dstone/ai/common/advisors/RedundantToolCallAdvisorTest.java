@@ -133,18 +133,41 @@ public class RedundantToolCallAdvisorTest {
 	}
 
 	@Test
-	void 다른_Tool이_섞이거나_본문이_없으면_건드리지_않고_셈을_다시_한다() {
+	void 다른_Tool이_섞이면_건드리지_않고_셈을_다시_한다() {
 		RedundantToolCallAdvisor advisor = new RedundantToolCallAdvisor("a", loaded("gnx-crud-screen"), null);
 
 		assertThat(call(advisor, round("요약", skill("gnx-crud-screen"))).hasToolCalls()).isTrue();
 		// 다른 Tool이 섞인 응답: 셈이 처음부터 다시 시작
 		assertThat(call(advisor, round("파일을 읽겠습니다.", skill("gnx-crud-screen"), tool("readFileLines"))).hasToolCalls()).isTrue();
 		assertThat(call(advisor, round("요약", skill("gnx-crud-screen"))).hasToolCalls()).isTrue();
-		// 본문이 없는 응답도 셈을 끊는다
-		assertThat(call(advisor, round("", skill("gnx-crud-screen"))).hasToolCalls()).isTrue();
-		assertThat(call(advisor, round("요약", skill("gnx-crud-screen"))).hasToolCalls()).isTrue();
 		// 이제 두 번째 연속
 		assertThat(call(advisor, round("요약", skill("gnx-crud-screen"))).hasToolCalls()).isFalse();
+	}
+
+	@Test
+	void 본문_없이_받은_Skill만_부른_라운드도_셈에_넣고_본문이_나오면_끝낸다() {
+		// 2026-12-05 Windows 실행 8e39e104 sm-design-assist-agent 7~12회차: 본문 없는 재호출 셋 → 본문과 함께 재호출 → 본문 없는 재호출 → Tool 한도
+		ReadHistory history = loaded();
+		RedundantToolCallAdvisor advisor = new RedundantToolCallAdvisor("a", history, null);
+		assertThat(call(advisor, round("", skill("b2b-portal-screen"))).hasToolCalls()).isTrue();
+		history.recordSkill("b2b-portal-screen");
+		// 본문이 없으니 끊을 때가 지나도 기다린다
+		for (int i = 0; i < 3; i++) {
+			assertThat(call(advisor, round("", skill("b2b-portal-screen"))).hasToolCalls()).isTrue();
+		}
+		String answer = "두 가지 걸리는 점에 대한 대안을 정리했습니다. 1. 갱신 요청됨 상태에도 버튼을 둡니다.";
+		ChatResponse end = call(advisor, round(answer, skill("b2b-portal-screen")));
+		assertThat(end.hasToolCalls()).isFalse();
+		assertThat(end.getResult().getOutput().getText()).isEqualTo(answer);
+	}
+
+	@Test
+	void 본문이_나온_뒤의_본문_없는_재호출에서도_앞의_본문으로_끝낸다() {
+		RedundantToolCallAdvisor advisor = new RedundantToolCallAdvisor("a", loaded("b2b-portal-screen"), null);
+		assertThat(call(advisor, round("대안을 정리했습니다.", skill("b2b-portal-screen"))).hasToolCalls()).isTrue();
+		ChatResponse end = call(advisor, round("", skill("b2b-portal-screen")));
+		assertThat(end.hasToolCalls()).isFalse();
+		assertThat(end.getResult().getOutput().getText()).isEqualTo("대안을 정리했습니다.");
 	}
 
 	@Test
