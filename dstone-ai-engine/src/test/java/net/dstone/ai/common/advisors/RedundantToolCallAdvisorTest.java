@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClientRequest;
@@ -157,6 +159,25 @@ public class RedundantToolCallAdvisorTest {
 		}
 		String answer = "두 가지 걸리는 점에 대한 대안을 정리했습니다. 1. 갱신 요청됨 상태에도 버튼을 둡니다.";
 		ChatResponse end = call(advisor, round(answer, skill("b2b-portal-screen")));
+		assertThat(end.hasToolCalls()).isFalse();
+		assertThat(end.getResult().getOutput().getText()).isEqualTo(answer);
+	}
+
+	@Test
+	void Tool_한도를_다_쓴_뒤에_본문과_함께_부르면_바로_끝낸다() {
+		// 2026-12-05 Windows 실행 8e39e104 sm-design-assist-agent: 한도 10번을 조사에 다 쓰고 완성된 답을 쓰며 Tool을 또 불렀다
+		AtomicInteger used = new AtomicInteger(9);
+		RedundantToolCallAdvisor advisor = new RedundantToolCallAdvisor("a", loaded(), null).budget(used, 10, Set.of("readFileLines", "Skill"));
+		// 한도가 남아 있으면 건드리지 않는다
+		assertThat(call(advisor, round("조금 더 보겠습니다.", tool("readFileLines"))).hasToolCalls()).isTrue();
+		used.set(10);
+		// 본문이 없으면 기다린다(거절 안내를 보고 답을 쓰게)
+		assertThat(call(advisor, round("", skill("b2b-portal-screen"))).hasToolCalls()).isTrue();
+		String answer = "영향도분석서가 요구 명세·설계 범위와 정합합니다.";
+		ChatResponse end = call(advisor, round(answer, tool("checkTextsInFiles"), skill("b2b-portal-screen")));
+		// checkTextsInFiles는 횟수를 세는 Tool이 아니라(Sub Agent 같은 것) 끝내지 않는다
+		assertThat(end.hasToolCalls()).isTrue();
+		end = call(advisor, round(answer, tool("readFileLines")));
 		assertThat(end.hasToolCalls()).isFalse();
 		assertThat(end.getResult().getOutput().getText()).isEqualTo(answer);
 	}

@@ -2,6 +2,7 @@ package net.dstone.ai.runtime.agent;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -679,7 +680,15 @@ public class AgentExecutor extends BaseObject {
 		}
 		// 같은 Tool을 같은 인자로 연달아 불러 결과까지 같은지 세는 장부입니다(RepeatCallGuardCallback). Tool과 Sub Agent가 함께 씁니다.
 		RepeatCallGuardCallback.Tracker repeatTracker = new RepeatCallGuardCallback.Tracker();
-		List<ToolCallback> callbacks = new ArrayList<>(this.budgeted(agent, tools, succeededTools, writtenPaths, readHistory, repeatTracker));
+		// Tool 호출 횟수 장부입니다. 횟수를 세는 Tool들(ToolCallBudgetCallback)과, 한도를 다 쓴 뒤의 응답을 끝내는 RedundantToolCallAdvisor가 함께 봅니다.
+		int maxCalls = this.maxToolCalls(agent);
+		AtomicInteger usedCalls = new AtomicInteger();
+		List<ToolCallback> budgetedTools = this.budgeted(agent, tools, succeededTools, writtenPaths, readHistory, repeatTracker, usedCalls, maxCalls);
+		Set<String> budgetedNames = new HashSet<String>();
+		for (ToolCallback budgetedTool : budgetedTools) {
+			budgetedNames.add(budgetedTool.getToolDefinition().name());
+		}
+		List<ToolCallback> callbacks = new ArrayList<>(budgetedTools);
 		for (ToolCallback subAgentCallback : this.subAgentCallbacks(agent, caller, tasks, stepRef)) {
 			// Sub Agent와 TaskOutput은 세지 않습니다. 다만 사이에 불렸으면 "연달아"가 끊기도록 셈을 처음부터 다시 하게 감쌉니다.
 			callbacks.add(new RepeatCallGuardCallback(subAgentCallback, repeatTracker, agent.id(), true, 0, 0));
@@ -702,7 +711,7 @@ public class AgentExecutor extends BaseObject {
 		// 그 자리에서 끝냅니다(RedundantToolCallAdvisor). Tool 호출이 하나라도 있어야 의미가 있습니다.
 		if (!callbacks.isEmpty()
 			&& this.environment.getProperty(Constants.Agent.REDUNDANT_TOOL_END, Boolean.class, Boolean.TRUE).booleanValue()) {
-			spec = spec.advisors(new RedundantToolCallAdvisor(agent.id(), readHistory, repeatTracker));
+			spec = spec.advisors(new RedundantToolCallAdvisor(agent.id(), readHistory, repeatTracker).budget(usedCalls, maxCalls, budgetedNames));
 		}
 
 		// 같은 생각을 되풀이하다 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드는, 대화를 그대로 두고 한 번 다시 부릅니다(RunawayRetryAdvisor).
@@ -932,13 +941,11 @@ public class AgentExecutor extends BaseObject {
 	 * @param succeededTools 성공한 Tool 이름을 적어 둘 곳. 필요 없으면 null
 	 * @param writtenPaths   성공한 Tool이 쓴 파일 경로를 적어 둘 곳. 필요 없으면 null
 	 * @param readHistory    이 호출에서 읽은 파일 범위 장부. 주면 같은 범위를 다시 읽지 못하게 막습니다(RereadGuardCallback). 끄면 null
+	 * @param used           지금까지 부른 횟수. 여기서 감싼 Tool들과 RedundantToolCallAdvisor가 함께 봅니다
+	 * @param maxCalls       부를 수 있는 횟수(maxToolCalls())
 	 */
-	private List<ToolCallback> budgeted(AgentDefinition agent, List<ToolCallback> callbacks, Set<String> succeededTools, Set<String> writtenPaths, ReadHistory readHistory, RepeatCallGuardCallback.Tracker repeatTracker) {
-		int maxCalls = agent.maxToolCalls() != null ? agent.maxToolCalls().intValue() : this.intProperty(Constants.Agent.TOOL_MAX_CALLS, Constants.Agent.DEFAULT_TOOL_MAX_CALLS);
-		if (maxCalls <= 0) {
-			maxCalls = Constants.Agent.DEFAULT_TOOL_MAX_CALLS;
-		}
-		AtomicInteger used = new AtomicInteger();
+	private List<ToolCallback> budgeted(AgentDefinition agent, List<ToolCallback> callbacks, Set<String> succeededTools, Set<String> writtenPaths, ReadHistory readHistory,
+			RepeatCallGuardCallback.Tracker repeatTracker, AtomicInteger used, int maxCalls) {
 		// 꼭 해야 하는 Tool(requiredTools)을 아직 못 했으면 마지막 몇 번은 그 Tool 몫으로 남겨 둡니다(ToolCallBudgetCallback).
 		AtomicInteger reserveRefusals = new AtomicInteger();
 		// 같은 Tool을 같은 인자로 다시 불러 또 실패할 호출을 막는 기억입니다(RepeatFailureGuardCallback). 이 호출의 Tool들이 함께 씁니다.
@@ -960,6 +967,12 @@ public class AgentExecutor extends BaseObject {
 				.prerequisites(agent.toolPrerequisites()));
 		}
 		return result;
+	}
+
+	/** 이 Agent 호출에서 Tool을 부를 수 있는 횟수입니다. execution.maxToolCalls가 있으면 그 값, 없으면 dstone.ai.agent.tool.max-calls입니다. */
+	private int maxToolCalls(AgentDefinition agent) {
+		int maxCalls = agent.maxToolCalls() != null ? agent.maxToolCalls().intValue() : this.intProperty(Constants.Agent.TOOL_MAX_CALLS, Constants.Agent.DEFAULT_TOOL_MAX_CALLS);
+		return maxCalls <= 0 ? Constants.Agent.DEFAULT_TOOL_MAX_CALLS : maxCalls;
 	}
 
 	/** 숫자 설정값을 읽습니다. 설정이 없거나 음수면 기본값을 씁니다(0은 "끔"을 뜻할 수 있어서 그대로 돌려줍니다). */

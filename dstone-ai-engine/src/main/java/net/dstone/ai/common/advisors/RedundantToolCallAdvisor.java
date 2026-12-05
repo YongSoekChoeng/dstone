@@ -3,6 +3,8 @@ package net.dstone.ai.common.advisors;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
@@ -37,10 +39,15 @@ import net.dstone.ai.runtime.agent.SkillTool;
  *   그 밖의 Tool   바로 앞 호출과 Tool 이름과 인자가 같고, 그 호출이 같은 결과로 이미 2번 연달아 끝난 것(RepeatCallGuardCallback.Tracker)
  *                  그 사이에 다른 Tool이 실행되지 않았고(실행되면 장부가 처음부터 다시 셉니다) 결과가 두 번 같았으니, 또 불러도 같습니다.
  *                  기다리는 용도의 Tool(@RepeatableTool)은 장부에서 빠지므로 여기에 걸리지 않습니다.
+ *   한도를 다 쓴 뒤   Tool 호출 횟수(maxToolCalls)를 다 쓴 뒤에 부르는, 횟수를 세는 Tool은 무엇이든(budget()). 실행되지 않고 거절 안내만 돌아옵니다
+ *                  거절이 3번 쌓이면 ToolCallBudgetCallback이 Agent 호출을 실패시켜 처음부터 다시 하게 됩니다.
+ *     2026-12-05 Windows 실행 8e39e104: sm-design-assist-agent가 한도(10번)를 조사에 다 쓰고, 완성된 답을 본문에 쓰며 Tool을 또 불렀습니다.
+ *     두 번 시도 모두 같은 식으로 끝나 답을 버리고 첫 말이 실패했습니다. 받지 못한 Skill도 거절되므로 Skill 기준으로는 잡히지 않았습니다.
  *
  * 무엇을 하나:
  *   응답의 Tool 호출이 모두 위 기준에 든다 → 호출을 떼어 낸 응답을 돌려줍니다(그동안의 본문이 최종 답이 됩니다)
  *      Skill만 있을 때는 첫 재호출을 그대로 둡니다. "이미 받았다"는 안내를 보고 스스로 마무리할 기회를 한 번 주는 것입니다(연속 2번째에 끊음)
+ *      같은 결과 되풀이나 한도를 다 쓴 뒤의 호출이 섞여 있으면 기다리지 않고 바로 끊습니다
  *   그 밖의 응답 → 그대로 돌려주고 셈을 처음부터 다시 합니다
  * 호출을 뗀 응답이 돌아가면 hasToolCalls()가 false라 Tool 고리가 끝나고, 본문이 최종 답으로 AgentExecutor의 계약 검사
  * (output 모양, requiredTools, requiredWrites)를 그대로 거칩니다. 일을 안 하고 끝난 것을 가려내는 일은 그 검사가 합니다.
@@ -79,6 +86,11 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 	private final ReadHistory readHistory;
 	private final RepeatCallGuardCallback.Tracker tracker;
 
+	/** Tool 호출 횟수 장부(ToolCallBudgetCallback과 같은 것), 한도, 횟수를 세는 Tool 이름. budget()을 부르지 않으면 한도는 보지 않습니다 */
+	private AtomicInteger used;
+	private int maxCalls;
+	private Set<String> budgetedNames = Set.of();
+
 	/** 지금까지 연달아 나온, "달라질 것이 없는 호출뿐인" 응답의 수 */
 	private int streak;
 
@@ -94,6 +106,29 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 		this.agentId = agentId;
 		this.readHistory = readHistory;
 		this.tracker = tracker;
+	}
+
+	/**
+	 * <pre>
+	 * Tool 호출 한도를 함께 보게 합니다. 한도를 다 쓴 뒤에 횟수를 세는 Tool을 부르면 실행되지 않으므로 "또 불러도 달라질 것이 없는 호출"로 봅니다.
+	 * Sub Agent처럼 횟수를 세지 않는 Tool은 budgetedNames에 넣지 않습니다.
+	 * </pre>
+	 *
+	 * @param used          지금까지 부른 횟수(ToolCallBudgetCallback들과 함께 쓰는 것)
+	 * @param maxCalls      부를 수 있는 횟수
+	 * @param budgetedNames 횟수를 세는 Tool 이름
+	 * @return 자기 자신
+	 */
+	public RedundantToolCallAdvisor budget(AtomicInteger used, int maxCalls, Set<String> budgetedNames) {
+		this.used = used;
+		this.maxCalls = maxCalls;
+		this.budgetedNames = budgetedNames == null ? Set.of() : budgetedNames;
+		return this;
+	}
+
+	/** Tool 호출 한도를 다 썼고 이 Tool이 횟수를 세는 Tool인가 */
+	private boolean overBudget(String toolName) {
+		return this.used != null && this.used.get() >= this.maxCalls && this.budgetedNames.contains(toolName);
 	}
 
 	@Override
@@ -138,7 +173,7 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 	static final class Redundancy {
 		final String text;
 		final String toolNames;
-		/** 같은 결과가 이미 연달아 나온 호출이 하나라도 있는가(Skill 재호출만이면 false) */
+		/** 바로 끊을 호출(같은 결과가 이미 연달아 나온 호출, 한도를 다 쓴 뒤의 호출)이 하나라도 있는가(Skill 재호출만이면 false) */
 		final boolean sameResultRepeat;
 
 		Redundancy(String text, String toolNames, boolean sameResultRepeat) {
@@ -169,10 +204,12 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 			boolean skillAgain = this.readHistory != null && SkillTool.NAME.equals(toolCall.name())
 				&& this.readHistory.hasSkill(skillNameOf(toolCall.arguments()));
 			boolean sameAgain = this.tracker != null && this.tracker.identicalRuns(toolCall.name(), toolCall.arguments()) >= SAME_RESULT_RUNS;
-			if (!skillAgain && !sameAgain) {
+			boolean refused = this.overBudget(toolCall.name());
+			if (!skillAgain && !sameAgain && !refused) {
 				return null;
 			}
-			sameResultRepeat = sameResultRepeat || sameAgain;
+			// 같은 결과 되풀이와 한도 뒤의 호출은 또 불러도 소용이 없어 바로 끊습니다
+			sameResultRepeat = sameResultRepeat || sameAgain || refused;
 			names.append(names.length() == 0 ? "" : ", ").append(toolCall.name());
 		}
 		return new Redundancy(output.getText() == null ? "" : output.getText().strip(), names.toString(), sameResultRepeat);
