@@ -61,7 +61,7 @@ var DstoneSmHelper = (function () {
 	 * @return {node, area}
 	 */
 	function composer(settings) {
-		var area = el("textarea", { rows: 3, value: settings.value || "", "aria-label": "도우미에게 할 말", maxlength: settings.maxlength || 4000,
+		var area = el("textarea", { rows: 4, value: settings.value || "", "aria-label": "도우미에게 할 말", maxlength: settings.maxlength || 4000,
 			disabled: settings.waiting,
 			placeholder: settings.waiting ? "도우미가 답을 만드는 중입니다. 답이 오면 입력할 수 있습니다." : settings.placeholder,
 			oninput: function () { settings.onInput(area.value); },
@@ -75,8 +75,9 @@ var DstoneSmHelper = (function () {
 			} });
 		var send = button(settings.waiting ? "답 기다리는 중" : "보내기", function () { settings.onSend(area.value); }, null, settings.waiting);
 		var node = el("div", { "class": "sm-composer" + (settings.waiting ? " sm-composer-wait" : "") }, (settings.above || []).concat([
-			el("div", { "class": "sm-row" }, [settings.lead, area, send]),
-			el("div", { "class": "sm-muted sm-keys", text: "Enter 보내기 · Shift+Enter 줄바꿈" })]));
+			area,
+			// 입력칸이 대화 창 폭을 다 쓰도록 단추는 아래 줄에 둔다
+			el("div", { "class": "sm-composer-foot" }, [settings.lead, el("span", { "class": "sm-muted sm-keys", text: "Enter 보내기 · Shift+Enter 줄바꿈" }), send])]));
 		return { node: node, area: area };
 	}
 
