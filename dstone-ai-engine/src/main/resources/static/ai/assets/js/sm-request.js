@@ -14,8 +14,9 @@
 	var EXAMPLES = ["화면에 항목을 하나 더 보여 주면 좋겠습니다.", "무엇을 써야 할지 모르겠습니다.", "오류가 나서 신고하고 싶습니다."];
 
 	var app, options, view, requestId, messageInput;
-	// findings: undefined=아직 점검을 부탁하지 않음, null=살펴보는 중, 목록=결과, Error=실패
-	var state = { step: 1, current: 0, tab: "chat", busy: null, changed: [], undo: [], pending: [], typed: "", findings: undefined };
+	// findings: undefined=아직 점검을 부탁하지 않음, null=살펴보는 중, 목록=결과, Error=실패. 다시 점검하기 전까지 남긴다
+	// checked: 점검을 부탁할 때의 요청서. 지금과 다르면 결과가 낡았다고 알린다. prefill: 지적을 입력칸에 채워 둔 글
+	var state = { step: 1, current: 0, tab: "chat", busy: null, changed: [], undo: [], pending: [], typed: "", findings: undefined, checked: null, prefill: null };
 	var saving = Promise.resolve();
 	var freeTimer = null;
 
@@ -162,6 +163,10 @@
 
 	function say(text, attachmentIds, after) {
 		if (state.busy) {
+			return;
+		}
+		if (state.prefill && text === state.prefill.trim() && !state.pending.length) {
+			Sm.toast("'제 답:' 뒤에 답을 적어 주세요.");
 			return;
 		}
 		var ids = attachmentIds || state.pending.map(function (file) { return file.attachmentId; });
@@ -336,11 +341,7 @@
 	}
 
 	function go(step) {
-		flush().then(function () {
-			// 점검 결과는 요청서를 고치러 다녀오면 낡으므로 지운다. 점검은 단추를 눌러야 한다
-			if (step === 1) {
-				state.findings = undefined;
-			}
+		return flush().then(function () {
 			state.step = step;
 			render();
 			window.scrollTo(0, 0);
@@ -544,7 +545,7 @@
 				onchange: function () { change(function () { one.mode = kind[0]; }); } });
 			return el("label", {}, [radio, " " + kind[1]]);
 		}));
-		var list = el("div", { "class": "sm-fields" }, name);
+		var list = el("div", { "class": "sm-fields" }, [findingsNote(one), name]);
 		if (one.mode === "free") {
 			var free = el("textarea", { "aria-label": "자유 작성 내용", rows: 9, maxlength: 20000, value: one.free, disabled: !!state.busy,
 				placeholder: "원하는 대로 작성해 주십시오. 메일이나 메신저 내용을 붙여 넣으셔도 됩니다.",
@@ -593,8 +594,18 @@
 
 	/* ============================== 화면: 확인 ============================== */
 
+	/** 점검이 보는 것(요청서 내용과 첨부) */
+	function snapshot() {
+		return JSON.stringify([view.content.items, view.attachments.map(function (file) { return file.attachmentId; })]);
+	}
+
+	function outdated() {
+		return state.checked !== null && state.checked !== snapshot();
+	}
+
 	function check() {
 		state.findings = null;
+		state.checked = snapshot();
 		render();
 		Sm.api("POST", Sm.requestPath(requestId, "/check")).then(function (result) {
 			state.findings = result.findings || [];
@@ -607,10 +618,46 @@
 		});
 	}
 
+	function itemIndex(itemId) {
+		return view.content.items.map(function (one) { return one.id; }).indexOf(itemId);
+	}
+
+	/** 짚은 곳을 고치러 간다. 답만 덧붙이면 되게 입력칸에 지적을 채워 두되, 보내지 않은 글이 있으면 건드리지 않는다 */
+	function fix(finding) {
+		if (!state.typed.trim() || state.typed === state.prefill) {
+			state.prefill = "[점검에서 짚은 곳] " + finding.message + "\n제 답: ";
+			state.typed = state.prefill;
+		}
+		goEdit(itemIndex(finding.itemId)).then(function () {
+			if (messageInput && !messageInput.disabled && state.typed === state.prefill) {
+				messageInput.focus({ preventScroll: true });
+				messageInput.setSelectionRange(messageInput.value.length, messageInput.value.length);
+			}
+		});
+	}
+
+	/** 작성 화면의 요청서 위에, 이 항목과 요청 전체에 대한 지적을 보여 준다. 없으면 null */
+	function findingsNote(one) {
+		if (!draft() || !Array.isArray(state.findings)) {
+			return null;
+		}
+		var mine = state.findings.filter(function (finding) { return finding.itemId === one.id || itemIndex(finding.itemId) < 0; });
+		if (!mine.length) {
+			return null;
+		}
+		return el("div", { "class": "sm-note sm-findings-note" }, [
+			el("b", { text: "도우미가 짚은 곳" }),
+			outdated() ? el("div", { "class": "sm-muted", text: "고치기 전의 점검 결과입니다." }) : null,
+			el("ul", { "class": "sm-findings" }, mine.map(function (finding) {
+				return el("li", { text: (finding.itemId ? "" : "요청 전체 · ") + finding.message });
+			})),
+			el("div", { "class": "sm-actions" }, button("확인 화면으로 돌아가기", function () { go(2); }, "plain", !!state.busy))]);
+	}
+
 	function goEdit(index) {
 		state.current = index;
 		state.tab = "draft";
-		go(1);
+		return go(1);
 	}
 
 	function summary(one, index) {
@@ -653,14 +700,15 @@
 			body = el("p", { text: "더 확인할 내용을 찾지 못했습니다. 이대로 보내셔도 좋습니다." });
 		} else {
 			body = el("ul", { "class": "sm-findings" }, found.map(function (finding) {
-				var index = view.content.items.map(function (one) { return one.id; }).indexOf(finding.itemId);
+				var index = itemIndex(finding.itemId);
 				return el("li", {}, [(finding.itemId ? finding.itemId + " · " : "") + finding.message + " ",
-					index >= 0 ? button("이 항목 고치기", function () { goEdit(index); }, "link") : null]);
+					index >= 0 ? button("이 항목 고치기", function () { fix(finding); }, "link") : null]);
 			}));
 		}
 		return el("div", { "class": "ai-panel" }, [
 			Helper.head("보내기 전 점검", "모호하거나 서로 어긋난 곳, 빠진 곳을 짚어 드립니다. 참고용이며 판정이 아닙니다.",
 				button(found === undefined ? "점검 요청" : "다시 점검 요청", check, "plain", found === null)),
+			Array.isArray(found) && outdated() ? el("div", { "class": "sm-warn", text: "점검한 뒤에 요청서가 바뀌었습니다. 아래는 고치기 전의 결과입니다." }) : null,
 			body]);
 	}
 
