@@ -179,6 +179,45 @@
          WHERE REQUEST_ID = #{requestId} AND REVISION = #{revision}
     </update>
 
+    <!-- 설계 도우미의 대화 -->
+    <insert id="insertAssistMessage" parameterType="java.util.Map" useGeneratedKeys="true" keyProperty="messageId" keyColumn="message_id">
+        INSERT INTO AI_SM_ASSIST_MESSAGE (REQUEST_ID, EXECUTION_ID, STEP_ID, STAGE, ROLE, KIND, AUTHOR_ID, BODY, DETAIL_JSON, DOC_HASH)
+        VALUES (#{requestId}, #{executionId}, #{stepId}, #{stage}, #{role}, #{kind}, #{authorId,jdbcType=VARCHAR}, #{body},
+                #{detailJson,jdbcType=VARCHAR}, #{docHash,jdbcType=VARCHAR})
+    </insert>
+
+    <select id="selectAssistMessageList" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT M.MESSAGE_ID AS "messageId", M.EXECUTION_ID AS "executionId", M.STEP_ID AS "stepId", M.STAGE AS "stage", M.ROLE AS "role", M.KIND AS "kind",
+               M.AUTHOR_ID AS "authorId", U.USER_NAME AS "authorName", M.BODY AS "body", M.DETAIL_JSON AS "detailJson", M.DOC_HASH AS "docHash",
+               M.CREATED_AT AS "createdAt"
+          FROM AI_SM_ASSIST_MESSAGE M
+          LEFT JOIN ai_management_user U ON U.USER_ID = M.AUTHOR_ID
+         WHERE M.REQUEST_ID = #{requestId}
+         ORDER BY M.MESSAGE_ID
+    </select>
+
+    <select id="selectAssistMessage" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT MESSAGE_ID AS "messageId", EXECUTION_ID AS "executionId", STEP_ID AS "stepId", STAGE AS "stage", ROLE AS "role", KIND AS "kind",
+               BODY AS "body", DETAIL_JSON AS "detailJson"
+          FROM AI_SM_ASSIST_MESSAGE
+         WHERE REQUEST_ID = #{requestId} AND MESSAGE_ID = #{messageId}
+    </select>
+
+    <!-- 이 실행·승인 step에서 마지막으로 만든 첫 말의 문서 지문. 같으면 첫 말을 다시 만들지 않는다 -->
+    <select id="selectLastBriefingHash" parameterType="java.util.Map" resultType="string">
+        SELECT DOC_HASH
+          FROM AI_SM_ASSIST_MESSAGE
+         WHERE REQUEST_ID = #{requestId} AND EXECUTION_ID = #{executionId} AND STEP_ID = #{stepId} AND KIND IN ('briefing', 'failed') AND DOC_HASH IS NOT NULL
+         ORDER BY MESSAGE_ID DESC
+         LIMIT 1
+    </select>
+
+    <!-- 제안의 처리 결과를 적는다. 읽은 뒤에 다른 사람이 먼저 적었으면 0건 -->
+    <update id="updateAssistDetail" parameterType="java.util.Map">
+        UPDATE AI_SM_ASSIST_MESSAGE SET DETAIL_JSON = #{detailJson}
+         WHERE REQUEST_ID = #{requestId} AND MESSAGE_ID = #{messageId} AND DETAIL_JSON = #{expected}
+    </update>
+
     <insert id="insertFeedback" parameterType="java.util.Map">
         INSERT INTO AI_SM_FEEDBACK (REQUEST_ID, ITEM_ID, QUESTION, ASKED_BY) VALUES (#{requestId}, #{itemId,jdbcType=VARCHAR}, #{question}, #{askedBy})
     </insert>

@@ -45,6 +45,10 @@ import net.dstone.ai.runtime.agent.SkillTool;
  * 호출을 뗀 응답이 돌아가면 hasToolCalls()가 false라 Tool 고리가 끝나고, 본문이 최종 답으로 AgentExecutor의 계약 검사
  * (output 모양, requiredTools, requiredWrites)를 그대로 거칩니다. 일을 안 하고 끝난 것을 가려내는 일은 그 검사가 합니다.
  * 본문은 연속된 라운드 가운데 가장 긴 것을 씁니다. 같은 말을 되풀이하며 점점 짧아지는 경향이 있어서, 마지막 것이 가장 부실합니다.
+ * 구간 바로 앞 라운드가 "본문 + 아직 받지 않은 Skill 호출뿐"이었으면 그 본문도 후보에 넣습니다. 최종 답을 다 써 놓고 관례 Skill을 처음 불러 보는
+ * 일이 있어서입니다. 그 뒤 라운드들은 짧게 줄여 다시 쓰므로, 이 본문을 빼면 자세한 답을 잃습니다.
+ *   2026-12-05 WSL 실행: sm-design-assist-agent가 근거를 담은 답(2,749토큰)을 쓰며 Skill b2b-portal-screen을 처음 부르고,
+ *   뒤 두 라운드에서 49자로 줄인 답만 남아 근거가 모두 사라졌습니다. 이 Agent는 답 자체가 결과물입니다.
  * 본문이 비어 있으면 끝내지 않습니다(최종 답이 없는 것이라 반복 호출 가드에 맡깁니다).
  *
  * 어디서 도는가:
@@ -106,7 +110,8 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 		Redundancy redundancy = this.redundancyOf(chatResponse);
 		if (redundancy == null) {
 			this.streak = 0;
-			this.longestText = "";
+			// Skill을 처음 부르며 쓴 본문은 뒤따르는 구간의 후보로 남겨 둡니다(위 설명). 그 밖의 응답이면 비웁니다.
+			this.longestText = skillOnlyText(chatResponse);
 			return response;
 		}
 		this.streak++;
@@ -165,6 +170,23 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 			names.append(names.length() == 0 ? "" : ", ").append(toolCall.name());
 		}
 		return new Redundancy(output.getText().strip(), names.toString(), sameResultRepeat);
+	}
+
+	/** 응답이 본문과 Skill 호출만으로 되어 있으면 그 본문, 아니면 빈 글자입니다. */
+	static String skillOnlyText(ChatResponse chatResponse) {
+		if (chatResponse == null || chatResponse.getResults() == null || chatResponse.getResults().size() != 1) {
+			return "";
+		}
+		AssistantMessage output = chatResponse.getResult().getOutput();
+		if (output == null || output.getText() == null || output.getText().isBlank() || output.getToolCalls() == null || output.getToolCalls().isEmpty()) {
+			return "";
+		}
+		for (AssistantMessage.ToolCall toolCall : output.getToolCalls()) {
+			if (!SkillTool.NAME.equals(toolCall.name())) {
+				return "";
+			}
+		}
+		return output.getText().strip();
 	}
 
 	/** Skill Tool 인자({"command": "이름"})에서 Skill 이름을 꺼냅니다. 읽지 못하면 null입니다. */

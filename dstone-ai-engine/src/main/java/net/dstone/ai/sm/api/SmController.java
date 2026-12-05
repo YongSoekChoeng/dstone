@@ -34,6 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import net.dstone.ai.common.exception.ProviderErrorMessage;
+import net.dstone.ai.sm.assist.SmAssistService;
 import net.dstone.ai.sm.chat.SmChatService;
 import net.dstone.ai.sm.common.SmStore;
 import net.dstone.ai.sm.request.SmAttachmentService;
@@ -65,6 +66,8 @@ public class SmController extends BaseObject {
 	private SmRequestService requestService;
 	@Autowired
 	private SmChatService chatService;
+	@Autowired
+	private SmAssistService assistService;
 	@Autowired
 	private SmSplitService splitService;
 	@Autowired
@@ -295,6 +298,32 @@ public class SmController extends BaseObject {
 			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "담당자만 볼 수 있습니다.");
 		}
 		return this.runService.documents(requestId);
+	}
+
+	/* ============================== 설계 도우미 ============================== */
+
+	/** 실행 화면의 도우미 대화. 도우미가 붙는 승인에서 기다리면 첫 말 준비도 여기서 확인합니다 */
+	@GetMapping("/requests/{requestId}/runs/{executionId}/assist")
+	public Map<String, Object> assist(@PathVariable String requestId, @PathVariable String executionId, HttpServletRequest servletRequest) {
+		return this.assistService.view(requestId, executionId, this.user(servletRequest));
+	}
+
+	/** 도우미에게 말하기. 본문 {message}. 답은 뒤에서 만들고, 화면은 busy가 풀릴 때까지 다시 읽습니다. {recheck: true}면 첫 말을 새로 만듭니다 */
+	@PostMapping("/requests/{requestId}/runs/{executionId}/assist")
+	public Map<String, Object> talk(@PathVariable String requestId, @PathVariable String executionId, @RequestBody Map<String, Object> body,
+			HttpServletRequest servletRequest) {
+		if (Boolean.TRUE.equals(body.get("recheck"))) {
+			return this.assistService.recheck(requestId, executionId, this.user(servletRequest));
+		}
+		return this.assistService.talk(requestId, executionId, this.user(servletRequest), text(body, "message"));
+	}
+
+	/** 도우미의 수정 제안 하나를 반영하거나 무시합니다. 본문 {messageId, index, action: apply|ignore} */
+	@PostMapping("/requests/{requestId}/runs/{executionId}/assist/proposal")
+	public Map<String, Object> proposal(@PathVariable String requestId, @PathVariable String executionId, @RequestBody Map<String, Object> body,
+			HttpServletRequest servletRequest) {
+		return this.assistService.decideProposal(requestId, executionId, this.user(servletRequest), number(body, "messageId"), (int) number(body, "index"),
+			text(body, "action"));
 	}
 
 	/* ============================== 공통 ============================== */

@@ -102,6 +102,29 @@ public class RedundantToolCallAdvisorTest {
 	}
 
 	@Test
+	void Skill을_처음_부르며_쓴_긴_본문도_뒤따르는_구간의_답_후보가_된다() {
+		// 2026-12-05 sm-design-assist-agent: 근거를 담은 답을 쓰며 Skill을 처음 부르고, 그 뒤에는 줄인 답만 되풀이했다
+		ReadHistory history = loaded();
+		RedundantToolCallAdvisor advisor = new RedundantToolCallAdvisor("a", history, null);
+		String full = "영향도분석서를 소스·DB와 대조했습니다. 확인한 것: R-01 위치, R-02 현재 코드. 걸리는 점: aState()의 교차 영향.";
+		assertThat(call(advisor, round(full, skill("b2b-portal-screen"))).hasToolCalls()).isTrue();
+		history.recordSkill("b2b-portal-screen");
+		assertThat(call(advisor, round("제안을 드립니다.", skill("b2b-portal-screen"))).hasToolCalls()).isTrue();
+		ChatResponse end = call(advisor, round("제안을 드립니다.", skill("b2b-portal-screen")));
+		assertThat(end.hasToolCalls()).isFalse();
+		assertThat(end.getResult().getOutput().getText()).isEqualTo(full);
+	}
+
+	@Test
+	void 다른_Tool을_부른_라운드의_본문은_후보가_아니다() {
+		RedundantToolCallAdvisor advisor = new RedundantToolCallAdvisor("a", loaded("b2b-portal-screen"), null);
+		call(advisor, round("파일을 더 읽어 보겠습니다. 아주 긴 설명이 붙어 있습니다.", tool("readFileLines")));
+		call(advisor, round("요약", skill("b2b-portal-screen")));
+		ChatResponse end = call(advisor, round("요약", skill("b2b-portal-screen")));
+		assertThat(end.getResult().getOutput().getText()).isEqualTo("요약");
+	}
+
+	@Test
 	void 아직_받지_않은_Skill을_부르는_것은_건드리지_않는다() {
 		RedundantToolCallAdvisor advisor = new RedundantToolCallAdvisor("a", loaded(), null);
 		for (int i = 0; i < 4; i++) {

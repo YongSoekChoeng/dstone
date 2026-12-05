@@ -263,7 +263,7 @@ public class SmRunService extends BaseObject {
 	}
 
 	/** 실행의 작업 폴더. 실행 기록이 없거나 폴더가 아직 없으면 null */
-	private File workFolderOf(String executionId) {
+	public File workFolderOf(String executionId) {
 		WorkFlowExecution execution;
 		try {
 			execution = this.executionService.find(executionId);

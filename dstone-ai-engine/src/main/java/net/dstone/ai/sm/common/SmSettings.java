@@ -2,7 +2,9 @@ package net.dstone.ai.sm.common;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
@@ -87,6 +89,38 @@ public class SmSettings {
 	/** 다음 실행이 이어받는 문서의 파일 이름 */
 	public List<String> carryOverDocuments() {
 		return this.list("carry-over-documents", "01.customer_requirement.json, 02.impact.md");
+	}
+
+	/** 설계 도우미 Agent */
+	public String assistAgent() {
+		return this.get("assist-agent", "sm-design-assist-agent");
+	}
+
+	/**
+	 * <pre>
+	 * 설계 도우미가 붙는 승인 step과 그 단계 이름(impact, design). "step id: 단계"를 쉼표로 잇습니다.
+	 * 단계 이름마다 assist-documents-{단계}, assist-editable-{단계}를 둡니다.
+	 * </pre>
+	 */
+	public Map<String, String> assistStages() {
+		Map<String, String> stages = new LinkedHashMap<String, String>();
+		for (String pair : this.list("assist-stages", "step09: impact, step13: design")) {
+			int colon = pair.indexOf(':');
+			if (colon > 0) {
+				stages.put(pair.substring(0, colon).trim(), pair.substring(colon + 1).trim());
+			}
+		}
+		return stages;
+	}
+
+	/** 이 단계에서 도우미가 받는 문서의 파일 이름(앞의 것이 먼저 나온 문서). 작업 폴더에 없으면 요청 폴더에서 찾습니다 */
+	public List<String> assistDocuments(String stage) {
+		return this.list("assist-documents-" + stage, "");
+	}
+
+	/** 이 단계에서 도우미의 제안으로 바로 고칠 수 있는 문서의 파일 이름 */
+	public List<String> assistEditable(String stage) {
+		return this.list("assist-editable-" + stage, "");
 	}
 
 	private List<String> list(String key, String fallback) {

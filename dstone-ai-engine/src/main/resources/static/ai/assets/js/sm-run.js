@@ -6,7 +6,8 @@
  * (Agent가 이 모양의 답을 확정으로 반영합니다. Skill handling-instructions). 가장 최근에 쓴 문서의 항목이 '이번에 확인할 것'이고,
  * 다른 문서에 남은 항목은 접어 둡니다.
  *
- * 문서 보기·고치기는 workflow-doc-viewer.js, 개발 결과 받기는 workflow-deliverable.js를 같이 씁니다.
+ * 문서 보기·고치기는 workflow-doc-viewer.js, 개발 결과 받기는 workflow-deliverable.js, 설계 도우미 대화는 sm-assist.js를 같이 씁니다.
+ * 도우미가 붙는 승인(영향도 분석 승인, 설계 승인)에서는 승인 패널과 도우미 창을 나란히 놓습니다.
  * 할 수 있는 일은 서버(SmAccessPolicy)가 정하며, 화면은 담당이 아닌 단계의 입력을 숨길 뿐입니다.
  */
 document.addEventListener("DOMContentLoaded", function () {
@@ -32,6 +33,9 @@ document.addEventListener("DOMContentLoaded", function () {
 	var app = document.getElementById("sm-app");
 	var headBox = el("div", {});
 	var todoBox = el("div", {});
+	var assistBox = el("div", {});
+	// 도우미가 붙는 승인에서만 sm-run-split으로 나란히 놓는다(sm-assist.js의 onLayout)
+	var splitBox = el("div", {}, [todoBox, assistBox]);
 	var docsBox = el("div", {});
 	var historyBox = el("div", {});
 
@@ -52,8 +56,15 @@ document.addEventListener("DOMContentLoaded", function () {
 			throw new Error("이 요청의 실행이 아닙니다.");
 		}
 		DstoneAiDocViewer.init({ onSaved: function () { loadFiles(); } });
+		DstoneSmAssist.init(assistBox, {
+			requestId: requestId,
+			executionId: executionId,
+			onLayout: function (active) { splitBox.className = active ? "sm-run-split" : ""; },
+			onApplied: function () { loadFiles(); },
+			onOpinion: useOpinion
+		});
 		var deliverable = document.getElementById("wa-deliverable");
-		Sm.fill(app, [headBox, todoBox, docsBox, deliverable, historyBox]);
+		Sm.fill(app, [headBox, splitBox, docsBox, deliverable, historyBox]);
 		return load();
 	}).catch(function (error) {
 		Sm.fill(app, el("div", { "class": "ai-panel" }, [el("p", { text: error.message }), el("a", { "class": "cs-btn", href: page, text: "목록으로" })]));
@@ -81,6 +92,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				renderTodo();
 				renderHistory();
 				DstoneAiDeliverable.show(detail);
+				DstoneSmAssist.refresh();
 				schedule();
 				return loadFiles();
 			});
@@ -540,6 +552,21 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 
 		return el("section", { "class": "sm-choose" }, [el("h4", { text: "결정" }), list, el("div", { "class": "sm-actions" }, send)]);
+	}
+
+	/** 도우미의 의견 초안을 의견 칸 끝에 붙이고, 그 결정이 이 승인에 있으면 골라 둔다. 보내는 것은 사람이다 */
+	function useOpinion(decision, text) {
+		var routes = detail.pendingApproval ? detail.pendingApproval.routes || [] : [];
+		input.comment = input.comment.trim() ? input.comment.trim() + "\n\n" + text : text;
+		if (decision && routes.indexOf(decision) >= 0) {
+			input.choice = decision;
+		}
+		keepInput();
+		renderTodo();
+		var comment = document.getElementById("sm-comment");
+		if (comment) {
+			comment.scrollIntoView({ behavior: "smooth", block: "center" });
+		}
 	}
 
 	/* 입력하던 내용은 새로 고쳐도 남긴다(이 탭에서만) */

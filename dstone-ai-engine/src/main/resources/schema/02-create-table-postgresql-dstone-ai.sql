@@ -453,6 +453,23 @@ CREATE TABLE IF NOT EXISTS AI_SM_MESSAGE (
 );
 CREATE INDEX IF NOT EXISTS IDX_AI_SM_MESSAGE ON AI_SM_MESSAGE (REQUEST_ID, MESSAGE_ID);
 
+-- 설계 도우미의 대화(영향도 분석 승인, 설계 승인). 요청 하나에 한 줄기로 이어진다. 2026-12-05 전에 만든 DB는 이 두 문장을 한 번 실행한다.
+CREATE TABLE IF NOT EXISTS AI_SM_ASSIST_MESSAGE (
+    MESSAGE_ID          BIGSERIAL    PRIMARY KEY,
+    REQUEST_ID          VARCHAR(30)  NOT NULL,
+    EXECUTION_ID        VARCHAR(64)  NOT NULL,                   -- 대화가 오간 실행
+    STEP_ID             VARCHAR(50)  NOT NULL,                   -- 그때 기다리던 승인 step
+    STAGE               VARCHAR(20)  NOT NULL,                   -- impact / design
+    ROLE                VARCHAR(20)  NOT NULL,                   -- user / assistant
+    KIND                VARCHAR(20)  NOT NULL,                   -- chat / briefing(도우미가 먼저 건 말) / failed(답을 만들지 못함)
+    AUTHOR_ID           VARCHAR(50),
+    BODY                TEXT         NOT NULL,
+    DETAIL_JSON         TEXT,                                    -- 근거, 수정 제안(처리 결과 포함), 의견 초안, 질문 초안
+    DOC_HASH            VARCHAR(64),                             -- 첫 말을 만들 때 본 문서들의 지문
+    CREATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS IDX_AI_SM_ASSIST_MESSAGE ON AI_SM_ASSIST_MESSAGE (REQUEST_ID, MESSAGE_ID);
+
 CREATE TABLE IF NOT EXISTS AI_SM_ATTACHMENT (
     ATTACHMENT_ID       BIGSERIAL    PRIMARY KEY,
     REQUEST_ID          VARCHAR(30)  NOT NULL,
