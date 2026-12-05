@@ -73,6 +73,12 @@
 			+ (run.pendingRole && run.runType === "MAIN" ? " (" + (run.pendingRole === "ARCHITECT" ? "설계자" : run.pendingRole === "DEVELOPER" ? "개발자" : run.pendingRole) + " 결정)" : "");
 	}
 
+	/** 본 실행이 어느 승인에서 기다리는지. 같은 설계자 차례라도 승인이 여럿이라 이름을 따로 보인다 */
+	function approvalTag(run) {
+		return run && run.runType === "MAIN" && run.pendingStepName
+			? el("div", {}, el("span", { "class": "sm-tag sm-tag-info", text: run.pendingStepName })) : null;
+	}
+
 	function runUrl(requestId, run) {
 		return "/ai/sm/run.html?from=" + scope + "&requestId=" + encodeURIComponent(requestId) + "&executionId=" + encodeURIComponent(run.executionId);
 	}
@@ -109,7 +115,7 @@
 						el("td", { text: row.projectName || row.projectId }),
 						el("td", {}, [Sm.statusTag(row.status, true), row.openQuestions ? " 질문 " + row.openQuestions : null]),
 						el("td", { text: row.requesterName || row.requesterId }),
-						el("td", {}, [runText(row.run), runId(row.run)]),
+						el("td", {}, [runText(row.run), approvalTag(row.run), runId(row.run)]),
 						el("td", { text: Sm.time(row.updatedAt) })]);
 				}))]);
 			Sm.fill(listBox, el("div", { "class": "ai-panel" }, [
@@ -194,7 +200,7 @@
 
 		if (run) {
 			var box = el("div", { "class": run.status === "FAILED" ? "sm-warn" : "sm-note" }, [
-				el("div", { "class": "sm-between" }, [el("div", {}, [el("span", { text: runText(run) }), runId(run)]),
+				el("div", { "class": "sm-between" }, [el("div", {}, [el("span", { text: runText(run) }), approvalTag(run), runId(run)]),
 					el("a", { "class": "cs-btn", href: runUrl(requestId, run), text: run.status !== "WAITING_APPROVAL" || !run.canAct ? "실행 화면 열기" : run.runType === "MAIN" ? "결정하러 가기" : "의견 주고 문서 고치기" })]),
 				run.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: run.errorMessage }) : null,
 				run.runType === "MAIN" && run.status === "WAITING_APPROVAL" && !run.canAct && run.pendingRole

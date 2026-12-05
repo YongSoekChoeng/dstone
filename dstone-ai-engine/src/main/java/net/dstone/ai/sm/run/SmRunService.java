@@ -23,6 +23,7 @@ import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.api.service.WorkFlowExecutionService;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
 import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
+import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.common.expression.ContextResolver;
 import net.dstone.ai.common.registry.WorkFlowRegistry;
 import net.dstone.ai.common.security.ApiKeyAuthFilter;
@@ -317,6 +318,7 @@ public class SmRunService extends BaseObject {
 				if (approval != null) {
 					run.put("pendingRole", approval.approverRole());
 					run.put("pendingStepId", approval.stepId());
+					run.put("pendingStepName", this.stepNameOf(execution, approval.stepId()));
 				}
 			} catch (RuntimeException e) {
 				// 실행 기록을 지웠거나 Workflow 정의가 바뀐 경우에도 요청 화면은 열려야 합니다.
@@ -325,6 +327,19 @@ public class SmRunService extends BaseObject {
 			}
 		}
 		return runs;
+	}
+
+	/** <pre>
+	 * 화면에 보일 step 이름입니다. 정의의 name에서 흐름 순번(NN-)은 뗍니다. name이 없으면 null입니다.
+	 * </pre> */
+	private String stepNameOf(WorkFlowExecution execution, String stepId) {
+		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+		for (StepDefinition step : workflow.steps()) {
+			if (step.id().equals(stepId) && step.name() != null) {
+				return step.name().replaceFirst("^\\d+-", "");
+			}
+		}
+		return null;
 	}
 
 	private Map<String, Object> latest(String requestId, String runType) {
