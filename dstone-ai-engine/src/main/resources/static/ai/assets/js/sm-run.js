@@ -19,6 +19,13 @@ document.addEventListener("DOMContentLoaded", function () {
 	var PAGES = { ops: "/ai/sm/ops-review.html", design: "/ai/sm/ops-design.html", dev: "/ai/sm/dev.html" };
 	var ROLES = { ARCHITECT: "설계자", DEVELOPER: "개발자" };
 	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "결정 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패", CANCELLED: "취소됨" };
+	/** 승인 단계(도우미의 stage)마다 이 승인에서 볼 것 */
+	var STAGE_TIPS = {
+		spec: "요구 명세 리뷰가 통과하지 못했습니다. 이유를 모르겠으면 도우미에게 물어보세요.",
+		impact: "영향도 분석서에 바뀌는 화면·데이터가 빠짐없이 적혔는지 봐 주세요.",
+		design: "설계서가 요청한 내용을 모두 담았는지 봐 주세요. 승인하면 개발이 시작됩니다.",
+		develop: "컴파일·검증 결과의 경고를 보고, '개발 결과 받기'나 테스트 서버에서 직접 확인해 주세요."
+	};
 	var DECISION_HEADING = /^(#{1,6})\s+.*결정\s*필요/;
 	var STOP_RECEIVER = "실패로 끝냄";
 	var POLL_MILLIS = 3000;
@@ -32,6 +39,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	var app = document.getElementById("sm-app");
 	var headBox = el("div", {});
+	var tipBox = el("div", {});
 	var todoBox = el("div", {});
 	var assistBox = el("div", {});
 	// 도우미가 붙는 승인에서만 sm-run-split으로 나란히 놓는다(sm-assist.js의 onLayout)
@@ -60,15 +68,25 @@ document.addEventListener("DOMContentLoaded", function () {
 			requestId: requestId,
 			executionId: executionId,
 			onLayout: function (active) { splitBox.className = active ? "sm-run-split" : ""; },
+			onStage: showTip,
 			onApplied: function () { loadFiles(); },
 			onOpinion: useOpinion
 		});
 		var deliverable = document.getElementById("wa-deliverable");
-		Sm.fill(app, [headBox, splitBox, docsBox, deliverable, historyBox]);
+		var guide = Sm.guide("run", ["위 '지금 할 일'의 안내와 경고를 먼저 읽어 주세요.",
+				"아래 '문서'에서 문서를 열어 확인합니다. 모르는 것은 오른쪽 도우미에게 물어보세요.",
+				"'결정 필요 사항'에 답하고, 전할 말은 '의견'에 적어 주세요.",
+				"결정을 하나 고르고 [결정 보내기]를 누르면 다음 작업이 이어집니다."], "도우미는 담당자의 결정을 기다리는 단계에서만 나타납니다.");
+			Sm.fill(app, [headBox, guide, tipBox, splitBox, docsBox, deliverable, historyBox]);
 		return load();
 	}).catch(function (error) {
 		Sm.fill(app, el("div", { "class": "ai-panel" }, [el("p", { text: error.message }), el("a", { "class": "cs-btn", href: page, text: "목록으로" })]));
 	});
+
+	/** 지금 승인에서 볼 것 한 줄 */
+	function showTip(stage) {
+		Sm.fill(tipBox, STAGE_TIPS[stage] ? el("div", { "class": "sm-note", text: "이번 결정에서 볼 것: " + STAGE_TIPS[stage] }) : []);
+	}
 
 	/* ============================== 읽기 ============================== */
 

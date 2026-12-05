@@ -44,7 +44,11 @@
 				el("h2", { text: result.waiting ? "확인이 필요한 요청이 " + result.waiting + "건 있습니다" : "요청목록" }),
 				el("p", { text: "작성자의 확인이 필요한 요청을 먼저 표시합니다. 전체 " + result.total + "건" })]),
 			el("div", { "class": "sm-actions sm-list-actions" }, el("a", { "class": "cs-btn", href: "/ai/sm/request-write.html", text: "새 요청 쓰기" })),
-			rows.length ? null : el("div", { "class": "ai-panel", text: "아직 요청이 없습니다." })
+			Sm.guide("list", [
+				"새로 부탁할 일이 있으면 [새 요청 쓰기]를 눌러 주세요.",
+				"'답변하기'나 '확인 후 확정' 단추가 있는 요청은 전산팀이 기다리고 있습니다. 먼저 처리해 주세요.",
+				"쓰다 만 요청은 [이어서 쓰기]로 마저 작성해 보내 주세요."]),
+			rows.length ? null : el("div", { "class": "ai-panel", text: "아직 요청이 없습니다. [새 요청 쓰기]로 시작해 주세요." })
 		].concat(rows.map(card), [Sm.pager(result.page, result.pages, go)])));
 	}
 

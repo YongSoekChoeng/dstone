@@ -16,12 +16,27 @@
 		dev: { title: "개발", description: "내가 개발을 맡은 요청입니다. 승인할 단계가 있으면 실행 화면에서 결과를 확인하고 결정합니다.",
 			mine: function (row) { return row.run && row.run.pendingRole === "DEVELOPER" || row.status === "DEVELOP" && isBroken(row.run); } }
 	};
+	/** 화면마다 [할 일 순서, 덧붙이는 말] */
+	var GUIDES = {
+		ops: [["목록에서 '처리 필요' 표시가 있는 요청 번호를 눌러 주세요.",
+			"요청서를 읽고, 궁금하면 아래 도우미에게 묻거나 [검토용 분석 시작]으로 영향도를 먼저 확인해 주세요.",
+			"모자란 내용은 '현업에게 질문'으로 물어봅니다.",
+			"내용이 충분하면 [현업에 확정 요청]을 눌러 주세요.",
+			"현업이 확정하면 설계자와 개발자를 고르고 [설계 시작]을 눌러 주세요."], "일이 크면 [작업 나누기]로 여러 단계로 나눌 수 있습니다."],
+		design: [["목록에서 '처리 필요' 표시가 있는 요청 번호를 눌러 주세요.",
+			"[결정하러 가기]를 눌러 실행 화면에서 문서를 확인합니다.",
+			"실행 화면의 도우미에게 점검을 부탁한 뒤, 결정을 골라 보내 주세요."], "실행 중인 요청은 끝날 때까지 기다리면 화면이 저절로 바뀝니다."],
+		dev: [["목록에서 '처리 필요' 표시가 있는 요청 번호를 눌러 주세요.",
+			"[결정하러 가기]를 눌러 실행 화면에서 개발 결과를 확인합니다.",
+			"실행 화면의 도우미에게 직접 확인할 순서를 물어본 뒤, 승인하거나 의견을 적어 재개발을 보내 주세요."], "개발 결과 파일은 실행 화면의 '개발 결과 받기'에서 내려받습니다."]
+	};
 	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "승인 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패",
 		CANCELLED: "취소됨", UNKNOWN: "확인할 수 없음" };
 
 	var ANALYSIS_NOTICE = { NONE: "아직 검토용 분석을 하지 않았습니다.", STALE: "분석한 뒤에 요청 내용이 바뀌었습니다." };
 
 	var app, scope, options, listBox, detailBox;
+	var helperBox = el("div", {});   // 상세를 다시 그려도 도우미 창은 같은 자리를 쓴다
 	var selected = null;
 	var page = 1;
 	var timer = null;
@@ -33,7 +48,7 @@
 		listBox = el("div", {});
 		detailBox = el("div", {});
 		Sm.fill(app, [el("section", { "class": "cs-page-head" }, [el("h2", { text: SCOPES[scope].title }), el("p", { text: SCOPES[scope].description })]),
-			listBox, detailBox]);
+			Sm.guide(scope, GUIDES[scope][0], GUIDES[scope][1]), listBox, detailBox]);
 		Sm.api("GET", "options").then(function (result) {
 			options = result;
 			return loadList();
@@ -364,7 +379,22 @@
 			questions = null;
 		}
 
-		Sm.fill(detailBox, [head, columns, questions]);
+		var helping = scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT", "CONFIRMED"].indexOf(request.status) >= 0;
+		Sm.fill(detailBox, [head, columns, helping ? helperBox : null, questions]);
+		if (helping) {
+			DstoneSmAssist.init(helperBox, { requestId: requestId, onQuestion: question ? function (text) {
+				var box = detailBox.querySelector("textarea[aria-label='질문']");
+				if (!box || box.disabled) {
+					Sm.toast("지금은 질문을 넣을 수 없습니다. 실행이 끝난 뒤에 다시 눌러 주세요.");
+					return;
+				}
+				box.value = box.value ? box.value + "\n" + text : text;
+				box.scrollIntoView({ behavior: "smooth", block: "center" });
+				box.focus();
+				Sm.toast("질문 칸에 넣었습니다. 확인한 뒤 [질문 보내기]를 눌러 주세요.");
+			} : null });
+			DstoneSmAssist.refresh();
+		}
 		if (isActive(run)) {
 			watch(requestId, run.status);
 		}

@@ -179,7 +179,7 @@
          WHERE REQUEST_ID = #{requestId} AND REVISION = #{revision}
     </update>
 
-    <!-- 설계 도우미의 대화 -->
+    <!-- SM 도우미의 대화 -->
     <insert id="insertAssistMessage" parameterType="java.util.Map" useGeneratedKeys="true" keyProperty="messageId" keyColumn="message_id">
         INSERT INTO AI_SM_ASSIST_MESSAGE (REQUEST_ID, EXECUTION_ID, STEP_ID, STAGE, ROLE, KIND, AUTHOR_ID, BODY, DETAIL_JSON, DOC_HASH)
         VALUES (#{requestId}, #{executionId}, #{stepId}, #{stage}, #{role}, #{kind}, #{authorId,jdbcType=VARCHAR}, #{body},

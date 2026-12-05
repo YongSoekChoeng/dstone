@@ -9,8 +9,13 @@
 	var el = Sm.el;
 	var button = Sm.button;
 
-	var app, options, view, requestId;
-	var state = { step: 1, current: 0, tab: "chat", busy: null, changed: [], undo: [], pending: [], typed: "", findings: null };
+	var Helper = DstoneSmHelper;
+	/** 도우미에게 처음 건넬 만한 말 */
+	var EXAMPLES = ["화면에 항목을 하나 더 보여 주면 좋겠습니다.", "무엇을 써야 할지 모르겠습니다.", "오류가 나서 신고하고 싶습니다."];
+
+	var app, options, view, requestId, messageInput;
+	// findings: undefined=아직 점검을 부탁하지 않음, null=살펴보는 중, 목록=결과, Error=실패
+	var state = { step: 1, current: 0, tab: "chat", busy: null, changed: [], undo: [], pending: [], typed: "", findings: undefined };
 	var saving = Promise.resolve();
 	var freeTimer = null;
 
@@ -57,6 +62,9 @@
 		Sm.fill(app, [
 			el("section", { "class": "cs-page-head" }, [el("h2", { text: "무엇을 도와드릴까요?" }),
 				el("p", { text: "대상 시스템을 고르고 가까운 것을 선택해 주십시오. 한 요청에 여러 사안을 담을 수 있습니다." })]),
+			Sm.guide("write-start", ["바꾸고 싶은 시스템을 '대상 시스템'에서 골라 주세요.",
+				"가장 가까운 카드를 누르면 도우미와 대화하며 요청서를 씁니다.",
+				"직접 쓰고 싶으면 맨 아래 '자유롭게 작성하기'를 눌러 주세요."], "어느 것을 골라도 나중에 내용을 자유롭게 바꿀 수 있습니다."),
 			el("div", { "class": "sm-row" }, [el("label", { "for": "sm-project", text: "대상 시스템" }), project]),
 			el("div", { "class": "sm-start" }, [
 				card("화면 개선", "항목 추가, 순서 변경, 내려받기"),
@@ -329,15 +337,13 @@
 
 	function go(step) {
 		flush().then(function () {
-			state.step = step;
-			if (step === 2) {
-				state.findings = null;
+			// 점검 결과는 요청서를 고치러 다녀오면 낡으므로 지운다. 점검은 단추를 눌러야 한다
+			if (step === 1) {
+				state.findings = undefined;
 			}
+			state.step = step;
 			render();
 			window.scrollTo(0, 0);
-			if (step === 2) {
-				check();
-			}
 		});
 	}
 
@@ -377,7 +383,11 @@
 		var questions = openQuestions().length ? el("div", { "class": "sm-warn sm-between" }, [
 			el("span", { text: "전산팀의 질문이 " + openQuestions().length + "건 있습니다." }),
 			el("a", { href: "/ai/sm/request-list.html?id=" + encodeURIComponent(requestId), text: "답변하러 가기" })]) : null;
-		Sm.fill(app, [head(), questions, tabs, el("div", { "class": "sm-cols", "data-tab": state.tab }, [chatPanel(), draftPanel()])]);
+		var guide = Sm.guide("write", ["왼쪽 도우미에게 하고 싶은 일을 말하듯 적어 주세요. 오른쪽 요청서가 채워집니다.",
+			"화면 캡처나 파일이 있으면 [파일 첨부]로 함께 보내 주세요.",
+			"요청서의 '확인 필요' 표시는 맞으면 [맞습니다], 틀리면 [직접 수정]을 눌러 주세요.",
+			"다 되었으면 [전체 확인]을 눌러 보내기로 넘어갑니다."], "내용은 자동으로 저장됩니다. 나중에 이어서 쓰셔도 됩니다.");
+		Sm.fill(app, [head(), guide, questions, tabs, el("div", { "class": "sm-cols", "data-tab": state.tab }, [chatPanel(), draftPanel()])]);
 		var log = app.querySelector(".sm-log");
 		log.scrollTop = log.scrollHeight;
 		var changed = app.querySelector(".sm-flash");
@@ -390,44 +400,45 @@
 
 	function chatPanel() {
 		var log = el("div", { "class": "sm-log", "aria-live": "polite" }, view.messages.map(function (message) {
-			return el("div", { "class": "sm-msg" + (message.role === "user" ? " sm-me" : ""), text: message.body });
+			return message.role === "user" ? Helper.mine(message.body) : el("div", { "class": "sm-msg", text: message.body });
 		}));
 		var last = view.messages[view.messages.length - 1];
-		if (state.busy) {
-			log.appendChild(el("div", { "class": "sm-msg sm-wait", text: state.busy }));
+		var waiting = !!state.busy;
+		if (waiting) {
+			log.appendChild(Helper.waiting(state.busy));
 		} else if (last && last.role === "assistant" && last.choices && last.choices.length) {
 			log.appendChild(el("div", { "class": "sm-choices" }, last.choices.concat("잘 모르겠습니다").map(function (choice) {
 				return button(String(choice), function () { say(String(choice)); }, "plain");
 			})));
 		}
-		var input = el("textarea", { placeholder: "내용을 입력해 주십시오 (Enter 전송, Shift+Enter 줄바꿈)", "aria-label": "메시지", rows: 2, value: state.typed,
-			maxlength: 8000, disabled: !!state.busy,
-			oninput: function () { state.typed = input.value; },
-			onkeydown: function (event) {
-				if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-					event.preventDefault();
-					say(input.value.trim());
-				}
-			},
-			onpaste: function (event) {
+		var file = el("input", { type: "file", multiple: true, hidden: true, onchange: function () { upload(file.files); } });
+		var pending = state.pending.length ? el("div", { "class": "sm-files" }, [el("span", { "class": "sm-muted", text: "[보내기]를 누르면 함께 확인합니다:" })]
+			.concat(state.pending.map(function (one) { return el("span", { text: "📎 " + one.fileName }); }))) : null;
+		var started = view.messages.some(function (message) { return message.role === "user"; });
+		var composer = Helper.composer({ value: state.typed, waiting: waiting, maxlength: 8000,
+			placeholder: "하고 싶은 일을 편하게 적어 주세요.",
+			onInput: function (text) { state.typed = text; },
+			onSend: function (text) { say(text.trim()); },
+			onPaste: function (event) {
 				if (event.clipboardData.files.length) {
 					event.preventDefault();
 					upload(event.clipboardData.files);
 				}
-			} });
-		var file = el("input", { type: "file", multiple: true, hidden: true, onchange: function () { upload(file.files); } });
-		var pending = state.pending.length ? el("div", { "class": "sm-files" }, [el("span", { "class": "sm-muted", text: "[보내기]를 누르면 함께 확인합니다:" })]
-			.concat(state.pending.map(function (one) { return el("span", { text: "📎 " + one.fileName }); }))) : null;
-		var composer = el("div", { "class": "sm-composer",
-			ondragover: function (event) { event.preventDefault(); composer.classList.add("sm-drag"); },
-			ondragleave: function () { composer.classList.remove("sm-drag"); },
-			ondrop: function (event) { event.preventDefault(); composer.classList.remove("sm-drag"); upload(event.dataTransfer.files); } }, [
-			el("div", { "class": "sm-muted", text: "화면 캡처는 붙여 넣거나(Ctrl+V) 끌어다 놓으십시오. 이름·연락처 같은 개인정보는 가리고 올려 주십시오." }),
-			pending,
-			el("div", { "class": "sm-row" }, [button("파일 첨부", function () { file.click(); }, "plain", !!state.busy), input,
-				button("보내기", function () { say(input.value.trim()); }, null, !!state.busy)]),
-			file]);
-		return el("section", { "class": "ai-panel sm-chat", "aria-label": "대화" }, [log, composer]);
+			},
+			lead: button("파일 첨부", function () { file.click(); }, "plain", waiting),
+			above: [started ? null : Helper.examples("이렇게 시작해 보세요", EXAMPLES, function (text) {
+				state.typed = text;
+				messageInput.value = text;
+				messageInput.focus();
+			}, waiting),
+				el("div", { "class": "sm-muted", text: "화면 캡처는 붙여 넣거나(Ctrl+V) 끌어다 놓으세요. 이름·연락처 같은 개인정보는 가리고 올려 주세요." }), pending, file] });
+		messageInput = composer.area;
+		var node = composer.node;
+		node.ondragover = function (event) { event.preventDefault(); node.classList.add("sm-drag"); };
+		node.ondragleave = function () { node.classList.remove("sm-drag"); };
+		node.ondrop = function (event) { event.preventDefault(); node.classList.remove("sm-drag"); upload(event.dataTransfer.files); };
+		return el("section", { "class": "ai-panel sm-chat", "aria-label": "도우미 대화" },
+			[Helper.head("요청서 작성", "말씀하신 내용을 요청서로 정리해 드리고, 모자란 것은 여쭤 봅니다.", null), log, node]);
 	}
 
 	function box(label, tag, bodyText, actions, flash) {
@@ -471,7 +482,7 @@
 		node = box(label, tag, value && value.text, actions, state.changed.indexOf(one.id + "." + key) >= 0);
 		if (value && value.suggestion) {
 			node.appendChild(el("div", { "class": "sm-warn" }, [
-				el("div", { "class": "sm-muted", text: "AI의 수정 제안" }), el("div", { "class": "sm-pre", text: value.suggestion }),
+				el("div", { "class": "sm-muted", text: "도우미의 수정 제안" }), el("div", { "class": "sm-pre", text: value.suggestion }),
 				el("div", { "class": "sm-actions" }, [
 					button("그대로 둡니다", function () { change(function () { delete value.suggestion; }); }, "link", !!state.busy),
 					button("제안대로 바꿉니다", function () {
@@ -510,7 +521,7 @@
 			return null;
 		}
 		return el("div", { "class": "sm-field" }, [el("div", { "class": "sm-field-head", text: "첨부" })].concat(mine.map(function (file) {
-			var read = file.contentText ? "AI가 읽은 내용" : "내용을 읽지 않았습니다";
+			var read = file.contentText ? "도우미가 읽은 내용" : "내용을 읽지 않았습니다";
 			return el("div", {}, [el("div", { "class": "sm-row" }, [
 				el("a", { href: "/console/sm/" + Sm.requestPath(requestId, "/attachments/" + file.attachmentId), target: "_blank", text: "📎 " + file.fileName }),
 				button("삭제", function () { removeAttachment(file); }, "link", !!state.busy)]),
@@ -548,7 +559,7 @@
 					}
 				} });
 			list.appendChild(free);
-			list.appendChild(el("div", { "class": "sm-actions" }, button("AI에게 항목별 정리 맡기기", organize, "plain", !!state.busy)));
+			list.appendChild(el("div", { "class": "sm-actions" }, button("도우미에게 항목별 정리 맡기기", organize, "plain", !!state.busy)));
 		} else {
 			if ((one.free || "").trim()) {
 				list.appendChild(box("작성한 원문", null, one.free));
@@ -583,6 +594,8 @@
 	/* ============================== 화면: 확인 ============================== */
 
 	function check() {
+		state.findings = null;
+		render();
 		Sm.api("POST", Sm.requestPath(requestId, "/check")).then(function (result) {
 			state.findings = result.findings || [];
 		}).catch(function (error) {
@@ -613,7 +626,7 @@
 			}
 			var row = box(options.fields[key], null, value && value.text);
 			if (value && value.status === "assumed") {
-				row.appendChild(el("div", { "class": "sm-warn" }, ["AI가 추정해 작성했습니다. 확인하기 전에는 요청서에 넣지 않습니다.",
+				row.appendChild(el("div", { "class": "sm-warn" }, ["도우미가 짐작해 작성했습니다. 확인하기 전에는 요청서에 넣지 않습니다.",
 					el("div", { "class": "sm-actions" }, [button("수정", function () { goEdit(index); }, "plain"),
 						button("맞습니다", function () { change(function () { value.status = "confirmed"; }); })])]));
 			}
@@ -626,25 +639,35 @@
 		return panel;
 	}
 
+	/** 도우미 점검. 부탁할 때만 살펴보고, 짚은 곳은 바로 고치러 갈 수 있게 한다 */
 	function findingsPanel() {
+		var found = state.findings;
 		var body;
-		if (state.findings === null) {
-			body = el("p", { "class": "sm-muted", text: "AI가 요청서를 살펴보고 있습니다…" });
-		} else if (state.findings instanceof Error) {
-			body = el("div", {}, [el("p", { text: "지금은 살펴보지 못했습니다. 그대로 진행하셔도 됩니다." }),
-				button("다시 시도", function () { state.findings = null; render(); check(); }, "plain")]);
-		} else if (!state.findings.length) {
-			body = el("p", { text: "더 확인할 내용을 찾지 못했습니다." });
+		if (found === undefined) {
+			body = el("p", { "class": "sm-muted", text: "원하시면 보내기 전에 한 번 살펴 드립니다. 점검을 받지 않고 바로 보내셔도 됩니다." });
+		} else if (found === null) {
+			body = Helper.waiting("요청서를 살펴보고 있습니다…");
+		} else if (found instanceof Error) {
+			body = el("p", { text: "지금은 살펴보지 못했습니다. 다시 눌러 보시거나 그대로 진행하셔도 됩니다." });
+		} else if (!found.length) {
+			body = el("p", { text: "더 확인할 내용을 찾지 못했습니다. 이대로 보내셔도 좋습니다." });
 		} else {
-			body = el("ul", {}, state.findings.map(function (finding) {
-				return el("li", { text: (finding.itemId ? finding.itemId + " · " : "") + finding.message });
+			body = el("ul", { "class": "sm-findings" }, found.map(function (finding) {
+				var index = view.content.items.map(function (one) { return one.id; }).indexOf(finding.itemId);
+				return el("li", {}, [(finding.itemId ? finding.itemId + " · " : "") + finding.message + " ",
+					index >= 0 ? button("이 항목 고치기", function () { goEdit(index); }, "link") : null]);
 			}));
 		}
-		return el("div", { "class": "ai-panel" }, [el("h3", { text: "AI가 살펴본 의견 (참고용)" }), body]);
+		return el("div", { "class": "ai-panel" }, [
+			Helper.head("보내기 전 점검", "모호하거나 서로 어긋난 곳, 빠진 곳을 짚어 드립니다. 참고용이며 판정이 아닙니다.",
+				button(found === undefined ? "점검 요청" : "다시 점검 요청", check, "plain", found === null)),
+			body]);
 	}
 
 	function renderCheck() {
-		Sm.fill(app, el("div", { "class": "sm-narrow" }, [head(), findingsPanel(),
+		var guide = Sm.guide("write-check", ["아래 내용이 전산팀에 그대로 전달됩니다. 읽고 틀린 곳은 [수정]해 주세요.",
+			"원하면 도우미에게 [점검 요청]을 해 보세요.", "괜찮으면 [다음: 보내기]를 눌러 주세요."]);
+		Sm.fill(app, el("div", { "class": "sm-narrow" }, [head(), guide, findingsPanel(),
 			el("p", { "class": "sm-muted", text: "전산팀에는 아래 내용으로 전달됩니다." })]
 			.concat(view.content.items.map(summary), [
 				view.attachments.length ? el("p", { "class": "sm-muted",
@@ -685,7 +708,9 @@
 			panel.appendChild(el("label", { "for": "sm-reason", text: "이대로 보내시려면 사유를 적어 주십시오." }));
 			panel.appendChild(reason);
 		}
-		Sm.fill(app, el("div", { "class": "sm-narrow" }, [head(), panel,
+		var guide = Sm.guide("write-send", ["이 요청을 맡을 전산 담당자를 골라 주세요.", "[전산팀에 보내기]를 누르면 끝납니다.",
+			"보낸 뒤 전산팀의 질문이 오면 '요청목록' 맨 위에 표시됩니다."]);
+		Sm.fill(app, el("div", { "class": "sm-narrow" }, [head(), guide, panel,
 			el("div", { "class": "sm-actions" }, [button("← 다시 확인", function () { go(2); }, "plain"), send])]));
 	}
 

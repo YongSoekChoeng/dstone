@@ -91,20 +91,20 @@ public class SmSettings {
 		return this.list("carry-over-documents", "01.customer_requirement.json, 02.impact.md");
 	}
 
-	/** 설계 도우미 Agent */
+	/** 도우미 Agent */
 	public String assistAgent() {
 		return this.get("assist-agent", "sm-design-assist-agent");
 	}
 
 	/**
 	 * <pre>
-	 * 설계 도우미가 붙는 승인 step과 그 단계 이름(impact, design). "step id: 단계"를 쉼표로 잇습니다.
-	 * 단계 이름마다 assist-documents-{단계}, assist-editable-{단계}를 둡니다.
+	 * 도우미가 붙는 승인 step과 그 단계 이름(spec, impact, design, develop). "step id: 단계"를 쉼표로 잇습니다.
+	 * 단계 이름마다 assist-documents-{단계}, assist-editable-{단계}, assist-folders-{단계}, assist-state-{단계}를 둡니다.
 	 * </pre>
 	 */
 	public Map<String, String> assistStages() {
 		Map<String, String> stages = new LinkedHashMap<String, String>();
-		for (String pair : this.list("assist-stages", "step09: impact, step13: design")) {
+		for (String pair : this.list("assist-stages", "step06: spec, step09: impact, step13: design, step19: develop, step61: develop, step69: develop")) {
 			int colon = pair.indexOf(':');
 			if (colon > 0) {
 				stages.put(pair.substring(0, colon).trim(), pair.substring(colon + 1).trim());
@@ -121,6 +121,16 @@ public class SmSettings {
 	/** 이 단계에서 도우미의 제안으로 바로 고칠 수 있는 문서의 파일 이름 */
 	public List<String> assistEditable(String stage) {
 		return this.list("assist-editable-" + stage, "");
+	}
+
+	/** 이 단계에서 도우미에게 파일 목록을 알려 줄 작업 폴더 아래의 폴더 이름 */
+	public List<String> assistFolders(String stage) {
+		return this.list("assist-folders-" + stage, "");
+	}
+
+	/** 이 단계에서 도우미에게 함께 넘기는 실행 결과의 state 이름 */
+	public List<String> assistState(String stage) {
+		return this.list("assist-state-" + stage, "");
 	}
 
 	private List<String> list(String key, String fallback) {

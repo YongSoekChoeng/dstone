@@ -300,7 +300,22 @@ public class SmController extends BaseObject {
 		return this.runService.documents(requestId);
 	}
 
-	/* ============================== 설계 도우미 ============================== */
+	/* ============================== 도우미 ============================== */
+
+	/** 현업요청 검토 화면의 도우미 대화. 읽기만 하고 도우미를 부르지 않습니다 */
+	@GetMapping("/requests/{requestId}/assist")
+	public Map<String, Object> requestAssist(@PathVariable String requestId, HttpServletRequest servletRequest) {
+		return this.assistService.view(requestId, null, this.user(servletRequest));
+	}
+
+	/** 현업요청 검토 화면에서 도우미에게 말하기. 본문 {message} 또는 {recheck: true}. 실행 화면의 것과 같고 문서는 고치지 않습니다 */
+	@PostMapping("/requests/{requestId}/assist")
+	public Map<String, Object> requestTalk(@PathVariable String requestId, @RequestBody Map<String, Object> body, HttpServletRequest servletRequest) {
+		if (Boolean.TRUE.equals(body.get("recheck"))) {
+			return this.assistService.recheck(requestId, null, this.user(servletRequest));
+		}
+		return this.assistService.talk(requestId, null, this.user(servletRequest), text(body, "message"));
+	}
 
 	/** 실행 화면의 도우미 대화. 읽기만 하고 도우미를 부르지 않습니다 */
 	@GetMapping("/requests/{requestId}/runs/{executionId}/assist")
@@ -308,7 +323,7 @@ public class SmController extends BaseObject {
 		return this.assistService.view(requestId, executionId, this.user(servletRequest));
 	}
 
-	/** 도우미에게 말하기. 본문 {message}. 답은 뒤에서 만들고, 화면은 busy가 풀릴 때까지 다시 읽습니다. {recheck: true}면 문서 검토([문서 검토 요청])를 합니다 */
+	/** 도우미에게 말하기. 본문 {message}. 답은 뒤에서 만들고, 화면은 busy가 풀릴 때까지 다시 읽습니다. {recheck: true}면 점검을 합니다 */
 	@PostMapping("/requests/{requestId}/runs/{executionId}/assist")
 	public Map<String, Object> talk(@PathVariable String requestId, @PathVariable String executionId, @RequestBody Map<String, Object> body,
 			HttpServletRequest servletRequest) {

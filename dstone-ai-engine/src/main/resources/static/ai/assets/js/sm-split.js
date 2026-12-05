@@ -1,6 +1,6 @@
 /**
  * 현업요청 검토의 [작업 나누기] 창입니다. DstoneSmSplit.open(요청 번호, 요청서 글, 첨부 목록)
- * 왼쪽에 요청서와 첨부, 오른쪽에 단계표를 두고 AI 초안을 받아 고친 뒤 저장합니다.
+ * 왼쪽에 요청서와 첨부, 오른쪽에 단계표를 두고 도우미 초안을 받아 고친 뒤 저장합니다.
  * 단계의 step 번호는 단계를 가리키는 값입니다. 옮길 때는 목록 순서만 바꾸고, 저장하면 서버가 1부터 다시 매깁니다.
  */
 var DstoneSmSplit = (function () {
@@ -28,7 +28,7 @@ var DstoneSmSplit = (function () {
 			window.removeEventListener("beforeunload", warnLeave);
 		}, function () {
 			if (running) {
-				return confirm("AI가 초안을 만드는 중입니다. 닫으면 결과를 받을 수 없습니다. 닫으시겠습니까?");
+				return confirm("도우미가 초안을 만드는 중입니다. 닫으면 결과를 받을 수 없습니다. 닫으시겠습니까?");
 			}
 			return !dirty || confirm("저장하지 않은 내용이 있습니다. 닫으시겠습니까?");
 		});
@@ -221,8 +221,8 @@ var DstoneSmSplit = (function () {
 				oninput: function () { plan.current = this.value; changed(); } });
 			current.value = plan.current || "";
 
-			var make = button(plan.features.length ? "AI 초안 다시 만들기" : "AI 초안 만들기", function () {
-				if (plan.features.length && !confirm("지금 단계표를 AI 초안으로 바꿉니다. 직접 고친 내용은 사라집니다(저장하기 전까지 저장된 것은 남습니다).")) {
+			var make = button(plan.features.length ? "도우미 초안 다시 만들기" : "도우미 초안 만들기", function () {
+				if (plan.features.length && !confirm("지금 단계표를 도우미 초안으로 바꿉니다. 직접 고친 내용은 사라집니다(저장하기 전까지 저장된 것은 남습니다).")) {
 					return;
 				}
 				running = true;
@@ -258,8 +258,8 @@ var DstoneSmSplit = (function () {
 
 			Sm.fill(editor, [
 				el("p", { "class": "sm-muted", text: saved ? "저장: " + (saved.updatedByName || saved.updatedBy) + " · " + Sm.time(saved.updatedAt)
-					: "저장한 단계표가 없습니다. AI 초안을 만들거나 직접 단계를 더하십시오." }),
-				el("div", { "class": "sm-field" }, [el("label", { text: "지금 앱에 있는 것(AI 초안에 씁니다)" }), current]),
+					: "저장한 단계표가 없습니다. 도우미 초안을 만들거나 직접 단계를 더하십시오." }),
+				el("div", { "class": "sm-field" }, [el("label", { text: "지금 앱에 있는 것(도우미 초안에 씁니다)" }), current]),
 				el("div", { "class": "sm-actions" }, [copy, make, save]),
 				problems.length ? el("div", { "class": "sm-warn" }, [el("div", { text: "검사에서 걸린 것(마지막 저장 또는 초안 기준)" }),
 					el("ul", {}, problems.map(function (text) { return el("li", { text: text }); }))]) : null,
@@ -291,7 +291,7 @@ var DstoneSmSplit = (function () {
 				}), "더하기", function () { plan.itNotes.push(""); redraw(); })]);
 		}
 
-		/** AI 초안을 단계표로 받는다. 단계에 적힌 없는 번호는 버린다 */
+		/** 도우미 초안을 단계표로 받는다. 단계에 적힌 없는 번호는 버린다 */
 		function adopt(draft) {
 			var known = {};
 			(draft.features || []).forEach(function (one) { known[one.id] = true; });

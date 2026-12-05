@@ -1,44 +1,80 @@
 /**
- * SM 실행 화면(run.html)의 설계 도우미 대화 창입니다. sm-run.js가 init()으로 자리를 주고, 실행을 다시 읽을 때마다 refresh()를 부릅니다.
+ * 검토·설계·개발의 도우미 대화 창입니다. 모양은 sm-helper.js를 씁니다.
  *
- * - 영향도 분석 승인·설계 승인에서 기다릴 때만 말할 수 있습니다(어느 승인인지는 서버 설정 dstone.ai.sm.assist-stages).
- *   그 밖의 때에는 지난 대화를 접어서 보여 줍니다.
- * - 도우미는 사람이 부를 때만 일합니다. [문서 검토 요청]은 문서 전체를 소스와 대조하고, [보내기]는 물은 것에 답합니다.
- *   저절로 검토하지 않는 이유: 한 번에 1~5분이 걸려, 승인에 올 때마다 하면 읽지 않는 검토에 시간과 비용을 씁니다.
- *   답은 서버가 뒤에서 만들어 busy가 풀릴 때까지 다시 읽습니다.
- *   다시 읽은 내용이 같으면 다시 그리지 않습니다(그리면 스크롤·펼친 근거·입력 포커스가 풀려 화면이 흔들려 보입니다).
- * - 도우미가 답을 만드는 동안에는 입력창과 [보내기]를 비활성화합니다.
- * - 수정 제안은 [반영]해야 문서가 바뀝니다. 의견 초안은 [의견에 넣기]로 승인 패널의 의견 칸에 붙입니다(결정은 사람이 보냅니다).
+ * 붙는 자리는 두 곳입니다. init()으로 자리를 주고 refresh()로 다시 읽습니다.
+ * - 실행 화면(sm-run.js, executionId 있음): 승인에서 기다릴 때만 말할 수 있다(어느 승인인지는 서버 설정 dstone.ai.sm.assist-stages).
+ *   그 밖의 때에는 지난 대화를 접어서 보여 준다.
+ * - 현업요청 검토 화면(sm-work.js, executionId 없음): 요청서와 분석 문서를 두고 묻는다. 문서는 고치지 않는다.
+ *
+ * - 도우미는 사람이 부를 때만 일한다. 점검 요청 단추는 지금 단계를 통째로 살피고, [보내기]는 물은 것에 답한다.
+ *   저절로 점검하지 않는 이유: 한 번에 1~5분이 걸려, 화면에 올 때마다 하면 읽지 않는 점검에 시간과 비용을 쓴다.
+ *   답은 서버가 뒤에서 만들어 busy가 풀릴 때까지 다시 읽는다.
+ *   다시 읽은 내용이 같으면 다시 그리지 않는다(그리면 스크롤·펼친 근거·입력 포커스가 풀려 화면이 흔들려 보인다).
+ * - 수정 제안은 [반영]해야 문서가 바뀐다. 의견 초안은 [의견에 넣기], 현업 질문 초안은 [질문 칸에 넣기]로 옮긴다(보내는 것은 사람이다).
  */
 var DstoneSmAssist = (function () {
 
 	var Sm = DstoneSm;
+	var Helper = DstoneSmHelper;
 	var el = Sm.el;
 	var button = Sm.button;
 
-	var STAGES = { impact: "영향도 분석 승인", design: "설계 승인" };
 	var POLL_MILLIS = 3000;
+	/** 단계마다 [이름, 도와줄 수 있는 일, 점검 단추, 예시 말] */
+	var STAGES = {
+		request: ["현업요청 검토", "요청서의 모호하거나 빠진 곳을 지금 시스템과 대조해 짚고, 현업에게 보낼 질문을 만들어 드립니다.", "요청서 점검 요청",
+			["이 요청으로 설계를 시작해도 될까요?", "현업에게 무엇을 물어봐야 하나요?", "이 요청이 바꾸게 될 화면과 데이터는 무엇인가요?"]],
+		spec: ["리뷰 불통과 처리", "리뷰가 왜 통과하지 못했는지 쉽게 풀어 드리고, 어떤 결정을 할지와 의견 초안을 만들어 드립니다.", "불통과 이유 점검 요청",
+			["왜 불통과인지 쉽게 설명해 주세요.", "어떤 결정을 고르는 게 좋을까요?", "고칠 내용을 의견 초안으로 써 주세요."]],
+		impact: ["영향도 분석 승인", "영향도 분석서를 지금 시스템과 대조해 빠진 곳을 짚고, 고칠 곳을 제안해 드립니다.", "영향도 점검 요청",
+			["승인하기 전에 꼭 확인할 것은 무엇인가요?", "빠뜨린 화면이나 테이블이 있나요?", "'결정 필요 사항'의 대안을 추천해 주세요."]],
+		design: ["설계 승인", "설계가 요구사항을 빠짐없이 담았는지 확인하고, 고칠 곳을 제안해 드립니다.", "설계 점검 요청",
+			["요구사항 가운데 설계에서 빠진 것이 있나요?", "개발자가 이 설계만 보고 만들 수 있나요?", "데이터베이스 변경이 필요한지 알려 주세요."]],
+		develop: ["개발 승인", "개발 결과가 설계대로인지 살피고, 직접 확인할 순서와 재개발 의견 초안을 만들어 드립니다.", "개발 결과 점검 요청",
+			["승인하기 전에 직접 무엇을 눌러 봐야 하나요?", "검증에서 실패했거나 확인하지 못한 것을 알려 주세요.", "재개발 의견을 써 주세요."]]
+	};
+	var OTHER = ["", "문서와 시스템을 확인해 근거와 함께 답해 드립니다.", "점검 요청", []];
 
-	var box, options, view = null, timer = null, draft = "", sending = false;
+	var box = null, options = null, view = null, timer = null, draft = "", sending = false;
 	var shown = null;   // 마지막으로 그린 대화(JSON). 같으면 다시 그리지 않는다
+	var input = null;   // 지금 그려 둔 입력칸
 
 	/**
 	 * @param target  대화 창을 그릴 자리
-	 * @param settings {requestId, executionId, onApplied(): 문서가 바뀐 뒤, onOpinion(decision, text): 의견 칸에 붙이기}
+	 * @param settings {requestId, executionId(실행 화면만), onLayout(active), onStage(단계), onApplied(): 문서가 바뀐 뒤,
+	 *                  onOpinion(decision, text): 의견 칸에 붙이기, onQuestion(글): 질문 칸에 넣기}
 	 */
 	function init(target, settings) {
+		var same = options && options.requestId === settings.requestId && options.executionId === settings.executionId;
+		clearTimeout(timer);
 		box = target;
 		options = settings;
+		shown = null;
+		if (!same) {
+			view = null;
+			draft = "";
+			sending = false;
+			Sm.fill(box, []);   // 다른 요청의 대화가 잠깐 보이지 않게
+		}
 	}
 
 	function path(suffix) {
-		return Sm.requestPath(options.requestId, "/runs/" + encodeURIComponent(options.executionId) + "/assist" + (suffix || ""));
+		var run = options.executionId ? "/runs/" + encodeURIComponent(options.executionId) : "";
+		return Sm.requestPath(options.requestId, run + "/assist" + (suffix || ""));
+	}
+
+	/** 서버를 부르고, 그사이 다른 요청으로 옮겼으면 답을 버린다 */
+	function call(method, suffix, body) {
+		var asked = options;
+		return Sm.api(method, path(suffix), body).then(function (result) {
+			return asked === options ? result : null;
+		});
 	}
 
 	/** 서버에서 다시 읽는다 */
 	function refresh() {
 		clearTimeout(timer);
-		return Sm.api("GET", path()).then(show).catch(function (error) {
+		return call("GET").then(show).catch(function (error) {
 			view = null;
 			shown = null;
 			Sm.fill(box, el("div", { "class": "ai-panel sm-assist", text: "도우미 대화를 읽지 못했습니다: " + error.message }));
@@ -47,18 +83,22 @@ var DstoneSmAssist = (function () {
 	}
 
 	function show(next) {
+		if (!next) {
+			return;
+		}
 		var text = JSON.stringify(next);
 		if (text !== shown) {
 			shown = text;
 			view = next;
 			redraw();
 		}
+		clearTimeout(timer);
 		if (view.busy) {
 			timer = setTimeout(refresh, POLL_MILLIS);
 		}
 	}
 
-	/** 도우미가 붙는 승인에서 기다릴 때만 승인 패널 옆에 나란히 놓는다 */
+	/** 도우미를 쓸 수 있을 때만 화면이 자리를 내어 준다(실행 화면은 승인 패널과 나란히) */
 	function setActive(active) {
 		if (options.onLayout) {
 			options.onLayout(active);
@@ -77,51 +117,57 @@ var DstoneSmAssist = (function () {
 		}
 	}
 
-	function render() {
-		setActive(view.active);
-		var messages = view.messages || [];
-		if (!view.active) {
-			if (!messages.length) {
-				Sm.fill(box, []);
-				return;
-			}
-			Sm.fill(box, el("details", { "class": "ai-panel sm-assist-past" }, [
-				el("summary", { text: "설계 도우미와 나눈 대화 " + messages.length + "건" }),
-				el("div", { "class": "sm-assist-log sm-assist-log-past" }, messages.map(messageNode))]));
-			return;
-		}
-		var head = el("div", { "class": "sm-between" }, [
-			el("div", {}, [el("h3", { text: "설계 도우미" }), el("span", { "class": "sm-muted", text: STAGES[view.stage] || view.stage })]),
-			view.canTalk ? button("문서 검토 요청", recheck, "plain", view.busy || sending) : null]);
-		var log = el("div", { "class": "sm-assist-log", "aria-live": "polite" }, messages.map(messageNode));
-		if (view.busy) {
-			log.appendChild(el("div", { "class": "sm-msg sm-wait" }, [el("span", { "class": "sm-spinner", "aria-hidden": "true" }),
-				"도우미가 문서와 시스템을 확인하고 있습니다… (몇십 초에서 몇 분)"]));
-		} else if (!messages.length) {
-			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk
-				? "궁금한 것을 아래에 물어보시거나, 문서 전체를 소스와 대조해 보려면 오른쪽 위 [문서 검토 요청]을 누르십시오. 검토는 몇십 초에서 몇 분 걸립니다."
-				: "아직 나눈 대화가 없습니다." }));
-		}
-		Sm.fill(box, el("div", { "class": "ai-panel sm-assist" }, [head,
-			el("p", { "class": "sm-muted sm-assist-guide", text: "시스템(분석 결과, 소스, DB)을 조사해 근거와 함께 답합니다. 고칠 곳은 제안만 하며, [반영]해야 문서가 바뀝니다." }),
-			log, view.canTalk ? composer() : el("p", { "class": "sm-muted", text: "이 단계의 담당자만 도우미와 대화할 수 있습니다." })]));
+	function stageName(stage) {
+		return (STAGES[stage] || [stage])[0];
 	}
 
-	function composer() {
-		// 도우미가 답을 만드는 동안에는 말을 받지 않으므로, 입력창부터 막아 기다리라는 뜻을 보여 준다
+	function render() {
+		setActive(view.active);
+		if (options.onStage) {
+			options.onStage(view.active ? view.stage : null);
+		}
+		input = null;
+		var messages = view.messages || [];
+		if (!view.active) {
+			Sm.fill(box, messages.length ? el("details", { "class": "ai-panel sm-assist-past" }, [
+				el("summary", { text: "도우미와 나눈 지난 대화 " + messages.length + "건" }),
+				el("div", { "class": "sm-assist-log sm-assist-log-past" }, messages.map(messageNode))]) : []);
+			return;
+		}
+		var stage = STAGES[view.stage] || OTHER;
 		var waiting = view.busy || sending;
-		var area = el("textarea", { rows: 3, value: draft, "aria-label": "도우미에게 할 말", disabled: waiting,
-			placeholder: waiting ? "도우미가 답을 만드는 중입니다. 답이 오면 입력할 수 있습니다."
-				: "예: 이 메소드를 부르는 다른 화면이 있나요? / B-03의 설계가 빠진 것 같아요. (Ctrl+Enter로 보내기)",
-			oninput: function () { draft = area.value; } });
-		var send = button(waiting ? "답 기다리는 중" : "보내기", function () { talk(area.value); }, null, waiting);
-		area.onkeydown = function (event) {
-			if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-				event.preventDefault();
-				talk(area.value);
-			}
-		};
-		return el("div", { "class": "sm-composer" + (waiting ? " sm-composer-wait" : "") }, [el("div", { "class": "sm-row" }, [area, send])]);
+		var log = el("div", { "class": "sm-assist-log", "aria-live": "polite" }, messages.map(messageNode));
+		if (waiting) {
+			log.appendChild(Helper.waiting("문서와 시스템을 확인하고 있습니다. 몇십 초에서 몇 분 걸립니다."));
+		} else if (!messages.length) {
+			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk
+				? "부탁하실 때만 움직입니다. 아래에 궁금한 것을 물어보시거나, 전체를 한 번에 살펴보려면 위의 [" + stage[2] + "] 단추를 눌러 주세요."
+				: "아직 나눈 대화가 없습니다." }));
+		}
+		var parts = [Helper.head(stage[0], stage[1], view.canTalk ? button(stage[2], recheck, "plain", waiting) : null), log];
+		if (view.canTalk) {
+			var last = messages[messages.length - 1];
+			var followups = last && last.role !== "user" && last.stage === view.stage ? (last.detail || {}).followups : null;
+			var composer = Helper.composer({ value: draft, waiting: waiting,
+				placeholder: "궁금한 것을 편하게 적어 주세요.",
+				onInput: function (text) { draft = text; },
+				onSend: talk,
+				above: [followups ? Helper.examples("이어서 물어보기", followups, fillInput, waiting)
+					: messages.length ? null : Helper.examples("이렇게 물어보세요", stage[3], fillInput, waiting)] });
+			input = composer.area;
+			parts.push(composer.node);
+		} else {
+			parts.push(el("p", { "class": "sm-muted", text: "이 단계의 담당자만 도우미에게 물어볼 수 있습니다." }));
+		}
+		Sm.fill(box, el("div", { "class": "ai-panel sm-assist" }, parts));
+	}
+
+	function fillInput(text) {
+		draft = text;
+		if (input) {
+			input.value = text;
+			input.focus();
+		}
 	}
 
 	function talk(text) {
@@ -131,7 +177,10 @@ var DstoneSmAssist = (function () {
 		sending = true;
 		draft = text;
 		redraw();
-		Sm.api("POST", path(), { message: text }).then(function (next) {
+		call("POST", "", { message: text }).then(function (next) {
+			if (!next) {
+				return;
+			}
 			draft = "";
 			sending = false;
 			shown = null;
@@ -145,10 +194,10 @@ var DstoneSmAssist = (function () {
 	}
 
 	function recheck() {
-		if (!confirm("도우미가 지금 문서 전체를 소스와 대조해 확인한 것과 걸리는 점을 알려 드립니다. 몇십 초에서 몇 분 걸립니다.")) {
+		if (!confirm("지금 단계를 도우미가 처음부터 살펴 확인한 것과 걸리는 점을 알려 드립니다. 몇십 초에서 몇 분 걸립니다. 시작할까요?")) {
 			return;
 		}
-		Sm.api("POST", path(), { recheck: true }).then(show).catch(function (error) {
+		call("POST", "", { recheck: true }).then(show).catch(function (error) {
 			Sm.fail(error);
 			refresh();
 		});
@@ -160,23 +209,18 @@ var DstoneSmAssist = (function () {
 		var nodes = [];
 		var previous = index > 0 ? all[index - 1] : null;
 		if (!previous || previous.stage !== message.stage) {
-			nodes.push(el("div", { "class": "sm-assist-stage", text: STAGES[message.stage] || message.stage }));
+			nodes.push(el("div", { "class": "sm-assist-stage", text: stageName(message.stage) }));
 		}
 		if (message.role === "user") {
-			nodes.push(el("div", { "class": "sm-msg sm-me", title: (message.authorName || message.authorId || "") + " · " + Sm.time(message.createdAt) }, message.body));
+			nodes.push(Helper.mine(message.body, (message.authorName || message.authorId || "") + " · " + Sm.time(message.createdAt)));
 			return el("div", {}, nodes);
 		}
 		var detail = message.detail || {};
 		var bubble = el("div", { "class": "sm-assist-answer" + (message.kind === "failed" ? " sm-warn" : "") }, [
-			el("div", { "class": "sm-muted sm-assist-meta", text: (message.kind === "briefing" ? "도우미 문서 검토" : "도우미") + " · " + Sm.time(message.createdAt) }),
+			el("div", { "class": "sm-between sm-assist-meta" }, [
+				el("span", { "class": "sm-muted", text: (message.kind === "briefing" ? "도우미 점검 결과" : "도우미") + " · " + Sm.time(message.createdAt) }),
+				message.kind === "failed" ? null : Helper.copyButton(message.body)]),
 			Sm.markdown(message.body)]);
-		var evidence = detail.evidence || [];
-		if (evidence.length) {
-			bubble.appendChild(el("details", { "class": "sm-assist-evidence" }, [el("summary", { text: "근거 " + evidence.length + "곳" }),
-				el("ul", {}, evidence.map(function (one) {
-					return el("li", {}, [el("code", { text: one.where || "" }), " ", one.note || ""]);
-				}))]));
-		}
 		(detail.proposals || []).forEach(function (proposal, at) {
 			bubble.appendChild(proposalNode(message, proposal, at));
 		});
@@ -185,6 +229,13 @@ var DstoneSmAssist = (function () {
 		}
 		if (detail.question) {
 			bubble.appendChild(questionNode(detail.question));
+		}
+		var evidence = detail.evidence || [];
+		if (evidence.length) {
+			bubble.appendChild(el("details", { "class": "sm-assist-evidence" }, [el("summary", { text: "어디를 보고 답했는지 (" + evidence.length + "곳)" }),
+				el("ul", {}, evidence.map(function (one) {
+					return el("li", {}, [el("code", { text: one.where || "" }), " ", one.note || ""]);
+				}))]));
 		}
 		nodes.push(bubble);
 		return el("div", {}, nodes);
@@ -195,8 +246,17 @@ var DstoneSmAssist = (function () {
 		return view.active && view.canTalk && message.executionId === options.executionId && message.stepId === view.stepId;
 	}
 
+	/** 초안 상자: 제목, 오른쪽 단추, 무엇을 하면 되는지 한 줄, 내용 */
+	function draftBox(title, action, help, body) {
+		return el("div", { "class": "sm-assist-opinion" }, [
+			el("div", { "class": "sm-between" }, [el("b", { text: title }), action]),
+			help ? el("p", { "class": "sm-muted sm-assist-help", text: help }) : null,
+			el("div", { "class": "sm-pre" }, body)]);
+	}
+
 	function proposalNode(message, proposal, at) {
 		var state = proposal.state;
+		var open = state === "open" && current(message);
 		var tag = state === "applied" ? el("span", { "class": "sm-tag sm-tag-ok", text: "반영함" })
 			: state === "ignored" ? el("span", { "class": "sm-tag sm-tag-off", text: "무시함" })
 			: el("span", { "class": "sm-tag sm-tag-warn", text: "수정 제안" });
@@ -204,13 +264,14 @@ var DstoneSmAssist = (function () {
 			el("div", { "class": "sm-between" }, [el("b", { text: proposal.document }), tag]),
 			proposal.reason ? el("p", { "class": "sm-assist-reason", text: proposal.reason }) : null,
 			el("div", { "class": "sm-assist-diff" }, [
-				el("div", { "class": "sm-assist-before" }, [el("span", { text: "변경 전" }), el("pre", { text: proposal.before || "" })]),
-				el("div", { "class": "sm-assist-after" }, [el("span", { text: "변경 후" }), el("pre", { text: proposal.after || "" })])])]);
-		if (state === "open" && current(message)) {
+				el("div", { "class": "sm-assist-before" }, [el("span", { text: "지금" }), el("pre", { text: proposal.before || "" })]),
+				el("div", { "class": "sm-assist-after" }, [el("span", { text: "바꾼 뒤" }), el("pre", { text: proposal.after || "" })])])]);
+		if (open) {
+			node.appendChild(el("p", { "class": "sm-muted sm-assist-help", text: "[반영]을 누르면 문서가 바로 바뀝니다. 필요 없으면 [무시]를 눌러 주세요." }));
 			node.appendChild(el("div", { "class": "sm-actions" }, [
 				button("무시", function () { decide(message, at, "ignore"); }, "plain"),
 				button("반영", function () {
-					if (confirm(proposal.document + "에 반영합니다.")) {
+					if (confirm(proposal.document + " 문서에 반영합니다.")) {
 						decide(message, at, "apply");
 					}
 				})]));
@@ -219,7 +280,10 @@ var DstoneSmAssist = (function () {
 	}
 
 	function decide(message, at, action) {
-		Sm.api("POST", path("/proposal"), { messageId: message.messageId, index: at, action: action }).then(function (next) {
+		call("POST", "/proposal", { messageId: message.messageId, index: at, action: action }).then(function (next) {
+			if (!next) {
+				return;
+			}
 			show(next);
 			if (action === "apply") {
 				Sm.toast("문서에 반영했습니다.");
@@ -234,25 +298,21 @@ var DstoneSmAssist = (function () {
 	}
 
 	function opinionNode(opinion) {
-		return el("div", { "class": "sm-assist-opinion" }, [
-			el("div", { "class": "sm-between" }, [el("b", { text: "의견 초안" + (opinion.decision ? " · " + opinion.decision : "") }),
-				view.active && view.canTalk && options.onOpinion ? button("의견에 넣기", function () {
-					options.onOpinion(opinion.decision, opinion.text);
-					Sm.toast("승인 패널의 의견 칸에 넣었습니다. 내용을 확인하고 결정을 보내 주십시오.");
-				}, "plain") : null]),
-			el("div", { "class": "sm-pre" }, opinion.text)]);
+		var usable = view.active && view.canTalk && options.onOpinion;
+		var action = usable ? button("의견에 넣기", function () {
+			options.onOpinion(opinion.decision, opinion.text);
+			Sm.toast("의견 칸에 넣었습니다. 내용을 확인하고 [결정 보내기]를 눌러 주세요.");
+		}) : Helper.copyButton(opinion.text);
+		return draftBox("의견 초안" + (opinion.decision ? " · 권하는 결정: " + opinion.decision : ""), action,
+			usable ? "[의견에 넣기]를 누르면 승인 의견 칸에 옮겨집니다. 고쳐서 보낼 수 있습니다." : null, opinion.text);
 	}
 
 	function questionNode(question) {
-		return el("div", { "class": "sm-assist-opinion" }, [
-			el("div", { "class": "sm-between" }, [el("b", { text: "현업 질문 초안" }), button("복사", function () {
-				if (navigator.clipboard) {
-					navigator.clipboard.writeText(question).then(function () {
-						Sm.toast("복사했습니다. 현업요청 검토 화면의 질문 칸에 붙여 넣고 [쉬운 말로 바꾸기]를 써 보십시오.");
-					});
-				}
-			}, "plain")]),
-			el("div", { "class": "sm-pre" }, question)]);
+		var action = view.active && view.canTalk && options.onQuestion ? button("질문 칸에 넣기", function () {
+			options.onQuestion(question);
+		}) : Helper.copyButton(question, "복사했습니다. 현업요청 검토 화면의 질문 칸에 붙여 넣어 주세요.");
+		return draftBox("현업에게 보낼 질문 초안", action,
+			options.onQuestion ? "[질문 칸에 넣기]를 누른 뒤 확인하고 [질문 보내기]를 눌러 주세요." : "현업요청 검토 화면의 질문 칸에 붙여 넣어 보내 주세요.", question);
 	}
 
 	return { init: init, refresh: refresh };

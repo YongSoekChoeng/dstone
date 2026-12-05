@@ -44,6 +44,8 @@ import net.dstone.ai.runtime.workflow.file.FileAccessRule;
 import net.dstone.ai.sm.common.SmSettings;
 import net.dstone.ai.sm.common.SmStore;
 import net.dstone.ai.sm.request.SmContent;
+import net.dstone.ai.sm.request.SmRequestService;
+import net.dstone.ai.sm.request.SmStatus;
 import net.dstone.ai.sm.run.SmRunService;
 import net.dstone.ai.sm.security.SmAccessPolicy;
 import net.dstone.ai.sm.security.SmUser;
@@ -52,9 +54,13 @@ import net.dstone.common.utils.StringUtil;
 
 /**
  * <pre>
- * 설계 도우미입니다. 영향도 분석 승인과 설계 승인에서 담당자와 대화합니다(설정 dstone.ai.sm.assist-*).
+ * SM 도우미입니다. 현업요청 검토 화면과 실행의 승인 단계에서 담당자와 대화합니다(설정 dstone.ai.sm.assist-*).
  *
- * - 문서 검토: 사람이 [문서 검토 요청]을 누를 때만 도우미가 문서 전체를 소스와 대조해 확인한 것과 걸리는 점을 말합니다(mode briefing).
+ * 붙는 자리는 두 가지입니다.
+ * - 승인(executionId 있음): 실행이 assist-stages의 승인에서 기다릴 때. 단계는 spec, impact, design, develop입니다.
+ * - 요청(executionId 없음): 현업요청 검토 화면. 전산 담당자가 요청서와 분석 문서를 두고 묻습니다. 단계는 request이고 문서는 고치지 않습니다.
+ *
+ * - 점검: 사람이 점검 요청 단추를 누를 때만 도우미가 문서 전체를 소스와 대조해 확인한 것과 걸리는 점을 말합니다(mode briefing).
  *   승인에 도착하거나 화면을 열 때 저절로 하지 않습니다. 한 번에 1~5분이 걸리는데, 읽지 않는 검토가 결정·반영마다 되풀이됐기 때문입니다(2026-12-05).
  * - 대화: 사람의 말 한 번에 Agent를 한 번 부릅니다. Agent는 Tool로 시스템을 조사하므로 시간이 걸려 뒤에서 돌리고,
  *   화면은 busy가 풀릴 때까지 다시 읽습니다.
@@ -66,6 +72,20 @@ import net.dstone.common.utils.StringUtil;
  */
 @Service
 public class SmAssistService extends BaseObject {
+
+	/** 현업요청 검토 화면에서 도우미를 부를 때의 단계 이름 */
+	public static final String STAGE_REQUEST = "request";
+	/** 대화 기록에 남기는 단계 이름의 사람용 말 */
+	private static final Map<String, String> STAGE_NAMES = Map.of(STAGE_REQUEST, "현업요청 검토", "spec", "리뷰 불통과 처리",
+		"impact", "영향도 분석 승인", "design", "설계 승인", "develop", "개발 승인");
+	/** 도우미를 부를 수 있는 요청 상태(현업요청 검토 화면) */
+	private static final List<String> REQUEST_STATUSES = List.of(SmStatus.REVIEW, SmStatus.FEEDBACK, SmStatus.CONFIRM_WAIT, SmStatus.CONFIRMED);
+	/** 작업 폴더에서 알려 주는 파일 수의 상한 */
+	private static final int MAX_FILES = 200;
+	/** 실행의 state 값 하나를 넘길 때의 글자 수 상한 */
+	private static final int STATE_CHARS = 8000;
+	/** 이어서 물어볼 말의 수 */
+	private static final int MAX_FOLLOWUPS = 3;
 
 	/** Agent에 넘기는 최근 대화 수 */
 	private static final int HISTORY_MESSAGES = 16;
@@ -96,6 +116,8 @@ public class SmAssistService extends BaseObject {
 	@Autowired
 	private SmAccessPolicy accessPolicy;
 	@Autowired
+	private SmRequestService requestService;
+	@Autowired
 	private WorkFlowExecutionService executionService;
 	@Autowired
 	private WorkFlowFileService fileService;
@@ -125,19 +147,29 @@ public class SmAssistService extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 실행 화면이 읽는 대화입니다. 읽기만 하고 도우미를 부르지 않습니다(문서 검토는 [문서 검토 요청]으로만).
+	 * 화면이 읽는 대화입니다. 읽기만 하고 도우미를 부르지 않습니다.
 	 * </pre>
 	 *
+	 * @param executionId 실행 화면이면 실행ID, 현업요청 검토 화면이면 null
 	 * @return {active, stage, stepId, canTalk, busy, editable, messages}
 	 */
 	public Map<String, Object> view(String requestId, String executionId, SmUser user) {
-		WorkFlowExecution execution = this.requireRead(requestId, executionId, user);
-		Scene scene = this.sceneOf(executionId);
+		Scene scene;
+		boolean canTalk;
+		if (executionId == null) {
+			Map<String, Object> request = this.requestService.requireOps(requestId, user);
+			scene = REQUEST_STATUSES.contains(request.get("status")) ? this.sceneOfRequest(requestId) : null;
+			canTalk = scene != null;
+		} else {
+			WorkFlowExecution execution = this.requireRead(requestId, executionId, user);
+			scene = this.sceneOf(executionId);
+			canTalk = scene != null && this.canOperate(execution, user);
+		}
 		Map<String, Object> view = new LinkedHashMap<String, Object>();
 		view.put("active", Boolean.valueOf(scene != null));
 		view.put("stage", scene == null ? null : scene.stage);
 		view.put("stepId", scene == null ? null : scene.stepId);
-		view.put("canTalk", Boolean.valueOf(scene != null && this.canOperate(execution, user)));
+		view.put("canTalk", Boolean.valueOf(canTalk));
 		view.put("busy", Boolean.valueOf(this.busy.contains(requestId)));
 		view.put("editable", scene == null ? Collections.emptyList() : this.settings.assistEditable(scene.stage));
 		view.put("messages", this.messages(requestId));
@@ -162,7 +194,7 @@ public class SmAssistService extends BaseObject {
 				@Override
 				public void run() {
 					try {
-						Scene latest = sceneOf(finalExecutionId);
+						Scene latest = latestScene(requestId, finalExecutionId);
 						if (latest != null) {
 							answer(latest, "chat", message);
 						}
@@ -181,7 +213,7 @@ public class SmAssistService extends BaseObject {
 		return this.view(requestId, executionId, user);
 	}
 
-	/** [문서 검토 요청]: 도우미가 지금 문서를 소스와 대조해 확인한 것과 걸리는 점을 말합니다. 답은 뒤에서 만듭니다. */
+	/** 점검 요청: 도우미가 지금 문서를 시스템과 대조해 확인한 것과 걸리는 점을 말합니다. 답은 뒤에서 만듭니다. */
 	public Map<String, Object> recheck(String requestId, String executionId, SmUser user) {
 		this.requireTalk(requestId, executionId, user);
 		if (!this.busy.add(requestId)) {
@@ -193,12 +225,12 @@ public class SmAssistService extends BaseObject {
 				@Override
 				public void run() {
 					try {
-						Scene latest = sceneOf(finalExecutionId);
+						Scene latest = latestScene(requestId, finalExecutionId);
 						if (latest != null) {
 							answer(latest, "briefing", null);
 						}
 					} catch (RuntimeException e) {
-						info("도우미가 문서 검토를 하지 못했습니다(executionId=" + finalExecutionId + "): " + e.getMessage());
+						info("도우미가 점검을 하지 못했습니다(requestId=" + requestId + "): " + e.getMessage());
 					} finally {
 						busy.remove(requestId);
 					}
@@ -296,8 +328,11 @@ public class SmAssistService extends BaseObject {
 		input.put("run_type", scene.runType);
 		input.put("project_id", SmContent.text(scene.request.get("projectId")));
 		input.put("project_name", SmContent.text(scene.request.get("projectName")));
-		input.put("source_dir", SmContent.text(ContextResolver.resolve("${state.projectRevision.sourceRoot:}", scene.execution.context(), null)));
+		input.put("source_dir", scene.execution == null ? ""
+			: SmContent.text(ContextResolver.resolve("${state.projectRevision.sourceRoot:}", scene.execution.context(), null)));
 		input.put("documents", this.documentsInput(scene));
+		input.put("files", this.filesText(scene));
+		input.put("results", this.resultsText(scene));
 		input.put("decisions", this.decisionsText(scene));
 		input.put("notes", this.notesText(scene.pending));
 		input.put("history", this.historyText(history, briefing ? null : message));
@@ -328,22 +363,102 @@ public class SmAssistService extends BaseObject {
 			if (!StringUtil.isEmpty(SmContent.text(answer.get("question")))) {
 				detail.put("question", SmContent.text(answer.get("question")).trim());
 			}
+			List<String> followups = followupsOf(answer.get("followups"));
+			if (!followups.isEmpty()) {
+				detail.put("followups", followups);
+			}
 			if (briefing) {
 				detail.put("docHashes", docHashes);
 			}
 			this.save(scene, "assistant", briefing ? "briefing" : "chat", null, reply.length() == 0 ? "(답이 비어 있습니다)" : reply.toString(), detail,
 				briefing ? scene.hash : null);
 		} catch (RuntimeException e) {
-			this.error("설계 도우미가 답을 만들지 못했습니다(requestId=" + scene.requestId + ", mode=" + mode + "): " + ProviderErrorMessage.of(e)
+			this.error("도우미가 답을 만들지 못했습니다(requestId=" + scene.requestId + ", mode=" + mode + "): " + ProviderErrorMessage.of(e)
 				+ "\n" + ProviderErrorMessage.stackTraceOf(e));
 			Map<String, Object> detail = new LinkedHashMap<String, Object>();
 			if (briefing) {
 				detail.put("docHashes", docHashes);
 			}
-			// 문서 검토가 실패해도 그때의 지문을 남겨 둡니다. [문서 검토 요청]으로 다시 부릅니다.
-			this.save(scene, "assistant", "failed", null, "답을 만들지 못했습니다. 잠시 뒤에 " + (briefing ? "[문서 검토 요청]을 다시 누르거나 " : "") + "다시 말씀해 주십시오. ("
-				+ SmContent.cut(ProviderErrorMessage.of(e), 300) + ")", detail, briefing ? scene.hash : null);
+			// 점검이 실패해도 그때의 지문을 남겨 둡니다. 점검 요청 단추로 다시 부릅니다.
+			this.save(scene, "assistant", "failed", null, "죄송합니다. 답을 만들지 못했습니다. 잠시 뒤에 "
+				+ (briefing ? "점검 요청 단추를 다시 눌러 주십시오." : "다시 말씀해 주십시오.") + " (원인: " + SmContent.cut(ProviderErrorMessage.of(e), 300) + ")",
+				detail, briefing ? scene.hash : null);
 		}
+	}
+
+	/** 답 아래에 단추로 보일 '이어서 물어볼 말' */
+	private static List<String> followupsOf(Object raw) {
+		List<String> followups = new ArrayList<String>();
+		if (raw instanceof List<?> list) {
+			for (Object one : list) {
+				String text = SmContent.text(one).trim();
+				if (!text.isEmpty() && followups.size() < MAX_FOLLOWUPS) {
+					followups.add(SmContent.cut(text, 200));
+				}
+			}
+		}
+		return followups;
+	}
+
+	/**
+	 * <pre>
+	 * 작업 폴더 아래에서 이 단계가 봐야 하는 폴더(설정 assist-folders-{단계})의 파일 경로입니다.
+	 * 개발 단계의 도우미가 바뀐 소스를 열어 보는 데 씁니다. 내용은 넘기지 않고 Agent가 Tool로 읽습니다.
+	 * </pre>
+	 */
+	private String filesText(Scene scene) {
+		if (scene.workFolder == null) {
+			return "";
+		}
+		List<String> paths = new ArrayList<String>();
+		for (String name : this.settings.assistFolders(scene.stage)) {
+			collectFiles(new File(scene.workFolder, name), paths);
+		}
+		Collections.sort(paths);
+		StringBuilder text = new StringBuilder();
+		for (int i = 0; i < Math.min(paths.size(), MAX_FILES); i++) {
+			text.append(paths.get(i)).append("\n");
+		}
+		if (paths.size() > MAX_FILES) {
+			text.append("...(더 있음. searchInFiles로 찾으십시오)\n");
+		}
+		return text.toString();
+	}
+
+	private static void collectFiles(File folder, List<String> paths) {
+		File[] files = folder.listFiles();
+		if (files == null) {
+			return;
+		}
+		for (File file : files) {
+			if (paths.size() > MAX_FILES) {
+				return;
+			}
+			if (Files.isSymbolicLink(file.toPath())) {
+				continue;
+			}
+			if (file.isDirectory()) {
+				collectFiles(file, paths);
+			} else {
+				paths.add(FileAccessRule.normalize(file.getPath()));
+			}
+		}
+	}
+
+	/** 이 단계가 함께 보는 실행 결과(설정 assist-state-{단계}의 state 이름). 값이 없는 이름은 뺍니다 */
+	private String resultsText(Scene scene) {
+		if (scene.execution == null) {
+			return "";
+		}
+		StringBuilder text = new StringBuilder();
+		for (String name : this.settings.assistState(scene.stage)) {
+			Object value = ContextResolver.resolve("${state." + name + ":}", scene.execution.context(), null);
+			if (value == null || value instanceof String string && string.isEmpty()) {
+				continue;
+			}
+			text.append("[").append(name).append("]\n").append(SmContent.cut(value instanceof String string ? string : this.json(value), STATE_CHARS)).append("\n");
+		}
+		return text.toString();
 	}
 
 	/** 고칠 수 있는 문서에 대한 제안만 남깁니다. 나머지는 몇 건 뺐는지 답 끝에 알립니다. */
@@ -397,7 +512,7 @@ public class SmAssistService extends BaseObject {
 			Doc doc = scene.docs.get(i);
 			Map<String, Object> one = new LinkedHashMap<String, Object>();
 			one.put("name", doc.name);
-			one.put("path", FileAccessRule.normalize(doc.file.getPath()));
+			one.put("path", doc.file == null ? "" : FileAccessRule.normalize(doc.file.getPath()));
 			one.put("editable", Boolean.valueOf(doc.editable));
 			one.put("content", contents[i]);
 			documents.add(one);
@@ -408,6 +523,9 @@ public class SmAssistService extends BaseObject {
 	/** 화면이 보이는 결정과 같게, 검토용 실행에서는 고를 수 있는 결정만 */
 	private List<String> routesOf(Scene scene) {
 		List<String> routes = new ArrayList<String>();
+		if (scene.pending == null) {
+			return routes;
+		}
 		for (String route : scene.pending.routes()) {
 			if (!SmRunService.REVIEW.equals(scene.runType) || route.equals(this.settings.stopDecision()) || this.settings.reviewReviseDecisions().contains(route)
 				|| this.settings.reviewProceedDecisions().contains(route)) {
@@ -419,7 +537,7 @@ public class SmAssistService extends BaseObject {
 
 	private String decisionsText(Scene scene) {
 		StringBuilder text = new StringBuilder();
-		Map<String, String> hints = scene.pending.hints() == null ? Collections.<String, String>emptyMap() : scene.pending.hints();
+		Map<String, String> hints = scene.pending == null || scene.pending.hints() == null ? Collections.<String, String>emptyMap() : scene.pending.hints();
 		for (String route : this.routesOf(scene)) {
 			text.append("- ").append(route);
 			if (!StringUtil.isEmpty(hints.get(route))) {
@@ -432,7 +550,7 @@ public class SmAssistService extends BaseObject {
 
 	private String notesText(PendingApproval pending) {
 		StringBuilder text = new StringBuilder();
-		if (pending.notes() != null) {
+		if (pending != null && pending.notes() != null) {
 			for (Map.Entry<String, List<String>> note : pending.notes().entrySet()) {
 				text.append("- ").append(note.getKey()).append(": ").append(String.join(" / ", note.getValue())).append("\n");
 			}
@@ -449,7 +567,7 @@ public class SmAssistService extends BaseObject {
 		StringBuilder text = new StringBuilder();
 		for (int i = Math.max(0, end - HISTORY_MESSAGES); i < end; i++) {
 			Map<String, Object> message = messages.get(i);
-			String stage = "impact".equals(message.get("stage")) ? "영향도 분석 승인" : "설계 승인";
+			String stage = STAGE_NAMES.getOrDefault(SmContent.text(message.get("stage")), SmContent.text(message.get("stage")));
 			boolean user = "user".equals(message.get("role"));
 			text.append("[").append(stage).append("] ").append(user ? "담당자: " : "도우미: ").append(SmContent.cut(SmContent.text(message.get("body")), 1500)).append("\n");
 			Map<String, Object> detail = this.mapOf(SmContent.text(message.get("detailJson")));
@@ -468,7 +586,7 @@ public class SmAssistService extends BaseObject {
 		return text.toString();
 	}
 
-	/** 같은 단계의 지난 문서 검토 뒤에 바뀐 문서. 처음이면 빈 글 */
+	/** 같은 단계의 지난 점검 뒤에 바뀐 문서. 처음이면 빈 글 */
 	private String changedText(Scene scene, List<Map<String, Object>> messages) {
 		for (int i = messages.size() - 1; i >= 0; i--) {
 			Map<String, Object> message = messages.get(i);
@@ -483,7 +601,7 @@ public class SmAssistService extends BaseObject {
 					changed.add(doc.name + (before.containsKey(doc.name) ? " (바뀜)" : " (새로 생김)"));
 				}
 			}
-			return changed.isEmpty() ? "지난 문서 검토 뒤에 바뀐 문서가 없습니다." : String.join(", ", changed);
+			return changed.isEmpty() ? "지난 점검 뒤에 바뀐 문서가 없습니다." : String.join(", ", changed);
 		}
 		return "";
 	}
@@ -514,33 +632,91 @@ public class SmAssistService extends BaseObject {
 		scene.stage = stage;
 		scene.execution = execution;
 		scene.pending = pending;
+		scene.workFolder = workFolder;
 		scene.request = this.store.one("selectRequest", SmStore.params("requestId", scene.requestId));
 		List<String> editable = this.settings.assistEditable(stage);
-		StringBuilder all = new StringBuilder();
 		for (String name : this.settings.assistDocuments(stage)) {
 			File file = new File(workFolder, name);
 			if (!file.isFile() && workFolder.getParentFile() != null) {
 				file = new File(workFolder.getParentFile(), name);
 			}
-			if (!file.isFile() || file.length() > MAX_DOC_BYTES) {
-				continue;
+			Doc doc = this.readDoc(name, file);
+			if (doc != null) {
+				doc.editable = editable.contains(name);
+				scene.docs.add(doc);
 			}
-			Doc doc = new Doc();
-			doc.name = name;
-			doc.file = file;
-			doc.editable = editable.contains(name);
-			try {
-				doc.text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n");
-			} catch (IOException e) {
-				this.warn("도우미가 문서를 읽지 못했습니다: " + file + " (" + e.getMessage() + ")");
-				continue;
-			}
-			doc.hash = sha256(doc.text);
-			all.append(name).append('\n').append(doc.hash).append('\n');
-			scene.docs.add(doc);
 		}
-		scene.hash = sha256(scene.stepId + "\n" + all);
+		scene.hash = hashOf(scene);
 		return scene;
+	}
+
+	/**
+	 * <pre>
+	 * 현업요청 검토 화면의 장면입니다. 지금 요청서와, 가장 최근 실행이 만든 분석 문서를 봅니다.
+	 * 승인이 없으므로 실행ID와 step id는 빈 글로 남기고, 고칠 수 있는 문서가 없습니다.
+	 * </pre>
+	 */
+	private Scene sceneOfRequest(String requestId) {
+		Scene scene = new Scene();
+		scene.requestId = requestId;
+		scene.executionId = "";
+		scene.stepId = "";
+		scene.stage = STAGE_REQUEST;
+		scene.runType = SmRunService.REVIEW;
+		scene.request = this.store.one("selectRequest", SmStore.params("requestId", requestId));
+		if (scene.request == null) {
+			return null;
+		}
+		// 요청서는 파일이 아니라 지금 내용으로 만듭니다(실행에 넘긴 뒤에 고쳤을 수 있습니다).
+		Doc request = new Doc();
+		request.name = "00.request.md";
+		request.text = this.requestService.document(scene.request);
+		request.hash = sha256(request.text);
+		scene.docs.add(request);
+		List<Map<String, Object>> runs = this.store.list("selectRunList", SmStore.params("requestId", requestId));
+		File workFolder = runs.isEmpty() ? null : this.runService.workFolderOf(SmContent.text(runs.get(0).get("executionId")));
+		for (String name : this.settings.assistDocuments(STAGE_REQUEST)) {
+			if (workFolder == null || request.name.equals(name)) {
+				continue;
+			}
+			Doc doc = this.readDoc(name, new File(workFolder, name));
+			if (doc != null) {
+				scene.docs.add(doc);
+			}
+		}
+		scene.hash = hashOf(scene);
+		return scene;
+	}
+
+	/** 일을 시작하는 때의 장면을 다시 읽습니다(그사이 문서나 단계가 바뀌었을 수 있습니다) */
+	private Scene latestScene(String requestId, String executionId) {
+		return executionId == null ? this.sceneOfRequest(requestId) : this.sceneOf(executionId);
+	}
+
+	/** 문서 하나를 읽습니다. 없거나 너무 크거나 읽지 못하면 null */
+	private Doc readDoc(String name, File file) {
+		if (!file.isFile() || file.length() > MAX_DOC_BYTES) {
+			return null;
+		}
+		Doc doc = new Doc();
+		doc.name = name;
+		doc.file = file;
+		try {
+			doc.text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n");
+		} catch (IOException e) {
+			this.warn("도우미가 문서를 읽지 못했습니다: " + file + " (" + e.getMessage() + ")");
+			return null;
+		}
+		doc.hash = sha256(doc.text);
+		return doc;
+	}
+
+	private static String hashOf(Scene scene) {
+		StringBuilder all = new StringBuilder();
+		for (Doc doc : scene.docs) {
+			all.append(doc.name).append('\n').append(doc.hash).append('\n');
+		}
+		return sha256(scene.stepId + "\n" + all);
 	}
 
 	/** 실행이 이 요청의 것이고 볼 수 있는 사람인지 */
@@ -561,10 +737,17 @@ public class SmAssistService extends BaseObject {
 
 	/** 지금 도우미와 대화하고 제안을 반영할 수 있는지(그 단계의 담당자와 관리자) */
 	private Scene requireTalk(String requestId, String executionId, SmUser user) {
+		if (executionId == null) {
+			Map<String, Object> request = this.requestService.requireOps(requestId, user);
+			if (!REQUEST_STATUSES.contains(request.get("status"))) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "검토 중인 요청에서만 도우미와 대화할 수 있습니다. 설계와 개발 중에는 실행 화면에서 이어서 물어 주십시오.");
+			}
+			return this.sceneOfRequest(requestId);
+		}
 		WorkFlowExecution execution = this.requireRead(requestId, executionId, user);
 		Scene scene = this.sceneOf(executionId);
 		if (scene == null) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "지금은 도우미와 대화하는 단계가 아닙니다. 영향도 분석 승인이나 설계 승인을 기다릴 때 쓸 수 있습니다.");
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "지금은 도우미와 대화하는 단계가 아닙니다. 담당자의 결정을 기다리는 승인 단계에서 쓸 수 있습니다.");
 		}
 		if (!this.canOperate(execution, user)) {
 			throw new ResponseStatusException(HttpStatus.FORBIDDEN, this.accessPolicy.denyOperate(execution, user.userId()));
@@ -643,7 +826,7 @@ public class SmAssistService extends BaseObject {
 		}
 	}
 
-	/** 도우미가 붙은 승인 하나: 실행, 기다리는 승인, 그 단계의 문서 */
+	/** 도우미가 일하는 자리 하나: 단계와 문서. 승인 자리면 실행과 기다리는 승인도 담습니다(요청 자리는 둘 다 null) */
 	private static class Scene {
 		String requestId;
 		String executionId;
@@ -652,9 +835,10 @@ public class SmAssistService extends BaseObject {
 		String stage;
 		WorkFlowExecution execution;
 		PendingApproval pending;
+		File workFolder;
 		Map<String, Object> request;
 		List<Doc> docs = new ArrayList<Doc>();
-		/** 단계와 문서 내용의 지문. 문서 검토 기록에 남깁니다 */
+		/** 단계와 문서 내용의 지문. 점검 기록에 남깁니다 */
 		String hash;
 
 		Doc doc(String name) {

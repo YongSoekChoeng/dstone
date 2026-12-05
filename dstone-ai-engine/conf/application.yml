@@ -501,11 +501,18 @@ dstone:
             review-proceed-decisions: "그대로 진행"
             # 다음 실행이 이어받는 문서. 요청 폴더의 carry-over/에 복사해 두면 workflow가 가져간다(쉼표로 여럿)
             carry-over-documents: "01.customer_requirement.json, 02.impact.md"
-            # 설계 도우미(실행 화면의 대화 창). 붙는 승인 step과 단계 이름("step id: 단계", 쉼표로 여럿)
+            # 도우미(실행 화면과 현업요청 검토 화면의 대화 창). 붙는 승인 step과 단계 이름("step id: 단계", 쉼표로 여럿)
             assist-agent: sm-design-assist-agent
-            assist-stages: "step09: impact, step13: design"
-            # 단계마다 도우미가 받는 문서(앞의 것이 먼저 나온 문서)와, 도우미의 제안으로 바로 고칠 수 있는 문서
+            assist-stages: "step06: spec, step09: impact, step13: design, step19: develop, step61: develop, step69: develop"
+            # 단계마다 도우미가 받는 문서(앞의 것이 먼저 나온 문서)와, 도우미의 제안으로 바로 고칠 수 있는 문서.
+            # request는 승인이 아니라 현업요청 검토 화면이다(요청서와 최근 실행의 분석 문서만 보고, 고치지 않는다)
+            assist-documents-request: "00.request.md, 01.customer_requirement.md, 02.impact.md"
+            assist-documents-spec: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-documents-impact: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-editable-impact: "02.impact.md"
             assist-documents-design: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md"
             assist-editable-design: "03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md"
+            # 개발 단계는 문서를 고치지 않고(코드는 재개발 의견으로 고친다), 바뀐 파일 목록과 검증 결과를 더 받는다
+            assist-documents-develop: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md"
+            assist-folders-develop: "dev-resources"
+            assist-state-develop: "verificationAll, develop"

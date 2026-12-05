@@ -66,7 +66,7 @@
 
 /* ---------- 작성 ---------- */
 .sm-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
-.sm-cols > .ai-panel { display: flex; flex-direction: column; height: max(560px, calc(100vh - 250px)); margin: 0; }
+.sm-cols > .ai-panel { display: flex; flex-direction: column; height: max(560px, calc(100vh - 320px)); margin: 0; }
 .sm-log, .sm-fields { flex: 1; min-height: 0; overflow: auto; position: relative; }
 .sm-msg { width: fit-content; max-width: 85%; margin: 0 0 10px; padding: 9px 14px; border-radius: 14px; white-space: pre-wrap; background: var(--cs-surface-3); }
 .sm-msg.sm-me { margin-left: auto; background: var(--cs-primary); color: #fff; border-bottom-right-radius: 4px; }
@@ -196,17 +196,39 @@
 .sm-history > summary + .sm-history-row { margin-top: 10px; }
 .ai-body .wa-deliverable.ai-panel[hidden] { display: none; }
 
-/* ---------- 설계 도우미(run.html, sm-assist.js) ---------- */
+/* ---------- 화면 안내 ---------- */
+.sm-guide { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--cs-border); border-left: 4px solid var(--cs-primary); border-radius: var(--cs-radius); background: var(--cs-surface); }
+.sm-guide > summary { cursor: pointer; font-weight: 700; color: var(--cs-primary); }
+.sm-guide ol { margin: 8px 0 0; padding-left: 20px; }
+.sm-guide p { margin: 6px 0 0; }
+/* 넓은 화면에서는 두 단으로 놓아, 안내가 아래의 입력칸을 밀어내지 않게 한다 */
+@media (min-width: 1100px) {
+	.sm-guide ol { columns: 2; column-gap: 40px; }
+	.sm-guide li { break-inside: avoid; }
+}
+
+/* ---------- 도우미 공통(sm-helper.js) ---------- */
+.sm-helper-head h3 { display: inline-block; margin: 0 8px 0 0; font-size: 18px; }
+.sm-helper-head p { margin: 4px 0 10px; }
+.sm-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ai-body .sm-examples button { height: auto; min-height: 28px; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; white-space: normal; text-align: left; }
+.sm-keys { margin-top: 4px; font-size: 12px; text-align: right; }
+.sm-findings li { margin-bottom: 4px; }
+.sm-assist-help { margin: 6px 0; font-size: 12.5px; }
+
+/* ---------- 검토·설계·개발 도우미(sm-assist.js) ---------- */
 /* 도우미가 붙는 승인에서는 승인 패널(왼쪽)과 도우미(오른쪽)를 나란히 놓는다. 도우미 창은 화면 높이에 맞춰 붙어 있다 */
 .sm-run-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .sm-run-split > div > .ai-panel { margin-top: 0; }
-.sm-run-split .sm-assist { position: sticky; top: 12px; display: flex; flex-direction: column; height: calc(100vh - 40px); min-height: 520px; }
+.sm-run-split .sm-assist { position: sticky; top: 12px; height: calc(100vh - 40px); min-height: 520px; }
 @media (max-width: 1100px) {
 	.sm-run-split { grid-template-columns: minmax(0, 1fr); }
 	.sm-run-split .sm-assist { position: static; height: 640px; }
 }
-.sm-assist h3 { margin: 0; font-size: 18px; }
-.sm-assist-guide { margin: 4px 0 8px; }
+/* 현업요청 검토 화면: 나란히 놓지 않으므로 대화 목록의 높이만 정한다 */
+.sm-assist { display: flex; flex-direction: column; }
+.sm-assist-log { max-height: 480px; }
+.sm-run-split .sm-assist-log { max-height: none; }
 /* 도우미가 답을 만드는 동안: 입력창을 회색으로 막고, 대기 말에 도는 표시를 붙인다(크기가 고정이라 화면이 움직이지 않는다) */
 .ai-body .sm-composer-wait textarea:disabled { background: var(--cs-surface-3); color: var(--cs-muted); border-style: dashed; cursor: not-allowed; }
 .ai-body .sm-composer-wait button:disabled { cursor: not-allowed; opacity: 0.6; }

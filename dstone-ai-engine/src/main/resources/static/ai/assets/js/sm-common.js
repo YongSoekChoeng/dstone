@@ -203,6 +203,32 @@ var DstoneSm = (function () {
 		return { body: body, close: close };
 	}
 
+	/**
+	 * 화면 맨 위의 안내 상자 "이 화면에서 하실 일". steps는 순서대로 할 일입니다.
+	 * 접은 것은 key마다 이 브라우저에 기억합니다.
+	 */
+	function guide(key, steps, tip) {
+		var stored = "sm-guide|" + key;
+		var closed = false;
+		try {
+			closed = localStorage.getItem(stored) === "closed";
+		} catch (e) {
+			closed = false;
+		}
+		var node = el("details", { "class": "sm-guide", open: !closed }, [
+			el("summary", { text: "이 화면에서 하실 일" }),
+			el("ol", {}, steps.map(function (step) { return el("li", { text: step }); })),
+			tip ? el("p", { "class": "sm-muted", text: tip }) : null]);
+		node.ontoggle = function () {
+			try {
+				localStorage.setItem(stored, node.open ? "open" : "closed");
+			} catch (e) {
+				// 기억하지 못해도 화면은 그대로 쓴다
+			}
+		};
+		return node;
+	}
+
 	/** 목록 아래의 쪽 이동. 한 쪽뿐이면 null */
 	function pager(page, pages, go) {
 		if (pages <= 1) {
@@ -215,6 +241,7 @@ var DstoneSm = (function () {
 	}
 
 	return {
+		guide: guide,
 		pager: pager,
 		api: api,
 		requestPath: requestPath,
