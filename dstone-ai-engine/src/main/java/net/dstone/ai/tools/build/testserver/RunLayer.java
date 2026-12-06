@@ -141,6 +141,8 @@ public final class RunLayer {
 			copyIfDirectory(new File(spec.webRoot, "WEB-INF/classes"), classes);
 		}
 		copyIfDirectory(spec.classesDir, classes);
+		// 빌드가 다른 폴더(conf 등)의 설정을 classpath에 담는 프로젝트는 소스 후보를 바꿔도 앱이 원본을 읽는다. 깔아 둔 사본도 바꾼다
+		rewriteInPlace(classes, transformer, result);
 		String webSource = webSourceOf(spec);
 		List<String> resourceSources = resourceSourcesOf(spec);
 		boolean hasJava = false;
@@ -239,6 +241,21 @@ public final class RunLayer {
 	}
 
 	/* ---------------------------------------------------------------- 바꾸기 */
+
+	/** 폴더의 글 파일에 바꾸기 규칙을 적용해 그 자리에 다시 씁니다. */
+	private static void rewriteInPlace(File root, Transformer transformer, Result result) throws IOException {
+		for (String rel : listFiles(root)) {
+			File file = new File(root, rel);
+			if (!isText(rel) || file.length() > 5L * 1024 * 1024) {
+				continue;
+			}
+			String raw = new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1);
+			String changed = transformer.apply(rel, raw, result);
+			if (!changed.equals(raw)) {
+				write(file, changed);
+			}
+		}
+	}
 
 	/** 파일 하나의 글을 바꾸는 규칙들 */
 	static final class Transformer {

@@ -84,6 +84,20 @@ class DdlCheckToolTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
+	void 문장_앞에_주석이_있어도_확인한다() throws Exception {
+		String file = this.ddl("-- 배송지\nCREATE TABLE IF NOT EXISTS tb_addr (addr_no INT);\n"
+			+ "/* 컬럼 */\n-- 추가\nALTER TABLE tb_room ADD COLUMN po_no VARCHAR(20);\n"
+			+ "# 초기 데이터\nINSERT INTO tb_code (code_id, code_nm) VALUES (10, '대기');");
+
+		Map<String, Object> result = this.tool.checkDdlApplied("testApp", file);
+
+		assertThat(result.get("route")).isEqualTo("missing");
+		assertThat((List<String>) result.get("checked")).hasSize(2);
+		assertThat((List<String>) result.get("missingRows")).isNotEmpty();
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
 	void 테이블은_있지만_초기_데이터가_없으면_missing이다() throws Exception {
 		String file = this.ddl("CREATE TABLE tb_room (room_no VARCHAR(10) PRIMARY KEY, room_nm VARCHAR(50), seat INT);\n"
 			+ "INSERT INTO tb_room (room_no, room_nm, seat) VALUES ('RM_001', '1회의실(본관, 2층)', 6), ('RM_002', 'It''s 2', 8);\n"

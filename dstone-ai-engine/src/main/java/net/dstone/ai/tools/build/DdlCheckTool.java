@@ -99,7 +99,8 @@ public class DdlCheckTool extends BaseObject {
 		SandboxDdl.Script script = SandboxDdl.parse(file.getName(), text, dialect);
 		List<String[]> targets = new ArrayList<String[]>();
 		Map<String, List<Map<String, Object>>> seeds = new LinkedHashMap<String, List<Map<String, Object>>>();
-		for (String statement : script.statements()) {
+		for (String raw : script.statements()) {
+			String statement = withoutLeadingComments(raw);
 			Matcher insert = INSERT_INTO.matcher(statement);
 			if (insert.find()) {
 				String table = name(insert.group(1));
@@ -163,6 +164,20 @@ public class DdlCheckTool extends BaseObject {
 			result.put("message", message.toString());
 		}
 		return result;
+	}
+
+	/** 문장 앞의 주석(--, #, 블록 주석)을 뗍니다. 남겨 두면 CREATE·ALTER·INSERT로 시작하는 문장으로 보지 못합니다. */
+	private static String withoutLeadingComments(String statement) {
+		String text = statement.strip();
+		while (text.startsWith("--") || text.startsWith("#") || text.startsWith("/*")) {
+			boolean block = text.startsWith("/*");
+			int end = block ? text.indexOf("*/", 2) : text.indexOf('\n');
+			if (end < 0) {
+				return "";
+			}
+			text = text.substring(end + (block ? 2 : 1)).strip();
+		}
+		return text;
 	}
 
 	/**

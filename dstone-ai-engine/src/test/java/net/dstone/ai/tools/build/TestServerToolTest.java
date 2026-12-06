@@ -124,6 +124,8 @@ public class TestServerToolTest {
 		write(new File(src, "target/classes/sqlmap/catalog/EquipmentDao.xml"), "<old/>");
 		File deleteList = this.dir.resolve("delete.txt").toFile();
 		write(deleteList, "src/main/webapp/old.jsp\n");
+		// conf/의 설정을 빌드가 classpath에 담은 모양: 소스의 리소스 폴더에는 없고 빌드 결과에만 있다
+		write(new File(src, "target/classes/application.yml"), "url: jdbc:mysql://localhost:3306/testApp?useSSL=false\ndriver: com.mysql.cj.jdbc.Driver\n");
 		RunLayer.Spec spec = new RunLayer.Spec();
 		spec.revDir = rev;
 		spec.revSrc = src;
@@ -140,6 +142,8 @@ public class TestServerToolTest {
 		RunLayer.Result result = RunLayer.build(spec, null);
 
 		assertThat(result.codeProblem).isNull();
+		assertThat(Files.readString(new File(spec.stageDir, "classes/application.yml").toPath(), StandardCharsets.UTF_8))
+			.contains("jdbc:dstonetest:jdbc:mysql://localhost:3306/testApp").contains(TestDriverJar.DRIVER_CLASS);
 		assertThat(result.urlsFound).containsExactly("jdbc:mysql://localhost:3306/testApp?useSSL=false");
 		String globals = Files.readString(new File(spec.stageDir, "classes/globals.xml").toPath(), StandardCharsets.UTF_8);
 		assertThat(globals).contains("jdbc:dstonetest:jdbc:mysql://localhost:3306/testApp?useSSL=false&amp;a=b")
