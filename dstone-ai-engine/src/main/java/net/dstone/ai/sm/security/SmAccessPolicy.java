@@ -52,12 +52,12 @@ public class SmAccessPolicy implements ExecutionAccessPolicy {
 		return userId.equals(owner.get("architectId")) || userId.equals(owner.get("developerId")) ? null : "이 요청의 설계자나 개발자만 받을 수 있습니다.";
 	}
 
-	/** 검토용 실행은 전산 담당자가, 본 실행은 지금 단계의 담당자(설계는 설계자, 개발은 개발자)가 조작합니다. */
+	/** 검토용 실행은 전산 담당자가(현업의 답이나 확정을 기다리는 동안은 아무도 못 함), 본 실행은 지금 단계의 담당자(설계는 설계자, 개발은 개발자)가 조작합니다. */
 	@Override
 	public String denyOperate(WorkFlowExecution execution, String userId) {
 		Map<String, Object> owner = this.ownerOf(execution);
 		if (SmRunService.REVIEW.equals(owner.get("runType"))) {
-			return userId.equals(owner.get("opsId")) ? null : "이 요청의 전산 담당자만 할 수 있습니다.";
+			return userId.equals(owner.get("opsId")) ? SmStatus.lockReason(owner.get("status")) : "이 요청의 전산 담당자만 할 수 있습니다.";
 		}
 		if (this.isDeveloperStage(execution, owner)) {
 			return userId.equals(owner.get("developerId")) ? null : "개발 단계입니다. 개발자(" + owner.get("developerId") + ")만 할 수 있습니다.";

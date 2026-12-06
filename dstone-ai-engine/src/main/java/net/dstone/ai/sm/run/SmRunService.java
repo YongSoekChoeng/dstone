@@ -80,7 +80,7 @@ public class SmRunService extends BaseObject {
 	 * 실행마다 이 사람이 지금 결정하고 조작할 수 있는지(canAct)를 담습니다. 화면은 이 값으로 버튼을 보입니다.
 	 * 규칙은 서버가 거절할 때와 같은 SmAccessPolicy를 씁니다.
 	 */
-	public List<Map<String, Object>> markActions(List<Map<String, Object>> runs, SmUser user) {
+	public List<Map<String, Object>> markActions(List<Map<String, Object>> runs, Object requestStatus, SmUser user) {
 		for (Map<String, Object> run : runs) {
 			boolean canAct = false;
 			if (!"UNKNOWN".equals(run.get("status"))) {
@@ -88,12 +88,15 @@ public class SmRunService extends BaseObject {
 				canAct = user.admin() || this.accessPolicy.denyOperate(execution, user.userId()) == null;
 			}
 			run.put("canAct", Boolean.valueOf(canAct));
+			// 담당자인데도 현업을 기다리느라 못 하는 경우, 화면이 이유를 보여 줍니다.
+			run.put("lockReason", !canAct && REVIEW.equals(run.get("runType")) ? SmStatus.lockReason(requestStatus) : null);
 		}
 		return runs;
 	}
 
 	public String startReview(String requestId, SmUser user) {
 		Map<String, Object> request = this.requestService.requireOps(requestId, user);
+		SmRequestService.requireUnlocked(request, user);
 		if (!List.of(SmStatus.REVIEW, SmStatus.FEEDBACK, SmStatus.CONFIRM_WAIT).contains(request.get("status"))) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "검토 중인 요청만 분석할 수 있습니다.");
 		}

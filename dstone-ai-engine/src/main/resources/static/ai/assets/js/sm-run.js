@@ -281,6 +281,9 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (run.canAct) {
 			return null;
 		}
+		if (run.lockReason) {
+			return run.lockReason;
+		}
 		if (run.runType === "REVIEW") {
 			return "전산 담당자(" + (request.opsName || "-") + ")가 처리합니다.";
 		}

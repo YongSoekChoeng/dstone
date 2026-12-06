@@ -229,8 +229,15 @@
 			head.appendChild(el("div", { "class": "sm-note", role: "status", text: "실행 중에는 바꿀 수 없습니다. 끝나거나 결정을 기다리면 이 화면이 자동으로 바뀝니다." }));
 		}
 
+		// 현업의 답이나 확정을 기다리는 동안에는 바꾸는 단추를 보이지 않는다(서버도 거절한다). 관리자는 그대로 처리한다
+		var waiting = !options.admin && ["FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;
+		if (scope === "ops" && view.ops && waiting) {
+			head.appendChild(el("div", { "class": "sm-note", role: "status", text: (request.status === "FEEDBACK" ? "현업의 답변" : "현업의 확정")
+				+ "을 기다리고 있어 바꿀 수 없습니다. 현업이 처리하면 다시 할 수 있습니다." }));
+		}
+
 		if (scope === "ops" && view.ops) {
-			var reviewing = ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;
+			var reviewing = !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;
 			var actions = el("div", { "class": "sm-actions" });
 			// 지금 요청 내용을 분석하기 전에는 [검토용 분석 시작]을 대표 단추로 둔다
 			var analyzed = view.analysis === "CURRENT";
@@ -327,7 +334,7 @@
 				el("div", { "class": "sm-pre", text: one.question }),
 				el("div", { "class": one.answer ? "sm-pre sm-note" : "sm-muted", text: one.answer ? "답변: " + one.answer : "답변을 기다립니다." })]);
 		})));
-		if (scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0) {
+		if (scope === "ops" && view.ops && !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0) {
 			itemSelect = el("select", { "aria-label": "질문할 항목" }, [el("option", { value: "", text: "요청 전체" })].concat(view.content.items.map(function (item) {
 				return el("option", { value: item.id, text: item.id + " " + (item.name || "") });
 			})));

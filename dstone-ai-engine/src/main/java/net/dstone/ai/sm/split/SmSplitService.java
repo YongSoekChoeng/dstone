@@ -139,6 +139,7 @@ public class SmSplitService extends BaseObject {
 	/** 나눌 수 있는 상태의 요청을 그 전산 담당자가 다룰 때만 돌려줍니다. */
 	private Map<String, Object> requireSplittable(String requestId, SmUser user) {
 		Map<String, Object> request = this.requestService.requireOps(requestId, user);
+		SmRequestService.requireUnlocked(request, user);
 		if (!List.of(SmStatus.REVIEW, SmStatus.FEEDBACK, SmStatus.CONFIRM_WAIT, SmStatus.CONFIRMED).contains(request.get("status"))) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "지금 상태에서는 할 수 없습니다. 화면을 새로 읽어 주십시오.");
 		}

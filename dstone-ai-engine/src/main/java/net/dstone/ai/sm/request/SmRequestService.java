@@ -260,6 +260,7 @@ public class SmRequestService extends BaseObject {
 
 	public void ask(String requestId, SmUser user, String itemId, String question) {
 		Map<String, Object> request = this.requireOps(requestId, user);
+		requireUnlocked(request, user);
 		requireStatus(request, List.of(SmStatus.REVIEW, SmStatus.FEEDBACK, SmStatus.CONFIRM_WAIT));
 		if (StringUtil.isEmpty(question) || question.trim().isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "질문을 입력해 주십시오.");
@@ -317,6 +318,7 @@ public class SmRequestService extends BaseObject {
 
 	public void reject(String requestId, SmUser user, String note) {
 		Map<String, Object> request = this.requireOps(requestId, user);
+		requireUnlocked(request, user);
 		requireStatus(request, List.of(SmStatus.REVIEW, SmStatus.FEEDBACK, SmStatus.CONFIRM_WAIT, SmStatus.CONFIRMED));
 		if (StringUtil.isEmpty(note) || note.trim().isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "진행하지 않는 사유를 적어 주십시오.");
@@ -432,6 +434,14 @@ public class SmRequestService extends BaseObject {
 	private static void requireRequester(Map<String, Object> request, SmUser user) {
 		if (!isRequester(request, user)) {
 			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "작성자만 할 수 있습니다.");
+		}
+	}
+
+	/** 현업의 답이나 확정을 기다리는 동안에는 전산 쪽의 변경을 409로 거절합니다. 현업이 응답하지 않을 때 처리할 수 있게 관리자는 통과합니다. */
+	public static void requireUnlocked(Map<String, Object> request, SmUser user) {
+		String reason = SmStatus.lockReason(request.get("status"));
+		if (reason != null && !user.admin()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, reason);
 		}
 	}
 

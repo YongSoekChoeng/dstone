@@ -92,6 +92,17 @@ public class SmAccessPolicyTest {
 		assertThat(this.policy.denyOperate(this.execution, "arch")).isNotNull();
 	}
 
+	@Test
+	void 현업의_답이나_확정을_기다리면_전산_담당자도_검토용_실행을_조작하지_못한다() {
+		this.owner.put("runType", "REVIEW");
+		for (String status : new String[] { "FEEDBACK", "CONFIRM_WAIT" }) {
+			this.owner.put("status", status);
+			assertThat(this.policy.denyOperate(this.execution, "ops")).contains("기다리고");
+		}
+		this.owner.put("status", "REVIEW");
+		assertThat(this.policy.denyOperate(this.execution, "ops")).isNull();
+	}
+
 	private void pending(String role) {
 		PendingApproval approval = mock(PendingApproval.class);
 		when(approval.approverRole()).thenReturn(role);
