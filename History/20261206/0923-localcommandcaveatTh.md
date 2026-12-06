@@ -137,3 +137,20 @@ The user has given this DB password for local queries, so I'll look up what the 
 고친 곳은 `SmRequestService.requireUnlocked`(관리자 통과), `sm-work.js`(관리자에게는 단추를 숨기지 않음), `docs/09` 8.8절입니다. `SmRunService.startReview`와 `SmSplitService.requireSplittable`도 이에 맞춰 바꿨습니다.
 
 화면에서 직접 눌러 확인하지는 않았고, 관리자 통과를 검증하는 테스트는 따로 추가하지 않았습니다. 아직 커밋하지 않았으니 필요하면 "커밋 푸시해줘"라고 해 주세요.
+
+---
+
+## 질문
+
+커밋 푸시해줘.
+
+---
+
+## 답변
+
+커밋하고 `origin/main`에 푸시했습니다.
+
+- **커밋**: `dc713a7b` "ai-engine SM: 현업의 답변·확정을 기다리는 동안 전산 쪽 변경을 막음"
+- **포함한 파일**: 위에서 고친 10개 파일(Java, 화면 JS, 테스트, `docs/09`)
+
+화면에 반영하려면 사용 중인 AI 엔진에서 pull 받아 다시 빌드하고 재기동해 주세요. 재기동한 뒤 `pm1`로 `REQ-20261206-001`을 열어 단추가 숨겨지는지 확인해 보시면 됩니다.
