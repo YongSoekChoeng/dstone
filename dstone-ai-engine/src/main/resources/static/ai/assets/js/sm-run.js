@@ -3,8 +3,8 @@
  * 설계자·개발자가 [지금 할 일 → 문서 → 결과 받기 → 진행 경과] 순서로 봅니다. 관리자용 실행 상세와는 따로 만듭니다.
  *
  * 결정 필요 사항: 문서의 '결정 필요 사항' 절을 모아 항목마다 답하게 하고, 답을 의견 앞에 "==>> 답" 모양으로 붙여 보냅니다
- * (Agent가 이 모양의 답을 확정으로 반영합니다. Skill handling-instructions). 가장 최근에 쓴 문서의 항목이 '이번에 확인할 것'이고,
- * 다른 문서에 남은 항목은 접어 둡니다.
+ * (Agent가 이 모양의 답을 확정으로 반영합니다. Skill handling-instructions). 이 승인에서 확인할 문서(서버 설정
+ * dstone.ai.sm.decision-documents-*)의 항목을 펼치고, 다른 문서에 남은 항목은 접어 둡니다. 설정이 없는 승인은 가장 최근에 쓴 문서를 펼칩니다.
  *
  * 문서 보기·고치기는 workflow-doc-viewer.js, 개발 결과 받기는 workflow-deliverable.js, 설계 도우미 대화는 sm-assist.js를 같이 씁니다.
  * 도우미가 붙는 승인(영향도 분석 승인, 설계 승인)에서는 승인 패널과 도우미 창을 나란히 놓습니다.
@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "결정 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패", CANCELLED: "취소됨" };
 	/** 승인 단계(도우미의 stage)마다 이 승인에서 볼 것 */
 	var STAGE_TIPS = {
-		spec: "요구 명세 리뷰가 통과하지 못했습니다. 이유를 모르겠으면 도우미에게 물어보세요.",
+		spec: "결정 칸의 리뷰 불통과 이유를 읽어 주세요. 이해가 어려우면 도우미에게 물어보세요.",
 		impact: "영향도 분석서에 바뀌는 화면·데이터가 빠짐없이 적혔는지 봐 주세요.",
 		design: "설계서가 요청한 내용을 모두 담았는지 봐 주세요. 승인하면 개발이 시작됩니다.",
 		develop: "컴파일·검증 결과의 경고를 보고, '개발 결과 받기'나 테스트 서버에서 직접 확인해 주세요."
@@ -49,7 +49,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	var request, run, session, detail, files;
 	var stepNames = {};
-	var decisions = null;          // {primary: 문서 항목 묶음, others: [묶음]} / null이면 읽는 중
+	var decisions = null;          // {primary: [이번에 확인할 문서의 항목 묶음], others: [묶음]} / null이면 읽는 중
+	var decisionDocuments = {};    // 승인 step id → 이번에 확인할 문서 이름
 	var timer = null;
 	var input = { choice: null, comment: "", answers: {} };
 
@@ -96,6 +97,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		return Promise.all([Sm.api("GET", executionUrl), Sm.api("GET", Sm.requestPath(requestId))]).then(function (results) {
 			detail = results[0];
 			request = results[1].request;
+			decisionDocuments = results[1].decisionDocuments || {};
 			run = (results[1].runs || []).filter(function (one) { return one.executionId === executionId; })[0] || run;
 			var names = stepNames[detail.workflowId] ? Promise.resolve() : Sm.api("GET", "/api/ai/workflow/" + encodeURIComponent(detail.workflowId) + "/steps")
 				.then(function (overview) {
@@ -145,7 +147,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			return loadDecisions();
 		}).catch(function (error) {
 			files = [];
-			decisions = { primary: null, others: [] };
+			decisions = { primary: [], others: [] };
 			Sm.fill(docsBox, el("div", { "class": "ai-panel", text: "문서를 읽지 못했습니다: " + error.message }));
 			renderTodo();
 		});
@@ -163,21 +165,27 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	function loadDecisions() {
-		var written = files.filter(function (file) { return file.written; });
-		return Promise.all(written.map(function (file) {
+		var pending = detail.pendingApproval;
+		var wanted = pending ? decisionDocuments[String(pending.stepId).replace(/\[.*$/, "")] || [] : [];
+		var read = files.filter(function (file) { return file.written || wanted.indexOf(file.name) >= 0; });
+		return Promise.all(read.map(function (file) {
 			return Sm.api("GET", executionUrl + "/files/content?path=" + encodeURIComponent(file.path)).then(function (content) {
 				return { file: file, items: decisionItems(content.text) };
 			});
 		})).then(function (documents) {
 			var withSection = documents.filter(function (one) { return one.items !== null; });
 			withSection.sort(function (a, b) { return String(b.file.lastModified).localeCompare(String(a.file.lastModified)); });
-			decisions = { primary: withSection[0] || null, others: withSection.slice(1).filter(function (one) { return one.items.length; }) };
+			var primary = wanted.length ? withSection.filter(function (one) { return wanted.indexOf(one.file.name) >= 0; })
+				.sort(function (a, b) { return wanted.indexOf(a.file.name) - wanted.indexOf(b.file.name); }) : withSection.slice(0, 1);
+			decisions = { primary: primary,
+				others: withSection.filter(function (one) { return primary.indexOf(one) < 0 && one.items.length; }) };
 			renderTodo();
 		});
 	}
 
 	/**
 	 * 문서의 '결정 필요 사항' 절을 항목으로 나눈다. 맨 앞에 붙인 번호·글머리표 하나가 항목 하나이고, 들여 쓴 줄은 그 항목에 속한다.
+	 * 절 안에 표가 있으면 머리글 아래의 줄 하나가 항목 하나이고, 표 앞뒤의 설명 글은 항목으로 보지 않는다.
 	 * 절이 없으면 null, '없음'뿐이면 빈 목록
 	 */
 	function decisionItems(text) {
@@ -185,6 +193,9 @@ document.addEventListener("DOMContentLoaded", function () {
 		var items = [];
 		var found = false;
 		var open = false;
+		var header = null;     // 읽고 있는 표의 머리글
+		var prose = [];        // 번호·글머리표 없이 시작한 항목
+		var table = false;
 		String(text || "").split(/\r?\n/).forEach(function (line) {
 			var heading = line.match(/^(#{1,6})\s/);
 			if (heading) {
@@ -200,11 +211,28 @@ document.addEventListener("DOMContentLoaded", function () {
 				}
 			}
 			if (!level || !line.trim()) {
+				header = null;
 				return;
 			}
+			if (/^\|/.test(line)) {
+				var cells = line.trim().replace(/^\||\|$/g, "").replace(/\\\|/g, "\u0000").split("|")
+					.map(function (cell) { return cell.replace(/\u0000/g, "|").trim(); });
+				if (!header) {
+					header = cells;
+				} else if (!cells.every(function (cell) { return /^:?-+:?$/.test(cell); })) {
+					table = true;
+					items.push(cells.map(function (cell, i) { return i ? (header[i] || "") + ": " + cell : "**" + cell + "**"; }).join(" · "));
+				}
+				open = false;
+				return;
+			}
+			header = null;
 			var head = line.match(/^(?:\d+[.)]|[-*])\s+(.*)$/);
 			if (head || !open) {
 				items.push(head ? head[1] : line.trim());
+				if (!head) {
+					prose.push(items.length - 1);
+				}
 				open = true;
 			} else {
 				items[items.length - 1] += "\n" + line.replace(/^ {2,3}/, "");
@@ -213,7 +241,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (!found) {
 			return null;
 		}
-		return items.filter(function (item) { return !/^\**없음\**[.\s]*$/.test(item.trim()); });
+		return items.filter(function (item, i) { return !(table && prose.indexOf(i) >= 0) && !/^\**없음\**[.\s]*$/.test(item.trim()); });
 	}
 
 	/* ============================== 머리 ============================== */
@@ -409,20 +437,19 @@ document.addEventListener("DOMContentLoaded", function () {
 			section.appendChild(el("p", { "class": "sm-muted", text: "결정 필요 사항을 확인하고 있습니다…" }));
 			return section;
 		}
-		var primary = decisions.primary;
-		var count = primary ? primary.items.length : 0;
-		section.appendChild(el("div", { "class": "sm-between" }, [
-			el("h4", { text: count ? "결정 필요 사항 " + count + "건" : "결정 필요 사항이 없습니다" }),
-			primary ? button(primary.file.name + " 보기", function () { openDocument(primary.file); }, "link") : null]));
-		if (count) {
-			if (editable) {
-				section.appendChild(el("p", { "class": "sm-muted", id: "sm-answer-count" }));
-			}
-			primary.items.forEach(function (item, index) { section.appendChild(decisionCard(primary, item, index, editable)); });
+		var count = decisions.primary.reduce(function (sum, one) { return sum + one.items.length; }, 0);
+		section.appendChild(el("h4", { text: count ? "결정 필요 사항 " + count + "건" : "결정 필요 사항이 없습니다" }));
+		if (count && editable) {
+			section.appendChild(el("p", { "class": "sm-muted", id: "sm-answer-count" }));
 		}
+		var number = 0;
+		decisions.primary.forEach(function (one) {
+			section.appendChild(button(one.file.name + " 보기", function () { openDocument(one.file); }, "link"));
+			one.items.forEach(function (item) { section.appendChild(decisionCard(one, item, number++, editable)); });
+		});
 		var rest = decisions.others.reduce(function (sum, one) { return sum + one.items.length; }, 0);
 		if (rest) {
-			section.appendChild(el("details", {}, [el("summary", { text: "앞 단계 문서에 남아 있는 항목 " + rest + "건 (이미 정한 것은 건너뛰어도 됩니다)" })]
+			section.appendChild(el("details", {}, [el("summary", { text: "다른 문서에 남아 있는 항목 " + rest + "건 (이미 정한 것은 건너뛰어도 됩니다)" })]
 				.concat(decisions.others.map(function (one) {
 					return el("div", {}, [button(one.file.name, function () { openDocument(one.file); }, "link")]
 						.concat(one.items.map(function (item, index) { return decisionCard(one, item, index, editable); })));
@@ -469,8 +496,9 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	function unanswered() {
-		var primary = decisions && decisions.primary;
-		return primary ? primary.items.filter(function (item) { return !(input.answers[answerKey(primary, item)] || "").trim(); }).length : 0;
+		return (decisions ? decisions.primary : []).reduce(function (sum, one) {
+			return sum + one.items.filter(function (item) { return !(input.answers[answerKey(one, item)] || "").trim(); }).length;
+		}, 0);
 	}
 
 	function updateAnswerCount() {
@@ -485,7 +513,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	/** 답을 의견 앞에 붙인다: 문서 이름, 항목 첫 줄, ==>> 답 */
 	function composeComment() {
 		var lines = [];
-		(decisions && decisions.primary ? [decisions.primary].concat(decisions.others) : []).forEach(function (one) {
+		(decisions ? decisions.primary.concat(decisions.others) : []).forEach(function (one) {
 			var answered = one.items.filter(function (item) { return (input.answers[answerKey(one, item)] || "").trim(); });
 			if (answered.length) {
 				lines.push("[결정 필요 사항에 대한 답 - " + one.file.name + "]");

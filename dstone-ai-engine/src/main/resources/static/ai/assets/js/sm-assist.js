@@ -6,6 +6,8 @@
  *   그 밖의 때에는 지난 대화를 접어서 보여 준다.
  * - 현업요청 검토 화면(sm-work.js, executionId 없음): 요청서와 분석 문서를 두고 묻는다. 문서는 고치지 않는다.
  *
+ * - 이번 단계(검토 화면은 검토 대화, 실행 화면은 지금 승인)의 대화만 펼치고, 그 앞의 대화는 "이전 대화 N건"으로 접는다.
+ *   다른 사람·단계의 대화도 인수인계에 쓰도록 지우지 않는다.
  * - 도우미는 사람이 부를 때만 일한다. 점검 요청 단추는 지금 단계를 통째로 살피고, [보내기]는 물은 것에 답한다.
  *   저절로 점검하지 않는 이유: 한 번에 1~5분이 걸려, 화면에 올 때마다 하면 읽지 않는 점검에 시간과 비용을 쓴다.
  *   답은 서버가 뒤에서 만들어 busy가 풀릴 때까지 다시 읽는다.
@@ -38,6 +40,7 @@ var DstoneSmAssist = (function () {
 	var box = null, options = null, view = null, timer = null, draft = "", sending = false;
 	var shown = null;   // 마지막으로 그린 대화(JSON). 같으면 다시 그리지 않는다
 	var input = null;   // 지금 그려 둔 입력칸
+	var pastOpen = false;   // 이전 대화를 펼쳐 둔 상태
 
 	/**
 	 * @param target  대화 창을 그릴 자리
@@ -54,6 +57,7 @@ var DstoneSmAssist = (function () {
 			view = null;
 			draft = "";
 			sending = false;
+			pastOpen = false;
 			Sm.fill(box, []);   // 다른 요청의 대화가 잠깐 보이지 않게
 		}
 	}
@@ -136,30 +140,51 @@ var DstoneSmAssist = (function () {
 		}
 		var stage = STAGES[view.stage] || OTHER;
 		var waiting = view.busy || sending;
-		var log = el("div", { "class": "sm-assist-log", "aria-live": "polite" }, messages.map(messageNode));
+		var earlier = messages.filter(function (message) { return !isNow(message); });
+		var now = messages.filter(isNow);
+		var log = el("div", { "class": "sm-assist-log", "aria-live": "polite" }, [pastNode(earlier)].concat(now.map(messageNode)));
 		if (waiting) {
 			log.appendChild(Helper.waiting("문서와 시스템을 확인하고 있습니다. 몇십 초에서 몇 분 걸립니다."));
-		} else if (!messages.length) {
+		} else if (!now.length) {
 			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk
 				? "부탁하실 때만 움직입니다. 아래에 궁금한 것을 물어보시거나, 전체를 한 번에 살펴보려면 위의 [" + stage[2] + "] 단추를 눌러 주세요."
 				: "아직 나눈 대화가 없습니다." }));
 		}
 		var parts = [Helper.head(stage[0], stage[1], view.canTalk ? button(stage[2], recheck, "plain", waiting) : null), log];
 		if (view.canTalk) {
-			var last = messages[messages.length - 1];
-			var followups = last && last.role !== "user" && last.stage === view.stage ? (last.detail || {}).followups : null;
+			var last = now[now.length - 1];
+			var followups = last && last.role !== "user" ? (last.detail || {}).followups : null;
 			var composer = Helper.composer({ value: draft, waiting: waiting,
 				placeholder: "궁금한 것을 편하게 적어 주세요.",
 				onInput: function (text) { draft = text; },
 				onSend: talk,
 				above: [followups ? Helper.examples("이어서 물어보기", followups, fillInput, waiting)
-					: messages.length ? null : Helper.examples("이렇게 물어보세요", stage[3], fillInput, waiting)] });
+					: now.length ? null : Helper.examples("이렇게 물어보세요", stage[3], fillInput, waiting)] });
 			input = composer.area;
 			parts.push(composer.node);
 		} else {
 			parts.push(el("p", { "class": "sm-muted", text: "이 단계의 담당자만 도우미에게 물어볼 수 있습니다." }));
 		}
 		Sm.fill(box, el("div", { "class": "ai-panel sm-assist" }, parts));
+	}
+
+	/** 지금 단계에서 나눈 말인지. 검토 화면의 말은 실행 없이 저장된다 */
+	function isNow(message) {
+		if (message.stage !== view.stage) {
+			return false;
+		}
+		return options.executionId ? message.executionId === options.executionId && message.stepId === view.stepId : !message.executionId;
+	}
+
+	/** 접어 둔 이전 대화. 없으면 null */
+	function pastNode(messages) {
+		if (!messages.length) {
+			return null;
+		}
+		var node = el("details", { "class": "sm-assist-earlier", open: pastOpen },
+			[el("summary", { text: "이전 대화 " + messages.length + "건" })].concat(messages.map(messageNode)));
+		node.ontoggle = function () { pastOpen = node.open; };
+		return node;
 	}
 
 	function fillInput(text) {

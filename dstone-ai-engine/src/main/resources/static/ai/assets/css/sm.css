@@ -237,6 +237,8 @@
 .sm-assist-log { flex: 1; min-height: 0; overflow: auto; padding-right: 4px; }
 .sm-assist-log-past { max-height: 560px; margin-top: 10px; }
 .sm-assist-past > summary { cursor: pointer; font-weight: 700; }
+.sm-assist-earlier { margin-bottom: 12px; }
+.sm-assist-earlier > summary { cursor: pointer; margin-bottom: 8px; color: var(--cs-muted); font-size: 13px; }
 .sm-assist-stage { margin: 14px 0 8px; color: var(--cs-muted); font-size: 12px; font-weight: 700; text-align: center; }
 .sm-assist-stage::before, .sm-assist-stage::after { content: " — "; }
 .sm-assist-answer { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--cs-border); border-radius: 14px; border-bottom-left-radius: 4px; background: var(--cs-surface); }

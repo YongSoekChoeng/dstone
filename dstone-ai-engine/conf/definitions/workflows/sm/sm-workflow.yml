@@ -494,6 +494,8 @@ steps:
     type: APPROVAL
     approval:
       approverRole: ARCHITECT
+      notes:
+        요구 명세 리뷰가 통과하지 못한 이유: ${state.review.reason:}
     save: reviewDecision
     routes:
       그대로 진행: step07

@@ -45,6 +45,17 @@ public class FileAccessRuleTest {
 	}
 
 	@Test
+	void 문서를_만드는_step_Tool도_읽기와_쓰기로_남긴다() {
+		assertThat(FileAccessRule.of("renderTemplate", "{\"template\": \"x\", \"outputFile\": \"/a.md\"}"))
+			.containsExactly(new FileAccessRule.FileAccess("/a.md", FileAccessRule.WRITE));
+		assertThat(FileAccessRule.of("renderTemplate", "{\"template\": \"x\"}")).isEmpty();
+		assertThat(FileAccessRule.of("writeJson", "{\"filePath\": \"/a.json\"}"))
+			.containsExactly(new FileAccessRule.FileAccess("/a.json", FileAccessRule.WRITE));
+		assertThat(FileAccessRule.of("readJson", "{\"filePath\": \"/a.json\"}"))
+			.containsExactly(new FileAccessRule.FileAccess("/a.json", FileAccessRule.READ));
+	}
+
+	@Test
 	void 실패_답은_실패로_본다() {
 		assertThat(FileAccessRule.isFailure("\"실패: 파일을 읽을 수 없습니다\"")).isTrue();
 		assertThat(FileAccessRule.isFailure("실패: oldText가 없습니다")).isTrue();

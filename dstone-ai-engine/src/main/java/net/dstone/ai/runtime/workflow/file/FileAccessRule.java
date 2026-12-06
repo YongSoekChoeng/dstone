@@ -20,6 +20,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *   editFileLines                              filePath                   WRITE
  *   editFileTexts                              filePath                   WRITE(dryRun이 true면 기록하지 않음)
  *   copyFileWithReplace                        sourcePath / targetPath    READ / WRITE
+ *   readJson / writeJson                       filePath                   READ / WRITE
+ *   renderTemplate                             outputFile                 WRITE(outputFile이 없으면 기록하지 않음)
  *   MCP read_text_file / read_file             path                       READ
  *   MCP read_multiple_files                    paths                      READ
  *   MCP write_file / edit_file                 path                       WRITE(edit_file의 dryRun이 true면 기록하지 않음)
@@ -87,6 +89,15 @@ public final class FileAccessRule {
 				if (!Boolean.TRUE.equals(args.get("dryRun"))) {
 					add(result, args.get("filePath"), WRITE);
 				}
+				break;
+			case "readJson":
+				add(result, args.get("filePath"), READ);
+				break;
+			case "writeJson":
+				add(result, args.get("filePath"), WRITE);
+				break;
+			case "renderTemplate":
+				add(result, args.get("outputFile"), WRITE);
 				break;
 			case "copyFileWithReplace":
 				add(result, args.get("sourcePath"), READ);

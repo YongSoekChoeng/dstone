@@ -118,6 +118,23 @@ public class SmSettings {
 		return this.list("assist-documents-" + stage, "");
 	}
 
+	/**
+	 * <pre>
+	 * 승인 step마다 '결정 필요 사항'을 펼쳐 보일 문서의 파일 이름입니다(decision-documents-{단계}). 단계 이름은 assist-stages를 씁니다.
+	 * 적지 않은 step은 담지 않으며, 화면은 가장 최근에 쓴 문서를 펼칩니다.
+	 * </pre>
+	 */
+	public Map<String, List<String>> decisionDocuments() {
+		Map<String, List<String>> documents = new LinkedHashMap<String, List<String>>();
+		for (Map.Entry<String, String> stage : this.assistStages().entrySet()) {
+			List<String> names = this.list("decision-documents-" + stage.getValue(), "");
+			if (!names.isEmpty()) {
+				documents.put(stage.getKey(), names);
+			}
+		}
+		return documents;
+	}
+
 	/** 이 단계에서 도우미의 제안으로 바로 고칠 수 있는 문서의 파일 이름 */
 	public List<String> assistEditable(String stage) {
 		return this.list("assist-editable-" + stage, "");

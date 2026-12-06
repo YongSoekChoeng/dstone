@@ -506,6 +506,10 @@ dstone:
             assist-stages: "step06: spec, step09: impact, step13: design, step19: develop, step61: develop, step69: develop"
             # 단계마다 도우미가 받는 문서(앞의 것이 먼저 나온 문서)와, 도우미의 제안으로 바로 고칠 수 있는 문서.
             # request는 승인이 아니라 현업요청 검토 화면이다(요청서와 최근 실행의 분석 문서만 보고, 고치지 않는다)
+            # 승인 화면의 '결정 필요 사항'에서 펼쳐 보일 문서(단계마다). 다른 문서의 항목은 접어 둔다
+            decision-documents-spec: "01.customer_requirement.md"
+            decision-documents-impact: "01.customer_requirement.md, 02.impact.md"
+            decision-documents-design: "03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md"
             assist-documents-request: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-documents-spec: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-documents-impact: "00.request.md, 01.customer_requirement.md, 02.impact.md"

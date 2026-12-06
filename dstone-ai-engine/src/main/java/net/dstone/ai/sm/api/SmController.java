@@ -34,6 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import net.dstone.ai.common.exception.ProviderErrorMessage;
+import net.dstone.ai.sm.common.SmSettings;
 import net.dstone.ai.sm.assist.SmAssistService;
 import net.dstone.ai.sm.chat.SmChatService;
 import net.dstone.ai.sm.common.SmStore;
@@ -72,6 +73,8 @@ public class SmController extends BaseObject {
 	private SmSplitService splitService;
 	@Autowired
 	private SmRunService runService;
+	@Autowired
+	private SmSettings smSettings;
 	@Autowired
 	private SmAttachmentService attachmentService;
 	@Autowired
@@ -149,6 +152,7 @@ public class SmController extends BaseObject {
 			Object status = ((Map<String, Object>) view.get("request")).get("status");
 			List<Map<String, Object>> runs = this.runService.markActions(this.runService.runs(requestId), status, user);
 			view.put("runs", runs);
+			view.put("decisionDocuments", this.smSettings.decisionDocuments());
 			view.put("analysis", this.runService.analysisState((Map<String, Object>) view.get("request"), runs));
 		}
 		return view;
