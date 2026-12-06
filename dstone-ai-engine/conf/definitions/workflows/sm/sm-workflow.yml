@@ -351,7 +351,7 @@ steps:
 
         - 프로젝트ID: {{projectId}}
         - 이 문서는 원본 01.customer_requirement.json에서 그린 것입니다. 고칠 때는 승인 화면의 [요구사항 수정]을 고르면 원본을 고치고 다시 그립니다.
-        - 근거: 명시 = 요청서에 그 말이 있음, 함축 = 적힌 기능이 돌아가려면 꼭 필요함, 추정 = 요청서로 알 수 없어 흔한 방식으로 정함
+        - 근거: 명시 = 요청서에 그 말이 있거나 사람이 결정함, 함축 = 적힌 기능이 돌아가려면 꼭 필요함, 추정 = 요청서로 알 수 없어 흔한 방식으로 정함
 
         ## 요약
         {{{summary}}}
@@ -495,7 +495,9 @@ steps:
     approval:
       approverRole: ARCHITECT
       notes:
-        요구 명세 리뷰가 통과하지 못한 이유: ${state.review.reason:}
+        이번 리뷰가 통과하지 못한 이유: ${state.review.reason:}
+        지금까지 명세를 고친 이력(아래가 최근): ${state.spec.changes:}
+        명세에 반영하지 않은 지시: ${state.spec.notApplied:}
     save: reviewDecision
     routes:
       그대로 진행: step07

@@ -5,6 +5,7 @@
  * 결정 필요 사항: 문서의 '결정 필요 사항' 절을 모아 항목마다 답하게 하고, 답을 의견 앞에 "==>> 답" 모양으로 붙여 보냅니다
  * (Agent가 이 모양의 답을 확정으로 반영합니다. Skill handling-instructions). 이 승인에서 확인할 문서(서버 설정
  * dstone.ai.sm.decision-documents-*)의 항목을 펼치고, 다른 문서에 남은 항목은 접어 둡니다. 설정이 없는 승인은 가장 최근에 쓴 문서를 펼칩니다.
+ * 이번 실행의 앞선 결정에서 이미 답한 항목은 답과 함께 접어 둡니다.
  *
  * 문서 보기·고치기는 workflow-doc-viewer.js, 개발 결과 받기는 workflow-deliverable.js, 설계 도우미 대화는 sm-assist.js를 같이 씁니다.
  * 도우미가 붙는 승인(영향도 분석 승인, 설계 승인)에서는 승인 패널과 도우미 창을 나란히 놓습니다.
@@ -219,8 +220,9 @@ document.addEventListener("DOMContentLoaded", function () {
 					.map(function (cell) { return cell.replace(/\u0000/g, "|").trim(); });
 				if (!header) {
 					header = cells;
-				} else if (!cells.every(function (cell) { return /^:?-+:?$/.test(cell); })) {
 					table = true;
+				} else if (!cells.every(function (cell) { return /^:?-+:?$/.test(cell) || /^(없음)?$/.test(cell); })) {
+					// '-'와 '없음'뿐인 줄은 "질문 없음"을 적은 것이라 항목이 아니다
 					items.push(cells.map(function (cell, i) { return i ? (header[i] || "") + ": " + cell : "**" + cell + "**"; }).join(" · "));
 				}
 				open = false;
@@ -340,6 +342,15 @@ document.addEventListener("DOMContentLoaded", function () {
 				+ "고친 내용은 다음 분석과 설계에 이어집니다. 다 보았으면 그대로 두거나 [" + run.stopDecision + "]로 끝냅니다." }));
 		}
 		var editable = !blocked;
+		var own = String(pending.stepId).replace(/\[.*$/, "");
+		var before = (detail.history || []).filter(function (row) { return row.stepType === "APPROVAL" && String(row.stepId).replace(/\[.*$/, "") === own; });
+		if (before.length) {
+			var last = before[before.length - 1];
+			var decided = parseDecision(last.outputSummary);
+			panel.appendChild(el("div", { "class": "sm-note", role: "status", text: "이 결정은 " + (before.length + 1) + "번째입니다. 지난번에 "
+				+ (decided ? "'" + decided.decision + "'(" + (decided.approver || "-") + ")" : "결정") + "을 " + Sm.time(last.executedAt)
+				+ "에 보냈고, 그 뒤 다시 이 승인으로 돌아왔습니다. 아래에서 이번 내용을 확인해 주세요." }));
+		}
 		var links = Object.keys(pending.links || {});
 		var notes = Object.keys(pending.notes || {});
 		if (links.length) {
@@ -349,7 +360,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		if (notes.length) {
 			panel.appendChild(el("div", { "class": "sm-warn" }, notes.map(function (name) {
-				return el("div", {}, [el("strong", { text: name }), el("ul", {}, pending.notes[name].map(function (line) { return el("li", { text: line }); }))]);
+				return el("div", {}, [el("strong", { text: name }), el("ul", {}, pending.notes[name].map(function (line) { return el("li", { "class": "sm-pre", text: line }); }))]);
 			})));
 		}
 		panel.appendChild(decisionSection(editable));
@@ -427,6 +438,37 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/* ---------- 결정 필요 사항 ---------- */
 
+	/** 답을 보낼 때와 지난 답을 찾을 때 항목을 가리키는 이름(첫 줄) */
+	function itemTitle(item) {
+		return item.split("\n")[0].replace(/\*\*/g, "").trim();
+	}
+
+	/** 이번 실행의 지난 승인 의견에서 "- 항목 / ==>> 답"(composeComment의 모양)을 읽습니다. 같은 항목은 나중 답 */
+	function answeredBefore() {
+		var answers = {};
+		(detail.history || []).forEach(function (row) {
+			var decided = row.stepType === "APPROVAL" ? parseDecision(row.outputSummary) : null;
+			var title = null;
+			var current = null;
+			String(decided && decided.comment || "").split(/\r?\n/).forEach(function (line) {
+				var answer = line.match(/^\s*==>>\s*(.*)$/);
+				if (answer && title) {
+					current = title;
+					answers[current] = answer[1];
+				} else if (/^- /.test(line)) {
+					title = line.slice(2).trim();
+					current = null;
+				} else if (/^\s*\[/.test(line) || !line.trim()) {
+					title = null;
+					current = null;
+				} else if (current) {
+					answers[current] += "\n" + line;
+				}
+			});
+		});
+		return answers;
+	}
+
 	function answerKey(document_, item) {
 		return document_.file.name + "|" + item.split("\n")[0];
 	}
@@ -437,7 +479,11 @@ document.addEventListener("DOMContentLoaded", function () {
 			section.appendChild(el("p", { "class": "sm-muted", text: "결정 필요 사항을 확인하고 있습니다…" }));
 			return section;
 		}
-		var count = decisions.primary.reduce(function (sum, one) { return sum + one.items.length; }, 0);
+		var answers = answeredBefore();
+		function isOpen(item) {
+			return !answers[itemTitle(item)];
+		}
+		var count = decisions.primary.reduce(function (sum, one) { return sum + one.items.filter(isOpen).length; }, 0);
 		section.appendChild(el("h4", { text: count ? "결정 필요 사항 " + count + "건" : "결정 필요 사항이 없습니다" }));
 		if (count && editable) {
 			section.appendChild(el("p", { "class": "sm-muted", id: "sm-answer-count" }));
@@ -445,15 +491,32 @@ document.addEventListener("DOMContentLoaded", function () {
 		var number = 0;
 		decisions.primary.forEach(function (one) {
 			section.appendChild(button(one.file.name + " 보기", function () { openDocument(one.file); }, "link"));
-			one.items.forEach(function (item) { section.appendChild(decisionCard(one, item, number++, editable)); });
+			one.items.forEach(function (item) {
+				if (!answers[itemTitle(item)]) {
+					section.appendChild(decisionCard(one, item, number++, editable));
+				}
+			});
 		});
-		var rest = decisions.others.reduce(function (sum, one) { return sum + one.items.length; }, 0);
+		var rest = decisions.others.reduce(function (sum, one) { return sum + one.items.filter(isOpen).length; }, 0);
 		if (rest) {
 			section.appendChild(el("details", {}, [el("summary", { text: "다른 문서에 남아 있는 항목 " + rest + "건 (이미 정한 것은 건너뛰어도 됩니다)" })]
 				.concat(decisions.others.map(function (one) {
 					return el("div", {}, [button(one.file.name, function () { openDocument(one.file); }, "link")]
-						.concat(one.items.map(function (item, index) { return decisionCard(one, item, index, editable); })));
+						.concat(one.items.filter(isOpen).map(function (item, index) { return decisionCard(one, item, index, editable); })));
 				}))));
+		}
+		// 앞선 결정에서 답한 항목은 문서에 아직 남아 있어도 다시 묻지 않는다
+		var done = [];
+		decisions.primary.concat(decisions.others).forEach(function (one) {
+			one.items.forEach(function (item) {
+				if (!isOpen(item)) {
+					done.push(el("div", { "class": "sm-decision sm-answered" }, [Sm.markdown(item),
+						el("div", { "class": "sm-pre sm-muted", text: "답: " + answers[itemTitle(item)] })]));
+				}
+			});
+		});
+		if (done.length) {
+			section.appendChild(el("details", {}, [el("summary", { text: "이번 실행에서 이미 답한 항목 " + done.length + "건 (바꾸려면 의견에 적어 주십시오)" })].concat(done)));
 		}
 		setTimeout(updateAnswerCount, 0);
 		return section;
@@ -496,8 +559,9 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	function unanswered() {
+		var answers = answeredBefore();
 		return (decisions ? decisions.primary : []).reduce(function (sum, one) {
-			return sum + one.items.filter(function (item) { return !(input.answers[answerKey(one, item)] || "").trim(); }).length;
+			return sum + one.items.filter(function (item) { return !answers[itemTitle(item)] && !(input.answers[answerKey(one, item)] || "").trim(); }).length;
 		}, 0);
 	}
 
@@ -518,7 +582,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			if (answered.length) {
 				lines.push("[결정 필요 사항에 대한 답 - " + one.file.name + "]");
 				answered.forEach(function (item) {
-					lines.push("- " + item.split("\n")[0].replace(/\*\*/g, "") + "\n  ==>> " + input.answers[answerKey(one, item)].trim());
+					lines.push("- " + itemTitle(item) + "\n  ==>> " + input.answers[answerKey(one, item)].trim());
 				});
 			}
 		});
