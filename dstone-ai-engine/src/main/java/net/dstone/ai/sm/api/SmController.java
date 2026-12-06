@@ -3,6 +3,7 @@ package net.dstone.ai.sm.api;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -153,6 +154,7 @@ public class SmController extends BaseObject {
 			List<Map<String, Object>> runs = this.runService.markActions(this.runService.runs(requestId), status, user);
 			view.put("runs", runs);
 			view.put("decisionDocuments", this.smSettings.decisionDocuments());
+			view.put("adminOnlyDecisions", user.admin() ? Collections.emptyMap() : this.smSettings.adminOnlyDecisions());
 			view.put("analysis", this.runService.analysisState((Map<String, Object>) view.get("request"), runs));
 		}
 		return view;

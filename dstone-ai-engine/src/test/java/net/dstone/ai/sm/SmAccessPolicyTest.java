@@ -40,6 +40,7 @@ public class SmAccessPolicyTest {
 	void setUp() {
 		SmSettings settings = new SmSettings();
 		Environment environment = new MockEnvironment();
+		((MockEnvironment) environment).setProperty("dstone.ai.sm.admin-only-decisions", "step19: 재개발(서버 검증)");
 		ReflectionTestUtils.setField(settings, "environment", environment);
 		ReflectionTestUtils.setField(this.policy, "store", this.store);
 		ReflectionTestUtils.setField(this.policy, "settings", settings);
@@ -103,10 +104,21 @@ public class SmAccessPolicyTest {
 		assertThat(this.policy.denyOperate(this.execution, "ops")).isNull();
 	}
 
-	private void pending(String role) {
+	@Test
+	void 관리자_전용_결정은_담당_개발자도_보내지_못한다() {
+		PendingApproval approval = this.pending("DEVELOPER");
+		when(approval.stepId()).thenReturn("step19");
+		assertThat(this.policy.denyDecide(this.execution, "dev", "DEVELOPER", "재개발(서버 검증)")).contains("관리자만");
+		assertThat(this.policy.denyDecide(this.execution, "dev", "DEVELOPER", "재개발(기본 검증)")).isNull();
+		when(approval.stepId()).thenReturn("step69");
+		assertThat(this.policy.denyDecide(this.execution, "dev", "DEVELOPER", "재개발(서버 검증)")).isNull();
+	}
+
+	private PendingApproval pending(String role) {
 		PendingApproval approval = mock(PendingApproval.class);
 		when(approval.approverRole()).thenReturn(role);
 		when(this.executionService.pendingApproval(this.execution)).thenReturn(approval);
+		return approval;
 	}
 
 }

@@ -520,13 +520,16 @@ public class SmAssistService extends BaseObject {
 		return documents;
 	}
 
-	/** 화면이 보이는 결정과 같게, 검토용 실행에서는 고를 수 있는 결정만 */
+	/** 화면이 보이는 결정과 같게, 검토용 실행에서는 고를 수 있는 결정만. 관리자 전용 결정은 권하지 않게 뺍니다 */
 	private List<String> routesOf(Scene scene) {
 		List<String> routes = new ArrayList<String>();
 		if (scene.pending == null) {
 			return routes;
 		}
 		for (String route : scene.pending.routes()) {
+			if (this.settings.adminOnly(scene.stepId, route)) {
+				continue;
+			}
 			if (!SmRunService.REVIEW.equals(scene.runType) || route.equals(this.settings.stopDecision()) || this.settings.reviewReviseDecisions().contains(route)
 				|| this.settings.reviewProceedDecisions().contains(route)) {
 				routes.add(route);

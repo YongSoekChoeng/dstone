@@ -53,6 +53,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var decisions = null;          // {primary: [이번에 확인할 문서의 항목 묶음], others: [묶음]} / null이면 읽는 중
 	var deletions = [];            // 지금 승인의 개발 결과가 지우겠다는 파일 경로
 	var decisionDocuments = {};    // 승인 step id → 이번에 확인할 문서 이름
+	var adminOnlyDecisions = {};   // 승인 step id → 이 사람에게는 보이지 않는 결정(관리자에게는 비어 있다)
 	var timer = null;
 	var input = { choice: null, comment: "", answers: {} };
 
@@ -100,6 +101,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			detail = results[0];
 			request = results[1].request;
 			decisionDocuments = results[1].decisionDocuments || {};
+			adminOnlyDecisions = results[1].adminOnlyDecisions || {};
 			run = (results[1].runs || []).filter(function (one) { return one.executionId === executionId; })[0] || run;
 			var names = stepNames[detail.workflowId] ? Promise.resolve() : Sm.api("GET", "/api/ai/workflow/" + encodeURIComponent(detail.workflowId) + "/steps")
 				.then(function (overview) {
@@ -621,7 +623,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/** 결정 필요 사항의 답에 덧붙이는 의견이라 그 바로 아래에 둔다 */
 	function commentSection() {
-		var comment = el("textarea", { rows: 3, id: "sm-comment", value: input.comment,
+		var comment = el("textarea", { rows: 9, id: "sm-comment", value: input.comment,
 			placeholder: "그 밖에 전할 의견. 동작하지 않는 문제라면 재현 순서와 오류 메시지를 함께 적어 주십시오.",
 			oninput: function () { input.comment = comment.value; keepInput(); } });
 		return el("section", { "class": "sm-comment" }, [el("label", { "for": "sm-comment", text: "의견 (선택)" }), comment]);
@@ -629,10 +631,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/* ---------- 결정 ---------- */
 
+	function hiddenRoutes(pending) {
+		var hidden = adminOnlyDecisions[String(pending.stepId).replace(/\[.*$/, "")] || [];
+		return (pending.routes || []).filter(function (route) { return hidden.indexOf(route) >= 0; });
+	}
+
 	function choiceSection(pending, review) {
 		var receivers = pending.receivers || {};
 		var hints = pending.hints || {};
+		var hidden = hiddenRoutes(pending);
 		var routes = (pending.routes || []).filter(function (route) {
+			if (hidden.indexOf(route) >= 0) {
+				return false;
+			}
 			return !review || route === run.stopDecision || (run.reviseDecisions || []).indexOf(route) >= 0
 				|| (run.proceedDecisions || []).indexOf(route) >= 0;
 		});
@@ -689,14 +700,15 @@ document.addEventListener("DOMContentLoaded", function () {
 			});
 		}
 
-		return el("section", { "class": "sm-choose" }, [el("h4", { text: "결정" }), list, el("div", { "class": "sm-actions" }, send)]);
+		var note = hidden.length ? el("p", { "class": "sm-muted", text: "[" + hidden.join("], [") + "]은 관리자만 보낼 수 있습니다. 필요하면 관리자에게 요청해 주세요." }) : null;
+		return el("section", { "class": "sm-choose" }, [el("h4", { text: "결정" }), list, note, el("div", { "class": "sm-actions" }, send)]);
 	}
 
 	/** 도우미의 의견 초안을 의견 칸 끝에 붙이고, 그 결정이 이 승인에 있으면 골라 둔다. 보내는 것은 사람이다 */
 	function useOpinion(decision, text) {
 		var routes = detail.pendingApproval ? detail.pendingApproval.routes || [] : [];
 		input.comment = input.comment.trim() ? input.comment.trim() + "\n\n" + text : text;
-		if (decision && routes.indexOf(decision) >= 0) {
+		if (decision && routes.indexOf(decision) >= 0 && hiddenRoutes(detail.pendingApproval).indexOf(decision) < 0) {
 			input.choice = decision;
 		}
 		keepInput();

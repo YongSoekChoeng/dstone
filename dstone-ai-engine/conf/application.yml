@@ -506,6 +506,9 @@ dstone:
             assist-stages: "step06: spec, step09: impact, step13: design, step19: develop, step61: develop, step69: develop"
             # 단계마다 도우미가 받는 문서(앞의 것이 먼저 나온 문서)와, 도우미의 제안으로 바로 고칠 수 있는 문서.
             # request는 승인이 아니라 현업요청 검토 화면이다(요청서와 최근 실행의 분석 문서만 보고, 고치지 않는다)
+            # 담당자 화면에서 감추고 관리자만 보낼 수 있는 결정("step id: 결정", 쉼표로 여럿). 비우면 담당자도 보낸다.
+            # 개발완료 승인의 서버 검증은 LLM 비용과 테스트 서버 자리를 크게 써서 막아 둔다(설계 승인의 서버 검증과 관리자는 그대로)
+            admin-only-decisions: "step19: 재개발(서버 검증)"
             # 승인 화면의 '결정 필요 사항'에서 펼쳐 보일 문서(단계마다). 다른 문서의 항목은 접어 둔다
             decision-documents-spec: "01.customer_requirement.md"
             decision-documents-impact: "01.customer_requirement.md, 02.impact.md"

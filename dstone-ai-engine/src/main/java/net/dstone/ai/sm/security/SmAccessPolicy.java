@@ -20,6 +20,7 @@ import net.dstone.ai.sm.run.SmRunService;
  * 업무 요청에 딸린 실행의 권한입니다.
  * - 본 실행: 설계자와 개발자가 조작하고, 승인은 그 step의 approverRole에 맞는 담당자만 합니다.
  * - 검토용 실행: 전산 담당자가 조작합니다. 승인해 설계로 넘기지 않고, 중지만 할 수 있습니다.
+ * - 관리자 전용 결정(admin-only-decisions)은 담당자가 보낼 수 없습니다. 관리자는 이 정책을 거치지 않습니다.
  * </pre>
  */
 @Component
@@ -81,6 +82,10 @@ public class SmAccessPolicy implements ExecutionAccessPolicy {
 	@Override
 	public String denyDecide(WorkFlowExecution execution, String userId, String approverRole, String decision) {
 		Map<String, Object> owner = this.ownerOf(execution);
+		PendingApproval pending = this.executionService.pendingApproval(execution);
+		if (pending != null && this.settings.adminOnly(pending.stepId(), decision)) {
+			return "'" + decision + "'은(는) 관리자만 보낼 수 있습니다.";
+		}
 		if (SmRunService.REVIEW.equals(owner.get("runType"))) {
 			if (!this.settings.stopDecision().equals(decision) && !this.settings.reviewReviseDecisions().contains(decision)
 				&& !this.settings.reviewProceedDecisions().contains(decision)) {

@@ -135,6 +135,34 @@ public class SmSettings {
 		return documents;
 	}
 
+	/**
+	 * <pre>
+	 * 담당자에게는 보이지 않고 관리자만 보낼 수 있는 결정입니다(admin-only-decisions, "step id: 결정"을 쉼표로 여럿).
+	 * 비용이 큰 결정(서버 검증)을 현장마다 막을 때 씁니다. 적지 않으면 막는 결정이 없습니다.
+	 * </pre>
+	 */
+	public Map<String, List<String>> adminOnlyDecisions() {
+		Map<String, List<String>> decisions = new LinkedHashMap<String, List<String>>();
+		for (String pair : this.list("admin-only-decisions", "")) {
+			int colon = pair.indexOf(':');
+			if (colon <= 0) {
+				continue;
+			}
+			String stepId = pair.substring(0, colon).trim();
+			if (!decisions.containsKey(stepId)) {
+				decisions.put(stepId, new ArrayList<String>());
+			}
+			decisions.get(stepId).add(pair.substring(colon + 1).trim());
+		}
+		return decisions;
+	}
+
+	/** 이 승인 step의 이 결정이 관리자 전용인가. forEach 안의 step id는 꼬리표([..])를 떼고 봅니다 */
+	public boolean adminOnly(String stepId, String decision) {
+		List<String> decisions = stepId == null ? null : this.adminOnlyDecisions().get(stepId.replaceAll("\\[.*$", ""));
+		return decisions != null && decisions.contains(decision);
+	}
+
 	/** 이 단계에서 도우미의 제안으로 바로 고칠 수 있는 문서의 파일 이름 */
 	public List<String> assistEditable(String stage) {
 		return this.list("assist-editable-" + stage, "");
