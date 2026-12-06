@@ -205,17 +205,17 @@ var DstoneSm = (function () {
 
 	/**
 	 * 화면 맨 위의 안내 상자 "이 화면에서 하실 일". steps는 순서대로 할 일입니다.
-	 * 접은 것은 key마다 이 브라우저에 기억합니다.
+	 * 처음에는 접혀 있고, 펼친 것은 key마다 이 브라우저에 기억합니다.
 	 */
 	function guide(key, steps, tip) {
-		var stored = "sm-guide|" + key;
-		var closed = false;
+		var stored = "sm-guide-v2|" + key;
+		var opened = false;
 		try {
-			closed = localStorage.getItem(stored) === "closed";
+			opened = localStorage.getItem(stored) === "open";
 		} catch (e) {
-			closed = false;
+			opened = false;
 		}
-		var node = el("details", { "class": "sm-guide", open: !closed }, [
+		var node = el("details", { "class": "sm-guide", open: opened }, [
 			el("summary", { text: "이 화면에서 하실 일" }),
 			el("ol", {}, steps.map(function (step) { return el("li", { text: step }); })),
 			tip ? el("p", { "class": "sm-muted", text: tip }) : null]);
