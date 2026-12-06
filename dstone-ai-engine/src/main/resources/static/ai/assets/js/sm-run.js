@@ -51,6 +51,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var request, run, session, detail, files;
 	var stepNames = {};
 	var decisions = null;          // {primary: [이번에 확인할 문서의 항목 묶음], others: [묶음]} / null이면 읽는 중
+	var deletions = [];            // 지금 승인의 개발 결과가 지우겠다는 파일 경로
 	var decisionDocuments = {};    // 승인 step id → 이번에 확인할 문서 이름
 	var timer = null;
 	var input = { choice: null, comment: "", answers: {} };
@@ -113,11 +114,30 @@ document.addEventListener("DOMContentLoaded", function () {
 				renderTodo();
 				renderHistory();
 				DstoneAiDeliverable.show(detail);
+				// 승인을 기다릴 때의 마지막 이력이 곧 이 승인에 도착한 때다
+				var rows = detail.history || [];
+				DstoneSmAssist.arrivedAt(detail.pendingApproval && rows.length ? rows[rows.length - 1].executedAt : null);
 				DstoneSmAssist.refresh();
+				loadDeletions();
 				schedule();
 				return loadFiles();
 			});
 		});
+	}
+
+	/** 개발 결과가 지우겠다는 파일. 반영하면 없어지므로 결정하기 전에 보인다 */
+	function loadDeletions() {
+		deletions = [];
+		if (!detail.pendingApproval) {
+			return;
+		}
+		var asked = detail;
+		Sm.api("GET", executionUrl + "/deliverable").then(function (result) {
+			if (asked === detail && result && result.available && (result.deletes || []).length) {
+				deletions = result.deletes.map(function (one) { return one.path; });
+				renderTodo();
+			}
+		}).catch(function () { });   // 읽지 못한 이유는 아래 '개발 결과 받기'가 보여 준다
 	}
 
 	function isActive() {
@@ -176,8 +196,9 @@ document.addEventListener("DOMContentLoaded", function () {
 		})).then(function (documents) {
 			var withSection = documents.filter(function (one) { return one.items !== null; });
 			withSection.sort(function (a, b) { return String(b.file.lastModified).localeCompare(String(a.file.lastModified)); });
-			var primary = wanted.length ? withSection.filter(function (one) { return wanted.indexOf(one.file.name) >= 0; })
-				.sort(function (a, b) { return wanted.indexOf(a.file.name) - wanted.indexOf(b.file.name); }) : withSection.slice(0, 1);
+			// 문서를 정하지 않은 승인(개발 승인 등)은 펼치지 않는다. 대신 최근 문서를 펼치면 지난 단계의 질문이 지금 것처럼 보인다
+			var primary = withSection.filter(function (one) { return wanted.indexOf(one.file.name) >= 0; })
+				.sort(function (a, b) { return wanted.indexOf(a.file.name) - wanted.indexOf(b.file.name); });
 			decisions = { primary: primary,
 				others: withSection.filter(function (one) { return primary.indexOf(one) < 0 && one.items.length; }) };
 			renderTodo();
@@ -362,6 +383,10 @@ document.addEventListener("DOMContentLoaded", function () {
 			panel.appendChild(el("div", { "class": "sm-warn" }, notes.map(function (name) {
 				return el("div", {}, [el("strong", { text: name }), el("ul", {}, pending.notes[name].map(function (line) { return el("li", { "class": "sm-pre", text: line }); }))]);
 			})));
+		}
+		if (deletions.length) {
+			panel.appendChild(el("div", { "class": "sm-warn" }, [el("strong", { text: "개발 결과를 반영하면 지워지는 파일 " + deletions.length + "개 (지우면 안 되는 파일이면 의견에 적어 재개발을 보내 주세요)" }),
+				el("ul", {}, deletions.map(function (path) { return el("li", { text: path }); }))]));
 		}
 		panel.appendChild(decisionSection(editable));
 		if (editable) {

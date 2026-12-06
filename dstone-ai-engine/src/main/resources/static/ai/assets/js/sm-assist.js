@@ -7,6 +7,7 @@
  * - 현업요청 검토 화면(sm-work.js, executionId 없음): 요청서와 분석 문서를 두고 묻는다. 문서는 고치지 않는다.
  *
  * - 이번 단계(검토 화면은 검토 대화, 실행 화면은 지금 승인)의 대화만 펼치고, 그 앞의 대화는 "이전 대화 N건"으로 접는다.
+ *   재개발 뒤 같은 승인에 다시 오면, 이번에 도착하기 전의 말도 이전 대화다(arrivedAt).
  *   다른 사람·단계의 대화도 인수인계에 쓰도록 지우지 않는다.
  * - 도우미는 사람이 부를 때만 일한다. 점검 요청 단추는 지금 단계를 통째로 살피고, [보내기]는 물은 것에 답한다.
  *   저절로 점검하지 않는 이유: 한 번에 1~5분이 걸려, 화면에 올 때마다 하면 읽지 않는 점검에 시간과 비용을 쓴다.
@@ -41,6 +42,7 @@ var DstoneSmAssist = (function () {
 	var shown = null;   // 마지막으로 그린 대화(JSON). 같으면 다시 그리지 않는다
 	var input = null;   // 지금 그려 둔 입력칸
 	var pastOpen = false;   // 이전 대화를 펼쳐 둔 상태
+	var arrived = null;     // 실행이 지금 승인에 도착한 때. 그 전의 말은 같은 승인이어도 지난 것이다
 
 	/**
 	 * @param target  대화 창을 그릴 자리
@@ -58,7 +60,16 @@ var DstoneSmAssist = (function () {
 			draft = "";
 			sending = false;
 			pastOpen = false;
+			arrived = null;
 			Sm.fill(box, []);   // 다른 요청의 대화가 잠깐 보이지 않게
+		}
+	}
+
+	/** 실행 화면이 refresh() 앞에 알려 준다. time: 지금 승인에 도착한 때(없으면 null) */
+	function arrivedAt(time) {
+		if (time !== arrived) {
+			arrived = time;
+			shown = null;
 		}
 	}
 
@@ -173,7 +184,11 @@ var DstoneSmAssist = (function () {
 		if (message.stage !== view.stage) {
 			return false;
 		}
-		return options.executionId ? message.executionId === options.executionId && message.stepId === view.stepId : !message.executionId;
+		if (!options.executionId) {
+			return !message.executionId;
+		}
+		return message.executionId === options.executionId && message.stepId === view.stepId
+			&& (!arrived || new Date(message.createdAt) >= new Date(arrived));
 	}
 
 	/** 접어 둔 이전 대화. 없으면 null */
@@ -250,7 +265,7 @@ var DstoneSmAssist = (function () {
 			bubble.appendChild(proposalNode(message, proposal, at));
 		});
 		if (detail.opinion && detail.opinion.text) {
-			bubble.appendChild(opinionNode(detail.opinion));
+			bubble.appendChild(opinionNode(detail.opinion, isNow(message)));
 		}
 		if (detail.question) {
 			bubble.appendChild(questionNode(detail.question));
@@ -268,7 +283,7 @@ var DstoneSmAssist = (function () {
 
 	/** 지금 기다리는 승인에서 낸 제안인지. 지난 단계의 제안은 보기만 한다 */
 	function current(message) {
-		return view.active && view.canTalk && message.executionId === options.executionId && message.stepId === view.stepId;
+		return view.active && view.canTalk && !!options.executionId && isNow(message);
 	}
 
 	/** 초안 상자: 제목, 오른쪽 단추, 무엇을 하면 되는지 한 줄, 내용 */
@@ -322,8 +337,8 @@ var DstoneSmAssist = (function () {
 		});
 	}
 
-	function opinionNode(opinion) {
-		var usable = view.active && view.canTalk && options.onOpinion;
+	function opinionNode(opinion, now) {
+		var usable = now && view.active && view.canTalk && options.onOpinion;
 		var action = usable ? button("의견에 넣기", function () {
 			options.onOpinion(opinion.decision, opinion.text);
 			Sm.toast("의견 칸에 넣었습니다. 내용을 확인하고 [결정 보내기]를 눌러 주세요.");
@@ -340,5 +355,5 @@ var DstoneSmAssist = (function () {
 			options.onQuestion ? "[질문 칸에 넣기]를 누른 뒤 확인하고 [질문 보내기]를 눌러 주세요." : "현업요청 검토 화면의 질문 칸에 붙여 넣어 보내 주세요.", question);
 	}
 
-	return { init: init, refresh: refresh };
+	return { init: init, arrivedAt: arrivedAt, refresh: refresh };
 })();
