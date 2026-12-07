@@ -72,6 +72,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			requestId: requestId,
 			executionId: executionId,
 			onLayout: function (active) { splitBox.className = active ? "sm-run-split" : ""; },
+			note: run.runType === "REVIEW" ? "이 검토용 분석에서는 승인하지 않고 문서만 고칩니다. 고친 내용은 설계에 이어집니다." : "",
 			onStage: showTip,
 			onApplied: function () { loadFiles(); },
 			onOpinion: useOpinion
@@ -276,8 +277,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			el("div", { "class": "sm-between" }, [
 				el("div", {}, [el("div", { "class": "sm-muted", text: request.requestId + " · " + (request.projectName || request.projectId) }),
 					el("h2", { text: request.title })]),
-				el("a", { "class": "cs-btn", href: listUrl, text: "목록으로" })]),
-			Sm.stageBar(request.status),
+				el("a", { "class": "cs-btn", href: listUrl, text: run.runType === "REVIEW" ? "검토 화면으로 돌아가기" : "목록으로" })]),
+			Sm.flow(request),
+			run.runType === "REVIEW" ? el("div", { "class": "sm-note", text: "여기서는 분석 문서를 읽고 고치기만 합니다. 다 보았으면 [검토 화면으로 돌아가기]를 눌러 현업에게 질문하거나 확정을 요청하세요." }) : null,
 			el("div", { "class": "sm-muted", text: "전산 담당 " + (request.opsName || "-") + "  ·  설계자 " + (request.architectName || "-") + "  ·  개발자 "
 				+ (request.developerName || "-") + (run.runType === "REVIEW" ? "  ·  검토용 분석" : "") })]));
 	}

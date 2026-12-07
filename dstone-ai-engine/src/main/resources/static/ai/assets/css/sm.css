@@ -62,9 +62,17 @@
 
 /* 진행 단계: 번호 원과 선으로 이어 보인다. 지난 단계는 체크, 지금 단계는 채운 원 */
 .ai-body .sm-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 0; margin: 12px 0 14px; padding: 0; list-style: none; counter-reset: sm-step; }
-.sm-steps li, .sm-steps span { display: inline-flex; align-items: center; gap: 7px; color: var(--cs-muted); font-size: 13.5px; counter-increment: sm-step; }
+.sm-steps li, .sm-steps > span { display: inline-flex; align-items: center; gap: 7px; color: var(--cs-muted); font-size: 13.5px; counter-increment: sm-step; }
 .sm-steps li::before { content: counter(sm-step); flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--cs-border-strong); background: var(--cs-surface); font-size: 12px; font-weight: 700; line-height: 19px; text-align: center; }
 .sm-steps li:not(:last-child)::after { content: ""; width: 26px; height: 2px; margin: 0 8px; background: var(--cs-border-strong); }
+.sm-step-name { display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; line-height: 1.25; }
+.sm-step-name small { font-size: 11.5px; font-weight: 400; color: var(--cs-muted); }
+.sm-flow .sm-steps { margin-bottom: 6px; }
+.sm-turn { margin: 0 0 10px; font-size: 13.5px; font-weight: 600; color: var(--cs-primary); }
+.sm-work-steps { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--cs-border); border-radius: 8px; background: var(--cs-surface-2, transparent); }
+.sm-work-steps .sm-steps { margin: 4px 0 8px; }
+.sm-work-steps .sm-steps li:not(.sm-on):not(.sm-done) { opacity: .55; }
+.sm-work-now { margin: 0; font-size: 15px; font-weight: 700; }
 .sm-steps li.sm-done { color: var(--cs-text); }
 .sm-steps li.sm-done::before { content: "\2713"; border-color: var(--cs-primary); background: var(--cs-primary-soft); color: var(--cs-primary); }
 .sm-steps li.sm-done::after { background: var(--cs-primary); }
@@ -288,3 +296,5 @@
 .sm-assist-diff pre { margin: 2px 0 0; padding: 6px 8px; max-height: 220px; overflow: auto; border-radius: 6px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sm-assist-before pre { background: var(--cs-danger-soft); }
 .sm-assist-after pre { background: var(--cs-success-soft); }
+
+.sm-assist .sm-when, .sm-helper-head .sm-when { margin: 4px 0 0; font-size: 13px; color: var(--cs-text); }

@@ -20,7 +20,8 @@ var DstoneSm = (function () {
 		CANCELED: ["취소했습니다", "취소", "off", "-", -1]
 	};
 
-	var STAGES = ["작성", "검토·확정", "설계", "개발", "완료"];
+	/** 진행 단계마다 [이름, 누가 · 어느 메뉴에서] */
+	var STAGES = [["작성", "현업 · 요청목록"], ["검토·확정", "전산 담당 · 현업요청 검토"], ["설계", "설계자 · 설계"], ["개발", "개발자 · 개발"], ["완료", ""]];
 
 	/** 서버를 부른다. 실패하면 서버가 준 사유를 담은 Error(status 포함)를 돌려준다. body가 FormData면 그대로 보낸다 */
 	function api(method, path, body) {
@@ -117,11 +118,25 @@ var DstoneSm = (function () {
 		return steps(STAGES, now);
 	}
 
-	/** 순서가 있는 단계 표시. 번호 index 앞은 지난 단계, index는 지금 단계다 */
+	/** 순서가 있는 단계 표시. 번호 index 앞은 지난 단계, index는 지금 단계다. 이름은 글자 또는 [이름, 덧붙이는 말] */
 	function steps(names, now) {
 		return el("ol", { "class": "sm-steps", "aria-label": "진행 단계" }, names.map(function (name, index) {
-			return el("li", { "class": index < now ? "sm-done" : index === now ? "sm-on" : null, text: name, "aria-current": index === now ? "step" : null });
+			var pair = [].concat(name);
+			return el("li", { "class": index < now ? "sm-done" : index === now ? "sm-on" : null, "aria-current": index === now ? "step" : null },
+				[el("span", { "class": "sm-step-name" }, [pair[0], pair[1] ? el("small", { text: pair[1] }) : null])]);
 		}));
+	}
+
+	/** 지금 누구 차례인지 한 줄. 차례인 사람이 없으면(완료·반려·취소) null */
+	function turnNote(request) {
+		var turn = turnOf(request.status);
+		var who = { "작성자": request.requesterName, "전산 담당자": request.opsName, "설계자": request.architectName, "개발자": request.developerName }[turn];
+		return turn === "-" ? null : el("div", { "class": "sm-turn", text: "지금은 " + turn + (who ? "(" + who + ")" : "") + "의 차례입니다" });
+	}
+
+	/** 요청 하나의 전체 흐름: 단계 막대와 지금 차례 */
+	function flow(request) {
+		return el("div", { "class": "sm-flow" }, [stageBar(request.status), turnNote(request)]);
 	}
 
 	/**
@@ -279,6 +294,7 @@ var DstoneSm = (function () {
 		statusTag: statusTag,
 		turnOf: turnOf,
 		stageBar: stageBar,
+		flow: flow,
 		steps: steps,
 		nextUp: nextUp,
 		time: time,

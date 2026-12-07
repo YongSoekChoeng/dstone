@@ -117,7 +117,7 @@
 			el("h2", { text: request.title }),
 			el("div", { "class": "sm-muted" }, [requestId + "  ·  " + (request.projectName || request.projectId) + "  ·  전산 담당: " + (request.opsName || "-") + "  ",
 				Sm.statusTag(request.status)]),
-			Sm.stageBar(request.status)];
+			Sm.flow(request)];
 
 		if (request.status === "REJECTED") {
 			var rejected = view.history.filter(function (one) { return one.status === "REJECTED"; }).pop();

@@ -12,12 +12,13 @@ var DstoneSmHelper = (function () {
 	var button = Sm.button;
 
 	/** 머리말: 이름, 지금 단계, 도와줄 수 있는 일 한 줄. action은 오른쪽 위 단추(없으면 null) */
-	function head(subtitle, intro, action) {
+	function head(subtitle, intro, action, when) {
 		return el("div", { "class": "sm-helper-head" }, [
 			el("div", { "class": "sm-between" }, [
 				el("div", {}, [el("h3", { text: "도우미" }), subtitle ? el("span", { "class": "sm-tag sm-tag-info", text: subtitle }) : null]),
 				action]),
-			el("p", { "class": "sm-muted", text: intro })]);
+			el("p", { "class": "sm-muted", text: intro }),
+			when ? el("p", { "class": "sm-when", text: when }) : null]);
 	}
 
 	/** 눌러서 쓰는 예시 말. onPick(글)이 입력칸에 채운다. 없으면 null */

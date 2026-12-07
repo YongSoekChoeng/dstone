@@ -221,7 +221,7 @@
 			el("h3", {}, [requestId + " · " + request.title + " ", Sm.statusTag(request.status, true)]),
 			el("div", { "class": "sm-muted", text: "대상 시스템 " + (request.projectName || request.projectId) + "  ·  요청자 " + (request.requesterName || request.requesterId)
 				+ "  ·  전산 담당 " + (request.opsName || "-") + "  ·  설계자 " + (request.architectName || "-") + "  ·  개발자 " + (request.developerName || "-") }),
-			Sm.stageBar(request.status),
+			Sm.flow(request),
 			request.sendReason ? el("div", { "class": "sm-warn", text: "빈 내용이 있는 채로 보낸 사유: " + request.sendReason }) : null]);
 
 		if (run) {
@@ -245,6 +245,22 @@
 		if (scope === "ops" && view.ops && waiting) {
 			head.appendChild(el("div", { "class": "sm-note", role: "status", text: (request.status === "FEEDBACK" ? "현업의 답변" : "현업의 확정")
 				+ "을 기다리고 있어 바꿀 수 없습니다. 현업이 처리하면 다시 할 수 있습니다." }));
+		}
+
+		// 검토 단계의 작업 순서. 지금 할 일 하나만 크게, 나머지는 흐리게 둔다
+		if (scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT", "CONFIRMED"].indexOf(request.status) >= 0) {
+			var analyzedNow = view.analysis === "CURRENT";
+			var at = request.status === "CONFIRMED" ? 4 : request.status === "CONFIRM_WAIT" ? 3 : request.status === "FEEDBACK" ? 2 : analyzedNow ? 2 : 1;
+			var nowText = request.status === "CONFIRMED" ? "설계자와 개발자를 고르고 [설계 시작]을 누르세요."
+				: request.status === "CONFIRM_WAIT" ? "현업이 확정하기를 기다립니다. 확정하면 [설계 시작]을 할 수 있습니다."
+				: request.status === "FEEDBACK" ? "현업이 질문에 답하기를 기다립니다. 답이 오면 요청서에 반영됩니다."
+				: busy ? "검토용 분석이 도는 중입니다. 끝나면 분석 결과를 읽어 보세요."
+				: analyzedNow ? "분석 결과를 읽고, 모호한 곳은 아래 도우미로 질문을 만들어 현업에게 보내세요. 질문이 없으면 [현업에 확정 요청]을 누르세요."
+				: "요청서를 읽은 뒤 [검토용 분석 시작]을 누르세요. 요청 내용이 바뀌었다면 다시 눌러야 합니다.";
+			head.appendChild(el("div", { "class": "sm-work-steps" }, [
+				el("p", { "class": "sm-work-now", text: "지금 할 일: " + nowText }),
+				Sm.steps(["요청서 읽기", "검토용 분석", "질문·답변", "확정 요청", "설계 시작"], at),
+				el("span", { "class": "sm-muted", text: "검토용 분석은 설계 전에 영향 범위를 미리 보는 단계이고, 질문·답변은 현업과 주고받습니다." })]));
 		}
 
 		if (scope === "ops" && view.ops) {
