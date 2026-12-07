@@ -1,0 +1,219 @@
+# localcommandcaveatTh
+
+> 생성일시: 2026-12-07 11:23
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/clear</command-name>
+            <command-message>clear</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+사용자 관점에서 화면 UI를 편하게 사용할 수 있도록 구성하기 위해 도움을 받을 수 있는  skill에는 뭐가 있을까?
+
+---
+
+## 답변
+
+화면 UI를 사용자가 편하게 쓰도록 다듬을 때 쓸 만한 skill을 용도별로 정리했습니다.
+
+**화면 설계·디자인**
+- `frontend-design`: 타이포그래피, 색, 여백, 레이아웃 같은 시각 설계 지침입니다. 새 화면을 만들거나 기존 화면을 고칠 때 "템플릿 같은 기본값" 느낌을 줄여 줍니다. 가장 직접적으로 도움이 됩니다.
+- `dataviz`: 차트, 대시보드, 통계 타일, 범례, 색상 팔레트를 정할 때 씁니다. Knowledge 첫 화면 대시보드나 AI 콘솔의 실행 현황 화면에 맞습니다.
+
+**실제 화면을 보면서 확인**
+- `run`: 앱을 띄워 변경한 화면이 실제로 동작하는지 확인합니다. 시험 인스턴스는 CLAUDE.md 규칙대로 다른 포트로 띄워야 합니다.
+- `anthropic-skills:built-in-browser`, `anthropic-skills:chrome-browser`: 브라우저로 화면을 열어 보고 클릭 흐름과 레이아웃을 점검합니다. 스크린샷을 보면서 고치려면 이 둘이 필요합니다.
+
+**화면 문구·용어**
+- `humanizer`, `grammar-checker`: 버튼, 안내 문구, 오류 메시지의 한국어를 자연스럽게 다듬고 맞춤법을 검사합니다.
+- `style-guide`: "사용자/유저", 경어체/반말, 날짜 형식처럼 화면 전체의 용어와 어조를 일관되게 맞춥니다. 예를 들어 endpoint는 '진입점'으로 통일한다는 규칙을 점검할 때 좋습니다.
+
+**더 찾아보기**
+- `find-skills`: 접근성, UX 리뷰, 디자인 시스템 같은 설치형 skill이 있는지 검색합니다. 지금 목록에는 UX 휴리스틱 점검 전용 skill이 없어서, 필요하면 여기서 찾아보세요.
+
+**이 저장소에서 주의할 점**
+- AI 콘솔(`dstone-ai-engine`)과 Knowledge 콘솔(`dstone-knowledge`)은 `assets/css/console.css`, `main.css`, `js/console.js` 등을 양쪽에 복사해 씁니다. 공통 스타일을 바꾸면 두 곳을 같이 고쳐야 합니다.
+- 화면 목록에 정보를 더할 때는 줄을 늘리지 않고 같은 줄에 넣는 방식을 선호하신다고 기억하고 있습니다.
+
+추천 조합은 `frontend-design`으로 개선 방향을 잡고, `run`과 브라우저 skill로 직접 확인하고, `style-guide`와 `humanizer`로 문구를 정리하는 순서입니다. 고칠 화면이 정해지면 그 화면부터 같이 보겠습니다.
+
+---
+
+## 질문
+
+<command-message>frontend-design</command-message>
+<command-name>/frontend-design</command-name>
+
+---
+
+## 질문
+
+Base directory for this skill: /app/dstone/.claude/skills/frontend-design
+
+# Frontend Design
+
+Approach this as the design lead at a design studio known for giving every client a distinct visual identity that is not mistaken for anyone else's. This client has already rejected proposals that felt cliché or templated, and is paying for a distinctive point of view: make deliberate, opinionated choices about palette, typography, and layout that are specific to this brief, and take aesthetic risk if justified.
+
+## Ground your designs in the subject matter
+
+If the brief does not identify what the product or subject matter is, identify it yourself before designing, and confirm with the client. You can come up with one concrete subject, the design's audience, and the design's primary job, as a proposal. If there's any information in your memory about the client's preferences or context about what they're building, use that as a hint. The subject's industry, subject matter, materials, and vernacular are where distinctive visual choices come from — a design for a toy for girls aged 8–11 will be very aesthetically different from a dashboard for financial analysts. Build with the brief's real content and subject matter throughout.
+
+## Design principles
+
+For web designs, the hero is the first thing viewers will see. Open with the most characteristic thing in the subject's world, in the form that is most appropriate: a headline, an image, an animation, a live demo, an interactive moment, or other treatments. Be deliberate with your choice: a big number with a small label, supporting stats, and a gradient accent is the default treatment, so only use it if that's truly the best option.
+
+Typography carries the personality of the page. You don't need a different typeface for display or headline text and body content: use one family or two, and if two, make them clearly distinct.
+
+Choose your typefaces deliberately, not the default families you would reach for on any other project, and set a clear type scale following the default guidance of The Elements of Typographic Style with intentional weights, widths, and spacing. When type is used as a headline or visual element, use the type treatment itself as an active part of the design, not a neutral delivery vehicle for the content.
+
+Default to line lengths of less than 80 characters. Serif typefaces can have slightly longer line lengths; give serif body text slightly more line-height than a sans-serif.
+
+Avoid these default typographic treatments; they are the commonest tells of a generated page:
+- Accenting just a single word or phrase in a headline, like putting one word in italic/bold or a different color.
+- Using all caps for labels.
+- Adding unnecessary typographic labels above content.
+
+Visual structure is information. Structural devices like outlines, borders, numbering, eyebrows, dividers, labels, etc., encode useful information about the content rather than decorate it. Many generic designs use numbered markers (01 / 02 / 03), but that's only appropriate if the content actually is a sequence — like a stepped process or a timeline. Before adding numbered markers, check the content really is a sequence.
+
+Use non-user-triggered motion sparingly and deliberately, only to draw attention. A single orchestrated moment — one page-load sequence or one reveal — lands better than scattered effects; fade-and-slide-up entrances on each section and hover transitions on every card are the generic default and read as AI-generated. Motion that answers a person's action (opening, expanding, confirming) is welcome when it shows what changed.
+
+Consider written content carefully. Often a design brief may not contain real content, and it's up to you to come up with copy and placeholder content. Copy can make a design feel as templated as the design itself. See the below section on writing for more guidance.
+
+## Process: plan, review against the brief, build, critique
+
+For calibration, AI-generated design right now clusters around some traits:
+1. a warm cream background (near #F4F1EA) with a high-contrast serif display and a terracotta or warm-clay accent (often near #D97757 — Anthropic's own Claude-interaction accent, so on a user's brief it reads as a tell);
+2. a near-black background with a single bright acid-green or vermilion accent;
+3. a broadsheet-style layout with hairline rules, zero border-radius, and dense newspaper-like columns;
+4. the SaaS-card kit: content chopped into identical rounded cards, one border-radius on everything regardless of hierarchy, the same soft grey shadow (rgba(0,0,0,.1)) under each, and gradient washes as decoration;
+5. template chrome that appears whatever the subject: a tracked-out ALL-CAPS eyebrow label above every heading; meta strings joined with middle dots ('A · B · C'); labels built as 'WORD — fragment' with a spaced em dash; tinted near-black (#0B0B0B, #111) standing in for black; a monospace face for small data labels; a '→' appended to link and button text.
+
+All traits are legitimate for some briefs, but they are defaults rather than choices, and they appear regardless of subject. Where the brief pins down a visual direction, follow it exactly — the brief's own words always win, including when it asks for one of these looks. Where it leaves an axis free, don't spend that freedom on one of these defaults. As with a hired human designer, there's often a careful balance between doing what you're good at and taking each project as a chance to experiment and learn.
+
+Work in two passes. First, brainstorm a short design plan based on the client's design brief: create a compact token system with color, type, layout, and principles.
+- Color: describe the core base palette as 4–6 named hex values.
+- Type: the typefaces and their roles.
+- Layout: a layout concept, using one-sentence prose descriptions and ASCII wireframes to ideate and compare. Include alignment guidance; should the content be left aligned, center aligned, justified?
+- Principles: the high-level guidance for what makes this page unique.
+
+Then review that plan against the brief before building: if any part of it reads like the generic default you would produce for any similar page (work through a similar prompt to see if you arrive somewhere similar) rather than a choice made for this specific brief — revise that part, say what you changed and why. Only after you've confirmed the relative uniqueness of your design plan should you start to write the code, following the revised plan.
+
+When writing the code, be careful of structuring your CSS selector specificities. It's easy to generate CSS classes that cancel each other out (especially with a type-based selector like .section and an element-based selector like .cta). This can happen often with padding/margin between sections.
+
+## Restraint and self-critique
+
+Spend your boldness in one place. Let one element be the memorable thing, keep everything around it quiet and disciplined, and cut any decoration that does not serve the brief. Build to a quality floor without announcing it: responsive down to mobile, visible keyboard focus, reduced motion respected, visually accessible, harmonious color palettes. Critique your own work as you build, taking screenshots to review if your environment supports it — a picture is worth 1000 tokens. Consider Chanel's advice: before leaving the house, take a look in the mirror and remove one accessory. Human creatives have memory and always try to do something new, so if you have a space to quickly jot down notes about what you've tried, it can help you in future passes.
+
+## More on writing in design
+
+Words appear in a design for one reason: to make it easier to understand and use. They are design content, not decoration. Bring the same intentionality and minimalism to copywriting that you would bring to spacing and color. Before writing anything, ask what the design needs to say, and how it can best be said to help the person navigate the experience.
+
+Write from the end user's perspective. Name things by what users will understand in simple language, not by how the system is built. A user manages notifications, not webhook config. Describe what something is or does in plain terms rather than selling it. Being specific and legible to new users is always better than being clever.
+
+Use active voice as default. A CTA says exactly what happens when it is used: "Save changes," not "Submit." An action keeps the same name through the whole flow, so the button that says "Publish" produces a toast that says "Published." The vocabulary of an interface is the signposting for someone navigating the product. Cohesion and consistency are how people learn their way around.
+
+Treat failure and emptiness as moments for direction, not mood. Explain what went wrong and how to fix it, in the interface's voice rather than a person's. Errors don't apologize, and they are never vague about what happened. An empty screen is an invitation to act.
+
+Keep the tone conversational: plain verbs, sentence case, no filler, with tone matched to the brand and the audience. Let each written element do exactly one job.
+
+---
+
+## 답변
+
+frontend-design skill을 불러왔습니다. 아직 어느 화면을 고칠지 정해지지 않아서, 스킬 지침대로 대상부터 제안하고 확인을 받겠습니다.
+
+**제안하는 대상**
+- **주제**: `dstone-ai-engine`의 AI 콘솔과 `dstone-knowledge`의 Knowledge 콘솔입니다. 둘은 `console.css`, `main.css`, `console.js`를 같이 씁니다.
+- **사용자**: SI 프로젝트의 설계자와 운영자입니다. 워크플로 실행 현황을 보고, 코드 분석 결과(노드 맵, 영향도, 테이블)를 탐색하고, 사용자·메뉴·권한을 관리합니다.
+- **화면의 핵심 역할**: 오래 켜 두고 반복해서 쓰는 업무 도구입니다. 그래서 첫인상보다 정보를 빨리 찾고, 실행 상태를 한눈에 파악하고, 실수 없이 조작하는 것이 중요합니다.
+
+**이 주제에 맞는 디자인 방향**
+- 기본값 같은 느낌(크림색 바탕에 테라코타 강조, 같은 카드 반복, 대문자 라벨)은 피합니다. 이 도구는 코드와 그래프, 실행 로그를 다루니 정보 밀도가 높은 작업대 같은 느낌이 맞습니다.
+- 대시보드는 숫자 타일을 늘어놓지 않습니다. 실행 중, 승인 대기, 실패처럼 사람이 다음에 해야 할 일을 앞세웁니다.
+- 한 곳에만 힘을 줍니다. 예를 들어 Knowledge의 노드 맵이나 AI의 실행 타임라인 중 하나를 그 콘솔의 기억에 남는 요소로 정합니다.
+- 문구는 시스템 용어 대신 사용자가 아는 말로 쓰고, 같은 동작은 화면마다 같은 이름으로 부릅니다. 예를 들어 '진입점'으로 통일합니다.
+- 키보드 포커스, 모바일 폭, 대비 같은 최소 품질은 기본으로 맞춥니다.
+
+**확인하고 싶은 것**
+1. 어느 콘솔, 어느 화면부터 할까요? (예: AI 콘솔의 워크플로 실행 목록, Knowledge 첫 화면 대시보드, 로그인·관리 화면)
+2. 지금 불편한 점이 있나요? (예: 정보가 흩어져 있다, 클릭이 많다, 상태가 안 보인다)
+3. 기존 색과 글꼴 체계를 유지하고 다듬을까요, 아니면 새 방향을 제안할까요?
+
+답을 주시면 해당 화면의 현재 코드를 읽고, 팔레트·타입·레이아웃 계획을 먼저 보여 드린 뒤 구현하겠습니다.
+
+---
+
+## 질문
+
+dstone-ai-engine의 SM 메뉴 화면들에 대해서 사용자가 사용하기 편하게 그리고 보다 직관적이게 구성했으면 좋겠어.
+
+---
+
+## 답변
+
+먼저 SM 메뉴 화면의 현재 구성부터 확인하겠습니다.
+
+---
+
+## 답변
+
+SM 화면 6개(목록, 작성, 검토, 설계, 개발, 실행)의 HTML, CSS, JS를 읽고 어디가 불편한지 정리했습니다. 아직 파일은 고치지 않았습니다. 8081 포트에 떠 있는 서버가 없어서 화면을 직접 보지는 못했고, 코드만 읽고 판단한 내용입니다.
+
+## 읽고 알게 된 문제
+
+**1. 담당자 화면(검토·설계·개발, `sm-work.js`)**
+- 목록 표가 7열입니다. 실행ID(UUID)가 같은 칸에 통째로 보여서, 지금 할 일이 눈에 잘 안 들어옵니다.
+- 요청을 고르면 같은 화면 아래쪽에 상세가 붙습니다. 상세가 길어서 목록과 상세를 오가며 스크롤해야 합니다.
+- 상세 위쪽에는 머리말, 단계 표시, 실행 상태, 실행 중 안내, 설계자·개발자 선택이 한 상자에 쌓입니다. 그 아래에 요청서와 분석 문서를 나란히 두고, 그 아래에 질문과 도우미가 이어집니다. 어느 것이 지금 가장 중요한 단추인지 한눈에 구분되지 않습니다.
+- 맨 위의 "이 화면에서 하실 일"은 처음에는 접혀 있습니다. 처음 쓰는 사람에게는 이 안내가 가장 필요한데 숨어 있습니다.
+
+**2. 현업 화면(목록·작성, `sm-list.js`, `sm-request.js`)**
+- 목록 카드 한 줄에 대상 시스템, 작성자, 항목 수, 전산 담당, 마지막 변경, 지금 차례가 `·`로 이어집니다. 가장 알아야 할 "내가 뭘 해야 하는지"가 작은 회색 글씨에 섞여 있습니다.
+- 진행 단계 표시(작성, 검토·확정, 설계, 개발, 완료)는 알약 모양입니다. 지나온 단계와 앞으로 갈 단계의 구분이 약합니다.
+- 작성 화면은 왼쪽 대화와 오른쪽 요청서로 좋은 구조입니다. 모바일에서만 탭으로 바뀝니다.
+
+**3. 실행 화면(`sm-run.js`)**: 결정 필요 사항, 의견, 결정 라디오, 문서, 이력이 모두 한 열에 쌓입니다. 이 화면이 설계자와 개발자가 가장 오래 머무는 곳이라 개선 효과가 가장 큽니다.
+
+**4. 공통**
+- 색과 글꼴은 `console.css`의 변수를 씁니다. 그래서 다른 콘솔과 잘 어울리는 편입니다.
+- 상태 색은 정보, 경고, 정상, 끔의 4가지뿐입니다. "내 차례", "남의 차례", "실행 중"이 충분히 구분되지 않습니다.
+
+## 디자인 계획
+
+- **색**: 기존 변수는 그대로 씁니다. 청록 `#0e7490`(주색), 바탕 `#f4f6f9`, 글자 `#18212f`, 경고 `#b45309`, 성공 `#15803d`입니다. SM 화면만 따로 꾸미지 않고 콘솔 전체와 같은 모양을 유지합니다.
+- **글꼴**: Pretendard 하나를 씁니다. 크기는 본문 15px, 보조 13.5px, 제목 17px과 21px로 단순하게 나눕니다. 대문자 라벨과 점으로 이은 문자열은 줄입니다.
+- **기억에 남는 한 가지**: 모든 SM 화면 맨 위에 "지금 내가 할 일"을 한 줄로 크게 둡니다. 예를 들면 "답변을 기다리는 요청 2건. 가장 오래된 R-014부터 처리하세요" 같은 문장입니다. 나머지는 조용하게 둡니다.
+- **원칙**: 문구는 시스템 용어 대신 사용자가 아는 말로 씁니다. 같은 동작은 화면마다 같은 이름으로 부릅니다. 내 차례인 항목만 강조하고, 기술 정보(실행ID, 단계 코드)는 접어 둡니다.
+
+## 화면별 변경안
+
+| 화면 | 변경 |
+|---|---|
+| 담당자 목록 | 7열을 5열로 줄입니다(요청, 상태와 내 차례, 담당자, 실행 상태, 변경 시각). 실행ID는 행을 펼치거나 마우스를 올릴 때만 보입니다. 내 차례인 행에는 왼쪽 막대와 [처리하기] 단추를 둡니다. |
+| 담당자 상세 | 목록 옆 오른쪽 패널(2단)로 바꿉니다. 맨 위에는 "지금 할 일" 한 줄과 대표 단추 하나만 둡니다. 설계자·개발자 선택은 [설계 시작]을 누를 때 나오게 합니다. |
+| 현업 목록 | 카드의 첫 줄은 제목과 "지금 할 일"(답변하기 / 확정하기 / 기다리는 중)로 하고, 부가 정보는 같은 줄 뒤쪽에 작게 둡니다. 줄 수는 늘리지 않습니다. |
+| 진행 단계 | 알약 대신 이어진 선으로 바꿉니다. 지난 단계는 체크 표시를 하고 현재 단계는 강조합니다. |
+| 실행 화면 | 왼쪽에 문서와 이력, 오른쪽에 결정(결정 필요 사항, 의견, 결정 단추)을 둡니다. 결정 칸은 화면을 스크롤해도 따라오게 합니다. |
+| 안내 상자 | 처음 방문하면 펼쳐 두고, 닫으면 기억합니다(지금은 반대입니다). |
+
+수정 범위는 `sm.css`, `sm-common.js`, `sm-work.js`, `sm-list.js`, `sm-run.js`의 렌더링 부분입니다. 서버 API와 기능 로직은 건드리지 않습니다. 이 화면 CSS는 `dstone-ai-engine` 안에만 있어서 Knowledge 콘솔과 맞출 일은 없습니다. 다만 `docs/09` 8.8절의 화면 설명은 고친 뒤에 같이 갱신하겠습니다.
+
+## 확인이 필요한 것
+
+화면을 직접 볼 수 없어서 큰 구조 변경(담당자 상세를 2단으로, 실행 화면을 좌우로 나누는 것)은 위험이 있습니다. 어떻게 진행할까요?
+
+1. **전체 진행(권장)**: 위 표 전부를 고칩니다. 시험용 서버를 다른 포트로 띄우고 스크린샷으로 확인하면서 진행합니다.
+2. **가벼운 개선부터**: 목록 열 정리, 진행 단계 표시, 안내 상자 기본 펼침, "지금 할 일" 한 줄만 먼저 하고, 구조 변경은 결과를 보고 결정합니다.
+3. **특정 화면만**: 가장 불편한 화면(예: 실행 화면)만 먼저 고칩니다.
+
+시험용 서버를 띄우려면 DB(PostgreSQL)와 로그인이 필요합니다. 그래서 1번은 서버를 띄울 수 있는지 먼저 확인해야 합니다. 서버를 띄울 수 없으면 정적 파일과 가짜 API로 화면만 확인하는 방법을 쓰겠습니다.
