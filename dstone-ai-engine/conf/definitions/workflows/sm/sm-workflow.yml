@@ -491,7 +491,7 @@ steps:
     onFailure: step06
 
   - id: step06
-    name: 80-리뷰 불통과 처리 결정
+    name: 82-리뷰 불통과 처리 결정
     type: APPROVAL
     approval:
       approverRole: ARCHITECT
@@ -715,9 +715,8 @@ steps:
     next: step96
     onFailure: step19
 
-  # compileJava는 JSP를 보지 않는다. 바뀐 JSP가 없으면 바로 통과하고, 있으면 Jasper로 서블릿 변환·컴파일까지 해 본다(서버를 띄우지 않는다).
   - id: step96
-    name: 49-JSP 컴파일 확인
+    name: 50-JSP 컴파일 확인
     type: TOOL
     tool: compileJsp
     with:
@@ -733,7 +732,7 @@ steps:
     onFailure: step19
 
   - id: step19
-    name: 73-개발완료 승인
+    name: 75-개발완료 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -770,7 +769,7 @@ steps:
       실패: FAIL
 
   - id: step20
-    name: 74-재개발 전 설계서와 태스크아이템 목록 다시 읽기
+    name: 76-재개발 전 설계서와 태스크아이템 목록 다시 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -788,7 +787,7 @@ steps:
     onFailure: FAIL
 
   - id: step25
-    name: 76-설계서 수정
+    name: 78-설계서 수정
     type: AGENT
     agent: document-revise-agent
     with:
@@ -806,7 +805,7 @@ steps:
     next: step50
 
   - id: step26
-    name: 78-영향도분석서 수정
+    name: 80-영향도분석서 수정
     type: AGENT
     agent: document-revise-agent
     with:
@@ -821,7 +820,7 @@ steps:
     next: step78
 
   - id: step27
-    name: 79-요구 명세 수정
+    name: 81-요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -833,7 +832,7 @@ steps:
     next: step88
 
   - id: step28
-    name: 54-테스트할 리비전이 있는지
+    name: 55-테스트할 리비전이 있는지
     type: TOOL
     tool: containsValue
     with:
@@ -845,7 +844,7 @@ steps:
     onFailure: step19
 
   - id: step60
-    name: 55-DDL 반영 확인
+    name: 56-DDL 반영 확인
     type: TOOL
     tool: checkDdlApplied
     with:
@@ -859,7 +858,7 @@ steps:
     onFailure: step43
 
   - id: step61
-    name: 72-DDL 반영 승인
+    name: 74-DDL 반영 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -984,7 +983,7 @@ steps:
       실패: FAIL
 
   - id: step43
-    name: 56-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)
+    name: 57-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)
     type: TOOL
     tool: routeValue
     with:
@@ -1002,7 +1001,7 @@ steps:
     onFailure: step41
 
   - id: step64
-    name: 71-설계 승인에서 고른 검증 수준
+    name: 73-설계 승인에서 고른 검증 수준
     type: TOOL
     tool: routeValue
     with:
@@ -1013,7 +1012,7 @@ steps:
     onFailure: step41
 
   - id: step29
-    name: 59-테스트 서버 기동 확인
+    name: 60-테스트 서버 기동 확인
     type: TOOL
     tool: startTestServer
     with:
@@ -1027,7 +1026,7 @@ steps:
     onFailure: step30
 
   - id: step30
-    name: 63-기동 실패가 개발 결과 탓인지
+    name: 64-기동 실패가 개발 결과 탓인지
     type: TOOL
     tool: containsValue
     with:
@@ -1039,7 +1038,7 @@ steps:
     onFailure: step19
 
   - id: step32
-    name: 64-자동 수정 전 설계서와 태스크아이템 목록 다시 읽기
+    name: 65-자동 수정 전 설계서와 태스크아이템 목록 다시 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1061,7 +1060,7 @@ steps:
     onFailure: step19
 
   - id: step34
-    name: 65-자동 수정
+    name: 66-자동 수정
     type: AGENT
     agent: sm-auto-fix-agent
     with:
@@ -1081,7 +1080,7 @@ steps:
     onFailure: step19
 
   - id: step35
-    name: 60-동작 검증
+    name: 61-동작 검증
     type: AGENT
     agent: sm-verifier-agent
     with:
@@ -1101,7 +1100,7 @@ steps:
     onFailure: step19
 
   - id: step62
-    name: 61-검증 결과 누적
+    name: 62-검증 결과 누적
     type: TOOL
     tool: mergeByKey
     with:
@@ -1114,7 +1113,7 @@ steps:
     onFailure: step19
 
   - id: step36
-    name: 62-실패한 완료 기준이 있는지
+    name: 63-실패한 완료 기준이 있는지
     type: TOOL
     tool: containsValue
     with:
@@ -1176,7 +1175,7 @@ steps:
     next: step78
 
   - id: step39
-    name: 81-리뷰 지적에 따른 요구 명세 수정
+    name: 83-리뷰 지적에 따른 요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -1210,7 +1209,7 @@ steps:
     next: step88
 
   - id: step40
-    name: 58-검증 전 바뀐 파일 확인(서버 기동 전)
+    name: 59-검증 전 바뀐 파일 확인(서버 기동 전)
     type: TOOL
     tool: fileChanges
     with:
@@ -1223,7 +1222,7 @@ steps:
     onFailure: step29
 
   - id: step41
-    name: 57-검증 전 설계서와 태스크아이템 목록 다시 읽기
+    name: 58-검증 전 설계서와 태스크아이템 목록 다시 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1300,7 +1299,7 @@ steps:
     onFailure: step13
 
   - id: step52
-    name: 77-설계 문서 형식 고치기
+    name: 79-설계 문서 형식 고치기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1326,7 +1325,7 @@ steps:
     next: step50
 
   - id: step53
-    name: 50-개발 결과 형식 확인
+    name: 51-개발 결과 형식 확인
     type: TOOL
     tool: checkSources
     with:
@@ -1340,7 +1339,7 @@ steps:
     onFailure: step86
 
   - id: step86
-    name: 51-설계서 크기 확인
+    name: 52-설계서 크기 확인
     type: TOOL
     tool: checkDocuments
     with:
@@ -1356,7 +1355,7 @@ steps:
     onFailure: step28
 
   - id: step87
-    name: 52-설계서 크기 줄이기
+    name: 53-설계서 크기 줄이기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1391,7 +1390,7 @@ steps:
     onFailure: step18
 
   - id: step57
-    name: 75-보류 이어서 개발
+    name: 77-보류 이어서 개발
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1418,7 +1417,7 @@ steps:
     onFailure: step18
 
   - id: step58
-    name: 53-형식 오류 고치기
+    name: 54-형식 오류 고치기
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1442,7 +1441,7 @@ steps:
     onFailure: step28
 
   - id: step73
-    name: 66-검토할 바뀐 줄 확인
+    name: 67-검토할 바뀐 줄 확인
     type: TOOL
     tool: fileChanges
     with:
@@ -1457,7 +1456,7 @@ steps:
     onFailure: step19
 
   - id: step74
-    name: 67-변경 검토
+    name: 68-변경 검토
     type: AGENT
     agent: sm-change-reviewer-agent
     with:
@@ -1473,7 +1472,7 @@ steps:
     onFailure: step19
 
   - id: step75
-    name: 68-안 고쳐진 항목이 없는지
+    name: 69-안 고쳐진 항목이 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -1485,7 +1484,7 @@ steps:
     onFailure: step19
 
   - id: step76
-    name: 69-검토 지적 보완
+    name: 70-검토 지적 보완
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1510,7 +1509,7 @@ steps:
     onFailure: step77
 
   - id: step77
-    name: 70-보완 뒤 컴파일 확인
+    name: 71-보완 뒤 컴파일 확인
     type: TOOL
     tool: compileJava
     with:
@@ -1524,7 +1523,7 @@ steps:
     onFailure: step19
 
   - id: step97
-    name: 70-보완 뒤 JSP 컴파일 확인
+    name: 72-보완 뒤 JSP 컴파일 확인
     type: TOOL
     tool: compileJsp
     with:

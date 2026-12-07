@@ -36,6 +36,10 @@
       "x" : 64,
       "y" : 804
     },
+    "step95" : {
+      "x" : 64,
+      "y" : 890
+    },
     "step84" : {
       "x" : 64,
       "y" : 976
@@ -43,6 +47,34 @@
     "step03" : {
       "x" : 332,
       "y" : 116
+    },
+    "step88" : {
+      "x" : 332,
+      "y" : 202
+    },
+    "step89" : {
+      "x" : 332,
+      "y" : 288
+    },
+    "step90" : {
+      "x" : 332,
+      "y" : 374
+    },
+    "step91" : {
+      "x" : 332,
+      "y" : 460
+    },
+    "step92" : {
+      "x" : 332,
+      "y" : 546
+    },
+    "step93" : {
+      "x" : 332,
+      "y" : 632
+    },
+    "step94" : {
+      "x" : 332,
+      "y" : 718
     },
     "step04" : {
       "x" : 332,
@@ -153,124 +185,132 @@
       "y" : 890
     },
     "step68" : {
-      "x" : 1474,
-      "y" : 116
+      "x" : 1176,
+      "y" : 976
     },
     "step69" : {
-      "x" : 1474,
-      "y" : 202
+      "x" : 1484,
+      "y" : 116
     },
     "step54" : {
-      "x" : 1474,
-      "y" : 288
+      "x" : 1484,
+      "y" : 202
     },
     "step18" : {
-      "x" : 1474,
+      "x" : 1484,
+      "y" : 288
+    },
+    "step96" : {
+      "x" : 1484,
       "y" : 374
     },
     "step53" : {
-      "x" : 1474,
+      "x" : 1484,
       "y" : 460
     },
     "step86" : {
-      "x" : 1474,
+      "x" : 1484,
       "y" : 546
     },
     "step87" : {
-      "x" : 1474,
+      "x" : 1484,
       "y" : 632
     },
     "step58" : {
-      "x" : 1474,
+      "x" : 1484,
       "y" : 718
     },
     "step28" : {
-      "x" : 1762,
-      "y" : 116
-    },
-    "step60" : {
-      "x" : 1762,
-      "y" : 202
-    },
-    "step43" : {
-      "x" : 1762,
-      "y" : 288
-    },
-    "step41" : {
-      "x" : 1762,
-      "y" : 632
-    },
-    "step40" : {
-      "x" : 1762,
-      "y" : 718
-    },
-    "step29" : {
-      "x" : 1762,
-      "y" : 804
-    },
-    "step35" : {
-      "x" : 1762,
-      "y" : 890
-    },
-    "step62" : {
-      "x" : 1762,
-      "y" : 976
-    },
-    "step36" : {
-      "x" : 1762,
-      "y" : 1062
-    },
-    "step30" : {
-      "x" : 1762,
+      "x" : 1176,
       "y" : 1148
     },
-    "step32" : {
-      "x" : 1762,
+    "step60" : {
+      "x" : 1176,
       "y" : 1234
     },
-    "step34" : {
-      "x" : 1762,
-      "y" : 1320
+    "step43" : {
+      "x" : 1176,
+      "y" : 1332
     },
-    "step73" : {
-      "x" : 2060,
+    "step41" : {
+      "x" : 1792,
       "y" : 116
     },
-    "step74" : {
-      "x" : 2060,
+    "step40" : {
+      "x" : 1792,
       "y" : 202
     },
-    "step75" : {
-      "x" : 2060,
+    "step29" : {
+      "x" : 1792,
       "y" : 288
     },
-    "step76" : {
-      "x" : 2060,
+    "step35" : {
+      "x" : 1792,
       "y" : 374
     },
-    "step77" : {
-      "x" : 2060,
+    "step62" : {
+      "x" : 1792,
       "y" : 460
     },
-    "step64" : {
-      "x" : 1762,
-      "y" : 374
+    "step36" : {
+      "x" : 1792,
+      "y" : 546
     },
-    "step61" : {
-      "x" : 1762,
-      "y" : 460
-    },
-    "step19" : {
-      "x" : 2060,
+    "step30" : {
+      "x" : 1792,
       "y" : 632
     },
-    "step20" : {
-      "x" : 2060,
+    "step32" : {
+      "x" : 1792,
       "y" : 718
     },
-    "step57" : {
-      "x" : 1474,
+    "step34" : {
+      "x" : 1792,
       "y" : 804
+    },
+    "step73" : {
+      "x" : 1792,
+      "y" : 976
+    },
+    "step74" : {
+      "x" : 1792,
+      "y" : 1062
+    },
+    "step75" : {
+      "x" : 1792,
+      "y" : 1148
+    },
+    "step76" : {
+      "x" : 1792,
+      "y" : 1234
+    },
+    "step77" : {
+      "x" : 1792,
+      "y" : 1332
+    },
+    "step97" : {
+      "x" : 1484,
+      "y" : 804
+    },
+    "step64" : {
+      "x" : 1176,
+      "y" : 1418
+    },
+    "step61" : {
+      "x" : 1176,
+      "y" : 1504
+    },
+    "step19" : {
+      "x" : 1792,
+      "y" : 1504
+    },
+    "step20" : {
+      "x" : 1792,
+      "y" : 1590
+    },
+    "step57" : {
+      "x" : 1484,
+      "y" : 890
     },
     "step25" : {
       "x" : 898,
@@ -297,44 +337,12 @@
       "y" : 1148
     },
     "END" : {
-      "x" : 2136,
-      "y" : 805
+      "x" : 1868,
+      "y" : 1677
     },
     "FAIL" : {
-      "x" : 2342,
-      "y" : 1358
-    },
-    "step88" : {
-      "x" : 332,
-      "y" : 202
-    },
-    "step89" : {
-      "x" : 332,
-      "y" : 288
-    },
-    "step90" : {
-      "x" : 332,
-      "y" : 374
-    },
-    "step91" : {
-      "x" : 332,
-      "y" : 460
-    },
-    "step92" : {
-      "x" : 332,
-      "y" : 546
-    },
-    "step93" : {
-      "x" : 332,
-      "y" : 632
-    },
-    "step94" : {
-      "x" : 332,
-      "y" : 718
-    },
-    "step95" : {
-      "x" : 64,
-      "y" : 890
+      "x" : 2084,
+      "y" : 1714
     }
   },
   "edges" : {
@@ -343,14 +351,14 @@
       "y" : 141
     }, {
       "x" : 318,
-      "y" : 1382
+      "y" : 1738
     } ],
     "step02|onFailure|" : [ {
       "x" : 318,
       "y" : 227
     }, {
       "x" : 318,
-      "y" : 1382
+      "y" : 1738
     } ],
     "step59|next|" : [ {
       "x" : 278,
@@ -364,14 +372,35 @@
       "y" : 313
     }, {
       "x" : 318,
-      "y" : 1382
+      "y" : 1738
+    } ],
+    "step80|onFailure|" : [ {
+      "x" : 318,
+      "y" : 485
+    }, {
+      "x" : 318,
+      "y" : 1738
+    } ],
+    "step80|route|false" : [ {
+      "x" : 288,
+      "y" : 485
+    }, {
+      "x" : 288,
+      "y" : 657
+    } ],
+    "step81|onFailure|" : [ {
+      "x" : 318,
+      "y" : 571
+    }, {
+      "x" : 318,
+      "y" : 1738
     } ],
     "step82|onFailure|" : [ {
       "x" : 318,
       "y" : 657
     }, {
       "x" : 318,
-      "y" : 1382
+      "y" : 1738
     } ],
     "step82|route|false" : [ {
       "x" : 278,
@@ -385,14 +414,133 @@
       "y" : 743
     }, {
       "x" : 288,
-      "y" : 1382
+      "y" : 1738
+    } ],
+    "step85|onFailure|" : [ {
+      "x" : 288,
+      "y" : 829
+    }, {
+      "x" : 288,
+      "y" : 1738
+    } ],
+    "step85|route|false" : [ {
+      "x" : 308,
+      "y" : 829
+    }, {
+      "x" : 308,
+      "y" : 141
+    } ],
+    "step88|onFailure|" : [ {
+      "x" : 596,
+      "y" : 227
+    }, {
+      "x" : 596,
+      "y" : 1738
+    } ],
+    "step89|onFailure|" : [ {
+      "x" : 546,
+      "y" : 313
+    }, {
+      "x" : 546,
+      "y" : 571
+    } ],
+    "step90|onFailure|" : [ {
+      "x" : 546,
+      "y" : 399
+    }, {
+      "x" : 546,
+      "y" : 571
+    } ],
+    "step90|route|true" : [ {
+      "x" : 546,
+      "y" : 399
+    }, {
+      "x" : 546,
+      "y" : 571
+    } ],
+    "step91|next|" : [ {
+      "x" : 298,
+      "y" : 485
+    }, {
+      "x" : 298,
+      "y" : 227
+    } ],
+    "step92|onFailure|" : [ {
+      "x" : 596,
+      "y" : 571
+    }, {
+      "x" : 596,
+      "y" : 1738
+    } ],
+    "step93|onFailure|" : [ {
+      "x" : 546,
+      "y" : 657
+    }, {
+      "x" : 546,
+      "y" : 829
+    } ],
+    "step94|onFailure|" : [ {
+      "x" : 546,
+      "y" : 743
+    }, {
+      "x" : 546,
+      "y" : 829
+    } ],
+    "step95|onFailure|" : [ {
+      "x" : 308,
+      "y" : 915
+    }, {
+      "x" : 308,
+      "y" : 141
+    } ],
+    "step04|onFailure|" : [ {
+      "x" : 556,
+      "y" : 829
+    }, {
+      "x" : 556,
+      "y" : 1738
+    } ],
+    "step05|next|" : [ {
+      "x" : 586,
+      "y" : 915
+    }, {
+      "x" : 586,
+      "y" : 141
+    } ],
+    "step05|onFailure|" : [ {
+      "x" : 546,
+      "y" : 915
+    }, {
+      "x" : 546,
+      "y" : 1087
+    } ],
+    "step06|route|그대로 진행" : [ {
+      "x" : 586,
+      "y" : 1087
+    }, {
+      "x" : 586,
+      "y" : 141
+    } ],
+    "step06|route|고객요청사항 재분석" : [ {
+      "x" : 308,
+      "y" : 1087
+    }, {
+      "x" : 308,
+      "y" : 141
+    } ],
+    "step06|route|중지" : [ {
+      "x" : 556,
+      "y" : 1087
+    }, {
+      "x" : 556,
+      "y" : 1738
     } ],
     "step07|onFailure|" : [ {
       "x" : 884,
       "y" : 141
     }, {
       "x" : 884,
-      "y" : 1382
+      "y" : 1738
     } ],
     "step07|route|false" : [ {
       "x" : 824,
@@ -415,19 +563,47 @@
       "x" : 824,
       "y" : 571
     } ],
+    "step09|route|영향도 수정" : [ {
+      "x" : 844,
+      "y" : 571
+    }, {
+      "x" : 844,
+      "y" : 1001
+    } ],
+    "step09|route|영향도 재분석" : [ {
+      "x" : 556,
+      "y" : 571
+    }, {
+      "x" : 556,
+      "y" : 313
+    } ],
+    "step09|route|요구사항 수정" : [ {
+      "x" : 566,
+      "y" : 571
+    }, {
+      "x" : 566,
+      "y" : 1001
+    } ],
+    "step09|route|중지" : [ {
+      "x" : 884,
+      "y" : 571
+    }, {
+      "x" : 884,
+      "y" : 1738
+    } ],
     "step10|onFailure|" : [ {
       "x" : 824,
       "y" : 657
     }, {
       "x" : 824,
-      "y" : 1382
+      "y" : 1738
     } ],
     "step11|onFailure|" : [ {
       "x" : 1162,
       "y" : 141
     }, {
       "x" : 1162,
-      "y" : 1382
+      "y" : 1738
     } ],
     "step11|route|false" : [ {
       "x" : 1112,
@@ -465,11 +641,11 @@
       "y" : 1001
     } ],
     "step13|route|중지" : [ {
-      "x" : 1122,
+      "x" : 1162,
       "y" : 485
     }, {
-      "x" : 1122,
-      "y" : 1382
+      "x" : 1162,
+      "y" : 1738
     } ],
     "step14|onFailure|" : [ {
       "x" : 1152,
@@ -479,78 +655,79 @@
       "y" : 485
     } ],
     "step17|onFailure|" : [ {
-      "x" : 1390,
+      "x" : 1470,
       "y" : 743
     }, {
-      "x" : 1390,
-      "y" : 1382
+      "x" : 1470,
+      "y" : 1738
     } ],
     "step18|onFailure|" : [ {
-      "x" : 1688,
+      "x" : 1748,
+      "y" : 313
+    }, {
+      "x" : 1748,
+      "y" : 1529
+    } ],
+    "step96|onFailure|" : [ {
+      "x" : 1748,
       "y" : 399
     }, {
-      "x" : 1688,
-      "y" : 436
-    }, {
-      "x" : 1976,
-      "y" : 436
-    }, {
-      "x" : 1976,
-      "y" : 657
+      "x" : 1748,
+      "y" : 1529
     } ],
     "step19|route|승인(완료)" : [ {
-      "x" : 2294,
-      "y" : 657
+      "x" : 2026,
+      "y" : 1529
     }, {
-      "x" : 2294,
-      "y" : 829
+      "x" : 2026,
+      "y" : 1701
     } ],
     "step19|route|재개발(기본 검증)" : [ {
-      "x" : 2274,
-      "y" : 657
+      "x" : 2006,
+      "y" : 1529
     }, {
-      "x" : 2274,
-      "y" : 743
+      "x" : 2006,
+      "y" : 1615
     } ],
     "step19|route|설계 수정" : [ {
-      "x" : 1986,
-      "y" : 657
+      "x" : 1708,
+      "y" : 1529
     }, {
-      "x" : 1986,
-      "y" : 608
+      "x" : 1708,
+      "y" : 1488
     }, {
-      "x" : 1112,
-      "y" : 608
+      "x" : 1122,
+      "y" : 1488
     }, {
-      "x" : 1112,
+      "x" : 1122,
       "y" : 571
     } ],
     "step19|route|실패" : [ {
-      "x" : 2304,
-      "y" : 657
+      "x" : 2046,
+      "y" : 1529
     }, {
-      "x" : 2304,
-      "y" : 1382
+      "x" : 2046,
+      "y" : 1738
     } ],
     "step20|next|" : [ {
-      "x" : 1976,
-      "y" : 743
+      "x" : 1708,
+      "y" : 1615
     }, {
-      "x" : 1976,
-      "y" : 694
+      "x" : 1708,
+      "y" : 1574
     }, {
-      "x" : 1420,
-      "y" : 694
+      "x" : 1460,
+      "y" : 1574
     }, {
-      "x" : 1420,
+      "x" : 1460,
       "y" : 399
     } ],
     "step20|onFailure|" : [ {
-      "x" : 2284,
-      "y" : 743
+      "x" : 2016,
+      "y" : 1615
     }, {
-      "x" : 2284,
-      "y" : 1382
+      "x" : 2016,
+      "y" : 1738
     } ],
     "step25|next|" : [ {
       "x" : 854,
@@ -560,67 +737,92 @@
       "y" : 399
     } ],
     "step26|next|" : [ {
-      "x" : 586,
+      "x" : 576,
       "y" : 1001
     }, {
-      "x" : 586,
+      "x" : 576,
       "y" : 399
     } ],
-    "step28|onFailure|" : [ {
-      "x" : 2036,
-      "y" : 141
+    "step27|next|" : [ {
+      "x" : 298,
+      "y" : 1001
     }, {
-      "x" : 2036,
-      "y" : 657
+      "x" : 298,
+      "y" : 227
+    } ],
+    "step28|onFailure|" : [ {
+      "x" : 1390,
+      "y" : 1173
+    }, {
+      "x" : 1390,
+      "y" : 1210
+    }, {
+      "x" : 1698,
+      "y" : 1210
+    }, {
+      "x" : 1698,
+      "y" : 1529
     } ],
     "step28|route|false" : [ {
-      "x" : 2036,
-      "y" : 141
+      "x" : 1400,
+      "y" : 1173
     }, {
-      "x" : 2036,
-      "y" : 657
+      "x" : 1400,
+      "y" : 1218
+    }, {
+      "x" : 1698,
+      "y" : 1218
+    }, {
+      "x" : 1698,
+      "y" : 1529
     } ],
     "step60|onFailure|" : [ {
-      "x" : 1976,
-      "y" : 227
+      "x" : 1430,
+      "y" : 1259
     }, {
-      "x" : 1976,
-      "y" : 313
+      "x" : 1430,
+      "y" : 1357
     } ],
     "step60|route|ok" : [ {
-      "x" : 1976,
-      "y" : 227
+      "x" : 1430,
+      "y" : 1259
     }, {
-      "x" : 1976,
-      "y" : 313
+      "x" : 1430,
+      "y" : 1357
     } ],
     "step60|route|missing" : [ {
-      "x" : 2006,
-      "y" : 227
+      "x" : 1450,
+      "y" : 1259
     }, {
-      "x" : 2006,
-      "y" : 485
+      "x" : 1450,
+      "y" : 1529
     } ],
     "step61|route|DDL 반영함" : [ {
-      "x" : 1708,
-      "y" : 485
+      "x" : 1112,
+      "y" : 1529
     }, {
-      "x" : 1708,
-      "y" : 227
+      "x" : 1112,
+      "y" : 1259
     } ],
     "step61|route|테스트 없이 진행" : [ {
-      "x" : 1976,
-      "y" : 485
+      "x" : 1390,
+      "y" : 1529
     }, {
-      "x" : 1976,
-      "y" : 657
+      "x" : 1390,
+      "y" : 1566
+    }, {
+      "x" : 1698,
+      "y" : 1566
+    }, {
+      "x" : 1698,
+      "y" : 1529
     } ],
     "step61|route|중지" : [ {
-      "x" : 2046,
-      "y" : 485
+      "x" : 1400,
+      "y" : 1529
     }, {
-      "x" : 2046,
-      "y" : 1382
+      "x" : 1400,
+      "y" : 1738
     } ],
     "step65|onFailure|" : [ {
       "x" : 1390,
@@ -655,209 +857,245 @@
       "y" : 829
     }, {
       "x" : 1440,
-      "y" : 313
+      "y" : 227
     } ],
     "step67|onFailure|" : [ {
       "x" : 1440,
       "y" : 915
     }, {
       "x" : 1440,
-      "y" : 313
+      "y" : 227
     } ],
     "step67|route|first" : [ {
       "x" : 1440,
       "y" : 915
     }, {
       "x" : 1440,
-      "y" : 313
+      "y" : 227
     } ],
     "step67|route|changed" : [ {
       "x" : 1440,
       "y" : 915
     }, {
       "x" : 1440,
-      "y" : 313
-    } ],
-    "step67|route|unchanged" : [ {
-      "x" : 1460,
-      "y" : 915
-    }, {
-      "x" : 1460,
-      "y" : 141
+      "y" : 227
     } ],
     "step68|next|" : [ {
-      "x" : 1450,
-      "y" : 141
-    }, {
-      "x" : 1450,
-      "y" : 829
-    } ],
-    "step68|limitOver|" : [ {
-      "x" : 1698,
-      "y" : 141
-    }, {
-      "x" : 1698,
-      "y" : 227
-    } ],
-    "step69|route|재개발" : [ {
-      "x" : 1688,
-      "y" : 227
-    }, {
-      "x" : 1688,
-      "y" : 264
-    }, {
-      "x" : 2026,
-      "y" : 264
-    }, {
-      "x" : 2026,
-      "y" : 743
-    } ],
-    "step69|route|실패" : [ {
-      "x" : 1748,
-      "y" : 227
-    }, {
-      "x" : 1748,
-      "y" : 1382
-    } ],
-    "step43|onFailure|" : [ {
-      "x" : 2016,
-      "y" : 313
-    }, {
-      "x" : 2016,
-      "y" : 657
-    } ],
-    "step43|route|재개발(서버 검증)" : [ {
-      "x" : 2016,
-      "y" : 313
-    }, {
-      "x" : 2016,
-      "y" : 657
-    } ],
-    "step43|route|재개발(기본 검증)" : [ {
-      "x" : 1996,
-      "y" : 313
-    }, {
-      "x" : 1996,
-      "y" : 141
-    } ],
-    "step43|route|설계 수정" : [ {
-      "x" : 1986,
-      "y" : 313
-    }, {
-      "x" : 1986,
-      "y" : 399
-    } ],
-    "step43|limitOver|" : [ {
-      "x" : 2016,
-      "y" : 313
-    }, {
-      "x" : 2016,
-      "y" : 657
-    } ],
-    "step64|onFailure|" : [ {
-      "x" : 2016,
-      "y" : 399
-    }, {
-      "x" : 2016,
-      "y" : 657
-    } ],
-    "step64|route|승인(개발진행, 서버 검증)" : [ {
-      "x" : 2016,
-      "y" : 399
-    }, {
-      "x" : 2016,
-      "y" : 657
-    } ],
-    "step64|route|승인(개발진행, 기본 검증)" : [ {
-      "x" : 1976,
-      "y" : 399
-    }, {
-      "x" : 1976,
-      "y" : 657
-    } ],
-    "step29|onFailure|" : [ {
-      "x" : 2006,
-      "y" : 829
-    }, {
-      "x" : 2006,
-      "y" : 1173
-    } ],
-    "step30|onFailure|" : [ {
-      "x" : 1996,
-      "y" : 1173
-    }, {
-      "x" : 1996,
-      "y" : 657
-    } ],
-    "step30|route|false" : [ {
-      "x" : 1996,
-      "y" : 1173
-    }, {
-      "x" : 1996,
-      "y" : 657
-    } ],
-    "step32|onFailure|" : [ {
-      "x" : 1996,
-      "y" : 1259
-    }, {
-      "x" : 1996,
-      "y" : 657
-    } ],
-    "step32|limitOver|" : [ {
-      "x" : 1996,
-      "y" : 1259
-    }, {
-      "x" : 1996,
-      "y" : 657
-    } ],
-    "step34|next|" : [ {
-      "x" : 1738,
-      "y" : 1345
-    }, {
-      "x" : 1738,
-      "y" : 399
-    } ],
-    "step34|onFailure|" : [ {
-      "x" : 1996,
-      "y" : 1345
-    }, {
-      "x" : 1996,
-      "y" : 657
-    } ],
-    "step35|onFailure|" : [ {
-      "x" : 1996,
-      "y" : 915
-    }, {
-      "x" : 1996,
-      "y" : 657
-    } ],
-    "step62|onFailure|" : [ {
-      "x" : 1996,
+      "x" : 1112,
       "y" : 1001
     }, {
-      "x" : 1996,
+      "x" : 1112,
+      "y" : 829
+    } ],
+    "step68|onFailure|" : [ {
+      "x" : 1450,
+      "y" : 1001
+    }, {
+      "x" : 1450,
+      "y" : 141
+    } ],
+    "step68|limitOver|" : [ {
+      "x" : 1450,
+      "y" : 1001
+    }, {
+      "x" : 1450,
+      "y" : 141
+    } ],
+    "step69|route|재개발" : [ {
+      "x" : 1768,
+      "y" : 141
+    }, {
+      "x" : 1768,
+      "y" : 1615
+    } ],
+    "step69|route|실패" : [ {
+      "x" : 1778,
+      "y" : 141
+    }, {
+      "x" : 1778,
+      "y" : 1738
+    } ],
+    "step43|onFailure|" : [ {
+      "x" : 1390,
+      "y" : 1357
+    }, {
+      "x" : 1390,
+      "y" : 1296
+    }, {
+      "x" : 1758,
+      "y" : 1296
+    }, {
+      "x" : 1758,
+      "y" : 141
+    } ],
+    "step43|route|재개발(서버 검증)" : [ {
+      "x" : 1400,
+      "y" : 1357
+    }, {
+      "x" : 1400,
+      "y" : 1304
+    }, {
+      "x" : 1758,
+      "y" : 1304
+    }, {
+      "x" : 1758,
+      "y" : 141
+    } ],
+    "step43|route|재개발(기본 검증)" : [ {
+      "x" : 1410,
+      "y" : 1357
+    }, {
+      "x" : 1410,
+      "y" : 1312
+    }, {
+      "x" : 1708,
+      "y" : 1312
+    }, {
+      "x" : 1708,
+      "y" : 1001
+    } ],
+    "step43|route|설계 수정" : [ {
+      "x" : 1440,
+      "y" : 1357
+    }, {
+      "x" : 1440,
+      "y" : 1443
+    } ],
+    "step43|limitOver|" : [ {
+      "x" : 1420,
+      "y" : 1357
+    }, {
+      "x" : 1420,
+      "y" : 1320
+    }, {
+      "x" : 1758,
+      "y" : 1320
+    }, {
+      "x" : 1758,
+      "y" : 141
+    } ],
+    "step64|onFailure|" : [ {
+      "x" : 1390,
+      "y" : 1443
+    }, {
+      "x" : 1390,
+      "y" : 1394
+    }, {
+      "x" : 1758,
+      "y" : 1394
+    }, {
+      "x" : 1758,
+      "y" : 141
+    } ],
+    "step64|route|승인(개발진행, 서버 검증)" : [ {
+      "x" : 1400,
+      "y" : 1443
+    }, {
+      "x" : 1400,
+      "y" : 1402
+    }, {
+      "x" : 1758,
+      "y" : 1402
+    }, {
+      "x" : 1758,
+      "y" : 141
+    } ],
+    "step64|route|승인(개발진행, 기본 검증)" : [ {
+      "x" : 1410,
+      "y" : 1443
+    }, {
+      "x" : 1410,
+      "y" : 1480
+    }, {
+      "x" : 1698,
+      "y" : 1480
+    }, {
+      "x" : 1698,
+      "y" : 1529
+    } ],
+    "step29|onFailure|" : [ {
+      "x" : 2016,
+      "y" : 313
+    }, {
+      "x" : 2016,
       "y" : 657
+    } ],
+    "step30|onFailure|" : [ {
+      "x" : 2036,
+      "y" : 657
+    }, {
+      "x" : 2036,
+      "y" : 1529
+    } ],
+    "step30|route|false" : [ {
+      "x" : 2036,
+      "y" : 657
+    }, {
+      "x" : 2036,
+      "y" : 1529
+    } ],
+    "step32|onFailure|" : [ {
+      "x" : 2016,
+      "y" : 743
+    }, {
+      "x" : 2016,
+      "y" : 1529
+    } ],
+    "step32|limitOver|" : [ {
+      "x" : 2016,
+      "y" : 743
+    }, {
+      "x" : 2016,
+      "y" : 1529
+    } ],
+    "step34|next|" : [ {
+      "x" : 1718,
+      "y" : 829
+    }, {
+      "x" : 1718,
+      "y" : 313
+    } ],
+    "step34|onFailure|" : [ {
+      "x" : 2016,
+      "y" : 829
+    }, {
+      "x" : 2016,
+      "y" : 1529
+    } ],
+    "step35|onFailure|" : [ {
+      "x" : 2036,
+      "y" : 399
+    }, {
+      "x" : 2036,
+      "y" : 1529
+    } ],
+    "step62|onFailure|" : [ {
+      "x" : 2036,
+      "y" : 485
+    }, {
+      "x" : 2036,
+      "y" : 1529
     } ],
     "step36|onFailure|" : [ {
-      "x" : 1996,
-      "y" : 1087
+      "x" : 2036,
+      "y" : 571
     }, {
-      "x" : 1996,
-      "y" : 657
+      "x" : 2036,
+      "y" : 1529
     } ],
     "step36|route|true" : [ {
-      "x" : 1976,
-      "y" : 1087
+      "x" : 2006,
+      "y" : 571
     }, {
-      "x" : 1976,
-      "y" : 1259
+      "x" : 2006,
+      "y" : 743
     } ],
     "step36|route|false" : [ {
-      "x" : 1996,
-      "y" : 1087
+      "x" : 2036,
+      "y" : 571
     }, {
-      "x" : 1996,
-      "y" : 657
+      "x" : 2036,
+      "y" : 1529
     } ],
     "step37|next|" : [ {
       "x" : 1122,
@@ -873,16 +1111,33 @@
       "x" : 834,
       "y" : 399
     } ],
-    "step40|onFailure|" : [ {
-      "x" : 1986,
-      "y" : 743
+    "step39|next|" : [ {
+      "x" : 298,
+      "y" : 1173
     }, {
-      "x" : 1986,
-      "y" : 829
+      "x" : 298,
+      "y" : 227
+    } ],
+    "step84|next|" : [ {
+      "x" : 298,
+      "y" : 1001
+    }, {
+      "x" : 298,
+      "y" : 227
+    } ],
+    "step40|onFailure|" : [ {
+      "x" : 2006,
+      "y" : 227
+    }, {
+      "x" : 2006,
+      "y" : 313
     } ],
     "step41|onFailure|" : [ {
-      "x" : 1976,
-      "y" : 657
+      "x" : 2036,
+      "y" : 141
+    }, {
+      "x" : 2036,
+      "y" : 1529
     } ],
     "step46|onFailure|" : [ {
       "x" : 874,
@@ -941,32 +1196,32 @@
       "y" : 485
     } ],
     "step53|onFailure|" : [ {
-      "x" : 1688,
+      "x" : 1698,
       "y" : 485
     }, {
-      "x" : 1688,
+      "x" : 1698,
       "y" : 571
     } ],
     "step53|route|problem" : [ {
-      "x" : 1698,
+      "x" : 1708,
       "y" : 485
     }, {
-      "x" : 1698,
+      "x" : 1708,
       "y" : 743
     } ],
     "step86|onFailure|" : [ {
-      "x" : 1718,
+      "x" : 1430,
       "y" : 571
     }, {
-      "x" : 1718,
-      "y" : 141
+      "x" : 1430,
+      "y" : 1173
     } ],
     "step86|route|ok" : [ {
-      "x" : 1718,
+      "x" : 1430,
       "y" : 571
     }, {
-      "x" : 1718,
-      "y" : 141
+      "x" : 1430,
+      "y" : 1173
     } ],
     "step87|next|" : [ {
       "x" : 1410,
@@ -976,130 +1231,144 @@
       "y" : 571
     } ],
     "step87|limitOver|" : [ {
-      "x" : 1718,
+      "x" : 1430,
       "y" : 657
     }, {
-      "x" : 1718,
-      "y" : 141
+      "x" : 1430,
+      "y" : 1173
     } ],
     "step54|onFailure|" : [ {
       "x" : 1698,
-      "y" : 313
-    }, {
-      "x" : 1698,
-      "y" : 399
-    } ],
-    "step54|route|false" : [ {
-      "x" : 1728,
-      "y" : 313
-    }, {
-      "x" : 1728,
-      "y" : 829
-    } ],
-    "step57|next|" : [ {
-      "x" : 1430,
-      "y" : 829
-    }, {
-      "x" : 1430,
-      "y" : 399
-    } ],
-    "step57|onFailure|" : [ {
-      "x" : 1430,
-      "y" : 829
-    }, {
-      "x" : 1430,
-      "y" : 399
-    } ],
-    "step57|limitOver|" : [ {
-      "x" : 1430,
-      "y" : 829
-    }, {
-      "x" : 1430,
-      "y" : 399
-    } ],
-    "step58|next|" : [ {
-      "x" : 1430,
-      "y" : 743
-    }, {
-      "x" : 1430,
-      "y" : 399
-    } ],
-    "step58|onFailure|" : [ {
-      "x" : 1718,
-      "y" : 743
-    }, {
-      "x" : 1718,
-      "y" : 141
-    } ],
-    "step58|limitOver|" : [ {
-      "x" : 1718,
-      "y" : 743
-    }, {
-      "x" : 1718,
-      "y" : 141
-    } ],
-    "step73|onFailure|" : [ {
-      "x" : 2284,
-      "y" : 141
-    }, {
-      "x" : 2284,
-      "y" : 657
-    } ],
-    "step73|route|first" : [ {
-      "x" : 2284,
-      "y" : 141
-    }, {
-      "x" : 2284,
-      "y" : 657
-    } ],
-    "step73|route|unchanged" : [ {
-      "x" : 2284,
-      "y" : 141
-    }, {
-      "x" : 2284,
-      "y" : 657
-    } ],
-    "step74|onFailure|" : [ {
-      "x" : 2284,
       "y" : 227
     }, {
-      "x" : 2284,
-      "y" : 657
+      "x" : 1698,
+      "y" : 313
+    } ],
+    "step54|route|false" : [ {
+      "x" : 1738,
+      "y" : 227
+    }, {
+      "x" : 1738,
+      "y" : 915
+    } ],
+    "step57|next|" : [ {
+      "x" : 1420,
+      "y" : 915
+    }, {
+      "x" : 1420,
+      "y" : 313
+    } ],
+    "step57|onFailure|" : [ {
+      "x" : 1420,
+      "y" : 915
+    }, {
+      "x" : 1420,
+      "y" : 313
+    } ],
+    "step57|limitOver|" : [ {
+      "x" : 1420,
+      "y" : 915
+    }, {
+      "x" : 1420,
+      "y" : 313
+    } ],
+    "step58|next|" : [ {
+      "x" : 1420,
+      "y" : 743
+    }, {
+      "x" : 1420,
+      "y" : 313
+    } ],
+    "step58|onFailure|" : [ {
+      "x" : 1410,
+      "y" : 743
+    }, {
+      "x" : 1410,
+      "y" : 1173
+    } ],
+    "step58|limitOver|" : [ {
+      "x" : 1410,
+      "y" : 743
+    }, {
+      "x" : 1410,
+      "y" : 1173
+    } ],
+    "step73|onFailure|" : [ {
+      "x" : 2016,
+      "y" : 1001
+    }, {
+      "x" : 2016,
+      "y" : 1529
+    } ],
+    "step73|route|first" : [ {
+      "x" : 2016,
+      "y" : 1001
+    }, {
+      "x" : 2016,
+      "y" : 1529
+    } ],
+    "step73|route|unchanged" : [ {
+      "x" : 2016,
+      "y" : 1001
+    }, {
+      "x" : 2016,
+      "y" : 1529
+    } ],
+    "step74|onFailure|" : [ {
+      "x" : 2016,
+      "y" : 1087
+    }, {
+      "x" : 2016,
+      "y" : 1529
     } ],
     "step75|onFailure|" : [ {
-      "x" : 2284,
-      "y" : 313
+      "x" : 2016,
+      "y" : 1173
     }, {
-      "x" : 2284,
-      "y" : 657
+      "x" : 2016,
+      "y" : 1529
     } ],
     "step75|route|true" : [ {
-      "x" : 2284,
-      "y" : 313
+      "x" : 2016,
+      "y" : 1173
     }, {
-      "x" : 2284,
-      "y" : 657
+      "x" : 2016,
+      "y" : 1529
     } ],
     "step76|onFailure|" : [ {
-      "x" : 2274,
-      "y" : 399
+      "x" : 2006,
+      "y" : 1259
     }, {
-      "x" : 2274,
-      "y" : 485
+      "x" : 2006,
+      "y" : 1357
     } ],
     "step77|next|" : [ {
-      "x" : 2284,
-      "y" : 485
+      "x" : 1728,
+      "y" : 1357
     }, {
-      "x" : 2284,
-      "y" : 657
+      "x" : 1728,
+      "y" : 829
     } ],
     "step77|onFailure|" : [ {
-      "x" : 2284,
-      "y" : 485
+      "x" : 2016,
+      "y" : 1357
     }, {
-      "x" : 2284,
-      "y" : 657
+      "x" : 2016,
+      "y" : 1529
+    } ],
+    "step97|next|" : [ {
+      "x" : 1698,
+      "y" : 829
+    }, {
+      "x" : 1698,
+      "y" : 1529
+    } ],
+    "step97|onFailure|" : [ {
+      "x" : 1698,
+      "y" : 829
+    }, {
+      "x" : 1698,
+      "y" : 1529
     } ]
   },
   "ports" : {
@@ -1131,6 +1400,26 @@
       "source" : "right",
       "target" : "left"
     },
+    "step80|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step80|route|true" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step80|route|false" : {
+      "source" : "right",
+      "target" : "right"
+    },
+    "step81|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step81|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
     "step82|onFailure|" : {
       "source" : "right",
       "target" : "left"
@@ -1148,6 +1437,122 @@
       "target" : "in"
     },
     "step83|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step85|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step85|route|true" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step85|route|false" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step03|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step88|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step88|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step89|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step89|onFailure|" : {
+      "source" : "right",
+      "target" : "right"
+    },
+    "step90|onFailure|" : {
+      "source" : "right",
+      "target" : "right"
+    },
+    "step90|route|true" : {
+      "source" : "right",
+      "target" : "right"
+    },
+    "step90|route|false" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step91|next|" : {
+      "source" : "left",
+      "target" : "left"
+    },
+    "step91|limitOver|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step92|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step92|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step93|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step93|onFailure|" : {
+      "source" : "right",
+      "target" : "right"
+    },
+    "step94|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step94|onFailure|" : {
+      "source" : "right",
+      "target" : "right"
+    },
+    "step95|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step95|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step04|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step04|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step05|next|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step05|onFailure|" : {
+      "source" : "right",
+      "target" : "right"
+    },
+    "step06|route|그대로 진행" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step06|route|고객요청사항 재분석" : {
+      "source" : "left",
+      "target" : "left"
+    },
+    "step06|route|요구사항분석서 수정" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step06|route|중지" : {
       "source" : "right",
       "target" : "left"
     },
@@ -1182,6 +1587,26 @@
     "step79|onFailure|" : {
       "source" : "right",
       "target" : "right"
+    },
+    "step09|route|승인(설계진행)" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step09|route|영향도 수정" : {
+      "source" : "right",
+      "target" : "right"
+    },
+    "step09|route|영향도 재분석" : {
+      "source" : "left",
+      "target" : "left"
+    },
+    "step09|route|요구사항 수정" : {
+      "source" : "left",
+      "target" : "right"
+    },
+    "step09|route|중지" : {
+      "source" : "right",
+      "target" : "left"
     },
     "step10|next|" : {
       "source" : "out",
@@ -1263,6 +1688,14 @@
       "source" : "right",
       "target" : "left"
     },
+    "step96|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step96|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
     "step19|route|승인(완료)" : {
       "source" : "right",
       "target" : "right"
@@ -1296,6 +1729,10 @@
       "target" : "left"
     },
     "step26|next|" : {
+      "source" : "left",
+      "target" : "left"
+    },
+    "step27|next|" : {
       "source" : "left",
       "target" : "left"
     },
@@ -1392,20 +1829,20 @@
       "target" : "left"
     },
     "step67|route|unchanged" : {
-      "source" : "right",
-      "target" : "left"
-    },
-    "step68|next|" : {
-      "source" : "left",
-      "target" : "right"
-    },
-    "step68|onFailure|" : {
       "source" : "out",
       "target" : "in"
     },
+    "step68|next|" : {
+      "source" : "left",
+      "target" : "left"
+    },
+    "step68|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
     "step68|limitOver|" : {
       "source" : "right",
-      "target" : "right"
+      "target" : "left"
     },
     "step69|route|재개발" : {
       "source" : "right",
@@ -1421,11 +1858,11 @@
     },
     "step43|onFailure|" : {
       "source" : "right",
-      "target" : "right"
+      "target" : "left"
     },
     "step43|route|재개발(서버 검증)" : {
       "source" : "right",
-      "target" : "right"
+      "target" : "left"
     },
     "step43|route|재개발(기본 검증)" : {
       "source" : "right",
@@ -1441,15 +1878,15 @@
     },
     "step43|limitOver|" : {
       "source" : "right",
-      "target" : "right"
+      "target" : "left"
     },
     "step64|onFailure|" : {
       "source" : "right",
-      "target" : "right"
+      "target" : "left"
     },
     "step64|route|승인(개발진행, 서버 검증)" : {
       "source" : "right",
-      "target" : "right"
+      "target" : "left"
     },
     "step64|route|승인(개발진행, 기본 검증)" : {
       "source" : "right",
@@ -1465,7 +1902,7 @@
     },
     "step30|onFailure|" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step30|route|true" : {
       "source" : "out",
@@ -1473,7 +1910,7 @@
     },
     "step30|route|false" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step32|next|" : {
       "source" : "out",
@@ -1481,11 +1918,11 @@
     },
     "step32|onFailure|" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step32|limitOver|" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step34|next|" : {
       "source" : "left",
@@ -1493,7 +1930,7 @@
     },
     "step34|onFailure|" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step35|next|" : {
       "source" : "out",
@@ -1501,7 +1938,7 @@
     },
     "step35|onFailure|" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step62|next|" : {
       "source" : "out",
@@ -1509,11 +1946,11 @@
     },
     "step62|onFailure|" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step36|onFailure|" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step36|route|true" : {
       "source" : "right",
@@ -1521,7 +1958,7 @@
     },
     "step36|route|false" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step37|next|" : {
       "source" : "right",
@@ -1530,6 +1967,14 @@
     "step38|next|" : {
       "source" : "right",
       "target" : "right"
+    },
+    "step39|next|" : {
+      "source" : "left",
+      "target" : "left"
+    },
+    "step84|next|" : {
+      "source" : "right",
+      "target" : "left"
     },
     "step40|next|" : {
       "source" : "out",
@@ -1545,7 +1990,7 @@
     },
     "step41|onFailure|" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step46|next|" : {
       "source" : "out",
@@ -1604,12 +2049,12 @@
       "target" : "right"
     },
     "step86|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
+      "source" : "left",
+      "target" : "right"
     },
     "step86|route|ok" : {
-      "source" : "right",
-      "target" : "left"
+      "source" : "left",
+      "target" : "right"
     },
     "step86|route|problem" : {
       "source" : "out",
@@ -1620,8 +2065,8 @@
       "target" : "left"
     },
     "step87|limitOver|" : {
-      "source" : "right",
-      "target" : "left"
+      "source" : "left",
+      "target" : "right"
     },
     "step54|onFailure|" : {
       "source" : "right",
@@ -1652,12 +2097,12 @@
       "target" : "left"
     },
     "step58|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
+      "source" : "left",
+      "target" : "right"
     },
     "step58|limitOver|" : {
-      "source" : "right",
-      "target" : "left"
+      "source" : "left",
+      "target" : "right"
     },
     "step73|onFailure|" : {
       "source" : "right",
@@ -1704,12 +2149,20 @@
       "target" : "right"
     },
     "step77|next|" : {
-      "source" : "right",
+      "source" : "left",
       "target" : "right"
     },
     "step77|onFailure|" : {
       "source" : "right",
       "target" : "right"
+    },
+    "step97|next|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step97|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
     }
   },
   "groups" : [ {
@@ -1735,7 +2188,7 @@
   }, {
     "title" : "개발",
     "color" : "green",
-    "steps" : [ "step14", "step16", "step63", "step65", "step71", "step72", "step70", "step17", "step66", "step67", "step68", "step69", "step54", "step57", "step18", "step53", "step58", "step86", "step87" ]
+    "steps" : [ "step14", "step16", "step63", "step65", "step71", "step72", "step70", "step17", "step66", "step67", "step68", "step69", "step54", "step57", "step18", "step53", "step58", "step86", "step87", "step96", "step97" ]
   }, {
     "title" : "검증 선택",
     "color" : "yellow",
