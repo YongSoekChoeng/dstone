@@ -364,9 +364,7 @@
 			el("div", { "class": "sm-muted" }, ["대상 시스템: " + (view.request.projectName || view.request.projectId) + "  ·  자동 저장됩니다  ·  지금 차례: "
 				+ Sm.turnOf(view.request.status) + "  ·  항목 " + view.content.items.length + "건  ", Sm.statusTag(view.request.status)])];
 		if (draft()) {
-			parts.push(el("div", { "class": "sm-steps" }, ["① 작성", "② 확인", "③ 보내기"].map(function (name, index) {
-				return el("span", { "class": state.step === index + 1 ? "sm-on" : null, text: name });
-			})));
+			parts.push(Sm.steps(["작성", "확인", "보내기"], state.step - 1));
 		} else {
 			parts.push(el("div", { "class": "sm-note", text: "전산팀에 보낸 요청입니다. 고친 내용은 바로 전달됩니다." }));
 		}

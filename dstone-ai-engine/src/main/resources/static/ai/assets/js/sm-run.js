@@ -623,7 +623,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/** 결정 필요 사항의 답에 덧붙이는 의견이라 그 바로 아래에 둔다 */
 	function commentSection() {
-		var comment = el("textarea", { rows: 9, id: "sm-comment", value: input.comment,
+		var comment = el("textarea", { rows: 4, id: "sm-comment", value: input.comment,
 			placeholder: "그 밖에 전할 의견. 동작하지 않는 문제라면 재현 순서와 오류 메시지를 함께 적어 주십시오.",
 			oninput: function () { input.comment = comment.value; keepInput(); } });
 		return el("section", { "class": "sm-comment" }, [el("label", { "for": "sm-comment", text: "의견 (선택)" }), comment]);
@@ -648,11 +648,17 @@ document.addEventListener("DOMContentLoaded", function () {
 				|| (run.proceedDecisions || []).indexOf(route) >= 0;
 		});
 		var send = button("결정 보내기", submit, null, routes.indexOf(input.choice) < 0);
+		// 보내는 줄은 화면 아래에 붙어 있어서, 길게 스크롤하지 않아도 지금 고른 결정이 보인다
+		var hint = el("span", { "class": "sm-muted sm-send-hint", text: hintText(input.choice) });
+		function hintText(choice) {
+			return routes.indexOf(choice) >= 0 ? "'" + choice + "'(으)로 보냅니다" : "결정을 하나 고르면 보낼 수 있습니다";
+		}
 		var list = el("div", { "class": "sm-choice-list", role: "radiogroup", "aria-label": "결정" }, routes.map(function (route) {
 			var radio = el("input", { type: "radio", name: "sm-choice", checked: input.choice === route, onchange: function () {
 				input.choice = route;
 				keepInput();
 				send.disabled = false;
+				hint.textContent = hintText(route);
 			} });
 			var stop = String(receivers[route] || "").indexOf(STOP_RECEIVER) >= 0;
 			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") }, [radio,
@@ -701,7 +707,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 
 		var note = hidden.length ? el("p", { "class": "sm-muted", text: "[" + hidden.join("], [") + "]은 관리자만 보낼 수 있습니다. 필요하면 관리자에게 요청해 주세요." }) : null;
-		return el("section", { "class": "sm-choose" }, [el("h4", { text: "결정" }), list, note, el("div", { "class": "sm-actions" }, send)]);
+		return el("section", { "class": "sm-choose" }, [el("h4", { text: "결정" }), list, note, el("div", { "class": "sm-actions sm-send-bar" }, [hint, send])]);
 	}
 
 	/** 도우미의 의견 초안을 의견 칸 끝에 붙이고, 그 결정이 이 승인에 있으면 골라 둔다. 보내는 것은 사람이다 */

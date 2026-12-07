@@ -35,31 +35,49 @@
 		load().then(function () { window.scrollTo(0, 0); });
 	}
 
+	/** 요청 하나에서 작성자가 해야 할 일. 없으면 null */
+	function todoOf(row) {
+		if (!row.requester) {
+			return null;
+		}
+		return row.status === "FEEDBACK" ? "전산팀 질문에 답해 주세요" : row.status === "CONFIRM_WAIT" ? "내용을 확인하고 확정해 주세요"
+			: row.status === "DRAFT" ? "작성을 마치고 보내 주세요" : null;
+	}
+
 	// 정렬(답변·확정이 필요한 요청 먼저)과 건수는 서버가 정한다
 	function render(result) {
 		var rows = result.rows;
 		page = result.page;
+		var first = rows.filter(function (row) { return row.requester && (row.status === "FEEDBACK" || row.status === "CONFIRM_WAIT"); })[0];
+		var banner = result.waiting && first
+			? Sm.nextUp("warn", "확인이 필요한 요청이 " + result.waiting + "건 있습니다", "전산팀이 기다리고 있습니다. 맨 위 요청부터 처리해 주세요.",
+				{ text: "'" + first.title + "' 열기", onclick: function () { open(first.requestId); } })
+			: rows.length ? Sm.nextUp("ok", "지금 처리할 요청이 없습니다", "전산팀이 검토하거나 설계·개발하는 중입니다. 질문이 오면 이곳에 알려 드립니다.")
+				: Sm.nextUp("info", "아직 보낸 요청이 없습니다", "바꾸고 싶은 일이 있으면 새 요청을 써 주세요.", { text: "새 요청 쓰기", href: "/ai/sm/request-write.html" });
 		Sm.fill(app, el("div", {}, [
-			el("section", { "class": "cs-page-head" }, [
-				el("h2", { text: result.waiting ? "확인이 필요한 요청이 " + result.waiting + "건 있습니다" : "요청목록" }),
-				el("p", { text: "작성자의 확인이 필요한 요청을 먼저 표시합니다. 전체 " + result.total + "건" })]),
-			el("div", { "class": "sm-actions sm-list-actions" }, el("a", { "class": "cs-btn", href: "/ai/sm/request-write.html", text: "새 요청 쓰기" })),
+			el("section", { "class": "cs-page-head sm-between" }, [
+				el("div", {}, [el("h2", { text: "요청목록" }), el("p", { text: "전체 " + result.total + "건" })]),
+				el("a", { "class": "cs-btn", href: "/ai/sm/request-write.html", text: "새 요청 쓰기" })]),
+			banner,
 			Sm.guide("list", [
 				"새로 부탁할 일이 있으면 [새 요청 쓰기]를 눌러 주세요.",
-				"'답변하기'나 '확인 후 확정' 단추가 있는 요청은 전산팀이 기다리고 있습니다. 먼저 처리해 주세요.",
-				"쓰다 만 요청은 [이어서 쓰기]로 마저 작성해 보내 주세요."]),
-			rows.length ? null : el("div", { "class": "ai-panel", text: "아직 요청이 없습니다. [새 요청 쓰기]로 시작해 주세요." })
+				"노란 표시가 있는 요청은 전산팀이 기다리고 있습니다. 먼저 처리해 주세요.",
+				"쓰다 만 요청은 [이어서 쓰기]로 마저 작성해 보내 주세요."])
 		].concat(rows.map(card), [Sm.pager(result.page, result.pages, go)])));
 	}
 
 	function card(row) {
-		var mine = row.requester && (row.status === "FEEDBACK" || row.status === "CONFIRM_WAIT");
+		var todo = todoOf(row);
+		var mine = todo && row.status !== "DRAFT";
 		var draft = row.requester && row.status === "DRAFT";
 		var label = !row.requester ? "보기" : row.status === "FEEDBACK" ? "답변하기" : row.status === "CONFIRM_WAIT" ? "확인 후 확정" : draft ? "이어서 쓰기" : "보기";
+		var meta = [row.projectName || row.projectId, row.requester ? null : "작성자 " + (row.requesterName || row.requesterId), "항목 " + row.itemCount + "건",
+			Sm.time(row.updatedAt)].filter(function (one) { return one; }).join("  ·  ");
 		return el("div", { "class": "ai-panel sm-card" + (mine ? " sm-mine" : "") }, [
-			el("div", {}, [Sm.statusTag(row.status), el("b", { text: row.title }),
-				el("div", { "class": "sm-muted", text: (row.projectName || row.projectId) + (row.requester ? "" : "  ·  작성자: " + (row.requesterName || row.requesterId)) + "  ·  항목 " + row.itemCount + "건  ·  전산 담당: "
-					+ (row.opsName || "-") + "  ·  마지막 변경: " + Sm.time(row.updatedAt) + "  ·  지금 차례: " + Sm.turnOf(row.status) })]),
+			el("div", {}, [
+				el("div", { "class": "sm-card-title" }, [el("b", { text: row.title }), todo ? null : Sm.statusTag(row.status)]),
+				todo ? el("div", { "class": "sm-card-todo", text: todo }) : null,
+				el("div", { "class": "sm-muted", text: meta })]),
 			el("div", { "class": "sm-card-actions" }, [
 				draft ? button("삭제", function () { Sm.removeDraft(row.requestId, row.title, load); }, "link") : null,
 				button(label, function () {

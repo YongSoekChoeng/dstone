@@ -108,11 +108,34 @@ var DstoneSm = (function () {
 		return STATUS[status] ? STATUS[status][3] : "-";
 	}
 
+	/** 진행 단계. 지난 단계는 체크, 지금 단계는 강조한다. 반려·취소는 단계 대신 그 사실만 보인다 */
 	function stageBar(status) {
 		var now = STATUS[status] ? STATUS[status][4] : -1;
-		return el("div", { "class": "sm-steps" }, STAGES.map(function (name, index) {
-			return el("span", { "class": index === now ? "sm-on" : null, text: name, "aria-current": index === now ? "step" : null });
+		if (now < 0) {
+			return el("div", { "class": "sm-steps" }, el("span", { "class": "sm-off", text: STATUS[status] ? STATUS[status][1] : status }));
+		}
+		return steps(STAGES, now);
+	}
+
+	/** 순서가 있는 단계 표시. 번호 index 앞은 지난 단계, index는 지금 단계다 */
+	function steps(names, now) {
+		return el("ol", { "class": "sm-steps", "aria-label": "진행 단계" }, names.map(function (name, index) {
+			return el("li", { "class": index < now ? "sm-done" : index === now ? "sm-on" : null, text: name, "aria-current": index === now ? "step" : null });
 		}));
+	}
+
+	/**
+	 * 화면 맨 위의 "지금 할 일" 한 줄. tone은 "warn"(내 차례), "info"(진행 중), "ok"(할 일 없음).
+	 * action은 { text, onclick 또는 href }이고 없으면 단추 없이 글만 보인다.
+	 */
+	function nextUp(tone, title, detail, action) {
+		var button_ = null;
+		if (action) {
+			button_ = action.href ? el("a", { "class": "cs-btn", href: action.href, text: action.text })
+				: el("button", { type: "button", text: action.text, onclick: action.onclick });
+		}
+		return el("section", { "class": "sm-next sm-next-" + tone, role: "status" }, [
+			el("div", {}, [el("b", { text: title }), detail ? el("span", { "class": "sm-muted", text: detail }) : null]), button_]);
 	}
 
 	function time(value) {
@@ -205,15 +228,20 @@ var DstoneSm = (function () {
 
 	/**
 	 * 화면 맨 위의 안내 상자 "이 화면에서 하실 일". steps는 순서대로 할 일입니다.
-	 * 처음에는 접혀 있고, 펼친 것은 key마다 이 브라우저에 기억합니다.
+	 * 처음 한 번은 펼쳐 보이고, 그 뒤로는 사용자가 펼치거나 접은 대로 key마다 이 브라우저에 기억합니다.
 	 */
 	function guide(key, steps, tip) {
-		var stored = "sm-guide-v2|" + key;
-		var opened = false;
+		var stored = "sm-guide-v3|" + key;
+		var opened = true;
 		try {
-			opened = localStorage.getItem(stored) === "open";
+			var seen = localStorage.getItem(stored);
+			opened = seen !== "closed";
+			if (seen === null) {
+				// 처음 한 번만 펼쳐 보이고, 다음부터는 접어 둔다(펼치면 그 뒤로 기억한다)
+				localStorage.setItem(stored, "closed");
+			}
 		} catch (e) {
-			opened = false;
+			opened = true;
 		}
 		var node = el("details", { "class": "sm-guide", open: opened }, [
 			el("summary", { text: "이 화면에서 하실 일" }),
@@ -251,6 +279,8 @@ var DstoneSm = (function () {
 		statusTag: statusTag,
 		turnOf: turnOf,
 		stageBar: stageBar,
+		steps: steps,
+		nextUp: nextUp,
 		time: time,
 		markdown: markdown,
 		toast: toast,

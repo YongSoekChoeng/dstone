@@ -60,9 +60,27 @@
 .ai-body .sm-start button:hover { background: var(--cs-primary-soft); border-color: var(--cs-primary); }
 .sm-start b { display: block; font-size: 17px; margin-bottom: 4px; }
 
-.sm-steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
-.sm-steps span { padding: 3px 14px; border-radius: 999px; background: var(--cs-surface-3); color: var(--cs-muted); font-size: 13px; }
-.sm-steps span.sm-on { background: var(--cs-primary); color: #fff; font-weight: 700; }
+/* 진행 단계: 번호 원과 선으로 이어 보인다. 지난 단계는 체크, 지금 단계는 채운 원 */
+.ai-body .sm-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 0; margin: 12px 0 14px; padding: 0; list-style: none; counter-reset: sm-step; }
+.sm-steps li, .sm-steps span { display: inline-flex; align-items: center; gap: 7px; color: var(--cs-muted); font-size: 13.5px; counter-increment: sm-step; }
+.sm-steps li::before { content: counter(sm-step); flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--cs-border-strong); background: var(--cs-surface); font-size: 12px; font-weight: 700; line-height: 19px; text-align: center; }
+.sm-steps li:not(:last-child)::after { content: ""; width: 26px; height: 2px; margin: 0 8px; background: var(--cs-border-strong); }
+.sm-steps li.sm-done { color: var(--cs-text); }
+.sm-steps li.sm-done::before { content: "\2713"; border-color: var(--cs-primary); background: var(--cs-primary-soft); color: var(--cs-primary); }
+.sm-steps li.sm-done::after { background: var(--cs-primary); }
+.sm-steps li.sm-on { color: var(--cs-text); font-weight: 700; }
+.sm-steps li.sm-on::before { border-color: var(--cs-primary); background: var(--cs-primary); color: #fff; }
+.sm-steps span.sm-off { padding: 2px 12px; border-radius: 999px; background: var(--cs-surface-3); }
+
+/* 제목 줄에 단추가 같이 있을 때(제목 묶음 안의 설명도 같은 모양) */
+.cs-page-head.sm-between > div > p { margin: 0; color: var(--cs-muted); font-size: 14px; }
+/* 화면 맨 위 "지금 할 일" 한 줄. 내 차례일 때만 눈에 띄는 색을 쓴다 */
+.sm-next { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 14px; padding: 14px 18px; border: 1px solid var(--cs-border); border-left-width: 5px; border-radius: var(--cs-radius); background: var(--cs-surface); }
+.sm-next b { display: block; font-size: 17px; }
+.sm-next .sm-muted { display: block; margin-top: 2px; }
+.sm-next-warn { border-color: var(--cs-warning); background: var(--cs-warning-soft); }
+.sm-next-info { border-left-color: var(--cs-primary); }
+.sm-next-ok { border-left-color: var(--cs-success); }
 
 /* ---------- 작성 ---------- */
 .sm-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
@@ -108,7 +126,10 @@
 .sm-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .sm-card.sm-mine { border-left: 5px solid var(--cs-warning); }
 .sm-card-actions { display: flex; align-items: center; gap: 14px; }
-.sm-card b { display: block; margin: 4px 0 0; font-size: 16px; }
+.sm-card-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 2px; }
+.sm-card-title b { font-size: 16px; }
+.sm-card-todo { margin: 2px 0 4px; color: var(--cs-warning); font-weight: 700; }
+.sm-card.sm-mine { background: var(--cs-warning-soft); }
 
 .sm-modal { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; overflow: auto; padding: 40px 16px; background: rgba(15, 23, 38, 0.5); }
 .ai-body .sm-modal-card { width: 820px; max-width: 100%; margin: 0; font-size: 15px; }
@@ -130,6 +151,7 @@
 .sm-scroll { max-height: 70vh; overflow: auto; }
 
 .sm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.sm-two.sm-one { grid-template-columns: minmax(0, 1fr); }
 
 .sm-toast { position: fixed; left: 50%; bottom: 24px; z-index: 60; transform: translateX(-50%); max-width: 90vw; padding: 10px 20px; border-radius: var(--cs-radius); background: #18212f; color: #fff; }
 .sm-toast[hidden] { display: none; }
@@ -150,6 +172,15 @@
 .sm-app .document-list-table tbody tr.sm-row-running td { background: var(--cs-success-soft); }
 .sm-app .document-list-table tbody tr.sm-row-running td:first-child { box-shadow: inset 4px 0 0 var(--cs-success); }
 .sm-app .document-list-table tbody tr.sm-row-running.wa-selected td { background: var(--cs-primary-soft); }
+.sm-work-table tbody tr { cursor: pointer; }
+.sm-work-table tbody tr:hover td { background: var(--cs-surface-2, var(--cs-bg)); }
+.sm-work-table td { vertical-align: middle; }
+.sm-work-table td:last-child { white-space: nowrap; }
+.sm-work-table td:last-child button { margin-left: 12px; }
+.sm-work-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sm-app .document-list-table tbody tr.sm-row-todo td { background: var(--cs-warning-soft); }
+.sm-app .document-list-table tbody tr.sm-row-todo td:first-child { box-shadow: inset 4px 0 0 var(--cs-warning); }
+.sm-app .document-list-table tbody tr.sm-row-todo.wa-selected td { background: var(--cs-primary-soft); }
 .sm-tag-running { background: var(--cs-success); color: #fff; white-space: nowrap; }
 .sm-tag-running::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: currentColor; animation: sm-blink 1.2s ease-in-out infinite; }
 @keyframes sm-blink { 50% { opacity: 0.25; } }
@@ -177,8 +208,10 @@
 .ai-body .sm-quick button { height: auto; min-height: 28px; padding: 2px 12px; border-radius: 999px; font-size: 12px; }
 
 .sm-comment { margin-top: 18px; }
-.sm-choose { margin-top: 18px; }
-.sm-choose h4 { margin-bottom: 8px; }
+.sm-choose { display: contents; }
+.sm-choose h4 { margin: 18px 0 8px; }
+/* 결정 보내기 줄: 승인 상자 안에서 화면 아래에 붙는다(.sm-choose가 contents라 승인 상자 전체가 붙는 범위다) */
+.sm-send-bar { position: sticky; bottom: 0; z-index: 5; justify-content: space-between; margin: 0; padding: 12px 0; border-top: 1px solid var(--cs-border); background: var(--cs-surface); }
 .sm-choice-list { display: grid; gap: 8px; margin-bottom: 14px; }
 .sm-choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border: 1px solid var(--cs-border-strong); border-radius: var(--cs-radius); cursor: pointer; }
 .sm-choice input { margin-top: 5px; }

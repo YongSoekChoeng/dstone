@@ -116,31 +116,42 @@
 			if (running) {
 				listTimer = setTimeout(function () { loadList().catch(function () {}); }, 7000);
 			}
-			var table = el("table", { "class": "document-list-table" }, [
-				el("thead", {}, el("tr", {}, ["요청 번호", "제목", "대상 시스템", "상태", "요청자", "실행 · 실행ID", "마지막 변경"].map(function (name) {
+			var table = el("table", { "class": "document-list-table sm-work-table" }, [
+				el("thead", {}, el("tr", {}, ["요청", "대상 시스템 · 요청자", "상태", "실행", "마지막 변경"].map(function (name) {
 					return el("th", { text: name });
 				}))),
 				el("tbody", {}, rows.map(function (row) {
 					var busy = isActive(row.run);
-					var marks = [row.requestId === selected ? "wa-selected" : "", busy ? "sm-row-running" : ""].join(" ").trim();
-					return el("tr", { "class": marks || null }, [
-						el("td", {}, button(row.requestId, function () { open(row.requestId); }, "link")),
-						el("td", {}, [busy ? el("span", { "class": "sm-tag sm-tag-running", text: RUN_STATUS[row.run.status] })
-							: mine(row) ? el("span", { "class": "sm-tag sm-tag-warn", text: "처리 필요" }) : null, " " + row.title]),
-						el("td", { text: row.projectName || row.projectId }),
-						el("td", {}, [Sm.statusTag(row.status, true), row.openQuestions ? " 질문 " + row.openQuestions : null]),
-						el("td", { text: row.requesterName || row.requesterId }),
-						el("td", {}, [el("div", { style: "white-space:nowrap" }, [runText(row.run) + " ", approvalTag(row.run)]), runId(row.run)]),
-						el("td", { text: Sm.time(row.updatedAt) })]);
+					var todo = mine(row) && !busy;
+					var marks = [row.requestId === selected ? "wa-selected" : "", busy ? "sm-row-running" : "", todo ? "sm-row-todo" : ""].join(" ").trim();
+					return el("tr", { "class": marks || null, onclick: function (event) {
+						if (!event.target.closest("button, a")) {
+							open(row.requestId);
+						}
+					} }, [
+						el("td", {}, [el("div", { "class": "sm-work-title" }, [el("b", { text: row.title }), busy ? el("span", { "class": "sm-tag sm-tag-running", text: RUN_STATUS[row.run.status] })
+							: todo ? el("span", { "class": "sm-tag sm-tag-warn", text: "처리 필요" }) : null]),
+							button(row.requestId, function () { open(row.requestId); }, "link")]),
+						el("td", { text: (row.projectName || row.projectId) + "  ·  " + (row.requesterName || row.requesterId) }),
+						el("td", {}, [Sm.statusTag(row.status, true), row.openQuestions ? el("span", { "class": "sm-muted", text: "  질문 " + row.openQuestions }) : null]),
+						el("td", { title: row.run ? "실행ID " + row.run.executionId : null }, [el("span", { text: runText(row.run) + " " }), approvalTag(row.run)]),
+						el("td", {}, [el("span", { text: Sm.time(row.updatedAt) }),
+							todo ? button("처리하기", function () { open(row.requestId); }, null) : null])]);
 				}))]);
-			Sm.fill(listBox, el("div", { "class": "ai-panel" }, [
-				el("div", { "class": "sm-between" }, [el("h3", { text: "전체 " + result.total + "건 / 이 쪽에서 처리할 것 " + count + "건" + (running ? " / 실행 중 " + running + "건" : "") }),
+			var first = rows.filter(function (row) { return mine(row) && !isActive(row.run); })[0];
+			var banner = count && first
+				? Sm.nextUp("warn", "처리할 요청이 " + count + "건 있습니다", "'처리 필요' 표시가 있는 요청입니다. 맨 위 요청부터 열어 주세요.",
+					{ text: first.requestId + " 열기", onclick: function () { open(first.requestId); } })
+				: running ? Sm.nextUp("info", "실행 중인 요청이 " + running + "건 있습니다", "끝나면 이 목록이 저절로 바뀝니다.")
+				: Sm.nextUp("ok", "지금 처리할 요청이 없습니다", "새 요청이 오거나 결정을 기다리게 되면 이곳에 알려 드립니다.");
+			Sm.fill(listBox, [banner, el("div", { "class": "ai-panel" }, [
+				el("div", { "class": "sm-between" }, [el("h3", { text: "전체 " + result.total + "건" }),
 					button("새로 읽기", function () { loadList().then(function () { if (selected) { open(selected, true); } }).catch(Sm.fail); }, "plain")]),
 				rows.length ? el("div", { style: "overflow:auto" }, table) : el("p", { "class": "sm-muted", text: "맡은 요청이 없습니다." }),
 				Sm.pager(result.page, result.pages, function (next) {
 					page = next;
 					loadList().catch(Sm.fail);
-				})]));
+				})])]);
 		});
 	}
 
@@ -321,11 +332,14 @@
 		]);
 
 		/* ---------- 오른쪽: 분석·설계 문서 ---------- */
+		// 만든 문서가 없고 분석도 돌지 않으면 빈 칸을 두지 않고 요청서를 전체 너비로 보인다
+		var showRight = documents.length > 0 || isActive(run);
 		var right = documents.length ? tabs(documents.map(function (one) {
 			return [one.name, function () { return Sm.markdown(one.text); }];
-		})) : el("p", { "class": "sm-muted", text: isActive(run) ? "분석 중입니다. 문서가 만들어지면 자동으로 보여 줍니다." : "아직 만든 문서가 없습니다." });
+		})) : el("p", { "class": "sm-muted", text: "분석 중입니다. 문서가 만들어지면 자동으로 보여 줍니다." });
 
-		var columns = el("div", { "class": "sm-two" }, [el("div", { "class": "ai-panel" }, left), el("div", { "class": "ai-panel" }, right)]);
+		var columns = el("div", { "class": "sm-two" + (showRight ? "" : " sm-one") },
+			[el("div", { "class": "ai-panel" }, left), showRight ? el("div", { "class": "ai-panel" }, right) : null]);
 
 		/* ---------- 질문 ---------- */
 		var questions = el("div", { "class": "ai-panel" }, [el("h3", { text: "현업에게 질문" })].concat(view.feedback.map(function (one) {
