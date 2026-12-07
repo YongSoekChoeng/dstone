@@ -451,7 +451,7 @@ public class JavaCompileTool extends BaseObject {
 	/* ---------------------------------------------------------------- 구조 찾기 */
 
 	/** 원본 폴더를 보고 소스·클래스·의존성 위치를 찾습니다. */
-	private void detect(File root, Layout layout) throws IOException {
+	void detect(File root, Layout layout) throws IOException {
 		// 프로젝트 관리의 [Build]로 만든 리비전이면 그 빌드 결과(클래스·lib)를 그대로 쓴다(빌드 도구를 다시 부르지 않음)
 		File buildLayout = root.getParentFile() == null ? null : new File(root.getParentFile(), "build-layout.properties");
 		if (buildLayout != null && buildLayout.isFile()) {
@@ -679,7 +679,7 @@ public class JavaCompileTool extends BaseObject {
 		return 8;
 	}
 
-	private static void addJars(File target, Set<File> jars) {
+	static void addJars(File target, Set<File> jars) {
 		if (target.isFile() && target.getName().endsWith(".jar")) {
 			jars.add(target);
 		} else if (target.isDirectory()) {
@@ -700,7 +700,7 @@ public class JavaCompileTool extends BaseObject {
 		}
 	}
 
-	private static Set<String> readDeleteList(String path) throws IOException {
+	static Set<String> readDeleteList(String path) throws IOException {
 		Set<String> result = new LinkedHashSet<String>();
 		if (isBlank(path) || !new File(path.trim()).isFile()) {
 			return result;
@@ -759,12 +759,12 @@ public class JavaCompileTool extends BaseObject {
 		}
 	}
 
-	private static File resolve(File root, String path) {
+	static File resolve(File root, String path) {
 		File file = new File(path.trim());
 		return file.isAbsolute() ? file : new File(root, path.trim());
 	}
 
-	private static String relative(File base, File file) {
+	static String relative(File base, File file) {
 		return base.toPath().toAbsolutePath().normalize().relativize(file.toPath().toAbsolutePath().normalize()).toString().replace('\\', '/');
 	}
 
@@ -790,7 +790,7 @@ public class JavaCompileTool extends BaseObject {
 		return matcher.find() ? matcher.group(1) : null;
 	}
 
-	private static void deleteRecursively(Path path) throws IOException {
+	static void deleteRecursively(Path path) throws IOException {
 		if (!Files.exists(path)) {
 			return;
 		}
@@ -809,12 +809,12 @@ public class JavaCompileTool extends BaseObject {
 		});
 	}
 
-	private static boolean isBlank(String value) {
+	static boolean isBlank(String value) {
 		return value == null || value.isBlank();
 	}
 
 	/** 찾은 구조. */
-	private static final class Layout {
+	static final class Layout {
 		String kind;
 		File mavenPom;
 		boolean gradle;

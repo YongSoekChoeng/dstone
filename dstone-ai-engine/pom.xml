@@ -93,6 +93,13 @@
 			<version>1.22.2</version>
 		</dependency>
 
+		<!-- compileJsp(tools.build.JspCompileTool): Tomcat의 Jasper(JspC)가 Ant의 Task·BuildException을 상속·참조한다. Tomcat lib에는 없어서 엔진이 준다 -->
+		<dependency>
+			<groupId>org.apache.ant</groupId>
+			<artifactId>ant</artifactId>
+			<version>1.10.15</version>
+		</dependency>
+
 		<dependency>
 			<groupId>org.springframework.ai</groupId>
 			<artifactId>spring-ai-starter-model-anthropic</artifactId>

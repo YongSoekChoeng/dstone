@@ -27,8 +27,10 @@
 #   105326자가 되어 읽는 step의 상한(100000자)을 넘었고, 사람의 결정 직후 실행이 FAILED가 됐다.
 # 2.14.0(2026-12-02): checkSources에 sourceDir와 ruleSkills를 넘겨 프로젝트의 화면 관례(screen-check.yml)도 본다. warnings는 흐름을 막지 않지만
 #   고칠 수 있으면 고친다. 화면 모양을 개발 Agent가 볼 길이 없어, 관례를 벗어난 코드를 기계로 먼저 짚으려는 것이다.
+# 2.15.0(2026-12-07): JSP를 바꿨으면 compileJsp로 JSP 컴파일 오류를 스스로 확인한다. 실행 9cef4427에서 replyBoardView.jsp의 스크립틀릿이 선언하지 않은
+#   result를 써서 JasperException이 났는데, compileJava는 JSP를 보지 않아 "컴파일 통과"였고 사람이 화면을 열어서야 드러났다(재개발 2번).
 id: sm-developer-agent
-version: 2.14.0
+version: 2.15.0
 description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 03-2.taskitems.md에 기록한다. 재개발로 고친 것은 설계서에도 옮겨 적는다.
 model:
   temperature: 0.2
@@ -68,6 +70,7 @@ tools:
     - knowledgeSearchDocs
     - knowledgeGetChunks
     - compileJava
+    - compileJsp
     - checkSources
 skills:
   preload:
@@ -115,6 +118,9 @@ check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적�
    outputDir ${input.base_dir}/compile-check, deleteList ${input.base_dir}/dev-resources/_delete-files.txt, 나머지는 비움).
    실패하면 오류 줄을 보고 dev-resources의 파일을 고쳐 다시 부른다. 최대 3번까지. 3번째도 실패하면 남은 오류를 관련 항목의 '보류' 이유로 적는다.
    클래스 파일이나 컴파일러가 없다는 것처럼 코드와 상관없는 실패면 다시 부르지 않는다(다음 step이 한 번 더 확인한다).
+   JSP(.jsp)를 바꿨으면 compileJsp도 부른다(sourceRoot, overlayDir, outputDir, deleteList는 compileJava와 같은 값, classesDirs는 [${input.base_dir}/compile-check/classes]).
+   오류는 JSP 파일과 줄 번호로 나온다. 스크립틀릿의 변수는 요청 속성이 아니라 Java 변수라서, request.getAttribute로 꺼내 선언해야 한다. 고쳐 다시 부르고, 최대 3번이다.
+   Jasper나 jar를 찾지 못했다는 실패는 코드와 상관없으니 다시 부르지 않는다(다음 step이 한 번 더 확인한다).
    그다음 checkSources(overlayDir ${input.base_dir}/dev-resources, sourceDir ${input.source_dir}, ruleSkills projects/${input.project_id})로
    XML, JSP, JavaScript 형식과 프로젝트의 화면 관례를 확인한다. route가 problem이면 problems의 파일:줄을 고쳐
    다시 부른다. 최대 2번. 남은 것은 관련 항목의 '보류' 이유로 적는다. 이 검사는 서버를 띄우지 않고 몇 초 안에 끝나며, 놓치면 사람이 시험할 때야 드러난다.

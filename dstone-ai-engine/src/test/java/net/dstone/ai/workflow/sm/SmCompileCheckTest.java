@@ -61,13 +61,20 @@ public class SmCompileCheckTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.stepper("sm-workflow", "step18", this.args());
 		flow.step("step18");
 
-		assertThat(flow.currentStepId()).isEqualTo("step53");
+		assertThat(flow.currentStepId()).isEqualTo("step96");
 		assertThat(String.valueOf(flow.state("compileResult"))).contains("컴파일 통과").contains("Maven");
 		assertThat(flow.state("compileError")).isNull();
+		// Java 컴파일 뒤에는 JSP 컴파일 확인(step96, sm-workflow 3.1.0)이 있다. 이 step은 앞 step의 상태가 없어서 따로 시작한다.
+		// 바뀐 JSP가 없으면 웹 루트나 서버 jar를 찾지 않고 바로 통과한다
+		WorkflowStepper jsp = this.stepper("sm-workflow", "step96", this.args());
+		jsp.step("step96");
+		assertThat(jsp.currentStepId()).as(String.valueOf(jsp.state("compileError"))).isEqualTo("step53");
+		assertThat(String.valueOf(jsp.state("jspCompileResult"))).contains("컴파일할 JSP가 없습니다");
+		assertThat(jsp.state("compileError")).isNull();
 		// 컴파일 뒤에는 서버를 띄우지 않는 형식 검사(XML·JSP·JavaScript)를 거쳐, 설계서 크기를 본 뒤 자동 검증으로 간다(step86, sm-workflow 2.27.0)
-		flow.step("step53");
-		assertThat(flow.currentStepId()).isEqualTo("step86");
-		assertThat(flow.stateMap("sourceCheck").get("route")).isEqualTo("ok");
+		jsp.step("step53");
+		assertThat(jsp.currentStepId()).isEqualTo("step86");
+		assertThat(jsp.stateMap("sourceCheck").get("route")).isEqualTo("ok");
 	}
 
 	@Test

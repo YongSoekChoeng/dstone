@@ -11,7 +11,7 @@
 #                승인하는 사람이 볼 수 있게 승인 앞에서 참고 기능 코드를 한 번 모음(step78, 79)
 #   28~30  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
 #   31~35  설계          설계서가 있으면 맞추고(step37) 없으면 새로 씀(step12) → 형식 확인(step50) → 승인(step13)
-#   36~50  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 보류 확인 → 컴파일(step18) → 형식 확인(step53) → 설계서 크기 확인(step86)
+#   36~50  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 보류 확인 → 컴파일(step18) → JSP 컴파일(step96) → 형식 확인(step53) → 설계서 크기 확인(step86)
 #   51~59  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → FAIL 확인(step36)
 #   60~62  자동 수정      기동 실패 원인 확인(step30), 설계서 다시 읽기(step32), 자동 수정(step34)
 #   63~67  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
@@ -73,6 +73,7 @@
 #
 # [컴파일과 형식 검사] 사람 승인 한 번이 20~40분이라, 기계로 잡을 수 있는 것은 사람에게 가기 전에 잡습니다.
 #   컴파일: 개발 Agent가 끝나기 전에 범용 Tool compileJava로 스스로 고치고(최대 3번), step18이 한 번 더 확인합니다.
+#   JSP는 compileJava가 보지 않으므로 범용 Tool compileJsp(Jasper)로 따로 확인합니다(step96, 보완 뒤는 step97). 서버를 띄우지 않고 바뀐 .jsp만 컴파일합니다.
 #     원본 전체를 빌드하지 않고 리비전의 클래스 폴더와 의존성을 참조해 바뀐 파일(과 그것을 쓰는 원본 파일)만 컴파일합니다.
 #     실패해도 다음으로 가고, 실패 내용(state.compileError)은 다음 개발·설계 수정에 전달됩니다.
 #   설계 뒤(step50): checkDocuments가 닫히지 않은 코드 블록, 칸이 어긋난 표, DDL을 봅니다. 걸리면 형식만 고칩니다(step52, 결정마다 1번).
@@ -141,7 +142,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.0.1
+version: 3.1.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -710,6 +711,23 @@ steps:
       outputDir: ${input}/${state.now}/compile-check
       deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
     save: compileResult
+    saveError: compileError
+    next: step96
+    onFailure: step19
+
+  # compileJava는 JSP를 보지 않는다. 바뀐 JSP가 없으면 바로 통과하고, 있으면 Jasper로 서블릿 변환·컴파일까지 해 본다(서버를 띄우지 않는다).
+  - id: step96
+    name: 49-JSP 컴파일 확인
+    type: TOOL
+    tool: compileJsp
+    with:
+      sourceRoot: ${state.projectRevision.sourceRoot}
+      overlayDir: ${input}/${state.now}/dev-resources
+      outputDir: ${input}/${state.now}/compile-check
+      deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
+      classesDirs:
+        - ${input}/${state.now}/compile-check/classes
+    save: jspCompileResult
     saveError: compileError
     next: step53
     onFailure: step19
@@ -1502,6 +1520,22 @@ steps:
       deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
     save: compileResult
     saveError: compileError
+    next: step97
+    onFailure: step19
+
+  - id: step97
+    name: 70-보완 뒤 JSP 컴파일 확인
+    type: TOOL
+    tool: compileJsp
+    with:
+      sourceRoot: ${state.projectRevision.sourceRoot}
+      overlayDir: ${input}/${state.now}/dev-resources
+      outputDir: ${input}/${state.now}/compile-check
+      deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
+      classesDirs:
+        - ${input}/${state.now}/compile-check/classes
+    save: jspCompileResult
+    saveError: compileError
     next: step19
     onFailure: step19
 state:
@@ -1541,7 +1575,8 @@ state:
   architectPath: 아키텍처 설계(step12)가 돌려준 답(저장 파일과 결정 필요 사항)
   revision: 문서 수정(step25, 26, 37, 38)이 돌려준 답(고친 파일, 반영한 지시, 반영하지 않은 지시)
   compileResult: 컴파일 확인(step18)이 통과했을 때의 출력
-  compileError: 컴파일 확인(step18)이 실패했을 때의 오류(통과하거나 step16가 개발 폴더를 비우면 비어 있다)
+  jspCompileResult: JSP 컴파일 확인(step96, 97)이 통과했을 때의 출력
+  compileError: 컴파일 확인(step18, 77)과 JSP 컴파일 확인(step96, 97)이 실패했을 때의 오류(통과하거나 step16가 개발 폴더를 비우면 비어 있다)
   previewEntries: 승인 전에 읽은 영향도분석서의 '## 참고 기능'(step78)
   previewReference: 승인 전 참고 기능 코드 모으기(step79) 결과
   previewError: 승인 전에 참고 기능 코드를 모으지 못한 이유(step78, 79)
