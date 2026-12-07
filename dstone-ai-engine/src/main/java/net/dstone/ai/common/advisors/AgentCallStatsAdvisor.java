@@ -123,7 +123,7 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 			this.completionTokens += completion;
 			roundTokens = ", 입력 " + prompt + "토큰, 출력 " + completion + "토큰";
 		}
-		// 평가 실행처럼 숫자를 받아 갈 쪽이 있으면 그쪽에도 더합니다(AgentCallStats.begin()을 부른 스레드만).
+		// 숫자를 받아 갈 쪽이 있으면 그쪽에도 더합니다(AgentCallStats.begin()을 부른 스레드만).
 		AgentCallStats.add(requestedNames, prompt, completion);
 
 		String line = "dstone-ai-engine agent: agent[" + this.agentId + "] " + this.rounds + "회차 " + elapsedMs + "ms" + roundTokens

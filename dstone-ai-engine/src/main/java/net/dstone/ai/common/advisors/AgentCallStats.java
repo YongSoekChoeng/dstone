@@ -8,7 +8,7 @@ import java.util.TreeMap;
 /**
  * <pre>
  * Agent 호출 한 번(재시도 포함)이 LLM을 몇 번 불렀고, 어떤 Tool을 몇 번 요청했고, 토큰을 얼마나 썼는지 모으는 그릇입니다.
- * 평가 실행(runtime.eval.EvalRunner)처럼 호출한 쪽이 숫자를 받아야 할 때 씁니다.
+ * Agent를 부른 쪽이 숫자를 받아야 할 때 씁니다.
  *
  *   AgentCallStats stats = AgentCallStats.begin();
  *   try { agentExecutor.call(...); } finally { AgentCallStats.end(); }

@@ -1210,7 +1210,7 @@ var DstoneAiDesigner = (function () {
 
 	/**
 	 * step 이름 앞에 흐름 순서대로 순번("01-", "02-" ...)을 붙입니다. [검사]와 [저장] 직전에 부릅니다.
-	 * step id와 steps 목록의 순서는 바꾸지 않습니다. id는 한 번 정하면 불변이라, 테스트·평가 사례·실행 중인 작업이 가리키는 step이 흔들리지 않습니다.
+	 * step id와 steps 목록의 순서는 바꾸지 않습니다. id는 한 번 정하면 불변이라, 테스트·실행 중인 작업이 가리키는 step이 흔들리지 않습니다.
 	 * 순서는 flowOrderSteps(자동 배치와 같은 순서)입니다.
 	 * 이미 붙어 있던 순번은 떼고 새로 붙입니다. 이름이 없는 step은 "NN-step id"가 됩니다.
 	 * 바뀐 것이 없으면 model을 건드리지 않습니다(YAML을 다시 만들지 않으니 본문 주석도 그대로입니다).
@@ -3960,7 +3960,7 @@ var DstoneAiDesigner = (function () {
 	function showStepPanel(step) {
 		var fields = STEP_FIELDS[step.type] || [];
 		var html = "<h4><span class=\"wd-type-chip wd-type-" + escapeHtml(step.type) + "\">" + escapeHtml(step.type) + "</span> step</h4>"
-			+ row("id", "한 번 정하면 바꾸지 않음(새 step은 가장 큰 번호 다음). 테스트·평가 사례·실행 기록이 이 id로 step을 찾음", "<input type=\"text\" id=\"wd-step-id\" value=\"" + escapeHtml(step.id) + "\" readonly />")
+			+ row("id", "한 번 정하면 바꾸지 않음(새 step은 가장 큰 번호 다음). 테스트·실행 기록이 이 id로 step을 찾음", "<input type=\"text\" id=\"wd-step-id\" value=\"" + escapeHtml(step.id) + "\" readonly />")
 			+ row("name", "사람이 읽는 이름(예: 요구사항 분석). 화면에는 이 이름이 보임. 앞의 순번(01-)은 [검사]·[저장] 때 흐름 순서대로 붙음", "<input type=\"text\" id=\"wd-step-name\" value=\"" + escapeHtml(step.name === undefined || step.name === null ? "" : String(step.name)) + "\" />");
 		html += row("구간", "그림에서 묶어 보여 주는 이름. 실행에는 영향 없음", groupSelect(step));
 		fields.forEach(function (key) {

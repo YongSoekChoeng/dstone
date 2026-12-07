@@ -34,7 +34,7 @@ import net.dstone.ai.runtime.workflow.file.FileAccessRule;
 
 /**
  * <pre>
- * step이 실제로 마주한 장면을 실행 기록 옆에 남깁니다(Step 스냅숏). 실행 관리의 [재현테스트](runtime.replay)와 평가 사례 만들기가 이것을 씁니다.
+ * step이 실제로 마주한 장면을 실행 기록 옆에 남깁니다(Step 스냅숏). 실행 관리의 [재현테스트](runtime.replay)가 이것을 씁니다.
  *
  *   {root}/{workflowId}/{executionId}/
  *     _start/                 ← 실행을 처음 시작할 때 Workflow input(폴더면 내용까지)
@@ -128,7 +128,7 @@ public class StepSnapshotRecorder {
 
 	/**
 	 * <pre>
-	 * 실행을 처음 시작할 때 Workflow input을 남깁니다(Workflow 평가 사례의 요청 폴더가 됩니다).
+	 * 실행을 처음 시작할 때 Workflow input을 남깁니다.
 	 * 이미 남겼으면(되감아 처음부터 다시 도는 경우) 그대로 둡니다. 그때의 input은 처음 것이 맞기 때문입니다.
 	 * </pre>
 	 *
@@ -422,7 +422,7 @@ public class StepSnapshotRecorder {
 	}
 
 	/* ---------------------------------------------------------------------------------------------
-	 * 읽기(평가 사례 만들기)
+	 * 읽기(재현테스트)
 	 * ------------------------------------------------------------------------------------------- */
 
 	/**

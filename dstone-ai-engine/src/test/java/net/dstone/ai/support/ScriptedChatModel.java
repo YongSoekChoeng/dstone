@@ -60,7 +60,7 @@ public class ScriptedChatModel implements ChatModel {
 	/** 지금까지 받은 프롬프트입니다(받은 순서). */
 	private final List<Prompt> prompts = new ArrayList<Prompt>();
 
-	/** 실제 LLM이 돌려준 답입니다(llmCall이 true일 때만 쌓입니다). 평가 테스트가 Tool 호출 수를 셀 때 씁니다. */
+	/** 실제 LLM이 돌려준 답입니다(llmCall이 true일 때만 쌓입니다). */
 	private final List<ChatResponse> responses = new ArrayList<ChatResponse>();
 
 	/**

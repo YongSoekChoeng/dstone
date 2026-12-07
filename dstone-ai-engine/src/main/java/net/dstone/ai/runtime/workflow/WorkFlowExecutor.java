@@ -97,7 +97,7 @@ public class WorkFlowExecutor extends BaseObject {
 	/** step이 끝날 때마다 부를 bean들입니다(예: 임시 시험 서버를 내리는 tools.build.TestServerTool). */
 	@Autowired
 	private List<StepEndListener> stepEndListeners;
-	/** Agent step이 마주한 입력·파일·답을 남깁니다(평가 사례 만들기용). */
+	/** Agent step이 마주한 입력·파일·답을 남깁니다(재현테스트용). */
 	@Autowired
 	private StepSnapshotRecorder snapshotRecorder;
 
@@ -188,7 +188,7 @@ public class WorkFlowExecutor extends BaseObject {
 			
 			ExecContext.getInstance().put("WorkFlowExecution", currentExecution);
 
-			// 처음 시작하는 실행이면 Workflow input을 남겨 둡니다(Workflow 평가 사례의 요청 폴더). 이미 있으면 그대로 둡니다.
+			// 처음 시작하는 실행이면 Workflow input을 남겨 둡니다. 이미 있으면 그대로 둡니다.
 			// settings.startTime이 있으면 시작 시각을 state에 넣습니다. 이미 있으면(재개, 되감기) 그대로 둡니다.
 			String startTimeState = workflow.startTimeState();
 			if (startTimeState != null && !WorkFlowContext.state(currentExecution.context()).containsKey(startTimeState.trim())) {

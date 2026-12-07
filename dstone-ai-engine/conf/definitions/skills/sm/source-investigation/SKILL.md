@@ -4,7 +4,7 @@
 # 2026-11-20: "knowledge Tool부터 쓴다"만 적었을 때 영향도 Agent의 knowledgeSearch가 8~12번에서 0~1번으로 줄고,
 # 대신 searchInFiles/readFileLines가 크게 늘었습니다. 그래서 "알고 싶은 것 → 쓸 Tool" 표로 바꿨습니다.
 # 2026-11-23 실행 0bc967d2: 설계가 참고 함수의 본문만 가져오고 부르는 방식은 바꿔서 깨졌고, 팝업을 여는 화면과 받는 Controller를 서로 다른
-#   기능에서 가져와 주고받는 형식이 어긋났습니다. 그래서 4절(전제까지 옮긴다)을 더했습니다. 평가 conf/eval/testApp/design-imageboard.
+#   기능에서 가져와 주고받는 형식이 어긋났습니다. 그래서 4절(전제까지 옮긴다)을 더했습니다.
 name: source-investigation
 description: 기존 소스와 DB를 조사해서 고칠 곳, 참고할 코드, 호출 관계, 테이블 사용처, 선언을 찾는 방법. 조사를 시작하기 전에 따른다.
 ---
