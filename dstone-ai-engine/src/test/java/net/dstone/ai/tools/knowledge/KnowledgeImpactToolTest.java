@@ -166,21 +166,37 @@ public class KnowledgeImpactToolTest {
 	}
 
 	@Test
-	void 공통_클래스는_여러_진입점_묶음에_합치지_않는다() throws Exception {
+	void 여러_묶음이_거치는_메소드는_공통_메소드_묶음으로_한_번만_판정한다() throws Exception {
 		ImpactCandidates candidates = new ImpactCandidates();
+		// 진입점 A, B가 모두 x.Service#share를 거쳐 x.Dao#one에 닿는다. x.Dao#two는 진입점 없이 닿았다
 		String impact = "{\"endpoints\":["
-			+ "{\"path\":\"/a\",\"handler\":\"x.A#a()\",\"methodId\":\"a\",\"depth\":1,\"confidence\":\"HIGH\",\"chain\":[{\"id\":\"a\"},{\"id\":\"d1\"}]},"
-			+ "{\"path\":\"/b\",\"handler\":\"x.B#b()\",\"methodId\":\"b\",\"depth\":1,\"confidence\":\"HIGH\",\"chain\":[{\"id\":\"b\"},{\"id\":\"d1\"}]}],"
+			+ "{\"path\":\"/a\",\"handler\":\"x.A#a()\",\"methodId\":\"a\",\"depth\":2,\"confidence\":\"HIGH\",\"chain\":[{\"id\":\"a\"},{\"id\":\"s1\"},{\"id\":\"d1\"}]},"
+			+ "{\"path\":\"/b\",\"handler\":\"x.B#b()\",\"methodId\":\"b\",\"depth\":2,\"confidence\":\"HIGH\",\"chain\":[{\"id\":\"b\"},{\"id\":\"s1\"},{\"id\":\"d1\"}]}],"
 			+ "\"screens\":[],\"methods\":["
+			+ "{\"methodId\":\"a\",\"method\":\"x.A#a()\",\"path\":\"A.java\",\"lineStart\":1,\"depth\":2,\"confidence\":\"HIGH\"},"
+			+ "{\"methodId\":\"s1\",\"method\":\"x.Service#share()\",\"path\":\"Service.java\",\"lineStart\":5,\"depth\":1,\"confidence\":\"HIGH\"},"
 			+ "{\"methodId\":\"d1\",\"method\":\"x.Dao#one()\",\"path\":\"Dao.java\",\"lineStart\":1,\"depth\":0,\"confidence\":\"HIGH\"},"
-			+ "{\"methodId\":\"d2\",\"method\":\"x.Dao#two()\",\"path\":\"Dao.java\",\"lineStart\":2,\"depth\":0,\"confidence\":\"HIGH\"}],\"nodes\":{}}";
+			+ "{\"methodId\":\"d2\",\"method\":\"x.Dao#two()\",\"path\":\"Dao.java\",\"lineStart\":2,\"depth\":0,\"confidence\":\"HIGH\"},"
+			+ "{\"methodId\":\"s2\",\"method\":\"x.Service#other()\",\"path\":\"Service.java\",\"lineStart\":9,\"depth\":1,\"confidence\":\"MEDIUM\"}],\"nodes\":{}}";
 		candidates.add("T-01", "T-01 TABLE T", MAPPER.readTree(impact));
 		Set<String> none = new LinkedHashSet<String>();
 		List<ImpactCandidates.Group> groups = candidates.finish(none, 10, 10);
-		List<String> keys = new ArrayList<String>();
+		Map<String, ImpactCandidates.Group> byKey = new LinkedHashMap<String, ImpactCandidates.Group>();
 		for (int i = 0; i < groups.size(); i++) {
-			keys.add(groups.get(i).key);
+			byKey.put(groups.get(i).key, groups.get(i));
 		}
-		assertThat(keys).containsExactly("CLASS:x.Dao", "ENTRY:x.A", "ENTRY:x.B");
+		// 공통 메소드는 클래스별 묶음이 되고, 같은 클래스의 진입점 없는 메소드(two, other)도 거기에 합쳐진다
+		assertThat(byKey.keySet()).containsExactly("SHARED:x.Dao", "SHARED:x.Service", "ENTRY:x.A", "ENTRY:x.B");
+		ImpactCandidates.Group dao = byKey.get("SHARED:x.Dao");
+		assertThat(dao.methods).containsExactly("x.Dao#one() (Dao.java:1)", "x.Dao#two() (Dao.java:2)");
+		assertThat(byKey.get("SHARED:x.Service").methods).containsExactly("x.Service#share() (Service.java:5)", "x.Service#other() (Service.java:9)");
+		String daoBrief = ImpactCandidates.brief(dao);
+		assertThat(daoBrief).contains("(공통 메소드 묶음, 거리 0, 신뢰도 HIGH)").contains("- 이 공통 메소드를 거치는 묶음: C-03 A, C-04 B")
+			.contains("- 근거 길(가장 가까운 것): x.A#a()");
+		// 진입점 묶음엔 자기 메소드만 남고, 공통 메소드 묶음을 가리킨다
+		ImpactCandidates.Group a = byKey.get("ENTRY:x.A");
+		assertThat(a.methods).containsExactly("x.A#a() (A.java:1)");
+		assertThat(a.files).containsExactly("A.java");
+		assertThat(ImpactCandidates.brief(a)).contains("- 거치는 공통 메소드(따로 판정하는 묶음): C-02 Service, C-01 Dao");
 	}
 }

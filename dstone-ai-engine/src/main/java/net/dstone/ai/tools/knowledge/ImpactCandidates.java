@@ -22,8 +22,12 @@ import com.fasterxml.jackson.databind.JsonNode;
  *   ENTRY   진입점(주소·거래)을 처리하는 클래스 하나. 그 클래스의 진입점, 그 진입점을 부르는 화면,
  *           진입점에서 대상까지 내려가는 길의 메소드가 한 묶음입니다. 사람이 "기능 하나"로 보는 단위와 가깝습니다.
  *   SCREEN  진입점을 거치지 않고 닿은 화면 하나(화면 코드가 직접 부르는 경우 등)
+ *   SHARED  두 개 이상의 진입점·화면 묶음이 거치는 메소드(공통 메소드)의 클래스 하나
  *   CLASS   진입점까지 닿지 않은 메소드의 클래스 하나(배치, 공통 모듈 등)
- * 아래쪽 공통 메소드는 여러 진입점 묶음에 겹쳐 들어갈 수 있습니다. 판정은 묶음마다 하므로 겹쳐도 됩니다.
+ *
+ * 공통 메소드는 공통 메소드 묶음으로 옮기고, 진입점 묶음에는 "공통 메소드는 C-xx에서 판정"만 남깁니다.
+ * 겹친 채로 두었더니 판정 Agent가 같은 공통 메소드를 진입점마다 따로 읽었고, 그 결론이 회마다 다른 묶음에 붙었습니다.
+ * 정작 그 클래스의 묶음엔 진입점이 없는 다른 메소드만 남아 '회귀만'이 나왔습니다(HI-Japan GAP-05 측정, 2026-12-09).
  *
  * 묶음마다 남기는 것: 가장 짧은 거리, 가장 높은 신뢰도, 어느 변경 대상(T-ID)에서 왔는지, 진입점·화면·메소드·파일, 근거 길 하나.
  * 변경 대상인 메소드 자신은 후보에서 뺍니다. 파일이 모두 이미 고칠 파일이면 "이미 변경 대상"으로 두고 판정하지 않습니다.
@@ -54,6 +58,17 @@ final class ImpactCandidates {
 		final Set<String> screens = new LinkedHashSet<String>();
 		final Set<String> methods = new LinkedHashSet<String>();
 		final Set<String> files = new LinkedHashSet<String>();
+		/** 이 묶음에 든 메소드 ID. methods·files는 finish에서 이것으로 채웁니다 */
+		final Set<String> methodIds = new LinkedHashSet<String>();
+		/** 화면 파일 */
+		final Set<String> screenFiles = new LinkedHashSet<String>();
+		/** 이 묶음이 거치는 공통 메소드 묶음의 key */
+		final Set<String> sharedKeys = new LinkedHashSet<String>();
+		/** 공통 메소드 묶음일 때, 그 메소드를 거치는 묶음의 key */
+		final Set<String> usedBy = new LinkedHashSet<String>();
+		/** sharedKeys·usedBy를 "C-03 이름"으로 바꾼 것(finish에서 채움) */
+		final List<String> sharedRefs = new ArrayList<String>();
+		final List<String> usedByRefs = new ArrayList<String>();
 		/** 이 묶음에 든 메소드의 클래스 */
 		final Set<String> owners = new LinkedHashSet<String>();
 		/** 근거 길(가장 짧은 거리에서 처음 본 것) */
@@ -84,6 +99,10 @@ final class ImpactCandidates {
 			this.screens.addAll(other.screens);
 			this.methods.addAll(other.methods);
 			this.files.addAll(other.files);
+			this.methodIds.addAll(other.methodIds);
+			this.screenFiles.addAll(other.screenFiles);
+			this.sharedKeys.addAll(other.sharedKeys);
+			this.usedBy.addAll(other.usedBy);
 			this.owners.addAll(other.owners);
 			if (other.chain != null && other.chainDepth < this.chainDepth) {
 				this.chain = other.chain;
@@ -93,6 +112,13 @@ final class ImpactCandidates {
 	}
 
 	private final Map<String, Group> groups = new LinkedHashMap<String, Group>();
+
+	/** 메소드 ID → 문서에 적을 글, 파일, 클래스, 가장 짧은 거리, 가장 높은 신뢰도 */
+	private final Map<String, String> methodText = new HashMap<String, String>();
+	private final Map<String, String> methodPath = new HashMap<String, String>();
+	private final Map<String, String> methodOwner = new HashMap<String, String>();
+	private final Map<String, Integer> methodDepth = new HashMap<String, Integer>();
+	private final Map<String, Integer> methodConf = new HashMap<String, Integer>();
 
 	/** 변경 대상인 메소드 ID. 후보에서 뺍니다 */
 	private final Set<String> targetMethodIds = new LinkedHashSet<String>();
@@ -156,7 +182,7 @@ final class ImpactCandidates {
 			for (int c = 0; c < chain.size(); c++) {
 				String id = chain.get(c).path("id").asText();
 				onChain.add(id);
-				this.addMethod(group, id, methodRows, names);
+				this.addMethod(group, id, methodRows, names, depth, conf);
 			}
 			this.keepChain(group, depth, chainText(chain, names));
 		}
@@ -177,14 +203,15 @@ final class ImpactCandidates {
 			Group group = owner != null ? this.group("ENTRY:" + owner, "ENTRY", simpleName(owner))
 				: this.group("SCREEN:" + path, "SCREEN", path);
 			int depth = row.path("depth").asInt(0);
-			this.touch(group, targetId, viaText, depth, rank(row.path("confidence").asText()));
+			int conf = rank(row.path("confidence").asText());
+			this.touch(group, targetId, viaText, depth, conf);
 			String screenName = row.path("screenName").asText("");
 			group.screens.add(path + (screenName.length() > 0 && !"null".equals(screenName) ? " (" + screenName + ")" : ""));
-			group.files.add(path);
+			group.screenFiles.add(path);
 			for (int c = 0; c < chain.size(); c++) {
 				String id = chain.get(c).path("id").asText();
 				onChain.add(id);
-				this.addMethod(group, id, methodRows, names);
+				this.addMethod(group, id, methodRows, names, depth, conf);
 			}
 			this.keepChain(group, depth, chainText(chain, names));
 		}
@@ -203,8 +230,9 @@ final class ImpactCandidates {
 			Group group = this.groups.containsKey("ENTRY:" + owner) ? this.groups.get("ENTRY:" + owner)
 				: this.group("CLASS:" + owner, "CLASS", simpleName(owner));
 			int depth = row.path("depth").asInt(0);
-			this.touch(group, targetId, viaText, depth, rank(row.path("confidence").asText()));
-			this.addMethod(group, id, methodRows, names);
+			int conf = rank(row.path("confidence").asText());
+			this.touch(group, targetId, viaText, depth, conf);
+			this.addMethod(group, id, methodRows, names, depth, conf);
 		}
 	}
 
@@ -219,7 +247,9 @@ final class ImpactCandidates {
 	 * @return 정렬한 묶음 전체(판정 여부는 judge, 안 하는 이유는 skip)
 	 */
 	List<Group> finish(Set<String> changingFiles, int maxGroups, int maxLowGroups) {
+		this.extractShared();
 		this.mergeClasses();
+		this.fillMethods();
 		List<Group> sorted = new ArrayList<Group>(this.groups.values());
 		Collections.sort(sorted, new Comparator<Group>() {
 			@Override
@@ -252,6 +282,16 @@ final class ImpactCandidates {
 				}
 			}
 		}
+		// 공통 메소드 묶음과 그것을 거치는 묶음이 서로를 ID로 가리키게 한다
+		for (int i = 0; i < sorted.size(); i++) {
+			Group group = sorted.get(i);
+			for (String key : group.sharedKeys) {
+				group.sharedRefs.add(this.refOf(key));
+			}
+			for (String key : group.usedBy) {
+				group.usedByRefs.add(this.refOf(key));
+			}
+		}
 		return sorted;
 	}
 
@@ -264,6 +304,12 @@ final class ImpactCandidates {
 		appendList(sb, "진입점", group.endpoints, MAX_METHODS_IN_BRIEF);
 		appendList(sb, "화면", group.screens, MAX_METHODS_IN_BRIEF);
 		appendList(sb, "메소드", group.methods, MAX_METHODS_IN_BRIEF);
+		if (!group.sharedRefs.isEmpty()) {
+			sb.append("- 거치는 공통 메소드(따로 판정하는 묶음): ").append(String.join(", ", group.sharedRefs)).append('\n');
+		}
+		if (!group.usedByRefs.isEmpty()) {
+			sb.append("- 이 공통 메소드를 거치는 묶음: ").append(joinLimited(group.usedByRefs, MAX_METHODS_IN_BRIEF)).append('\n');
+		}
 		if (group.chain != null) {
 			sb.append("- 근거 길(가장 가까운 것): ").append(group.chain).append('\n');
 		}
@@ -322,6 +368,13 @@ final class ImpactCandidates {
 				continue;
 			}
 			String owner = group.key.substring("CLASS:".length());
+			// 같은 클래스의 공통 메소드 묶음이 있으면 거기에 합친다(그 클래스를 한 번에 본다)
+			Group shared = this.groups.get("SHARED:" + owner);
+			if (shared != null) {
+				shared.absorb(group);
+				this.groups.remove(group.key);
+				continue;
+			}
 			Group home = null;
 			int count = 0;
 			for (Group entry : this.groups.values()) {
@@ -335,6 +388,93 @@ final class ImpactCandidates {
 				this.groups.remove(group.key);
 			}
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 두 개 이상의 진입점·화면 묶음이 거치는 메소드를 클래스별 공통 메소드 묶음으로 옮깁니다.
+	 * 옮긴 메소드는 원래 묶음에서 빼고, 원래 묶음에는 공통 메소드 묶음의 key만 남깁니다.
+	 * 공통 메소드 묶음은 거치는 묶음들의 출발(변경 대상)과 가장 가까운 근거 길을 물려받습니다.
+	 * </pre>
+	 */
+	private void extractShared() {
+		// 메소드 ID → 그 메소드가 든 진입점·화면 묶음
+		Map<String, List<Group>> usersOf = new LinkedHashMap<String, List<Group>>();
+		for (Group group : this.groups.values()) {
+			if (!"ENTRY".equals(group.kind) && !"SCREEN".equals(group.kind)) {
+				continue;
+			}
+			for (String id : group.methodIds) {
+				List<Group> users = usersOf.get(id);
+				if (users == null) {
+					users = new ArrayList<Group>();
+					usersOf.put(id, users);
+				}
+				users.add(group);
+			}
+		}
+		Set<Group> changed = new LinkedHashSet<Group>();
+		for (Map.Entry<String, List<Group>> entry : usersOf.entrySet()) {
+			String id = entry.getKey();
+			List<Group> users = entry.getValue();
+			String owner = this.methodOwner.containsKey(id) ? this.methodOwner.get(id) : "";
+			if (users.size() < 2 || owner.length() == 0) {
+				continue;
+			}
+			Group shared = this.group("SHARED:" + owner, "SHARED", simpleName(owner));
+			shared.methodIds.add(id);
+			shared.owners.add(owner);
+			shared.reach(this.methodDepth.get(id).intValue(), this.methodConf.get(id).intValue());
+			for (int i = 0; i < users.size(); i++) {
+				Group user = users.get(i);
+				user.methodIds.remove(id);
+				user.sharedKeys.add(shared.key);
+				shared.usedBy.add(user.key);
+				shared.targets.addAll(user.targets);
+				shared.via.addAll(user.via);
+				this.keepChain(shared, user.chainDepth, user.chain);
+				changed.add(user);
+			}
+		}
+		// 메소드를 뺀 묶음은 클래스 목록을 다시 만든다(mergeClasses가 이것으로 합칠 곳을 찾는다)
+		for (Group group : changed) {
+			group.owners.clear();
+			for (String id : group.methodIds) {
+				String owner = this.methodOwner.get(id);
+				if (owner != null && owner.length() > 0) {
+					group.owners.add(owner);
+				}
+			}
+		}
+	}
+
+	/** methodIds로 문서에 적을 메소드와 파일을 채웁니다 */
+	private void fillMethods() {
+		for (Group group : this.groups.values()) {
+			group.methods.clear();
+			group.files.clear();
+			group.files.addAll(group.screenFiles);
+			for (String id : group.methodIds) {
+				group.methods.add(this.methodText.get(id));
+				String path = this.methodPath.get(id);
+				if (path != null && path.length() > 0) {
+					group.files.add(path);
+				}
+			}
+		}
+	}
+
+	/** 묶음 key → "C-03 이름" */
+	private String refOf(String key) {
+		Group group = this.groups.get(key);
+		return group == null ? key : group.id + " " + group.title;
+	}
+
+	private static String joinLimited(List<String> values, int max) {
+		if (values.size() <= max) {
+			return String.join(", ", values);
+		}
+		return String.join(", ", values.subList(0, max)) + " 외 " + (values.size() - max) + "개";
 	}
 
 	/* ---------------- 안쪽 도우미 ---------------- */
@@ -361,24 +501,41 @@ final class ImpactCandidates {
 		}
 	}
 
-	/** 메소드 하나를 묶음에 적습니다. 파일 노드(F…)와 변경 대상 메소드는 적지 않습니다 */
-	private void addMethod(Group group, String id, Map<String, JsonNode> methodRows, Map<String, String> names) {
+	/**
+	 * <pre>
+	 * 메소드 하나를 묶음에 적습니다. 파일 노드(F…)와 변경 대상 메소드는 적지 않습니다.
+	 * 메소드 정보(글, 파일, 거리, 신뢰도)는 한 곳에 모아 둡니다. 영향도 결과의 methods에 없는 메소드는
+	 * 그 메소드가 든 길의 거리·신뢰도를 씁니다.
+	 * </pre>
+	 */
+	private void addMethod(Group group, String id, Map<String, JsonNode> methodRows, Map<String, String> names, int depth, int conf) {
 		if (id == null || id.startsWith("F") || this.targetMethodIds.contains(id)) {
 			return;
 		}
 		JsonNode row = methodRows.get(id);
-		String owner = ownerOf(row != null ? row.path("method").asText("") : names.get(id));
-		if (owner.length() > 0) {
-			group.owners.add(owner);
-		}
 		if (row != null) {
 			String path = row.path("path").asText("");
-			group.methods.add(row.path("method").asText("") + " (" + path + ":" + row.path("lineStart").asInt(0) + ")");
-			if (path.length() > 0) {
-				group.files.add(path);
+			this.methodText.put(id, row.path("method").asText("") + " (" + path + ":" + row.path("lineStart").asInt(0) + ")");
+			this.methodPath.put(id, path);
+			this.methodOwner.put(id, ownerOf(row.path("method").asText("")));
+			depth = row.path("depth").asInt(depth);
+			conf = rank(row.path("confidence").asText(confName(conf)));
+		} else if (!this.methodText.containsKey(id)) {
+			String name = names.get(id);
+			if (name == null || name.length() == 0) {
+				return;
 			}
-		} else if (names.containsKey(id) && names.get(id).length() > 0) {
-			group.methods.add(names.get(id));
+			this.methodText.put(id, name);
+			this.methodOwner.put(id, ownerOf(name));
+		}
+		Integer known = this.methodDepth.get(id);
+		this.methodDepth.put(id, Integer.valueOf(known == null ? depth : Math.min(known.intValue(), depth)));
+		Integer knownConf = this.methodConf.get(id);
+		this.methodConf.put(id, Integer.valueOf(knownConf == null ? conf : Math.max(knownConf.intValue(), conf)));
+		group.methodIds.add(id);
+		String owner = this.methodOwner.get(id);
+		if (owner.length() > 0) {
+			group.owners.add(owner);
 		}
 	}
 
@@ -408,7 +565,7 @@ final class ImpactCandidates {
 	}
 
 	private static String kindName(String kind) {
-		return "ENTRY".equals(kind) ? "진입점 묶음" : "SCREEN".equals(kind) ? "화면" : "클래스";
+		return "ENTRY".equals(kind) ? "진입점 묶음" : "SCREEN".equals(kind) ? "화면" : "SHARED".equals(kind) ? "공통 메소드 묶음" : "클래스";
 	}
 
 	private static void appendList(StringBuilder sb, String label, Set<String> values, int max) {
