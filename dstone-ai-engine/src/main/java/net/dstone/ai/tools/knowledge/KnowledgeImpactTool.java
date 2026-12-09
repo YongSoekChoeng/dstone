@@ -45,6 +45,11 @@ import net.dstone.common.utils.StringUtil;
  *   4) 후보 전체와 "분석이 잇지 못했을 수 있는 곳"(dstone-knowledge의 gaps)을 Markdown 한 문서로 씁니다.
  *
  * 앱도 Workflow도 모릅니다. 대상·상한·파일 경로는 모두 인자로 받습니다.
+ *
+ * knowledgeCheckTargets는 그 앞에서 변경 대상 목록을 분석 결과에 비추어 검사합니다.
+ *   이름이 분석 결과에 있는지, 줄 수가 상한 안인지는 문제로, TABLE인데 '바뀌는 것'에 그 테이블의 칸 이름이 있으면 알림으로 냅니다.
+ *   고쳐 주지는 않습니다. 결과 글(feedback)을 Agent에 넘겨 Agent가 고칩니다.
+ *   (영향도 Agent가 칸 하나가 바뀌는데 TABLE 통째로 적은 것이 6회 중 5회, 없는 테이블 이름 1회. HI-Japan 측정, 2026-12-09)
  * </pre>
  */
 @AiTool(category = ToolCategory.CODE_RAG, stepOnly = true)
@@ -58,6 +63,9 @@ public class KnowledgeImpactTool extends BaseObject {
 
 	/** 따라가는 "쓰는 테이블"의 최대 수. 넘는 테이블은 문서에 이름만 적습니다 */
 	private static final int MAX_FOLLOW_TABLES = 20;
+
+	/** 상한을 주지 않았을 때 변경 대상 줄 수 */
+	private static final int DEFAULT_MAX_TARGETS = 10;
 
 	/** 문서에 적는 "놓쳤을 수 있는 곳" 예시 수 */
 	private static final int MAX_GAP_SAMPLES = 10;
@@ -280,7 +288,237 @@ public class KnowledgeImpactTool extends BaseObject {
 		return result;
 	}
 
+	@ReplaySafe
+	@Tool(description = "변경 대상 목록(targets: {id, kind, target, change?})을 dstone-knowledge 분석 결과에 비추어 검사한다. "
+		+ "TABLE·COLUMN·STATEMENT·METHOD·TYPE 이름이 분석 결과에 있는지, 줄 수가 maxRows 안인지(문제), TABLE인데 change에 그 테이블의 칸 이름이 있는지(알림)를 본다. FILE은 보지 않는다. "
+		+ "결과 {success, ok(문제·알림이 하나도 없으면 true), problems, hints, feedback(고칠 사람에게 줄 글. ok면 빈 글)}")
+	public Map<String, Object> knowledgeCheckTargets(
+			@ToolParam(description = "프로젝트 ID(dstone-knowledge에 분석해 둔 것)") String projectId,
+			@ToolParam(description = "변경 대상 목록. 항목마다 id, kind, target, change") List<Map<String, Object>> targets,
+			@ToolParam(required = false, description = "변경 대상 줄 수 상한(기본 10). FILE 줄은 세지 않는다") Integer maxRows) {
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		if (StringUtil.isEmpty(projectId)) {
+			return fail(result, "projectId를 주십시오.");
+		}
+		List<Map<String, Object>> targetList = targets == null ? new ArrayList<Map<String, Object>>() : targets;
+		int rowLimit = maxRows == null || maxRows.intValue() <= 0 ? DEFAULT_MAX_TARGETS : maxRows.intValue();
+		long revisionId;
+		try {
+			revisionId = this.knowledgeClient.latestRevision(projectId);
+		} catch (KnowledgeCallException e) {
+			return fail(result, e.getMessage());
+		}
+
+		List<String> problems = new ArrayList<String>();
+		List<String> hints = new ArrayList<String>();
+		int rows = 0;
+		for (int i = 0; i < targetList.size(); i++) {
+			Map<String, Object> target = targetList.get(i);
+			String id = idOf(target, i);
+			String kind = text(target.get("kind")).toUpperCase(Locale.ROOT);
+			String name = text(target.get("target"));
+			if ("FILE".equals(kind)) {
+				continue;
+			}
+			rows++;
+			String label = id + " " + kind + " " + name;
+			if (name.length() == 0) {
+				problems.add(label + ": 대상이 비었습니다.");
+				continue;
+			}
+			try {
+				if ("TABLE".equals(kind)) {
+					this.checkTable(revisionId, name, text(target.get("change")), label, problems, hints);
+				} else if ("COLUMN".equals(kind)) {
+					this.checkColumn(revisionId, name, label, problems);
+				} else if ("STATEMENT".equals(kind)) {
+					this.checkStatement(revisionId, name, label, problems);
+				} else if ("METHOD".equals(kind)) {
+					List<String> ids = new ArrayList<String>();
+					String error = this.resolveMethods(revisionId, name, ids);
+					if (error != null) {
+						problems.add(label + ": " + error + " 새로 만드는 메소드면 FILE로 적으세요.");
+					}
+				} else if ("TYPE".equals(kind)) {
+					this.checkType(revisionId, name, label, problems);
+				} else {
+					problems.add(label + ": 모르는 종류입니다. TABLE / COLUMN / STATEMENT / METHOD / TYPE / FILE 가운데 하나로 적으세요.");
+				}
+			} catch (KnowledgeCallException e) {
+				problems.add(label + ": 분석 결과를 조회하지 못했습니다(" + e.getMessage() + ").");
+			}
+		}
+		if (rows > rowLimit) {
+			problems.add(0, "변경 대상이 " + rows + "줄입니다(FILE 제외). " + rowLimit + "줄 안으로 줄이세요. 값이 바뀌는 칸·SQL·메소드만 남기고, 그것을 읽기만 하는 곳은 빼세요(영향 후보가 찾습니다).");
+		}
+
+		boolean ok = problems.isEmpty() && hints.isEmpty();
+		StringBuilder feedback = new StringBuilder();
+		if (!problems.isEmpty()) {
+			feedback.append("'## 변경 대상' 표에서 고칠 것:\n");
+			for (int i = 0; i < problems.size(); i++) {
+				feedback.append("- ").append(problems.get(i)).append('\n');
+			}
+		}
+		if (!hints.isEmpty()) {
+			feedback.append("'## 변경 대상' 표에서 다시 볼 것(맞다고 보면 그대로 두어도 됩니다):\n");
+			for (int i = 0; i < hints.size(); i++) {
+				feedback.append("- ").append(hints.get(i)).append('\n');
+			}
+		}
+		result.put("success", Boolean.TRUE);
+		result.put("ok", Boolean.valueOf(ok));
+		result.put("revisionId", Long.valueOf(revisionId));
+		result.put("rows", Integer.valueOf(rows));
+		result.put("problems", problems);
+		result.put("hints", hints);
+		result.put("feedback", feedback.toString().trim());
+		result.put("message", ok ? "변경 대상 " + rows + "줄, 문제 없음" : "변경 대상 " + rows + "줄, 문제 " + problems.size() + "건, 알림 " + hints.size() + "건");
+		return result;
+	}
+
 	/* ---------------- 안쪽 도우미 ---------------- */
+
+	/**
+	 * <pre>
+	 * TABLE 대상: 그 테이블을 쓰는 SQL이 분석 결과에 있는지 봅니다.
+	 * 있으면 '바뀌는 것'(change) 글에 그 테이블의 칸 이름이 낱말로 들어 있는지 보고, 있으면 COLUMN으로 좁히라고 알립니다.
+	 * TABLE 통째로 적으면 그 테이블을 읽는 곳이 모두 후보가 되어 판정이 바뀌지 않는 칸을 읽는 곳에 쓰입니다.
+	 * </pre>
+	 */
+	private void checkTable(long revisionId, String table, String change, String label, List<String> problems, List<String> hints)
+			throws KnowledgeCallException {
+		Set<String> columns = this.columnsOf(revisionId, table);
+		if (columns == null) {
+			problems.add(label + ": 분석 결과에 이 테이블을 쓰는 SQL이 없습니다. 이름을 확인하세요. 새로 만드는 테이블이면 FILE(DDL)로 적으세요.");
+			return;
+		}
+		List<String> named = new ArrayList<String>();
+		for (String column : columns) {
+			if (containsWord(change, column)) {
+				named.add(column);
+			}
+		}
+		if (!named.isEmpty()) {
+			StringBuilder sb = new StringBuilder();
+			for (int i = 0; i < named.size(); i++) {
+				sb.append(i == 0 ? "" : ", ").append(table.toUpperCase(Locale.ROOT)).append('.').append(named.get(i));
+			}
+			hints.add(label + ": '바뀌는 것'에 칸 이름(" + String.join(", ", named) + ")이 있습니다. 새 칸이 생기거나 칸이 없어지는 것이 아니면 COLUMN "
+				+ sb + "(칸마다 한 줄)으로 적으세요.");
+		}
+	}
+
+	/** COLUMN 대상: "테이블.칸" 모양인지, 그 칸이 분석 결과에 있는지 봅니다 */
+	private void checkColumn(long revisionId, String name, String label, List<String> problems) throws KnowledgeCallException {
+		int dot = name.lastIndexOf('.');
+		if (dot <= 0 || dot == name.length() - 1) {
+			problems.add(label + ": COLUMN은 '테이블.칸' 모양으로 적으세요.");
+			return;
+		}
+		String table = name.substring(0, dot).trim();
+		String column = name.substring(dot + 1).trim().toUpperCase(Locale.ROOT);
+		Set<String> columns = this.columnsOf(revisionId, table);
+		if (columns == null) {
+			problems.add(label + ": 분석 결과에 테이블 " + table + "을 쓰는 SQL이 없습니다. 이름을 확인하세요.");
+		} else if (!columns.contains(column)) {
+			problems.add(label + ": 분석 결과의 SQL에 칸 " + column + "이 나오지 않습니다. 이름을 확인하세요. 새로 만드는 칸이면 TABLE " + table + "로 적으세요.");
+		}
+	}
+
+	/** STATEMENT 대상: "네임스페이스.ID"의 SQL이 분석 결과에 있는지 봅니다 */
+	private void checkStatement(long revisionId, String name, String label, List<String> problems) throws KnowledgeCallException {
+		int dot = name.lastIndexOf('.');
+		String namespace = dot > 0 ? name.substring(0, dot).trim() : "";
+		String statementId = dot >= 0 ? name.substring(dot + 1).trim() : name;
+		Map<String, String> params = new LinkedHashMap<String, String>();
+		if (namespace.length() > 0) {
+			params.put("namespace", namespace);
+		}
+		params.put("id", statementId);
+		params.put("size", "200");
+		JsonNode list = this.knowledgeClient.get("/api/revisions/" + revisionId + "/mappers", params).path("statements");
+		for (int i = 0; i < list.size(); i++) {
+			JsonNode row = list.get(i);
+			String ns = row.path("namespace").asText("");
+			if (statementId.equals(row.path("statementId").asText("")) && (namespace.length() == 0 || ns.equals(namespace) || ns.endsWith("." + namespace))) {
+				return;
+			}
+		}
+		problems.add(label + ": 분석 결과에 이 SQL이 없습니다. '네임스페이스.ID' 모양으로, 있는 이름을 적으세요. 새로 만드는 SQL이면 FILE로 적으세요.");
+	}
+
+	/** TYPE 대상: 그 클래스의 메소드가 분석 결과에 있는지 봅니다 */
+	private void checkType(long revisionId, String name, String label, List<String> problems) throws KnowledgeCallException {
+		Map<String, String> params = new LinkedHashMap<String, String>();
+		params.put("owner", name);
+		params.put("size", "200");
+		JsonNode list = this.knowledgeClient.get("/api/revisions/" + revisionId + "/methods", params).path("methods");
+		for (int i = 0; i < list.size(); i++) {
+			String fqn = list.get(i).path("ownerFqn").asText("");
+			if (fqn.equals(name) || fqn.endsWith("." + name)) {
+				return;
+			}
+		}
+		problems.add(label + ": 분석 결과에 이 타입이 없습니다. 패키지까지 적은 이름인지 확인하세요. 새로 만드는 타입이면 FILE로 적으세요.");
+	}
+
+	/**
+	 * <pre>
+	 * 테이블의 칸 이름(분석한 SQL에 나온 것). 그 테이블을 쓰는 SQL이 없으면 null입니다.
+	 * 칸은 그래프 노드 상세(T:테이블)의 columns에서, 있는지는 테이블 사용(/tables/{테이블})의 count로 봅니다.
+	 * </pre>
+	 */
+	private Set<String> columnsOf(long revisionId, String table) throws KnowledgeCallException {
+		String name = table.trim().toUpperCase(Locale.ROOT);
+		JsonNode usage;
+		try {
+			usage = this.knowledgeClient.get("/api/revisions/" + revisionId + "/tables/" + name, new LinkedHashMap<String, String>());
+		} catch (KnowledgeCallException e) {
+			return null;
+		}
+		if (usage.path("count").asInt(0) == 0) {
+			return null;
+		}
+		Map<String, String> params = new LinkedHashMap<String, String>();
+		params.put("id", "T:" + name);
+		JsonNode columns = this.knowledgeClient.get("/api/revisions/" + revisionId + "/graph/node", params).path("columns");
+		Set<String> result = new LinkedHashSet<String>();
+		for (int i = 0; i < columns.size(); i++) {
+			String column = columns.get(i).path("column").asText("");
+			if (column.length() > 0) {
+				result.add(column.toUpperCase(Locale.ROOT));
+			}
+		}
+		return result;
+	}
+
+	/** 글에 그 낱말이 앞뒤가 영문·숫자·밑줄이 아닌 자리로 들어 있나(대소문자 무시) */
+	static boolean containsWord(String text, String word) {
+		if (text == null || word == null || word.length() == 0) {
+			return false;
+		}
+		String upper = text.toUpperCase(Locale.ROOT);
+		String target = word.toUpperCase(Locale.ROOT);
+		int from = 0;
+		while (true) {
+			int at = upper.indexOf(target, from);
+			if (at < 0) {
+				return false;
+			}
+			int end = at + target.length();
+			boolean before = at == 0 || !isWordChar(upper.charAt(at - 1));
+			boolean after = end >= upper.length() || !isWordChar(upper.charAt(end));
+			if (before && after) {
+				return true;
+			}
+			from = at + 1;
+		}
+	}
+
+	private static boolean isWordChar(char c) {
+		return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+	}
 
 	/** "클래스#메소드"나 메소드 ID를 메소드 ID 목록으로 풉니다. 못 풀면 이유를, 풀면 null을 돌려줍니다 */
 	private String resolveMethods(long revisionId, String target, List<String> ids) {

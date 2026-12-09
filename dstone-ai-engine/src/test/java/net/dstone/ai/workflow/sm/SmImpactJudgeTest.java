@@ -16,12 +16,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
+import net.dstone.ai.support.ScriptedChatModel;
 import net.dstone.ai.support.WorkflowStepper;
 import net.dstone.ai.support.WorkflowTestBase;
 
 /**
  * <pre>
- * sm-workflow의 영향 후보 구간(step98~103)을 LLM 없이 확인합니다.
+ * sm-workflow의 영향 후보 구간(step98~106)을 LLM 없이 확인합니다.
  * - 영향도분석서의 '## 변경 대상' 표를 행 목록으로 읽는다(step98).
  * - 후보마다 판정 Agent를 부르고, 판정을 끝내지 못한 후보는 '판정 못 함'으로 문서와 승인 요약에 남긴다(step100~103).
  * - 후보를 모으지 못했으면 지난 판정이 남지 않는다.
@@ -133,5 +134,47 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		String doc = (String) flow.state("impactJudgementText");
 		assertThat(doc).contains("영향 후보를 모으지 못했습니다: 실패: 분석이 끝난 리비전이 없는 프로젝트입니다").contains("판정한 후보 없음").doesNotContain("C-09");
 		assertThat((String) flow.state("impactDigest")).doesNotContain("C-09");
+	}
+
+	@Test
+	void 변경_대상_검사에_걸리면_표를_한_번_고치고_다시_읽는다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path folder = this.workDir.resolve(NOW);
+		Files.createDirectories(folder);
+		Path impact = folder.resolve("02.impact.md");
+		Files.writeString(impact, "# 영향도분석서\n\n## 변경 대상\n| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|\n"
+			+ "| T-01 | TABLE | TB_ORDER |  | B-01 | ORDER_AMT를 다시 계산한다 |\n", StandardCharsets.UTF_8);
+		String feedback = "'## 변경 대상' 표에서 다시 볼 것(맞다고 보면 그대로 두어도 됩니다):\n- T-01 TABLE TB_ORDER: COLUMN TB_ORDER.ORDER_AMT로 적으세요.";
+		Map<String, Object> check = new LinkedHashMap<String, Object>();
+		check.put("success", Boolean.TRUE);
+		check.put("ok", Boolean.FALSE);
+		check.put("feedback", feedback);
+
+		// 검사 결과는 dstone-knowledge가 있어야 해서 state에 직접 넣는다(Tool 자체는 KnowledgeImpactToolTest)
+		WorkflowStepper flow = this.flow();
+		flow.put("impactTargetCheck", check);
+		flow.jumpTo("step105");
+		flow.step("step105");
+		assertThat(flow.currentStepId()).isEqualTo("step106");
+
+		this.chatModel.answerToolCalls("editFileTexts", "{\"filePath\": \"" + impact.toString().replace("\\", "/")
+			+ "\", \"edits\": [{\"before\": \"| T-01 | TABLE | TB_ORDER |\", \"after\": \"| T-01 | COLUMN | TB_ORDER.ORDER_AMT |\"}]}");
+		this.chatModel.answer("T-01을 COLUMN으로 고쳤습니다.");
+		flow.step("step106");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("COLUMN TB_ORDER.ORDER_AMT로 적으세요");
+		// 고친 뒤 표를 다시 읽는다
+		assertThat(flow.currentStepId()).isEqualTo("step98");
+		flow.step("step98");
+		assertThat(((Map<?, ?>) ((List<?>) flow.state("impactTargets")).get(0)).get("target")).isEqualTo("TB_ORDER.ORDER_AMT");
+
+		// 다시 걸려도 같은 결정 안에서는 또 고치지 않고 후보를 모으러 간다
+		flow.put("impactTargetCheck", check);
+		flow.jumpTo("step105");
+		flow.step("step105");
+		assertThat(flow.currentStepId()).isEqualTo("step106");
+		flow.step("step106");
+		assertThat(flow.currentStepId()).isEqualTo("step99");
+		// 처음 고칠 때 부른 두 번(Tool 호출, 마무리 답)뿐이다
+		assertThat(this.chatModel.prompts()).hasSize(2);
 	}
 }

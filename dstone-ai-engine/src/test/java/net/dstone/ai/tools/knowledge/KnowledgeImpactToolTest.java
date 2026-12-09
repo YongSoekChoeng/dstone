@@ -74,6 +74,18 @@ public class KnowledgeImpactToolTest {
 		public JsonNode get(String path, Map<String, String> params) throws KnowledgeCallException {
 			this.calls.add(path + " " + params);
 			try {
+				if (path.endsWith("/tables/TB_ORDER")) {
+					return MAPPER.readTree("{\"table\":\"TB_ORDER\",\"count\":2,\"usage\":[]}");
+				}
+				if (path.contains("/tables/")) {
+					return MAPPER.readTree("{\"count\":0,\"usage\":[]}");
+				}
+				if (path.endsWith("/graph/node")) {
+					return MAPPER.readTree("{\"columns\":[{\"column\":\"ORDER_NO\"},{\"column\":\"ORDER_AMT\"},{\"column\":\"AMT\"}]}");
+				}
+				if (path.endsWith("/mappers")) {
+					return MAPPER.readTree("{\"statements\":[{\"namespace\":\"Order\",\"statementId\":\"updateAmtList\"},{\"namespace\":\"Order\",\"statementId\":\"updateAmt\"}]}");
+				}
 				if (path.endsWith("/methods")) {
 					return MAPPER.readTree("{\"methods\":[{\"methodId\":\"t1\",\"ownerFqn\":\"a.OrderService\"},{\"methodId\":\"zz\",\"ownerFqn\":\"other.OrderService2\"}]}");
 				}
@@ -198,5 +210,49 @@ public class KnowledgeImpactToolTest {
 		assertThat(a.methods).containsExactly("x.A#a() (A.java:1)");
 		assertThat(a.files).containsExactly("A.java");
 		assertThat(ImpactCandidates.brief(a)).contains("- 거치는 공통 메소드(따로 판정하는 묶음): C-02 Service, C-01 Dao");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void 변경_대상을_분석_결과에_비추어_검사하고_고칠_글만_낸다() {
+		FakeClient client = new FakeClient();
+		List<Map<String, Object>> targets = new ArrayList<Map<String, Object>>();
+		// 칸 이름이 든 TABLE(알림), 있는 COLUMN, 없는 칸, 있는 SQL, 없는 SQL, 없는 테이블, 있는 메소드·타입, FILE(보지 않음)
+		targets.add(target("T-01", "TABLE", "tb_order", "", "미납 회차의 ORDER_AMT를 다시 계산한다(ORDER_AMT_X는 칸 이름이 아님)"));
+		targets.add(target("T-02", "COLUMN", "TB_ORDER.ORDER_AMT", "", ""));
+		targets.add(target("T-03", "COLUMN", "TB_ORDER.NO_COL", "", ""));
+		targets.add(target("T-04", "STATEMENT", "Order.updateAmt", "", ""));
+		targets.add(target("T-05", "STATEMENT", "Order.updateAm", "", ""));
+		targets.add(target("T-06", "TABLE", "TB_NONE", "", ""));
+		targets.add(target("T-07", "METHOD", "a.OrderService#save", "", ""));
+		targets.add(target("T-08", "TYPE", "a.OrderService", "", ""));
+		targets.add(target("T-09", "FILE", "", "/src/new.jsp", ""));
+
+		Map<String, Object> result = this.tool(client).knowledgeCheckTargets("myApp", targets, Integer.valueOf(7));
+
+		assertThat(result.get("success")).isEqualTo(Boolean.TRUE);
+		assertThat(result.get("ok")).isEqualTo(Boolean.FALSE);
+		assertThat(result.get("rows")).isEqualTo(Integer.valueOf(8));
+		List<String> problems = (List<String>) result.get("problems");
+		assertThat(problems).hasSize(4);
+		assertThat(problems.get(0)).startsWith("변경 대상이 8줄입니다(FILE 제외). 7줄 안으로");
+		assertThat(problems.get(1)).startsWith("T-03 COLUMN TB_ORDER.NO_COL: 분석 결과의 SQL에 칸 NO_COL이 나오지 않습니다");
+		assertThat(problems.get(2)).startsWith("T-05 STATEMENT Order.updateAm: 분석 결과에 이 SQL이 없습니다");
+		assertThat(problems.get(3)).startsWith("T-06 TABLE TB_NONE: 분석 결과에 이 테이블을 쓰는 SQL이 없습니다");
+		// 낱말로 들어 있는 칸만 알린다(ORDER_AMT_X 안의 ORDER_AMT, AMT는 낱말이 아님)
+		List<String> hints = (List<String>) result.get("hints");
+		assertThat(hints).containsExactly("T-01 TABLE tb_order: '바뀌는 것'에 칸 이름(ORDER_AMT)이 있습니다. 새 칸이 생기거나 칸이 없어지는 것이 아니면 COLUMN TB_ORDER.ORDER_AMT(칸마다 한 줄)으로 적으세요.");
+		assertThat((String) result.get("feedback")).startsWith("'## 변경 대상' 표에서 고칠 것:\n- 변경 대상이 8줄")
+			.contains("'## 변경 대상' 표에서 다시 볼 것(맞다고 보면 그대로 두어도 됩니다):\n- T-01");
+	}
+
+	@Test
+	void 걸린_것이_없으면_ok이고_고칠_글은_비어_있다() {
+		List<Map<String, Object>> targets = new ArrayList<Map<String, Object>>();
+		targets.add(target("T-01", "COLUMN", "TB_ORDER.AMT", "", "금액을 다시 계산"));
+		targets.add(target("T-02", "TABLE", "TB_ORDER", "", "새 칸을 더한다"));
+		Map<String, Object> result = this.tool(new FakeClient()).knowledgeCheckTargets("myApp", targets, null);
+		assertThat(result.get("ok")).isEqualTo(Boolean.TRUE);
+		assertThat(result.get("feedback")).isEqualTo("");
 	}
 }
