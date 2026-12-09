@@ -80,6 +80,22 @@ class FileToolReadTest {
 	}
 
 	@Test
+	void 번호나_강조를_붙인_제목도_같은_제목으로_찾는다() throws Exception {
+		Path doc = this.dir.resolve("impact.md");
+		Files.writeString(doc, "# 영향도\n## 3. **참고 기능** (본뜰 기능):\n- /a.jsp\n## 변경 대상 목록\n다른 절\n## 4) `변경 대상`\n표\n## 끝\n", StandardCharsets.UTF_8);
+
+		assertThat(this.tool.readMarkdownSection(doc.toString(), "참고 기능", null)).isEqualTo("- /a.jsp");
+		// 글자가 다른 제목('변경 대상 목록')은 같은 제목이 아니다
+		assertThat(this.tool.readMarkdownSection(doc.toString(), "변경 대상", null)).isEqualTo("표");
+		// 글자가 같은 제목이 있으면 그것이 먼저다
+		Files.writeString(doc, "## 1. 끝\n가\n## 끝\n나\n", StandardCharsets.UTF_8);
+		assertThat(this.tool.readMarkdownSection(doc.toString(), "끝", null)).isEqualTo("나");
+		assertThat(FileTool.sameHeading("IV. 변경 대상：", "변경 대상")).isTrue();
+		assertThat(FileTool.sameHeading("변경 대상 목록", "변경 대상")).isFalse();
+		assertThat(FileTool.sameHeading("2026 계획", "계획")).isFalse();
+	}
+
+	@Test
 	void 인자_하나짜리는_설정값을_쓴다() {
 		assertThat(this.tool.readFile(this.file.toString())).contains("앞 10자만");
 	}

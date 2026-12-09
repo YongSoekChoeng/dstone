@@ -134,14 +134,19 @@ class DocumentToolTest {
 			+ "\n## 결정 필요 사항\n없음\n", StandardCharsets.UTF_8);
 		DocumentTool tool = this.tool();
 
-		Object rows = tool.readMarkdownTable(doc.toString(), "변경 대상", List.of("id", "kind", "target", "change"), null);
+		Map<String, String> columns = new LinkedHashMap<String, String>();
+		columns.put("id", "ID");
+		columns.put("kind", "종류");
+		columns.put("target", "대상");
+		columns.put("change", "바뀌는 것");
+		Object rows = tool.readMarkdownTable(doc.toString(), "변경 대상", columns, null);
 		assertThat(rows).isInstanceOf(List.class);
 		List<?> list = (List<?>) rows;
 		assertThat(list).hasSize(2);
 		assertThat(list.get(0)).isEqualTo(Map.of("id", "T-01", "kind", "TABLE", "target", "JI_ED_AMT_DUE", "change", "컬럼 추가 | 금액 나눔"));
 		assertThat(((Map<?, ?>) list.get(1)).get("target")).isEqualTo("a.B#save");
 
-		// keys를 비우면 머리줄 글자가 키다
+		// columns를 비우면 머리줄 글자가 키다
 		Object byHeader = tool.readMarkdownTable(doc.toString(), "변경 대상", null, null);
 		assertThat(((Map<?, ?>) ((List<?>) byHeader).get(0)).get("종류")).isEqualTo("TABLE");
 
@@ -149,6 +154,26 @@ class DocumentToolTest {
 		assertThat(tool.readMarkdownTable(doc.toString(), "결정 필요 사항", null, Boolean.TRUE)).isEqualTo(List.of());
 		assertThat(((Map<?, ?>) tool.readMarkdownTable(doc.toString(), "결정 필요 사항", null, null)).get("success")).isEqualTo(false);
 		assertThat(tool.readMarkdownTable(doc.toString(), "없는 절", null, Boolean.TRUE)).isEqualTo(List.of());
+	}
+
+	@Test
+	void 표의_칸은_순서가_아니라_머리줄_이름으로_찾고_없으면_실패한다() throws Exception {
+		Path doc = this.dir.resolve("02.impact.md");
+		Files.writeString(doc, "## 변경 대상\n| 종류 | **ID** | 설명(참고) | 바뀌는 것 |\n|---|---|---|---|\n| **METHOD** | T-01 | x | 증액 반영 |\n", StandardCharsets.UTF_8);
+		DocumentTool tool = this.tool();
+		Map<String, String> columns = new LinkedHashMap<String, String>();
+		columns.put("id", "ID");
+		columns.put("kind", "종류");
+		columns.put("change", "바뀌는것");
+
+		Object rows = tool.readMarkdownTable(doc.toString(), "변경 대상", columns, null);
+		assertThat(((List<?>) rows).get(0)).isEqualTo(Map.of("id", "T-01", "kind", "METHOD", "change", "증액 반영"));
+
+		// 칸이 없으면 optional이어도 실패이고, 어느 칸이 없는지와 표의 머리줄을 알려 준다
+		columns.put("target", "대상");
+		Map<?, ?> failed = (Map<?, ?>) tool.readMarkdownTable(doc.toString(), "변경 대상", columns, Boolean.TRUE);
+		assertThat(failed.get("success")).isEqualTo(false);
+		assertThat(String.valueOf(failed.get("message"))).contains("[대상] 칸이 없습니다").contains("종류, ID, 설명(참고)");
 	}
 
 }

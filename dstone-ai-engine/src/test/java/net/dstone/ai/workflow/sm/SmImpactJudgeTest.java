@@ -177,4 +177,50 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		// 처음 고칠 때 부른 두 번(Tool 호출, 마무리 답)뿐이다
 		assertThat(this.chatModel.prompts()).hasSize(2);
 	}
+
+	@Test
+	void 변경_대상_표를_못_읽으면_이유를_붙여_한_번_다시_쓰게_한다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path folder = this.workDir.resolve(NOW);
+		Files.createDirectories(folder);
+		Path impact = folder.resolve("02.impact.md");
+		WorkflowStepper flow = this.flow();
+
+		// 모델마다 다른 꾸밈: 제목 번호·강조, 칸 순서 바뀜, 칸 하나 더함. 그래도 값은 제 키로 간다
+		Files.writeString(impact, "# 영향도분석서\n\n## 4. **변경 대상** (T-ID)\n| 종류 | ID | **대상** | 비고 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|---|\n"
+			+ "| **COLUMN** | T-01 | `TB_ORDER.ORDER_AMT` | 금액 | /src/Order.java | B-01 | 다시 계산한다 |\n", StandardCharsets.UTF_8);
+		flow.jumpTo("step98");
+		flow.step("step98");
+		assertThat(flow.currentStepId()).isEqualTo("step104");
+		assertThat(((List<?>) flow.state("impactTargets")).get(0)).isEqualTo(Map.of("id", "T-01", "kind", "COLUMN", "target", "TB_ORDER.ORDER_AMT",
+			"file", "/src/Order.java", "behavior", "B-01", "change", "다시 계산한다"));
+
+		// 계약한 칸('대상')이 없으면 빈 목록으로 넘기지 않고, 이유를 붙여 다시 쓰게 한다
+		Files.writeString(impact, "# 영향도분석서\n\n## 변경 대상\n| ID | 종류 | 이름 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|\n"
+			+ "| T-01 | COLUMN | TB_ORDER.ORDER_AMT |  | B-01 | 다시 계산한다 |\n", StandardCharsets.UTF_8);
+		flow.jumpTo("step98");
+		flow.step("step98");
+		assertThat(flow.currentStepId()).isEqualTo("step107");
+		assertThat((String) flow.state("impactCandidatesError")).contains("[대상] 칸이 없습니다").contains("이름");
+
+		this.chatModel.answerToolCalls("editFileTexts", "{\"filePath\": \"" + impact.toString().replace("\\", "/")
+			+ "\", \"edits\": [{\"before\": \"| ID | 종류 | 이름 |\", \"after\": \"| ID | 종류 | 대상 |\"}]}");
+		this.chatModel.answer("머리줄의 '이름'을 '대상'으로 고쳤습니다.");
+		flow.step("step107");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("[대상] 칸이 없습니다").contains("| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |");
+		assertThat(flow.currentStepId()).isEqualTo("step98");
+		flow.step("step98");
+		assertThat(flow.currentStepId()).isEqualTo("step104");
+		assertThat(((Map<?, ?>) ((List<?>) flow.state("impactTargets")).get(0)).get("target")).isEqualTo("TB_ORDER.ORDER_AMT");
+
+		// 같은 결정 안에서 또 못 읽으면 다시 쓰지 않고 승인으로 가서 이유를 보인다
+		Files.writeString(impact, "# 영향도분석서\n\n## 구분\n없음\n", StandardCharsets.UTF_8);
+		flow.jumpTo("step98");
+		flow.step("step98");
+		assertThat(flow.currentStepId()).isEqualTo("step107");
+		flow.step("step107");
+		assertThat(flow.currentStepId()).isEqualTo("step09");
+		assertThat((String) flow.state("impactCandidatesError")).contains("변경 대상");
+		assertThat(this.chatModel.prompts()).hasSize(2);
+	}
 }

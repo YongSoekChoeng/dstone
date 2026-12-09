@@ -23,7 +23,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   writeJson       값을 JSON 파일로 저장한다(원본으로 남길 때)
  *   readJson        JSON 파일을 읽어 값으로 돌려준다(사람이나 다른 Agent가 고친 원본을 다시 state로 가져올 때)
  *   renderTemplate  템플릿에 값을 채워 글을 만들고, outputFile을 적으면 그 파일로도 저장한다(문서 그리기)
- *   readMarkdownTable  Markdown 문서의 제목 하나 아래 첫 표를 행 목록으로 읽는다(Agent나 사람이 문서 안 표로 적은 값을 state로 가져올 때)
+ *   readMarkdownTable  Markdown 문서의 제목 하나 아래 첫 표를 행 목록으로 읽는다(Agent나 사람이 문서 안 표로 적은 값을 state로 가져올 때). 칸은 머리줄 이름으로 찾는다
  *
  * 왜 두는가:
  * 모델은 정해진 칸을 채우는 일은 잘하지만, 긴 문서를 자유롭게 쓰다 보면 빠뜨리거나 출력 한도에서 맴돕니다.
@@ -135,56 +135,115 @@ public class DocumentTool {
 	 *   값을 따로 JSON 파일로 두면, 문서를 고치는 Agent(document-revise-agent)가 문서만 고치고 JSON은 옛날 것으로 남거나,
 	 *   JSON 끝에 수정 이력을 덧붙여 깨뜨립니다. 표가 문서 안에 있으면 사람과 Agent가 고친 그대로를 읽습니다.
 	 *
-	 * - 맵의 키는 keys를 주면 칸 순서대로 그 이름이고, 비우면 머리줄의 글자입니다.
-	 * - 칸 안의 \|는 | 로 읽고, 칸 전체를 감싼 `백틱`은 뗍니다. 모든 칸이 비었거나 '-'인 줄은 건너뜁니다.
-	 * - 제목이나 표가 없으면 실패입니다. optional이 true면 빈 목록입니다(파일을 못 읽는 것은 그대로 실패).
+	 * 모델이 바뀌어도 읽은 값이 어긋나지 않게 하려는 규칙:
+	 * - 칸은 순서가 아니라 머리줄 이름으로 찾습니다. columns에 "키: 머리줄 이름"을 적으면 그 키로 담습니다.
+	 *   머리줄 이름은 꾸밈(**, `, 끝의 괄호 설명)과 공백, 대소문자를 가리지 않고 견줍니다. 칸 순서가 바뀌거나 칸이 늘어도 값은 제 키로 갑니다.
+	 * - columns에 적은 칸이 머리줄에 없으면 실패입니다(어느 칸이 없는지, 표에 있는 칸이 무엇인지 알려 줍니다).
+	 *   예전처럼 칸 순서로 담으면, 모델이 칸 하나를 더하거나 순서를 바꿀 때 값이 엉뚱한 키에 들어가도 아무도 모릅니다.
+	 * - columns를 비우면 머리줄의 글자가 키입니다.
+	 * - 제목은 FileTool.readMarkdownSection과 같은 방법으로 찾습니다(번호·강조·끝 괄호를 붙인 제목도 찾음).
+	 * - 칸 안의 \|는 | 로 읽고, 칸 전체를 감싼 `백틱`과 **강조**는 뗍니다. 모든 칸이 비었거나 '-'인 줄은 건너뜁니다.
+	 * - 제목이나 표가 없으면 실패입니다. optional이 true면 빈 목록입니다(파일을 못 읽는 것과 칸이 없는 것은 그대로 실패).
+	 *   반드시 있어야 하는 표는 optional을 두지 말고, 실패를 받아 Agent에게 고치게 하거나 사람에게 보이세요.
 	 * </pre>
 	 */
 	@ReplaySafe(read = { "fileFullPath" })
-	@Tool(description = "Markdown 문서에서 제목 heading('#' 제외) 아래의 첫 표를 줄마다 맵 하나인 목록으로 돌려준다. keys를 주면 칸 순서대로 그 이름을 키로 쓰고, 비우면 머리줄 글자를 쓴다. "
-		+ "optional이 true면 제목이나 표가 없어도 빈 목록을 돌려준다.")
+	@Tool(description = "Markdown 문서에서 제목 heading('#' 제외) 아래의 첫 표를 줄마다 맵 하나인 목록으로 돌려준다. columns에 {키: 머리줄 이름}을 주면 머리줄 이름으로 칸을 찾아 그 키로 담고, "
+		+ "그 칸이 표에 없으면 실패한다. 비우면 머리줄 글자를 키로 쓴다. optional이 true면 제목이나 표가 없어도 빈 목록을 돌려준다.")
 	public Object readMarkdownTable(
 			@ToolParam(description = "Markdown 파일의 절대경로") String fileFullPath,
 			@ToolParam(description = "표가 있는 절의 제목. '#'는 빼고 적는다") String heading,
-			@ToolParam(required = false, description = "칸 순서대로 쓸 키 이름 목록. 비우면 머리줄 글자") List<String> keys,
+			@ToolParam(required = false, description = "키 → 머리줄 이름. 예: {id: ID, kind: 종류}. 비우면 머리줄 글자를 키로 쓴다") Map<String, String> columns,
 			@ToolParam(required = false, description = "제목이나 표가 없어도 되면 true") Boolean optional) {
 		String section = this.fileTool.readMarkdownSection(fileFullPath, heading, Boolean.TRUE);
 		if (section.startsWith("실패")) {
 			return failure(section.substring(section.indexOf(':') + 1).trim());
 		}
-		List<Map<String, Object>> rows = parseTable(section, keys);
-		if (rows == null) {
+		List<String> header = new ArrayList<String>();
+		List<List<String>> body = parseTable(section, header);
+		if (body == null) {
 			if (Boolean.TRUE.equals(optional)) {
 				return new ArrayList<Map<String, Object>>();
 			}
-			return failure("제목 '" + heading + "' 아래에 표가 없습니다: " + fileFullPath);
+			return failure("'" + heading + "' 제목 아래에 표가 없습니다: " + fileFullPath);
+		}
+		// 키마다 머리줄에서 몇 번째 칸인지 찾는다
+		Map<String, Integer> index = new LinkedHashMap<String, Integer>();
+		if (columns == null || columns.isEmpty()) {
+			for (int c = 0; c < header.size(); c++) {
+				if (header.get(c).length() > 0 && !index.containsKey(header.get(c))) {
+					index.put(header.get(c), Integer.valueOf(c));
+				}
+			}
+		} else {
+			List<String> missing = new ArrayList<String>();
+			for (Map.Entry<String, String> column : columns.entrySet()) {
+				int found = findColumn(header, column.getValue());
+				if (found < 0) {
+					missing.add(column.getValue());
+				} else {
+					index.put(column.getKey(), Integer.valueOf(found));
+				}
+			}
+			if (!missing.isEmpty()) {
+				return failure("'" + heading + "' 표에 " + missing + " 칸이 없습니다. 표의 머리줄: " + header + " (" + fileFullPath + ")");
+			}
+		}
+		List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
+		for (int r = 0; r < body.size(); r++) {
+			List<String> cells = body.get(r);
+			Map<String, Object> row = new LinkedHashMap<String, Object>();
+			for (Map.Entry<String, Integer> entry : index.entrySet()) {
+				int c = entry.getValue().intValue();
+				row.put(entry.getKey(), c < cells.size() ? cells.get(c) : "");
+			}
+			rows.add(row);
 		}
 		return rows;
 	}
 
+	/** 머리줄에서 이름이 같은 칸의 위치. 꾸밈·공백·대소문자는 가리지 않습니다. 없으면 -1 */
+	private static int findColumn(List<String> header, String name) {
+		String wanted = plainColumn(name);
+		for (int c = 0; c < header.size(); c++) {
+			if (wanted.length() > 0 && wanted.equalsIgnoreCase(plainColumn(header.get(c)))) {
+				return c;
+			}
+		}
+		return -1;
+	}
+
+	private static String plainColumn(String name) {
+		return FileTool.plainHeading(name).replaceAll("\\s+", "");
+	}
+
 	/**
-	 * 글에서 첫 Markdown 표를 읽습니다. 표가 없으면 null입니다(머리줄만 있고 줄이 없으면 빈 목록).
+	 * <pre>
+	 * 글에서 첫 Markdown 표를 읽습니다. 머리줄은 header에 담고, 줄마다 칸 목록을 돌려줍니다.
+	 * 표가 없으면 null입니다(머리줄만 있고 줄이 없으면 빈 목록).
+	 * </pre>
 	 *
-	 * @param text 표가 든 글
-	 * @param keys 칸 순서대로 쓸 키 이름. 비우면 머리줄 글자
+	 * @param text   표가 든 글
+	 * @param header 머리줄 칸을 담을 목록
 	 */
-	static List<Map<String, Object>> parseTable(String text, List<String> keys) {
+	static List<List<String>> parseTable(String text, List<String> header) {
 		String[] lines = text == null ? new String[0] : text.split("\r?\n");
-		List<String> header = null;
+		boolean headerSeen = false;
 		boolean separatorSeen = false;
-		List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
+		List<List<String>> rows = new ArrayList<List<String>>();
 		for (int i = 0; i < lines.length; i++) {
 			String line = lines[i].trim();
 			if (!line.startsWith("|")) {
-				if (header != null) {
+				if (headerSeen) {
 					// 표가 끝났다
 					break;
 				}
 				continue;
 			}
 			List<String> cells = splitCells(line);
-			if (header == null) {
-				header = cells;
+			if (!headerSeen) {
+				headerSeen = true;
+				header.addAll(cells);
 				continue;
 			}
 			if (!separatorSeen) {
@@ -196,16 +255,9 @@ public class DocumentTool {
 			if (isBlankRow(cells)) {
 				continue;
 			}
-			Map<String, Object> row = new LinkedHashMap<String, Object>();
-			for (int c = 0; c < cells.size(); c++) {
-				String key = keys != null && c < keys.size() ? keys.get(c) : c < header.size() ? header.get(c) : "col" + (c + 1);
-				if (key != null && key.length() > 0) {
-					row.put(key, cells.get(c));
-				}
-			}
-			rows.add(row);
+			rows.add(cells);
 		}
-		return header == null ? null : rows;
+		return headerSeen ? rows : null;
 	}
 
 	/** "| a | b \| c |" → [a, b | c]. 칸 전체를 감싼 백틱은 뗍니다 */
@@ -237,6 +289,9 @@ public class DocumentTool {
 
 	private static String unquote(String cell) {
 		String value = cell.trim();
+		if (value.length() >= 4 && value.startsWith("**") && value.endsWith("**") && value.indexOf("**", 2) == value.length() - 2) {
+			value = value.substring(2, value.length() - 2).trim();
+		}
 		if (value.length() >= 2 && value.startsWith("`") && value.endsWith("`") && value.indexOf('`', 1) == value.length() - 1) {
 			value = value.substring(1, value.length() - 1).trim();
 		}

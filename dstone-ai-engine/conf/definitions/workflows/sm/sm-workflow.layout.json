@@ -348,6 +348,10 @@
       "x" : 610,
       "y" : 546
     },
+    "step107" : {
+      "x" : 898,
+      "y" : 546
+    },
     "step104" : {
       "x" : 610,
       "y" : 632
@@ -2199,6 +2203,10 @@
     "step97|onFailure|" : {
       "source" : "right",
       "target" : "left"
+    },
+    "step98|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
     }
   },
   "groups" : [ {
@@ -2220,7 +2228,7 @@
   }, {
     "title" : "영향 후보",
     "color" : "teal",
-    "steps" : [ "step98", "step104", "step105", "step106", "step99", "step100", "step101", "step102", "step103" ]
+    "steps" : [ "step98", "step107", "step104", "step105", "step106", "step99", "step100", "step101", "step102", "step103" ]
   }, {
     "title" : "설계",
     "color" : "purple",

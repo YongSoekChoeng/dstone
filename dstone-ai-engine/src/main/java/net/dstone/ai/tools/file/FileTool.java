@@ -523,6 +523,8 @@ public class FileTool {
 	 * 엔진이나 Tool이 특정 문서 양식을 알 필요가 없도록, 어느 제목을 읽을지는 Workflow가 정합니다.
 	 *
 	 * - heading은 '#'를 뺀 제목 글자입니다. 앞뒤 공백과 대소문자는 가리지 않습니다.
+	 *   글자가 같은 제목이 없으면 꾸밈을 뗀 모양으로 한 번 더 찾습니다(sameHeading). 모델마다 제목에 번호("4. ")나
+	 *   강조(**), 끝의 괄호 설명, 콜론을 붙이는 버릇이 달라서, 그것 때문에 절을 못 찾고 조용히 넘어가지 않게 하려는 것입니다.
 	 * - 내용은 그 제목 다음 줄부터, 같은 수준이거나 더 높은 수준의 다음 제목 앞까지입니다(더 낮은 수준의 하위 제목은 내용에 포함).
 	 * - 파일이 없거나 제목이 없거나 내용이 비어 있으면 "실패: ..."로 돌려줍니다. TOOL step은 이것을 실패로 봅니다.
 	 * - optional이 true면 없어도 되는 절이라는 뜻이라, 제목이 없거나 내용이 비었을 때 빈 글을 돌려줍니다(파일을 못 읽는 것은 그대로 실패).
@@ -548,14 +550,18 @@ public class FileTool {
 		}
 		String wanted = heading.trim();
 		String[] lines = contents.split("\r?\n", -1);
+		// 글자가 같은 제목을 먼저, 없으면 꾸밈을 뗀 모양이 같은 제목을 찾는다
+		int start = findHeading(lines, wanted, false);
+		if (start < 0) {
+			start = findHeading(lines, wanted, true);
+		}
 		int level = -1;
 		StringBuilder section = new StringBuilder();
-		for (String line : lines) {
+		for (int i = start < 0 ? lines.length : start; i < lines.length; i++) {
+			String line = lines[i];
 			int lineLevel = headingLevel(line);
 			if (level < 0) {
-				if (lineLevel > 0 && line.substring(lineLevel).trim().equalsIgnoreCase(wanted)) {
-					level = lineLevel;
-				}
+				level = lineLevel;
 				continue;
 			}
 			if (lineLevel > 0 && lineLevel <= level) {
@@ -574,6 +580,43 @@ public class FileTool {
 			return "실패: 제목 '" + wanted + "' 아래에 내용이 없습니다: " + fileFullPath;
 		}
 		return text;
+	}
+
+	/** 제목 줄의 위치. loose면 꾸밈을 뗀 모양으로 견줍니다. 없으면 -1 */
+	private static int findHeading(String[] lines, String wanted, boolean loose) {
+		for (int i = 0; i < lines.length; i++) {
+			int lineLevel = headingLevel(lines[i]);
+			if (lineLevel == 0) {
+				continue;
+			}
+			String text = lines[i].substring(lineLevel).trim();
+			if (loose ? sameHeading(text, wanted) : text.equalsIgnoreCase(wanted)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/**
+	 * <pre>
+	 * 꾸밈을 뗀 제목이 같은지 봅니다. 떼는 것: 강조·코드 표시(* _ `), 앞의 번호("4.", "4.1", "4)", "IV.", "가.", 두 자리까지),
+	 * 끝의 괄호 설명("(T-ID)", "（…）"), 끝의 콜론, 겹친 공백. 대소문자는 가리지 않습니다.
+	 * 예: "## 4. **변경 대상** (이번에 바뀌는 것):" 은 "변경 대상"과 같습니다. "변경 대상 목록"은 다릅니다.
+	 * </pre>
+	 */
+	static boolean sameHeading(String text, String wanted) {
+		String a = plainHeading(text);
+		return a.length() > 0 && a.equalsIgnoreCase(plainHeading(wanted));
+	}
+
+	/** 꾸밈을 뗀 제목 글자(sameHeading 참고). 표 머리줄 이름을 견줄 때도 씁니다 */
+	static String plainHeading(String text) {
+		String value = text == null ? "" : text.replace("*", "").replace("`", "").replace("_", " ").trim();
+		value = value.replaceFirst("^(\\d{1,2}(\\.\\d{1,2})*[.)]?|[IVXivx]+[.)]|[가-하][.)])\\s+", "");
+		value = value.replaceFirst("[:：]\\s*$", "").trim();
+		value = value.replaceFirst("\\s*[(（][^()（）]*[)）]\\s*$", "").trim();
+		value = value.replaceFirst("[:：]\\s*$", "").trim();
+		return value.replaceAll("\\s+", " ");
 	}
 
 	/** 마크다운 제목 줄이면 '#'의 개수(1~6), 아니면 0을 돌려줍니다. "#" 다음에 공백이 있어야 제목입니다. */
