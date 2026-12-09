@@ -1747,3 +1747,34 @@ I've built the A+B change and started a full measurement: 3 runs from the impact
   - New: one check-Tool test, one test for the fix flow and its once-per-decision limit.
   - Full suite: ran all 425 tests, none failed.
 - **Docs:** the three docs were updated to match, and the designer layout file got positions for the three new nodes.
+
+---
+
+## 질문
+
+한글로 표현해줘.
+
+---
+
+## 답변
+
+앞의 보고를 한글로 다시 씁니다. 변경 대상 검사를 넣은 흐름으로, 영향도 분석부터 끝까지 3회를 지금 돌리고 있습니다(15~20분). 끝나면 고치기 전 결과와 비교해 보고하겠습니다.
+
+**고친 것** (아직 커밋하지 않았습니다)
+- **A. 검사한 뒤 되돌리기:** `KnowledgeImpactTool.java`에 `knowledgeCheckTargets`를 더했습니다.
+  - **문제:** 이름이 분석 결과에 없거나, 변경 대상이 10줄을 넘을 때
+  - **알림:** TABLE로 적었는데 '바뀌는 것'에 그 테이블의 칸 이름이 들어 있을 때
+  - 직접 고치지는 않고 고칠 글만 냅니다.
+- **Workflow (`sm-workflow.yml` 3.3.0):** 검사(`step104`) → 갈림(`step105`) → 고치기(`step106`)를 넣었습니다.
+  - `document-revise-agent`가 표만 고치고, 사람의 결정마다 한 번만 합니다.
+  - 고친 뒤에는 표를 다시 읽고 다시 검사합니다.
+  - step 이름 앞 순번은 27부터 3씩 밀렸습니다(영향도 승인은 35).
+- **B. 승인 화면:** 한 번 고친 뒤에도 남은 것은 영향도 승인 화면에 알림으로 보입니다.
+- **원칙:** `.claude/docs/ai-engine-agent-principles.md`에 'Tool로 옮길 일과 LLM에 남길 일'을 적었습니다.
+  - Tool에는 계산하면 답이 하나로 정해지는 일만 둡니다.
+  - Tool은 문제를 고쳐 주지 않고 LLM에 되돌립니다.
+  - 장치를 하나 더 붙이기 전에 일을 나누거나 사람에게 넘기는 방법부터 따집니다.
+- **테스트:**
+  - 새로 더한 것: 검사 Tool 테스트, 고치기 흐름과 '결정마다 한 번' 한도 테스트
+  - 전체 425개를 돌렸고 모두 통과했습니다.
+- **문서:** 관련 문서 3곳을 맞췄고, 디자이너 배치 파일에 새 노드 세 개의 자리를 넣었습니다.
