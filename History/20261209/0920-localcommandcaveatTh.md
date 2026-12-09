@@ -1,0 +1,687 @@
+# localcommandcaveatTh
+
+> 생성일시: 2026-12-09 09:20
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/clear</command-name>
+            <command-message>clear</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+<pasted_content id="54ae">
+dstone-ai-engine(llm모델:qwen3.8-27b) 에 대해서 냉정하게 분석해줘.
+만일 복잡한 로직과 호출구조가 엮여있는 어떤 웹프로그램을 이 솔루션으로 유지보수 한다고 할 때...
+이미 개발된 특정 기능과 연관이 있는 새로운 기능을 개발하게 되면..
+새 기능의 요구사항을 내고 설계에 들어갈 때... 새 기능요구사항 으로 인해 영향을 받을 숨어있는 기존 프로그램들을 제대로 찾아내서 
+해당 프로그램들도 신규 변화에 맞춰 수정해 주는 기능이 충분히 반영되어 있다고 생각해?
+</pasted_content id="54ae">
+
+---
+
+## 답변
+
+영향도 분석 Agent와 knowledge Tool은 읽었습니다. 이제 설계·개발 Agent가 영향받는 기존 프로그램까지 고치는지, 실측 기록은 어떤지 확인하고 있습니다.
+
+---
+
+## 답변
+
+## 결론: 충분하지 않습니다
+
+지금 구조는 **영향받는 프로그램의 목록을 찾아 사람에게 보여 주고 회귀 테스트 대상으로 넘기는 데까지**입니다. 숨어 있는 기존 프로그램을 찾아내서 새 변화에 맞게 **함께 고쳐 주는** 기능은 설계상 빠져 있습니다. 찾는 단계도 27B 모델의 판단에 맡겨져 있어서 실행할 때마다 결과가 크게 달라집니다.
+
+### 잘 되어 있는 부분
+- **도구는 쓸 만합니다.** `knowledgeImpact`(`dstone-ai-engine/.../tools/knowledge/KnowledgeTool.java:221`)는 테이블·컬럼·SQL statement·타입·메소드·변경분 가운데 하나를 받아, 그것을 쓰는 메소드·진입점·화면을 거꾸로 따라가 찾아 줍니다. 결과마다 신뢰도(HIGH/MEDIUM/LOW)와 거리가 붙습니다. 읽는 쪽과 쓰는 쪽(READ/WRITE)도 나눌 수 있습니다.
+- **어긋나는 상황을 사람에게 넘기는 장치가 있습니다.** 영향도 분석 Agent(`sm-analyze-impact-agent`)는 소스만으로 판단이 안 서면 '현행 확인' 표와 '결정 필요 사항'으로 넘깁니다. 그 뒤 "26-영향도 분석 승인"에서 사람(ARCHITECT)이 확인합니다.
+- `source-investigation` Skill 4절은 "주고받는 양쪽을 같은 참고 기능에서 짝으로 가져온다"를 규칙으로 둡니다. 실제로 겪은 실패에서 나온 규칙이라 근거가 있습니다.
+
+### 부족한 점 (심각한 순서)
+
+**1. 찾은 영향이 수정으로 넘어가는 연결이 없습니다. 가장 큰 문제입니다.**
+- 영향도 분석서의 '영향도' 칸은 설명용입니다. 고칠 대상은 '변경' 표에 Agent가 직접 적은 파일뿐입니다.
+- 설계 Agent(`sm-architect-agent`)는 영향도를 **회귀 테스트 대상**으로만 옮깁니다(`sm-architect-agent.md:118`).
+- 변경 대상이 아닌 파일은 "임의로 확정하지 않는다"는 규칙이 있습니다(`sm-architect-agent.md:102`).
+- 검증 Agent(`sm-verifier-agent`)도 그것을 '회귀-1' 같은 확인 기준으로만 씁니다.
+- 결국 숨은 프로그램이 발견돼도 **테스트 후보**로 남을 뿐, 수정 대상으로 올라가지 않습니다. Java 호출부는 시그니처를 바꾸면 컴파일 오류로 걸리기라도 합니다. JSP·JS·SQL·설정 쪽은 그런 안전망조차 없습니다.
+
+**2. 영향을 찾을지 말지를 모델이 정합니다.**
+- `knowledgeImpact`를 부를지, 무엇을 대상으로 부를지는 Agent의 재량입니다. 바꿀 메소드·statement·컬럼마다 영향도를 자동으로 돌리는 TOOL step은 없습니다.
+- 실측 기록(`.claude/docs/ai-engine-tuning.md`)에서도 영향도 Agent의 knowledge 호출 수가 회차마다 `8/12/9`, `0/1/1`, `3/2/10`으로 흔들렸습니다.
+- Tool 호출 한도는 40회(`maxToolCalls`)입니다. 결과는 절마다 60줄에서 잘립니다(`MAX_LINES = 60`). 많이 쓰이는 테이블이나 공통 메소드처럼 영향이 큰 대상일수록 목록이 잘리고, 모델이 일부만 골라 적게 됩니다.
+
+**3. `knowledgeImpact`가 보는 영향은 "호출을 거꾸로 따라가기" 하나뿐입니다.** 복잡한 웹 프로그램에서 정말 위험한 숨은 영향은 대개 아래 종류인데, 모두 이 방식으로는 잡히지 않습니다.
+- **값의 의미에 기대는 코드**: 상태값이나 공통코드를 하나 새로 만들면, 그 값으로 분기하는 `if`·`CASE WHEN`·화면 스크립트를 고쳐야 합니다. 컬럼 영향도로는 "이 컬럼을 읽는 곳"까지만 나옵니다. 그중 어느 분기를 고쳐야 하는지는 알려 주지 않습니다.
+- **복사해 둔 같은 규칙**: 같은 계산·검증을 여러 화면에 따로 구현해 둔 경우입니다. 서로 호출하지 않으니 그래프에 나타나지 않습니다.
+- **분석이 잇지 못하는 호출**: 상수로 넘긴 SQL ID, 리플렉션, 문자열로 조립한 URL, 공통 디스패처 스크립트가 여기에 해당합니다. dstone-knowledge는 따옴표 리터럴만 인정한다는 원칙(`docs/11` 2장 "못 하는 것") 때문에 이 호출들을 잇지 않습니다. 레거시 시스템일수록 이런 코드가 많습니다. Tool 설명도 "결과가 전부라고 단정하지 않는다"고 스스로 밝히고 있습니다.
+- **분석한 프로젝트 바깥**: DB 프로시저·트리거, 같은 DB를 쓰는 다른 시스템이나 배치가 여기에 해당합니다.
+
+**4. 모델이 감당하기 어려운 판단입니다.**
+- "이 호출부도 바뀌어야 하나?"는 여러 파일의 의미를 함께 따져야 하는 판단입니다. 27B 모델이 가장 약한 영역입니다.
+- 11-19 기록에서는 영향도 단계 7회 가운데 4회가 추론 루프로 실패했습니다. 같은 입력인데도 비용이 4배까지 차이 났습니다.
+- 사람의 승인이 실제 안전망이지만, 승인자가 보는 것은 모델이 적어 낸 문서입니다. **적히지 않은 영향은 승인 화면에도 나오지 않습니다.**
+
+**5. 숨은 영향을 얼마나 찾는지 잰 적이 없습니다.**
+- 남아 있는 비교 기록은 영향도 분석서를 사람이 미리 다듬어 둔 사례입니다. 기록 스스로 그 사례가 정확도를 가르지 못한다고 적고 있습니다.
+- 그러니 지금은 "충분하다"고도, "얼마나 부족하다"고도 숫자로 말할 수 없습니다.
+
+### 보완 방향
+엔진은 건드리지 않고 범용 Tool과 sm-workflow 정의만 바꾸는 순서입니다.
+
+1. **영향도 분석 출력을 구조화합니다.** 영향도 분석 Agent가 '변경' 대상(메소드·statement·컬럼)을 JSON으로도 저장하게 합니다. 요구 명세가 "12-요구 명세 저장"과 "13-요구 명세 연결 검사"를 거치는 방식과 같습니다.
+2. **영향도 조회를 모델 판단에서 떼어 냅니다.** "23-영향도 분석" 다음에 TOOL step을 하나 두고, 그 대상마다 `knowledgeImpact`를 기계적으로 돌려 '영향 후보 목록' 파일을 만듭니다. 잘리지 않은 전체 목록이어야 합니다.
+3. **후보마다 판정을 강제합니다.** '수정 필요 / 회귀만 / 무관' 가운데 하나를 근거와 함께 적게 하고, `checkData`로 판정이 빠진 후보가 없는지 검사합니다.
+4. **설계로 연결합니다.** '수정 필요'로 판정된 후보는 설계 Agent가 반드시 변경 상세나 결정 필요 사항에 넣게 합니다. 지금의 `sm-architect-agent.md:102` 규칙과도 맞습니다.
+5. **승인 화면에 숫자를 보입니다.** "영향 후보 N건 · 판정 안 된 후보 M건"을 영향도 승인 notes에 띄워, 사람이 빠진 것을 볼 수 있게 합니다.
+6. **dstone-knowledge 쪽(장기 과제):** 값 리터럴 사용처 검색(코드값 영향)과 비슷한 코드 찾기를 더하면 3번의 사각지대 가운데 일부를 줄일 수 있습니다.
+
+1~5번만 해도 "찾을지 말지"와 "고칠지 말지"가 모델 재량에서 빠지고 확인 가능한 절차가 됩니다. 이 방향으로 진행할지 정해 주시면 설계안부터 정리하겠습니다.
+
+---
+
+## 질문
+
+네 계획을 정리해줘.
+
+---
+
+## 답변
+
+# 기존 프로그램 영향 반영 계획
+
+## 목표
+새 기능 때문에 바뀌어야 할 기존 프로그램을 **모델의 재량이 아닌 절차로** 찾게 합니다. 찾은 후보는 하나도 빠짐없이 "고친다 / 회귀만 확인 / 무관" 가운데 하나로 판정되고, 그 판정이 설계까지 이어져야 합니다.
+
+## 원칙
+- 영향도를 **찾는 일**은 Java Tool이 기계적으로 합니다. **판단**은 후보 하나씩 작게 나눠 Agent에게 맡깁니다. 27B 모델은 큰 문맥 한 번보다 작은 판단 여러 번에 강하기 때문입니다.
+- 엔진은 건드리지 않습니다. 새 Tool은 범용으로 만들고(`stepOnly`), 업무 흐름은 sm-workflow 정의로 엮습니다.
+- 새 step id는 `step98`부터 매깁니다.
+
+---
+
+## 0단계. 지금 수준 재기 (기준선)
+- testApp·testB2bApp의 과거 실제 변경 가운데 숨은 프로그램을 같이 고쳐야 했던 것을 1~2건 고릅니다. 그 변경 전 리비전으로 지금 워크플로를 돌려 몇 개나 찾는지 적어 둡니다.
+- 정답 목록과 결과는 `/app/dstone/temp/`에만 둡니다(저장소 밖).
+- 이 숫자가 있어야 1단계를 마친 뒤 "나아졌다"고 말할 수 있습니다.
+
+## 1단계. 찾기 → 판정 → 설계를 잇기 (sm-workflow와 범용 Tool)
+
+### A. 변경 대상 구조화 — 영향도 분석 Agent(`sm-analyze-impact-agent`) 2.8.0
+- 영향도 분석서와 함께 `02-2.impact-targets.json`을 쓰게 합니다. 줄마다 `id(T-01) | kind(METHOD/STATEMENT/TABLE/COLUMN/TYPE) | target | 행동 ID`입니다.
+- "80-영향도분석서 수정"(`document-revise-agent`)의 `documents`에도 이 파일을 넣습니다. 문서만 고쳐지고 대상 목록은 옛날 것으로 남는 일을 막기 위해서입니다.
+- 파일: `agents/sm/sm-analyze-impact-agent.md`, `workflows/sm/sm-workflow.yml`의 step26
+
+### B. 영향 후보 모으기 — 새 범용 Tool `knowledgeImpactAll`
+- 넣을 곳: `tools/knowledge/KnowledgeTool.java`(또는 `KnowledgeFeatureTool`)
+- 대상 목록을 받아 대상마다 impact API를 부릅니다. 결과를 메소드·화면·진입점 단위로 합치고 중복을 없앱니다. 후보마다 어느 대상에서 왔는지, 가장 짧은 거리, 가장 높은 신뢰도를 남깁니다.
+- 60줄 제한 없이 파일(`02-3.impact-candidates.json`/`.md`)로 씁니다. 변경 대상 자신은 후보에서 뺍니다.
+- 인자로 거리 상한과 최소 신뢰도를 받습니다. 붙이는 표시는 `@ReplaySafe(write = outputFile)`입니다.
+- 새 step: "영향도분석서 읽기" 다음에 `readJson`(대상)과 `knowledgeImpactAll`(후보)을 둡니다.
+
+### C. 후보마다 판정 — 새 Agent `sm-impact-judge-agent`
+- `forEach`로 후보를 진입점 단위 묶음으로 나눠 병렬로 돌립니다. 각 호출은 후보의 코드 범위만 읽고 판정합니다.
+  - **수정 필요**: 무엇이 왜 깨지는지
+  - **회귀만**: 동작은 그대로지만 확인이 필요함
+  - **무관**: 근거(확인한 줄)
+- 결과는 `saveEach`로 모읍니다. `checkData allIn`으로 "판정 없는 후보 0건"을 검사하고, 빠진 후보만 다시 돌립니다. 이 흐름은 요구 명세 연결 검사(step89~91)와 같은 모양입니다.
+- `renderTemplate`로 `02-4.impact-judgement.md`를 그립니다.
+- Skill: 판정 방법은 `skills/sm/` 아래 새 Skill에 두고, 프로젝트별 관례는 프로젝트 Skill에 둡니다.
+
+### D. 승인에 보이기
+- "26-영향도 분석 승인" notes에 "영향 후보 N건(수정 필요 a / 회귀만 b / 무관 c), 분석이 잇지 못한 호출 d건"을 띄웁니다.
+- 사람은 판정을 [영향도 수정]으로 뒤집을 수 있습니다. 판정 문서도 수정 대상 문서에 넣습니다.
+
+### E. 설계로 잇기 — 설계 Agent(`sm-architect-agent`)
+- 입력에 판정 문서를 더합니다. 규칙은 "수정 필요 후보(C-ID)는 하나도 빠짐없이 변경 상세의 행동 ID 칸이나 결정 필요 사항에 C-ID로 적는다"입니다. `sm-architect-agent.md:102`의 "변경 대상 밖은 결정 필요 사항으로" 규칙과 맞물립니다.
+- 회귀만 후보는 지금처럼 회귀 테스트 대상으로 넘기고, 검증 Agent(`sm-verifier-agent`)가 확인합니다.
+- 빠짐 검사를 위해 `checkData`(`tools/data/DataLogic.java:143`)에 범용 규칙 `allMentioned`를 더합니다. 목록의 값이 모두 주어진 글에 나오는지 봅니다. 설계 저장 뒤 검사가 실패하면 설계 수정으로 돌립니다.
+
+### F. 맹점 알리기 (작고 효과 큼)
+- `knowledgeImpactAll` 결과에 "영향받는 파일 안에서 분석이 잇지 못한 호출"을 같이 적습니다. 상수 SQL ID, 리플렉션, 조립 URL 같은 것들입니다.
+- 이렇게 하면 결과가 전부가 아니라는 사실을 승인자가 숫자와 위치로 봅니다.
+
+## 2단계. dstone-knowledge가 보는 영향 넓히기 (장기 과제)
+1. **값 영향**: "컬럼 + 리터럴 값"의 사용처를 찾습니다. 예를 들어 `STATUS = '03'`, `"03".equals(…)`, 공통코드 조회가 해당합니다. 새 코드값 때문에 고쳐야 할 분기를 찾는 용도입니다.
+2. **복사된 같은 규칙**: 바뀌는 메소드와 본문이 비슷한 메소드를 찾습니다(호출 관계 밖의 영향).
+3. 둘 다 SemanticStep 또는 검색 API로 만듭니다. 규칙 파일·`analysis_*`에서 도출한다는 모듈 원칙을 지킵니다.
+
+## 확인 방법
+- 단위 테스트: `knowledgeImpactAll`의 합치기·중복 제거, `allMentioned` 규칙
+- 워크플로 테스트: `WorkflowTestBase` + `ScriptedChatModel`로 판정 빠짐 → 재판정 경로와 승인 notes를 확인합니다.
+- 실제 실행: 0단계의 사례를 같은 입력으로 3번 이상 돌려, 찾은 수·고친 수·비용을 기준선과 비교합니다.
+- 문서: `docs/09`(sm-workflow 절), `.claude/docs/ai-engine-features.md`·`ai-engine-tuning.md`, 2단계는 `docs/11`
+
+## 정해 주실 것
+1. **판정 Agent**: 새 Agent(`sm-impact-judge-agent`)로 할지, 영향도 분석 Agent를 한 번 더 부를지 정해 주세요. 저는 새 Agent를 권합니다. 맡는 일이 작아야 27B가 안정적이기 때문입니다.
+2. **LOW 신뢰도 후보**: 판정에 넣을지, 목록에만 보일지 정해 주세요.
+3. **후보가 너무 많을 때**(예: 100건 이상): 상한을 두고 사람에게 넘길지, 거리를 줄여 다시 모을지 정해 주세요.
+4. **진행 순서**: 0단계(기준선)부터 할지, 1단계 A·B부터 바로 할지 정해 주세요.
+
+---
+
+## 질문
+
+새 Agent 로 하면 기존 영향도 분석 Agent 는 버리는 건가?
+
+---
+
+## 답변
+
+아니요, 버리지 않습니다. **하는 일을 나누는 것**입니다. 지금 영향도 분석 Agent(`sm-analyze-impact-agent`)는 두 가지를 한꺼번에 합니다.
+
+1. **바꿀 곳 찾기**: 요청 항목마다 구분(신규/변경/재사용·연결/해당 없음)을 정하고, 고칠 파일과 줄 범위, '현재 코드', 참고 기능, 결정 필요 사항을 적습니다.
+2. **영향받는 곳 찾기**: 바꿀 곳 때문에 함께 영향받는 기능을 찾아 '영향도' 칸에 적습니다.
+
+새 구조에서는 이렇게 나뉩니다.
+
+| 일 | 지금 | 바꾼 뒤 |
+|---|---|---|
+| 구분, 고칠 파일·줄, 현재 코드, 참고 기능 | 영향도 분석 Agent | **영향도 분석 Agent 그대로** |
+| 변경 대상 목록(T-ID) | 없음 | 영향도 분석 Agent가 JSON으로 추가로 씀 |
+| 영향 후보 모으기 | 영향도 분석 Agent가 필요하다고 볼 때만 `knowledgeImpact` 호출 | `knowledgeImpactAll` Tool이 대상마다 빠짐없이 |
+| 후보마다 고칠지 판정 | 없음(영향도 칸에 설명만) | 새 판정 Agent(`sm-impact-judge-agent`) |
+
+영향도 분석 Agent에서 달라지는 점은 이 정도입니다.
+- 일이 줄어듭니다. 영향 조사를 40회 Tool 한도 안에서 같이 할 필요가 없어집니다. 그만큼 바꿀 곳을 찾는 데 호출을 쓸 수 있습니다.
+- 프롬프트의 "함께 영향받는 기능을 조사한다" 부분을 빼고, 변경 대상 목록을 쓰는 규칙을 넣습니다. 버전은 2.8.0으로 올립니다.
+- `knowledgeImpact`는 계속 둡니다. "이 테이블을 바꾸면 무엇이 깨지나"를 알아야 구분을 정할 수 있는 경우가 있기 때문입니다. 다만 영향 목록을 다 만드는 일은 맡기지 않습니다.
+
+같은 Agent를 한 번 더 부르는 대신 새 Agent를 권한 이유는 두 가지입니다.
+- 한 정의에 두 가지 일을 넣으면 프롬프트가 커지고 서로 다른 규칙이 섞입니다. 11-19의 추론 루프도 규칙끼리 부딪힌 데서 나왔습니다.
+- 판정은 후보 하나만 보는 작은 일이라, 작은 프롬프트로 `forEach`를 병렬로 돌리는 편이 27B에 맞습니다. 대신 LLM 호출 수는 후보 묶음 수만큼 늘어납니다. 비용은 0단계 기준선과 비교해 확인하겠습니다.
+
+---
+
+## 질문
+
+2. LOW 신뢰도 후보: 판정에 넣을지, 목록에만 보일지 정해 주세요.
+   => 판정에 넣을지, 목록에만 보일지 의 결론적인 차이가 뭘까?
+
+---
+
+## 답변
+
+결론적인 차이는 **"놓친 LOW 후보를 누가 책임지느냐"**입니다.
+
+| | 판정에 넣음 | 목록에만 보임 |
+|---|---|---|
+| 누가 보나 | 판정 Agent가 후보마다 코드를 읽고 판정 | 아무도 자동으로 보지 않음. 승인자가 목록을 훑어볼 때만 |
+| 진짜 영향이면 | '수정 필요'로 판정돼 설계까지 넘어감. 빠짐 검사(`allMentioned`)가 보장 | 승인자가 알아채지 못하면 그대로 빠짐. 지금과 같은 상태 |
+| 가짜면 | Agent가 '무관'으로 걸러 냄(근거 줄 포함) | 목록에 섞여 승인자의 눈만 피곤하게 함 |
+| 비용 | LOW 수만큼 LLM 호출 증가 | 추가 비용 없음 |
+| 새로 생기는 위험 | Agent가 가짜를 '수정 필요'로 잘못 판정하면 쓸데없는 수정이 설계에 들어감(설계 승인에서 걸러야 함) | 없음 |
+
+LOW는 관계를 이름만 보고 짐작해 이은 길이 끼어 있다는 뜻입니다. 그런데 레거시에서 숨은 영향이 주로 숨어 있는 곳이 바로 여기입니다. 동적 호출이나 이름이 겹치는 메소드처럼 분석이 확실히 잇지 못한 곳들이기 때문입니다. 그래서 목록에만 두면 이번 계획으로 메우려던 구멍을 LOW 쪽에 그대로 남기게 됩니다.
+
+**권하는 안: 판정에 넣되, 두 가지 장치를 둡니다.**
+1. LOW 후보는 판정 Agent가 먼저 "이 호출 관계가 실제로 있나"를 코드에서 확인합니다. 관계가 없으면 '무관(관계 없음)'으로 끝내고, 있을 때만 수정 필요 여부를 따집니다. 가짜를 수정 필요로 잘못 올리는 위험이 줄어듭니다.
+2. 상한을 둡니다. LOW 후보가 상한(예: 30건)을 넘으면 넘친 만큼은 목록에만 남기고, 승인 notes에 "판정하지 않은 LOW 후보 n건"으로 숫자를 보입니다. 빠진 것이 있다는 사실은 숨기지 않습니다.
+
+상한값은 0단계 기준선에서 실제 LOW가 몇 건 나오는지 보고 정하는 편이 맞습니다.
+
+---
+
+## 질문
+
+3. 후보가 너무 많을 때(예: 100건 이상): 상한을 두고 사람에게 넘길지, 거리를 줄여 다시 모을지 정해 주세요.
+   => 어떤게 나을 것 같아?
+
+---
+
+## 답변
+
+**상한을 두고 사람에게 넘기는 쪽이 낫습니다.** 다만 아무 순서로 자르지 말고, 우선순위대로 판정하다가 상한에서 멈추는 방식을 권합니다.
+
+### 거리를 줄여 다시 모으면 안 되는 이유
+- 잘린 후보가 **결과에서 사라집니다.** 승인자는 무엇이 빠졌는지 모릅니다. 이번 계획의 목적(빠진 것이 없게, 있으면 보이게)과 반대입니다.
+- 다시 모을 필요도 없습니다. `knowledgeImpactAll`이 이미 전부 모아 두었으니 거리 순으로 **정렬만 하면** 같은 효과를 얻습니다.
+
+### 권하는 방식
+1. **판정 순서를 정합니다.** 거리가 가까운 것부터, 같은 거리면 신뢰도가 높은 것부터 판정합니다. 실제로 고쳐야 하는 곳은 대개 거리 0~1입니다. 바뀌는 컬럼·SQL·메소드를 직접 쓰는 곳이기 때문입니다. 멀리 있는 후보는 대부분 호출을 그대로 전달하는 Controller나 화면이라 '회귀만'으로 끝나는 경우가 많습니다.
+2. **상한은 후보 수가 아니라 판정 묶음 수에 겁니다.** 후보는 진입점 단위로 묶어 판정하므로, 메소드 100건이 묶음 20개일 수도 있습니다. 비용을 결정하는 것은 LLM 호출 수, 곧 묶음 수입니다.
+3. **넘친 것은 숨기지 않습니다.** 판정하지 않은 후보는 목록 문서에 '미판정'으로 남깁니다. 승인 notes에는 "미판정 n건(거리 3 이상 m건)"을 띄웁니다. 승인자는 [영향도 수정]으로 특정 후보의 판정을 요청할 수 있습니다.
+4. **후보가 지나치게 많은 것 자체를 경고로 씁니다.** 100건이 넘는다는 것은 바꾸려는 대상이 많은 곳에서 쓰는 공통 지점(공통 메소드, 핵심 테이블)이라는 뜻입니다. 그런 경우에는 "이 변경은 영향 범위가 넓다. 대상을 바꾸지 않는 설계(새 메소드 추가, 컬럼 추가 등)를 검토하라"는 문구를 승인 notes와 설계 Agent 입력에 함께 넘깁니다. 이렇게 하면 후보를 다 판정하는 것보다 설계 방향을 바꾸는 쪽이 나은 경우를 사람이 고를 수 있습니다.
+
+상한값(묶음 몇 개)은 LOW 상한과 마찬가지로 0단계 기준선에서 실제 후보 분포를 보고 정하겠습니다.
+
+---
+
+## 질문
+
+4. 진행 순서: 0단계(기준선)부터 할지, 1단계 A·B부터 바로 할지 정해 주세요.
+   => 여태까지 진행한 테스트들이 이런 복잡다단한 기존 레거시에 수정작업한게 없는데?
+
+---
+
+## 답변
+
+맞습니다. 지금까지 시험한 testApp·testB2bApp은 기능 몇 개짜리 작은 앱입니다. 숨은 프로그램까지 같이 고쳐야 했던 변경 이력이 없으니, 제가 말한 0단계(과거 변경으로 기준선 재기)는 **지금 가진 재료로는 할 수 없습니다.** 그리고 그 말은 곧 이 계획의 효과도 지금은 확인할 방법이 없다는 뜻입니다. 그래서 순서를 이렇게 바꾸겠습니다.
+
+### 1. 시험 대상부터 마련합니다
+조건은 세 가지입니다.
+- dstone-knowledge가 분석할 수 있는 구성: Java + JSP(또는 Vue/React) + MyBatis/iBatis
+- 호출 구조가 복잡하고 공통 코드가 많은 규모
+- **git 이력이 있어야 합니다.** "한 커밋에서 기능 파일과 함께 바뀐 기존 파일"이 그대로 정답이 되기 때문입니다. 사람이 정답을 만들 필요가 없습니다.
+
+구할 곳은 두 가지입니다.
+- **실제 사내·현장 레거시 소스**: 가장 좋습니다. 진짜 상황이 그대로 들어 있습니다.
+- **공개된 오픈소스 레거시 Java 웹 프로젝트**: 이력이 길고 기능이 얽힌 것으로 고릅니다. 레거시다운 동적 호출은 사내 소스보다 적을 수 있습니다.
+
+어느 쪽이든 제품 저장소에는 넣지 않고 `/app/dstone/temp/`에만 둡니다.
+
+### 2. B(`knowledgeImpactAll`)를 먼저 만들어 LLM 없이 잽니다
+과거 커밋에서 바뀐 대상(메소드·SQL·컬럼)을 넣었을 때 **실제로 같이 바뀐 파일이 후보 안에 들어오는지** 봅니다.
+- 이것은 지식 그래프 자체의 한계입니다. 그래프가 못 찾는 것은 Agent도 못 찾습니다. 이 숫자가 낮으면 1단계 C~E보다 2단계(값 영향, 복사된 규칙)가 먼저입니다.
+- LLM을 쓰지 않으니 싸고, 결과가 매번 같습니다.
+- 후보 수의 실제 분포도 함께 나옵니다. 앞에서 미뤄 둔 LOW 상한과 판정 묶음 상한을 이 숫자로 정합니다.
+
+### 3. 지금 워크플로로 기준선을 잽니다
+같은 커밋의 요청을 지금 sm-workflow에 넣어 같이 바뀐 파일을 몇 개나 찾고 고치는지 적어 둡니다. 3회 이상 돌립니다.
+
+### 4. A·C·D·E를 만들고 3과 비교합니다
+
+정리하면 **시험 대상 → B → 기준선 → 나머지** 순서입니다. 쓸 수 있는 실제 레거시 소스가 있으신가요? 없으면 오픈소스 후보를 몇 개 찾아 조건에 맞는지 확인해 드리겠습니다.
+
+---
+
+## 질문
+
+<pasted_content id="54ae">
+아래와 같이 정할께. 진행하고 커밋 푸시해줘.
+1. 판정 Agent: 새 Agent(sm-impact-judge-agent)로 할지, 영향도 분석 Agent를 한 번 더 부를지 정해 주세요. 저는 새 Agent를 권합니다. 맡는 일이
+   작아야 27B가 안정적이기 때문입니다.
+   => 새 Agent 로 진행.
+2. LOW 신뢰도 후보: 판정에 넣을지, 목록에만 보일지 정해 주세요.
+   => 판정에 넣되 네가 제안한 두가지 장치를 넣어.
+3. 후보가 너무 많을 때(예: 100건 이상): 상한을 두고 사람에게 넘길지, 거리를 줄여 다시 모을지 정해 주세요.
+   => 상한을 두고 사람에게 넘겨.
+4. 진행 순서: 0단계(기준선)부터 할지, 1단계 A·B부터 바로 할지 정해 주세요.
+   => 네 계획대로 진행해. 참고해. 그나마 복잡한 프로그램이 들어가 있는 어플리케이션은 /app/hen 혹은 /app/HI-Japan 정도야.(그런데 git 이력은 별로 없어)
+</pasted_content id="54ae">
+
+---
+
+## 답변
+
+결정하신 순서대로 진행하겠습니다. 먼저 시험 대상 두 앱의 구성과 git 이력, dstone-knowledge에서 분석된 적이 있는지부터 확인합니다.
+
+---
+
+## 답변
+
+판정 결과를 후보 목록과 합쳐 문서로 그려야 하니, `renderTemplate`이 어떤 문법을 지원하는지 확인합니다.
+
+---
+
+## 답변
+
+Tool의 뼈대를 정했습니다. 판정 Agent의 출력 형식(Picoschema)을 기존 Agent에 맞추려고 구조화 출력 예를 확인합니다.
+
+---
+
+## 답변
+
+판정 결과를 설계까지 잇는 검사를 어디에 붙일지 정하려고, 설계 직후의 "34-설계 문서 형식 확인" step과 그 Tool을 봅니다.
+
+---
+
+## 답변
+
+이제 코드를 씁니다. 먼저 DB·서버 없이 시험할 수 있도록, 영향도 결과를 후보 묶음으로 바꾸는 순수 계산 클래스(`ImpactCandidates`)부터 만듭니다.
+
+---
+
+## 답변
+
+이어서 서버를 부르고 문서를 쓰는 Tool 본체(`KnowledgeImpactTool.knowledgeImpactAll`)를 만듭니다.
+
+---
+
+## 답변
+
+Tool이 3초 만에 45묶음을 만들었습니다. 이제 정답 프로그램이 판정 대상 안에 들어왔는지 대조합니다.
+
+---
+
+## 답변
+
+기준선 실행은 `mvn test`가 소스를 다시 컴파일하기 때문에, 제가 Java를 고치는 동안 같이 돌면 서로 엉킵니다. 모듈 사본에서 기준선을 돌리겠습니다.
+
+---
+
+## 답변
+
+`DocumentTool`에 `readMarkdownTable`(제목 아래 첫 표를 행 목록으로 읽기)을 더합니다.
+
+---
+
+## 답변
+
+다음은 `checkDocuments`에 `requiredTexts`(문서에 꼭 들어 있어야 할 글) 검사를 더합니다.
+
+---
+
+## 답변
+
+기존 테스트 호출을 맞췄습니다. 새 검사와 새 Tool의 단위 테스트를 씁니다.
+
+---
+
+## 답변
+
+이제 영향 후보 묶기와 Tool 전체 흐름의 테스트입니다. 서버 응답은 손으로 줄여 적고, 클라이언트는 하위 클래스로 흉내 냅니다.
+
+---
+
+## 답변
+
+구현이 맞고 테스트 기대가 틀렸습니다. 정산 묶음은 거리 0인 DAO를 합쳐 거리가 0이 되므로 맨 앞에 와야 합니다. 기대값을 고칩니다.
+
+---
+
+## 답변
+
+이어서 영향도 분석 Agent를 2.8.0으로 올립니다. '## 변경 대상' 표를 쓰게 하고, 함께 영향받는 곳을 끝까지 쫓는 일은 다음 단계로 넘깁니다.
+
+---
+
+## 답변
+
+`forEach`가 시작 전에 실패하면 기록이 null로 덮이므로 지난 판정이 남지 않습니다. `requiredTexts`의 `field`도 점 경로(`item.id`)를 받게 고칩니다.
+
+---
+
+## 답변
+
+헤더의 흐름 번호를 실제 이름에 맞게 다시 적고, 새 step 6개를 "32-영향도 분석 승인"(step09) 바로 앞에 넣습니다.
+
+---
+
+## 답변
+
+기준선 3회가 끝났습니다. 결과부터 확인합니다.
+
+---
+
+## 답변
+
+기준선 3회 모두 `knowledgeImpact`를 **한 번도 부르지 않았습니다.** 이제 영향도 분석서에 정답 프로그램이 얼마나 들어 있는지 잽니다.
+
+---
+
+## 답변
+
+연결을 마쳤습니다. 워크플로 버전을 3.2.0으로 올리고, 디자이너 화면 배치 파일(`layout.json`)이 새 step을 어떻게 다루는지 봅니다.
+
+---
+
+## 답변
+
+배치 파일의 diff가 너무 큽니다. 원래 들여쓰기 형식과 달라진 것 같아 원본 형식을 확인합니다.
+
+---
+
+## 답변
+
+원본은 Jackson 기본 형식(배열은 한 줄 `[ a, b ]`, 객체는 줄바꿈)입니다. 그 형식대로 쓰는 작은 직렬화기로 다시 씁니다.
+
+---
+
+## 답변
+
+판정 흐름 테스트의 import를 고쳤고, 다시 돌립니다(부팅 때 정의 파일 검증도 함께 거칩니다).
+
+---
+
+## 답변
+
+두 테스트가 건너뛰어졌습니다. `isLlmCall()`이 true라는 뜻이라 설정을 확인합니다.
+
+---
+
+## 답변
+
+저장소의 `application.yml`에 `llmcall: true`가 켜져 있습니다(사용자 설정이라 그대로 둡니다). 스크립트 테스트는 `-Ddstone.ai.test.llmcall=false`로 돌립니다.
+
+---
+
+## 질문
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Read, Write</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   - Initial request: a cold analysis of whether dstone-ai-engine (model qwen3.8-27b), when maintaining a complex web program, can find the hidden existing programs a new feature affects and modify them as well. My answer: no, it is not sufficient. Gaps found:
+     - No bridge from impact to modification: the architect only moves impacts into "회귀 테스트 대상".
+     - Whether to call knowledgeImpact is left to the agent's discretion.
+     - knowledgeImpact only follows callers in reverse (it misses value semantics, copied logic, non-literal calls, anything outside the project).
+     - 27B model limits.
+     - No recall measurement exists.
+   - Plan: 0단계 baseline; 1단계 A–F; 2단계 knowledge enhancements (value-literal usage, clone detection).
+     - A: structured change targets.
+     - B: `knowledgeImpactAll` tool that mechanically runs impact per target.
+     - C: new judge agent judging each candidate group with forEach (수정 필요/회귀만/무관), checked for gaps.
+     - D: approval notes show counts.
+     - E: architect must include 수정 필요 C-IDs (checked mechanically).
+     - F: show blind spots (gaps).
+   - Final user decisions (verbatim): "아래와 같이 정할께. 진행하고 커밋 푸시해줘."
+     1. 판정 Agent => "새 Agent 로 진행."
+     2. LOW 후보 => "판정에 넣되 네가 제안한 두가지 장치를 넣어." The two devices: for LOW, first confirm the link actually exists in the code; cap the LOW count and show the overflow count in approval notes.
+     3. 후보가 너무 많을 때 => "상한을 두고 사람에게 넘겨." Judge in priority order (distance ascending, confidence descending), cap on groups, list the rest as 미판정 and show counts.
+     4. 진행 순서 => "네 계획대로 진행해. 참고해. 그나마 복잡한 프로그램이 들어가 있는 어플리케이션은 /app/hen 혹은 /app/HI-Japan 정도야.(그런데 git 이력은 별로 없어)". The plan order is: test subject → B → baseline → A, C, D, E. Then commit and push.
+
+2. Key Technical Concepts:
+   - Engine model: Workflow→Step→Agent→Tool. State uses save/saveError/saveEach, and every name must be declared in `state:`. Expressions are paths only, with no logic in YAML.
+   - Engine-only tools use `@AiTool(stepOnly=true)`. `@ReplaySafe(read/write)` must list every path argument.
+   - forEach runs on the forEach pool (8 threads). If any iteration fails, the step fails and goes to onFailure. saveEach records are `{item, input, result, error, success}`.
+   - `WorkFlowContext.saveOutput` writes state on success and failure alike. On failure without records, the saveEach name gets null.
+   - filterList (DataLogic.filter) supports dot paths (`get` splits on "."), where/whereNot/pick. Values are compared as text.
+   - renderTemplate (MarkdownTemplate) supports `{{x}}`, `{{{x}}}`, `{{#list}}`, `{{^x}}`, dot names, and lookup in the outer scope.
+   - The dstone-knowledge impact API is `GET /api/revisions/{rev}/impact`:
+     - Parameters: table/column/statement/type/methodId/changedSince, access, depth, includePossible.
+     - Result keys: endpoints (handler, methodId, chain, depth, confidence, screens), screens (path, screenName, chain where the first id is the "F…" file node), methods (methodId, method "fqn#sig", path, lineStart, layer), touches (table, reads, writes, unsure; downstream for METHOD), gaps (missedCallers/unresolvedInside {count, samples}), nodes.
+     - MAX_ROWS is 2000.
+   - Methods API: `/api/revisions/{rev}/methods?owner=&name=`.
+   - HI-Japan is in knowledge as revision 209 (project HI-Japan, localPath /app/HI-Japan). H-Energy is /app/hen. HI-Japan is not registered in ai-engine `ai_management_project`; that DB is shared with the Windows 8081 instance, so I did not register it.
+   - Ground truth comes from the HI-Japan GAP docs `/app/HI-Japan/docs/01.analysis/03.gap/*.md`, sections "5-8 함께 영향을 받는 유관 업무" and the "고칠 것" tables.
+   - Measurement harness: WorkflowTestBase + stepper with `-Ddstone.ai.test.llmcall=true`, plus `-Ddstone.ai.definition.location=file:...` to use a copy of the definitions.
+   - Repo rules: no lambdas, no Lombok, friendly Korean comments, javadoc in `<pre>`, Korean responses, agents referred to with their id, steps referred to by name, step ids stepNN (new = max+1; current max is step97), name prefix "NN-" for flow order, product hygiene (samples go only in /app/dstone/temp), do not rebuild a running jar.
+
+3. Files and Code Sections:
+   - **NEW** `dstone-ai-engine/src/main/java/net/dstone/ai/tools/knowledge/ImpactCandidates.java`: pure logic.
+     - Groups impact results into ENTRY (handler owner class: its endpoints, attached screens via chain handler id, chain methods), SCREEN, and CLASS (off-chain methods).
+     - Excludes METHOD-target ids.
+     - `mergeClasses()` merges a CLASS group into an ENTRY group only if exactly one ENTRY group's `owners` contains that class.
+     - `finish(changingFiles, maxGroups, maxLowGroups)` sorts by depth asc, conf desc, key; assigns C-NN; sets skip to "이미 변경 대상", "판정 상한(n묶음)을 넘음" or "LOW 판정 상한(n묶음)을 넘음".
+     - Static helpers: `brief(Group)` (Markdown block with 닿은 길/진입점/화면/메소드 (max 12)/근거 길), `confName`, `rank`, `allChanging` (suffix match with path normalization), `chainText`, `ownerOf`, `simpleName`.
+     - Uses `Iterator` (import added).
+   - **NEW** `.../tools/knowledge/KnowledgeImpactTool.java`: `@AiTool(category=CODE_RAG, stepOnly=true)`, `@ReplaySafe(write={"outputFile"})`.
+     - Signature: `Map<String,Object> knowledgeImpactAll(String projectId, List<Map<String,Object>> targets, String outputFile, Boolean followWrites, Integer maxGroups, Integer maxLowGroups, Integer maxDepth)`. Defaults: maxGroups 40, maxLowGroups 15, MAX_FOLLOW_TABLES 20.
+     - Targets have keys {id, kind (TABLE/COLUMN/STATEMENT/TYPE/METHOD/FILE), target, access, file, behavior, change}.
+     - METHOD targets accept a 40-hex methodId or "owner#name" (resolved via the methods API with an owner exact/endsWith filter).
+     - With followWrites, it follows tables written (touches.writes) with access READ.
+     - Collects gaps (count + 10 samples).
+     - Writes a Markdown document with sections 변경 대상 / 따라간 테이블 / 판정할 후보 / 판정하지 않은 후보 / 분석이 잇지 못했을 수 있는 곳.
+     - Returns {success, outputFile, revisionId, total, judged, unjudged, unjudgedLow, alreadyChanging, gaps, targets, followedTables, candidates [{id, title, kind, depth, confidence, targets, brief}], changeText, summary, message}. On failure it returns {success:false, message:"실패: ..."}.
+     - Uses `@Autowired KnowledgeClient knowledgeClient` and `FileTool fileTool`.
+   - **MODIFIED** `.../tools/file/DocumentTool.java`: added `Object readMarkdownTable(String fileFullPath, String heading, List<String> keys, Boolean optional)` plus static `parseTable(text, keys)`, `splitCells` (handles `\|`, strips wrapping backticks), `unquote`, `isSeparator`, `isBlankRow` (rows that are all empty or "-" are skipped). It uses `fileTool.readMarkdownSection(path, heading, TRUE)`. With no table: an empty list if optional, otherwise `failure(...)`.
+   - **MODIFIED** `.../tools/build/StaticCheckTool.java`:
+     - `checkDocuments(files, ddlFile, sizeLimits, requiredTexts)` takes a new 4th parameter; `@ReplaySafe` read now includes "requiredTexts".
+     - New `static void checkRequiredTexts(List<Map<String,Object>>, Report)`: items {path, list, field, message}; reports "file message: value" for values not contained in the text; missing files are skipped. **It currently does a single-level `((Map)value).get(field)`. I planned to make it support dot paths (e.g. "result.id" or "item.id") for use with forEach records.**
+   - **MODIFIED tests**:
+     - `src/test/.../tools/build/StaticCheckToolTest.java`: existing calls got a 4th null argument; new test `꼭_있어야_할_글이_빠진_문서를_찾는다`.
+     - `src/test/.../tools/file/DocumentToolTest.java`: new test `제목_아래_첫_표를_행_목록으로_읽는다`.
+     - **NEW** `src/test/.../tools/knowledge/KnowledgeImpactToolTest.java`: FakeClient subclass of KnowledgeClient (it overrides get/latestRevision), plus 3 tests. Expected order is ["C-01 SettleController","C-02 OrderController","C-03 NightBatch"].
+     - All 18 tests in KnowledgeImpactToolTest, DocumentToolTest and StaticCheckToolTest pass.
+   - **NEW** `conf/definitions/agents/sm/sm-impact-judge-agent.md` (v1.0.0):
+     - Input: project_id?, source_dir, candidate_id, confidence, candidate, changes, history?
+     - Output: id, verdict(enum [수정 필요, 회귀만, 무관]), linkConfirmed(enum [있음, 없음, 확인 안 함]), reason, evidence, change?
+     - Tools: readFileLines, searchInFiles, knowledgeCallers, knowledgeCallees, knowledgeTableUsage.
+     - Skills: preload handling-instructions; allowed `projects/${input.project_id}/**`.
+     - Execution: maxAttempts 2, RETRY, maxToolCalls 12.
+     - The prompt has the judgment criteria and says LOW candidates confirm the link first; when unsure, choose 수정 필요.
+   - **MODIFIED** `conf/definitions/agents/sm/sm-analyze-impact-agent.md` → 2.8.0:
+     - New '## 변경 대상' table spec with columns `ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것` and kinds METHOD/TABLE/COLUMN/STATEMENT/TYPE/FILE.
+     - New files are not listed; when nothing changes, the row is `| - | - | - | - | - | 없음 |`.
+     - The 변경 table's last column is now "변경 대상 ID(T-..)" instead of 영향도.
+     - The role text says it does not chase affected programs. The description and the line-2/line-75 wording were updated.
+   - **MODIFIED** `conf/definitions/agents/sm/sm-architect-agent.md` → 3.0.0:
+     - New input `impact_judgement?`.
+     - New section "[함께 고칠 기존 프로그램]": 수정 필요 C-IDs are designed like 변경, with the C-ID in the 이유 column and in the taskitems; otherwise they go to 결정 필요 사항 with the C-ID. 회귀만 C-IDs go to 회귀 테스트 대상.
+     - The constraint now treats 수정 필요 candidates as change targets.
+     - 회귀 테스트 대상 now comes from the judgement.
+   - **NOT YET MODIFIED** `conf/definitions/workflows/sm/sm-workflow.yml` (1588 lines). Relevant structure:
+     - step08 (23-영향도 분석), step26 (80-영향도분석서 수정) and step38 (22-기존 영향도분석서 맞춤) all go to step78 → step79 (25-승인 전 참고 기능 코드 모으기) → step09 (26-영향도 분석 승인, notes keys, routes 승인(설계진행)/영향도 수정/영향도 재분석/요구사항 수정/중지).
+     - step10 (27-영향도분석서 읽기).
+     - step12 is the architect, called with project_id, base_dir, request, requirement, impact, reference_code, ...
+     - step50 (34-설계 문서 형식 확인) is checkDocuments with routes ok→step13, problem→step52.
+     - step52 (79-설계 문서 형식 고치기) is document-revise-agent with an instruction that includes `${state.docCheck.message}`.
+     - The header comment (lines 1–60) has flow-range numbers.
+     - State declarations are near line 1560+.
+   - Temporary, not to be committed:
+     - `dstone-ai-engine/src/test/java/net/dstone/ai/workflow/sm/ImpactExperimentTest.java`, the measurement test. Run with `-Dexp.phase=spec|impact -Dexp.dir=...`, optional `-Dexp.steps=a,b`. **It must be deleted before commit.**
+     - Contents of `/app/dstone/temp/impact-exp/`:
+       - `spec/00.request.md`: a GAP-05 based request with 프로젝트ID HI-Japan.
+       - `spec/run/01.customer_requirement.{json,md}`: generated spec (R-01..R-05, S-01..S-03).
+       - `baseline-defs/`: copy of the HEAD definitions.
+       - `eng/a/`: a module copy without the new tool classes.
+       - `base1..3/`
+       - `run-base.sh`
+     - Scratch harness `/tmp/claude-1000/s/534993895030/scratchpad/harness/` with Harness.java, gap05.json and gap05.md. It calls the tool against the real API: `java -Drev=209 -cp "out:/app/dstone/dstone-ai-engine/target/classes:$(cat cp.txt)" net.dstone.ai.tools.knowledge.Harness HI-Japan gap05.json out.md`.
+
+4. Errors and fixes:
+   - Test expectation order was wrong: the settle group absorbed a depth-0 DAO, so it sorts first. I fixed the expectation, not the code.
+   - psql authentication failed on the first password extraction. I fixed it by extracting the third backticked value from line 14 of the memory credentials file, without printing it.
+   - `name=` filtering on the methods API takes method names, not class names. I switched to the owner+name params.
+   - A JSON targets file would be broken by document-revise-agent (it appends revision history). The design changed to a Markdown table inside 02.impact.md, read by `readMarkdownTable`.
+   - Concurrent mvn compile vs. baseline test runs: the baseline runs from a module copy (`/app/dstone/temp/impact-exp/eng/a`).
+
+5. Problem Solving:
+   - B measured on GAP-05 targets:
+     - T-01 METHOD `hi.ji.agmt.contract.service.JIAC0050S#saveEdAmtDue`
+     - T-02 METHOD `hi.ji.common.service.JICC0300S#jiPlnInsdAmtPremDataSetting`
+     - T-03 TABLE `JI_ED_AMT_DUE`
+   - Result: 3 s, 38 groups after the class merge (45 before), 37 judged, 1 already changing.
+   - Graph recall is 11/11 on the code programs (JABA1100, JABA1110, JABA1101, JIEC0100, JICC0300, JIMC0800, JIMC1000, JIAC0000, JIMC0600, JIMC0700, JM*).
+   - Missing: JIMC0211R and JIMC0212R reports (.mrd is not analyzed by knowledge).
+   - Key finding: going up from the method alone misses the accounting readers; following the readers of the written tables catches them. Precision is about 11/38, so the judge has to filter.
+   - Baseline (current definitions, impact agent step08 only, 3 runs) is running in the background (task b11o2m9l9; logs at `/app/dstone/temp/impact-exp/base{1,2,3}.log`, outputs at `base{i}/run/02.impact.md`). It still needs evaluating: which truth programs appear in each 02.impact.md.
+
+6. All user messages:
+   - (pasted) "dstone-ai-engine(llm모델:qwen3.8-27b) 에 대해서 냉정하게 분석해줘. 만일 복잡한 로직과 호출구조가 엮여있는 어떤 웹프로그램을 이 솔루션으로 유지보수 한다고 할 때... 이미 개발된 특정 기능과 연관이 있는 새로운 기능을 개발하게 되면.. 새 기능의 요구사항을 내고 설계에 들어갈 때... 새 기능요구사항 으로 인해 영향을 받을 숨어있는 기존 프로그램들을 제대로 찾아내서 해당 프로그램들도 신규 변화에 맞춰 수정해 주는 기능이 충분히 반영되어 있다고 생각해?"
+   - "네 계획을 정리해줘."
+   - "새 Agent 로 하면 기존 영향도 분석 Agent 는 버리는 건가?"
+   - "2. LOW 신뢰도 후보: 판정에 넣을지, 목록에만 보일지 정해 주세요. => 판정에 넣을지, 목록에만 보일지 의 결론적인 차이가 뭘까?"
+   - "3. 후보가 너무 많을 때(예: 100건 이상): 상한을 두고 사람에게 넘길지, 거리를 줄여 다시 모을지 정해 주세요. => 어떤게 나을 것 같아?"
+   - "4. 진행 순서: 0단계(기준선)부터 할지, 1단계 A·B부터 바로 할지 정해 주세요. => 여태까지 진행한 테스트들이 이런 복잡다단한 기존 레거시에 수정작업한게 없는데?"
+   - (pasted) "아래와 같이 정할께. 진행하고 커밋 푸시해줘. 1. ... => 새 Agent 로 진행. 2. ... => 판정에 넣되 네가 제안한 두가지 장치를 넣어. 3. ... => 상한을 두고 사람에게 넘겨. 4. ... => 네 계획대로 진행해. 참고해. 그나마 복잡한 프로그램이 들어가 있는 어플리케이션은 /app/hen 혹은 /app/HI-Japan 정도야.(그런데 git 이력은 별로 없어)"
+   - Security/constraints: do not print or commit secrets. DB passwords come from the memory file and must never be echoed. Do not touch the Windows-side instance or the shared ai_management_project data. Work only in /app/dstone. Samples belong in /app/dstone/temp only.
+
+7. Pending Tasks:
+   - Make `checkRequiredTexts` support dot-path fields (and update its test if needed).
+   - Edit sm-workflow.yml, inserting new steps between step79 and step09. The planned design uses 6 steps; their names take 26–31, and every existing name with number ≥26 shifts +6 (update the header comment ranges too).
+     - step98 "26-변경 대상 표 읽기": readMarkdownTable `${input}/${state.now}/02.impact.md`, heading 변경 대상, keys [id, kind, target, file, behavior, change], optional true. save impactTargets, saveError impactCandidatesError, next step99, onFailure step09.
+     - step99 "27-영향 후보 모으기": knowledgeImpactAll with projectId `${state.projectId}`, targets `${state.impactTargets}`, outputFile 02-3.impact-candidates.md. save impactCandidates, saveError impactCandidatesError, next step100, onFailure step100. If it fails, the forEach fails before running, so the records become null.
+     - step100 "28-영향 후보 판정": AGENT sm-impact-judge-agent, forEach `${state.impactCandidates.candidates}`, with project_id, source_dir `${state.projectRevision.sourceRoot}`, candidate_id `${item.id}`, confidence `${item.confidence}`, candidate `${item.brief}`, changes `${state.impactCandidates.changeText}`, history `${decisions:}`. saveEach impactJudgeRecords, next/onFailure step101.
+     - step101 "29-수정 필요 후보 고르기": filterList records where {result.verdict: 수정 필요} → impactMustChange.
+     - step102 "30-영향 판정 문서 그리기": renderTemplate over the records (item.id/title, result.verdict/reason/evidence/change, `{{^result}}`판정 못 함), plus summary and error, to `02-4.impact-judgement.md`; save impactJudgementText.
+     - step103 "31-승인에 보일 영향 판정 요약 그리기" → impactDigest → step09.
+     - step09 notes: add impactDigest and impactCandidatesError.
+     - step12: architect gets `impact_judgement: ${state.impactJudgementText:}`.
+     - step50: add requiredTexts [{path: 03-1.design.md, list: ${state.impactMustChange}, field: item.id, message: 수정 필요로 판정한 영향 후보가 설계서에 없음}].
+     - step52: instruction tells it to add missing C-IDs from 02-4.impact-judgement.md to the design (to 결정 필요 사항 or the design itself, without deciding arbitrarily).
+     - Declare all new state names. Update the header comments. Possibly add the step positions to `sm-workflow.layout.json`.
+   - Write a scripted workflow test (e.g. SmImpactJudgeTest) with stepper and ScriptedChatModel. It covers the forEach judge, the filtering, rendering, the null/failure path, and the step50 requiredTexts route. Run the full suite (`mvn test -DskipTests=false`) so boot validation passes.
+   - Evaluate the baseline results. Then run the new flow on the same spec 3 times: step08 followed by the new steps, via ImpactExperimentTest with `-Dexp.steps=step78,step79,step98,...`. Compare which truth programs end up 수정 필요/회귀만, plus cost and time.
+   - Update docs:
+     - `docs/09.dstone-ai-engine.md` (the sm-workflow section; step name references)
+     - `.claude/docs/ai-engine-features.md` / `ai-engine-tuning.md` (measurements)
+     - possibly `ai-engine-packages.md` (the new tools)
+     - grep for old step names such as "26-영향도 분석 승인"
+   - Delete ImpactExperimentTest.java and keep temp out of git. Then commit (with the attribution "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>") and push. Report to the user in Korean, naming the files and locations.
+
+8. Current Work:
+   The Java tools and their tests are finished and passing, and the judge, impact and architect agent definitions are updated. I was about to edit sm-workflow.yml. I had just checked how `WorkFlowContext.saveOutput(context, mapping, input, result, error, items)` stores values: `state.put(entry.getValue(), record.get(entry.getKey()))`, with ITEMS = items. A forEach that fails before running (`failedBeforeRun` → `StepOutcome.failure(null, reason)`, no records) therefore stores null under saveEach. That supports routing step99's onFailure to step100 so stale judgements get cleared. The baseline measurement (3 impact-agent runs with the old definitions) is still running in the background.
+
+9. Optional Next Step:
+   1. Make `StaticCheckTool.checkRequiredTexts` resolve dotted field paths.
+   2. Add the six new steps and state declarations to `conf/definitions/workflows/sm/sm-workflow.yml` per the Pending Tasks design, then renumber names and update the header.
+   3. Write the scripted workflow test and run the full test suite.
+   4. When the baseline background task finishes, evaluate it and run the new flow 3 times for comparison.
+   5. Update the docs, remove the temporary test, then commit and push, following the user's instruction: "아래와 같이 정할께. 진행하고 커밋 푸시해줘."
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /home/jysn007/.claude/projects/-app-dstone/01665caa-bbe1-4a3b-895a-ff1267980981.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+---
+
+## 답변
+
+기준선 결과를 기록해 두고, 그 사이 문서를 고칩니다. 먼저 sm-workflow 단계별 문서와 Tool 표의 위치를 봅니다.
+
+---
+
+## 답변
+
+두 문서에 새 Tool과 영향 후보 구간을 적습니다.
+
+---
+
+## 답변
+
+`ai-engine-packages.md`에 새 Tool을 한 줄 적고, `ai-engine-tuning.md`에 측정 기록 칸을 만듭니다(새 흐름 실측이 끝나면 채웁니다).
+
+---
+
+## 답변
+
+전체 테스트와 새 흐름 실측이 끝나기를 기다립니다.
+
+---
+
+## 답변
+
+전체 테스트와 새 흐름 실측 3회가 아직 백그라운드에서 돌고 있습니다. 둘 다 끝나야 커밋하고 푸시할 수 있어서, 아직 커밋하지 않았습니다.
+
+**지금까지 끝낸 것**
+- **흐름 정의** (`sm-workflow.yml`, 3.2.0): 영향도 승인 바로 앞에 영향 후보 구간 6개 step을 넣었습니다. 변경 대상 표 읽기 → 영향 후보 모으기 → 후보마다 판정 → 수정 필요 고르기 → 판정 문서 → 승인 요약 순서입니다.
+  - 그 뒤의 step 이름 번호는 6씩 밀렸습니다. 영향도 승인은 이제 `32-영향도 분석 승인`입니다.
+  - 영향도 승인 화면에 판정 요약이 보이고, 후보를 모으지 못하면 그 이유도 보입니다.
+  - 설계 Agent(`sm-architect-agent`)는 판정 문서를 받습니다.
+  - 설계 문서 형식 확인이 설계서에 빠진 '수정 필요' 후보(C-ID)를 찾아냅니다. 찾으면 형식 고치기가 그 후보를 설계서의 '결정 필요 사항'에 적습니다.
+- **배치 파일** `sm-workflow.layout.json`: 새 step의 자리와 "영향 후보" 구간 상자를 넣었습니다.
+- **검사 Tool**: 설계서에 꼭 있어야 할 글을 볼 때 `item.id`처럼 안쪽 값을 가리킬 수 있게 했습니다(`StaticCheckTool.checkRequiredTexts`).
+- **흐름 테스트** `SmImpactJudgeTest` 2건을 새로 만들었고 통과했습니다.
+  - 표 읽기, 판정, '판정 못 함' 처리, 수정 필요 고르기, 문서와 승인 요약까지 이어지는지 봅니다.
+  - 후보를 모으지 못했을 때 지난 판정이 남지 않는지도 봅니다.
+- **문서**:
+  - `docs/09.dstone-ai-engine.md`: Tool 표, Agent 표, 바뀐 내용 한 단락
+  - `docs/09.dstone-ai-engine-sm-workflow.md`: 3.2.0 이력과 새 구간 C-2 해설
+  - `.claude/docs/ai-engine-packages.md`: 새 Tool 설명
+
+**기준선 측정 결과 (지금 정의 그대로, 영향도 분석만 3회)**
+- 영향도 Agent는 3회 모두 영향도 Tool(`knowledgeImpact`)을 **한 번도 부르지 않았습니다.**
+- 함께 고쳐야 할 정답 프로그램 11개 가운데 영향도분석서에 나온 것은 6개, 8개, 6개였습니다.
+- 배치 쪽 `JABA1100`과 `JABA1110`은 3회 모두 빠졌습니다.
+- 새 Tool로 후보를 모으면 같은 요청에서 3초 만에 정답 11개가 모두 들어갑니다. 다만 38묶음 가운데 정답은 11개뿐이라, 나머지를 걸러 내는 일은 판정 Agent가 맡습니다.
+
+**남은 일**
+- 새 흐름 실측 3회 채점: 정답이 '수정 필요'와 '회귀만'으로 제대로 갈리는지, 시간과 비용은 얼마인지 봅니다.
+- 측정 기록을 `.claude/docs/ai-engine-tuning.md`에 적습니다.
+- 임시 측정 테스트 `ImpactExperimentTest.java`를 지운 뒤 커밋하고 푸시합니다.
+
+결과가 나오면 바로 이어서 하겠습니다.
