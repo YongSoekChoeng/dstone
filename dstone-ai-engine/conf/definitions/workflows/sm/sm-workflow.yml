@@ -602,7 +602,7 @@ steps:
     onFailure: step107
 
   - id: step107
-    name: 27-변경 대상 표 다시 쓰기
+    name: 35-변경 대상 표 다시 쓰기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -625,7 +625,7 @@ steps:
     next: step98
 
   - id: step104
-    name: 28-변경 대상 검사
+    name: 27-변경 대상 검사
     type: TOOL
     tool: knowledgeCheckTargets
     with:
@@ -638,7 +638,7 @@ steps:
     onFailure: step99
 
   - id: step105
-    name: 29-변경 대상에 걸린 것이 있는지
+    name: 28-변경 대상에 걸린 것이 있는지
     type: TOOL
     tool: routeValue
     with:
@@ -649,7 +649,7 @@ steps:
     onFailure: step99
 
   - id: step106
-    name: 30-변경 대상 고치기
+    name: 29-변경 대상 고치기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -671,7 +671,7 @@ steps:
     next: step98
 
   - id: step99
-    name: 31-영향 후보 모으기
+    name: 30-영향 후보 모으기
     type: TOOL
     tool: knowledgeImpactAll
     with:
@@ -684,7 +684,7 @@ steps:
     onFailure: step100
 
   - id: step100
-    name: 32-영향 후보 판정
+    name: 31-영향 후보 판정
     type: AGENT
     agent: sm-impact-judge-agent
     forEach: ${state.impactCandidates.candidates}
@@ -701,7 +701,7 @@ steps:
     onFailure: step101
 
   - id: step101
-    name: 33-수정 필요 후보 고르기
+    name: 32-수정 필요 후보 고르기
     type: TOOL
     tool: filterList
     with:
@@ -713,7 +713,7 @@ steps:
     onFailure: step102
 
   - id: step102
-    name: 34-영향 판정 문서 그리기
+    name: 33-영향 판정 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -763,7 +763,7 @@ steps:
     onFailure: step103
 
   - id: step103
-    name: 35-승인에 보일 영향 판정 요약 그리기
+    name: 34-승인에 보일 영향 판정 요약 그리기
     type: TOOL
     tool: renderTemplate
     with:
