@@ -125,4 +125,30 @@ class DocumentToolTest {
 		assertThat(tool.readJson(this.dir.resolve("none.json").toString())).asString().contains("success=false").contains("읽을 수 없습니다");
 	}
 
+
+	@Test
+	void 제목_아래_첫_표를_행_목록으로_읽는다() throws Exception {
+		Path doc = this.dir.resolve("02.impact.md");
+		Files.writeString(doc, "# 영향도\n\n## 변경 대상\n설명 한 줄\n\n| ID | 종류 | 대상 | 바뀌는 것 |\n|---|---|---|---|\n"
+			+ "| T-01 | TABLE | `JI_ED_AMT_DUE` | 컬럼 추가 \\| 금액 나눔 |\n| - | - | - | - |\n| T-02 | METHOD | a.B#save | 증액 반영 |\n\n| 다른 | 표 |\n|---|---|\n| x | y |\n"
+			+ "\n## 결정 필요 사항\n없음\n", StandardCharsets.UTF_8);
+		DocumentTool tool = this.tool();
+
+		Object rows = tool.readMarkdownTable(doc.toString(), "변경 대상", List.of("id", "kind", "target", "change"), null);
+		assertThat(rows).isInstanceOf(List.class);
+		List<?> list = (List<?>) rows;
+		assertThat(list).hasSize(2);
+		assertThat(list.get(0)).isEqualTo(Map.of("id", "T-01", "kind", "TABLE", "target", "JI_ED_AMT_DUE", "change", "컬럼 추가 | 금액 나눔"));
+		assertThat(((Map<?, ?>) list.get(1)).get("target")).isEqualTo("a.B#save");
+
+		// keys를 비우면 머리줄 글자가 키다
+		Object byHeader = tool.readMarkdownTable(doc.toString(), "변경 대상", null, null);
+		assertThat(((Map<?, ?>) ((List<?>) byHeader).get(0)).get("종류")).isEqualTo("TABLE");
+
+		// 표가 없는 절: optional이면 빈 목록, 아니면 실패
+		assertThat(tool.readMarkdownTable(doc.toString(), "결정 필요 사항", null, Boolean.TRUE)).isEqualTo(List.of());
+		assertThat(((Map<?, ?>) tool.readMarkdownTable(doc.toString(), "결정 필요 사항", null, null)).get("success")).isEqualTo(false);
+		assertThat(tool.readMarkdownTable(doc.toString(), "없는 절", null, Boolean.TRUE)).isEqualTo(List.of());
+	}
+
 }

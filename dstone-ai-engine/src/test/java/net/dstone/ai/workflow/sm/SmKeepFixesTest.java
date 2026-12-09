@@ -108,7 +108,8 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step79");
 		assertThat(this.lastHistory(flow).success()).isTrue();
 
-		assertThat(flow.currentStepId()).isEqualTo("step09");
+		// 다음은 영향 후보 구간(step98)이고, 그 뒤에 영향도 승인(step09)으로 간다
+		assertThat(flow.currentStepId()).isEqualTo("step98");
 		assertThat(this.workDir.resolve(NOW).resolve("02-1.reference-code.md")).doesNotExist();
 	}
 

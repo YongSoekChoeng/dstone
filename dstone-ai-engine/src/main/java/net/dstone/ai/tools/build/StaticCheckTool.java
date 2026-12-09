@@ -148,15 +148,18 @@ public class StaticCheckTool extends BaseObject {
 
 	/* ============================== 문서 ============================== */
 
-	@ReplaySafe(read = { "files", "ddlFile", "sizeLimits" })
+	@ReplaySafe(read = { "files", "ddlFile", "sizeLimits", "requiredTexts" })
 	@Tool(description = "Markdown 문서들의 형식 오류를 찾는다: 닫히지 않은 코드 블록(```), 칸 수가 머리줄과 다른 표 줄. ddlFile을 주면 격리 시험 서버와 같은 규칙으로 DDL을 읽어 본다. sizeLimits를 주면 글자 수 상한을 넘은 문서도 찾는다. "
+		+ "requiredTexts를 주면 문서에 꼭 있어야 할 글(ID 등)이 빠졌는지도 본다. "
 		+ "{route: ok | problem, problems(파일:줄 내용), checked, skipped, message}를 돌려준다. 없는 문서는 건너뛴다.")
 	public Map<String, Object> checkDocuments(
 			@ToolParam(description = "검사할 Markdown 파일의 절대경로 목록") List<String> files,
 			@ToolParam(required = false, description = "DDL 파일(.sql 또는 ```sql 블록이 든 .md)의 절대경로. 없으면 비운다") String ddlFile,
-			@ToolParam(required = false, description = "글자 수 상한을 볼 문서. {path, maxChars} 항목의 목록. 없으면 비운다") List<Map<String, Object>> sizeLimits) {
+			@ToolParam(required = false, description = "글자 수 상한을 볼 문서. {path, maxChars} 항목의 목록. 없으면 비운다") List<Map<String, Object>> sizeLimits,
+			@ToolParam(required = false, description = "문서에 꼭 있어야 할 글. {path, list(글이나 맵의 목록), field(맵이면 볼 필드, 점으로 안쪽), message} 항목의 목록. 없으면 비운다") List<Map<String, Object>> requiredTexts) {
 		Report report = new Report();
 		checkSizes(sizeLimits, report);
+		checkRequiredTexts(requiredTexts, report);
 		if (files != null) {
 			for (int i = 0; i < files.size(); i++) {
 				String path = files.get(i);
@@ -190,6 +193,51 @@ public class StaticCheckTool extends BaseObject {
 			}
 		}
 		return report.toResult("문서");
+	}
+
+	/**
+	 * <pre>
+	 * 문서에 꼭 있어야 할 글이 빠졌는지 봅니다. 앞 단계가 정한 ID(예: 고쳐야 한다고 판정한 영향 후보 C-03)를
+	 * 뒤 문서(설계서)가 빠뜨리지 않았는지 확인할 때 씁니다. 글자 그대로 들어 있는지만 봅니다.
+	 * 항목마다 path(문서), list(글이나 맵의 목록), field(맵이면 그 필드의 값. 점으로 안쪽, 예: item.id), message(빠졌을 때 앞에 붙일 말)를 받습니다.
+	 * 없는 문서와 빈 값은 건너뜁니다.
+	 * </pre>
+	 */
+	static void checkRequiredTexts(List<Map<String, Object>> requiredTexts, Report report) {
+		if (requiredTexts == null) {
+			return;
+		}
+		for (int i = 0; i < requiredTexts.size(); i++) {
+			Map<String, Object> item = requiredTexts.get(i);
+			Object path = item == null ? null : item.get("path");
+			Object list = item == null ? null : item.get("list");
+			if (path == null || !(list instanceof List<?>)) {
+				continue;
+			}
+			File file = new File(path.toString().trim());
+			String text = file.isFile() ? FileTool.readText(file) : null;
+			if (text == null) {
+				report.skipped.add(file.getName() + "(없음)");
+				continue;
+			}
+			String field = item.get("field") == null ? null : item.get("field").toString();
+			String message = item.get("message") == null ? "꼭 있어야 할 글이 빠짐" : item.get("message").toString();
+			List<?> values = (List<?>) list;
+			for (int k = 0; k < values.size(); k++) {
+				Object value = values.get(k);
+				// field는 점으로 안쪽을 가리킨다(예: item.id)
+				if (field != null) {
+					String[] names = field.trim().split("\\.");
+					for (int n = 0; n < names.length && value != null; n++) {
+						value = value instanceof Map<?, ?> ? ((Map<?, ?>) value).get(names[n]) : null;
+					}
+				}
+				String wanted = value == null ? "" : value.toString().trim();
+				if (wanted.length() > 0 && !text.contains(wanted)) {
+					report.add(file.getName(), 0, message + ": " + wanted);
+				}
+			}
+		}
 	}
 
 	/** 글자 수가 상한을 넘은 문서. 없는 파일과 상한이 없는 항목은 건너뜁니다 */

@@ -51,7 +51,7 @@ public class StaticCheckToolTest {
 	@Test
 	void 닫히지_않은_코드_블록과_칸이_어긋난_표를_찾는다() throws IOException {
 		File doc = this.write("03-1.design.md", "# 설계\n\n| 파일 | 변경 전 | 변경 후 |\n|---|---|---|\n| A.java | `a | b` | c |\n| B.java | x | y | z |\n\n```java\nclass A {}\n```\n\n```\n");
-		Map<String, Object> result = new StaticCheckTool().checkDocuments(Arrays.asList(doc.getAbsolutePath()), null, null);
+		Map<String, Object> result = new StaticCheckTool().checkDocuments(Arrays.asList(doc.getAbsolutePath()), null, null, null);
 		assertThat(result.get("route")).isEqualTo("problem");
 		assertThat(problems(result)).hasSize(2);
 		assertThat(problems(result).get(0)).startsWith("03-1.design.md:6 ").contains("칸 수");
@@ -62,7 +62,7 @@ public class StaticCheckToolTest {
 	void 맞는_문서와_DDL은_통과한다() throws IOException {
 		File doc = this.write("03-1.design.md", "# 설계\n\n| a | b |\n| :-- | --: |\n| `x|y` | z \\| w |\n\n````md\n```sql\nselect 1;\n```\n````\n");
 		File ddl = this.write("03-3.ddl.md", "# DDL\n\n```sql\nCREATE TABLE t (id INT);\n```\n");
-		Map<String, Object> result = new StaticCheckTool().checkDocuments(Arrays.asList(doc.getAbsolutePath(), this.dir.resolve("none.md").toString()), ddl.getAbsolutePath(), null);
+		Map<String, Object> result = new StaticCheckTool().checkDocuments(Arrays.asList(doc.getAbsolutePath(), this.dir.resolve("none.md").toString()), ddl.getAbsolutePath(), null, null);
 		assertThat(result.get("route")).isEqualTo("ok");
 		assertThat(result.get("checked")).isEqualTo(Integer.valueOf(1));
 		assertThat((List<?>) result.get("skipped")).hasSize(1);
@@ -71,7 +71,7 @@ public class StaticCheckToolTest {
 	@Test
 	void DDL은_격리_서버와_같은_규칙으로_읽는다() throws IOException {
 		File ddl = this.write("03-3.ddl.md", "# DDL\n\n```sql\nCREATE TABLE t (id INT);\n```\n- 설명\n```\n");
-		Map<String, Object> result = new StaticCheckTool().checkDocuments(null, ddl.getAbsolutePath(), null);
+		Map<String, Object> result = new StaticCheckTool().checkDocuments(null, ddl.getAbsolutePath(), null, null);
 		assertThat(result.get("route")).isEqualTo("problem");
 		assertThat(problems(result).get(0)).contains("DDL을 읽을 수 없음").contains("닫히지 않은 코드 블록");
 	}
@@ -136,11 +136,31 @@ public class StaticCheckToolTest {
 	void 글자_수_상한을_넘은_문서를_찾는다() throws IOException {
 		File doc = this.write("03-1.design.md", "# 설계\n\n0123456789\n");
 		List<Map<String, Object>> limits = Arrays.asList(Map.<String, Object>of("path", doc.getAbsolutePath(), "maxChars", Integer.valueOf(10)));
-		Map<String, Object> result = new StaticCheckTool().checkDocuments(Arrays.asList(doc.getAbsolutePath()), null, limits);
+		Map<String, Object> result = new StaticCheckTool().checkDocuments(Arrays.asList(doc.getAbsolutePath()), null, limits, null);
 		assertThat(result.get("route")).isEqualTo("problem");
 		assertThat(problems(result).get(0)).startsWith("03-1.design.md ").contains("크기 초과");
 		limits = Arrays.asList(Map.<String, Object>of("path", doc.getAbsolutePath(), "maxChars", Integer.valueOf(1000)));
-		assertThat(new StaticCheckTool().checkDocuments(null, null, limits).get("route")).isEqualTo("ok");
+		assertThat(new StaticCheckTool().checkDocuments(null, null, limits, null).get("route")).isEqualTo("ok");
+	}
+
+
+	@Test
+	void 꼭_있어야_할_글이_빠진_문서를_찾는다() throws IOException {
+		File doc = this.write("03-1.design.md", "# 설계\n\n| 파일 | 이유 |\n|---|---|\n| A.java | C-01 수정 필요 |\n");
+		List<Map<String, Object>> must = Arrays.asList(Map.<String, Object>of("item", Map.of("id", "C-01")),
+			Map.<String, Object>of("item", Map.of("id", "C-03")), Map.<String, Object>of("item", Map.of("id", "")));
+		List<Map<String, Object>> required = Arrays.asList(Map.<String, Object>of("path", doc.getAbsolutePath(), "list", must, "field", "item.id",
+			"message", "수정 필요로 판정한 영향 후보가 설계서에 없음"));
+		Map<String, Object> result = new StaticCheckTool().checkDocuments(null, null, null, required);
+		assertThat(result.get("route")).isEqualTo("problem");
+		assertThat(problems(result)).containsExactly("03-1.design.md 수정 필요로 판정한 영향 후보가 설계서에 없음: C-03");
+
+		// 글 목록도 되고, 없는 문서는 건너뛴다
+		required = Arrays.asList(Map.<String, Object>of("path", doc.getAbsolutePath(), "list", Arrays.asList("C-01")),
+			Map.<String, Object>of("path", this.dir.resolve("none.md").toString(), "list", Arrays.asList("C-09")));
+		result = new StaticCheckTool().checkDocuments(null, null, null, required);
+		assertThat(result.get("route")).isEqualTo("ok");
+		assertThat(result.get("skipped").toString()).contains("none.md(없음)");
 	}
 
 }
