@@ -298,3 +298,6 @@
 .sm-assist-after pre { background: var(--cs-success-soft); }
 
 .sm-assist .sm-when, .sm-helper-head .sm-when { margin: 4px 0 0; font-size: 13px; color: var(--cs-text); }
+.sm-finding-done { color: var(--ai-muted, #888); }
+.sm-finding-done .sm-finding-text { text-decoration: line-through; }
+.sm-finding-mark { color: #2e7d32; text-decoration: none; }

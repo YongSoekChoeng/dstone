@@ -620,8 +620,20 @@
 		return view.content.items.map(function (one) { return one.id; }).indexOf(itemId);
 	}
 
+	/** 항목 하나의 지금 내용 */
+	function itemText(itemId) {
+		var index = itemIndex(itemId);
+		return index < 0 ? null : JSON.stringify(view.content.items[index]);
+	}
+
+	/** 고치러 갔다가 항목이 바뀌어 돌아온 지적인가. 항목을 지웠어도 고친 것으로 본다 */
+	function touched(finding) {
+		return finding.at !== undefined && finding.at !== itemText(finding.itemId);
+	}
+
 	/** 짚은 곳을 고치러 간다. 답만 덧붙이면 되게 입력칸에 지적을 채워 두되, 보내지 않은 글이 있으면 건드리지 않는다 */
 	function fix(finding) {
+		finding.at = itemText(finding.itemId); // 고치러 간 때의 항목. 돌아와서 달라졌으면 고친 것으로 본다
 		if (!state.typed.trim() || state.typed === state.prefill) {
 			state.prefill = "[점검에서 짚은 곳] " + finding.message + "\n제 답: ";
 			state.typed = state.prefill;
@@ -699,8 +711,11 @@
 		} else {
 			body = el("ul", { "class": "sm-findings" }, found.map(function (finding) {
 				var index = itemIndex(finding.itemId);
-				return el("li", {}, [(finding.itemId ? finding.itemId + " · " : "") + finding.message + " ",
-					index >= 0 ? button("이 항목 고치기", function () { fix(finding); }, "link") : null]);
+				var done = touched(finding);
+				return el("li", { "class": done ? "sm-finding-done" : "" }, [
+					done ? el("b", { "class": "sm-finding-mark", text: "✓ 고침 " }) : null,
+					el("span", { "class": "sm-finding-text", text: (finding.itemId ? finding.itemId + " · " : "") + finding.message }), " ",
+					index >= 0 ? button(done ? "다시 고치기" : "이 항목 고치기", function () { fix(finding); }, "link") : null]);
 			}));
 		}
 		return el("div", { "class": "ai-panel" }, [
