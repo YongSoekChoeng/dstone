@@ -32,11 +32,12 @@
 # 3.1.0(2026-12-04): 환경 때문에 화면을 확인하지 못하면 environmentProblem에 따로 답한다. 실행 b0d75293에서 전부 BLOCKED(로그인 500)였는데
 #   개발 승인 화면에 드러나지 않아 재개발이 되풀이됐다.
 id: sm-verifier-agent
-version: 3.1.0
+version: 3.1.1
 description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID)마다 PASS, FAIL, BLOCKED와 관측한 근거를 낸다. 고치지 않는다.
 model:
   temperature: 0.2
   reasoning: medium
+  softMaxTokens: 30000   # 먼저 이 상한으로 부르고, 걸리면 원래 상한(6만)으로 다시 부른다. 정상 라운드 최대 15188토큰(457회, 2026-12-06~10)의 두 배쯤
 input:
   base_dir: string, 작업 폴더의 절대경로
   source_dir: string, 원본 소스 루트의 절대경로

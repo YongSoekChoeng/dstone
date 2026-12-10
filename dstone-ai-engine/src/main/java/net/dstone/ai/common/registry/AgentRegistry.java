@@ -250,6 +250,12 @@ public class AgentRegistry extends BaseObject {
 		if (definition.maxTokens() != null && definition.maxTokens().intValue() < 1) {
 			throw new IllegalStateException(where + "model.maxTokens는 1 이상이어야 합니다: " + definition.maxTokens());
 		}
+		if (definition.softMaxTokens() != null && definition.softMaxTokens().intValue() < 1) {
+			throw new IllegalStateException(where + "model.softMaxTokens는 1 이상이어야 합니다: " + definition.softMaxTokens());
+		}
+		if (definition.softMaxTokens() != null && definition.maxTokens() != null && definition.softMaxTokens().intValue() >= definition.maxTokens().intValue()) {
+			throw new IllegalStateException(where + "model.softMaxTokens는 model.maxTokens보다 작아야 합니다: " + definition.softMaxTokens() + " >= " + definition.maxTokens());
+		}
 		// execution
 		AgentDefinition.Execution execution = definition.execution();
 		if (execution == null) {

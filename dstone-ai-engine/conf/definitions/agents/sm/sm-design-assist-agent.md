@@ -10,11 +10,12 @@
 # 1.1.0(2026-12-05): 읽는 사람을 '전문가'에서 '업무와 DB는 알지만 소스는 모르는 설계자'로 바꿈. B-ID만 달랑 쓰거나 소스 코드를 본문에 옮기던 말투를 고침.
 # 1.0.0(2026-12-05): 처음 만듦.
 id: sm-design-assist-agent
-version: 1.2.0
+version: 1.2.1
 description: 업무 요청의 검토·설계·개발 단계에서 담당자와 대화하며 시스템을 조사해 근거를 대고, 빈틈과 어긋난 곳을 짚고, 바로 쓸 수 있는 수정 제안·의견·질문 초안을 만든다.
 model:
   temperature: 0.2
   reasoning: medium
+  softMaxTokens: 40000   # 먼저 이 상한으로 부르고, 걸리면 원래 상한(6만)으로 다시 부른다. 정상 라운드 최대 20521토큰(196회, 2026-12-06~10)의 두 배쯤
 input:
   mode(enum, briefing은 사람이 요청한 지금 단계 전체 점검, chat은 사람의 말에 대한 답): [briefing, chat]
   stage(enum, request는 현업요청 검토, spec은 요구 명세 리뷰 불통과 처리, impact는 영향도 분석 승인, design은 설계 승인, develop은 개발 쪽 승인): [request, spec, impact, design, develop]

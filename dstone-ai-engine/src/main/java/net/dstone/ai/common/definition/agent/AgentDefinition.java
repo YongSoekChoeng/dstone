@@ -48,7 +48,7 @@ import net.dstone.ai.common.definition.SchemaDefinition;
  *   id, version      (필수) 이름과 버전. 프롬프트나 계약을 바꾸면 version을 올립니다.
  *   role             사람이 읽는 역할 이름. 동작에는 영향이 없습니다.
  *   description      무엇을 하는 Agent인지. Sub Agent로 쓰이면 필수입니다(부모 LLM이 이걸 보고 고릅니다).
- *   model            provider / name / temperature / reasoning / maxTokens. 비우면 provider 기본값을 씁니다.
+ *   model            provider / name / temperature / reasoning / maxTokens / softMaxTokens. 비우면 provider 기본값을 씁니다.
  *   input, output    무엇을 받고 무엇을 돌려주는지(Picoschema). 비우면 둘 다 글자입니다.
  *   tools.allowed    LLM에게 보여 줄 Tool 이름. 비우면 Tool을 쓰지 않습니다.
  *   skills.allowed   필요할 때 꺼내 읽을 Skill 이름. 비우면 Skill을 쓰지 않습니다.
@@ -84,6 +84,10 @@ import net.dstone.ai.common.definition.SchemaDefinition;
  *     끄는 값이 off가 아니라 none인 이유: YAML은 off를 false로 읽습니다.
  *     provider마다 실제로 보내는 값은 common.config.ConfigChatClient.requestOptions()를 보세요.
  *   - maxTokens: 응답 한 번에 쓸 수 있는 출력 토큰 상한. 비우면 provider 설정(spring.ai.{provider}.chat.options.max-tokens)입니다.
+ *   - softMaxTokens: 먼저 써 보는 작은 상한. 라운드를 이 상한으로 부르다가 한 번이라도 여기에 걸리면, 그 라운드를 버리고
+ *     maxTokens(없으면 provider 설정)로 다시 부르고, 그 뒤로는 계속 maxTokens를 씁니다(common.advisors.RunawayRetryAdvisor).
+ *     정상 답은 늘 maxTokens 안에서 받으므로 답의 품질은 그대로이고, 같은 생각을 되풀이하다 버려지는 라운드만 짧아집니다.
+ *     그 Agent의 정상 라운드 출력 토큰보다 넉넉히(최댓값의 두 배쯤) 크게 잡습니다. dstone.ai.agent.runaway-retry가 false면 쓰지 않습니다.
  *     추론 글도 이 상한을 함께 씁니다. 판정처럼 답이 짧은 Agent에 낮게 두면, 생각이 맴돌 때 버리는 시간이 줄어듭니다.
  *     너무 낮으면 긴 문서를 쓰는 라운드가 끊깁니다. 이 Agent의 평소 라운드 출력(AgentCallStatsAdvisor 로그)보다 넉넉하게 잡습니다.
  *
@@ -181,8 +185,9 @@ public record AgentDefinition(
 	 * @param temperature 답의 무작위 정도입니다.
 	 * @param reasoning   추론 세기입니다(none / low / medium / high).
 	 * @param maxTokens   응답 한 번의 출력 토큰 상한입니다(추론 글 포함). 없으면 provider 설정값입니다.
+	 * @param softMaxTokens 먼저 써 보는 작은 출력 토큰 상한입니다. 걸리면 maxTokens로 다시 부릅니다. 없으면 처음부터 maxTokens입니다.
 	 */
-	public record Model(String provider, String name, Double temperature, String reasoning, Integer maxTokens) {
+	public record Model(String provider, String name, Double temperature, String reasoning, Integer maxTokens, Integer softMaxTokens) {
 	}
 
 	/**
@@ -301,6 +306,11 @@ public record AgentDefinition(
 	/** model.maxTokens 값입니다. 적지 않았으면 null입니다. */
 	public Integer maxTokens() {
 		return this.model == null ? null : this.model.maxTokens();
+	}
+
+	/** model.softMaxTokens 값입니다. 적지 않았으면 null입니다. */
+	public Integer softMaxTokens() {
+		return this.model == null ? null : this.model.softMaxTokens();
 	}
 
 	/** model.reasoning 값을 소문자로 다듬어 돌려줍니다. 적지 않았으면 null입니다. */

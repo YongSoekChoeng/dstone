@@ -17,6 +17,7 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 
 /**
@@ -104,6 +105,67 @@ public class RunawayRetryAdvisorTest {
 		assertThat(RunawayRetryAdvisor.isRunaway(new ChatResponse(List.of(new Generation(cut, ChatGenerationMetadata.builder().finishReason("LENGTH").build())))))
 			.isFalse();
 		assertThat(RunawayRetryAdvisor.isRunaway(null)).isFalse();
+	}
+
+	private static ChatClientRequest requestWithOptions() {
+		return ChatClientRequest.builder().prompt(new Prompt(List.<Message>of(new UserMessage("판정해 주세요")), ChatOptions.builder().model("m").build())).build();
+	}
+
+	private static ChatResponse answer(String text) {
+		return new ChatResponse(List.of(new Generation(AssistantMessage.builder().content(text).build(),
+			ChatGenerationMetadata.builder().finishReason("STOP").build())));
+	}
+
+	private static Integer maxTokensOf(ChatClientRequest request) {
+		return request.prompt().getOptions().getMaxTokens();
+	}
+
+	@Test
+	void 작은_상한에서_정상으로_끝나면_그대로_쓴다() {
+		FakeChain chain = new FakeChain(List.of(answer("{\"pass\": true}")));
+		ChatClientResponse response = new RunawayRetryAdvisor("a", Integer.valueOf(30000)).adviseCall(requestWithOptions(), chain);
+		assertThat(chain.requests).hasSize(1);
+		assertThat(maxTokensOf(chain.requests.get(0))).isEqualTo(Integer.valueOf(30000));
+		assertThat(response.chatResponse().getResult().getOutput().getText()).isEqualTo("{\"pass\": true}");
+	}
+
+	@Test
+	void 작은_상한에서_맴돌면_원래_상한으로_안내를_붙여_다시_부르고_그_뒤로는_원래_상한이다() {
+		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a", Integer.valueOf(30000));
+		FakeChain chain = new FakeChain(List.of(runaway(), toolCall(), answer("끝")));
+		advisor.adviseCall(requestWithOptions(), chain);
+		assertThat(chain.requests).hasSize(2);
+		assertThat(maxTokensOf(chain.requests.get(0))).isEqualTo(Integer.valueOf(30000));
+		// 원래 상한(받은 요청의 값, 여기서는 provider 설정을 뜻하는 null)으로 다시 부르고 안내를 붙인다
+		assertThat(maxTokensOf(chain.requests.get(1))).isNull();
+		assertThat(chain.requests.get(1).prompt().getInstructions().get(1).getText()).startsWith("[엔진 안내]");
+		// 같은 Agent 호출의 다음 라운드는 처음부터 원래 상한이다
+		advisor.adviseCall(requestWithOptions(), chain);
+		assertThat(maxTokensOf(chain.requests.get(2))).isNull();
+	}
+
+	@Test
+	void 작은_상한에서_답을_쓰다_잘리면_잘린_답을_버리고_안내_없이_원래_상한으로_다시_부른다() {
+		AssistantMessage cut = AssistantMessage.builder().content("{\"pass\": tr").build();
+		ChatResponse truncated = new ChatResponse(List.of(new Generation(cut, ChatGenerationMetadata.builder().finishReason("LENGTH").build())));
+		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a", Integer.valueOf(30000));
+		FakeChain chain = new FakeChain(List.of(truncated, answer("{\"pass\": true}"), runaway(), answer("끝")));
+		ChatClientResponse response = advisor.adviseCall(requestWithOptions(), chain);
+		assertThat(chain.requests).hasSize(2);
+		assertThat(maxTokensOf(chain.requests.get(1))).isNull();
+		assertThat(chain.requests.get(1).prompt().getInstructions()).hasSize(1);
+		assertThat(response.chatResponse().getResult().getOutput().getText()).isEqualTo("{\"pass\": true}");
+		// 잘린 것은 맴돈 것이 아니라서, 뒤 라운드에서 맴돌면 지금처럼 한 번 다시 불러 준다
+		advisor.adviseCall(requestWithOptions(), chain);
+		assertThat(chain.requests).hasSize(4);
+		assertThat(chain.requests.get(3).prompt().getInstructions().get(1).getText()).startsWith("[엔진 안내]");
+	}
+
+	@Test
+	void 옵션이_없는_요청에는_작은_상한을_쓰지_않는다() {
+		FakeChain chain = new FakeChain(List.of(answer("끝")));
+		new RunawayRetryAdvisor("a", Integer.valueOf(30000)).adviseCall(request(), chain);
+		assertThat(chain.requests.get(0).prompt().getOptions()).isNull();
 	}
 
 	@Test

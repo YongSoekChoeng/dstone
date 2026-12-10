@@ -30,11 +30,12 @@
 # 2.15.0(2026-12-07): JSP를 바꿨으면 compileJsp로 JSP 컴파일 오류를 스스로 확인한다. 실행 9cef4427에서 replyBoardView.jsp의 스크립틀릿이 선언하지 않은
 #   result를 써서 JasperException이 났는데, compileJava는 JSP를 보지 않아 "컴파일 통과"였고 사람이 화면을 열어서야 드러났다(재개발 2번).
 id: sm-developer-agent
-version: 2.15.0
+version: 2.15.1
 description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 03-2.taskitems.md에 기록한다. 재개발로 고친 것은 설계서에도 옮겨 적는다.
 model:
   temperature: 0.2
   reasoning: medium
+  softMaxTokens: 25000   # 먼저 이 상한으로 부르고, 걸리면 원래 상한(6만)으로 다시 부른다. 정상 라운드 최대 12136토큰(198회, 2026-12-06~10)의 두 배쯤
 input:
   project_id?: string, 프로젝트ID. 이 프로젝트의 관례 Skill을 고르는 데 쓴다
   base_dir: string, 작업 폴더의 절대경로

@@ -716,7 +716,7 @@ public class AgentExecutor extends BaseObject {
 
 		// 같은 생각을 되풀이하다 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드는, 대화를 그대로 두고 한 번 다시 부릅니다(RunawayRetryAdvisor).
 		if (this.environment.getProperty(Constants.Agent.RUNAWAY_RETRY, Boolean.class, Boolean.TRUE).booleanValue()) {
-			spec = spec.advisors(new RunawayRetryAdvisor(agent.id()));
+			spec = spec.advisors(new RunawayRetryAdvisor(agent.id(), this.softMaxTokens(agent, provider)));
 		}
 
 		// LLM 호출 횟수, Tool별 호출 횟수, 토큰을 로그에 남깁니다(Tool이 없어도 붙입니다).
@@ -1118,4 +1118,26 @@ public class AgentExecutor extends BaseObject {
 		}
 	}
 
+
+	/**
+	 * <pre>
+	 * 먼저 써 볼 작은 출력 토큰 상한(model.softMaxTokens)입니다. 원래 상한(model.maxTokens, 없으면 provider 설정 max-tokens)보다
+	 * 작을 때만 돌려줍니다. 같거나 크면 써 볼 까닭이 없고, 크면 오히려 원래 상한을 넘겨 버리므로 null입니다.
+	 * </pre>
+	 */
+	private Integer softMaxTokens(AgentDefinition agent, String provider) {
+		Integer soft = agent.softMaxTokens();
+		if (soft == null) {
+			return null;
+		}
+		Integer full = agent.maxTokens();
+		if (full == null && provider != null) {
+			full = this.environment.getProperty("spring.ai." + provider + ".chat.options.max-tokens", Integer.class);
+		}
+		if (full != null && soft.intValue() >= full.intValue()) {
+			this.warn("agent[" + agent.id() + "] model.softMaxTokens(" + soft + ")가 원래 상한(" + full + ")보다 작지 않아 쓰지 않습니다");
+			return null;
+		}
+		return soft;
+	}
 }

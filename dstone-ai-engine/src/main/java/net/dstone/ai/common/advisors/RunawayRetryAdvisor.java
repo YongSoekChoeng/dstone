@@ -32,6 +32,14 @@ import org.springframework.ai.chat.prompt.Prompt;
  * 지금처럼 AgentExecutor가 실패로 처리합니다.
  * 안내 줄은 다시 부르는 이번 요청에만 붙습니다. Tool 고리가 들고 있는 대화와 대화 기억(Redis)은 바꾸지 않습니다.
  *
+ * 작은 상한부터 써 보기(model.softMaxTokens, 2026-12-10):
+ * Agent에 softMaxTokens가 있으면 라운드를 그 상한으로 부릅니다. 한 번이라도 그 상한에 걸리면(LENGTH) 그 라운드는 버리고
+ * 원래 상한(model.maxTokens, 없으면 provider 설정)으로 다시 부르며, 그 뒤 라운드는 계속 원래 상한입니다.
+ * 걸린 라운드가 위의 "맴돈 라운드" 모양이면 지금처럼 안내를 붙여 다시 부르는 것으로 셉니다(한 번뿐).
+ * 답이나 Tool 호출 인자를 쓰다 잘린 것이면 잘린 답을 쓰지 않고 안내 없이 같은 요청을 원래 상한으로 다시 부릅니다.
+ * 정상 답은 늘 원래 상한 안에서 받으므로 답의 품질은 그대로입니다. 판정·리뷰 Agent는 정상 라운드가 1.5만 토큰 안팎인데
+ * 맴돌면 6만 토큰을 다 쓸 때까지 3분 넘게 기다렸습니다(2026-12-10 하루 6만 토큰 라운드 20번, 58분).
+ *
  * 버린 라운드는 LLM 로그 폴더에 "-RUNAWAY.log"로 남깁니다(추론 글의 앞과 끝, 출력 토큰).
  * LlmLoggerAdvisor는 Tool 고리 바깥에 있어서 버린 응답을 보지 못합니다. 남기지 않으면 맴돈 이유를 나중에 볼 길이 없습니다
  * (2026-12-03 실행 b48716d5: 아키텍처 설계가 네 번 맴돌았지만 무엇을 되풀이했는지 알 수 없었습니다).
@@ -66,14 +74,29 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 
 	private final String agentId;
 
+	/** 먼저 써 보는 작은 출력 토큰 상한입니다. null이면 처음부터 원래 상한입니다. */
+	private final Integer softMaxTokens;
+
 	/** 이 Agent 호출에서 이미 다시 불렀는가 */
 	private boolean retried;
+
+	/** 작은 상한에 한 번 걸려 원래 상한으로 올렸는가. 올린 뒤로는 작은 상한을 쓰지 않습니다 */
+	private boolean raised;
 
 	/**
 	 * @param agentId 이 호출의 Agent id입니다(로그용).
 	 */
 	public RunawayRetryAdvisor(String agentId) {
+		this(agentId, null);
+	}
+
+	/**
+	 * @param agentId       이 호출의 Agent id입니다(로그용).
+	 * @param softMaxTokens 먼저 써 보는 작은 출력 토큰 상한입니다(model.softMaxTokens). null이면 쓰지 않습니다.
+	 */
+	public RunawayRetryAdvisor(String agentId, Integer softMaxTokens) {
 		this.agentId = agentId;
+		this.softMaxTokens = softMaxTokens;
 	}
 
 	@Override
@@ -88,6 +111,24 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 
 	@Override
 	public ChatClientResponse adviseCall(ChatClientRequest chatClientRequest, CallAdvisorChain callAdvisorChain) {
+		ChatClientRequest softRequest = this.raised ? null : withMaxTokens(chatClientRequest, this.softMaxTokens);
+		if (softRequest != null) {
+			ChatClientResponse soft = callAdvisorChain.copy(this).nextCall(softRequest);
+			ChatResponse softResponse = soft == null ? null : soft.chatResponse();
+			if (!isLength(softResponse)) {
+				return soft;
+			}
+			// 작은 상한에 걸렸다. 이 라운드는 버리고 원래 상한으로 다시 부른다. 이 호출에서는 다시 작은 상한을 쓰지 않는다
+			this.raised = true;
+			if (!this.retried && isRunaway(softResponse)) {
+				this.retried = true;
+				LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에서 답도 Tool 호출도 없이 끝난 라운드를 버리고 원래 상한으로 다시 부릅니다");
+				LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, softResponse));
+				return callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, reasoningHead(softResponse)));
+			}
+			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에서 잘린 라운드를 버리고 원래 상한으로 다시 부릅니다");
+			// 아래에서 받은 요청 그대로(원래 상한) 다시 부른다
+		}
 		ChatClientResponse response = callAdvisorChain.copy(this).nextCall(chatClientRequest);
 		if (this.retried || !isRunaway(response == null ? null : response.chatResponse())) {
 			return response;
@@ -120,6 +161,29 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		boolean noText = output.getText() == null || output.getText().isBlank();
 		boolean noToolCalls = output.getToolCalls() == null || output.getToolCalls().isEmpty();
 		return noText && noToolCalls;
+	}
+
+	/** 출력 한도에 걸려 끝났는가(LENGTH). 답 글이나 Tool 호출이 있어도 잘린 것이므로 참입니다 */
+	static boolean isLength(ChatResponse response) {
+		if (response == null || response.getResult() == null || response.getResult().getMetadata() == null) {
+			return false;
+		}
+		return "LENGTH".equalsIgnoreCase(response.getResult().getMetadata().getFinishReason());
+	}
+
+	/**
+	 * <pre>
+	 * 출력 토큰 상한만 바꾼 요청 사본입니다. 상한이 없거나 요청에 옵션이 없으면 null입니다.
+	 * 옵션이 없을 때 새로 만들지 않는 까닭: 일반 ChatOptions를 넣으면 provider 옵션으로 바꾸지 못해 호출이 실패할 수 있습니다
+	 * (ScriptedChatModel.getDefaultOptions 설명 참고). 그때는 작은 상한 없이 원래대로 부릅니다.
+	 * </pre>
+	 */
+	static ChatClientRequest withMaxTokens(ChatClientRequest request, Integer maxTokens) {
+		if (maxTokens == null || request == null || request.prompt() == null || request.prompt().getOptions() == null) {
+			return null;
+		}
+		Prompt prompt = request.prompt();
+		return request.mutate().prompt(new Prompt(prompt.getInstructions(), prompt.getOptions().mutate().maxTokens(maxTokens).build())).build();
 	}
 
 	/** 버린 응답의 추론 글 앞부분입니다. 없으면 빈 글자입니다. */

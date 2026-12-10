@@ -11,11 +11,12 @@
 # 2.0.1(2026-12-06): '명시'의 뜻을 명세 Agent와 맞췄다(요청서 또는 사람의 결정). 사람의 답을 반영한 행동을 "요청서에 없는데 명시"로
 #   불통과시켜, 질문에 답할수록 리뷰를 통과하지 못했다(실행 df6fc82f). 지적은 문단이 아니라 줄로 적게 했다.
 id: sm-requirement-analyze-reviewer-agent
-version: 2.0.1
+version: 2.0.2
 description: 요구 명세가 요청서를 빠짐없이, 뜻이 어긋나지 않게 펼쳤는지 판정한다. 문서는 고치지 않는다.
 model:
   temperature: 0.2
   reasoning: low
+  softMaxTokens: 32000   # 먼저 이 상한으로 부르고, 걸리면 원래 상한(6만)으로 다시 부른다. 정상 라운드 최대 16129토큰(14회, 2026-12-06~10)의 두 배쯤
 input:
   request: string, 고객 요청서(00.request.md)의 내용
   requirement: string, 요구 명세 문서(01.customer_requirement.md, JSON 원본에서 그린 것)의 내용
