@@ -403,12 +403,15 @@
 		}));
 		var last = view.messages[view.messages.length - 1];
 		var waiting = !!state.busy;
+		var picker = null;
 		if (waiting) {
 			log.appendChild(Helper.waiting(state.busy));
 		} else if (last && last.role === "assistant" && last.choices && last.choices.length) {
-			log.appendChild(el("div", { "class": "sm-choices" }, last.choices.concat("잘 모르겠습니다").map(function (choice) {
-				return button(String(choice), function () { say(String(choice)); }, "plain");
-			})));
+			// 여러 개를 고를 수 있다. 고른 것은 입력칸에 쌓이고 [보내기]로 한꺼번에 보낸다
+			picker = Helper.picks("고를 수 있는 답", last.choices.concat("잘 모르겠습니다").map(String), function () { return messageInput; }, function () { return state.typed; }, function (text) {
+				state.typed = text;
+			}, false, "잘 모르겠습니다");
+			log.appendChild(picker.node);
 		}
 		var file = el("input", { type: "file", multiple: true, hidden: true, onchange: function () { upload(file.files); } });
 		var pending = state.pending.length ? el("div", { "class": "sm-files" }, [el("span", { "class": "sm-muted", text: "[보내기]를 누르면 함께 확인합니다:" })]
@@ -416,7 +419,12 @@
 		var started = view.messages.some(function (message) { return message.role === "user"; });
 		var composer = Helper.composer({ value: state.typed, waiting: waiting, maxlength: 8000,
 			placeholder: "하고 싶은 일을 편하게 적어 주세요.",
-			onInput: function (text) { state.typed = text; },
+			onInput: function (text) {
+				state.typed = text;
+				if (picker) {
+					picker.sync();
+				}
+			},
 			onSend: function (text) { say(text.trim()); },
 			onPaste: function (event) {
 				if (event.clipboardData.files.length) {

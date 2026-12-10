@@ -31,6 +31,89 @@ var DstoneSmHelper = (function () {
 		})));
 	}
 
+	/**
+	 * 도우미가 제시한 선택지. 여러 개를 고를 수 있다. 누르면 입력칸의 커서 자리에 그 말이 끼워지고(이미 쓴 글은 그대로),
+	 * 다시 누르면 그 말만 빠진다. 단추가 눌린 모양은 입력칸의 글에서 읽으므로, 입력칸을 직접 고쳐도 맞는다.
+	 * 보내기는 입력칸의 [보내기]가 한다.
+	 *
+	 * @param getArea 입력칸(textarea)을 돌려주는 함수. 누르는 때 부르므로 아직 없는 입력칸이어도 된다
+	 * @param read 입력칸의 지금 글을 돌려주는 함수
+	 * @param write(글) 화면이 들고 있는 입력 글을 맞추는 함수(입력칸 값은 여기서 이미 바꿔 두었다)
+	 * @param exclusive 다른 것과 같이 고를 수 없는 선택지(예: "잘 모르겠습니다"). 없으면 null
+	 * @return {node, sync} sync()는 입력칸의 글이 바뀌었을 때 눌린 모양을 다시 맞춘다. 선택지가 없으면 null
+	 */
+	function picks(label, list, getArea, read, write, disabled, exclusive) {
+		if (!list || !list.length) {
+			return null;
+		}
+		var chips = [];
+		function sync() {
+			var value = String(read() || "");
+			chips.forEach(function (chip) {
+				chip.node.setAttribute("aria-pressed", value.indexOf(chip.text) >= 0 ? "true" : "false");
+			});
+		}
+		/** 글에서 말 하나를 뺀다. 그 줄이 비게 되면 줄바꿈도 하나 같이 뺀다 */
+		function without(value, text) {
+			var at = value.indexOf(text);
+			if (at < 0) {
+				return value;
+			}
+			var before = value.slice(0, at);
+			var after = value.slice(at + text.length);
+			if ((!before || before.charAt(before.length - 1) === "\n") && after.charAt(0) === "\n") {
+				after = after.slice(1);
+			} else if (!after && before.charAt(before.length - 1) === "\n") {
+				before = before.slice(0, -1);
+			}
+			return before + after;
+		}
+		function toggle(text) {
+			var area = getArea();
+			var value = area ? area.value : String(read() || "");
+			var start = area && area.selectionStart != null ? area.selectionStart : value.length;
+			var end = area && area.selectionEnd != null ? area.selectionEnd : start;
+			if (value.indexOf(text) >= 0) {
+				value = without(value, text);
+				start = end = Math.min(start, value.length);
+			} else {
+				// 혼자 골라야 하는 선택지는 나머지를 빼고, 나머지를 고르면 그것을 뺀다. 빼면 커서 자리가 달라지므로 끝에 붙인다
+				var kept = value;
+				list.forEach(function (other) {
+					if (text === exclusive ? other !== text : other === exclusive) {
+						kept = without(kept, other);
+					}
+				});
+				if (kept !== value) {
+					value = kept;
+					start = end = value.length;
+				}
+				var before = value.slice(0, start);
+				var after = value.slice(end);
+				var lead = before && before.charAt(before.length - 1) !== "\n" ? "\n" : "";
+				var tail = after && after.charAt(0) !== "\n" ? "\n" : "";
+				value = before + lead + text + tail + after;
+				start = end = (before + lead + text).length;
+			}
+			if (area) {
+				area.value = value;
+				area.focus();
+				area.setSelectionRange(start, end);
+			}
+			write(value);
+			sync();
+		}
+		list.forEach(function (text) {
+			var node = button(text, function () { toggle(text); }, "plain", disabled);
+			node.setAttribute("aria-pressed", "false");
+			chips.push({ text: text, node: node });
+		});
+		var node = el("div", { "class": "sm-examples sm-picks", role: "group", "aria-label": label }, [
+			el("span", { "class": "sm-muted", text: label + " (여러 개 고를 수 있습니다)" })].concat(chips.map(function (chip) { return chip.node; })));
+		sync();
+		return { node: node, sync: sync };
+	}
+
 	/** 도우미가 일하는 중이라는 말. 도는 표시는 크기가 고정이라 화면이 흔들리지 않는다 */
 	function waiting(text) {
 		return el("div", { "class": "sm-msg sm-wait", role: "status" }, [el("span", { "class": "sm-spinner", "aria-hidden": "true" }), text]);
@@ -82,5 +165,5 @@ var DstoneSmHelper = (function () {
 		return { node: node, area: area };
 	}
 
-	return { head: head, examples: examples, waiting: waiting, mine: mine, copyButton: copyButton, composer: composer };
+	return { head: head, examples: examples, picks: picks, waiting: waiting, mine: mine, copyButton: copyButton, composer: composer };
 })();

@@ -170,11 +170,17 @@ var DstoneSmAssist = (function () {
 		if (view.canTalk) {
 			var last = now[now.length - 1];
 			var followups = last && last.role !== "user" ? (last.detail || {}).followups : null;
+			var picker = followups ? Helper.picks("이어서 물어보기", followups, function () { return input; }, function () { return draft; }, function (text) { draft = text; }, waiting) : null;
 			var composer = Helper.composer({ value: draft, waiting: waiting,
 				placeholder: "궁금한 것을 편하게 적어 주세요.",
-				onInput: function (text) { draft = text; },
+				onInput: function (text) {
+					draft = text;
+					if (picker) {
+						picker.sync();
+					}
+				},
 				onSend: talk,
-				above: [followups ? Helper.examples("이어서 물어보기", followups, fillInput, waiting)
+				above: [picker ? picker.node
 					: now.length ? null : Helper.examples("이렇게 물어보세요", stage[3], fillInput, waiting)] });
 			input = composer.area;
 			parts.push(composer.node);
