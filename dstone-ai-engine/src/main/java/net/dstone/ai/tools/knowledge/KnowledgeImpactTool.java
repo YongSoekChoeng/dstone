@@ -290,12 +290,13 @@ public class KnowledgeImpactTool extends BaseObject {
 
 	@ReplaySafe
 	@Tool(description = "변경 대상 목록(targets: {id, kind, target, change?})을 dstone-knowledge 분석 결과에 비추어 검사한다. "
-		+ "TABLE·COLUMN·STATEMENT·METHOD·TYPE 이름이 분석 결과에 있는지, 줄 수가 maxRows 안인지(문제), TABLE인데 change에 그 테이블의 칸 이름이 있는지(알림)를 본다. FILE은 보지 않는다. "
-		+ "결과 {success, ok(문제·알림이 하나도 없으면 true), problems, hints, feedback(고칠 사람에게 줄 글. ok면 빈 글)}")
+		+ "TABLE·COLUMN·STATEMENT·METHOD·TYPE 이름이 분석 결과에 있는지(문제), TABLE인데 change에 그 테이블의 칸 이름이 있는지(알림)를 본다. FILE은 보지 않는다. "
+		+ "줄 수가 maxRows를 넘는지는 문제로 세지 않고 notice에만 적는다(어느 줄을 뺄지는 기계가 정할 수 없다). "
+		+ "결과 {success, ok(문제·알림이 하나도 없으면 true), problems, hints, feedback(고칠 사람에게 줄 글. ok면 빈 글), rows, overLimit, notice(줄 수가 넘으면 사람에게 보일 글, 아니면 빈 글)}")
 	public Map<String, Object> knowledgeCheckTargets(
 			@ToolParam(description = "프로젝트 ID(dstone-knowledge에 분석해 둔 것)") String projectId,
 			@ToolParam(description = "변경 대상 목록. 항목마다 id, kind, target, change") List<Map<String, Object>> targets,
-			@ToolParam(required = false, description = "변경 대상 줄 수 상한(기본 10). FILE 줄은 세지 않는다") Integer maxRows) {
+			@ToolParam(required = false, description = "변경 대상 줄 수 상한(기본 10). FILE 줄은 세지 않는다. 넘으면 notice에 적는다") Integer maxRows) {
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
 		if (StringUtil.isEmpty(projectId)) {
 			return fail(result, "projectId를 주십시오.");
@@ -348,9 +349,11 @@ public class KnowledgeImpactTool extends BaseObject {
 				problems.add(label + ": 분석 결과를 조회하지 못했습니다(" + e.getMessage() + ").");
 			}
 		}
-		if (rows > rowLimit) {
-			problems.add(0, "변경 대상이 " + rows + "줄입니다(FILE 제외). " + rowLimit + "줄 안으로 줄이세요. 값이 바뀌는 칸·SQL·메소드만 남기고, 그것을 읽기만 하는 곳은 빼세요(영향 후보가 찾습니다).");
-		}
+		// 줄 수 초과는 고칠 목록(problems)에 넣지 않는다. 모든 줄이 실제로 바뀌는 곳이면 뺄 줄이 없는데,
+		// "줄이세요"를 받은 Agent는 빠져나갈 길이 없어 출력 한도까지 맴돌았다(2026-12-10). 사람이 보고 정하게 notice로만 알린다.
+		boolean overLimit = rows > rowLimit;
+		String notice = overLimit ? "변경 대상이 " + rows + "줄입니다(FILE 제외, 상한 " + rowLimit + "줄). "
+			+ "값을 읽기만 하는 줄(영향 후보가 찾는 곳)이 섞여 있으면 빼야 영향 후보가 좁아집니다. 모두 실제로 바뀌는 곳이면 그대로 두어도 됩니다." : "";
 
 		boolean ok = problems.isEmpty() && hints.isEmpty();
 		StringBuilder feedback = new StringBuilder();
@@ -373,7 +376,10 @@ public class KnowledgeImpactTool extends BaseObject {
 		result.put("problems", problems);
 		result.put("hints", hints);
 		result.put("feedback", feedback.toString().trim());
-		result.put("message", ok ? "변경 대상 " + rows + "줄, 문제 없음" : "변경 대상 " + rows + "줄, 문제 " + problems.size() + "건, 알림 " + hints.size() + "건");
+		result.put("overLimit", Boolean.valueOf(overLimit));
+		result.put("notice", notice);
+		result.put("message", (ok ? "변경 대상 " + rows + "줄, 문제 없음" : "변경 대상 " + rows + "줄, 문제 " + problems.size() + "건, 알림 " + hints.size() + "건")
+			+ (overLimit ? " (상한 " + rowLimit + "줄 넘음)" : ""));
 		return result;
 	}
 

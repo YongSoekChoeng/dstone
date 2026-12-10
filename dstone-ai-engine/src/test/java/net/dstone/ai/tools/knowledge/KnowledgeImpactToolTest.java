@@ -234,15 +234,17 @@ public class KnowledgeImpactToolTest {
 		assertThat(result.get("ok")).isEqualTo(Boolean.FALSE);
 		assertThat(result.get("rows")).isEqualTo(Integer.valueOf(8));
 		List<String> problems = (List<String>) result.get("problems");
-		assertThat(problems).hasSize(4);
-		assertThat(problems.get(0)).startsWith("변경 대상이 8줄입니다(FILE 제외). 7줄 안으로");
-		assertThat(problems.get(1)).startsWith("T-03 COLUMN TB_ORDER.NO_COL: 분석 결과의 SQL에 칸 NO_COL이 나오지 않습니다");
-		assertThat(problems.get(2)).startsWith("T-05 STATEMENT Order.updateAm: 분석 결과에 이 SQL이 없습니다");
-		assertThat(problems.get(3)).startsWith("T-06 TABLE TB_NONE: 분석 결과에 이 테이블을 쓰는 SQL이 없습니다");
+		// 줄 수 초과는 고칠 목록에 넣지 않고 사람에게 보일 notice에만 적는다(어느 줄을 뺄지는 기계가 정할 수 없다)
+		assertThat(problems).hasSize(3);
+		assertThat(problems.get(0)).startsWith("T-03 COLUMN TB_ORDER.NO_COL: 분석 결과의 SQL에 칸 NO_COL이 나오지 않습니다");
+		assertThat(problems.get(1)).startsWith("T-05 STATEMENT Order.updateAm: 분석 결과에 이 SQL이 없습니다");
+		assertThat(problems.get(2)).startsWith("T-06 TABLE TB_NONE: 분석 결과에 이 테이블을 쓰는 SQL이 없습니다");
+		assertThat(result.get("overLimit")).isEqualTo(Boolean.TRUE);
+		assertThat((String) result.get("notice")).startsWith("변경 대상이 8줄입니다(FILE 제외, 상한 7줄).");
 		// 낱말로 들어 있는 칸만 알린다(ORDER_AMT_X 안의 ORDER_AMT, AMT는 낱말이 아님)
 		List<String> hints = (List<String>) result.get("hints");
 		assertThat(hints).containsExactly("T-01 TABLE tb_order: '바뀌는 것'에 칸 이름(ORDER_AMT)이 있습니다. 새 칸이 생기거나 칸이 없어지는 것이 아니면 COLUMN TB_ORDER.ORDER_AMT(칸마다 한 줄)으로 적으세요.");
-		assertThat((String) result.get("feedback")).startsWith("'## 변경 대상' 표에서 고칠 것:\n- 변경 대상이 8줄")
+		assertThat((String) result.get("feedback")).startsWith("'## 변경 대상' 표에서 고칠 것:\n- T-03").doesNotContain("상한")
 			.contains("'## 변경 대상' 표에서 다시 볼 것(맞다고 보면 그대로 두어도 됩니다):\n- T-01");
 	}
 
@@ -254,5 +256,18 @@ public class KnowledgeImpactToolTest {
 		Map<String, Object> result = this.tool(new FakeClient()).knowledgeCheckTargets("myApp", targets, null);
 		assertThat(result.get("ok")).isEqualTo(Boolean.TRUE);
 		assertThat(result.get("feedback")).isEqualTo("");
+		assertThat(result.get("notice")).isEqualTo("");
+	}
+
+	@Test
+	void 줄_수만_넘으면_고칠_것은_없고_사람에게_알린다() {
+		List<Map<String, Object>> targets = new ArrayList<Map<String, Object>>();
+		targets.add(target("T-01", "COLUMN", "TB_ORDER.AMT", "", "금액을 다시 계산"));
+		targets.add(target("T-02", "TABLE", "TB_ORDER", "", "새 칸을 더한다"));
+		Map<String, Object> result = this.tool(new FakeClient()).knowledgeCheckTargets("myApp", targets, Integer.valueOf(1));
+		assertThat(result.get("ok")).isEqualTo(Boolean.TRUE);
+		assertThat(result.get("feedback")).isEqualTo("");
+		assertThat(result.get("overLimit")).isEqualTo(Boolean.TRUE);
+		assertThat((String) result.get("notice")).startsWith("변경 대상이 2줄입니다(FILE 제외, 상한 1줄).");
 	}
 }

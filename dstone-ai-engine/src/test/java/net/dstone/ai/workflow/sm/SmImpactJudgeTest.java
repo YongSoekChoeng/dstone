@@ -179,6 +179,29 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 변경_대상_표를_고치는_Agent가_실패하면_고치기_전_표로_후보를_모은다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Map<String, Object> check = new LinkedHashMap<String, Object>();
+		check.put("success", Boolean.TRUE);
+		check.put("ok", Boolean.FALSE);
+		check.put("feedback", "'## 변경 대상' 표에서 고칠 것:\n- T-01 COLUMN TB_ORDER.NO_COL: 분석 결과의 SQL에 칸 NO_COL이 나오지 않습니다.");
+		WorkflowStepper flow = this.flow();
+		flow.put("impactTargetCheck", check);
+		flow.jumpTo("step105");
+		flow.step("step105");
+		assertThat(flow.currentStepId()).isEqualTo("step106");
+
+		// 문서를 고치지 않고 답만 하면 계약(requiredWrites) 위반이다. 폭주로 한도를 다 쓴 것과 같은 '계약에 맞는 답을 받지 못함' 실패다.
+		// 실행을 끝내지 않고 고치기 전 표로 후보를 모으러 간다
+		for (int i = 0; i < 6; i++) {
+			this.chatModel.answer("고칠 수 있는 곳이 없습니다.");
+		}
+		flow.step("step106");   // 안에서 maxAttempts(2)만큼 다시 해 본다
+		assertThat(flow.currentStepId()).isEqualTo("step99");
+		assertThat((String) flow.state("impactFixError")).isNotBlank();
+	}
+
+	@Test
 	void 변경_대상_표를_못_읽으면_이유를_붙여_한_번_다시_쓰게_한다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		Path folder = this.workDir.resolve(NOW);
