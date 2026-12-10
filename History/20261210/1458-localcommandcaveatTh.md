@@ -1156,3 +1156,25 @@ REQ-20261209-001은 지금까지 폭주 징후가 없고, 이상이 생기면 �
 - step이 총 400개를 넘김
 
 이 AI 엔진은 Windows(`DESKTOP-DVQ9FB6`) 쪽에서 돌아서 CPU, 메모리, LLM 토큰 사용량은 여기서 볼 수 없습니다. DB 기록만으로 판단합니다. 이 세션을 닫으면 감시도 끝납니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bs0m7gh0a</task-id>
+<tool-use-id>toolu_012scNqcU3nGLpu7gK5CoB6d</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/ac73e75f-5eac-470d-a058-d70873bef14e/tasks/bs0m7gh0a.output</output-file>
+<status>completed</status>
+<summary>Background command "Start background watcher script" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+감시를 다시 걸었습니다. 처음 감시는 알림이 가지 않는 방식으로 떠 있어서 종료하고 다시 시작했습니다.
+
+지금 REQ-20261209-001 본 실행(`0b394b71`)은 RUNNING이고 heartbeat는 17초 전입니다. 이후로 step이 새로 쌓이지 않았고, 마지막은 14:55의 테스트 서버 기동입니다. 반복이나 실패도 없습니다.
+
+폭주 징후는 없습니다. 이상이 생기면 이 세션에서 바로 알려 드립니다. 감시 조건은 앞서 말씀드린 것과 같고, 최대 4시간 동안 확인합니다. 세션이 닫히면 감시도 끝납니다.
