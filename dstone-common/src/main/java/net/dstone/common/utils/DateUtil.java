@@ -4,6 +4,7 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 public class DateUtil {
 
@@ -586,46 +587,70 @@ public class DateUtil {
 	}
 
 	public static void stopWatchStart(String stopWatchId) {
+		logger.sysout( "||====================================== ["+stopWatchId+"]START [시작시간 "+stopWatchStartStr(stopWatchId)+"] ======================================||\n" );
+	}
+	
+	public static String stopWatchStartStr(String stopWatchId) {
+		String beforeStr = "";
 		Calendar before = Calendar.getInstance();
 		SimpleDateFormat hhmmssSSS = new SimpleDateFormat("HH:mm:ss.SSS");
 		STOPWATCH_MAP.put(stopWatchId, before);
-		logger.sysout( "||====================================== ["+stopWatchId+"]START [시작시간 "+hhmmssSSS.format(before.getTime())+"] ======================================||\n" );
+		beforeStr = hhmmssSSS.format(before.getTime());
+		return beforeStr;
 	}
+
 	public static void stopWatchEnd(String stopWatchId) {
 		if(!STOPWATCH_MAP.containsKey(stopWatchId)){
 			logger.info("["+stopWatchId+"]는 존재하지않은 정보입니다.");
 		}
 		try {
-			Calendar before = STOPWATCH_MAP.get(stopWatchId);
-			Calendar after = Calendar.getInstance();
-			
-			SimpleDateFormat hhmmssSSS = new SimpleDateFormat("HH:mm:ss.SSS");
-
-			int hh = after.get(Calendar.HOUR_OF_DAY) - before.get(Calendar.HOUR_OF_DAY);
-			int mm = after.get(Calendar.MINUTE) - before.get(Calendar.MINUTE);
-			int ss = after.get(Calendar.SECOND) - before.get(Calendar.SECOND);
-			int SSS = after.get(Calendar.MILLISECOND) - before.get(Calendar.MILLISECOND);
-			if(SSS < 0){
-				ss--;
-				SSS = after.get(Calendar.MILLISECOND)+(1*1000) - before.get(Calendar.MILLISECOND);
-			}
-			if(ss < 0){
-				mm--;
-				ss = after.get(Calendar.SECOND)+(1*60) - before.get(Calendar.SECOND);
-			}
-			if(mm < 0){
-				hh--;
-				mm = after.get(Calendar.MINUTE)+(1*60) - before.get(Calendar.MINUTE);
-			}
-			if(hh < 0){
-				hh = 0;
-			}
-			
-			String elapsedTime = StringUtil.filler(String.valueOf(hh), 2, "0")+"시간  "+StringUtil.filler(String.valueOf(mm), 2, "0")+"분 "+StringUtil.filler(String.valueOf(ss), 2, "0")+"."+StringUtil.filler(String.valueOf(SSS), 3, "0")+"초";
-			logger.sysout( "||====================================== ["+stopWatchId+"]END   [종료시간 "+hhmmssSSS.format(after.getTime())+" 소요시간 "+elapsedTime+"] ======================================||" );
-			
+			Map<String, String> stopWatchMap = stopWatchEndMap(stopWatchId);
+			String afterStr = stopWatchMap.getOrDefault("afterStr", "");
+			String elapsedTime = stopWatchMap.getOrDefault("elapsedTime", "");
+			logger.sysout( "||====================================== ["+stopWatchId+"]END   [종료시간 "+afterStr+" 소요시간 "+elapsedTime+"] ======================================||" );
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
+	
+	public static Map<String, String> stopWatchEndMap(String stopWatchId) {
+		Map<String, String> stopWatchMap = new HashMap<String, String>();
+		String afterStr = "";
+		String elapsedTime = "";
+		if(STOPWATCH_MAP.containsKey(stopWatchId)){
+			try {
+				Calendar before = STOPWATCH_MAP.get(stopWatchId);
+				Calendar after = Calendar.getInstance();
+
+				int hh = after.get(Calendar.HOUR_OF_DAY) - before.get(Calendar.HOUR_OF_DAY);
+				int mm = after.get(Calendar.MINUTE) - before.get(Calendar.MINUTE);
+				int ss = after.get(Calendar.SECOND) - before.get(Calendar.SECOND);
+				int SSS = after.get(Calendar.MILLISECOND) - before.get(Calendar.MILLISECOND);
+				if(SSS < 0){
+					ss--;
+					SSS = after.get(Calendar.MILLISECOND)+(1*1000) - before.get(Calendar.MILLISECOND);
+				}
+				if(ss < 0){
+					mm--;
+					ss = after.get(Calendar.SECOND)+(1*60) - before.get(Calendar.SECOND);
+				}
+				if(mm < 0){
+					hh--;
+					mm = after.get(Calendar.MINUTE)+(1*60) - before.get(Calendar.MINUTE);
+				}
+				if(hh < 0){
+					hh = 0;
+				}
+				elapsedTime = StringUtil.filler(String.valueOf(hh), 2, "0")+"시간  "+StringUtil.filler(String.valueOf(mm), 2, "0")+"분 "+StringUtil.filler(String.valueOf(ss), 2, "0")+"."+StringUtil.filler(String.valueOf(SSS), 3, "0")+"초";
+				
+				stopWatchMap.put("afterStr", afterStr);
+				stopWatchMap.put("elapsedTime", elapsedTime);
+				
+			} catch (Exception e) {
+				e.printStackTrace();
+			}
+		}
+		return stopWatchMap;
+	}
+
 }
