@@ -103,10 +103,11 @@ public class WorkFlowExecutionController extends BaseController {
 		List<WorkFlowExecution> executions = this.workFlowExecutionService.search(status, workflowId, executionId, caller, requestedBy, safePage, safeSize);
 		List<WorkFlowExecutionSummary> summaries = new ArrayList<WorkFlowExecutionSummary>();
 		java.util.Map<String, List<net.dstone.ai.common.security.ExecutionParticipant>> participants = this.workFlowExecutionService.participantsOf(executions);
+		java.util.Map<String, String> references = this.workFlowExecutionService.referencesOf(executions);
 		for (WorkFlowExecution execution : executions) {
 			// 업무 규칙이 맡은 실행은 볼 수 있는 사람의 목록에만 담습니다(전체 건수는 거르기 전 값입니다).
 			if (this.executionAccess.canRead(servletRequest, execution)) {
-				summaries.add(WorkFlowExecutionSummary.from(execution).withParticipants(participants.get(execution.executionId())));
+				summaries.add(WorkFlowExecutionSummary.from(execution).withParticipants(participants.get(execution.executionId())).withReference(references.get(execution.executionId())));
 			}
 		}
 		return new WorkFlowExecutionPage(summaries, this.workFlowExecutionService.count(status, workflowId, executionId, caller, requestedBy), safePage, safeSize);

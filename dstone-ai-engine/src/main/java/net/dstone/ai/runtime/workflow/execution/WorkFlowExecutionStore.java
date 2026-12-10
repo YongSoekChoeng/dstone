@@ -244,6 +244,26 @@ public class WorkFlowExecutionStore extends BaseDao {
 	}
 
 	/**
+	 * 실행들이 딸린 업무 쪽 번호를 돌려줍니다(실행 id별, 없으면 빠짐).
+	 *
+	 * @param executions 번호를 알고 싶은 실행들입니다.
+	 */
+	public Map<String, String> referencesOf(List<WorkFlowExecution> executions) {
+		Map<String, String> result = new HashMap<String, String>();
+		List<String> ids = new ArrayList<String>();
+		for (WorkFlowExecution execution : executions) {
+			ids.add(execution.executionId());
+		}
+		if (ids.isEmpty()) {
+			return result;
+		}
+		for (ExecutionParticipants provider : this.participantProviders) {
+			result.putAll(provider.referencesOf(ids));
+		}
+		return result;
+	}
+
+	/**
 	 * 돌고 있는 실행에 일시정지를 요청합니다. WorkFlowExecutor가 다음 step을 시작하기 전에 이 요청을 보고 멈춥니다.
 	 *
 	 * @param executionId 멈출 실행의 id입니다.

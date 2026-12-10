@@ -811,6 +811,11 @@ public class WorkFlowExecutionService extends BaseService {
 		return this.executionStore.search(status, workflowId, executionId, caller, requestedBy, page, size);
 	}
 
+	/** 실행들이 딸린 업무 쪽 번호(예: 요청 번호)를 실행 id별로 돌려줍니다. 없는 실행은 빠집니다. */
+	public java.util.Map<String, String> referencesOf(List<WorkFlowExecution> executions) {
+		return this.executionStore.referencesOf(executions);
+	}
+
 	/** 실행들의 관련자를 실행 id별로 돌려줍니다(시작한 사람이 맨 앞). */
 	public java.util.Map<String, List<net.dstone.ai.common.security.ExecutionParticipant>> participantsOf(List<WorkFlowExecution> executions) {
 		return this.executionStore.participantsOf(executions);

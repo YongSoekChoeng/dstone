@@ -223,6 +223,7 @@ var DstoneAiWorkflowAdmin = (function () {
 			tr.innerHTML =
 				"<td><a href=\"javascript:void(0)\" class=\"workflow-history-jobid wa-cell-ellipsis\" title=\"" + escapeHtml(row.executionId) + "\">" + escapeHtml(row.executionId) + "</a></td>" +
 				"<td><span class=\"wa-cell-ellipsis\" title=\"" + escapeHtml(row.workflowId) + "\">" + escapeHtml(row.workflowId) + "</span></td>" +
+				referenceCell(row.reference) +
 				participantsCell(row.participants) +
 				"<td>" + DstoneAi.badgeHtml(row.status) + "</td>" +
 				currentStepCell(row) +
@@ -233,8 +234,16 @@ var DstoneAiWorkflowAdmin = (function () {
 			listBodyEl.appendChild(tr);
 		});
 		if (!executions || executions.length === 0) {
-			listBodyEl.innerHTML = "<tr><td colspan=\"6\">조건에 맞는 실행이 없습니다.</td></tr>";
+			listBodyEl.innerHTML = "<tr><td colspan=\"7\">조건에 맞는 실행이 없습니다.</td></tr>";
 		}
+	}
+
+	// 요청 ID 칸. 업무 요청에 딸린 실행이면 그 번호를, 아니면 "-"를 보여 준다.
+	function referenceCell(reference) {
+		if (!reference) {
+			return "<td>-</td>";
+		}
+		return "<td><span class=\"wa-cell-ellipsis\" title=\"" + escapeHtml(reference) + "\">" + escapeHtml(reference) + "</span></td>";
 	}
 
 	// 관련자 칸. "시작 id(이름) · 현업 id(이름) …"을 한 줄로 보여 주고, 넘치면 말줄임 + 풍선 도움말(줄마다 한 명)로 전체를 보여 준다.

@@ -91,6 +91,9 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 ## 2026-12-02 — 실행 관리 "관련자" 검색
 실행 관리 화면의 [내 실행만] 체크를 없애고 "관련자" 입력(like, id·이름)으로 바꿨다. API 파라미터는 그대로 `requestedBy`지만 뜻이 "시작한 사람 일치"에서 "관련자 일부 일치"로 바뀌었다. 엔진은 SM을 모르므로 `common.security.ExecutionParticipants`(검색 `executionIdsOf`, 표시 `participantsOf`)를 두고 `sm.security.SmExecutionParticipants`가 요청의 현업·전산·설계·개발자를 알려 준다. 실행 목록 항목에 `participants`(시작한 사람이 맨 앞)가 추가되어 목록에 모두 표시된다. 기본값이 "내 실행만"에서 "전체"로 바뀌었고, 읽기 권한이 없는 실행은 기존처럼 목록에서 빠진다(전체 건수는 거르기 전 값).
 
+## 2026-12-10 — 실행 관리에 요청 ID 열
+실행 관리 목록에 "요청 ID" 열을 더했다. 엔진은 SM을 모르므로 `ExecutionParticipants`에 `referencesOf`(기본 빈 값)를 더하고 `SmExecutionParticipants`가 `AI_SM_RUN`의 요청 번호를 알려 준다. 실행 목록 항목에 `reference`가 추가됐고, "관련자" 검색(`selectRunIdsByParticipant`)이 요청 번호도 일부 일치로 찾는다. 업무에 딸리지 않은 실행은 "-"로 보인다.
+
 ## 2026-12-02 — 화면 관례 점검(sm-workflow 2.28.0)
 개발 단계의 화면 품질이 낮다는 사용자 지적에서 시작했다. 개발 Agent는 화면을 볼 수 없고 검증은 기능만 본다. 사용자가 고른 순서는 ② 프로젝트 UI Skill + ③ 정적 점검이고, UI 전담 Agent(Sub Agent보다 Workflow step 권장)는 그 효과를 본 뒤 정한다.
 - `checkSources`에 `sourceDir`, `ruleSkills`를 더했다. `ruleSkills`(예: `projects/testB2bApp`) 아래 Skill 폴더의 `screen-check.yml`을 `tools.build.ScreenCheck`가 읽어 없는 CSS 클래스, 외부 주소의 자원, `style` 속성, 금지 패턴을 본다. 원본의 같은 경로 파일에 글자가 같은 줄은 지적하지 않는다. `error`는 `problems`(기존 '형식 오류 고치기'로 감), `warn`은 새 `warnings`(흐름을 막지 않음).

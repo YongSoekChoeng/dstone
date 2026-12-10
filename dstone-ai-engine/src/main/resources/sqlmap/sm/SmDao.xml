@@ -252,6 +252,15 @@
             OR POSITION(LOWER(#{keyword}) IN LOWER(COALESCE(R.ARCHITECT_ID, ''))) > 0
             OR POSITION(LOWER(#{keyword}) IN LOWER(COALESCE(R.DEVELOPER_ID, ''))) > 0
             OR POSITION(LOWER(#{keyword}) IN LOWER(COALESCE(N.STARTED_BY, ''))) > 0
+            OR POSITION(LOWER(#{keyword}) IN LOWER(N.REQUEST_ID)) > 0
+    </select>
+
+    <!-- 실행들이 딸린 요청 번호(목록 표시용) -->
+    <select id="selectRunReferences" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT N.EXECUTION_ID AS "executionId", N.REQUEST_ID AS "requestId"
+          FROM AI_SM_RUN N
+         WHERE N.EXECUTION_ID IN
+        <foreach collection="executionIds" item="eid" open="(" separator="," close=")">#{eid}</foreach>
     </select>
 
     <!-- 실행들의 관련자(목록 표시용) -->
