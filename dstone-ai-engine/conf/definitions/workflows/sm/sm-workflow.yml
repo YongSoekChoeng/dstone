@@ -195,7 +195,7 @@ input: string, 요청서(00.request.md)가 들어 있는 폴더의 절대경로
 steps:
 
   - id: step01
-    name: 01-고객요청서 읽기
+    name: 001-고객요청서 읽기
     type: TOOL
     tool: readFile
     with:
@@ -205,7 +205,7 @@ steps:
     onFailure: FAIL
 
   - id: step02
-    name: 02-프로젝트ID 읽기
+    name: 002-프로젝트ID 읽기
     type: TOOL
     tool: readMarkdownSection
     with:
@@ -216,7 +216,7 @@ steps:
     onFailure: FAIL
 
   - id: step59
-    name: 03-프로젝트 리비전 정하기
+    name: 003-프로젝트 리비전 정하기
     type: TOOL
     tool: resolveProjectRevision
     with:
@@ -227,7 +227,7 @@ steps:
     onFailure: FAIL
 
   - id: step80
-    name: 04-이어받을 요구 명세 확인
+    name: 004-이어받을 요구 명세 확인
     type: TOOL
     tool: isFileExist
     with:
@@ -238,7 +238,7 @@ steps:
     onFailure: FAIL
 
   - id: step81
-    name: 05-요구 명세 이어받기
+    name: 005-요구 명세 이어받기
     type: TOOL
     tool: copyFileWithReplace
     with:
@@ -248,7 +248,7 @@ steps:
     onFailure: FAIL
 
   - id: step82
-    name: 06-이어받을 영향도분석서 확인
+    name: 006-이어받을 영향도분석서 확인
     type: TOOL
     tool: isFileExist
     with:
@@ -259,7 +259,7 @@ steps:
     onFailure: FAIL
 
   - id: step83
-    name: 07-영향도분석서 이어받기
+    name: 007-영향도분석서 이어받기
     type: TOOL
     tool: copyFileWithReplace
     with:
@@ -269,7 +269,7 @@ steps:
     onFailure: FAIL
 
   - id: step109
-    name: 07-이어받을 영향도분석서의 기준 명세 확인
+    name: 008-이어받을 영향도분석서의 기준 명세 확인
     type: TOOL
     tool: isFileExist
     with:
@@ -280,7 +280,7 @@ steps:
     onFailure: step85
 
   - id: step110
-    name: 07-영향도분석서의 기준 명세 이어받기
+    name: 009-영향도분석서의 기준 명세 이어받기
     type: TOOL
     tool: copyFileWithReplace
     with:
@@ -290,7 +290,7 @@ steps:
     onFailure: step85
 
   - id: step85
-    name: 08-요구 명세를 새로 쓸지 맞출지
+    name: 010-요구 명세를 새로 쓸지 맞출지
     type: TOOL
     tool: isFileExist
     with:
@@ -301,7 +301,7 @@ steps:
     onFailure: FAIL
 
   - id: step03
-    name: 11-고객요청사항 분석
+    name: 013-고객요청사항 분석
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -312,7 +312,7 @@ steps:
     next: step88
 
   - id: step88
-    name: 12-요구 명세 저장
+    name: 014-요구 명세 저장
     type: TOOL
     tool: writeJson
     with:
@@ -322,7 +322,7 @@ steps:
     onFailure: FAIL
 
   - id: step89
-    name: 13-요구 명세 연결 검사
+    name: 015-요구 명세 연결 검사
     type: TOOL
     tool: checkData
     with:
@@ -368,7 +368,7 @@ steps:
     onFailure: step92
 
   - id: step90
-    name: 14-연결이 끊긴 곳이 있는지
+    name: 016-연결이 끊긴 곳이 있는지
     type: TOOL
     tool: routeValue
     with:
@@ -379,7 +379,7 @@ steps:
     onFailure: step92
 
   - id: step91
-    name: 15-요구 명세 연결 고치기
+    name: 017-요구 명세 연결 고치기
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -396,7 +396,7 @@ steps:
     next: step88
 
   - id: step92
-    name: 16-요구 명세 문서 그리기
+    name: 018-요구 명세 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -482,7 +482,7 @@ steps:
     onFailure: FAIL
 
   - id: step93
-    name: 17-승인에 보일 함축·추정 행동 고르기
+    name: 019-승인에 보일 함축·추정 행동 고르기
     type: TOOL
     tool: filterList
     with:
@@ -494,7 +494,7 @@ steps:
     onFailure: step04
 
   - id: step94
-    name: 18-승인에 보일 명세 요약 그리기
+    name: 020-승인에 보일 명세 요약 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -513,7 +513,7 @@ steps:
     onFailure: step04
 
   - id: step95
-    name: 09-이어받은 요구 명세 읽기
+    name: 011-이어받은 요구 명세 읽기
     type: TOOL
     tool: readJson
     with:
@@ -523,7 +523,7 @@ steps:
     onFailure: step03
 
   - id: step04
-    name: 19-요구 명세 문서 읽기
+    name: 021-요구 명세 문서 읽기
     type: TOOL
     tool: readFile
     with:
@@ -534,7 +534,7 @@ steps:
     onFailure: FAIL
 
   - id: step05
-    name: 20-고객요청사항 분석 리뷰
+    name: 022-고객요청사항 분석 리뷰
     type: SUPERVISOR
     agent: sm-requirement-analyze-reviewer-agent
     with:
@@ -546,7 +546,7 @@ steps:
     onFailure: step06
 
   - id: step06
-    name: 92-리뷰 불통과 처리 결정
+    name: 102-리뷰 불통과 처리 결정
     type: APPROVAL
     approval:
       approverRole: ARCHITECT
@@ -562,7 +562,7 @@ steps:
       중지: FAIL
 
   - id: step07
-    name: 21-기존 영향도분석서 확인
+    name: 023-기존 영향도분석서 확인
     type: TOOL
     tool: isFileExist
     with:
@@ -573,7 +573,7 @@ steps:
     onFailure: FAIL
 
   - id: step111
-    name: 21-영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기
+    name: 024-영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기
     type: TOOL
     tool: diffFiles
     with:
@@ -588,7 +588,7 @@ steps:
     onFailure: step78
 
   - id: step112
-    name: 21-영향도분석서를 맞출지
+    name: 025-영향도분석서를 맞출지
     type: TOOL
     tool: routeValue
     with:
@@ -600,7 +600,7 @@ steps:
     onFailure: step78
 
   - id: step08
-    name: 23-영향도 분석
+    name: 100-영향도 분석
     type: AGENT
     agent: sm-analyze-impact-agent
     with:
@@ -616,7 +616,7 @@ steps:
     save: impactPath
 
   - id: step108
-    name: 24-영향도분석서의 기준 명세 남기기
+    name: 101-영향도분석서의 기준 명세 남기기
     type: TOOL
     tool: writeFile
     with:
@@ -626,7 +626,7 @@ steps:
     onFailure: step78
 
   - id: step78
-    name: 24-승인 전 참고 기능 시작점 읽기
+    name: 027-승인 전 참고 기능 시작점 읽기
     type: TOOL
     tool: readMarkdownSection
     with:
@@ -639,7 +639,7 @@ steps:
     onFailure: step09
 
   - id: step79
-    name: 25-승인 전 참고 기능 코드 모으기
+    name: 028-승인 전 참고 기능 코드 모으기
     type: TOOL
     tool: knowledgeFeatureCode
     with:
@@ -656,7 +656,7 @@ steps:
     onFailure: step98
 
   - id: step98
-    name: 26-변경 대상 표 읽기
+    name: 029-변경 대상 표 읽기
     type: TOOL
     tool: readMarkdownTable
     with:
@@ -675,7 +675,7 @@ steps:
     onFailure: step107
 
   - id: step107
-    name: 35-변경 대상 표 다시 쓰기
+    name: 038-변경 대상 표 다시 쓰기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -698,7 +698,7 @@ steps:
     next: step98
 
   - id: step104
-    name: 27-변경 대상 검사
+    name: 030-변경 대상 검사
     type: TOOL
     tool: knowledgeCheckTargets
     with:
@@ -711,7 +711,7 @@ steps:
     onFailure: step99
 
   - id: step105
-    name: 28-변경 대상에 걸린 것이 있는지
+    name: 031-변경 대상에 걸린 것이 있는지
     type: TOOL
     tool: routeValue
     with:
@@ -722,7 +722,7 @@ steps:
     onFailure: step99
 
   - id: step106
-    name: 29-변경 대상 고치기
+    name: 032-변경 대상 고치기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -744,7 +744,7 @@ steps:
     next: step98
 
   - id: step99
-    name: 30-영향 후보 모으기
+    name: 033-영향 후보 모으기
     type: TOOL
     tool: knowledgeImpactAll
     with:
@@ -757,7 +757,7 @@ steps:
     onFailure: step100
 
   - id: step100
-    name: 31-영향 후보 판정
+    name: 034-영향 후보 판정
     type: AGENT
     agent: sm-impact-judge-agent
     forEach: ${state.impactCandidates.candidates}
@@ -774,7 +774,7 @@ steps:
     onFailure: step101
 
   - id: step101
-    name: 32-수정 필요 후보 고르기
+    name: 035-수정 필요 후보 고르기
     type: TOOL
     tool: filterList
     with:
@@ -786,7 +786,7 @@ steps:
     onFailure: step102
 
   - id: step102
-    name: 33-영향 판정 문서 그리기
+    name: 036-영향 판정 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -836,7 +836,7 @@ steps:
     onFailure: step103
 
   - id: step103
-    name: 34-승인에 보일 영향 판정 요약 그리기
+    name: 037-승인에 보일 영향 판정 요약 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -858,7 +858,7 @@ steps:
     onFailure: step09
 
   - id: step09
-    name: 36-영향도 분석 승인
+    name: 039-영향도 분석 승인
     type: APPROVAL
     approval:
       artifact: 1차 승인 · 요구 명세(01)와 영향도분석서(02)를 확인하고 설계를 시작할지 결정합니다. 명세는 요청서에 없던 행동(함축·추정)과 질문을 먼저 보세요. (다음은 설계 승인)
@@ -886,7 +886,7 @@ steps:
       중지: FAIL
 
   - id: step10
-    name: 37-영향도분석서 읽기
+    name: 040-영향도분석서 읽기
     type: TOOL
     tool: readFile
     with:
@@ -897,7 +897,7 @@ steps:
     onFailure: FAIL
 
   - id: step11
-    name: 41-기존 설계서 확인
+    name: 044-기존 설계서 확인
     type: TOOL
     tool: isFileExist
     with:
@@ -908,7 +908,7 @@ steps:
     onFailure: FAIL
 
   - id: step115
-    name: 41-설계서를 쓴 뒤 바뀐 앞 문서 찾기
+    name: 045-설계서를 쓴 뒤 바뀐 앞 문서 찾기
     type: TOOL
     tool: diffFiles
     with:
@@ -926,7 +926,7 @@ steps:
     onFailure: step50
 
   - id: step116
-    name: 41-설계서를 맞출지
+    name: 046-설계서를 맞출지
     type: TOOL
     tool: routeValue
     with:
@@ -938,7 +938,7 @@ steps:
     onFailure: step117
 
   - id: step117
-    name: 41-설계서에 전할 승인 의견이 없는지
+    name: 047-설계서에 전할 승인 의견이 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -950,7 +950,7 @@ steps:
     onFailure: step37
 
   - id: step12
-    name: 43-아키텍처 설계
+    name: 095-아키텍처 설계
     type: AGENT
     agent: sm-architect-agent
     with:
@@ -969,7 +969,7 @@ steps:
     save: architectPath
 
   - id: step113
-    name: 44-설계서의 기준 문서 남기기(요구사항분석서)
+    name: 096-설계서의 기준 문서 남기기(요구사항분석서)
     type: TOOL
     tool: writeFile
     with:
@@ -979,7 +979,7 @@ steps:
     onFailure: step114
 
   - id: step114
-    name: 44-설계서의 기준 문서 남기기(영향도분석서)
+    name: 097-설계서의 기준 문서 남기기(영향도분석서)
     type: TOOL
     tool: writeFile
     with:
@@ -989,7 +989,7 @@ steps:
     onFailure: step50
 
   - id: step13
-    name: 45-설계 승인
+    name: 050-설계 승인
     type: APPROVAL
     approval:
       artifact: 2차 승인 · 설계서와 태스크아이템을 확인하고 개발을 시작할지 결정합니다. (영향도 분석 승인은 끝남)
@@ -1009,7 +1009,7 @@ steps:
       중지: FAIL
 
   - id: step14
-    name: 46-설계서와 태스크아이템 목록 읽기
+    name: 051-설계서와 태스크아이템 목록 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1027,7 +1027,7 @@ steps:
     onFailure: step13
 
   - id: step16
-    name: 47-기존개발디렉토리초기화
+    name: 052-기존개발디렉토리초기화
     type: TOOL
     tool: deleteDir
     with:
@@ -1036,7 +1036,7 @@ steps:
     next: step63
 
   - id: step63
-    name: 48-검증 누적 결과 비우기
+    name: 053-검증 누적 결과 비우기
     type: TOOL
     tool: mergeByKey
     with:
@@ -1045,7 +1045,7 @@ steps:
     next: step65
 
   - id: step17
-    name: 53-개발
+    name: 058-개발
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1065,7 +1065,7 @@ steps:
     onFailure: FAIL
 
   - id: step18
-    name: 59-컴파일 확인
+    name: 064-컴파일 확인
     type: TOOL
     tool: compileJava
     with:
@@ -1079,7 +1079,7 @@ steps:
     onFailure: step19
 
   - id: step96
-    name: 60-JSP 컴파일 확인
+    name: 065-JSP 컴파일 확인
     type: TOOL
     tool: compileJsp
     with:
@@ -1095,7 +1095,7 @@ steps:
     onFailure: step19
 
   - id: step19
-    name: 85-개발완료 승인
+    name: 090-개발완료 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -1132,7 +1132,7 @@ steps:
       실패: FAIL
 
   - id: step20
-    name: 86-재개발 전 설계서와 태스크아이템 목록 다시 읽기
+    name: 091-재개발 전 설계서와 태스크아이템 목록 다시 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1150,7 +1150,7 @@ steps:
     onFailure: FAIL
 
   - id: step25
-    name: 88-설계서 수정
+    name: 093-설계서 수정
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1168,7 +1168,7 @@ steps:
     next: step50
 
   - id: step26
-    name: 90-영향도분석서 수정
+    name: 098-영향도분석서 수정
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1183,7 +1183,7 @@ steps:
     next: step78
 
   - id: step27
-    name: 91-요구 명세 수정
+    name: 099-요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -1195,7 +1195,7 @@ steps:
     next: step88
 
   - id: step28
-    name: 65-테스트할 리비전이 있는지
+    name: 070-테스트할 리비전이 있는지
     type: TOOL
     tool: containsValue
     with:
@@ -1207,7 +1207,7 @@ steps:
     onFailure: step19
 
   - id: step60
-    name: 66-DDL 반영 확인
+    name: 071-DDL 반영 확인
     type: TOOL
     tool: checkDdlApplied
     with:
@@ -1221,7 +1221,7 @@ steps:
     onFailure: step43
 
   - id: step61
-    name: 84-DDL 반영 승인
+    name: 089-DDL 반영 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -1235,7 +1235,7 @@ steps:
       중지: FAIL
 
   - id: step65
-    name: 49-개발에 넘길 검증 결과 고르기(PASS 제외)
+    name: 054-개발에 넘길 검증 결과 고르기(PASS 제외)
     type: TOOL
     tool: filterList
     with:
@@ -1247,7 +1247,7 @@ steps:
     onFailure: step71
 
   - id: step71
-    name: 50-지난 변경 검토 의견 비우기
+    name: 055-지난 변경 검토 의견 비우기
     type: TOOL
     tool: mergeByKey
     with:
@@ -1257,7 +1257,7 @@ steps:
     onFailure: step72
 
   - id: step72
-    name: 51-지난 검토 보완 결과 비우기
+    name: 056-지난 검토 보완 결과 비우기
     type: TOOL
     tool: mergeByKey
     with:
@@ -1267,7 +1267,7 @@ steps:
     onFailure: step70
 
   - id: step70
-    name: 52-개발 전 개발 폴더 상태 남기기
+    name: 057-개발 전 개발 폴더 상태 남기기
     type: TOOL
     tool: fileChanges
     with:
@@ -1278,7 +1278,7 @@ steps:
     onFailure: step17
 
   - id: step66
-    name: 54-개발이 바꾼 파일 확인
+    name: 059-개발이 바꾼 파일 확인
     type: TOOL
     tool: fileChanges
     with:
@@ -1289,7 +1289,7 @@ steps:
     onFailure: step54
 
   - id: step67
-    name: 55-바뀐 파일이 있는지
+    name: 060-바뀐 파일이 있는지
     type: TOOL
     tool: routeValue
     with:
@@ -1301,7 +1301,7 @@ steps:
     onFailure: step54
 
   - id: step68
-    name: 56-수정 없는 개발 다시 시키기
+    name: 061-수정 없는 개발 다시 시키기
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1328,7 +1328,7 @@ steps:
     onFailure: step69
 
   - id: step69
-    name: 57-코드 수정 없음 승인
+    name: 062-코드 수정 없음 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -1346,7 +1346,7 @@ steps:
       실패: FAIL
 
   - id: step43
-    name: 67-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)
+    name: 072-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)
     type: TOOL
     tool: routeValue
     with:
@@ -1364,7 +1364,7 @@ steps:
     onFailure: step41
 
   - id: step64
-    name: 83-설계 승인에서 고른 검증 수준
+    name: 088-설계 승인에서 고른 검증 수준
     type: TOOL
     tool: routeValue
     with:
@@ -1375,7 +1375,7 @@ steps:
     onFailure: step41
 
   - id: step29
-    name: 70-테스트 서버 기동 확인
+    name: 075-테스트 서버 기동 확인
     type: TOOL
     tool: startTestServer
     with:
@@ -1389,7 +1389,7 @@ steps:
     onFailure: step30
 
   - id: step30
-    name: 74-기동 실패가 개발 결과 탓인지
+    name: 079-기동 실패가 개발 결과 탓인지
     type: TOOL
     tool: containsValue
     with:
@@ -1401,7 +1401,7 @@ steps:
     onFailure: step19
 
   - id: step32
-    name: 75-자동 수정 전 설계서와 태스크아이템 목록 다시 읽기
+    name: 080-자동 수정 전 설계서와 태스크아이템 목록 다시 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1423,7 +1423,7 @@ steps:
     onFailure: step19
 
   - id: step34
-    name: 76-자동 수정
+    name: 081-자동 수정
     type: AGENT
     agent: sm-auto-fix-agent
     with:
@@ -1443,7 +1443,7 @@ steps:
     onFailure: step19
 
   - id: step35
-    name: 71-동작 검증
+    name: 076-동작 검증
     type: AGENT
     agent: sm-verifier-agent
     with:
@@ -1463,7 +1463,7 @@ steps:
     onFailure: step19
 
   - id: step62
-    name: 72-검증 결과 누적
+    name: 077-검증 결과 누적
     type: TOOL
     tool: mergeByKey
     with:
@@ -1476,7 +1476,7 @@ steps:
     onFailure: step19
 
   - id: step36
-    name: 73-실패한 완료 기준이 있는지
+    name: 078-실패한 완료 기준이 있는지
     type: TOOL
     tool: containsValue
     with:
@@ -1489,7 +1489,7 @@ steps:
     onFailure: step19
 
   - id: step37
-    name: 42-기존 설계서 맞춤
+    name: 048-기존 설계서 맞춤
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1518,7 +1518,7 @@ steps:
     next: step113
 
   - id: step38
-    name: 22-기존 영향도분석서 맞춤
+    name: 026-기존 영향도분석서 맞춤
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1541,7 +1541,7 @@ steps:
     next: step108
 
   - id: step39
-    name: 93-리뷰 지적에 따른 요구 명세 수정
+    name: 103-리뷰 지적에 따른 요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -1557,7 +1557,7 @@ steps:
     next: step88
 
   - id: step84
-    name: 10-이어받은 요구 명세 맞춤
+    name: 012-이어받은 요구 명세 맞춤
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -1575,7 +1575,7 @@ steps:
     next: step88
 
   - id: step40
-    name: 69-검증 전 바뀐 파일 확인(서버 기동 전)
+    name: 074-검증 전 바뀐 파일 확인(서버 기동 전)
     type: TOOL
     tool: fileChanges
     with:
@@ -1588,7 +1588,7 @@ steps:
     onFailure: step29
 
   - id: step41
-    name: 68-검증 전 설계서와 태스크아이템 목록 다시 읽기
+    name: 073-검증 전 설계서와 태스크아이템 목록 다시 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1605,7 +1605,7 @@ steps:
     onFailure: step19
 
   - id: step46
-    name: 38-참고 기능 시작점 읽기
+    name: 041-참고 기능 시작점 읽기
     type: TOOL
     tool: readMarkdownSection
     with:
@@ -1617,7 +1617,7 @@ steps:
     onFailure: step11
 
   - id: step48
-    name: 39-참고 기능 코드 모으기
+    name: 042-참고 기능 코드 모으기
     type: TOOL
     tool: knowledgeFeatureCode
     with:
@@ -1633,7 +1633,7 @@ steps:
     onFailure: step11
 
   - id: step49
-    name: 40-참고 기능 코드 읽기
+    name: 043-참고 기능 코드 읽기
     type: TOOL
     tool: readFile
     with:
@@ -1645,7 +1645,7 @@ steps:
     onFailure: step11
 
   - id: step50
-    name: 44-설계 문서 형식 확인
+    name: 049-설계 문서 형식 확인
     type: TOOL
     tool: checkDocuments
     with:
@@ -1670,7 +1670,7 @@ steps:
     onFailure: step13
 
   - id: step52
-    name: 89-설계 문서 형식 고치기
+    name: 094-설계 문서 형식 고치기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1698,7 +1698,7 @@ steps:
     next: step50
 
   - id: step53
-    name: 61-개발 결과 형식 확인
+    name: 066-개발 결과 형식 확인
     type: TOOL
     tool: checkSources
     with:
@@ -1712,7 +1712,7 @@ steps:
     onFailure: step86
 
   - id: step86
-    name: 62-설계서 크기 확인
+    name: 067-설계서 크기 확인
     type: TOOL
     tool: checkDocuments
     with:
@@ -1728,7 +1728,7 @@ steps:
     onFailure: step28
 
   - id: step87
-    name: 63-설계서 크기 줄이기
+    name: 068-설계서 크기 줄이기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1751,7 +1751,7 @@ steps:
     next: step86
 
   - id: step54
-    name: 58-손대지 못한 보류가 없는지
+    name: 063-손대지 못한 보류가 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -1763,7 +1763,7 @@ steps:
     onFailure: step18
 
   - id: step57
-    name: 87-보류 이어서 개발
+    name: 092-보류 이어서 개발
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1790,7 +1790,7 @@ steps:
     onFailure: step18
 
   - id: step58
-    name: 64-형식 오류 고치기
+    name: 069-형식 오류 고치기
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1814,7 +1814,7 @@ steps:
     onFailure: step28
 
   - id: step73
-    name: 77-검토할 바뀐 줄 확인
+    name: 082-검토할 바뀐 줄 확인
     type: TOOL
     tool: fileChanges
     with:
@@ -1829,7 +1829,7 @@ steps:
     onFailure: step19
 
   - id: step74
-    name: 78-변경 검토
+    name: 083-변경 검토
     type: AGENT
     agent: sm-change-reviewer-agent
     with:
@@ -1845,7 +1845,7 @@ steps:
     onFailure: step19
 
   - id: step75
-    name: 79-안 고쳐진 항목이 없는지
+    name: 084-안 고쳐진 항목이 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -1857,7 +1857,7 @@ steps:
     onFailure: step19
 
   - id: step76
-    name: 80-검토 지적 보완
+    name: 085-검토 지적 보완
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1882,7 +1882,7 @@ steps:
     onFailure: step77
 
   - id: step77
-    name: 81-보완 뒤 컴파일 확인
+    name: 086-보완 뒤 컴파일 확인
     type: TOOL
     tool: compileJava
     with:
@@ -1896,7 +1896,7 @@ steps:
     onFailure: step19
 
   - id: step97
-    name: 82-보완 뒤 JSP 컴파일 확인
+    name: 087-보완 뒤 JSP 컴파일 확인
     type: TOOL
     tool: compileJsp
     with:
