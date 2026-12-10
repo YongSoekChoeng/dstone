@@ -1,6 +1,8 @@
 package net.dstone.ai.common.config;
 
 import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Function;
 
 import org.apache.logging.log4j.ThreadContext;
@@ -190,6 +192,9 @@ public class ConfigCallLog extends BaseObject {
 		methodName = joinPoint.getSignature().getName();
 		String calleeInfo = " Call 정보 : " + className + "." + methodName + "()";
 
+		String stopWatchId = net.dstone.common.utils.DateUtil.getToDate("yyyyMMddHHmmssSSS");
+		net.dstone.common.utils.DateUtil.stopWatchStartStr(stopWatchId);
+
 		log.append("\n");
 		log.append(getSaperateLine(""));
 		log.append("[WorkFlowExecutor - "+identity+"]"+calleeInfo+" Start !!!" );
@@ -203,11 +208,13 @@ public class ConfigCallLog extends BaseObject {
 		this.info(log.toString());
 		
 		output = joinPoint.proceed();
+
+		Map<String, String> stopWatchMap = net.dstone.common.utils.DateUtil.stopWatchEndMap(stopWatchId);
 		
 		log.setLength(0);
 		log.append("\n");
 		log.append(getSaperateLine(""));
-		log.append("[WorkFlowExecutor - "+identity+"]"+calleeInfo+" End !!!");
+		log.append("[WorkFlowExecutor - "+identity+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]" );
 		log.append("\n");
 		log.append("<output>");
 		log.append("\n");
@@ -254,6 +261,9 @@ public class ConfigCallLog extends BaseObject {
 		methodName = joinPoint.getSignature().getName();
 		String calleeInfo = " Call 정보 : " + className + "." + methodName + "()";
 
+		String stopWatchId = net.dstone.common.utils.DateUtil.getToDate("yyyyMMddHHmmssSSS");
+		net.dstone.common.utils.DateUtil.stopWatchStartStr(stopWatchId);
+
 		log.append(T).append("\n");
 		log.append(T).append(getSaperateLine(T));
 		log.append(T).append("[StepExecutor - "+identity+"]"+calleeInfo+" Start !!!" );
@@ -266,6 +276,8 @@ public class ConfigCallLog extends BaseObject {
 		this.info(log.toString());
 		
 		output = joinPoint.proceed();
+
+		Map<String, String> stopWatchMap = net.dstone.common.utils.DateUtil.stopWatchEndMap(stopWatchId);
 		
 		log.append(T).setLength(0);
 		log.append(T).append("\n");
@@ -275,7 +287,7 @@ public class ConfigCallLog extends BaseObject {
 		log.append(T).append("\n");
 		log.append(T).append("</output>");
 		log.append(T).append("\n");
-		log.append(T).append("[StepExecutor - "+identity+"]"+calleeInfo+" End !!!");
+		log.append(T).append("[StepExecutor - "+identity+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]" );
 		log.append(T).append(getSaperateLine(T));
 		log.append(T).append("\n");
 		this.info(log.toString());
@@ -301,6 +313,9 @@ public class ConfigCallLog extends BaseObject {
 		className = joinPoint.getTarget().getClass().getSimpleName();
 		methodName = joinPoint.getSignature().getName();
 		String calleeInfo = " Call 정보 : " + className + "." + methodName + "()";
+		
+		String stopWatchId = net.dstone.common.utils.DateUtil.getToDate("yyyyMMddHHmmssSSS");
+		net.dstone.common.utils.DateUtil.stopWatchStartStr(stopWatchId);
 
 		log.append(TT).append("\n");
 		log.append(TT).append(getSaperateLine(TT));
@@ -316,6 +331,8 @@ public class ConfigCallLog extends BaseObject {
 		
 		output = joinPoint.proceed();
 		
+		Map<String, String> stopWatchMap = net.dstone.common.utils.DateUtil.stopWatchEndMap(stopWatchId);
+		
 		log.append(TT).setLength(0);
 		log.append(TT).append("\n");
 		log.append(TT).append(getSaperateLine(TT));
@@ -325,7 +342,7 @@ public class ConfigCallLog extends BaseObject {
 		log.append(TT).append("\n");
 		log.append(TT).append("</output>");
 		log.append(TT).append("\n");
-		log.append(TT).append("[AgentExecutor - "+identity+"]"+calleeInfo+" End !!!");
+		log.append(TT).append("[AgentExecutor - "+identity+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]" );
 		log.append(TT).append(getSaperateLine(TT));
 		this.info(log.toString());
 
@@ -372,6 +389,9 @@ public class ConfigCallLog extends BaseObject {
 			}
 		}
 
+		String stopWatchId = net.dstone.common.utils.DateUtil.getToDate("yyyyMMddHHmmssSSS");
+		net.dstone.common.utils.DateUtil.stopWatchStartStr(stopWatchId);
+
 		log.append(TTT).append("\n");
 		log.append(TTT).append(getSaperateLine(TTT));
 		log.append(TTT).append("[Tools - "+toolName+"]"+calleeInfo+" Start !!!" );
@@ -385,6 +405,8 @@ public class ConfigCallLog extends BaseObject {
 		
 		Object output = joinPoint.proceed();
 
+		Map<String, String> stopWatchMap = net.dstone.common.utils.DateUtil.stopWatchEndMap(stopWatchId);
+		
 		log.append(TTT).setLength(0);
 		log.append(TTT).append("\n");
 		log.append(TTT).append("<output>");
@@ -393,7 +415,7 @@ public class ConfigCallLog extends BaseObject {
 		log.append(TTT).append("\n");
 		log.append(TTT).append("</output>");
 		log.append(TTT).append("\n");
-		log.append(TTT).append("[Tools - "+toolName+"]"+calleeInfo+" End !!!" );
+		log.append(TTT).append("[Tools - "+toolName+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]"  );
 		log.append(TTT).append(getSaperateLine(TTT));
 		this.info(log.append(TTT).toString());
 		
