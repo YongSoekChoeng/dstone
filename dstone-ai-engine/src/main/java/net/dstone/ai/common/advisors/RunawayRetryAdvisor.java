@@ -35,9 +35,10 @@ import org.springframework.ai.chat.prompt.Prompt;
  * 작은 상한부터 써 보기(model.softMaxTokens, 2026-12-10):
  * Agent에 softMaxTokens가 있으면 라운드를 그 상한으로 부릅니다. 한 번이라도 그 상한에 걸리면(LENGTH) 그 라운드는 버리고
  * 원래 상한(model.maxTokens, 없으면 provider 설정)으로 다시 부르며, 그 뒤 라운드는 계속 원래 상한입니다.
- * 걸린 라운드가 위의 "맴돈 라운드" 모양이면 지금처럼 안내를 붙여 다시 부르는 것으로 셉니다(한 번뿐).
- * 답이나 Tool 호출 인자를 쓰다 잘린 것이면 잘린 답을 쓰지 않고 안내 없이 같은 요청을 원래 상한으로 다시 부릅니다.
- * 정상 답은 늘 원래 상한 안에서 받으므로 답의 품질은 그대로입니다. 판정·리뷰 Agent는 정상 라운드가 1.5만 토큰 안팎인데
+ * 다시 부를 때는 안내를 붙이지 않고 같은 요청을 원래 상한으로 보냅니다. 작은 상한에서는 맴돈 것인지 깊게 생각하던 중인지
+ * 가릴 수 없어서, "생각은 짧게" 안내가 깊은 추론을 얕게 만들지 않게 하려는 것입니다. 원래 상한에서도 맴돌면 그때 위의
+ * "안내 붙여 한 번 더"가 지금처럼 돕니다. 답이나 Tool 호출 인자를 쓰다 잘린 것도 잘린 답을 쓰지 않고 같은 방식으로 다시 부릅니다.
+ * 정상 답은 늘 원래 상한 안에서, 지금과 같은 조건으로 받으므로 답의 품질은 그대로입니다. 판정·리뷰 Agent는 정상 라운드가 1.5만 토큰 안팎인데
  * 맴돌면 6만 토큰을 다 쓸 때까지 3분 넘게 기다렸습니다(2026-12-10 하루 6만 토큰 라운드 20번, 58분).
  *
  * 버린 라운드는 LLM 로그 폴더에 "-RUNAWAY.log"로 남깁니다(추론 글의 앞과 끝, 출력 토큰).
@@ -118,16 +119,16 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 			if (!isLength(softResponse)) {
 				return soft;
 			}
-			// 작은 상한에 걸렸다. 이 라운드는 버리고 원래 상한으로 다시 부른다. 이 호출에서는 다시 작은 상한을 쓰지 않는다
+			// 작은 상한에 걸렸다. 이 라운드는 버리고, 받은 요청 그대로(원래 상한, 안내 없이) 아래에서 다시 부른다.
+			// 안내("생각은 짧게")를 붙이지 않는 까닭: 작은 상한에서는 맴돈 것인지 깊게 생각하던 중인지 가릴 수 없다.
+			// 깊은 추론이었다면 지금과 똑같은 조건으로 다시 생각하게 하고, 맴돈 것이었는데 원래 상한에서도 맴돌면
+			// 그때 아래의 "안내 붙여 한 번 더"가 지금처럼 돈다. 이 호출에서는 다시 작은 상한을 쓰지 않는다
 			this.raised = true;
-			if (!this.retried && isRunaway(softResponse)) {
-				this.retried = true;
-				LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에서 답도 Tool 호출도 없이 끝난 라운드를 버리고 원래 상한으로 다시 부릅니다");
+			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에 걸린 라운드를 버리고 원래 상한으로 다시 부릅니다"
+				+ (isRunaway(softResponse) ? "(답도 Tool 호출도 없었음)" : "(답이나 Tool 인자가 잘림)"));
+			if (isRunaway(softResponse)) {
 				LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, softResponse));
-				return callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, reasoningHead(softResponse)));
 			}
-			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에서 잘린 라운드를 버리고 원래 상한으로 다시 부릅니다");
-			// 아래에서 받은 요청 그대로(원래 상한) 다시 부른다
 		}
 		ChatClientResponse response = callAdvisorChain.copy(this).nextCall(chatClientRequest);
 		if (this.retried || !isRunaway(response == null ? null : response.chatResponse())) {

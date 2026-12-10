@@ -130,18 +130,31 @@ public class RunawayRetryAdvisorTest {
 	}
 
 	@Test
-	void 작은_상한에서_맴돌면_원래_상한으로_안내를_붙여_다시_부르고_그_뒤로는_원래_상한이다() {
+	void 작은_상한에서_맴돌면_안내_없이_원래_상한으로_다시_부르고_그_뒤로는_원래_상한이다() {
 		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a", Integer.valueOf(30000));
 		FakeChain chain = new FakeChain(List.of(runaway(), toolCall(), answer("끝")));
 		advisor.adviseCall(requestWithOptions(), chain);
 		assertThat(chain.requests).hasSize(2);
 		assertThat(maxTokensOf(chain.requests.get(0))).isEqualTo(Integer.valueOf(30000));
-		// 원래 상한(받은 요청의 값, 여기서는 provider 설정을 뜻하는 null)으로 다시 부르고 안내를 붙인다
+		// 원래 상한(받은 요청의 값, 여기서는 provider 설정을 뜻하는 null)으로, 안내 없이 같은 요청을 다시 보낸다.
+		// 작은 상한에서는 깊은 추론과 맴돎을 가릴 수 없어 "생각은 짧게"를 붙이지 않는다
 		assertThat(maxTokensOf(chain.requests.get(1))).isNull();
-		assertThat(chain.requests.get(1).prompt().getInstructions().get(1).getText()).startsWith("[엔진 안내]");
+		assertThat(chain.requests.get(1).prompt().getInstructions()).hasSize(1);
 		// 같은 Agent 호출의 다음 라운드는 처음부터 원래 상한이다
 		advisor.adviseCall(requestWithOptions(), chain);
 		assertThat(maxTokensOf(chain.requests.get(2))).isNull();
+	}
+
+	@Test
+	void 작은_상한에서도_원래_상한에서도_맴돌면_그때_안내를_붙여_한_번_더_부른다() {
+		FakeChain chain = new FakeChain(List.of(runaway(), runaway(), toolCall()));
+		ChatClientResponse response = new RunawayRetryAdvisor("a", Integer.valueOf(30000)).adviseCall(requestWithOptions(), chain);
+		assertThat(chain.requests).hasSize(3);
+		assertThat(maxTokensOf(chain.requests.get(1))).isNull();
+		assertThat(chain.requests.get(1).prompt().getInstructions()).hasSize(1);
+		assertThat(maxTokensOf(chain.requests.get(2))).isNull();
+		assertThat(chain.requests.get(2).prompt().getInstructions().get(1).getText()).startsWith("[엔진 안내]");
+		assertThat(response.chatResponse().getResult().getOutput().getToolCalls()).hasSize(1);
 	}
 
 	@Test
