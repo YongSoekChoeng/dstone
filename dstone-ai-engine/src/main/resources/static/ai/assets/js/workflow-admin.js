@@ -1620,7 +1620,7 @@ var DstoneAiWorkflowAdmin = (function () {
 			comment: commentEl.value.trim() || null
 		})
 			.then(function (detail) {
-				// 엔진은 결정을 받으면 이어서 돌릴 실행을 대기열에 넣고 바로 돌려준다(QUEUED). 진행은 자동 갱신으로 본다.
+				// 엔진은 결정을 받으면 이어서 돌릴 실행을 대기열에 넣고 바로 돌려준다(QUEUED 또는 이미 RUNNING). 진행은 자동 갱신으로 본다.
 				// 보낸 의견은 비운다. 남겨 두면 다음 step의 결과처럼 보일 수 있다.
 				commentEl.value = "";
 				selectedChoice = null;

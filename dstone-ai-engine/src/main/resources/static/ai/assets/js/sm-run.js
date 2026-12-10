@@ -698,13 +698,19 @@ document.addEventListener("DOMContentLoaded", function () {
 				}
 				return;
 			}
+			// 보내는 동안에는 결정을 바꾸거나 다시 보낼 수 없게 막고, 보내는 중임을 보인다
 			send.disabled = true;
+			send.textContent = "보내는 중…";
+			hint.textContent = "'" + choice + "'(으)로 보내고 있습니다. 창을 닫거나 다시 누르지 마십시오.";
+			Array.prototype.forEach.call(list.querySelectorAll("input"), function (radio) { radio.disabled = true; });
 			Sm.api("POST", executionUrl + "/decision", { decision: choice, approver: session.userId, comment: body || null }).then(function () {
 				sessionStorage.removeItem(storageKey());
 				location.href = listUrl + "&decided=1";
 			}).catch(function (error) {
-				send.disabled = false;
+				// 응답이 실패여도 결정은 이미 들어갔을 수 있다. 단추를 되살리지 않고 실행 상태를 다시 읽어 그대로 보인다
+				// (승인을 아직 기다리면 다시 결정 화면이, 이미 이어서 돌고 있으면 '작업하고 있습니다'가 나온다)
 				Sm.fail(error);
+				load();
 			});
 		}
 
@@ -816,8 +822,10 @@ document.addEventListener("DOMContentLoaded", function () {
 					dialog.close();
 					return load();
 				}).catch(function (error) {
-					go.disabled = false;
+					// 실패 응답이어도 되감기는 이미 들어갔을 수 있으니 창을 닫고 실제 상태를 다시 읽는다
+					dialog.close();
 					Sm.fail(error);
+					load();
 				});
 			});
 			Sm.fill(dialog.body, [

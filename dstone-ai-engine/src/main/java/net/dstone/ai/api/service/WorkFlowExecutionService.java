@@ -249,7 +249,18 @@ public class WorkFlowExecutionService extends BaseService {
 		// 결정을 컨텍스트에 남긴 채로 저장해 둡니다. 차례를 기다리는 사이 서버가 내려가도 결정은 남습니다.
 		this.executionStore.update(queued);
 		this.enqueue(workflow, queued, false);
-		return queued;
+		return this.afterEnqueue(executionId);
+	}
+
+	/**
+	 * <pre>
+	 * 대기열에 넣은 뒤 돌려줄 실행 상태를 DB에서 새로 읽습니다.
+	 * 넣은 객체는 실행 스레드가 곧바로 넘겨받아 컨텍스트를 고치므로, 그것을 그대로 응답에 쓰면
+	 * 응답을 만드는 동안 ConcurrentModificationException이 날 수 있습니다(2026-12-10, 결정은 들어갔는데 화면에는 500).
+	 * </pre>
+	 */
+	private WorkFlowExecution afterEnqueue(String executionId) {
+		return this.executionStore.find(executionId);
 	}
 
 	/**
@@ -296,7 +307,7 @@ public class WorkFlowExecutionService extends BaseService {
 		}
 		WorkFlowExecution queued = execution.queued(point.stepIndex());
 		this.enqueue(workflow, queued, false);
-		return queued;
+		return this.afterEnqueue(executionId);
 	}
 
 	/**
@@ -414,7 +425,7 @@ public class WorkFlowExecutionService extends BaseService {
 			+ (clearState ? "(지운 state: " + point.savedNames() + ")" : "(state는 그대로 둡니다)")
 			+ " - 지운 파일 " + deleted.size() + "개: " + deleted);
 		this.enqueue(workflow, rewound, false);
-		return rewound;
+		return this.afterEnqueue(executionId);
 	}
 
 	/**
