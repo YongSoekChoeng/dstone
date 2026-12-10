@@ -68,7 +68,8 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
 
 		PendingApproval pending = this.pendingApproval(flow.execution());
-		assertThat(pending.receivers().get("승인(설계진행)")).isEqualTo("step37 42-기존 설계서 맞춤 · document-revise-agent 또는 step12 43-아키텍처 설계 · sm-architect-agent");
+		// 설계서가 있고 앞 문서가 그대로이며 의견도 없으면 맞추지 않으므로, 형식 고치기나 설계 승인이 받을 수도 있다(step117)
+		assertThat(pending.receivers().get("승인(설계진행)")).contains("step37 42-기존 설계서 맞춤 · document-revise-agent", "step12 43-아키텍처 설계 · sm-architect-agent");
 		assertThat(pending.receivers().get("영향도 수정")).isEqualTo("step26 90-영향도분석서 수정 · document-revise-agent");
 		assertThat(pending.receivers().get("중지")).isEqualTo("실패로 끝냄(FAIL)");
 
@@ -191,12 +192,15 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		Path carry = Files.createDirectories(this.workDir.resolve("carry-over"));
 		Files.writeString(carry.resolve("01.customer_requirement.json"), SPEC.replace("이미지 게시판", "대고객용 회원가입"), StandardCharsets.UTF_8);
 		Files.writeString(carry.resolve("02.impact.md"), "# 영향도", StandardCharsets.UTF_8);
+		// 영향도분석서의 기준 사본은 같은 실행의 것을 함께 이어받는다
+		Files.createDirectories(carry.resolve("02.impact.basis"));
+		Files.writeString(carry.resolve("02.impact.basis/01.customer_requirement.md"), "# 요구사항 BASIS", StandardCharsets.UTF_8);
 		Path folder = this.workDir.resolve(NOW);
 		this.chatModel.answer(SPEC.replace("이미지 게시판", "대고객용 회원가입").replace("\"changes\": []", "\"changes\": [\"이어받기: 반영 - 없음\"]"));
 
 		WorkflowStepper flow = this.atStep("step80");
 		flow.put("projectId", "myApp");
-		for (String stepId : List.of("step80", "step81", "step82", "step83", "step85", "step95", "step84")) {
+		for (String stepId : List.of("step80", "step81", "step82", "step83", "step109", "step110", "step85", "step95", "step84")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -208,6 +212,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.step("step88");
 		assertThat(Files.readString(folder.resolve("01.customer_requirement.json"), StandardCharsets.UTF_8)).contains("이어받기: 반영 - 없음");
 		assertThat(folder.resolve("02.impact.md")).exists();
+		assertThat(Files.readString(folder.resolve("02.impact.basis/01.customer_requirement.md"), StandardCharsets.UTF_8)).isEqualTo("# 요구사항 BASIS");
 	}
 
 	@Test

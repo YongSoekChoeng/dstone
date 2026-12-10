@@ -79,7 +79,8 @@ public class RequiredToolsTest extends WorkflowTestBase {
 		flow.step(STEP_ID);
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
-		assertThat(flow.currentStepId()).isEqualTo("step50");
+		// 설계서를 쓴 뒤에는 그때의 앞 문서를 기준 사본으로 남긴다(step113, 114)
+		assertThat(flow.currentStepId()).isEqualTo("step113");
 		assertThat(Files.readString(doc)).isEqualTo("# 설계");
 		assertThat(this.chatModel.prompts()).hasSize(3);
 	}

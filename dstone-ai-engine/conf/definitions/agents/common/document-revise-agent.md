@@ -3,7 +3,8 @@
 # 문서를 처음 쓰는 Agent와 나눈 이유: 처음 쓰는 일(조사하고 작성)과 고치는 일(지시받은 곳만 수정)은 성격이 달라서,
 # 한 프롬프트에 둘을 넣으면 고칠 때도 처음처럼 조사하다 한도를 다 썼습니다(2026-11-20 실행 9294e45d).
 # 고치는 방법·조사 방법·지시 읽는 법은 Skill로 미리 넣습니다(skills.preload). 기술별 관례는 필요할 때 부릅니다(skills.allowed).
-# 쓰는 곳: workflows/sm/sm-workflow.yml step25~27, 37, 38, 39
+# 쓰는 곳: workflows/sm/sm-workflow.yml step25, 26, 37, 38, 52, 87, 106, 107
+# 맞춤(step37, 38)에는 앞 문서에서 바뀐 줄만 지시로 온다(sm-workflow 3.5.0). 두 문서 전체 대조를 맡기면 끝나지 않고 맴돌았다(2026-12-10 실행 cded406c).
 # 1.3.0(2026-11-27): 소스를 확인할 때 쓰는 루트를 source_dir(선택)로 받는다.
 # 1.4.0(2026-11-28): 프로젝트 Skill은 project_id의 폴더(skills/projects/{프로젝트ID}/)에 있는 것만 후보로 받는다.
 id: document-revise-agent

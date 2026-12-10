@@ -2394,7 +2394,7 @@
   }, {
     "title" : "이어받기",
     "color" : "blue",
-    "steps" : [ "step80", "step81", "step82", "step83", "step85", "step95", "step84" ]
+    "steps" : [ "step80", "step81", "step82", "step83", "step85", "step95", "step84", "step109", "step110" ]
   }, {
     "title" : "요구 명세",
     "color" : "blue",
@@ -2402,7 +2402,7 @@
   }, {
     "title" : "영향도",
     "color" : "teal",
-    "steps" : [ "step07", "step38", "step08", "step78", "step79", "step09", "step26", "step10", "step46", "step48", "step49" ]
+    "steps" : [ "step07", "step38", "step08", "step78", "step79", "step09", "step26", "step10", "step46", "step48", "step49", "step111", "step112", "step108" ]
   }, {
     "title" : "영향 후보",
     "color" : "teal",
@@ -2410,7 +2410,7 @@
   }, {
     "title" : "설계",
     "color" : "purple",
-    "steps" : [ "step11", "step37", "step12", "step50", "step52", "step13", "step25" ]
+    "steps" : [ "step11", "step37", "step12", "step50", "step52", "step13", "step25", "step115", "step116", "step117", "step113", "step114" ]
   }, {
     "title" : "개발",
     "color" : "green",

@@ -24,8 +24,9 @@ import net.dstone.ai.support.WorkflowTestBase;
 /**
  * <pre>
  * sm-workflow가 앞에서 고친 것과 지적한 것을 잃어버리지 않는지 확인합니다(LLM 없음).
- * - 설계서가 있으면 영향도를 다시 승인해도 새로 쓰지 않고 고친다.
- * - 영향도분석서가 있으면 요구사항을 고쳐도 새로 쓰지 않고 고친다.
+ * - 설계서가 있으면 영향도를 다시 승인해도 새로 쓰지 않고, 앞 문서에서 바뀐 줄만 받아 고친다.
+ * - 영향도분석서가 있으면 요구사항을 고쳐도 새로 쓰지 않고, 바뀐 줄만 받아 고친다.
+ * - 앞 문서가 기준 사본과 같으면 맞추는 Agent를 부르지 않는다. 사본이 없으면 맞추지 않고 승인 화면에 알린다.
  * - 개발 폴더를 비우면 옛 컴파일 오류도 비운다.
  * - 리뷰어의 지적은 사람의 결정과 함께 요구사항 수정 Agent에게 간다.
  * - 문서가 상한보다 크면 잘린 채로 넘기지 않고 멈춘다.
@@ -43,7 +44,10 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 	@Test
 	void 설계서가_있으면_영향도_승인_뒤에_새로_쓰지_않고_고친다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
-		this.write("02.impact.md", "# 영향도 NEW_IMPACT");
+		this.write("01.customer_requirement.md", "# 요구사항\n");
+		this.write("02.impact.md", "# 영향도 NEW_IMPACT\n");
+		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n");
+		this.write("03-1.design.basis/02.impact.md", "# 영향도 OLD_IMPACT\n");
 		Path design = this.write("03-1.design.md", "# 설계\nFIX_FROM_REDEVELOP\n");
 		this.chatModel.answerToolCalls("appendFile", this.appendArguments(design));
 		this.chatModel.answer("고친 파일: 03-1.design.md");
@@ -54,14 +58,80 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step10");
 		flow.step("step46"); // '참고 기능' 절이 없으면 본뜰 기능의 코드 없이 간다
 		flow.step("step11");
+		flow.step("step115");
+		flow.step("step116");
 		assertThat(flow.currentStepId()).isEqualTo("step37");
 		flow.step("step37");
+		flow.step("step113");
+		flow.step("step114");
 		assertThat(flow.currentStepId()).isEqualTo("step50");
 		flow.step("step50");
 
 		assertThat(flow.currentStepId()).isEqualTo("step13");
 		assertThat(Files.readString(design, StandardCharsets.UTF_8)).contains("FIX_FROM_REDEVELOP");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("NEW_IMPACT", "APPROVAL_COMMENT");
+		// 두 문서 전체가 아니라 바뀐 줄(-그때, +지금)을 받는다
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("-# 영향도 OLD_IMPACT", "+# 영향도 NEW_IMPACT", "APPROVAL_COMMENT");
+		// 맞춘 뒤에는 지금 앞 문서가 새 기준 사본이 된다
+		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("03-1.design.basis/02.impact.md"), StandardCharsets.UTF_8)).contains("NEW_IMPACT");
+	}
+
+	@Test
+	void 설계서를_쓴_뒤_앞_문서가_그대로면_맞추지_않는다() throws IOException {
+		this.write("01.customer_requirement.md", "# 요구사항\n\n## 수정 이력\n- 처음\n- 요청서 대조: 고칠 것 없음\n");
+		this.write("02.impact.md", "# 영향도\n");
+		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n\n## 수정 이력\n- 처음\n");
+		this.write("03-1.design.basis/02.impact.md", "# 영향도\n");
+		this.write("03-1.design.md", "# 설계\n");
+		WorkflowStepper flow = this.atStep("step11");
+		flow.step("step11");
+		flow.step("step115");
+		flow.step("step116");
+		flow.step("step117"); // 전할 승인 의견도 없다
+
+		assertThat(flow.currentStepId()).isEqualTo("step50");
+		assertThat(this.chatModel.prompts()).isEmpty();
+	}
+
+	@Test
+	void 앞_문서가_그대로여도_승인_의견이_있으면_설계서를_맞춘다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		this.write("01.customer_requirement.md", "# 요구사항\n");
+		this.write("02.impact.md", "# 영향도\n");
+		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n");
+		this.write("03-1.design.basis/02.impact.md", "# 영향도\n");
+		Path design = this.write("03-1.design.md", "# 설계\n");
+		this.chatModel.answerToolCalls("appendFile", this.appendArguments(design));
+		this.chatModel.answer("고친 파일: 03-1.design.md");
+
+		WorkflowStepper flow = this.atStep("step09");
+		flow.step("step09");
+		flow.decide("승인(설계진행)", "COMMON_CODE_TOO");
+		for (String stepId : List.of("step10", "step46", "step11", "step115", "step116", "step117")) {
+			assertThat(flow.currentStepId()).isEqualTo(stepId);
+			flow.step(stepId);
+		}
+
+		assertThat(flow.currentStepId()).isEqualTo("step37");
+		flow.step("step37");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("COMMON_CODE_TOO");
+	}
+
+	@Test
+	void 의견_없이_승인하면_빈_의견으로_본다() throws IOException {
+		this.write("01.customer_requirement.md", "# 요구사항\n");
+		this.write("02.impact.md", "# 영향도\n");
+		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n");
+		this.write("03-1.design.basis/02.impact.md", "# 영향도\n");
+		this.write("03-1.design.md", "# 설계\n");
+
+		WorkflowStepper flow = this.atStep("step09");
+		flow.step("step09");
+		flow.decide("승인(설계진행)", null);
+		for (String stepId : List.of("step10", "step46", "step11", "step115", "step116", "step117")) {
+			flow.step(stepId);
+		}
+
+		assertThat(flow.currentStepId()).isEqualTo("step50");
 	}
 
 	@Test
@@ -86,7 +156,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step11");
 		flow.step("step11");
 
-		assertThat(flow.currentStepId()).isEqualTo("step37");
+		assertThat(flow.currentStepId()).isEqualTo("step115");
 	}
 
 	@Test
@@ -117,21 +187,68 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 	void 영향도분석서가_있으면_리뷰_뒤에_새로_쓰지_않고_고친다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		Path impact = this.write("02.impact.md", "# 영향도\nIMPACT_FIX\n");
+		this.write("01.customer_requirement.md", "# 요구사항 NEW_REQUIREMENT\n");
+		this.write("02.impact.basis/01.customer_requirement.md", "# 요구사항 OLD_REQUIREMENT\n");
 		this.chatModel.answerToolCalls("appendFile", this.appendArguments(impact));
 		this.chatModel.answer("고친 파일: 02.impact.md");
 
 		WorkflowStepper flow = this.atStep("step06");
-		flow.put("requirement", "# 요구사항 NEW_REQUIREMENT");
+		flow.put("requirement", "# 요구사항 NEW_REQUIREMENT\n");
 		flow.step("step06");
 		flow.decide("그대로 진행", "진행");
 		flow.step("step07");
+		flow.step("step111");
+		flow.step("step112");
 		assertThat(flow.currentStepId()).isEqualTo("step38");
 		flow.step("step38");
+		flow.step("step108");
 
 		// 승인(step09) 앞에서 참고 기능 코드를 모으는 step78로 간다
 		assertThat(flow.currentStepId()).isEqualTo("step78");
 		assertThat(Files.readString(impact, StandardCharsets.UTF_8)).contains("IMPACT_FIX");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("NEW_REQUIREMENT");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("-# 요구사항 OLD_REQUIREMENT", "+# 요구사항 NEW_REQUIREMENT");
+		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("02.impact.basis/01.customer_requirement.md"), StandardCharsets.UTF_8))
+			.contains("NEW_REQUIREMENT");
+	}
+
+	@Test
+	void 요구_명세가_그대로면_영향도분석서를_맞추지_않는다() throws IOException {
+		// 2026-12-10 실행 cded406c: 이어받은 명세가 수정 이력 한 줄 말고는 같았는데도 전체 대조를 시켜 네 번 맴돌았다
+		this.write("02.impact.md", "# 영향도\n");
+		this.write("01.customer_requirement.md", "# 요구사항\n| B-01 | 저장 |\n\n## 수정 이력\n- 요청서 대조: 고칠 것 없음\n");
+		this.write("02.impact.basis/01.customer_requirement.md", "# 요구사항\n| B-01 | 저장 |\n\n## 수정 이력\n");
+		WorkflowStepper flow = this.atStep("step07");
+		flow.step("step07");
+		flow.step("step111");
+		flow.step("step112");
+
+		assertThat(flow.currentStepId()).isEqualTo("step78");
+		assertThat(this.chatModel.prompts()).isEmpty();
+	}
+
+	@Test
+	void 기준_사본이_없으면_맞추지_않고_승인_화면에_알린다() throws IOException {
+		this.write("02.impact.md", "# 영향도\n");
+		this.write("01.customer_requirement.md", "# 요구사항\n");
+		WorkflowStepper flow = this.atStep("step07");
+		flow.step("step07");
+		flow.step("step111");
+		flow.step("step112");
+
+		assertThat(flow.currentStepId()).isEqualTo("step78");
+		assertThat(this.chatModel.prompts()).isEmpty();
+		assertThat(String.valueOf(((Map<?, ?>) flow.state("impactSpecDiff")).get("warning"))).contains("02.impact.basis");
+	}
+
+	@Test
+	void 영향도분석서를_새로_쓰면_그때의_명세를_기준_사본으로_남긴다() throws IOException {
+		WorkflowStepper flow = this.atStep("step108");
+		flow.put("requirement", "# 요구사항 BASIS_NOW\n");
+		flow.step("step108");
+
+		assertThat(flow.currentStepId()).isEqualTo("step78");
+		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("02.impact.basis/01.customer_requirement.md"), StandardCharsets.UTF_8))
+			.isEqualTo("# 요구사항 BASIS_NOW\n");
 	}
 
 	@Test

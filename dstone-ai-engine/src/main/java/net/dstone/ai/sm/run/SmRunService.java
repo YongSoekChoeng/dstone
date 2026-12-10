@@ -242,6 +242,8 @@ public class SmRunService extends BaseObject {
 	 * <pre>
 	 * 앞선 실행이 만든 분석 문서를 요청 폴더의 carry-over/에 모읍니다. 새 실행의 workflow가 가져다 씁니다.
 	 * 문서마다 그 문서가 있는 가장 최근 실행의 것을 고릅니다. 중간에 실패해 문서를 못 만든 실행은 건너뜁니다.
+	 * 문서의 기준 사본 폴더({이름}.basis/, 예: 02.impact.basis/)가 있으면 그 문서와 같은 실행의 것을 함께 옮깁니다.
+	 * 기준 사본은 "이 문서를 어느 앞 문서에 맞춰 썼나"라서, 다른 실행의 것과 섞이면 바뀐 곳을 잘못 알게 됩니다.
 	 * </pre>
 	 */
 	private void carryOver(String requestId, File requestFolder) {
@@ -256,6 +258,10 @@ public class SmRunService extends BaseObject {
 					if (source != null && source.isFile()) {
 						Files.createDirectories(target.toPath());
 						Files.copy(source.toPath(), new File(target, name).toPath());
+						File basis = new File(folder, basisFolderName(name));
+						if (basis.isDirectory()) {
+							FileSystemUtils.copyRecursively(basis.toPath(), new File(target, basis.getName()).toPath());
+						}
 						break;
 					}
 				}
@@ -264,6 +270,12 @@ public class SmRunService extends BaseObject {
 			// 넘기지 못한 채 시작하면 검토한 내용이 조용히 사라지므로 시작하지 않습니다.
 			throw new IllegalStateException("앞선 분석 문서를 넘기지 못했습니다: " + target + " (" + e.getMessage() + ")", e);
 		}
+	}
+
+	/** 문서의 기준 사본 폴더 이름입니다. 02.impact.md → 02.impact.basis */
+	static String basisFolderName(String documentName) {
+		int dot = documentName.lastIndexOf('.');
+		return (dot > 0 ? documentName.substring(0, dot) : documentName) + ".basis";
 	}
 
 	/** 실행의 작업 폴더. 실행 기록이 없거나 폴더가 아직 없으면 null */

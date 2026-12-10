@@ -25,6 +25,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *
  * - compareIdsInFiles: 같은 ID(B-01, TASK-ITEM-03 …)가 여러 문서에 빠짐없이 있는지
  * - checkTextsInFiles: 문서에 옮겨 적은 코드가 실제 파일에 그대로 있는지
+ * - diffFiles: 문서가 기준으로 삼았던 사본과 지금 문서가 어디서 달라졌는지(뒤 문서를 앞 문서에 맞출 때 바뀐 곳만 넘기려고)
  *
  * 둘 다 LLM이 눈으로 하면 자주 놓치는 일입니다. 문서 세 개를 번갈아 보며 ID를 맞추다 하나를 빠뜨리거나,
  * 공백 하나 다른 코드를 "같다"고 보기 쉽습니다. 결과는 매번 같아야 하므로 코드로 셉니다.
@@ -181,6 +182,158 @@ public class DocumentCheckTool {
 			answer.append(result).append("\n");
 		}
 		return "확인 " + checks.size() + "건: 한 곳에 그대로 있음 " + exactOne + "건, 문제 " + problems + "건\n" + answer;
+	}
+
+	/** diffFiles 결과의 route 값입니다. */
+	public static final String DIFF_SAME = "same";
+	public static final String DIFF_CHANGED = "changed";
+	public static final String DIFF_UNKNOWN = "unknown";
+
+	/** diffFiles가 돌려줄 diff 글의 최대 글자 수입니다. 넘으면 자르고 그렇다고 적습니다. */
+	static final int MAX_DIFF_CHARS = 30000;
+
+	/**
+	 * <pre>
+	 * 짝마다 before(기준으로 삼았던 사본)와 after(지금 문서)를 줄 단위로 비교해 {route, changed, missing, text, message, warning}을 돌려줍니다.
+	 *   route: same(모두 같음) | changed(하나라도 다름) | unknown(before나 after를 읽지 못해 판단할 수 없음)
+	 *   text: 바뀐 짝마다 "===== 이름" 머리와 unified diff(-지난 줄, +지금 줄)
+	 *   warning: route가 unknown일 때만 message와 같고 나머지는 빈 글자(승인 화면 안내처럼 문제가 있을 때만 보일 곳에 쓴다)
+	 *
+	 * 왜 필요한가:
+	 * 앞 문서가 바뀐 뒤 뒤 문서를 맞추는 일을 "두 문서 전체를 대조해 어긋난 곳을 찾아라"로 LLM에 맡기면 끝이 없습니다.
+	 * 하나를 고쳐도 "더 있나?"를 다시 봐야 해서, 2026-12-10 실행 cded406c에서는 추론만 6만 토큰을 쓰고 맴돌다 네 번 모두 실패했습니다.
+	 * 바뀐 곳은 계산하면 하나로 정해지므로 이 Tool이 구하고, LLM은 그 목록에 걸린 곳만 고칩니다.
+	 *
+	 * ignoreSections에 적은 제목의 절(그 제목 줄부터 같은 수준 이상의 다음 제목 전까지)은 비교에서 뺍니다.
+	 * 수정 이력처럼 내용은 그대로인데 줄만 늘어나는 절 때문에 "바뀜"으로 보지 않게 하려는 것입니다.
+	 * 제목은 '#'과 꾸밈(**, `)과 공백을 떼고 견줍니다.
+	 * 다르거나 읽지 못해도 Tool은 성공입니다. 그 결과로 어디로 갈지는 Workflow가 route로 정합니다.
+	 *
+	 * YAML 예:
+	 *   tool: diffFiles
+	 *   with:
+	 *     pairs:
+	 *       - { label: 요구 명세, before: "${input}/basis/01.md", after: "${input}/01.md" }
+	 *     ignoreSections: [ 수정 이력 ]
+	 *   save: specDiff        # 다음 step에서 ${state.specDiff.route}로 길을 나눈다
+	 * </pre>
+	 */
+	@ReplaySafe(read = { "pairs" })
+	@Tool(description = "짝마다 before(기준 사본)와 after(지금 문서)를 줄 단위로 비교해 {route(same|changed|unknown), changed(바뀐 짝 이름), missing(읽지 못한 경로), text(unified diff), message, warning(unknown일 때만 채움)}을 돌려준다. "
+		+ "ignoreSections에 적은 제목의 절은 비교에서 뺀다. 뒤 문서를 앞 문서에 맞출 때 앞 문서에서 바뀐 곳만 알아내려고 쓴다.")
+	public Map<String, Object> diffFiles(
+			@ToolParam(description = "비교할 짝 목록. 항목마다 {before: 기준 사본의 절대경로, after: 지금 문서의 절대경로, label: 결과에 보일 이름(없으면 after 파일 이름)}") List<Object> pairs,
+			@ToolParam(required = false, description = "비교에서 뺄 절의 제목들. 예: 수정 이력") List<String> ignoreSections) {
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		List<String> changed = new ArrayList<String>();
+		List<String> missing = new ArrayList<String>();
+		StringBuilder text = new StringBuilder();
+		if (pairs == null || pairs.isEmpty()) {
+			missing.add("(pairs가 비었습니다)");
+		} else {
+			for (Object pair : pairs) {
+				String before = null;
+				String after = null;
+				String label = null;
+				if (pair instanceof Map<?, ?> item) {
+					before = item.get("before") == null ? null : String.valueOf(item.get("before"));
+					after = item.get("after") == null ? null : String.valueOf(item.get("after"));
+					label = item.get("label") == null ? null : String.valueOf(item.get("label"));
+				}
+				if (label == null || label.isBlank()) {
+					label = nameOf(after);
+				}
+				String beforeText = readText(before);
+				String afterText = readText(after);
+				if (beforeText == null) {
+					missing.add(before == null ? "(" + label + "의 before 없음)" : before.trim());
+				}
+				if (afterText == null) {
+					missing.add(after == null ? "(" + label + "의 after 없음)" : after.trim());
+				}
+				if (beforeText == null || afterText == null) {
+					continue;
+				}
+				String diff = LineDiff.diff(withoutSections(beforeText, ignoreSections), withoutSections(afterText, ignoreSections));
+				if (!diff.isEmpty()) {
+					changed.add(label);
+					text.append("===== ").append(label).append('\n').append(diff);
+				}
+			}
+		}
+		if (text.length() > MAX_DIFF_CHARS) {
+			text.setLength(MAX_DIFF_CHARS);
+			text.append("\n...(바뀐 곳이 많아 ").append(MAX_DIFF_CHARS).append("자에서 잘랐습니다. 나머지는 파일을 직접 읽어 보십시오)\n");
+		}
+		String route;
+		String message;
+		if (!missing.isEmpty()) {
+			route = DIFF_UNKNOWN;
+			message = "기준 사본이나 지금 문서를 읽지 못해 무엇이 바뀌었는지 알 수 없습니다: " + String.join(", ", missing);
+		} else if (!changed.isEmpty()) {
+			route = DIFF_CHANGED;
+			message = "바뀐 문서: " + String.join(", ", changed);
+		} else {
+			route = DIFF_SAME;
+			message = "기준 사본과 지금 문서가 같습니다.";
+		}
+		result.put("route", route);
+		result.put("changed", changed);
+		result.put("missing", missing);
+		result.put("text", text.toString());
+		result.put("message", message);
+		result.put("warning", DIFF_UNKNOWN.equals(route) ? message : "");
+		return result;
+	}
+
+	/** ignoreSections에 적은 제목의 절을 뺀 글입니다. 제목은 '#'과 꾸밈과 공백을 떼고 견줍니다. */
+	static String withoutSections(String text, List<String> ignoreSections) {
+		if (ignoreSections == null || ignoreSections.isEmpty()) {
+			return text;
+		}
+		Set<String> ignored = new LinkedHashSet<String>();
+		for (String section : ignoreSections) {
+			if (section != null && !plainHeading(section).isEmpty()) {
+				ignored.add(plainHeading(section));
+			}
+		}
+		StringBuilder kept = new StringBuilder();
+		int skipLevel = 0;
+		for (String line : text.split("\r?\n", -1)) {
+			int level = headingLevel(line);
+			if (skipLevel > 0 && level > 0 && level <= skipLevel) {
+				skipLevel = 0;
+			}
+			if (skipLevel == 0 && level > 0 && ignored.contains(plainHeading(line))) {
+				skipLevel = level;
+			}
+			if (skipLevel == 0) {
+				kept.append(line).append('\n');
+			}
+		}
+		return kept.toString();
+	}
+
+	/** 마크다운 제목 줄이면 '#'의 개수, 아니면 0입니다. */
+	private static int headingLevel(String line) {
+		int level = 0;
+		while (level < line.length() && line.charAt(level) == '#') {
+			level++;
+		}
+		if (level == 0 || level > 6 || level >= line.length() || line.charAt(level) != ' ') {
+			return 0;
+		}
+		return level;
+	}
+
+	/** 제목에서 '#', 꾸밈(**, `), 공백을 뗀 글입니다. */
+	private static String plainHeading(String heading) {
+		String value = heading.trim();
+		int start = 0;
+		while (start < value.length() && value.charAt(start) == '#') {
+			start++;
+		}
+		return value.substring(start).replace("**", "").replace("`", "").replaceAll("\\s+", "");
 	}
 
 	private String checkOne(String path, String text) {

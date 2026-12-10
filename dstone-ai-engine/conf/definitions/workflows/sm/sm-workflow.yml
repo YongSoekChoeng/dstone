@@ -4,15 +4,17 @@
 #
 # [흐름 한눈에 보기] name 앞 번호가 흐름 순서입니다(괄호는 step id). 디자이너가 [검사]·[저장] 때 다시 매깁니다.
 #   01~03  준비         요청서, 프로젝트ID, 프로젝트 리비전(step01, 02, 59). 작업 시각은 settings.startTime이 넣습니다
-#   04~10  이어받기     앞선 실행의 문서가 있으면 가져와 요구 명세를 요청서에 맞춤(step80~85, 95)
+#   04~10  이어받기     앞선 실행의 문서가 있으면 가져와 요구 명세를 요청서에 맞춤(step80~85, 95, 109, 110)
 #   11~20  요구 명세     분석(이어받았으면 건너뜀, step03) → JSON 저장(step88) → ID 연결 검사(step89~91) → 문서 그리기(step92)
 #                → 승인에 보일 함축·추정과 질문 요약(step93, 94) → 문서 읽기(step04) → 리뷰(step05)
-#   21~25  영향도        분석서가 있으면 맞추고(step38) 없으면 새로 씀(step08). 승인하는 사람이 볼 수 있게 참고 기능 코드를 한 번 모음(step78, 79)
+#   21~25  영향도        분석서가 있으면 기준 사본과 비교해 명세가 바뀐 곳만 맞추고(step111, 112, 38) 없으면 새로 씀(step08). 기준 사본 남기기(step108).
+#                승인하는 사람이 볼 수 있게 참고 기능 코드를 한 번 모음(step78, 79)
 #   26~35  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 다시 쓰기 step107) → 검사(step104), 걸리면 표 고치기(step105, 106) → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103)
 #   36~37  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
 #   38~40  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
-#   41~45  설계          설계서가 있으면 맞추고(step37) 없으면 새로 씀(step12) → 형식·수정 필요 후보 확인(step50) → 승인(step13)
+#   41~45  설계          설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step115, 116, 37) 없으면 새로 씀(step12) → 기준 사본 남기기(step113, 114)
+#                → 형식·수정 필요 후보 확인(step50) → 승인(step13)
 #   46~64  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 보류 확인 → 컴파일(step18) → JSP 컴파일(step96) → 형식 확인(step53) → 설계서 크기 확인(step86)
 #   65~73  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → FAIL 확인(step36)
 #   74~76  자동 수정      기동 실패 원인 확인(step30), 자동 수정 전 다시 읽기(step32), 자동 수정(step34)
@@ -35,7 +37,8 @@
 #
 # [문서 이어받기] 같은 요청의 앞선 실행에서 사람이 바로잡은 문서를 다음 실행이 버리지 않게 합니다(step80~85, 95).
 #   입력 폴더의 carry-over/에 01.customer_requirement.json, 02.impact.md가 있으면 작업 폴더로 복사합니다. 파일은 이 Workflow를 부르는 쪽이 넣습니다.
-#   요구 명세를 이어받으면 새로 쓰지 않고(step03을 건너뜀) 읽어서(step95) 요청서에서 달라진 곳만 고칩니다(step84). 영향도분석서는 step07이 보고 step38이 맞춥니다.
+#   요구 명세를 이어받으면 새로 쓰지 않고(step03을 건너뜀) 읽어서(step95) 요청서에서 달라진 곳만 고칩니다(step84). 영향도분석서는 step07이 보고
+#   아래 [뒤 문서 맞추기]대로 맞춥니다. 영향도분석서의 기준 사본(02.impact.basis/)도 같은 실행의 것을 함께 이어받습니다(step109, 110. SM 화면이 넣음).
 #   명세 JSON이 깨져 읽지 못하면 처음부터 씁니다(step95의 onFailure).
 #   carry-over/가 없으면 전처럼 처음부터 씁니다. 리뷰에서 [고객요청사항 재분석]을 고르면 이어받은 명세도 새로 씁니다.
 #   3.0.0 전의 실행이 남긴 01.customer_requirement.md(TASK 표)는 이어받지 않습니다. 명세는 새로 만듭니다.
@@ -59,6 +62,18 @@
 #   [~ 수정]      document-revise-agent가 기존 문서에서 지시받은 부분만 고칩니다(step25, 26). 요구 명세는 위 [요구 명세]대로 고칩니다(step27, 39).
 #   [~ 다시 작성]  그 문서를 만든 Agent가 처음부터 다시 씁니다. 사람이 고를 때만 그렇게 합니다.
 #   앞 문서가 바뀌어도 뒤 문서를 새로 쓰지 않고 맞춥니다(step38, 37). 새로 쓰면 재개발·자동 수정으로 고친 것이 사라집니다.
+#
+# [뒤 문서 맞추기] 맞추는 Agent에는 "앞 문서에서 바뀐 줄"만 넘깁니다. 두 문서 전체를 대조해 어긋난 곳을 찾으라고 하면 끝이 없어서,
+#   2026-12-10 실행 cded406c에서 명세가 하나도 바뀌지 않았는데도 추론만 6만 토큰씩 쓰고 맴돌다 네 번 모두 실패했습니다(모델 두 가지에서 같음).
+#   - 뒤 문서를 쓰거나 맞춘 직후, 그때 기준으로 삼은 앞 문서를 사본으로 남깁니다(writeFile).
+#       영향도분석서: 02.impact.basis/01.customer_requirement.md (step108)
+#       설계서: 03-1.design.basis/01.customer_requirement.md, 02.impact.md (step113, 114)
+#   - 다음에 맞출 때 범용 Tool diffFiles가 사본과 지금 문서를 비교합니다(수정 이력 절은 뺌, step111, 115).
+#       same이면 맞추지 않고 넘어갑니다. changed면 바뀐 줄(text)만 instruction에 넣어 맞춥니다.
+#       설계서는 영향도 승인의 의견(${arrival.comment})이 있으면 같아도 맞춥니다(step117). 그때 할 일은 그 의견입니다.
+#       영향도분석서에 도착하는 결정은 요구 명세 리뷰의 판정이라 그 내용은 명세(바뀐 줄)에 이미 들어 있습니다.
+#       unknown(사본이 없음: 이 방식 전의 실행에서 이어받은 문서)이면 맞추지 않고, 다음 승인 화면에 그렇다고 보입니다(warning).
+#   - 사람이 고른 [영향도 수정]·[설계 수정]은 앞 문서를 바꾸지 않으므로 사본을 새로 남기지 않습니다.
 #   문서가 있는지는 범용 Tool isFileExist의 true/false를 routes로 받아 나눕니다(없는 것은 실패가 아니라 정상 결과).
 #
 # [개발 결과] 작업 폴더의 dev-resources에 "원본 소스 루트 기준 같은 경로"로 쌓입니다. 원본은 건드리지 않습니다.
@@ -161,7 +176,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.4.0
+version: 3.5.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -250,8 +265,29 @@ steps:
     with:
       sourcePath: ${input}/carry-over/02.impact.md
       targetPath: ${input}/${state.now}/02.impact.md
-    next: step85
+    next: step109
     onFailure: FAIL
+
+  - id: step109
+    name: 07-이어받을 영향도분석서의 기준 명세 확인
+    type: TOOL
+    tool: isFileExist
+    with:
+      filePath: ${input}/carry-over/02.impact.basis/01.customer_requirement.md
+    routes:
+      "true": step110
+      "false": step85
+    onFailure: step85
+
+  - id: step110
+    name: 07-영향도분석서의 기준 명세 이어받기
+    type: TOOL
+    tool: copyFileWithReplace
+    with:
+      sourcePath: ${input}/carry-over/02.impact.basis/01.customer_requirement.md
+      targetPath: ${input}/${state.now}/02.impact.basis/01.customer_requirement.md
+    next: step85
+    onFailure: step85
 
   - id: step85
     name: 08-요구 명세를 새로 쓸지 맞출지
@@ -532,9 +568,36 @@ steps:
     with:
       filePath: ${input}/${state.now}/02.impact.md
     routes:
-      "true": step38
+      "true": step111
       "false": step08
     onFailure: FAIL
+
+  - id: step111
+    name: 21-영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기
+    type: TOOL
+    tool: diffFiles
+    with:
+      pairs:
+        - label: 요구사항분석서
+          before: ${input}/${state.now}/02.impact.basis/01.customer_requirement.md
+          after: ${input}/${state.now}/01.customer_requirement.md
+      ignoreSections:
+        - 수정 이력
+    save: impactSpecDiff
+    next: step112
+    onFailure: step78
+
+  - id: step112
+    name: 21-영향도분석서를 맞출지
+    type: TOOL
+    tool: routeValue
+    with:
+      value: ${state.impactSpecDiff.route}
+    routes:
+      same: step78
+      changed: step38
+      unknown: step78
+    onFailure: step78
 
   - id: step08
     name: 23-영향도 분석
@@ -549,8 +612,18 @@ steps:
       requirement: ${state.requirement}
       instruction: ${arrival:}
       history: ${decisions:}
-    next: step78
+    next: step108
     save: impactPath
+
+  - id: step108
+    name: 24-영향도분석서의 기준 명세 남기기
+    type: TOOL
+    tool: writeFile
+    with:
+      filePath: ${input}/${state.now}/02.impact.basis/01.customer_requirement.md
+      fileContents: ${state.requirement}
+    next: step78
+    onFailure: step78
 
   - id: step78
     name: 24-승인 전 참고 기능 시작점 읽기
@@ -799,6 +872,7 @@ steps:
       notes:
         요구 명세에서 요청서에 없던 행동(함축·추정)과 질문 - 다르면 [요구사항 수정]에 적으세요: ${state.specDigest:}
         요구 명세의 ID 연결 검사에서 남은 문제: ${state.specCheck.feedback:}
+        기존 영향도분석서를 요구 명세에 맞추지 않았습니다(어느 명세로 쓴 문서인지 알 수 없음) - 명세와 다른 곳이 있으면 [영향도 수정]에 적으세요: ${state.impactSpecDiff.warning:}
         참고 기능 코드를 모으지 못했습니다(영향도 분석과는 별개이며, 승인은 그대로 할 수 있습니다): ${state.previewError:}
         영향도분석서 '## 변경 대상' 표의 기계 검사에서 남은 것(한 번 고친 뒤에도 남음) - 다르면 [영향도 수정]에 적으세요: ${state.impactTargetCheck.feedback:}
         영향 후보 판정(02-4.impact-judgement.md) - 수정 필요 후보는 설계에 들어갑니다. 판정이 다르면 [영향도 수정]에 후보 ID와 함께 적으세요: ${state.impactDigest:}
@@ -829,9 +903,51 @@ steps:
     with:
       filePath: ${input}/${state.now}/03-1.design.md
     routes:
-      "true": step37
+      "true": step115
       "false": step12
     onFailure: FAIL
+
+  - id: step115
+    name: 41-설계서를 쓴 뒤 바뀐 앞 문서 찾기
+    type: TOOL
+    tool: diffFiles
+    with:
+      pairs:
+        - label: 요구사항분석서
+          before: ${input}/${state.now}/03-1.design.basis/01.customer_requirement.md
+          after: ${input}/${state.now}/01.customer_requirement.md
+        - label: 영향도분석서
+          before: ${input}/${state.now}/03-1.design.basis/02.impact.md
+          after: ${input}/${state.now}/02.impact.md
+      ignoreSections:
+        - 수정 이력
+    save: designBasisDiff
+    next: step116
+    onFailure: step50
+
+  - id: step116
+    name: 41-설계서를 맞출지
+    type: TOOL
+    tool: routeValue
+    with:
+      value: ${state.designBasisDiff.route}
+    routes:
+      same: step117
+      changed: step37
+      unknown: step117
+    onFailure: step117
+
+  - id: step117
+    name: 41-설계서에 전할 승인 의견이 없는지
+    type: TOOL
+    tool: containsValue
+    with:
+      value: ${arrival.comment:}
+      expected: ""
+    routes:
+      "true": step50
+      "false": step37
+    onFailure: step37
 
   - id: step12
     name: 43-아키텍처 설계
@@ -849,8 +965,28 @@ steps:
       reference_error: ${state.referenceError:}
       instruction: ${arrival:}
       history: ${decisions:}
-    next: step50
+    next: step113
     save: architectPath
+
+  - id: step113
+    name: 44-설계서의 기준 문서 남기기(요구사항분석서)
+    type: TOOL
+    tool: writeFile
+    with:
+      filePath: ${input}/${state.now}/03-1.design.basis/01.customer_requirement.md
+      fileContents: ${state.requirement}
+    next: step114
+    onFailure: step114
+
+  - id: step114
+    name: 44-설계서의 기준 문서 남기기(영향도분석서)
+    type: TOOL
+    tool: writeFile
+    with:
+      filePath: ${input}/${state.now}/03-1.design.basis/02.impact.md
+      fileContents: ${state.impact}
+    next: step50
+    onFailure: step50
 
   - id: step13
     name: 45-설계 승인
@@ -858,6 +994,8 @@ steps:
     approval:
       artifact: 2차 승인 · 설계서와 태스크아이템을 확인하고 개발을 시작할지 결정합니다. (영향도 분석 승인은 끝남)
       approverRole: ARCHITECT
+      notes:
+        기존 설계서를 앞 문서에 맞추지 않았습니다(어느 문서로 쓴 설계서인지 알 수 없음) - 다른 곳이 있으면 [설계 수정]에 적으세요: ${state.designBasisDiff.warning:}
       hints:
         승인(개발진행, 서버 검증): 개발한 뒤 테스트 서버를 띄우고 검증 Agent가 화면과 DB로 완료 기준을 확인합니다. 실패한 항목은 자동 수정을 시도합니다. 화면이나 실행 동작이 바뀌는 변경(배치, 외부 연동, 쿼리 포함)은 이것을 고르세요(몇 분 이상).
         승인(개발진행, 기본 검증): 서버를 띄우지 않습니다. 소스를 만들거나 고친 뒤 컴파일과 형식 오류만 확인합니다. 주석, 안내 문구, 설정값 하나처럼 동작이 바뀌지 않는 변경에 맞습니다.
@@ -1363,8 +1501,10 @@ steps:
       request: ${state.request}
       source_dir: ${state.projectRevision.sourceRoot}
       instruction: |-
-        reference에 있는 요구사항분석서와 영향도분석서의 지금 내용에 설계 문서를 맞춘다.
-        두 문서와 어긋나는 곳과 빠진 곳만 고친다. 재개발과 자동 수정으로 고친 내용('## 수정 이력')은 두 문서와 어긋나지 않는 한 그대로 둔다.
+        설계 문서를 쓴(또는 마지막으로 맞춘) 뒤 요구사항분석서와 영향도분석서에서 바뀐 줄은 아래와 같다(-는 그때, +는 지금. 수정 이력 절은 뺐다. 비어 있으면 바뀐 줄이 없다).
+        바뀐 줄과 맨 아래 결정의 의견에 걸린 곳만 설계 문서에 반영한다. 그 밖의 부분은 이미 맞춰 둔 내용이라 다시 대조하지 않는다.
+        재개발과 자동 수정으로 고친 내용('## 수정 이력')은 바뀐 줄과 어긋나지 않는 한 그대로 둔다.
+        ${state.designBasisDiff.text}
         아래는 이 일로 오게 한 결정이다. 의견이 있으면 함께 반영한다.
         ${arrival:}
       history: ${decisions:}
@@ -1375,7 +1515,7 @@ steps:
         [영향도분석서]
         ${state.impact}
     save: revision
-    next: step50
+    next: step113
 
   - id: step38
     name: 22-기존 영향도분석서 맞춤
@@ -1388,8 +1528,9 @@ steps:
       request: ${state.request}
       source_dir: ${state.projectRevision.sourceRoot}
       instruction: |-
-        reference에 있는 요구사항분석서의 지금 내용에 영향도분석서를 맞춘다.
-        어긋나는 곳과 빠진 곳만 고치고, 나머지는 그대로 둔다.
+        영향도분석서를 쓴(또는 마지막으로 맞춘) 뒤 요구사항분석서가 아래처럼 바뀌었다(-는 그때, +는 지금. 수정 이력 절은 뺐다).
+        바뀐 줄에 걸린 곳만 영향도분석서에 반영한다. 바뀌지 않은 부분은 이미 맞춰 둔 내용이라 다시 대조하지 않는다.
+        ${state.impactSpecDiff.text}
         아래는 이 일로 오게 한 결정이다. 의견이 있으면 함께 반영한다.
         ${arrival:}
       history: ${decisions:}
@@ -1397,7 +1538,7 @@ steps:
         [요구사항분석서]
         ${state.requirement}
     save: revision
-    next: step78
+    next: step108
 
   - id: step39
     name: 93-리뷰 지적에 따른 요구 명세 수정
@@ -1811,6 +1952,8 @@ state:
   previewEntries: 승인 전에 읽은 영향도분석서의 '## 참고 기능'(step78)
   previewReference: 승인 전 참고 기능 코드 모으기(step79) 결과
   previewError: 승인 전에 참고 기능 코드를 모으지 못한 이유(step78, 79)
+  impactSpecDiff: 기존 영향도분석서의 기준 사본(02.impact.basis/)과 지금 요구 명세의 차이(step111, diffFiles의 답 {route, text, warning …}). route가 changed일 때만 step38이 맞춘다
+  designBasisDiff: 기존 설계서의 기준 사본(03-1.design.basis/)과 지금 요구사항분석서·영향도분석서의 차이(step115, diffFiles의 답). route가 changed일 때만 step37이 맞춘다
   impactTargets: 영향도분석서 '## 변경 대상' 표의 줄들(step98, readMarkdownTable)
   impactTargetCheck: 변경 대상을 분석 결과에 비춘 검사(step104, knowledgeCheckTargets의 답 {ok, problems, hints, feedback})
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)

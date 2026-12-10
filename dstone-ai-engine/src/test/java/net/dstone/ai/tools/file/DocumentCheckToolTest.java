@@ -70,6 +70,51 @@ class DocumentCheckToolTest {
 		assertThat(answer).contains("4) ").contains("파일이 없거나");
 	}
 
+	@Test
+	void 수정_이력만_늘었으면_같다고_본다() throws Exception {
+		Path before = this.write("basis.md", "# 명세\n\n## 행동\n| B-01 | 저장 |\n\n## 수정 이력\n- 처음\n");
+		Path after = this.write("now.md", "# 명세\n\n## 행동\n| B-01 | 저장 |\n\n## 수정 이력\n- 처음\n- 요청서 대조: 고칠 것 없음\n");
+
+		Map<String, Object> result = this.tool.diffFiles(List.<Object>of(pair(before, after, "요구 명세")), List.of("수정 이력"));
+
+		assertThat(result.get("route")).isEqualTo(DocumentCheckTool.DIFF_SAME);
+		assertThat(result.get("text")).isEqualTo("");
+	}
+
+	@Test
+	void 바뀐_줄을_짝_이름과_함께_돌려준다() throws Exception {
+		Path before = this.write("basis.md", "## 행동\n| B-01 | 저장 |\n| B-02 | 삭제 |\n## **수정 이력**\n- 처음\n## 질문\n| Q-01 | 같음 |\n");
+		Path after = this.write("now.md", "## 행동\n| B-01 | 저장 |\n| B-02 | 지우기 전에 묻는다 |\n## **수정 이력**\n- 처음\n- 고침\n## 질문\n| Q-01 | 같음 |\n");
+
+		Map<String, Object> result = this.tool.diffFiles(List.<Object>of(pair(before, after, "요구 명세")), List.of("수정 이력"));
+
+		assertThat(result.get("route")).isEqualTo(DocumentCheckTool.DIFF_CHANGED);
+		assertThat(result.get("changed")).isEqualTo(List.of("요구 명세"));
+		assertThat((String) result.get("text")).startsWith("===== 요구 명세\n")
+			.contains("-| B-02 | 삭제 |\n+| B-02 | 지우기 전에 묻는다 |")
+			.doesNotContain("고침");
+	}
+
+	@Test
+	void 기준_사본이_없으면_알_수_없다고_답한다() throws Exception {
+		Path after = this.write("now.md", "## 행동\n");
+
+		Map<String, Object> result = this.tool.diffFiles(List.<Object>of(pair(this.dir.resolve("없음.md"), after, null)), null);
+
+		assertThat(result.get("route")).isEqualTo(DocumentCheckTool.DIFF_UNKNOWN);
+		assertThat((String) result.get("message")).contains("없음.md");
+	}
+
+	private static Map<String, Object> pair(Path before, Path after, String label) {
+		Map<String, Object> item = new LinkedHashMap<String, Object>();
+		item.put("before", before.toString());
+		item.put("after", after.toString());
+		if (label != null) {
+			item.put("label", label);
+		}
+		return item;
+	}
+
 	private static Map<String, Object> check(Path path, String text) {
 		Map<String, Object> item = new LinkedHashMap<String, Object>();
 		item.put("path", path.toString());
