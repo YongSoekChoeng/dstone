@@ -53,6 +53,12 @@
 	</dependencyManagement>
 
 	<dependencies>
+		<!-- 반복 평가의 확인 항목(improve.bench.check)이 응답 JSON에서 값을 꺼낼 때 쓴다. 버전은 Spring Boot가 관리한다 -->
+		<dependency>
+			<groupId>com.jayway.jsonpath</groupId>
+			<artifactId>json-path</artifactId>
+		</dependency>
+
 
 		<!-- dstone-common (spring-boot-starter-web/security/log4j2/redis/kafka/amqp/datasource 등을 이미 전이의존성으로 포함) -->
 		<dependency>

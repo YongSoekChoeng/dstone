@@ -4,8 +4,8 @@
 
 ## 지금 상태
 
-- 마지막 갱신: 2026-12-12 (M1-R 완료)
-- 다음 할 일: **M2-1a**
+- 마지막 갱신: 2026-12-12 (M2-1a 완료)
+- 다음 할 일: **M2-1b**
 - 하던 일(끊긴 경우): 없음
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
@@ -29,7 +29,7 @@
 - [x] M1-R Opus 리뷰 (커밋은 아래 기록)
 
 ### M2 반복 평가 (M2-2 끝나면 Opus 리뷰)
-- [ ] M2-1a 테이블(5.2), DAO, 확인 항목 해석기(5.3) + 단위 테스트
+- [x] M2-1a (커밋은 아래 기록) 테이블(5.2), DAO, 확인 항목 해석기(5.3) + 단위 테스트
 - [ ] M2-1b 메뉴 SQL, 평가 과제 화면, [기준 리비전에서 돌려 보기]
 - [ ] M2-2a `TestServerService` 분리(Tool 동작 불변), sm-workflow 리비전 절 + `resolveProjectRevision(revision)`
 - [ ] M2-2b `BenchRunner`(초기화·제출·승인 정책·채점·이어서 돌리기·토큰 상한)
@@ -86,3 +86,9 @@
   - 전체 483건 통과(대본 모드).
   - 남겨 둔 것(작음, 해당 단계에서 처리): ① `executeSync/submitAsync(workflow, …)`는 레지스트리의 Workflow 객체와 현재 묶음 id를 따로 읽어 그 사이에 다시 읽기가 끼면 어긋날 수 있음(마이크로초 창) ② `DefinitionReloader`가 등록한 뒤 `registerLive`가 디스크를 다시 읽으므로 그 사이 손으로 고친 파일이 섞일 수 있음 ③ 옛 묶음을 복원할 때 지금의 Tool 목록으로 검사하므로 Tool을 지운 뒤에는 그 묶음의 실행을 이어 갈 수 없음(이어 가도 못 도는 것이라 맞는 동작) ④ `GUARD_HITS`는 겹친 가드가 같은 호출을 두 번 셀 수 있어 상한값으로 읽을 것 ⑤ M5: `build()`가 늘 현재 묶음 위에 얹으므로 후보를 기준 묶음 위에 만들 `build(baseSetId, …)`와 재현의 `setId` 인자가 필요.
   - 8081 엔진 반영: jar 재빌드가 필요해 사용자가 엔진을 멈출 수 있을 때. 반영 전까지 8081은 묶음·지표 없이 옛 동작.
+- 2026-12-12 8081 엔진 재기동(사용자 허락): jar를 다시 빌드해 새 코드로 올림. `sample-agent-basic-echo` 실제 실행으로 묶음 id·지표 기록 확인.
+- 2026-12-12 M2-1a: 반복 평가 테이블 9개(`AI_BENCH_*`)를 개발 DB에 직접 반영(`07-upgrade-bench-…sql`, `02` 끝에도). `improve.bench.BenchStore`(+`sqlmap/improve/BenchDao.xml`)가 프로젝트·과제·확인 묶음/항목·승인 정책·Workflow 설정·확인 결과를 읽고 씀. 확인 항목 해석기는 `improve.bench.check`(`CheckEngine`, `CheckContext`, `CheckItem/Result/Error`, 통로 `CheckHttp`(`JdkCheckHttp`)·`CheckSql`·`CheckBuild`). `json-path`를 pom에 명시(버전은 Boot 관리).
+  - 시험: `CheckEngineTest` 14건(로컬 HTTP 서버로 로그인·쿠키·값 꺼내기·변수·`then.get`·`expectStatus: error`, 비밀값 가리기, FAIL은 묶음을 안 멈춤/ERROR는 멈춤+NOT_RUN, SQL 읽기 전용 검사, 화면 빌드·MANUAL, 구조 비교·anyOrder, 2000자 자르기), 옵트인 `BenchStoreDbTest`(실제 DB, 행은 지움). 전체 498건 통과(대본 모드).
+  - 설계에서 더한 것: ① 평가 DB 이름(`EVAL_DB_NAME`)을 바꾸면 `EVAL_DB_CONFIRMED_BY/AT`이 자동으로 지워짐(다른 DB를 지우기 전에 다시 확인) ② SQL 확인 항목은 SELECT/WITH 한 문장만(확인 항목이 데이터를 못 바꾸게) ③ `AI_BENCH_RUN_TASK.APPLIED_SQL` 열을 처음부터 만듦.
+  - 해석기 규칙: HTTP는 `expectStatus` 기본 2xx(어긋나면 ERROR, 묶음 멈춤), `error`/숫자/`4xx`로 정하면 어긋날 때 FAIL(묶음 계속). `then.get`이 있으면 `extract`·`expect`는 그 GET 응답에 적용. `extract`는 목록이면 첫 값, 없으면 ERROR. `${이름}`이 값 전체이면 타입(숫자)을 유지.
+  - 아직 없음(다음 단위): `BenchRunner`용 `AI_BENCH_RUN*` Dao, 평가 DB 연결로 `CheckSql`을 만드는 구현(M2-2b), 화면 빌드 `CheckBuild` 구현(M2-2b), 승인 정책 찾기 로직(M2-2b).

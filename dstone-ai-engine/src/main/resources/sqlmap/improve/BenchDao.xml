@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 반복 평가(AI_BENCH_*)의 설정(프로젝트·과제·확인 묶음·승인 정책)과 확인 결과.
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 07-upgrade-bench-postgresql-dstone-ai.sql)
+     improve.bench.BenchStore 가 쓴다. 결과는 camelCase 별칭의 LinkedHashMap으로 돌려준다 -->
+<mapper namespace="net.dstone.ai.improve.bench.BenchStore">
+
+    <!-- ===== 프로젝트 설정 ===== -->
+    <sql id="projectColumns">
+        p.PROJECT_ID AS "projectId", m.PROJECT_NAME AS "projectName", p.BASE_REVISION AS "baseRevision"
+      , p.EVAL_DB_NAME AS "evalDbName", p.EVAL_DB_CONFIRMED_BY AS "evalDbConfirmedBy", p.EVAL_DB_CONFIRMED_AT AS "evalDbConfirmedAt"
+      , p.RESET_SCRIPTS AS "resetScripts", p.OVERLAY_PATTERN AS "overlayPattern", p.DELETE_LIST_PATTERN AS "deleteListPattern"
+      , p.FRONTEND_DIR AS "frontendDir", p.MEMO AS "memo", p.UPDATED_AT AS "updatedAt", p.UPDATED_BY AS "updatedBy"
+    </sql>
+
+    <select id="selectProjects" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="projectColumns"/>
+          FROM AI_BENCH_PROJECT p JOIN ai_management_project m ON m.PROJECT_ID = p.PROJECT_ID
+         ORDER BY p.PROJECT_ID
+    </select>
+
+    <select id="selectProject" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="projectColumns"/>
+          FROM AI_BENCH_PROJECT p JOIN ai_management_project m ON m.PROJECT_ID = p.PROJECT_ID
+         WHERE p.PROJECT_ID = #{projectId}
+    </select>
+
+    <!-- 평가 DB 이름이 바뀌면 확인자를 비운다(다른 DB를 지우기 전에 다시 확인받는다) -->
+    <insert id="upsertProject" parameterType="java.util.Map">
+        INSERT INTO AI_BENCH_PROJECT
+            (PROJECT_ID, BASE_REVISION, EVAL_DB_NAME, RESET_SCRIPTS, OVERLAY_PATTERN, DELETE_LIST_PATTERN, FRONTEND_DIR, MEMO, UPDATED_BY)
+        VALUES
+            (#{projectId}, #{baseRevision}, #{evalDbName}, #{resetScripts}, #{overlayPattern}
+           , #{deleteListPattern, jdbcType=VARCHAR}, #{frontendDir, jdbcType=VARCHAR}, #{memo, jdbcType=VARCHAR}, #{updatedBy, jdbcType=VARCHAR})
+        ON CONFLICT (PROJECT_ID)
+        DO UPDATE SET BASE_REVISION = EXCLUDED.BASE_REVISION
+                    , EVAL_DB_CONFIRMED_BY = CASE WHEN AI_BENCH_PROJECT.EVAL_DB_NAME = EXCLUDED.EVAL_DB_NAME THEN AI_BENCH_PROJECT.EVAL_DB_CONFIRMED_BY ELSE NULL END
+                    , EVAL_DB_CONFIRMED_AT = CASE WHEN AI_BENCH_PROJECT.EVAL_DB_NAME = EXCLUDED.EVAL_DB_NAME THEN AI_BENCH_PROJECT.EVAL_DB_CONFIRMED_AT ELSE NULL END
+                    , EVAL_DB_NAME = EXCLUDED.EVAL_DB_NAME
+                    , RESET_SCRIPTS = EXCLUDED.RESET_SCRIPTS
+                    , OVERLAY_PATTERN = EXCLUDED.OVERLAY_PATTERN
+                    , DELETE_LIST_PATTERN = EXCLUDED.DELETE_LIST_PATTERN
+                    , FRONTEND_DIR = EXCLUDED.FRONTEND_DIR
+                    , MEMO = EXCLUDED.MEMO
+                    , UPDATED_BY = EXCLUDED.UPDATED_BY
+                    , UPDATED_AT = now()
+    </insert>
+
+    <update id="confirmEvalDb" parameterType="java.util.Map">
+        UPDATE AI_BENCH_PROJECT
+           SET EVAL_DB_CONFIRMED_BY = #{confirmedBy}, EVAL_DB_CONFIRMED_AT = now()
+         WHERE PROJECT_ID = #{projectId}
+    </update>
+
+    <delete id="deleteProject" parameterType="string">
+        DELETE FROM AI_BENCH_PROJECT WHERE PROJECT_ID = #{projectId}
+    </delete>
+
+    <!-- ===== 과제 ===== -->
+    <sql id="taskColumns">
+        TASK_ID AS "taskId", PROJECT_ID AS "projectId", WORKFLOW_ID AS "workflowId", TITLE AS "title", KIND AS "kind"
+      , REQUEST_TEXT AS "requestText", USE_YN AS "useYn", MEMO AS "memo", SORT_ORDER AS "sortOrder"
+      , UPDATED_AT AS "updatedAt", UPDATED_BY AS "updatedBy"
+    </sql>
+
+    <select id="selectTasks" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="taskColumns"/> FROM AI_BENCH_TASK WHERE PROJECT_ID = #{projectId} ORDER BY SORT_ORDER, TASK_ID
+    </select>
+
+    <select id="selectTask" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="taskColumns"/> FROM AI_BENCH_TASK WHERE TASK_ID = #{taskId}
+    </select>
+
+    <insert id="upsertTask" parameterType="java.util.Map">
+        INSERT INTO AI_BENCH_TASK
+            (TASK_ID, PROJECT_ID, WORKFLOW_ID, TITLE, KIND, REQUEST_TEXT, USE_YN, MEMO, SORT_ORDER, UPDATED_BY)
+        VALUES
+            (#{taskId}, #{projectId}, #{workflowId}, #{title}, #{kind, jdbcType=VARCHAR}, #{requestText}
+           , #{useYn}, #{memo, jdbcType=VARCHAR}, #{sortOrder}, #{updatedBy, jdbcType=VARCHAR})
+        ON CONFLICT (TASK_ID)
+        DO UPDATE SET WORKFLOW_ID = EXCLUDED.WORKFLOW_ID, TITLE = EXCLUDED.TITLE, KIND = EXCLUDED.KIND
+                    , REQUEST_TEXT = EXCLUDED.REQUEST_TEXT, USE_YN = EXCLUDED.USE_YN, MEMO = EXCLUDED.MEMO
+                    , SORT_ORDER = EXCLUDED.SORT_ORDER, UPDATED_BY = EXCLUDED.UPDATED_BY, UPDATED_AT = now()
+    </insert>
+
+    <delete id="deleteTask" parameterType="string">
+        DELETE FROM AI_BENCH_TASK WHERE TASK_ID = #{taskId}
+    </delete>
+
+    <!-- ===== 확인 묶음·항목 ===== -->
+    <sql id="groupColumns">
+        GROUP_ID AS "groupId", PROJECT_ID AS "projectId", TASK_ID AS "taskId", NAME AS "name", SORT_ORDER AS "sortOrder"
+    </sql>
+
+    <select id="selectGroups" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="groupColumns"/> FROM AI_BENCH_CHECK_GROUP
+         WHERE PROJECT_ID = #{projectId} ORDER BY (TASK_ID IS NOT NULL), TASK_ID, SORT_ORDER, GROUP_ID
+    </select>
+
+    <!-- 돌 묶음: 그 프로젝트의 회귀 묶음(TASK_ID 없음)을 먼저, 그다음 이 과제의 묶음 -->
+    <select id="selectGroupsFor" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="groupColumns"/> FROM AI_BENCH_CHECK_GROUP
+         WHERE PROJECT_ID = #{projectId}
+           AND (TASK_ID IS NULL OR TASK_ID = #{taskId})
+         ORDER BY (TASK_ID IS NOT NULL), SORT_ORDER, GROUP_ID
+    </select>
+
+    <insert id="upsertGroup" parameterType="java.util.Map">
+        INSERT INTO AI_BENCH_CHECK_GROUP (GROUP_ID, PROJECT_ID, TASK_ID, NAME, SORT_ORDER)
+        VALUES (#{groupId}, #{projectId}, #{taskId, jdbcType=VARCHAR}, #{name}, #{sortOrder})
+        ON CONFLICT (GROUP_ID)
+        DO UPDATE SET NAME = EXCLUDED.NAME, SORT_ORDER = EXCLUDED.SORT_ORDER
+    </insert>
+
+    <delete id="deleteGroup" parameterType="string">
+        DELETE FROM AI_BENCH_CHECK_GROUP WHERE GROUP_ID = #{groupId}
+    </delete>
+
+    <select id="selectChecks" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT GROUP_ID AS "groupId", SEQ AS "seq", KIND AS "kind", NAME AS "name", SPEC_JSON::text AS "specJson"
+          FROM AI_BENCH_CHECK WHERE GROUP_ID = #{groupId} ORDER BY SEQ
+    </select>
+
+    <delete id="deleteChecks" parameterType="string">
+        DELETE FROM AI_BENCH_CHECK WHERE GROUP_ID = #{groupId}
+    </delete>
+
+    <insert id="insertCheck" parameterType="java.util.Map">
+        INSERT INTO AI_BENCH_CHECK (GROUP_ID, SEQ, KIND, NAME, SPEC_JSON)
+        VALUES (#{groupId}, #{seq}, #{kind}, #{name}, CAST(#{specJson} AS JSONB))
+    </insert>
+
+    <!-- ===== 승인 정책 · Workflow별 평가 설정 ===== -->
+    <select id="selectPolicies" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT WORKFLOW_ID AS "workflowId", TASK_ID AS "taskId", STEP_ID AS "stepId", VISIT AS "visit"
+             , ROUTE AS "route", COMMENT AS "comment", ACTION_JSON::text AS "actionJson"
+          FROM AI_BENCH_POLICY WHERE WORKFLOW_ID = #{workflowId} ORDER BY TASK_ID, STEP_ID, VISIT
+    </select>
+
+    <insert id="upsertPolicy" parameterType="java.util.Map">
+        INSERT INTO AI_BENCH_POLICY (WORKFLOW_ID, TASK_ID, STEP_ID, VISIT, ROUTE, COMMENT, ACTION_JSON)
+        VALUES (#{workflowId}, #{taskId}, #{stepId}, #{visit}, #{route}, #{comment, jdbcType=VARCHAR}, CAST(#{actionJson, jdbcType=VARCHAR} AS JSONB))
+        ON CONFLICT (WORKFLOW_ID, TASK_ID, STEP_ID, VISIT)
+        DO UPDATE SET ROUTE = EXCLUDED.ROUTE, COMMENT = EXCLUDED.COMMENT, ACTION_JSON = EXCLUDED.ACTION_JSON
+    </insert>
+
+    <delete id="deletePolicy" parameterType="java.util.Map">
+        DELETE FROM AI_BENCH_POLICY
+         WHERE WORKFLOW_ID = #{workflowId} AND TASK_ID = #{taskId} AND STEP_ID = #{stepId} AND VISIT = #{visit}
+    </delete>
+
+    <select id="selectWorkflowSetting" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT WORKFLOW_ID AS "workflowId", SELF_VERDICT_PATH AS "selfVerdictPath", SELF_VERDICT_FIELD AS "selfVerdictField"
+          FROM AI_BENCH_WORKFLOW WHERE WORKFLOW_ID = #{workflowId}
+    </select>
+
+    <insert id="upsertWorkflowSetting" parameterType="java.util.Map">
+        INSERT INTO AI_BENCH_WORKFLOW (WORKFLOW_ID, SELF_VERDICT_PATH, SELF_VERDICT_FIELD)
+        VALUES (#{workflowId}, #{selfVerdictPath, jdbcType=VARCHAR}, #{selfVerdictField, jdbcType=VARCHAR})
+        ON CONFLICT (WORKFLOW_ID)
+        DO UPDATE SET SELF_VERDICT_PATH = EXCLUDED.SELF_VERDICT_PATH, SELF_VERDICT_FIELD = EXCLUDED.SELF_VERDICT_FIELD
+    </insert>
+
+    <!-- ===== 확인 결과 ===== -->
+    <insert id="upsertCheckResult" parameterType="java.util.Map">
+        INSERT INTO AI_BENCH_CHECK_RESULT (RUN_ID, TASK_ID, ROUND, GROUP_ID, SEQ, RESULT, ACTUAL, MESSAGE, JUDGED_BY)
+        VALUES (#{runId}, #{taskId}, #{round}, #{groupId}, #{seq}, #{result}, #{actual, jdbcType=VARCHAR}, #{message, jdbcType=VARCHAR}, #{judgedBy, jdbcType=VARCHAR})
+        ON CONFLICT (RUN_ID, TASK_ID, ROUND, GROUP_ID, SEQ)
+        DO UPDATE SET RESULT = EXCLUDED.RESULT, ACTUAL = EXCLUDED.ACTUAL, MESSAGE = EXCLUDED.MESSAGE, JUDGED_BY = EXCLUDED.JUDGED_BY
+    </insert>
+
+    <select id="selectCheckResults" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT RUN_ID AS "runId", TASK_ID AS "taskId", ROUND AS "round", GROUP_ID AS "groupId", SEQ AS "seq"
+             , RESULT AS "result", ACTUAL AS "actual", MESSAGE AS "message", JUDGED_BY AS "judgedBy"
+          FROM AI_BENCH_CHECK_RESULT
+         WHERE RUN_ID = #{runId}
+        <if test="taskId != null">
+           AND TASK_ID = #{taskId}
+        </if>
+         ORDER BY TASK_ID, ROUND, GROUP_ID, SEQ
+    </select>
+
+    <delete id="deleteCheckResults" parameterType="java.util.Map">
+        DELETE FROM AI_BENCH_CHECK_RESULT WHERE RUN_ID = #{runId} AND TASK_ID = #{taskId} AND ROUND = #{round}
+    </delete>
+
+</mapper>
