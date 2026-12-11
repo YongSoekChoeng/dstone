@@ -1,0 +1,66 @@
+# 반복 평가 · 학습 · 진화 진행 기록
+
+설계: `.claude/docs/ai-engine-improve.md`. 세션을 시작하면 이 파일부터 읽고, 작업 단위를 마칠 때마다 고친다(설계 12장).
+
+## 지금 상태
+
+- 마지막 갱신: 2026-12-12 (설계 완료, 구현 전)
+- 다음 할 일: **M0-1**
+- 하던 일(끊긴 경우): 없음
+- 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
+
+## 지킬 것 (설계 12.1)
+
+- 다른 작업과 같은 `/app/dstone` `main`에서 한다. 세션을 끝낼 때 미커밋 변경을 남기지 않고, 이 작업의 파일만 골라 커밋한다.
+- M1 기간에는 다른 작업에서 엔진 Java를 고치지 않는다(정의 파일은 괜찮음).
+- 평가 DB는 `testReact`, `testVue`를 그대로 쓴다. 대상 앱 DB는 어떻게 해도 상관없다(사용자). 평가 중에는 무거운 빌드·서버를 함께 띄우지 않는다.
+
+## 작업 단위
+
+체크는 커밋까지 끝났을 때만 한다. 커밋 해시를 함께 적는다.
+
+### M0 기준점
+- [ ] M0-1 미커밋 작업 확인(`ToolCallLog`, `RepeatCallGuardCallback`, `AgentExecutor`, `AgentDefinition`, `EnginePrompt`, `sm-verifier-agent` 3.3.0, docs 2개) → 테스트 통과 → 커밋. `bin/*.yml`은 커밋 안 함
+
+### M1 정의 묶음 · 지표 (끝나면 Opus 리뷰)
+- [ ] M1-1 테이블 3개 + `AI_WORKFLOW_EXECUTION.DEFINITION_SET_ID`, `DefinitionSet`·`DefinitionSets`(build/get/publish/current), 기동 시 BOOT 묶음 저장. 기준: 단위 테스트(같은 내용 → 같은 id, DB에서 다시 만들기)
+- [ ] M1-2 실행이 묶음을 쓰게 바꾸기(WorkFlowExecutionService 등 설계 4.1 표 전부). 기준: 4.3의 1~4번 테스트
+- [ ] M1-3 `AI_WORKFLOW_EXECUTION_METRIC`, `ExecutionMetrics`, 가드 횟수, 실행 관리 화면에 토큰. 기준: 4.3의 5번 테스트 + sm-workflow 실제 1회
+- [ ] M1-R Opus 리뷰 (사용자에게 알리고 대기)
+
+### M2 반복 평가 (M2-2 끝나면 Opus 리뷰)
+- [ ] M2-1a 테이블(5.2), DAO, 확인 항목 해석기(5.3) + 단위 테스트
+- [ ] M2-1b 메뉴 SQL, 평가 과제 화면, [기준 리비전에서 돌려 보기]
+- [ ] M2-2a `TestServerService` 분리(Tool 동작 불변), sm-workflow 리비전 절 + `resolveProjectRevision(revision)`
+- [ ] M2-2b `BenchRunner`(초기화·제출·승인 정책·채점·이어서 돌리기·토큰 상한)
+- [ ] M2-2c 반복 평가 화면(진행 표, 사람 확인 판정, 두 평가 비교)
+- [ ] M2-R Opus 리뷰 (정답 격리, DB 초기화 안전장치)
+- [ ] M2-3a 이관 입력(testReactApp, testVueApp. 스크립트는 `/app/dstone/temp/`)
+- [ ] M2-3b 옛 결과 3건 재채점 = `채점.md` 확인 → **사용자에게 묻고** `/app/testRuns`, `/app/testScenarios` 삭제
+
+### 기준선
+- [ ] B-1 1과제 1회 → 실제 토큰을 사용자에게 보고하고 승인받기
+- [ ] B-2 핵심 6과제 × 3회 (엔진이 무인으로 돌림), 결과 요약을 이 파일에 기록
+
+### M3 실패 분석 (분류 20건 뒤 Opus 확인)
+- [ ] M3-1 테이블, 분류 코드 초기값, 실패 분석 Workflow·Agent·Skill, 증거 검사 Tool
+- [ ] M3-2 실패 기록 화면(사람 분류 칸, 맞춤 비율)
+- [ ] M3-R 20건 분류 비교 후 Opus 확인
+
+### M4 학습
+- [ ] M4-1 학습 항목 테이블, 후보 생성 Workflow, Java 검사(근거·기대값 누출·중복)
+- [ ] M4-2 검증 평가, 판정, 가상 Skill 반영, 만료
+- [ ] M4-3 학습 기록 화면, N2로 끝까지 한 번
+
+### M5 진화 (끝나면 Opus 리뷰)
+- [ ] M5-1 후보 테이블, 진화 Workflow·Agent, `CandidateGuard`
+- [ ] M5-2 재현테스트 거르기, 비교 평가, 판정, 보고
+- [ ] M5-3 개선 후보 화면, 승격·되돌리기·STALE
+- [ ] M5-R Opus 리뷰
+
+### 마무리
+- [ ] 문서: `docs/09` 엔진개선 절, 설계 문서를 구현 결과에 맞게 고침, `CLAUDE.md` 한 줄, 진행 기록은 요약만 남기고 정리
+
+## 기록
+
+(작업 단위를 마칠 때마다 날짜, 단위, 커밋, 메모를 한 줄씩 아래에 더한다.)

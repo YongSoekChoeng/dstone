@@ -203,6 +203,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 | `ai-engine-testing.md` | 서버 없이 Workflow 테스트(`WorkflowTestBase`, `ScriptedChatModel`, `stepper`), 문서 위치 |
 | `ai-engine-tuning.md` | Tool 호출 예산·결과 압축·reasoning, `sm-workflow` 측정과 개선 내역 |
 | `ai-engine-history.md` | 형식 변경 이력과 과거 검증 기록 |
+| `ai-engine-improve.md` | 반복 평가·학습·진화(관리자 > 엔진개선) 설계. 진행 상태는 `ai-engine-improve-progress.md`. 이어서 할 때는 진행 기록부터 읽는다 |
 
 현재 상태의 전체 설명은 `docs/09.dstone-ai-engine.md` (1부 개념·API 흐름, 2부 서브 모듈, 3부 정의 파일 레퍼런스·템플릿 10.4절, 4부 API·`application.yml`·운영).
 
