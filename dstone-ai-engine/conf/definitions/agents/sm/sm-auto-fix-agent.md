@@ -27,7 +27,8 @@
 # 2.9.0(2026-12-02): checkSources에 sourceDir와 ruleSkills를 넘겨 프로젝트의 화면 관례도 본다(sm-developer-agent 2.14.0과 같은 이유).
 # 2.10.0(2026-12-07): JSP를 고쳤으면 compileJsp로 JSP 컴파일 오류를 확인한다(sm-developer-agent 2.15.0과 같은 이유).
 id: sm-auto-fix-agent
-version: 2.10.0
+# 2.11.0(2026-12-11): 화면 소스를 고쳤으면 buildFrontend로 확인한다.
+version: 2.11.0
 description: 동작 검증에서 실패한 것의 원인을 테스트 서버에서 찾아 개발 결과와 설계서를 고친다.
 model:
   temperature: 0.2
@@ -62,6 +63,7 @@ tools:
     - copyFileWithReplace
     - compileJava
     - compileJsp
+    - buildFrontend
     - checkSources
     - knowledgeSearch
     - knowledgeFindMethods
@@ -123,7 +125,7 @@ deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 부르고, 그 
 - 고친 것은 ${input.base_dir}/03-1.design.md 의 해당 코드에도 같은 before/after로 고치고, '## 수정 이력'에 "- 자동 수정: (실패) → (원인) → (고친 것)" 한 줄을 남긴다.
   설계를 다시 하면 개발 폴더를 비우고 설계서대로 만들기 때문에, 설계서에 없는 수정은 사라진다. 고칠 것이 없다고 판단했어도 그 한 줄은 남긴다.
 - 컴파일할 언어면 compileJava(sourceRoot ${input.source_dir}, overlayDir ${input.base_dir}/dev-resources, outputDir ${input.base_dir}/compile-check,
-  deleteList ${input.base_dir}/dev-resources/_delete-files.txt)로 확인한다. JSP를 고쳤으면 compileJsp(sourceRoot, overlayDir, outputDir, deleteList는 위와 같은 값, classesDirs [${input.base_dir}/compile-check/classes])로 JSP 컴파일 오류도 확인한다. JSP·XML·JavaScript를 고쳤으면 checkSources(overlayDir ${input.base_dir}/dev-resources,
+  deleteList ${input.base_dir}/dev-resources/_delete-files.txt)로 확인한다. JSP를 고쳤으면 compileJsp(sourceRoot, overlayDir, outputDir, deleteList는 위와 같은 값, classesDirs [${input.base_dir}/compile-check/classes])로 JSP 컴파일 오류도 확인한다. 화면 소스(.tsx, .ts, .vue, package.json 등)를 고쳤으면 buildFrontend(인자는 compileJava와 같은 값)로 화면 빌드를 확인한다. scripts와 설정 파일은 바꾸지 않는다. JSP·XML·JavaScript를 고쳤으면 checkSources(overlayDir ${input.base_dir}/dev-resources,
   sourceDir ${input.source_dir}, ruleSkills projects/${input.project_id})로 형식과 화면 관례를 확인한다. warnings는 고친 파일의 것만 관례대로 고친다.
 
 [고친 뒤 확인하는 법]

@@ -30,7 +30,8 @@
 # 2.15.0(2026-12-07): JSP를 바꿨으면 compileJsp로 JSP 컴파일 오류를 스스로 확인한다. 실행 9cef4427에서 replyBoardView.jsp의 스크립틀릿이 선언하지 않은
 #   result를 써서 JasperException이 났는데, compileJava는 JSP를 보지 않아 "컴파일 통과"였고 사람이 화면을 열어서야 드러났다(재개발 2번).
 id: sm-developer-agent
-version: 2.15.1
+# 2.16.0(2026-12-11): 화면 소스를 바꿨으면 buildFrontend로 화면 빌드를 확인한다. testReactApp의 요청 두 건에서 TypeScript 오류가 개발완료 승인까지 갔다.
+version: 2.16.0
 description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 03-2.taskitems.md에 기록한다. 재개발로 고친 것은 설계서에도 옮겨 적는다.
 model:
   temperature: 0.2
@@ -72,6 +73,7 @@ tools:
     - knowledgeGetChunks
     - compileJava
     - compileJsp
+    - buildFrontend
     - checkSources
 skills:
   preload:
@@ -122,6 +124,9 @@ check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적�
    JSP(.jsp)를 바꿨으면 compileJsp도 부른다(sourceRoot, overlayDir, outputDir, deleteList는 compileJava와 같은 값, classesDirs는 [${input.base_dir}/compile-check/classes]).
    오류는 JSP 파일과 줄 번호로 나온다. 스크립틀릿의 변수는 요청 속성이 아니라 Java 변수라서, request.getAttribute로 꺼내 선언해야 한다. 고쳐 다시 부르고, 최대 3번이다.
    Jasper나 jar를 찾지 못했다는 실패는 코드와 상관없으니 다시 부르지 않는다(다음 step이 한 번 더 확인한다).
+   화면 소스(.tsx, .ts, .vue, package.json 등)를 바꿨으면 buildFrontend도 부른다(sourceRoot, overlayDir, outputDir, deleteList는 compileJava와 같은 값).
+   실패하면 오류의 파일:줄을 고쳐 다시 부른다. 최대 3번이다. "확인하지 못했습니다"는 코드를 고쳐 푸는 것이 아니니 다시 부르지 말고 그 내용을 변경 요약에 적는다.
+   새 라이브러리는 꼭 필요할 때만 package.json의 dependencies에 저장소 버전(^1.2.3)으로 넣는다. scripts와 설정 파일(*.config.*, tsconfig.json)은 바꾸지 않는다.
    그다음 checkSources(overlayDir ${input.base_dir}/dev-resources, sourceDir ${input.source_dir}, ruleSkills projects/${input.project_id})로
    XML, JSP, JavaScript 형식과 프로젝트의 화면 관례를 확인한다. route가 problem이면 problems의 파일:줄을 고쳐
    다시 부른다. 최대 2번. 남은 것은 관련 항목의 '보류' 이유로 적는다. 이 검사는 서버를 띄우지 않고 몇 초 안에 끝나며, 놓치면 사람이 시험할 때야 드러난다.

@@ -68,9 +68,13 @@ public class SmCompileCheckTest extends WorkflowTestBase {
 		// 바뀐 JSP가 없으면 웹 루트나 서버 jar를 찾지 않고 바로 통과한다
 		WorkflowStepper jsp = this.stepper("sm-workflow", "step96", this.args());
 		jsp.step("step96");
-		assertThat(jsp.currentStepId()).as(String.valueOf(jsp.state("compileError"))).isEqualTo("step53");
+		assertThat(jsp.currentStepId()).as(String.valueOf(jsp.state("compileError"))).isEqualTo("step118");
 		assertThat(String.valueOf(jsp.state("jspCompileResult"))).contains("컴파일할 JSP가 없습니다");
 		assertThat(jsp.state("compileError")).isNull();
+		// JSP 다음은 화면 빌드 확인(step118, sm-workflow 3.7.0)이다. 화면 빌드 설정이 없는 프로젝트는 건너뛴다
+		jsp.step("step118");
+		assertThat(jsp.currentStepId()).as(String.valueOf(jsp.state("compileError"))).isEqualTo("step53");
+		assertThat(String.valueOf(jsp.state("frontBuildResult"))).contains("건너뜁니다");
 		// 컴파일 뒤에는 서버를 띄우지 않는 형식 검사(XML·JSP·JavaScript)를 거쳐, 설계서 크기를 본 뒤 자동 검증으로 간다(step86, sm-workflow 2.27.0)
 		jsp.step("step53");
 		assertThat(jsp.currentStepId()).isEqualTo("step86");

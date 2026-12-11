@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import net.dstone.ai.common.project.FrontendBuild;
 import net.dstone.ai.runtime.tool.ToolOutcome;
 import net.dstone.ai.tools.build.JavaCompileTool;
 import net.dstone.ai.tools.build.sandbox.SandboxPaths;
@@ -135,6 +136,7 @@ public final class RunLayer {
 			}
 		}
 		Set<String> deleted = readDeleteList(spec.deleteList);
+		FrontendBuild.Settings front = FrontendBuild.settingsOf(spec.revDir);
 
 		// 3) 자리에 놓기. 리비전의 클래스·리소스를 먼저 깔고 바뀐 것으로 덮는다
 		if (spec.webRoot != null) {
@@ -148,7 +150,7 @@ public final class RunLayer {
 		boolean hasJava = false;
 		List<String> ignored = new ArrayList<String>();
 		for (String rel : listFiles(overlay)) {
-			if (deleted.contains(rel)) {
+			if (deleted.contains(rel) || (front != null && rel.startsWith(front.dir + "/"))) {
 				continue;
 			}
 			if (rel.endsWith(".java")) {
@@ -189,6 +191,12 @@ public final class RunLayer {
 			File compiled = new File(compileOut, "classes");
 			if (compiled.isDirectory()) {
 				copyTree(compiled.toPath(), classes.toPath());
+			}
+		}
+		if (front != null) {
+			buildFront(spec, front, deleted, webapp, classes, result);
+			if (result.codeProblem != null) {
+				return result;
 			}
 		}
 		// 4) 삭제 목록(웹 쪽 파일은 410으로 막고, 나머지는 알린다)
@@ -595,4 +603,24 @@ public final class RunLayer {
 		return map;
 	}
 
+
+	/** 화면 파일을 바꿨으면 빌드해 얹습니다. Boot는 classes/static, WAR는 웹 루트입니다. */
+	private static void buildFront(Spec spec, FrontendBuild.Settings front, Set<String> deleted, File webapp, File classes, Result result) throws IOException {
+		FrontendBuild.Outcome outcome;
+		try {
+			// 개발 결과를 그대로 빌드한다(1)에서 바꾼 사본이 아니라). 갱신한 잠금 파일도 개발 결과에 남는다
+			outcome = FrontendBuild.buildOverlay(spec.revSrc, front, spec.overlayDir, deleted, new File(spec.stageDir, "front"), 600L);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IOException("화면 빌드가 중단되었습니다.", e);
+		}
+		if (FrontendBuild.FAILED.equals(outcome.status)) {
+			result.codeProblem = outcome.message;
+		} else if (FrontendBuild.UNCHECKED.equals(outcome.status)) {
+			result.notes.add(outcome.message + " 테스트 서버의 화면은 예전 것입니다.");
+		} else if (FrontendBuild.OK.equals(outcome.status)) {
+			copyTree(outcome.outputDir.toPath(), (spec.boot ? new File(classes, "static") : webapp).toPath());
+			result.notes.add("바뀐 화면을 빌드해 올렸습니다.");
+		}
+	}
 }

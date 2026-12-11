@@ -183,7 +183,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.6.1
+version: 3.7.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1109,6 +1109,20 @@ steps:
         - ${input}/${state.now}/compile-check/classes
     save: jspCompileResult
     saveError: compileError
+    next: step118
+    onFailure: step19
+
+  - id: step118
+    name: 066-화면 빌드 확인
+    type: TOOL
+    tool: buildFrontend
+    with:
+      sourceRoot: ${state.projectRevision.sourceRoot}
+      overlayDir: ${input}/${state.now}/dev-resources
+      outputDir: ${input}/${state.now}/compile-check
+      deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
+    save: frontBuildResult
+    saveError: compileError
     next: step53
     onFailure: step19
 
@@ -1128,6 +1142,7 @@ steps:
         환경 때문에 확인하지 못함(마지막 서버 검증): ${state.verification.environmentProblem:}
         테스트 서버 기동 실패(마지막 시도): ${state.serverError:}
         컴파일 오류: ${state.compileError:}
+        화면 빌드: ${state.frontBuildResult.message:}
         개발 결과의 형식 오류나 설계서 크기를 고치는 Agent가 실패했습니다(사유): ${state.devFixError:}
         변경 검토 의견(실행 확인 아님, 보완 전 결과 기준): ${state.changeReview.report:}
         검토 뒤 보완한 것: ${state.reviewFix.reportedFixes:}
@@ -1933,6 +1948,20 @@ steps:
         - ${input}/${state.now}/compile-check/classes
     save: jspCompileResult
     saveError: compileError
+    next: step119
+    onFailure: step19
+
+  - id: step119
+    name: 088-보완 뒤 화면 빌드 확인
+    type: TOOL
+    tool: buildFrontend
+    with:
+      sourceRoot: ${state.projectRevision.sourceRoot}
+      overlayDir: ${input}/${state.now}/dev-resources
+      outputDir: ${input}/${state.now}/compile-check
+      deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
+    save: frontBuildResult
+    saveError: compileError
     next: step19
     onFailure: step19
 state:
@@ -1973,6 +2002,7 @@ state:
   revision: 문서 수정(step25, 26, 37, 38, 106, 107)이 돌려준 답(고친 파일, 반영한 지시, 반영하지 않은 지시)
   compileResult: 컴파일 확인(step18)이 통과했을 때의 출력
   jspCompileResult: JSP 컴파일 확인(step96, 97)이 통과했을 때의 출력
+  frontBuildResult: 화면 빌드 확인(step118, 119) 결과({success, message}. 화면 빌드를 쓰지 않으면 건너뛰었다는 안내)
   compileError: 컴파일 확인(step18, 77)과 JSP 컴파일 확인(step96, 97)이 실패했을 때의 오류(통과하거나 step16가 개발 폴더를 비우면 비어 있다)
   previewEntries: 승인 전에 읽은 영향도분석서의 '## 참고 기능'(step78)
   previewReference: 승인 전 참고 기능 코드 모으기(step79) 결과

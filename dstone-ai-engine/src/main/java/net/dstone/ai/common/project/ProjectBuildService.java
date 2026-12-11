@@ -406,6 +406,12 @@ public class ProjectBuildService extends BaseObject {
 			this.projectStore.setCurrentRevision(projectId, revision);
 			// 소스가 같아 다시 빌드하지 않아도, 설정만 바뀐 서버 제공 jar 폴더는 이 리비전에 반영한다
 			updateCompileLibDirs(revDir, text(project, "compileLibDirs"));
+			// 화면 빌드 설정도 같다. 의존성이 없으면 설치부터 한다
+			String front = this.refreshFrontend(project, revDir, new File(revDir, "build.log"));
+			if (front != null) {
+				Files.deleteIfExists(log.toPath());
+				return BuildOutcome.failure(revision, "화면 빌드에 실패했습니다(" + front + "). 로그: " + new File(revDir, "build.log"));
+			}
 			Files.deleteIfExists(log.toPath());
 			return BuildOutcome.success(revision, "이미 빌드한 리비전이라 다시 빌드하지 않고 현재 리비전으로 정했습니다: " + revision);
 		}
@@ -443,9 +449,13 @@ public class ProjectBuildService extends BaseObject {
 			copySource(source.toPath(), src.toPath());
 			since = System.currentTimeMillis() - 2000L;
 
-			// 4) 빌드
-			append(revLog, "== 빌드(" + buildType + ")\n");
-			String problem = this.runBuild(project, revDir, src, revLog, env);
+			// 4) 화면 빌드(설정이 있을 때). 서버 빌드가 산출물을 담을 수 있게 먼저 한다
+			String problem = this.buildFrontend(project, src, revLog);
+			if (problem == null) {
+				// 5) 빌드
+				append(revLog, "== 빌드(" + buildType + ")\n");
+				problem = this.runBuild(project, revDir, src, revLog, env);
+			}
 			if (problem != null) {
 				result.put("status", STATUS_FAILED);
 				result.put("message", problem + "\n" + tail(revLog, LOG_TAIL_LINES));
@@ -462,6 +472,7 @@ public class ProjectBuildService extends BaseObject {
 			return this.remember(projectId, BuildOutcome.failure(revision, String.valueOf(outputs.get("message"))));
 		}
 		writeLayout(revDir, outputs, text(project, "compileLibDirs"));
+		writeFrontLayout(revDir, frontSettings(project));
 		this.projectStore.setCurrentRevision(projectId, revision);
 		this.lastFailures.remove(projectId);
 		this.cleanup(projectId, revision);
@@ -566,6 +577,67 @@ public class ProjectBuildService extends BaseObject {
 		}
 		Result info = run(List.of("svn", "info", "--show-item", "revision", source.getAbsolutePath()), source, env, log, 60, null);
 		return info.code == 0 ? new String[] { "r" + info.output.trim(), null } : new String[] { null, "svn 리비전을 읽지 못했습니다." };
+	}
+
+	private static FrontendBuild.Settings frontSettings(Map<String, Object> project) {
+		return FrontendBuild.Settings.of(text(project, "frontDir"), text(project, "frontTool"), text(project, "frontScript"), text(project, "frontOutput"));
+	}
+
+	/** 화면 의존성을 설치하고 원본을 빌드합니다. 원본부터 안 되면 여기서 알아야 개발 결과 탓으로 돌리지 않습니다. */
+	private String buildFrontend(Map<String, Object> project, File src, File log) throws IOException, InterruptedException {
+		FrontendBuild.Settings front = frontSettings(project);
+		if (front == null) {
+			return null;
+		}
+		File dir = new File(src, front.dir);
+		if (!new File(dir, "package.json").isFile()) {
+			return "화면 폴더에 package.json이 없습니다: " + front.dir;
+		}
+		append(log, "== 화면 빌드(" + front.dir + ")\n");
+		String problem = FrontendBuild.install(dir, front, log, this.buildTimeoutSeconds());
+		if (problem != null) {
+			return "화면 의존성 설치: " + problem;
+		}
+		problem = FrontendBuild.runScript(dir, front, log, this.buildTimeoutSeconds());
+		return problem == null ? null : "화면 빌드: " + problem;
+	}
+
+	/** 이미 빌드한 리비전에 화면 설정을 반영합니다. */
+	private String refreshFrontend(Map<String, Object> project, File revDir, File log) throws IOException, InterruptedException {
+		FrontendBuild.Settings front = frontSettings(project);
+		File src = new File(revDir, "src");
+		if (front != null && !new File(new File(src, front.dir), "node_modules").isDirectory()) {
+			String problem = this.buildFrontend(project, src, log);
+			if (problem != null) {
+				return problem;
+			}
+		}
+		writeFrontLayout(revDir, front);
+		return null;
+	}
+
+	/** 화면 빌드 설정을 리비전의 build-layout.properties에 남깁니다(없으면 지움). */
+	static void writeFrontLayout(File revDir, FrontendBuild.Settings front) throws IOException {
+		File file = new File(revDir, LAYOUT_FILE);
+		if (!file.isFile()) {
+			return;
+		}
+		java.util.Properties props = new java.util.Properties();
+		try (java.io.Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+			props.load(reader);
+		}
+		for (String key : new String[] { "frontDir", "frontTool", "frontScript", "frontOutput" }) {
+			props.remove(key);
+		}
+		if (front != null) {
+			props.setProperty("frontDir", front.dir);
+			props.setProperty("frontTool", front.tool);
+			props.setProperty("frontScript", front.script);
+			props.setProperty("frontOutput", front.output);
+		}
+		try (java.io.Writer writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
+			props.store(writer, "dstone revision build layout");
+		}
 	}
 
 	/** 종류별로 정해진 명령을 실행합니다. 실패면 이유, 성공이면 null. */

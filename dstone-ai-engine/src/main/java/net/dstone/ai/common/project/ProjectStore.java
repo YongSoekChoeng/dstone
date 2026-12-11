@@ -87,7 +87,7 @@ public class ProjectStore extends BaseDao implements SecretSource {
 	 * 프로젝트를 만들거나 고칩니다. DB 목록은 통째로 바꿉니다.
 	 *
 	 * @param project {projectId, projectName, description, userDescription, groupIds: [그룹 id], sourceDir, scmType, scmUrl, scmUsername, scmPassword?, javaVersion, wasContainer, wasVersion, contextPath,
-	 *                buildType, buildArgs, buildWebRoot, buildClassesDir, buildLibDir, buildSourceDirs, testUserId, testPassword?, testStaticPaths?, useYn,
+	 *                buildType, buildArgs, buildWebRoot, buildClassesDir, buildLibDir, buildSourceDirs, frontDir?, frontTool?, frontScript?, frontOutput?, testUserId, testPassword?, testStaticPaths?, useYn,
 	 *                dbs: [{dbSeq?, dbName, jdbcUrl, username, password?, schemaName, jndiName, description}]}
 	 * @param by      작업한 사람
 	 */
@@ -163,6 +163,19 @@ public class ProjectStore extends BaseDao implements SecretSource {
 		param.put("buildLibDir", relativePath(text(project, "buildLibDir"), "lib 폴더"));
 		param.put("buildSourceDirs", text(project, "buildSourceDirs"));
 		param.put("compileLibDirs", text(project, "compileLibDirs"));
+		// 화면 빌드. 명령 문자열은 받지 않는다(도구와 스크립트 이름만)
+		String frontTool = text(project, "frontTool");
+		if (frontTool != null && !FrontendBuild.TOOLS.contains(frontTool)) {
+			throw new IllegalArgumentException("화면 빌드 도구는 " + FrontendBuild.TOOLS + " 가운데 하나입니다: " + frontTool);
+		}
+		String frontScript = text(project, "frontScript");
+		if (frontScript != null && !frontScript.matches("[A-Za-z0-9_][A-Za-z0-9:_.-]*")) {
+			throw new IllegalArgumentException("화면 빌드 스크립트 이름은 영문·숫자·:_.- 입니다: " + frontScript);
+		}
+		param.put("frontDir", relativePath(text(project, "frontDir"), "화면 폴더"));
+		param.put("frontTool", frontTool);
+		param.put("frontScript", frontScript);
+		param.put("frontOutput", relativePath(text(project, "frontOutput"), "화면 산출물 폴더"));
 		param.put("referenceProjects", text(project, "referenceProjects"));
 		// 테스트계정: 비밀번호 칸을 비워 두면 저장된 것을 그대로 쓴다. ID를 지우면 비밀번호도 지운다.
 		String testUserId = text(project, "testUserId");
