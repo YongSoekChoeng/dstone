@@ -1048,7 +1048,21 @@ public class WorkFlowRegistry extends BaseObject {
 	 * @param caller 호출한 앱/서비스를 나타내는 식별자(tenant)
 	 */
 	public WorkFlowDefinition resolve(String id, String caller) {
-		WorkFlowDefinition definition = this.byId.get(id);
+		return resolveIn(this.byId, id, caller);
+	}
+
+	/**
+	 * <pre>
+	 * 주어진 맵(id → 정의)에서 resolve()와 같은 규칙으로 Workflow를 찾습니다.
+	 * 정의 묶음(runtime.definitionset.DefinitionSet)이 자기 맵에서 찾을 때 같은 규칙을 쓰려고 뺀 것입니다.
+	 * </pre>
+	 *
+	 * @param byId   Workflow 맵(id → 정의)
+	 * @param id     조회할 Workflow id
+	 * @param caller 호출한 앱/서비스를 나타내는 식별자(tenant)
+	 */
+	public static WorkFlowDefinition resolveIn(Map<String, WorkFlowDefinition> byId, String id, String caller) {
+		WorkFlowDefinition definition = byId.get(id);
 		if (definition == null) {
 			throw new IllegalArgumentException("등록되지 않은 workflow입니다: " + id);
 		}

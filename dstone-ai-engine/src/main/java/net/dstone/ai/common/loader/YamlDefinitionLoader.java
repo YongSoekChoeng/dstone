@@ -187,6 +187,33 @@ public class YamlDefinitionLoader extends BaseObject {
 
 	/**
 	 * <pre>
+	 * 종류 폴더(예: skills) 아래의 파일을 이름과 상관없이 전부 글자로 읽습니다. 경로 순으로 돌려줍니다.
+	 * Skill 폴더의 참고 파일까지 정의 묶음에 넣으려고 씁니다. 글자가 아닌 파일(0 바이트가 든 파일)은 건너뜁니다.
+	 * </pre>
+	 *
+	 * @param dir 정의 폴더 아래의 종류 폴더
+	 */
+	public List<DefinitionText> readAllTexts(String dir) {
+		List<DefinitionText> texts = new ArrayList<>();
+		for (Resource resource : this.resolve(dir + "/**/*")) {
+			if (resource.isReadable()) {
+				String text = this.readText(resource);
+				if (text.indexOf('\u0000') < 0) {
+					texts.add(new DefinitionText(this.relativePath(resource), text));
+				}
+			}
+		}
+		texts.sort(new Comparator<DefinitionText>() {
+			@Override
+			public int compare(DefinitionText a, DefinitionText b) {
+				return a.path().compareTo(b.path());
+			}
+		});
+		return texts;
+	}
+
+	/**
+	 * <pre>
 	 * Workflow 파일 하나의 글자를 WorkFlowDefinition으로 바꿉니다. 틀렸으면 경로와 이유를 담은 IllegalStateException입니다.
 	 * </pre>
 	 *
@@ -304,11 +331,23 @@ public class YamlDefinitionLoader extends BaseObject {
 	 * @param file 정의 폴더 기준 경로와 파일 내용
 	 */
 	public SkillDefinition parseSkill(DefinitionText file) {
+		return this.parseSkill(file, this.rootDir());
+	}
+
+	/**
+	 * <pre>
+	 * SKILL.md 하나를 읽되, Skill 폴더(baseDir)를 정의 폴더가 아니라 주어진 폴더 기준으로 잡습니다.
+	 * 정의 묶음(runtime.definitionset)을 DB의 글자로 다시 만들 때, 풀어 둔 폴더를 가리키게 하려고 씁니다.
+	 * </pre>
+	 *
+	 * @param file    정의 폴더 기준 경로와 파일 내용
+	 * @param rootDir 파일 경로의 기준 폴더. null이면 baseDir도 null입니다
+	 */
+	public SkillDefinition parseSkill(DefinitionText file, Path rootDir) {
 		Map<String, Object> root = this.readAgentFile(file.path(), file.text());
 		Object body = root.remove(PROMPT_KEY);
 		SkillDefinition.FrontMatter front = this.bind(file.path(), root, SkillDefinition.FrontMatter.class);
 		String baseDir = null;
-		Path rootDir = this.rootDir();
 		if (rootDir != null) {
 			Path skillFile = rootDir.resolve(file.path()).normalize();
 			baseDir = skillFile.getParent() == null ? null : skillFile.getParent().toString().replace('\\', '/');

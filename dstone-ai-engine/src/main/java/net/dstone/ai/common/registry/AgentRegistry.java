@@ -621,7 +621,18 @@ public class AgentRegistry extends BaseObject {
 	 * @param caller  호출한 앱/서비스를 나타내는 식별자(tenant)
 	 */
 	public boolean isAllowed(String agentId, String caller) {
-		AgentDefinition definition = this.byId.get(agentId);
+		return isAllowedIn(this.byId, agentId, caller);
+	}
+
+	/**
+	 * 주어진 맵(id → 정의)에서 isAllowed()와 같은 규칙으로 확인합니다(정의 묶음이 같은 규칙을 쓰려고 뺀 것입니다).
+	 *
+	 * @param byId    Agent 맵(id → 정의)
+	 * @param agentId 확인할 Agent id
+	 * @param caller  호출한 앱/서비스를 나타내는 식별자(tenant)
+	 */
+	public static boolean isAllowedIn(Map<String, AgentDefinition> byId, String agentId, String caller) {
+		AgentDefinition definition = byId.get(agentId);
 		if (definition == null) {
 			return false;
 		}
@@ -683,7 +694,18 @@ public class AgentRegistry extends BaseObject {
 	 * @return 조건을 통과한 AgentDefinition
 	 */
 	public AgentDefinition resolve(String agentId, String caller) {
-		AgentDefinition definition = this.byId.get(agentId);
+		return resolveIn(this.byId, agentId, caller);
+	}
+
+	/**
+	 * 주어진 맵(id → 정의)에서 resolve()와 같은 규칙으로 Agent를 찾습니다(정의 묶음이 같은 규칙을 쓰려고 뺀 것입니다).
+	 *
+	 * @param byId    Agent 맵(id → 정의)
+	 * @param agentId 조회할 Agent id
+	 * @param caller  호출한 앱/서비스를 나타내는 식별자(tenant)
+	 */
+	public static AgentDefinition resolveIn(Map<String, AgentDefinition> byId, String agentId, String caller) {
+		AgentDefinition definition = byId.get(agentId);
 		if (definition == null) {
 			throw new IllegalArgumentException("등록되지 않은 agent입니다: " + agentId);
 		}

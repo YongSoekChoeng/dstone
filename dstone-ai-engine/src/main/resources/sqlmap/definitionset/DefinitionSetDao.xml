@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 정의 묶음(AI_DEFINITION_SET, AI_DEFINITION_SET_FILE, AI_DEFINITION_TEXT).
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 05-upgrade-definition-set-postgresql-dstone-ai.sql)
+     runtime.definitionset.DefinitionSetStore 가 쓴다 -->
+<mapper namespace="net.dstone.ai.runtime.definitionset.DefinitionSetStore">
+
+    <!-- 같은 내용은 한 번만 저장한다 -->
+    <insert id="insertTexts" parameterType="java.util.Map">
+        INSERT INTO AI_DEFINITION_TEXT (TEXT_HASH, TEXT)
+        VALUES
+        <foreach collection="list" item="row" separator=",">
+            (#{row.textHash}, #{row.text})
+        </foreach>
+        ON CONFLICT (TEXT_HASH) DO NOTHING
+    </insert>
+
+    <insert id="insertSet" parameterType="java.util.Map">
+        INSERT INTO AI_DEFINITION_SET (SET_ID, PARENT_SET_ID, SOURCE, LABEL, MCP_HASH, CREATED_BY)
+        VALUES (#{setId}, #{parentSetId, jdbcType=VARCHAR}, #{source}, #{label, jdbcType=VARCHAR}, #{mcpHash, jdbcType=VARCHAR}, #{createdBy, jdbcType=VARCHAR})
+        ON CONFLICT (SET_ID) DO NOTHING
+    </insert>
+
+    <insert id="insertFiles" parameterType="java.util.Map">
+        INSERT INTO AI_DEFINITION_SET_FILE (SET_ID, PATH, TEXT_HASH)
+        VALUES
+        <foreach collection="list" item="row" separator=",">
+            (#{row.setId}, #{row.path}, #{row.textHash})
+        </foreach>
+        ON CONFLICT (SET_ID, PATH) DO NOTHING
+    </insert>
+
+    <select id="countSet" parameterType="string" resultType="long">
+        SELECT COUNT(*) FROM AI_DEFINITION_SET WHERE SET_ID = #{setId}
+    </select>
+
+    <select id="countFiles" parameterType="string" resultType="long">
+        SELECT COUNT(*) FROM AI_DEFINITION_SET_FILE WHERE SET_ID = #{setId}
+    </select>
+
+    <select id="selectSet" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT SET_ID AS "id"
+             , PARENT_SET_ID AS "parentId"
+             , SOURCE AS "source"
+             , LABEL AS "label"
+             , MCP_HASH AS "mcpHash"
+          FROM AI_DEFINITION_SET
+         WHERE SET_ID = #{setId}
+    </select>
+
+    <select id="selectFiles" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT F.PATH AS "path"
+             , T.TEXT AS "text"
+          FROM AI_DEFINITION_SET_FILE F
+          JOIN AI_DEFINITION_TEXT T ON T.TEXT_HASH = F.TEXT_HASH
+         WHERE F.SET_ID = #{setId}
+         ORDER BY F.PATH
+    </select>
+
+</mapper>

@@ -4,8 +4,8 @@
 
 ## 지금 상태
 
-- 마지막 갱신: 2026-12-12 (M0-1 완료)
-- 다음 할 일: **M1-1**
+- 마지막 갱신: 2026-12-12 (M1-1 완료)
+- 다음 할 일: **M1-2**
 - 하던 일(끊긴 경우): 없음
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
@@ -23,7 +23,7 @@
 - [x] M0-1 기준점 확인 (기준 커밋 `06219f72`, 테스트 463건 실패·오류 0, 건너뜀 43). 12-12 미커밋이던 작업(`ToolCallLog`, `RepeatCallGuardCallback`, `sm-verifier-agent` 3.3.0 등)은 다른 세션에서 `06219f72`로 이미 커밋됨. 남은 일: 그 커밋 기준으로 `mvn test -DskipTests=false` 통과 확인, 기준 커밋 해시를 여기에 적기
 
 ### M1 정의 묶음 · 지표 (끝나면 Opus 리뷰)
-- [ ] M1-1 테이블 3개 + `AI_WORKFLOW_EXECUTION.DEFINITION_SET_ID`, `DefinitionSet`·`DefinitionSets`(build/get/publish/current), 기동 시 BOOT 묶음 저장. 기준: 단위 테스트(같은 내용 → 같은 id, DB에서 다시 만들기)
+- [x] M1-1 (커밋은 아래 기록) 테이블 3개 + `AI_WORKFLOW_EXECUTION.DEFINITION_SET_ID`, `DefinitionSet`·`DefinitionSets`(build/get/publish/current), 기동 시 BOOT 묶음 저장. 기준: 단위 테스트(같은 내용 → 같은 id, DB에서 다시 만들기)
 - [ ] M1-2 실행이 묶음을 쓰게 바꾸기(WorkFlowExecutionService 등 설계 4.1 표 전부). 기준: 4.3의 1~4번 테스트
 - [ ] M1-3 `AI_WORKFLOW_EXECUTION_METRIC`, `ExecutionMetrics`, 가드 횟수, 실행 관리 화면에 토큰. 기준: 4.3의 5번 테스트 + sm-workflow 실제 1회
 - [ ] M1-R Opus 리뷰 (사용자에게 알리고 대기)
@@ -66,3 +66,6 @@
 (작업 단위를 마칠 때마다 날짜, 단위, 커밋, 메모를 한 줄씩 아래에 더한다.)
 
 - 2026-12-12 M0-1: 기준 `06219f72`에서 `mvn test -DskipTests=false` 통과(463건, 건너뜀 43은 LLM 호출 테스트). 8081 실행 중이라 package 없이 test만 돌림.
+- 2026-12-12 M1-1: 테이블 3개와 `DEFINITION_SET_ID` 열을 개발 DB(`dstone_ai`)에 직접 반영함(`05-upgrade-definition-set-…sql`, 새 DB용은 02 끝에 같은 내용). `runtime.definitionset`(`DefinitionSet`, `DefinitionSets`, `DefinitionSetStore`) + `sqlmap/definitionset/DefinitionSetDao.xml`. 기동 시 BOOT 묶음 저장(DB 실패는 경고만, 메모리에 둠). 테스트 473건 통과(건너뜀 44). 실제 DB SQL은 `DefinitionSetStoreDbTest`(옵트인: `-Ddstone.ai.test.realdb=true -Ddstone.ai.test.realdb.password=…`)로 1회 확인.
+  - 설계와 다른 점: 256KB 넘는 파일은 해시만이 아니라 묶음에서 아예 뺌(경고). 묶음 파일은 `{APP_HOME}/LOGS/dstone-ai-engine/definition-sets/{id}/`에 풀고 BOOT 묶음도 Skill `baseDir`이 그 폴더를 가리킴(정의 폴더를 손으로 고쳐도 옛 묶음의 참고 파일이 안 바뀌게).
+  - M1-2에서 할 것: 소비처 전환(4.1 표), `DefinitionReloader`가 install 뒤 `build`+`publish`(지금은 아무도 `publish`를 부르지 않음), 기동 때 BOOT 묶음의 Skill은 레지스트리 것과 별개 인스턴스임.
