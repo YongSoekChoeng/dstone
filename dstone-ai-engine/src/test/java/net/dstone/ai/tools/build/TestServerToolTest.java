@@ -165,6 +165,34 @@ public class TestServerToolTest {
 		assertThat(RunLayer.sync(new File(spec.stageDir, "webapp"), live)).containsExactly("list.jsp");
 	}
 
+	@Test
+	void 변수_기본값과_127_0_0_1로_쓴_DB_주소도_테스트_드라이버로_바꾼다() throws IOException {
+		File rev = this.dir.resolve("rev2").toFile();
+		File src = new File(rev, "src");
+		write(new File(src, "src/main/resources/application.yml"), "url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/shop?serverTimezone=Asia/Seoul\n"
+			+ "outer: ${DB_URL:jdbc:mysql://${DB_HOST:localhost}:3306/shop}\n"
+			+ "other: jdbc:mysql://${DB_HOST:otherhost}:3306/shop\n"
+			+ "nodefault: jdbc:mysql://${DB_HOST}:3306/shop\n");
+		RunLayer.Spec spec = new RunLayer.Spec();
+		spec.revDir = rev;
+		spec.revSrc = src;
+		spec.classesDir = new File(src, "target/classes");
+		spec.dataDir = this.dir.resolve("run2/data").toFile();
+		spec.stageDir = this.dir.resolve("run2/stage").toFile();
+		spec.boot = true;
+		spec.dbUrls.add("jdbc:mysql://localhost:3306/shop");
+
+		RunLayer.Result result = RunLayer.build(spec, null);
+
+		assertThat(Files.readString(new File(spec.stageDir, "classes/application.yml").toPath(), StandardCharsets.UTF_8))
+			.contains("url: jdbc:dstonetest:jdbc:mysql://localhost:3306/shop?serverTimezone=Asia/Seoul\n")
+			.contains("outer: ${DB_URL:jdbc:dstonetest:jdbc:mysql://localhost:3306/shop}\n")
+			.contains("other: jdbc:mysql://${DB_HOST:otherhost}:3306/shop\n")
+			.contains("nodefault: jdbc:mysql://${DB_HOST}:3306/shop\n");
+		assertThat(result.urlsFound).containsExactly("jdbc:mysql://localhost:3306/shop");
+		assertThat(result.bootDatasource).isTrue();
+	}
+
 	private static void write(File file, String text) throws IOException {
 		Files.createDirectories(file.getParentFile().toPath());
 		Files.writeString(file.toPath(), text, StandardCharsets.UTF_8);

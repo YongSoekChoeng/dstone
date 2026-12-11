@@ -270,6 +270,7 @@ public final class RunLayer {
 		private final SandboxPaths paths;
 		private final List<Pattern> urlPatterns = new ArrayList<Pattern>();
 		private final List<String> urls = new ArrayList<String>();
+		private final List<String> cores = new ArrayList<String>();
 		private final List<String> jndiNames;
 		private final List<String> needles = new ArrayList<String>();
 
@@ -286,6 +287,11 @@ public final class RunLayer {
 				this.urls.add(url);
 				this.urlPatterns.add(Pattern.compile("(?<!dstonetest:)jdbc:((?:log4jdbc:)?" + Pattern.quote(core) + ")(?![A-Za-z0-9_])"));
 				this.needles.add(core);
+				this.cores.add(core);
+			}
+			if (!this.cores.isEmpty()) {
+				// 주소가 변수(${DB_HOST:…})로 쓰인 파일은 위 핵심 문자열이 없으므로 "jdbc:"로도 찾습니다.
+				this.needles.add("jdbc:");
 			}
 			this.jndiNames = spec.jndiNames;
 			this.needles.addAll(spec.jndiNames);
@@ -315,6 +321,11 @@ public final class RunLayer {
 					urlChanged = true;
 				}
 			}
+			String resolved = this.applyResolved(text, result);
+			if (!resolved.equals(text)) {
+				text = resolved;
+				urlChanged = true;
+			}
 			String lower = rel.toLowerCase(Locale.ROOT);
 			if (urlChanged && (lower.matches(".*/application[^/]*\\.(yml|yaml|properties)$") || lower.matches("application[^/]*\\.(yml|yaml|properties)$"))) {
 				result.bootDatasource = true;
@@ -337,6 +348,60 @@ public final class RunLayer {
 			}
 			return text;
 		}
+
+		/**
+		 * <pre>
+		 * 등록한 URL과 글자가 달라도 같은 DB인 주소를 바꿉니다.
+		 *    - ${DB_HOST:127.0.0.1}처럼 변수로 쓴 주소: 기본값을 넣어 보고 맞춥니다. 기본값 없는 변수는 알 수 없어 그대로 둡니다.
+		 *    - localhost, 127.0.0.1, [::1]은 같은 주소로 봅니다.
+		 * 바꾼 주소의 DB 부분은 등록한 URL의 것을 써서, 테스트 서버가 허용한 곳으로만 접속하게 합니다.
+		 * </pre>
+		 */
+		private String applyResolved(String text, Result result) {
+			Matcher m = APP_URL.matcher(text);
+			StringBuilder out = new StringBuilder();
+			while (m.find()) {
+				String url = resolveDefaults(m.group());
+				String core = coreOf(url);
+				int found = -1;
+				for (int i = 0; core != null && i < this.cores.size(); i++) {
+					if (sameLoopback(this.cores.get(i)).equals(sameLoopback(core))) {
+						found = i;
+						break;
+					}
+				}
+				String replacement = m.group();
+				if (found >= 0) {
+					String head = url.startsWith("jdbc:log4jdbc:") ? "jdbc:log4jdbc:" : "jdbc:";
+					replacement = TestDriverJar.URL_PREFIX + head + this.cores.get(found) + url.substring(head.length() + core.length());
+					result.urlsFound.add(this.urls.get(found));
+				}
+				m.appendReplacement(out, Matcher.quoteReplacement(replacement));
+			}
+			m.appendTail(out);
+			return out.toString();
+		}
+	}
+
+	/** 설정에 적힌 JDBC 주소 하나. ${…} 자리표시(한 번 겹친 것까지)를 포함해 읽습니다. */
+	private static final Pattern APP_URL = Pattern.compile("(?<!dstonetest:)jdbc:(?:[^\\s\"'<>${}]|\\$\\{(?:[^{}]|\\{[^{}]*\\})*\\})+");
+
+	private static final Pattern DEFAULTED = Pattern.compile("\\$\\{[^{}:$]+:([^{}$]*)\\}");
+
+	/** ${이름:기본값}을 기본값으로 바꿉니다. 겹쳐 쓴 것은 안쪽부터 풉니다. */
+	static String resolveDefaults(String text) {
+		String current = text;
+		while (true) {
+			String next = DEFAULTED.matcher(current).replaceAll("$1");
+			if (next.equals(current)) {
+				return current;
+			}
+			current = next;
+		}
+	}
+
+	private static String sameLoopback(String core) {
+		return core.replaceFirst("(//|@)(?:127\\.0\\.0\\.1|\\[::1\\])(?=[:/]|$)", "$1localhost");
 	}
 
 	/** JDBC URL에서 "jdbc:"와 뒤의 옵션(?·;)을 뗀 핵심 부분입니다. 예: mysql://localhost:3306/app */

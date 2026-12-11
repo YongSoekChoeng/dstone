@@ -11,6 +11,8 @@ import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -48,6 +50,8 @@ import net.dstone.ai.runtime.agent.SkillTool;
  *   응답의 Tool 호출이 모두 위 기준에 든다 → 호출을 떼어 낸 응답을 돌려줍니다(그동안의 본문이 최종 답이 됩니다)
  *      Skill만 있을 때는 첫 재호출을 그대로 둡니다. "이미 받았다"는 안내를 보고 스스로 마무리할 기회를 한 번 주는 것입니다(연속 2번째에 끊음)
  *      같은 결과 되풀이나 한도를 다 쓴 뒤의 호출이 섞여 있으면 기다리지 않고 바로 끊습니다
+ *   RunawayRetryAdvisor가 "JSON으로 다시" 안내를 붙여 부른 라운드 → 모아 둔 본문을 버리고 처음부터 셉니다
+ *      2026-12-11 sm-verifier-agent: 다시 받은 답 대신 앞서 모아 둔 긴 글을 돌려줘 검증 결과가 통째로 버려졌습니다.
  *   그 밖의 응답 → 그대로 돌려주고 셈을 처음부터 다시 합니다
  * 호출을 뗀 응답이 돌아가면 hasToolCalls()가 false라 Tool 고리가 끝나고, 본문이 최종 답으로 AgentExecutor의 계약 검사
  * (output 모양, requiredTools, requiredWrites)를 그대로 거칩니다. 일을 안 하고 끝난 것을 가려내는 일은 그 검사가 합니다.
@@ -143,6 +147,11 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 
 	@Override
 	public ChatClientResponse adviseCall(ChatClientRequest chatClientRequest, CallAdvisorChain callAdvisorChain) {
+		// "JSON으로 다시 답하라"는 안내를 붙인 라운드면, 그 전에 모아 둔 글은 이미 답이 아니라고 판정된 것이라 버립니다.
+		if (askedForJsonAgain(chatClientRequest)) {
+			this.streak = 0;
+			this.longestText = "";
+		}
 		ChatClientResponse response = callAdvisorChain.nextCall(chatClientRequest);
 		ChatResponse chatResponse = response == null ? null : response.chatResponse();
 		Redundancy redundancy = this.redundancyOf(chatResponse);
@@ -167,6 +176,15 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "]가 또 불러도 달라질 것이 없는 Tool(" + redundancy.toolNames + ")만 본문과 함께 불러서, 부른 것을 떼고 본문("
 			+ this.longestText.length() + "자)을 최종 답으로 삼았습니다(연속 " + this.streak + "번째).");
 		return response.mutate().chatResponse(withoutToolCalls(chatResponse, this.longestText)).build();
+	}
+
+	/** 요청의 마지막 메시지가 RunawayRetryAdvisor가 붙인 "JSON으로 다시" 안내인가 */
+	private static boolean askedForJsonAgain(ChatClientRequest request) {
+		if (request == null || request.prompt() == null || request.prompt().getInstructions().isEmpty()) {
+			return false;
+		}
+		Message last = request.prompt().getInstructions().get(request.prompt().getInstructions().size() - 1);
+		return last instanceof UserMessage && last.getText() != null && last.getText().startsWith(RunawayRetryAdvisor.PROSE_NOTE);
 	}
 
 	/** 응답이 "달라질 것이 없는 호출뿐이고 본문이 있는" 것인지 판정한 결과입니다. */

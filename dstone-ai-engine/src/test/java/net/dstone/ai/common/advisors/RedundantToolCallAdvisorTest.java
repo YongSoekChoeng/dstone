@@ -127,6 +127,20 @@ public class RedundantToolCallAdvisorTest {
 	}
 
 	@Test
+	void JSON을_다시_달라고_한_라운드는_앞서_모은_긴_글_대신_새_답을_쓴다() {
+		RedundantToolCallAdvisor advisor = new RedundantToolCallAdvisor("a", loaded("gnx-crud-screen"), null);
+		call(advisor, round("모든 기준 확인 완료. 결과를 정리합니다. 핵심 결함은 휴일 목록 화면의 첫 조회입니다.", skill("gnx-crud-screen")));
+		call(advisor, round("모든 기준 확인 완료. 결과를 정리합니다.", skill("gnx-crud-screen")));
+		call(advisor, round("확인 중", skill("gnx-crud-screen")));
+
+		ChatClientRequest again = ChatClientRequest.builder()
+			.prompt(new Prompt(List.<Message>of(new UserMessage("검증해 줘"), new UserMessage(RunawayRetryAdvisor.PROSE_NOTE + "\n바로 앞 응답(참고)")))).build();
+		advisor.adviseCall(again, new FakeChain(List.of(round("{\"a\":1}", skill("gnx-crud-screen")))));
+		ChatResponse end = call(advisor, round("{}", skill("gnx-crud-screen")));
+		assertThat(end.getResult().getOutput().getText()).isEqualTo("{\"a\":1}");
+	}
+
+	@Test
 	void 아직_받지_않은_Skill을_부르는_것은_건드리지_않는다() {
 		RedundantToolCallAdvisor advisor = new RedundantToolCallAdvisor("a", loaded(), null);
 		for (int i = 0; i < 4; i++) {

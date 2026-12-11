@@ -469,12 +469,27 @@ public class AgentExecutor extends BaseObject {
 			spec = spec.options(options);
 		}
 		try {
-			String reshaped = this.textOf(spec.user("[JSON Schema]\n" + jsonSchema + "\n\n[답]\n" + answer).call().chatResponse());
+			ChatClient.ChatClientRequestSpec request = spec.user("[JSON Schema]\n" + jsonSchema + "\n\n[답]\n" + answer);
+			String reshaped = this.textOf(request.call().chatResponse());
+			// JSON을 쓰다 만 채 정상 종료하는 일이 있어, 그때만 한 번 더 부릅니다(2026-12-11 실행 bf45cf01: 9토큰에서 끊김).
+			if (isCutJson(reshaped)) {
+				this.info("agent[" + agent.id() + "]의 형식 변환 결과가 JSON 중간에서 끊겨 한 번 더 부릅니다");
+				reshaped = this.textOf(request.call().chatResponse());
+			}
 			return this.convert(reshaped, schema);
 		} catch (RuntimeException e) {
 			this.info("agent[" + agent.id() + "]의 답을 JSON으로 옮기지 못했습니다: " + e.getMessage());
 			throw failure;
 		}
+	}
+
+	/** 중괄호로 시작했는데 닫히지 않고 끝난 글인가 */
+	static boolean isCutJson(String text) {
+		if (text == null) {
+			return false;
+		}
+		String trimmed = text.strip();
+		return trimmed.startsWith("{") && !trimmed.endsWith("}");
 	}
 
 	/**
