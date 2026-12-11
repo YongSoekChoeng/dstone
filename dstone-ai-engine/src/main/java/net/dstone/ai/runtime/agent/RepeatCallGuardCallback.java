@@ -53,6 +53,26 @@ public class RepeatCallGuardCallback implements ToolCallback {
 		private String lastResult;
 		private int count;
 		private int sameKeyCount;
+		private final ToolCallLog log;
+
+		/** 호출 기록을 남기지 않는 장부입니다. */
+		public Tracker() {
+			this(null);
+		}
+
+		/**
+		 * @param log 부른 Tool과 결과를 적어 둘 곳. 남기지 않으면 null
+		 */
+		public Tracker(ToolCallLog log) {
+			this.log = log;
+		}
+
+		/** 호출 기록을 남깁니다. 기록하지 않는 장부면 아무것도 하지 않습니다. */
+		void remember(String toolName, String args, String result) {
+			if (this.log != null) {
+				this.log.add(toolName, args, result);
+			}
+		}
 
 		/** 이번 호출을 적고, 같은 호출·같은 결과가 연달아 몇 번째인지 돌려줍니다. */
 		synchronized int record(String key, String result) {
@@ -164,12 +184,15 @@ public class RepeatCallGuardCallback implements ToolCallback {
 	 * @throws AgentContractException 같은 호출·같은 결과가 failAt번 연달아 나왔을 때
 	 */
 	private String checked(String toolInput, String result) {
+		String name = this.delegate.getToolDefinition().name();
 		if (this.exempt) {
+			this.tracker.remember(name, toolInput, result);
 			this.tracker.reset();
 			return result;
 		}
-		String name = this.delegate.getToolDefinition().name();
 		String key = keyOf(name, toolInput);
+		// 중단하더라도 여기까지 부른 것은 남깁니다(execution.salvage가 이 기록으로 답을 만듭니다)
+		this.tracker.remember(name, toolInput, result);
 		int count = this.tracker.record(key, result == null ? "" : result);
 		if (this.failAt > 0 && count >= this.failAt) {
 			throw new AgentContractException("반복 호출: agent[" + this.agentId + "]가 [" + name + "]를 같은 인자로 " + count

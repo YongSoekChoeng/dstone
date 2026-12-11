@@ -278,9 +278,17 @@ public record AgentDefinition(
 	 *                        (예: ${input.documents[0]}, ${input.base_dir}/01.md). 값이 목록이면 목록의 파일을 모두 써야 합니다. 비워두면 검사하지 않습니다.
 	 * @param toolPrerequisites 먼저 성공해야 하는 Tool → 그 전에는 실행하지 않을 Tool들입니다(끝의 *는 앞부분 일치).
 	 *                          예: {startSandboxServer: [dbQuery, "browser_*"]}. 비워두면 순서를 보지 않습니다.
+	 * @param salvage           true면 Tool을 쓰다가 같은 호출 되풀이로 중단되거나 마지막 답이 JSON이 아니어서 실패했을 때, Tool 없이 한 번 더 불러
+	 *                          그때까지 부른 Tool 기록만으로 답을 만들게 합니다. 읽고 확인만 하는 Agent(검증)에만 켭니다.
+	 *                          파일을 고치는 Agent에 켜면 하지 않은 일을 했다고 답할 수 있습니다. 비워두면 false입니다.
 	 */
 	public record Execution(Integer maxAttempts, Integer timeoutSeconds, String onInvalidOutput, Integer maxToolCalls, List<String> requiredTools,
-		List<String> requiredWrites, Map<String, List<String>> toolPrerequisites) {
+		List<String> requiredWrites, Map<String, List<String>> toolPrerequisites, Boolean salvage) {
+	}
+
+	/** 실패했을 때 지금까지 부른 Tool 기록으로 답을 다시 만드는지입니다(execution.salvage). 적지 않았으면 false입니다. */
+	public boolean salvage() {
+		return this.execution != null && Boolean.TRUE.equals(this.execution.salvage());
 	}
 
 	/** 시스템 프롬프트 원문입니다(파일의 본문). */

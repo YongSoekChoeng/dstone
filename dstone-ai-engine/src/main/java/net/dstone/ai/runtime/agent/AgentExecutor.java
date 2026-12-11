@@ -193,8 +193,9 @@ public class AgentExecutor extends BaseObject {
 			SubAgentTasks tasks = this.newTasks(agent);
 			Set<String> succeededTools = ConcurrentHashMap.newKeySet();
 			Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
+			ToolCallLog callLog = new ToolCallLog();
 			try {
-				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths);
+				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths, callLog);
 				// 다시 부를 때는 지난 시도가 왜 실패했고 무엇을 답했는지 함께 보냅니다. 지난 시도가 조사해 둔 내용을 처음부터 다시 조사하지 않게 하려는 것입니다.
 				String message = last == null ? userMessage : userMessage + this.retryNote(last);
 				this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(message, agent.outputSchema()));
@@ -204,6 +205,10 @@ public class AgentExecutor extends BaseObject {
 				return answer;
 			} catch (AgentContractException e) {
 				last = e;
+				Object salvaged = this.salvage(agent, input, modelOverride, engineRule, callLog, e, succeededTools, writtenPaths);
+				if (salvaged != null) {
+					return salvaged;
+				}
 				if (e instanceof EmptyAnswerException && !emptyRetried && attempt == maxAttempts) {
 					emptyRetried = true;
 					maxAttempts++;
@@ -290,7 +295,7 @@ public class AgentExecutor extends BaseObject {
 		Set<String> succeededTools = ConcurrentHashMap.newKeySet();
 		Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
 		try {
-			ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, null, null, engineRule, tasks, stepRef, succeededTools, writtenPaths);
+			ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, null, null, engineRule, tasks, stepRef, succeededTools, writtenPaths, null);
 			this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(userMessage, schema));
 			Object answer = this.ask(spec, userMessage, schema, agent, null, List.<Media>of());
 			this.checkRequiredTools(agent, succeededTools, answer);
@@ -326,7 +331,7 @@ public class AgentExecutor extends BaseObject {
 		}
 		String userMessage = this.toUserMessage(agent, input);
 		SubAgentTasks tasks = this.newTasks(agent);
-		Flux<String> answer = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, null, tasks, null, null, null).user(userMessage).stream().content();
+		Flux<String> answer = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, null, tasks, null, null, null, null).user(userMessage).stream().content();
 		if (tasks == null) {
 			return answer;
 		}
@@ -483,6 +488,57 @@ public class AgentExecutor extends BaseObject {
 		}
 	}
 
+	/** 업무 지시(Agent 파일 본문에 input·output 값을 채운 것)에 항상 읽는 Skill을 붙인 글입니다. */
+	private String taskPromptOf(AgentDefinition agent, Object input) {
+		return PromptText.render(agent.promptText(), input, agent.outputSchema()) + this.preloadedSkills(agent, input);
+	}
+
+	/**
+	 * <pre>
+	 * Agent가 일을 마치지 못하고 실패했을 때(같은 호출 되풀이로 중단, 답이 JSON이 아님), 지금까지 부른 Tool 기록만으로 답을 만들어 봅니다.
+	 *
+	 * execution.salvage가 true인 Agent에만 합니다. Tool은 붙이지 않고 한 번만 부릅니다. 기록에 없는 것은 지어내지 말고 '확인 못 함'으로
+	 * 답하게 합니다(EnginePrompt.SALVAGE). 만든 답도 계약 검사와 requiredTools 검사를 거칩니다.
+	 * 만들지 못하면 null을 돌려주고, 부른 쪽은 원래 실패를 그대로 처리합니다.
+	 * </pre>
+	 *
+	 * @param agent          실패한 Agent
+	 * @param input          그 Agent에 넣은 값
+	 * @param modelOverride  이번 호출에서만 쓴 모델명. 없으면 null
+	 * @param engineRule     엔진 규칙에 덧붙일 문구. 없으면 null
+	 * @param callLog        그 호출의 Tool 기록
+	 * @param failure        실패 사유
+	 * @param succeededTools 성공한 Tool 이름(requiredTools 검사용)
+	 * @param writtenPaths   쓴 파일 경로(requiredWrites 검사용)
+	 * @return 만든 답. 만들지 못했으면 null
+	 */
+	private Object salvage(AgentDefinition agent, Object input, String modelOverride, String engineRule, ToolCallLog callLog, AgentContractException failure, Set<String> succeededTools, Set<String> writtenPaths) {
+		if (!agent.salvage() || callLog == null || callLog.isEmpty()) {
+			return null;
+		}
+		this.info("agent[" + agent.id() + "]가 중단돼 Tool 기록 " + callLog.size() + "건으로 답을 만들어 봅니다: " + failure.getMessage());
+		try {
+			String model = !StringUtil.isEmpty(modelOverride) ? modelOverride : this.agentRegistry.modelOf(agent);
+			String provider = this.configProviders.resolve(agent.providerName());
+			String system = EnginePrompt.compose(StringUtil.isEmpty(engineRule) ? EnginePrompt.SALVAGE : engineRule + "\n" + EnginePrompt.SALVAGE, this.taskPromptOf(agent, input));
+			ChatClient.ChatClientRequestSpec spec = this.configProviders.clientOf(provider).prompt().system(system);
+			spec = this.gated(spec, provider, agent.id());
+			ChatOptions.Builder<?> options = this.configChatClient.requestOptions(provider, model, agent.reasoningLevel(), agent.temperature(), agent.timeoutSeconds(), agent.maxTokens());
+			if (options != null) {
+				spec = spec.options(options);
+			}
+			String message = this.toUserMessage(agent, input) + "\n\n[중단된 이유]\n" + failure.getMessage() + "\n\n[Tool 호출 기록]\n" + callLog.digest();
+			Object answer = this.ask(spec, message, agent.outputSchema(), agent, modelOverride, List.<Media>of());
+			this.checkRequiredTools(agent, succeededTools, answer);
+			this.checkRequiredWrites(agent, input, writtenPaths, answer);
+			this.info("agent[" + agent.id() + "]의 중단된 답을 Tool 기록으로 만들었습니다");
+			return answer;
+		} catch (RuntimeException e) {
+			this.info("agent[" + agent.id() + "]의 중단된 답을 Tool 기록으로 만들지 못했습니다: " + e.getMessage());
+			return null;
+		}
+	}
+
 	/** 중괄호로 시작했는데 닫히지 않고 끝난 글인가 */
 	static boolean isCutJson(String text) {
 		if (text == null) {
@@ -595,8 +651,9 @@ public class AgentExecutor extends BaseObject {
 	 * @param stepRef       이 호출을 보낸 Workflow 실행과 step. ToolContext에 실어 Tool까지 넘깁니다. Workflow 밖이면 null
 	 * @param succeededTools 성공한 Tool 이름을 적어 둘 곳(execution.requiredTools 확인용). 확인하지 않으면 null
 	 * @param writtenPaths  성공한 Tool이 쓴 파일 경로를 적어 둘 곳(execution.requiredWrites 확인용). 확인하지 않으면 null
+	 * @param callLog       부른 Tool과 결과를 적어 둘 곳(execution.salvage용). 남기지 않으면 null
 	 */
-	private ChatClient.ChatClientRequestSpec buildSpec(String conversationId, String caller, AgentDefinition agent, Object input, List<String> extraTools, String modelOverride, String engineRule, SubAgentTasks tasks, StepRef stepRef, Set<String> succeededTools, Set<String> writtenPaths) {
+	private ChatClient.ChatClientRequestSpec buildSpec(String conversationId, String caller, AgentDefinition agent, Object input, List<String> extraTools, String modelOverride, String engineRule, SubAgentTasks tasks, StepRef stepRef, Set<String> succeededTools, Set<String> writtenPaths, ToolCallLog callLog) {
 
 		String model = !StringUtil.isEmpty(modelOverride) ? modelOverride : this.agentRegistry.modelOf(agent);
 		
@@ -639,7 +696,7 @@ public class AgentExecutor extends BaseObject {
 			  없는 값은 빈 글자가 됩니다(${input.필드:기본값}이면 기본값).
 			- 이번에 처리할 데이터(input)는 사용자 메시지로도 함께 들어갑니다.
 		************************************************************************/
-		String taskPrompt = PromptText.render(agent.promptText(), input, agent.outputSchema()) + this.preloadedSkills(agent, input);
+		String taskPrompt = this.taskPromptOf(agent, input);
 		String systemPrompt = EnginePrompt.compose(engineRule, taskPrompt);
 		this.snapshotRecorder.prompt(stepRef, agent.id(), "system", systemPrompt);
 		spec = spec.system(systemPrompt);
@@ -694,7 +751,7 @@ public class AgentExecutor extends BaseObject {
 			tools.add(this.configTool.limited(skillTool));
 		}
 		// 같은 Tool을 같은 인자로 연달아 불러 결과까지 같은지 세는 장부입니다(RepeatCallGuardCallback). Tool과 Sub Agent가 함께 씁니다.
-		RepeatCallGuardCallback.Tracker repeatTracker = new RepeatCallGuardCallback.Tracker();
+		RepeatCallGuardCallback.Tracker repeatTracker = new RepeatCallGuardCallback.Tracker(callLog);
 		// Tool 호출 횟수 장부입니다. 횟수를 세는 Tool들(ToolCallBudgetCallback)과, 한도를 다 쓴 뒤의 응답을 끝내는 RedundantToolCallAdvisor가 함께 봅니다.
 		int maxCalls = this.maxToolCalls(agent);
 		AtomicInteger usedCalls = new AtomicInteger();

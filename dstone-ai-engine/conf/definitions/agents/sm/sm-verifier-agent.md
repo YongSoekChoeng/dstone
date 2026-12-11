@@ -33,8 +33,10 @@
 #   개발 승인 화면에 드러나지 않아 재개발이 되풀이됐다.
 # 3.2.0(2026-12-12): 등록 기능은 두 번 등록해 본다. 채번 행이 빠져 두 번째 등록부터 500인 기능이 한 번만 등록해 PASS였다.
 #   evidence를 선택 칸으로 바꿨다. BLOCKED 두 건이 evidence를 비워 그 회차의 검증 결과가 통째로 버려졌다.
+# 3.3.0(2026-12-12): execution.salvage를 켠다. 실행 fb02d5d3(browser_navigate 20번 되풀이로 중단)와 dc6ac240(마지막 답이 "결과를 제출합니다" 한 줄)에서
+#   7분 동안 확인한 것이 통째로 버려졌다. 이제 중단돼도 Tool 기록으로 본 것만 답하고, 못 본 기준은 BLOCKED로 남는다.
 id: sm-verifier-agent
-version: 3.2.0
+version: 3.3.0
 description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID)마다 PASS, FAIL, BLOCKED와 관측한 근거를 낸다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -92,6 +94,8 @@ skills:
     - projects/${input.project_id}/**
 execution:
   maxToolCalls: 120
+  # 같은 호출 되풀이로 중단되거나 마지막 답이 JSON이 아니면, Tool 없이 한 번 더 불러 그때까지의 Tool 기록으로 답을 만든다(못 본 기준은 BLOCKED)
+  salvage: true
   # 테스트 서버가 뜨기 전에는 DB·다른 서버로 가는 길을 열지 않는다(거기서 바꾼 것은 원복되지 않음)
   toolPrerequisites:
     startTestServer: [dbQuery, dbListTables, dbDescribeTable, "browser_*"]
