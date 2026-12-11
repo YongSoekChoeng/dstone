@@ -2,6 +2,8 @@ package net.dstone.ai.tools.build;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.stream.Stream;
+import java.util.function.Predicate;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -57,6 +59,25 @@ class JavaCompileToolTest {
 
 		assertThat(outcome.success()).isTrue();
 		assertThat(outcome.message()).contains("바뀐 파일 1개").contains("Eclipse");
+	}
+
+	@Test
+	void 다시_컴파일한_클래스에도_파라미터_이름을_남긴다() throws Exception {
+		write(this.overlay.resolve("src/demo/New.java"), "package demo;\npublic class New { public void find(String stusCd) {} }\n");
+
+		assertThat(this.compile(null).success()).isTrue();
+
+		Path compiled;
+		try (Stream<Path> files = Files.walk(this.output)) {
+			compiled = files.filter(new Predicate<Path>() {
+				@Override
+				public boolean test(Path path) {
+					return path.getFileName().toString().equals("New.class");
+				}
+			}).findFirst().orElseThrow();
+		}
+		// MethodParameters 속성이 있어야 Spring이 @RequestParam의 이름을 알 수 있다
+		assertThat(new String(Files.readAllBytes(compiled), StandardCharsets.ISO_8859_1)).contains("MethodParameters").contains("stusCd");
 	}
 
 	@Test

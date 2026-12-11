@@ -291,6 +291,11 @@ public class JavaCompileTool extends BaseObject {
 		options.add("-implicit:none");
 		options.add("-nowarn");
 		options.add("-Xlint:none");
+		// 파라미터 이름을 클래스에 남긴다. Spring Boot 빌드는 이 옵션을 켜 두는데, 여기서 빼면 다시 컴파일한 Controller만
+		// @RequestParam 이름을 몰라 테스트 서버에서 500이 난다(Java 8부터)
+		if (release >= 8) {
+			options.add("-parameters");
+		}
 		// 클래스패스의 애노테이션 처리기(Lombok 등)를 쓴다. JDK 23부터는 이 옵션이 없으면 처리기를 돌리지 않는다
 		options.add("-proc:full");
 
@@ -398,6 +403,7 @@ public class JavaCompileTool extends BaseObject {
 		options.add(String.join(File.pathSeparator, classPath));
 		options.add("--release");
 		options.add(String.valueOf(release > 0 ? Math.max(release, 8) : Runtime.version().feature()));
+		options.add("-parameters");
 		options.add("-encoding");
 		options.add(charset.name());
 		options.add("-nowarn");
