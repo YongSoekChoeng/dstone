@@ -555,6 +555,7 @@ public class TestServerTool extends BaseObject implements StepEndListener {
 				run.driver.rollback();
 				killTree(run.process.toHandle());
 				Files.deleteIfExists(new File(run.dir, CONTROL_FILE).toPath());
+				run.guard.resetWatchedCount();
 				String startProblem = this.startProcess(run);
 				if (startProblem != null) {
 					answer.cause = this.startupCause(run);

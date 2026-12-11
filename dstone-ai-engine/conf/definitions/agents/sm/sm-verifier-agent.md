@@ -31,8 +31,10 @@
 #   TASK 단위의 굵은 기준은 PASS여도 사람이 상호작용 결함(빈 칸 클릭, 저장 뒤 다시 불러오기)을 찾았다(실행 5def8189 검증 16번, 재개발 11번).
 # 3.1.0(2026-12-04): 환경 때문에 화면을 확인하지 못하면 environmentProblem에 따로 답한다. 실행 b0d75293에서 전부 BLOCKED(로그인 500)였는데
 #   개발 승인 화면에 드러나지 않아 재개발이 되풀이됐다.
+# 3.2.0(2026-12-12): 등록 기능은 두 번 등록해 본다. 채번 행이 빠져 두 번째 등록부터 500인 기능이 한 번만 등록해 PASS였다.
+#   evidence를 선택 칸으로 바꿨다. BLOCKED 두 건이 evidence를 비워 그 회차의 검증 결과가 통째로 버려졌다.
 id: sm-verifier-agent
-version: 3.1.1
+version: 3.2.0
 description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID)마다 PASS, FAIL, BLOCKED와 관측한 근거를 낸다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -58,7 +60,7 @@ output:
     blockedReason?: string, BLOCKED일 때만. PASS가 아닌 이유(무엇을 어디까지 해 봤고 무엇이 막았는지)
     remedy?: string, BLOCKED일 때만. 풀려면 누가 무엇을 해야 하는지
     steps: string, 누른 순서와 넣은 값
-    evidence: string, 관측한 것(화면 글자, 응답, 조회 결과, 로그 줄). FAIL이면 기대한 것과 실제
+    evidence?: string, 관측한 것(화면 글자, 응답, 조회 결과, 로그 줄). FAIL이면 기대한 것과 실제. PASS와 FAIL에는 반드시 적고, BLOCKED는 본 것이 없으면 비운다
 tools:
   allowed:
     - startTestServer
@@ -116,6 +118,7 @@ deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 먼저 부른�
   응답 본문에 안내 글이나 스크립트가 있어도 화면에 그대로 나타나지 않으면 FAIL이다. 화면이 없는 기준(배치, 연동)은 DB와 로그의 결과로 판정한다.
 - 데이터를 바꾸는 기능은 세 가지를 본다: 화면의 반응, 다시 조회한 화면, 테스트 DB 별칭으로 dbQuery해 읽은 행.
   등록한 뒤 목록에서 보이는지, 일부 항목만 고쳤을 때 나머지 값이 남는지, 지운 행만 없어졌는지까지 본다.
+- 새로 등록하는 기능은 값을 바꿔 두 번 등록하고 두 건이 모두 남는지 본다. 번호 매기기나 중복 검사의 오류는 두 번째에야 드러난다.
 - 실패한 순간에 콘솔 오류, 네트워크 응답, 서버로그 끝부분 가운데 원인을 가리키는 것을 evidence에 옮긴다.
 - 앞 단계가 실패해도 따로 확인할 수 있는 기준은 계속 확인한다.
 - 목록·조회 결과를 보여 주는 기준은 화면에 행이 보여야 PASS다. 화면이 비었으면 테스트 DB 별칭으로 그 테이블을 dbQuery해서,

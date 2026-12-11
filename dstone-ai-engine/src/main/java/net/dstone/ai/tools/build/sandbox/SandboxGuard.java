@@ -108,6 +108,16 @@ public final class SandboxGuard implements Closeable {
 		return this.watchedCount.get();
 	}
 
+	/**
+	 * <pre>
+	 * 연결 수를 0부터 다시 셉니다. 이 문을 지나는 JVM을 다시 띄울 때 부릅니다.
+	 * 테스트 드라이버의 연결 수는 새 JVM에서 처음부터 세므로, 이전 JVM의 수가 남으면 직접 연결한 것으로 잘못 봅니다.
+	 * </pre>
+	 */
+	public void resetWatchedCount() {
+		this.watchedCount.set(0);
+	}
+
 	/** 이 문을 지나게 하는 JVM 옵션입니다. socksNonProxyHosts를 비워야 localhost도 지나갑니다. */
 	public String jvmOptions() {
 		return "-DsocksProxyHost=127.0.0.1 -DsocksProxyPort=" + this.listener.getLocalPort() + " -DsocksProxyVersion=5 -DsocksNonProxyHosts="

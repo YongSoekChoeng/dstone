@@ -35,6 +35,24 @@ class SandboxRulesTest {
 	Path dir;
 
 	@Test
+	void JVM을_다시_띄우면_개발_DB_연결_수를_처음부터_센다() throws IOException {
+		try (ServerSocket db = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
+			SandboxGuard guard = new SandboxGuard(new java.util.ArrayList<SandboxGuard.Endpoint>(), 0, false)) {
+			guard.watch(new SandboxGuard.Endpoint("127.0.0.1", db.getLocalPort()));
+			Proxy proxy = new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1",
+				Integer.parseInt(guard.jvmOptions().replaceAll(".*-DsocksProxyPort=(\\d+).*", "$1"))));
+			try (Socket socket = new Socket(proxy)) {
+				socket.connect(new InetSocketAddress("127.0.0.1", db.getLocalPort()), 5000);
+			}
+			assertThat(guard.watchedCount()).isEqualTo(1);
+
+			guard.resetWatchedCount();
+
+			assertThat(guard.watchedCount()).isZero();
+		}
+	}
+
+	@Test
 	void 마크다운은_sql_블록만_실행하고_롤백은_뺀다() {
 		String text = "# DDL\n```sql\nCREATE TABLE a(x varchar(9) default 'p;q');\n-- 주석;\nINSERT INTO a VALUES('1');\n```\n## 롤백\n```sql\nDROP TABLE a;\n```\n";
 		SandboxDdl.Script script = SandboxDdl.parse("ddl.md", text, SandboxDdl.Dialect.MYSQL);
