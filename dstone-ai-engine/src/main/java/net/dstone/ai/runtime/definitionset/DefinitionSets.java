@@ -62,6 +62,9 @@ public class DefinitionSets extends BaseObject {
 	/** 묶음 폴더에 다 풀었다는 표시 파일입니다. */
 	private static final String DONE_MARK = ".extracted";
 
+	/** 기동할 때 지우는, 이보다 오래 쓰지 않은 묶음 폴더의 기준(일)입니다. 지운 폴더는 그 묶음을 다시 쓸 때 DB 글자로 다시 풉니다. */
+	private static final int FOLDER_KEEP_DAYS = 7;
+
 	@Autowired
 	private YamlDefinitionLoader loader;
 	@Autowired
@@ -98,6 +101,7 @@ public class DefinitionSets extends BaseObject {
 	@PostConstruct
 	public void registerBoot() {
 		DefinitionSet set = this.registerLive("BOOT", null);
+		this.pruneFolders(set.id());
 		LogUtil.sysout("dstone-ai-engine definitionset: 현재 묶음 = " + set.id() + " (파일 " + set.files().size() + "개)");
 	}
 
@@ -162,7 +166,7 @@ public class DefinitionSets extends BaseObject {
 	 */
 	public DefinitionSet forStep(StepRef stepRef) {
 		DefinitionSet bound = stepRef == null || stepRef.executionId() == null ? null : this.running.get(stepRef.executionId());
-		return bound == null ? this.current : bound;
+		return this.extracted(bound == null ? this.current : bound);
 	}
 
 	/**
@@ -185,18 +189,16 @@ public class DefinitionSets extends BaseObject {
 	 */
 	public DefinitionSet get(String setId) {
 		if (setId == null || setId.isBlank()) {
-			return this.current;
+			return this.extracted(this.current);
 		}
 		if (this.current != null && this.current.id().equals(setId)) {
-			return this.current;
+			return this.extracted(this.current);
 		}
+		DefinitionSet cached;
 		synchronized (this.cache) {
-			DefinitionSet cached = this.cache.get(setId);
-			if (cached != null) {
-				return cached;
-			}
+			cached = this.cache.get(setId);
 		}
-		return this.restore(setId);
+		return cached != null ? this.extracted(cached) : this.restore(setId);
 	}
 
 	/**
@@ -328,9 +330,11 @@ public class DefinitionSets extends BaseObject {
 	 * </pre>
 	 */
 	private Path extract(String setId, Map<String, String> files) {
-		Path dir = Paths.get(System.getProperty("APP_HOME", "."), "LOGS", "dstone-ai-engine", "definition-sets", setId).toAbsolutePath().normalize();
+		Path dir = this.folderRoot().resolve(setId).normalize();
 		try {
 			if (Files.exists(dir.resolve(DONE_MARK))) {
+				// 다시 쓰였다고 표시해 둡니다(오래된 폴더 정리의 기준이 이 시각입니다).
+				Files.setLastModifiedTime(dir.resolve(DONE_MARK), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis()));
 				return dir;
 			}
 			for (Map.Entry<String, String> file : files.entrySet()) {
@@ -346,6 +350,59 @@ public class DefinitionSets extends BaseObject {
 		} catch (IOException e) {
 			throw new IllegalStateException("정의 묶음 " + setId + "을 " + dir + "에 풀지 못했습니다 - " + e.getMessage(), e);
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 묶음 폴더가 그대로 있는지 보고, 없으면(정리됐거나 다른 인스턴스가 지움) 다시 풉니다.
+	 * Skill 참고 파일을 읽는 Agent가 없는 폴더를 보지 않게 하려는 것입니다. 있으면 파일 하나를 확인하는 비용뿐입니다.
+	 * </pre>
+	 */
+	private DefinitionSet extracted(DefinitionSet set) {
+		if (set != null && set.baseDir() != null && !Files.exists(Paths.get(set.baseDir(), DONE_MARK))) {
+			this.extract(set.id(), set.files());
+		}
+		return set;
+	}
+
+	/**
+	 * <pre>
+	 * 오래 쓰지 않은 묶음 폴더를 지웁니다(현재 묶음은 남김). 기동할 때 한 번 부릅니다.
+	 * 지워도 안전합니다: 그 묶음을 다시 쓰면 DB의 글자로 다시 풉니다. 지우다 실패한 것은 경고만 남깁니다.
+	 * </pre>
+	 *
+	 * @param keepId 남길 묶음 id(현재 묶음)
+	 */
+	private void pruneFolders(String keepId) {
+		Path root = this.folderRoot();
+		if (!Files.isDirectory(root)) {
+			return;
+		}
+		long limit = System.currentTimeMillis() - FOLDER_KEEP_DAYS * 24L * 60L * 60L * 1000L;
+		int removed = 0;
+		try (java.nio.file.DirectoryStream<Path> dirs = Files.newDirectoryStream(root)) {
+			for (Path dir : dirs) {
+				if (!Files.isDirectory(dir) || dir.getFileName().toString().equals(keepId)) {
+					continue;
+				}
+				Path mark = dir.resolve(DONE_MARK);
+				Path stamp = Files.exists(mark) ? mark : dir;
+				if (Files.getLastModifiedTime(stamp).toMillis() < limit) {
+					org.springframework.util.FileSystemUtils.deleteRecursively(dir);
+					removed++;
+				}
+			}
+		} catch (IOException e) {
+			LogUtil.sysout("dstone-ai-engine definitionset: [경고] 오래된 묶음 폴더를 정리하지 못했습니다 - " + e.getMessage());
+		}
+		if (removed > 0) {
+			LogUtil.sysout("dstone-ai-engine definitionset: " + FOLDER_KEEP_DAYS + "일 넘게 쓰지 않은 묶음 폴더 " + removed + "개를 지웠습니다.");
+		}
+	}
+
+	/** 묶음 폴더들의 위치입니다: {APP_HOME}/LOGS/dstone-ai-engine/definition-sets */
+	private Path folderRoot() {
+		return Paths.get(System.getProperty("APP_HOME", "."), "LOGS", "dstone-ai-engine", "definition-sets").toAbsolutePath().normalize();
 	}
 
 	/** 정의 폴더의 workflows, agents, skills 파일을 글자로 읽습니다(256KB 넘는 파일은 경고하고 뺍니다). */

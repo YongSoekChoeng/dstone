@@ -130,7 +130,8 @@ public class WorkFlowExecutionController extends BaseController {
 				result.put(String.valueOf(row.get("executionId")), row);
 			}
 		} catch (RuntimeException e) {
-			// 지표 테이블이 아직 없는 DB에서도 목록은 떠야 합니다.
+			// 지표 테이블이 아직 없는 DB에서도 목록은 떠야 합니다. 원인은 남겨 둡니다.
+			this.warn("실행 목록의 토큰 합계를 읽지 못했습니다 - " + e.getMessage());
 		}
 		return result;
 	}

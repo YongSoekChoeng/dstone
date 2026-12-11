@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,7 @@ import org.xml.sax.EntityResolver;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXParseException;
 
+import net.dstone.ai.runtime.tool.StepRef;
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.definition.skill.SkillDefinition;
@@ -341,8 +343,14 @@ public class StaticCheckTool extends BaseObject {
 	public Map<String, Object> checkSources(
 			@ToolParam(description = "개발 결과 폴더의 절대경로(원본 루트 기준 같은 경로로 파일이 들어 있다)") String overlayDir,
 			@ToolParam(required = false, description = "원본 소스 루트의 절대경로. 화면 관례 검사에서 CSS 정의를 읽고 원본에 있던 줄을 가리는 데 쓴다. 없으면 비운다") String sourceDir,
-			@ToolParam(required = false, description = "화면 관례 규칙을 찾을 Skill 폴더(예: projects/프로젝트ID). 없으면 비운다") String ruleSkills) {
-		return this.checkSources(overlayDir, sourceDir, this.loadScreenRules(ruleSkills));
+			@ToolParam(required = false, description = "화면 관례 규칙을 찾을 Skill 폴더(예: projects/프로젝트ID). 없으면 비운다") String ruleSkills,
+			ToolContext toolContext) {
+		return this.checkSources(overlayDir, sourceDir, this.loadScreenRules(ruleSkills, StepRef.from(toolContext)));
+	}
+
+	/** 실행 밖에서(시험 등) 부를 때 씁니다. 규칙 Skill은 지금 등록된 정의에서 찾습니다. */
+	public Map<String, Object> checkSources(String overlayDir, String sourceDir, String ruleSkills) {
+		return this.checkSources(overlayDir, sourceDir, this.loadScreenRules(ruleSkills, null));
 	}
 
 	/** 규칙을 이미 읽어 둔 checkSources(테스트도 이것을 부른다) */
@@ -408,7 +416,7 @@ public class StaticCheckTool extends BaseObject {
 	 * 읽지 못한 파일은 그 이유를 글자로 넣어 skipped에 남게 합니다(규칙 파일의 오타를 숨기지 않으려고).
 	 * </pre>
 	 */
-	List<Object> loadScreenRules(String ruleSkills) {
+	List<Object> loadScreenRules(String ruleSkills, StepRef stepRef) {
 		List<Object> result = new ArrayList<Object>();
 		if (StringUtil.isEmpty(ruleSkills) || this.definitionSets == null) {
 			return result;
@@ -422,7 +430,7 @@ public class StaticCheckTool extends BaseObject {
 		}
 		List<String> entries = new ArrayList<String>();
 		entries.add(folder + SkillRegistry.FOLDER_PATTERN_SUFFIX);
-		List<SkillDefinition> skills = SkillRegistry.select(entries, this.definitionSets.ofContext().skills());
+		List<SkillDefinition> skills = SkillRegistry.select(entries, (stepRef != null ? this.definitionSets.forStep(stepRef) : this.definitionSets.ofContext()).skills());
 		for (int i = 0; i < skills.size(); i++) {
 			SkillDefinition skill = skills.get(i);
 			if (skill.baseDir() == null) {

@@ -4,8 +4,8 @@
 
 ## 지금 상태
 
-- 마지막 갱신: 2026-12-12 (M1-3 완료)
-- 다음 할 일: **M1-R (Opus 리뷰, 사용자에게 알리고 대기)**
+- 마지막 갱신: 2026-12-12 (M1-R 완료)
+- 다음 할 일: **M2-1a**
 - 하던 일(끊긴 경우): 없음
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
@@ -26,7 +26,7 @@
 - [x] M1-1 (커밋은 아래 기록) 테이블 3개 + `AI_WORKFLOW_EXECUTION.DEFINITION_SET_ID`, `DefinitionSet`·`DefinitionSets`(build/get/publish/current), 기동 시 BOOT 묶음 저장. 기준: 단위 테스트(같은 내용 → 같은 id, DB에서 다시 만들기)
 - [x] M1-2 (커밋은 아래 기록) 실행이 묶음을 쓰게 바꾸기(WorkFlowExecutionService 등 설계 4.1 표 전부). 기준: 4.3의 1~4번 테스트
 - [x] M1-3 (커밋은 아래 기록) `AI_WORKFLOW_EXECUTION_METRIC`, `ExecutionMetrics`, 가드 횟수, 실행 관리 화면에 토큰. 기준: 4.3의 5번 테스트 + sm-workflow 실제 1회
-- [ ] M1-R Opus 리뷰 (사용자에게 알리고 대기)
+- [x] M1-R Opus 리뷰 (커밋은 아래 기록)
 
 ### M2 반복 평가 (M2-2 끝나면 Opus 리뷰)
 - [ ] M2-1a 테이블(5.2), DAO, 확인 항목 해석기(5.3) + 단위 테스트
@@ -79,3 +79,10 @@
   - 실제 확인: 8181 사본(`target/classes` + 클래스패스, 힙 1GB)에서 `sample-agent-basic-echo`를 실제 LLM으로 1회 돌려 실행에 묶음 id(`80c0aa84…`)와 지표(1회차, 입력 215/출력 38, 모델 qwen/qwen3.8-27b)가 DB에 남고 목록 API에 토큰이 나오는 것까지 봄. **sm-workflow 실제 실행은 하지 않음**(토큰 비용이 커서 B-1에서 사용자 승인 후 한다). 사본은 내렸고 8081 엔진은 옛 jar 그대로.
   - 알아 둘 것: 모델 이름은 provider 응답의 모델명을 쓰고, 없으면 Agent 모델, 그것도 없으면 `provider:(기본)`. 엔진이 죽으면 step이 끝나지 않은 회차의 지표는 잃음(설계대로). 재현 실행(`replay-`)과 실행 밖 호출은 모으지 않음.
   - M1-R에서 볼 것: ① 묶음 폴더 정리 정책 ② 바인딩(실행 id) 방식과 `ReplayService`가 현재 묶음을 쓰는 결정 ③ `StaticCheckTool`의 `@Lazy` ④ 8081 엔진에 새 코드를 올리는 시점(jar 재빌드가 필요해 사용자가 엔진을 멈출 수 있을 때).
+- 2026-12-12 M1-R (Opus): M1 세 커밋 검토. 방향(실행 id 바인딩, 재현은 현재 묶음, `@Lazy`)은 그대로 승인. 고친 것:
+  - 묶음 폴더 정리: 기동 때 7일 넘게 쓰지 않은 폴더를 지움(현재 묶음 제외). 쓸 때마다 `.extracted` 시각을 갱신하고, `get()`/`forStep()`이 폴더가 없으면 DB 글자로 다시 풂 → 다른 인스턴스가 지워도 안전. 시험 1건 추가(`DefinitionSetsTest` 10건).
+  - `StaticCheckTool.checkSources`가 `ToolContext`의 StepRef로 실행의 묶음을 찾음(백그라운드 Sub Agent 스레드에서도). 실행 밖 호출용 3인자 형태는 남김.
+  - 실행 목록의 토큰 합계 조회 실패를 조용히 삼키지 않고 경고 로그.
+  - 전체 483건 통과(대본 모드).
+  - 남겨 둔 것(작음, 해당 단계에서 처리): ① `executeSync/submitAsync(workflow, …)`는 레지스트리의 Workflow 객체와 현재 묶음 id를 따로 읽어 그 사이에 다시 읽기가 끼면 어긋날 수 있음(마이크로초 창) ② `DefinitionReloader`가 등록한 뒤 `registerLive`가 디스크를 다시 읽으므로 그 사이 손으로 고친 파일이 섞일 수 있음 ③ 옛 묶음을 복원할 때 지금의 Tool 목록으로 검사하므로 Tool을 지운 뒤에는 그 묶음의 실행을 이어 갈 수 없음(이어 가도 못 도는 것이라 맞는 동작) ④ `GUARD_HITS`는 겹친 가드가 같은 호출을 두 번 셀 수 있어 상한값으로 읽을 것 ⑤ M5: `build()`가 늘 현재 묶음 위에 얹으므로 후보를 기준 묶음 위에 만들 `build(baseSetId, …)`와 재현의 `setId` 인자가 필요.
+  - 8081 엔진 반영: jar 재빌드가 필요해 사용자가 엔진을 멈출 수 있을 때. 반영 전까지 8081은 묶음·지표 없이 옛 동작.

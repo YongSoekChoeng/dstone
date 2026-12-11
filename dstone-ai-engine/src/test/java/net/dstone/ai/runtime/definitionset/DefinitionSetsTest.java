@@ -158,6 +158,18 @@ public class DefinitionSetsTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 묶음_폴더가_지워져도_다시_쓸_때_다시_푼다() throws Exception {
+		DefinitionSet built = this.definitionSets.build(this.agentChange("<!-- folder-recover-test -->"), "CANDIDATE", "폴더 복구 시험");
+		org.springframework.util.FileSystemUtils.deleteRecursively(new File(built.baseDir()).toPath());
+		assertThat(new File(built.baseDir())).doesNotExist();
+		DefinitionSet again = this.definitionSets.get(built.id());
+		assertThat(new File(again.baseDir(), ".extracted")).exists();
+		for (SkillDefinition skill : again.skills().values()) {
+			assertThat(new File(skill.baseDir(), "SKILL.md")).exists();
+		}
+	}
+
+	@Test
 	void 찾는_규칙은_레지스트리와_같다() {
 		DefinitionSet current = this.definitionSets.current();
 		for (String agentId : current.agents().keySet()) {
