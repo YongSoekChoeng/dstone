@@ -181,6 +181,35 @@ public class RunawayRetryAdvisorTest {
 		assertThat(chain.requests.get(0).prompt().getOptions()).isNull();
 	}
 
+	private static ChatResponse silent() {
+		AssistantMessage message = AssistantMessage.builder().content("")
+			.properties(Map.of(ReasoningStripAdvisor.REASONING_CONTENT, "B-01은 PASS다. 이제 최종 답을 쓰자."))
+			.build();
+		return new ChatResponse(List.of(new Generation(message, ChatGenerationMetadata.builder().finishReason("STOP").build())));
+	}
+
+	@Test
+	void 생각만_하고_빈_답으로_끝나면_생각의_끝을_붙여_다시_부르고_호출당_세_번까지다() {
+		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a");
+		FakeChain chain = new FakeChain(List.of(silent(), answer("끝"), silent(), silent(), silent(), silent()));
+		ChatClientResponse response = advisor.adviseCall(request(), chain);
+		assertThat(chain.requests).hasSize(2);
+		assertThat(response.chatResponse().getResult().getOutput().getText()).isEqualTo("끝");
+		assertThat(chain.requests.get(1).prompt().getInstructions().get(1).getText()).startsWith("[엔진 안내]").contains("이제 최종 답을 쓰자");
+		// 남은 두 번을 쓰고 나면 빈 답을 그대로 넘긴다
+		ChatClientResponse last = advisor.adviseCall(request(), chain);
+		assertThat(chain.requests).hasSize(5);
+		assertThat(RunawayRetryAdvisor.isSilentStop(last.chatResponse())).isTrue();
+	}
+
+	@Test
+	void 작은_상한에_걸린_뒤_빈_답이_와도_다시_부른다() {
+		FakeChain chain = new FakeChain(List.of(runaway(), silent(), answer("끝")));
+		ChatClientResponse response = new RunawayRetryAdvisor("a", Integer.valueOf(30000)).adviseCall(requestWithOptions(), chain);
+		assertThat(chain.requests).hasSize(3);
+		assertThat(response.chatResponse().getResult().getOutput().getText()).isEqualTo("끝");
+	}
+
 	@Test
 	void 버린_라운드의_기록에는_추론_글의_앞과_끝이_남는다() {
 		assertThat(RunawayRetryAdvisor.discardedLog("a", runaway())).contains("agent=a").contains("세션 설정이 빠져 있다. 이것이 원인이다.");

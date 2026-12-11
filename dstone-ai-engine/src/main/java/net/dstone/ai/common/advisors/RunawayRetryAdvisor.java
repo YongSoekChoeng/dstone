@@ -32,6 +32,13 @@ import org.springframework.ai.chat.prompt.Prompt;
  * 지금처럼 AgentExecutor가 실패로 처리합니다.
  * 안내 줄은 다시 부르는 이번 요청에만 붙습니다. Tool 고리가 들고 있는 대화와 대화 기억(Redis)은 바꾸지 않습니다.
  *
+ * 생각만 하고 빈 답으로 끝난 라운드(2026-12-11):
+ * 모델이 추론 글에 "이제 최종 답을 쓰자"까지 적고는 답 글도 Tool 호출도 없이 정상 종료(STOP)하는 일이 있습니다.
+ * 검증 Agent가 확인을 거의 다 하고 이렇게 끝나면 AgentExecutor가 처음부터 다시 불러, 20분 넘게 쓰고 확인 결과가 0건이었습니다
+ * (2026-12-11 실행 c55b2e25). 그래서 같은 대화에 추론 글의 끝부분을 붙여 한 번 더 부릅니다. Tool을 수십 번 부르는 긴 작업에서는 이런 라운드가 여러 번 나올 수 있어
+ * Agent 호출 한 번에 세 번까지이고(검증 Agent가 한 번 살아난 뒤 90초 만에 다시 빈 답을 냈습니다. 실행 361f91f5),
+ * 추론 글이 없으면 하지 않습니다(이어 쓸 내용이 없으므로 지금처럼 AgentExecutor가 처리합니다).
+ *
  * 작은 상한부터 써 보기(model.softMaxTokens, 2026-12-10):
  * Agent에 softMaxTokens가 있으면 라운드를 그 상한으로 부릅니다. 한 번이라도 그 상한에 걸리면(LENGTH) 그 라운드는 버리고
  * 원래 상한(model.maxTokens, 없으면 provider 설정)으로 다시 부르며, 그 뒤 라운드는 계속 원래 상한입니다.
@@ -73,7 +80,21 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		+ "이미 내린 결론을 다시 쓰지 마십시오. 지금 필요한 Tool을 부르거나(파일 수정, 조회 등), 할 일이 끝났으면 답을 쓰십시오. "
 		+ "생각은 짧게 하십시오.";
 
+	/** 빈 답 안내에 붙일 생각의 끝부분 최대 글자 수입니다. 결론은 끝에 있습니다. */
+	static final int REASONING_TAIL_CHARS = 4000;
+
+	/** 빈 답 때문에 다시 부르는 최대 횟수(Agent 호출 한 번에) */
+	static final int MAX_SILENT_RETRIES = 3;
+
+	/** 생각만 하고 빈 답으로 끝났을 때 붙이는 엔진 안내입니다. */
+	static final String SILENT_NOTE = "[엔진 안내] 바로 앞 응답은 생각만 하고 답 글도 Tool 호출도 없이 끝났습니다. 생각에 적은 것은 전달되지 않습니다. "
+		+ "더 해야 할 확인이 있으면 Tool을 실제로 부르고, 없으면 지금까지 확인한 것으로 요구한 형식의 답을 답 글에 쓰십시오. "
+		+ "확인하지 못한 것은 확인하지 못했다고 적으십시오.";
+
 	private final String agentId;
+
+	/** 빈 답 때문에 다시 부른 횟수 */
+	private int silentRetries;
 
 	/** 먼저 써 보는 작은 출력 토큰 상한입니다. null이면 처음부터 원래 상한입니다. */
 	private final Integer softMaxTokens;
@@ -112,6 +133,18 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 
 	@Override
 	public ChatClientResponse adviseCall(ChatClientRequest chatClientRequest, CallAdvisorChain callAdvisorChain) {
+		ChatClientResponse response = this.callRound(chatClientRequest, callAdvisorChain);
+		while (this.silentRetries < MAX_SILENT_RETRIES && isSilentStop(response == null ? null : response.chatResponse())) {
+			this.silentRetries++;
+			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 생각만 하고 빈 답으로 끝난 라운드를 버리고 다시 부릅니다("
+				+ this.silentRetries + "/" + MAX_SILENT_RETRIES + ")");
+			response = callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, SILENT_NOTE, "버린 생각의 끝부분(참고)", reasoningTail(response.chatResponse())));
+		}
+		return response;
+	}
+
+	/** 한 라운드를 부릅니다. 출력 한도에 걸린 라운드는 여기에서 다시 부릅니다. */
+	private ChatClientResponse callRound(ChatClientRequest chatClientRequest, CallAdvisorChain callAdvisorChain) {
 		ChatClientRequest softRequest = this.raised ? null : withMaxTokens(chatClientRequest, this.softMaxTokens);
 		if (softRequest != null) {
 			ChatClientResponse soft = callAdvisorChain.copy(this).nextCall(softRequest);
@@ -138,7 +171,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		String head = reasoningHead(response.chatResponse());
 		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를 버리고 한 번 다시 부릅니다");
 		LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, response.chatResponse()));
-		return callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, head));
+		return callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, NOTE, "버린 생각의 앞부분(참고)", head));
 	}
 
 	/**
@@ -164,6 +197,21 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		return noText && noToolCalls;
 	}
 
+	/** 정상 종료(STOP)했는데 답 글도 Tool 호출도 없고 추론 글만 있는 응답인가 */
+	static boolean isSilentStop(ChatResponse response) {
+		if (response == null || response.getResult() == null || response.getResult().getMetadata() == null) {
+			return false;
+		}
+		Generation result = response.getResult();
+		AssistantMessage output = result.getOutput();
+		if (output == null || !"STOP".equalsIgnoreCase(result.getMetadata().getFinishReason())) {
+			return false;
+		}
+		boolean noText = output.getText() == null || output.getText().isBlank();
+		boolean noToolCalls = output.getToolCalls() == null || output.getToolCalls().isEmpty();
+		return noText && noToolCalls && !reasoningOf(response).isEmpty();
+	}
+
 	/** 출력 한도에 걸려 끝났는가(LENGTH). 답 글이나 Tool 호출이 있어도 잘린 것이므로 참입니다 */
 	static boolean isLength(ChatResponse response) {
 		if (response == null || response.getResult() == null || response.getResult().getMetadata() == null) {
@@ -187,18 +235,26 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		return request.mutate().prompt(new Prompt(prompt.getInstructions(), prompt.getOptions().mutate().maxTokens(maxTokens).build())).build();
 	}
 
-	/** 버린 응답의 추론 글 앞부분입니다. 없으면 빈 글자입니다. */
-	static String reasoningHead(ChatResponse response) {
+	/** 응답의 추론 글입니다. 없으면 빈 글자입니다. */
+	private static String reasoningOf(ChatResponse response) {
 		if (response == null || response.getResult() == null || response.getResult().getOutput() == null
 			|| response.getResult().getOutput().getMetadata() == null) {
 			return "";
 		}
 		Object reasoning = response.getResult().getOutput().getMetadata().get(ReasoningStripAdvisor.REASONING_CONTENT);
-		if (reasoning == null) {
-			return "";
-		}
-		String text = String.valueOf(reasoning).strip();
+		return reasoning == null ? "" : String.valueOf(reasoning).strip();
+	}
+
+	/** 버린 응답의 추론 글 앞부분입니다. 없으면 빈 글자입니다. */
+	static String reasoningHead(ChatResponse response) {
+		String text = reasoningOf(response);
 		return text.length() <= REASONING_HEAD_CHARS ? text : text.substring(0, REASONING_HEAD_CHARS) + " …";
+	}
+
+	/** 버린 응답의 추론 글 끝부분입니다. 없으면 빈 글자입니다. */
+	static String reasoningTail(ChatResponse response) {
+		String text = reasoningOf(response);
+		return text.length() <= REASONING_TAIL_CHARS ? text : "… " + text.substring(text.length() - REASONING_TAIL_CHARS);
 	}
 
 	/**
@@ -235,10 +291,10 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	}
 
 	/** 요청 대화 끝에 엔진 안내를 붙인 사본을 만듭니다. 받은 요청은 바꾸지 않습니다. */
-	static ChatClientRequest withNote(ChatClientRequest request, String reasoningHead) {
+	static ChatClientRequest withNote(ChatClientRequest request, String guide, String label, String reasoning) {
 		Prompt prompt = request.prompt();
 		List<Message> messages = new ArrayList<Message>(prompt.getInstructions());
-		String note = reasoningHead == null || reasoningHead.isEmpty() ? NOTE : NOTE + "\n버린 생각의 앞부분(참고):\n" + reasoningHead;
+		String note = reasoning == null || reasoning.isEmpty() ? guide : guide + "\n" + label + ":\n" + reasoning;
 		messages.add(new UserMessage(note));
 		return request.mutate().prompt(new Prompt(messages, prompt.getOptions())).build();
 	}
