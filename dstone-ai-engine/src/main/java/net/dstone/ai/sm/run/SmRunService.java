@@ -26,6 +26,7 @@ import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.common.expression.ContextResolver;
 import net.dstone.ai.common.registry.WorkFlowRegistry;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.common.security.ApiKeyAuthFilter;
 import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
@@ -73,6 +74,8 @@ public class SmRunService extends BaseObject {
 	private WorkFlowExecutionService executionService;
 	@Autowired
 	private WorkFlowRegistry workFlowRegistry;
+	@Autowired
+	private DefinitionSets definitionSets;
 	@Autowired
 	private SmAccessPolicy accessPolicy;
 
@@ -348,7 +351,7 @@ public class SmRunService extends BaseObject {
 	 * 화면에 보일 step 이름입니다. 정의의 name에서 흐름 순번(NN-)은 뗍니다. name이 없으면 null입니다.
 	 * </pre> */
 	private String stepNameOf(WorkFlowExecution execution, String stepId) {
-		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+		WorkFlowDefinition workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		for (StepDefinition step : workflow.steps()) {
 			if (step.id().equals(stepId) && step.name() != null) {
 				return step.name().replaceFirst("^\\d+-", "");

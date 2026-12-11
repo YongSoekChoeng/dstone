@@ -41,8 +41,7 @@ import net.dstone.ai.common.definition.workflow.step.RouterStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.common.definition.workflow.step.SupervisorStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.ToolStepDefinition;
-import net.dstone.ai.common.registry.AgentRegistry;
-import net.dstone.ai.common.registry.WorkFlowRegistry;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.runtime.step.AgentStepExecutor;
 import net.dstone.ai.runtime.step.RouterStepExecutor;
 import net.dstone.ai.runtime.step.StepOutcome;
@@ -89,9 +88,8 @@ public class ReplayService extends BaseObject {
 	@Autowired
 	private WorkFlowExecutionStore executionStore;
 	@Autowired
-	private WorkFlowRegistry workFlowRegistry;
-	@Autowired
-	private AgentRegistry agentRegistry;
+	/** 재현은 일부러 지금 등록된 정의(현재 묶음)로 돕니다. 정의를 고친 뒤 "고쳐졌나"를 보려는 기능이라, 실행이 시작할 때의 묶음으로 고정하지 않습니다. */
+	private DefinitionSets definitionSets;
 	@Autowired
 	private StepSnapshotRecorder recorder;
 	@Autowired
@@ -289,7 +287,7 @@ public class ReplayService extends BaseObject {
 		}
 
 		try {
-			WorkFlowDefinition workflow = this.workFlowRegistry.resolve(target.execution.workflowId(), target.execution.caller());
+			WorkFlowDefinition workflow = this.definitionSets.current().resolveWorkflow(target.execution.workflowId(), target.execution.caller());
 			for (StepDefinition step : workflow.steps()) {
 				if (step.id().equals(target.stepId)) {
 					target.step = step;
@@ -297,7 +295,7 @@ public class ReplayService extends BaseObject {
 			}
 			String agentId = agentIdOf(target.step);
 			if (agentId != null) {
-				target.agent = this.agentRegistry.resolve(agentId, target.execution.caller());
+				target.agent = this.definitionSets.current().resolveAgent(agentId, target.execution.caller());
 			}
 		} catch (RuntimeException e) {
 			target.reasons.add("지금의 정의를 읽지 못했습니다: " + e.getMessage());
@@ -389,7 +387,7 @@ public class ReplayService extends BaseObject {
 		}
 		for (String id : agent.subAgentIds()) {
 			if (result.add(id)) {
-				this.collectSubAgents(this.agentRegistry.find(id), result);
+				this.collectSubAgents(this.definitionSets.current().agents().get(id), result);
 			}
 		}
 	}

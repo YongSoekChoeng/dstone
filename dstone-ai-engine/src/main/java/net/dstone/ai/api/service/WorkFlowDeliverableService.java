@@ -34,7 +34,7 @@ import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.common.expression.ContextResolver;
-import net.dstone.ai.common.registry.WorkFlowRegistry;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowContext;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
@@ -62,7 +62,7 @@ public class WorkFlowDeliverableService {
 	@Autowired
 	private WorkFlowExecutionStore executionStore;
 	@Autowired
-	private WorkFlowRegistry workFlowRegistry;
+	private DefinitionSets definitionSets;
 	@Autowired
 	private Environment environment;
 
@@ -156,7 +156,7 @@ public class WorkFlowDeliverableService {
 			target.reason = "실행 중에는 파일이 바뀔 수 있어 내려받을 수 없습니다.";
 			return target;
 		}
-		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+		WorkFlowDefinition workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		ApprovalStepDefinition step = findStep(workflow, execution);
 		if (step == null) {
 			target.reason = "내려받을 결과를 정한 승인 step에 아직 오지 않았습니다.";

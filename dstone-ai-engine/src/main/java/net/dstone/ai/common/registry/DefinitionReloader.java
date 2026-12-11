@@ -21,6 +21,7 @@ import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.loader.DefinitionFile;
 import net.dstone.ai.common.loader.DefinitionText;
 import net.dstone.ai.common.loader.YamlDefinitionLoader;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.LogUtil;
 
@@ -34,6 +35,9 @@ import net.dstone.common.utils.LogUtil;
  * 하나라도 틀리면 아무것도 바꾸지 않고(파일도 쓰지 않고) 오류만 던집니다. 등록된 정의는 그대로입니다.
  * 전부 통과했을 때만 파일을 쓰고 SkillRegistry, AgentRegistry, WorkFlowRegistry를 한꺼번에 바꿔 끼웁니다.
  * Skill 폴더의 참고 파일은 엔진이 읽어 두지 않으므로(Agent가 그때그때 readFile로 읽습니다) 다시 읽을 것이 없습니다.
+ *
+ * 등록이 끝나면 같은 정의로 정의 묶음(runtime.definitionset)을 새로 만들어 현재 묶음으로 바꿉니다.
+ * 이미 돌고 있거나 승인을 기다리는 실행은 시작할 때의 묶음을 끝까지 씁니다.
  *
  * MCP 서버 정의(mcp/**.yml)는 다시 읽지 않습니다. MCP는 기동할 때 외부 프로세스와 연결까지 맺어 두기 때문에,
  * 바꾸려면 엔진을 다시 띄워야 합니다.
@@ -50,6 +54,8 @@ public class DefinitionReloader extends BaseObject {
 	private AgentRegistry agentRegistry;
 	@Autowired
 	private WorkFlowRegistry workFlowRegistry;
+	@Autowired
+	private DefinitionSets definitionSets;
 
 	/**
 	 * 다시 읽거나 검사한 결과입니다.
@@ -103,6 +109,8 @@ public class DefinitionReloader extends BaseObject {
 			this.skillRegistry.install(skills);
 			this.agentRegistry.install(agentFiles, agents);
 			this.workFlowRegistry.install(workflowFiles, workflows);
+			// 등록한 정의를 새 묶음으로 남기고 현재 묶음으로 바꿉니다. 이미 돌고 있는 실행은 시작할 때의 묶음을 그대로 씁니다.
+			this.definitionSets.registerLive(changes.isEmpty() ? "RELOAD" : "DESIGNER", changes.isEmpty() ? null : "바꾼 파일 " + changes.keySet());
 			LogUtil.sysout("dstone-ai-engine definition: 다시 읽음 - Skill " + skills.size() + "개, Agent " + agents.size() + "개, Workflow " + workflows.size() + "개"
 				+ (changes.isEmpty() ? "" : ", 바꾼 파일 " + changes.keySet()));
 		}

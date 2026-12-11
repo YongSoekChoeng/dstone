@@ -25,6 +25,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -37,6 +38,7 @@ import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.definition.skill.SkillDefinition;
 import net.dstone.ai.common.registry.SkillRegistry;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.tools.build.sandbox.SandboxDdl;
 import net.dstone.ai.tools.file.FileTool;
 import net.dstone.common.config.ConfigProperty;
@@ -94,8 +96,10 @@ public class StaticCheckTool extends BaseObject {
 	@Autowired
 	private ConfigProperty configProperty;
 
+	/** 정의 묶음은 Agent 등록소를 거쳐 이 Tool이 든 ConfigTool에 되돌아오므로(순환), 처음 쓸 때 가져옵니다. */
+	@Lazy
 	@Autowired
-	private SkillRegistry skillRegistry;
+	private DefinitionSets definitionSets;
 
 	/** node를 쓸 수 있는지(처음 한 번만 확인). null이면 아직 모름 */
 	private volatile Boolean nodeAvailable;
@@ -406,7 +410,7 @@ public class StaticCheckTool extends BaseObject {
 	 */
 	List<Object> loadScreenRules(String ruleSkills) {
 		List<Object> result = new ArrayList<Object>();
-		if (StringUtil.isEmpty(ruleSkills) || this.skillRegistry == null) {
+		if (StringUtil.isEmpty(ruleSkills) || this.definitionSets == null) {
 			return result;
 		}
 		String folder = ruleSkills.trim().replace('\\', '/');
@@ -418,7 +422,7 @@ public class StaticCheckTool extends BaseObject {
 		}
 		List<String> entries = new ArrayList<String>();
 		entries.add(folder + SkillRegistry.FOLDER_PATTERN_SUFFIX);
-		List<SkillDefinition> skills = SkillRegistry.select(entries, this.skillRegistry.all());
+		List<SkillDefinition> skills = SkillRegistry.select(entries, this.definitionSets.ofContext().skills());
 		for (int i = 0; i < skills.size(); i++) {
 			SkillDefinition skill = skills.get(i);
 			if (skill.baseDir() == null) {

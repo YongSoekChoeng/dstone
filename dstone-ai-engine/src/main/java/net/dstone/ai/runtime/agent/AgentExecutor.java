@@ -52,6 +52,8 @@ import net.dstone.ai.common.exec.ExecContext;
 import net.dstone.ai.common.registry.AgentRegistry;
 import net.dstone.ai.common.registry.SkillRegistry;
 import net.dstone.ai.common.schema.JsonSchemaUtil;
+import net.dstone.ai.runtime.definitionset.DefinitionSet;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.runtime.prompt.EnginePrompt;
 import net.dstone.ai.runtime.tool.StepRef;
 import net.dstone.ai.runtime.workflow.snapshot.StepSnapshotRecorder;
@@ -150,7 +152,7 @@ public class AgentExecutor extends BaseObject {
 	@Autowired
 	private AgentRegistry agentRegistry;
 	@Autowired
-	private SkillRegistry skillRegistry;
+	private DefinitionSets definitionSets;
 	@Autowired
 	private Environment environment;
 
@@ -205,7 +207,7 @@ public class AgentExecutor extends BaseObject {
 				return answer;
 			} catch (AgentContractException e) {
 				last = e;
-				Object salvaged = this.salvage(agent, input, modelOverride, engineRule, callLog, e, succeededTools, writtenPaths);
+				Object salvaged = this.salvage(agent, input, modelOverride, engineRule, callLog, e, succeededTools, writtenPaths, stepRef);
 				if (salvaged != null) {
 					return salvaged;
 				}
@@ -489,8 +491,8 @@ public class AgentExecutor extends BaseObject {
 	}
 
 	/** 업무 지시(Agent 파일 본문에 input·output 값을 채운 것)에 항상 읽는 Skill을 붙인 글입니다. */
-	private String taskPromptOf(AgentDefinition agent, Object input) {
-		return PromptText.render(agent.promptText(), input, agent.outputSchema()) + this.preloadedSkills(agent, input);
+	private String taskPromptOf(AgentDefinition agent, Object input, StepRef stepRef) {
+		return PromptText.render(agent.promptText(), input, agent.outputSchema()) + this.preloadedSkills(agent, input, stepRef);
 	}
 
 	/**
@@ -512,7 +514,7 @@ public class AgentExecutor extends BaseObject {
 	 * @param writtenPaths   쓴 파일 경로(requiredWrites 검사용)
 	 * @return 만든 답. 만들지 못했으면 null
 	 */
-	private Object salvage(AgentDefinition agent, Object input, String modelOverride, String engineRule, ToolCallLog callLog, AgentContractException failure, Set<String> succeededTools, Set<String> writtenPaths) {
+	private Object salvage(AgentDefinition agent, Object input, String modelOverride, String engineRule, ToolCallLog callLog, AgentContractException failure, Set<String> succeededTools, Set<String> writtenPaths, StepRef stepRef) {
 		if (!agent.salvage() || callLog == null || callLog.isEmpty()) {
 			return null;
 		}
@@ -520,7 +522,7 @@ public class AgentExecutor extends BaseObject {
 		try {
 			String model = !StringUtil.isEmpty(modelOverride) ? modelOverride : this.agentRegistry.modelOf(agent);
 			String provider = this.configProviders.resolve(agent.providerName());
-			String system = EnginePrompt.compose(StringUtil.isEmpty(engineRule) ? EnginePrompt.SALVAGE : engineRule + "\n" + EnginePrompt.SALVAGE, this.taskPromptOf(agent, input));
+			String system = EnginePrompt.compose(StringUtil.isEmpty(engineRule) ? EnginePrompt.SALVAGE : engineRule + "\n" + EnginePrompt.SALVAGE, this.taskPromptOf(agent, input, stepRef));
 			ChatClient.ChatClientRequestSpec spec = this.configProviders.clientOf(provider).prompt().system(system);
 			spec = this.gated(spec, provider, agent.id());
 			ChatOptions.Builder<?> options = this.configChatClient.requestOptions(provider, model, agent.reasoningLevel(), agent.temperature(), agent.timeoutSeconds(), agent.maxTokens());
@@ -696,7 +698,7 @@ public class AgentExecutor extends BaseObject {
 			  없는 값은 빈 글자가 됩니다(${input.필드:기본값}이면 기본값).
 			- 이번에 처리할 데이터(input)는 사용자 메시지로도 함께 들어갑니다.
 		************************************************************************/
-		String taskPrompt = this.taskPromptOf(agent, input);
+		String taskPrompt = this.taskPromptOf(agent, input, stepRef);
 		String systemPrompt = EnginePrompt.compose(engineRule, taskPrompt);
 		this.snapshotRecorder.prompt(stepRef, agent.id(), "system", systemPrompt);
 		spec = spec.system(systemPrompt);
@@ -746,7 +748,7 @@ public class AgentExecutor extends BaseObject {
 		// 이 호출에서 이미 읽은 파일 범위와 받은 Skill을 적어 둘 장부입니다.
 		// 같은 범위를 또 읽으면 Tool을 실행하지 않고(RereadGuardCallback), 같은 Skill을 또 부르면 본문 대신 안내만 줍니다(SkillTool).
 		ReadHistory readHistory = this.environment.getProperty(Constants.Agent.TOOL_REREAD_GUARD, Boolean.class, Boolean.TRUE).booleanValue() ? new ReadHistory() : null;
-		ToolCallback skillTool = SkillTool.build(agent.id(), SkillRegistry.filter(this.skillsOf(agent, input), false), readHistory);
+		ToolCallback skillTool = SkillTool.build(agent.id(), SkillRegistry.filter(this.skillsOf(agent, input, stepRef), false), readHistory);
 		if (skillTool != null) {
 			tools.add(this.configTool.limited(skillTool));
 		}
@@ -1080,11 +1082,12 @@ public class AgentExecutor extends BaseObject {
 		Integer configured = this.environment.getProperty(Constants.Agent.SUB_AGENT_MAX_CALLS, Integer.class);
 		int maxCalls = configured == null || configured.intValue() <= 0 ? Constants.Agent.DEFAULT_SUB_AGENT_MAX_CALLS : configured.intValue();
 		AtomicInteger callCount = new AtomicInteger();
+		DefinitionSet set = this.definitionSets.forStep(stepRef);
 		for (String subAgentId : agent.subAgentIds()) {
-			if (!this.agentRegistry.isAllowed(subAgentId, caller)) {
+			if (!set.isAgentAllowed(subAgentId, caller)) {
 				continue;
 			}
-			AgentDefinition subAgent = this.agentRegistry.find(subAgentId);
+			AgentDefinition subAgent = set.agents().get(subAgentId);
 			callbacks.add(this.configTool.limited(new SubAgentToolCallback(this, agent.id(), subAgent, caller, callCount, maxCalls, tasks, stepRef)));
 		}
 		if (tasks != null && !callbacks.isEmpty()) {
@@ -1102,9 +1105,9 @@ public class AgentExecutor extends BaseObject {
 	 * @param agent Agent의 정의
 	 * @param input 이번 호출에서 Agent가 받은 값(skills.allowed의 ${input.…}을 채웁니다)
 	 */
-	private List<SkillDefinition> skillsOf(AgentDefinition agent, Object input) {
+	private List<SkillDefinition> skillsOf(AgentDefinition agent, Object input, StepRef stepRef) {
 		// ${input.…}을 이번 input으로 채운 뒤, 이름 하나씩 적은 것과 폴더 지정(projects/**)을 함께 풀어 줍니다.
-		return SkillRegistry.select(SkillRegistry.resolveEntries(agent.skillNames(), input), this.skillRegistry.all());
+		return SkillRegistry.select(SkillRegistry.resolveEntries(agent.skillNames(), input), this.definitionSets.forStep(stepRef).skills());
 	}
 
 	/**
@@ -1120,15 +1123,15 @@ public class AgentExecutor extends BaseObject {
 	 * @param agent Agent의 정의
 	 * @param input 이번 호출에서 Agent가 받은 값(skills.allowed의 ${input.…}을 채웁니다)
 	 */
-	private String preloadedSkills(AgentDefinition agent, Object input) {
+	private String preloadedSkills(AgentDefinition agent, Object input, StepRef stepRef) {
 		Map<String, SkillDefinition> skills = new LinkedHashMap<>();
 		for (String name : agent.preloadSkillNames()) {
-			SkillDefinition skill = this.skillRegistry.find(name);
+			SkillDefinition skill = this.definitionSets.forStep(stepRef).findSkill(name);
 			if (skill != null) {
 				skills.put(skill.name(), skill);
 			}
 		}
-		for (SkillDefinition skill : SkillRegistry.filter(this.skillsOf(agent, input), true)) {
+		for (SkillDefinition skill : SkillRegistry.filter(this.skillsOf(agent, input, stepRef), true)) {
 			skills.putIfAbsent(skill.name(), skill);
 		}
 		StringBuilder text = new StringBuilder();

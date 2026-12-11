@@ -50,6 +50,7 @@ import net.dstone.ai.common.security.ExecutionParticipants;
  *     ERROR_MESSAGE       에러텍스트
  *     PAUSE_REQUESTED     일시정지 요청 여부
  *     REQUESTED_BY        실행을 시작한 사용자(dstone-boot 로그인 id)
+ *     DEFINITION_SET_ID   이 실행이 시작할 때 쓴 정의 묶음(비면 지금 등록된 정의)
  *     OWNER_INSTANCE      실행을 맡은 엔진 인스턴스(EngineInstance)
  *     HEARTBEAT_AT        맡은 인스턴스가 살아 있다고 마지막으로 알린 시각
  * 
@@ -88,6 +89,7 @@ public class WorkFlowExecutionStore extends BaseDao {
 		param.put("sessionId", execution.sessionId());
 		param.put("createdAt", Timestamp.from(execution.createdAt()));
 		param.put("requestedBy", execution.requestedBy());
+		param.put("definitionSetId", execution.definitionSetId());
 		param.put("ownerInstance", this.engineInstance.id());
 		this.sqlSessionCommon.insert(NS + "insertExecution", param);
 	}
@@ -433,7 +435,8 @@ public class WorkFlowExecutionStore extends BaseDao {
 			this.textOf(row.get("errorMessage")),
 			this.toInstant(row.get("createdAt")),
 			this.toInstant(row.get("updatedAt")),
-			this.textOf(row.get("requestedBy")));
+			this.textOf(row.get("requestedBy")),
+			this.textOf(row.get("definitionSetId")));
 	}
 
 	/** AI_WORKFLOW_EXECUTION_STEP_HISTORY 한 행을 StepHistoryEntry로 바꿉니다. */

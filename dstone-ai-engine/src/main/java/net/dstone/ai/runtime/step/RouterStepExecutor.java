@@ -1,5 +1,6 @@
 package net.dstone.ai.runtime.step;
 
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -35,7 +36,7 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 public class RouterStepExecutor {
 
 	@Autowired
-	private AgentRegistry agentRegistry;
+	private DefinitionSets definitionSets;
 	@Autowired
 	private AgentExecutor agentExecutor;
 
@@ -48,7 +49,7 @@ public class RouterStepExecutor {
 	 */
 	@SuppressWarnings("unchecked")
 	public StepOutcome run(WorkFlowExecution execution, RouterStepDefinition step, Object input) {
-		AgentDefinition agent = this.agentRegistry.resolve(step.agent(), execution.caller());
+		AgentDefinition agent = this.definitionSets.of(execution).resolveAgent(step.agent(), execution.caller());
 		Map<String, Object> answer = null;
 		try {
 			answer = (Map<String, Object>) this.agentExecutor.callForSchema(agent, execution.conversationIdOf(step), execution.caller(), input, JsonSchemaUtil.routeDecision(step.routes().keySet()), EnginePrompt.router(step.routes().keySet()), StepRef.of(execution.executionId(), step.id()));

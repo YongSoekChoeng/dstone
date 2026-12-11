@@ -4,8 +4,8 @@
 
 ## 지금 상태
 
-- 마지막 갱신: 2026-12-12 (M1-1 완료)
-- 다음 할 일: **M1-2**
+- 마지막 갱신: 2026-12-12 (M1-2 완료)
+- 다음 할 일: **M1-3**
 - 하던 일(끊긴 경우): 없음
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
@@ -24,7 +24,7 @@
 
 ### M1 정의 묶음 · 지표 (끝나면 Opus 리뷰)
 - [x] M1-1 (커밋은 아래 기록) 테이블 3개 + `AI_WORKFLOW_EXECUTION.DEFINITION_SET_ID`, `DefinitionSet`·`DefinitionSets`(build/get/publish/current), 기동 시 BOOT 묶음 저장. 기준: 단위 테스트(같은 내용 → 같은 id, DB에서 다시 만들기)
-- [ ] M1-2 실행이 묶음을 쓰게 바꾸기(WorkFlowExecutionService 등 설계 4.1 표 전부). 기준: 4.3의 1~4번 테스트
+- [x] M1-2 (커밋은 아래 기록) 실행이 묶음을 쓰게 바꾸기(WorkFlowExecutionService 등 설계 4.1 표 전부). 기준: 4.3의 1~4번 테스트
 - [ ] M1-3 `AI_WORKFLOW_EXECUTION_METRIC`, `ExecutionMetrics`, 가드 횟수, 실행 관리 화면에 토큰. 기준: 4.3의 5번 테스트 + sm-workflow 실제 1회
 - [ ] M1-R Opus 리뷰 (사용자에게 알리고 대기)
 
@@ -69,3 +69,9 @@
 - 2026-12-12 M1-1: 테이블 3개와 `DEFINITION_SET_ID` 열을 개발 DB(`dstone_ai`)에 직접 반영함(`05-upgrade-definition-set-…sql`, 새 DB용은 02 끝에 같은 내용). `runtime.definitionset`(`DefinitionSet`, `DefinitionSets`, `DefinitionSetStore`) + `sqlmap/definitionset/DefinitionSetDao.xml`. 기동 시 BOOT 묶음 저장(DB 실패는 경고만, 메모리에 둠). 테스트 473건 통과(건너뜀 44). 실제 DB SQL은 `DefinitionSetStoreDbTest`(옵트인: `-Ddstone.ai.test.realdb=true -Ddstone.ai.test.realdb.password=…`)로 1회 확인.
   - 설계와 다른 점: 256KB 넘는 파일은 해시만이 아니라 묶음에서 아예 뺌(경고). 묶음 파일은 `{APP_HOME}/LOGS/dstone-ai-engine/definition-sets/{id}/`에 풀고 BOOT 묶음도 Skill `baseDir`이 그 폴더를 가리킴(정의 폴더를 손으로 고쳐도 옛 묶음의 참고 파일이 안 바뀌게).
   - M1-2에서 할 것: 소비처 전환(4.1 표), `DefinitionReloader`가 install 뒤 `build`+`publish`(지금은 아무도 `publish`를 부르지 않음), 기동 때 BOOT 묶음의 Skill은 레지스트리 것과 별개 인스턴스임.
+- 2026-12-12 M1-2: 실행이 시작할 때의 묶음을 끝까지 쓰게 함. `WorkFlowExecution.definitionSetId`(열·SQL 포함), `WorkFlowExecutionService`(묶음을 지정해 제출하는 `submitAsync(setId, workflowId, …)` 추가), `AgentStepExecutor`·`RouterStepExecutor`·`SupervisorStepExecutor`, `AgentExecutor`(Skill·Sub Agent), `WorkFlowDeliverableService`, `SmRunService`(351), `StaticCheckTool`, `DefinitionReloader`(등록 직후 `registerLive`로 새 묶음 만들고 현재로 바꿈). 시험: `DefinitionSetPinningTest` 4건(승인 대기 중 정의 변경, 캐시 비운 뒤, 지정 묶음의 Agent·백그라운드 Sub Agent 프롬프트). 전체 477건 통과(기본 모드·대본 모드 둘 다).
+  - 설계와 다른 점 ①: `AgentExecutor`에 `DefinitionSet` 인자를 넘기지 않고, `WorkFlowExecutor.run`이 실행 id에 묶음을 이어 둠(`DefinitionSets.bind/unbind/forStep(StepRef)`). 스레드가 아니라 실행 id 기준이라 다른 스레드의 Sub Agent도 같은 묶음을 찾음. 실행 밖 호출(채팅, SM 보조 화면)은 `current()`.
+  - ② `ReplayService`는 일부러 현재 묶음을 씀(정의를 고친 뒤 "고쳐졌나" 보는 기능이라 옛 묶음으로 고정하면 목적이 깨짐). 후보 묶음으로 재현하는 길은 M5에서 `setId` 인자로 더한다.
+  - ③ `StaticCheckTool`의 `DefinitionSets`는 `@Lazy`(순환: AgentRegistry→ConfigTool→StaticCheckTool→DefinitionSets). `resumePoint` 등의 "정의 버전이 시작할 때와 다름" 경고는 묶음 id가 없는 옛 실행에서만 뜨게 되어 그대로 둠.
+  - 주의: `conf/application.yml`의 `dstone.ai.test.llmcall: true`라서 기본 시험은 대본형 테스트 46건을 건너뜀. 대본형까지 돌리려면 `-Ddstone.ai.test.llmcall=false`.
+  - 남은 것: 묶음 폴더(`LOGS/dstone-ai-engine/definition-sets/`)는 지우는 정책이 없음(M1-R에서 정리 여부 결정). 실제 sm-workflow 1회 실행 확인은 M1-3 끝에 함께 한다.

@@ -29,8 +29,9 @@ import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.common.definition.workflow.step.ToolStepDefinition;
-import net.dstone.ai.common.registry.WorkFlowRegistry;
 import net.dstone.ai.common.schema.JsonSchemaUtil;
+import net.dstone.ai.runtime.definitionset.DefinitionSet;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.runtime.workflow.WorkFlowExecutor;
 import net.dstone.ai.runtime.workflow.WorkFlowThreadPools;
 import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
@@ -67,7 +68,7 @@ public class WorkFlowExecutionService extends BaseService {
 	@Autowired
 	private WorkFlowExecutionStore executionStore;
 	@Autowired
-	private WorkFlowRegistry workFlowRegistry;
+	private DefinitionSets definitionSets;
 	@Autowired
 	private WorkFlowFileStore fileStore;
 	@Autowired
@@ -133,6 +134,30 @@ public class WorkFlowExecutionService extends BaseService {
 	public String submitAsync(WorkFlowDefinition workflow, String sessionId, String caller, Object input, String requestedBy) {
 		this.checkRoom();
 		WorkFlowExecution execution = this.newExecution(workflow, sessionId, caller, input, requestedBy);
+		this.executionStore.insert(execution);
+		this.enqueue(workflow, execution, true);
+		return execution.executionId();
+	}
+
+	/**
+	 * <pre>
+	 * submitAsync()와 같지만, 지정한 정의 묶음으로 돌립니다. 평가와 후보 시험이 현재 등록된 정의와 다른 묶음으로 돌릴 때 씁니다.
+	 * Workflow는 그 묶음에서 찾고, 실행은 끝날 때까지 그 묶음을 씁니다.
+	 * </pre>
+	 *
+	 * @param setId      정의 묶음 id(비우면 현재 묶음)
+	 * @param workflowId 실행할 Workflow id
+	 * @param sessionId  대화를 구분하는 세션 식별자입니다.
+	 * @param caller     이 Workflow를 호출한 주체를 가리키는 식별자(tenant)입니다.
+	 * @param input      Workflow를 호출할 때 넘겨받은 값입니다.
+	 * @param requestedBy 실행을 시작한 사용자입니다(없으면 null).
+	 */
+	public String submitAsync(String setId, String workflowId, String sessionId, String caller, Object input, String requestedBy) {
+		DefinitionSet set = this.definitionSets.get(setId);
+		WorkFlowDefinition workflow = set.resolveWorkflow(workflowId, caller);
+		this.checkInput(workflow, input);
+		this.checkRoom();
+		WorkFlowExecution execution = this.newExecution(workflow, sessionId, caller, input, requestedBy, set.id());
 		this.executionStore.insert(execution);
 		this.enqueue(workflow, execution, true);
 		return execution.executionId();
@@ -225,7 +250,7 @@ public class WorkFlowExecutionService extends BaseService {
 		if (execution.status() != WorkFlowExecutionStatus.WAITING_APPROVAL) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "실행[" + executionId + "]은 지금 승인 대기 상태가 아닙니다(현재 상태: " + execution.status() + "). 다른 사람이 먼저 결정했을 수 있습니다.");
 		}
-		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+		WorkFlowDefinition workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		int pendingIndex = this.currentIndexOf(workflow, execution);
 		if (pendingIndex < 0 || !(workflow.steps().get(pendingIndex) instanceof ApprovalStepDefinition approval)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "실행[" + executionId + "]이 기다리는 승인 step[" + WorkFlowContext.currentStep(execution.context())
@@ -303,7 +328,7 @@ public class WorkFlowExecutionService extends BaseService {
 		if (!point.resumable()) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, point.problem());
 		}
-		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+		WorkFlowDefinition workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		this.checkRoom();
 		if (!this.executionStore.markQueued(execution, point.stepIndex())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "실행[" + executionId + "]의 상태가 그사이 바뀌었습니다. 다시 조회하십시오.");
@@ -330,7 +355,7 @@ public class WorkFlowExecutionService extends BaseService {
 		}
 		WorkFlowDefinition workflow;
 		try {
-			workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+			workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		} catch (RuntimeException e) {
 			return ResumePoint.blocked("Workflow[" + execution.workflowId() + "] 정의를 찾지 못해 이어 갈 수 없습니다: " + e.getMessage());
 		}
@@ -387,7 +412,7 @@ public class WorkFlowExecutionService extends BaseService {
 		if (!point.rewindable()) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, point.problem());
 		}
-		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+		WorkFlowDefinition workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		this.checkRoom();
 		if (!this.executionStore.markQueued(execution, point.stepIndex())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "실행[" + executionId + "]의 상태가 그사이 바뀌었습니다. 다시 조회하십시오.");
@@ -451,7 +476,7 @@ public class WorkFlowExecutionService extends BaseService {
 		}
 		WorkFlowDefinition workflow;
 		try {
-			workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+			workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		} catch (RuntimeException e) {
 			return RewindPoint.blocked(fromStep, "Workflow[" + execution.workflowId() + "] 정의를 찾지 못해 되돌릴 수 없습니다: " + e.getMessage());
 		}
@@ -689,7 +714,7 @@ public class WorkFlowExecutionService extends BaseService {
 		if (execution.status() != WorkFlowExecutionStatus.WAITING_APPROVAL) {
 			return null;
 		}
-		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+		WorkFlowDefinition workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		int pendingIndex = this.currentIndexOf(workflow, execution);
 		if (pendingIndex < 0 || !(workflow.steps().get(pendingIndex) instanceof ApprovalStepDefinition approval)) {
 			return null;
@@ -714,7 +739,7 @@ public class WorkFlowExecutionService extends BaseService {
 	public List<ApprovalGate> approvalMap(WorkFlowExecution execution, List<StepHistoryEntry> history) {
 		WorkFlowDefinition workflow;
 		try {
-			workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+			workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		} catch (RuntimeException e) {
 			return List.of();
 		}
@@ -904,11 +929,16 @@ public class WorkFlowExecutionService extends BaseService {
 	 * @param requestedBy 실행을 시작한 사용자입니다(없으면 null).
 	 */
 	private WorkFlowExecution newExecution(WorkFlowDefinition workflow, String sessionId, String caller, Object input, String requestedBy) {
+		return this.newExecution(workflow, sessionId, caller, input, requestedBy, this.definitionSets.current().id());
+	}
+
+	/** newExecution()과 같고, 실행이 쓸 정의 묶음 id를 함께 적습니다. */
+	private WorkFlowExecution newExecution(WorkFlowDefinition workflow, String sessionId, String caller, Object input, String requestedBy, String setId) {
 		Map<String, Object> context = WorkFlowContext.create(input, workflow.id(), workflow.version());
 		if (!workflow.steps().isEmpty()) {
 			WorkFlowContext.setCurrentStep(context, workflow.steps().get(0).id());
 		}
-		return WorkFlowExecution.queue(UUID.randomUUID().toString(), workflow.id(), caller, sessionId, context, requestedBy);
+		return WorkFlowExecution.queue(UUID.randomUUID().toString(), workflow.id(), caller, sessionId, context, requestedBy).withDefinitionSet(setId);
 	}
 
 }

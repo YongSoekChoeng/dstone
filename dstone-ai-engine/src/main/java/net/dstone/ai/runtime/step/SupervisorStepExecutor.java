@@ -1,5 +1,6 @@
 package net.dstone.ai.runtime.step;
 
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -37,7 +38,7 @@ import net.dstone.common.utils.StringUtil;
 public class SupervisorStepExecutor {
 
 	@Autowired
-	private AgentRegistry agentRegistry;
+	private DefinitionSets definitionSets;
 	@Autowired
 	private AgentExecutor agentExecutor;
 
@@ -50,7 +51,7 @@ public class SupervisorStepExecutor {
 	 */
 	@SuppressWarnings("unchecked")
 	public StepOutcome run(WorkFlowExecution execution, SupervisorStepDefinition step, Object input) {
-		AgentDefinition agent = this.agentRegistry.resolve(step.agent(), execution.caller());
+		AgentDefinition agent = this.definitionSets.of(execution).resolveAgent(step.agent(), execution.caller());
 		Map<String, Object> answer = null;
 		try {
 			answer = (Map<String, Object>) this.agentExecutor.callForSchema(agent, execution.conversationIdOf(step), execution.caller(), input, JsonSchemaUtil.verdict(), EnginePrompt.SUPERVISOR, StepRef.of(execution.executionId(), step.id()));

@@ -28,6 +28,7 @@ import net.dstone.ai.common.exception.ProviderErrorMessage;
 import net.dstone.ai.common.exec.ExecContext;
 import net.dstone.ai.common.expression.ContextResolver;
 import net.dstone.ai.common.schema.JsonSchemaUtil;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.runtime.step.AgentStepExecutor;
 import net.dstone.ai.runtime.step.ApprovalStepExecutor;
 import net.dstone.ai.runtime.step.RouterStepExecutor;
@@ -80,6 +81,8 @@ import net.dstone.common.core.BaseObject;
 @Component
 public class WorkFlowExecutor extends BaseObject {
 
+	@Autowired
+	private DefinitionSets definitionSets;
 	@Autowired
 	private AgentStepExecutor agentStepExecutor;
 	@Autowired
@@ -185,7 +188,8 @@ public class WorkFlowExecutor extends BaseObject {
 		int executed = 0;
 
 		try {
-			
+			// 이 실행이 쓸 정의 묶음을 실행 id에 이어 둡니다(Sub Agent 같은 다른 스레드도 같은 묶음을 찾도록). finally에서 풉니다.
+			this.definitionSets.bind(currentExecution.executionId(), this.definitionSets.of(currentExecution));
 			ExecContext.getInstance().put("WorkFlowExecution", currentExecution);
 
 			// 처음 시작하는 실행이면 Workflow input을 남겨 둡니다. 이미 있으면 그대로 둡니다.
@@ -350,6 +354,7 @@ public class WorkFlowExecutor extends BaseObject {
 			this.notifyExecutionLeft(currentExecution.executionId(), currentExecution.status() == WorkFlowExecutionStatus.WAITING_APPROVAL
 				|| currentExecution.status() == WorkFlowExecutionStatus.PAUSED);
 			ExecContext.getInstance().removeCurrentContext();
+			this.definitionSets.unbind(currentExecution.executionId());
 		}
 		
 	}

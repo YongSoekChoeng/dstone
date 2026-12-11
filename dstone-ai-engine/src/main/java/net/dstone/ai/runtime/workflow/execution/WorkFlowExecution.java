@@ -30,6 +30,7 @@ import net.dstone.ai.common.definition.workflow.step.StepDefinition;
  * @param createdAt       이 실행이 처음 만들어진 시각입니다.
  * @param updatedAt       상태가 마지막으로 바뀐 시각입니다.
  * @param requestedBy     이 실행을 시작한 사용자입니다(dstone-boot 로그인 id). API를 직접 부른 실행이면 null입니다.
+ * @param definitionSetId 이 실행이 시작할 때 쓴 정의 묶음 id입니다. null이면(옛 실행, 시험용 실행) 지금 등록된 정의를 씁니다.
  */
 public record WorkFlowExecution(
 	String executionId,
@@ -43,7 +44,8 @@ public record WorkFlowExecution(
 	String errorMessage,
 	Instant createdAt,
 	Instant updatedAt,
-	String requestedBy) {
+	String requestedBy,
+	String definitionSetId) {
 
 	/**
 	 * <pre>
@@ -58,7 +60,7 @@ public record WorkFlowExecution(
 	 */
 	public static WorkFlowExecution start(String executionId, String workflowId, String caller, String sessionId, Map<String, Object> context) {
 		Instant now = Instant.now();
-		return new WorkFlowExecution(executionId, workflowId, caller, sessionId, WorkFlowExecutionStatus.RUNNING, 0, context, null, null, now, now, null);
+		return new WorkFlowExecution(executionId, workflowId, caller, sessionId, WorkFlowExecutionStatus.RUNNING, 0, context, null, null, now, now, null, null);
 	}
 
 	/**
@@ -75,7 +77,7 @@ public record WorkFlowExecution(
 	 */
 	public static WorkFlowExecution queue(String executionId, String workflowId, String caller, String sessionId, Map<String, Object> context, String requestedBy) {
 		Instant now = Instant.now();
-		return new WorkFlowExecution(executionId, workflowId, caller, sessionId, WorkFlowExecutionStatus.QUEUED, 0, context, null, null, now, now, requestedBy);
+		return new WorkFlowExecution(executionId, workflowId, caller, sessionId, WorkFlowExecutionStatus.QUEUED, 0, context, null, null, now, now, requestedBy, null);
 	}
 
 	/**
@@ -86,7 +88,7 @@ public record WorkFlowExecution(
 	 * @return status가 RUNNING으로 바뀐 새 WorkFlowExecution입니다.
 	 */
 	public WorkFlowExecution started() {
-		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.RUNNING, this.currentStepIndex, this.context, this.output, this.errorMessage, this.createdAt, Instant.now(), this.requestedBy);
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.RUNNING, this.currentStepIndex, this.context, this.output, this.errorMessage, this.createdAt, Instant.now(), this.requestedBy, this.definitionSetId);
 	}
 
 	/**
@@ -98,7 +100,7 @@ public record WorkFlowExecution(
 	 * @return status가 QUEUED로 바뀐 새 WorkFlowExecution입니다.
 	 */
 	public WorkFlowExecution queued(int stepIndex) {
-		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.QUEUED, stepIndex, this.context, this.output, null, this.createdAt, Instant.now(), this.requestedBy);
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.QUEUED, stepIndex, this.context, this.output, null, this.createdAt, Instant.now(), this.requestedBy, this.definitionSetId);
 	}
 
 	/**
@@ -110,7 +112,7 @@ public record WorkFlowExecution(
 	 * @return currentStepIndex만 갱신된, 여전히 RUNNING 상태인 새 WorkFlowExecution입니다.
 	 */
 	public WorkFlowExecution advanceTo(int stepIndex) {
-		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.RUNNING, stepIndex, this.context, this.output, this.errorMessage, this.createdAt, Instant.now(), this.requestedBy);
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.RUNNING, stepIndex, this.context, this.output, this.errorMessage, this.createdAt, Instant.now(), this.requestedBy, this.definitionSetId);
 	}
 
 	/**
@@ -122,7 +124,7 @@ public record WorkFlowExecution(
 	 * @return status가 DONE으로 바뀐 새 WorkFlowExecution입니다.
 	 */
 	public WorkFlowExecution done(Object output) {
-		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.DONE, this.currentStepIndex, this.context, output, null, this.createdAt, Instant.now(), this.requestedBy);
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.DONE, this.currentStepIndex, this.context, output, null, this.createdAt, Instant.now(), this.requestedBy, this.definitionSetId);
 	}
 
 	/**
@@ -134,7 +136,7 @@ public record WorkFlowExecution(
 	 * @return status가 FAILED로 바뀐 새 WorkFlowExecution입니다.
 	 */
 	public WorkFlowExecution failed(String errorMessage) {
-		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.FAILED, this.currentStepIndex, this.context, this.output, errorMessage, this.createdAt, Instant.now(), this.requestedBy);
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.FAILED, this.currentStepIndex, this.context, this.output, errorMessage, this.createdAt, Instant.now(), this.requestedBy, this.definitionSetId);
 	}
 
 	/**
@@ -146,7 +148,7 @@ public record WorkFlowExecution(
 	 * @return status가 WAITING_APPROVAL로 바뀐 새 WorkFlowExecution입니다.
 	 */
 	public WorkFlowExecution waitingApproval(int stepIndex) {
-		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.WAITING_APPROVAL, stepIndex, this.context, this.output, this.errorMessage, this.createdAt, Instant.now(), this.requestedBy);
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.WAITING_APPROVAL, stepIndex, this.context, this.output, this.errorMessage, this.createdAt, Instant.now(), this.requestedBy, this.definitionSetId);
 	}
 
 	/**
@@ -158,7 +160,7 @@ public record WorkFlowExecution(
 	 * @return status가 PAUSED로 바뀐 새 WorkFlowExecution입니다.
 	 */
 	public WorkFlowExecution paused(int stepIndex) {
-		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.PAUSED, stepIndex, this.context, this.output, this.errorMessage, this.createdAt, Instant.now(), this.requestedBy);
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.PAUSED, stepIndex, this.context, this.output, this.errorMessage, this.createdAt, Instant.now(), this.requestedBy, this.definitionSetId);
 	}
 
 	/**
@@ -170,7 +172,7 @@ public record WorkFlowExecution(
 	 * @return status가 QUEUED(대기열에 들어감)이고 결과와 실패 사유가 비워진 새 WorkFlowExecution입니다.
 	 */
 	public WorkFlowExecution rewound(int stepIndex) {
-		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.QUEUED, stepIndex, this.context, null, null, this.createdAt, Instant.now(), this.requestedBy);
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.QUEUED, stepIndex, this.context, null, null, this.createdAt, Instant.now(), this.requestedBy, this.definitionSetId);
 	}
 
 	/**
@@ -185,6 +187,15 @@ public record WorkFlowExecution(
 	public String conversationIdOf(StepDefinition step) {
 		// sessionId가 없는 실행(재현 실행)은 대화 기억을 읽지도 쓰지도 않습니다.
 		return this.sessionId != null && StepDefinition.memoryOf(step) ? this.sessionId + ":" + step.id() : null;
+	}
+
+	/**
+	 * 이 실행이 쓸 정의 묶음 id를 적은 사본을 돌려줍니다. 실행을 시작(제출)할 때 한 번만 부릅니다.
+	 *
+	 * @param setId 정의 묶음 id
+	 */
+	public WorkFlowExecution withDefinitionSet(String setId) {
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, this.status, this.currentStepIndex, this.context, this.output, this.errorMessage, this.createdAt, this.updatedAt, this.requestedBy, setId);
 	}
 
 }

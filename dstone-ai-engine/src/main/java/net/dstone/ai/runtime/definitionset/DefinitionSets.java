@@ -27,6 +27,9 @@ import net.dstone.ai.common.loader.YamlDefinitionLoader;
 import net.dstone.ai.common.registry.AgentRegistry;
 import net.dstone.ai.common.registry.SkillRegistry;
 import net.dstone.ai.common.registry.WorkFlowRegistry;
+import net.dstone.ai.runtime.tool.StepRef;
+import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
+import net.dstone.ai.common.exec.ExecContext;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.LogUtil;
 
@@ -73,6 +76,9 @@ public class DefinitionSets extends BaseObject {
 	/** 지금 등록된 묶음 */
 	private volatile DefinitionSet current;
 
+	/** 돌고 있는 실행(실행 id)이 쓰는 묶음. Sub Agent가 다른 스레드에서 돌아도 같은 묶음을 찾도록 스레드가 아니라 실행 id에 묶습니다. */
+	private final Map<String, DefinitionSet> running = new java.util.concurrent.ConcurrentHashMap<String, DefinitionSet>();
+
 	/** 최근에 쓴 묶음(오래 안 쓴 것부터 밀려납니다). 접근은 이 객체로 잠급니다. */
 	private final Map<String, DefinitionSet> cache = new LinkedHashMap<String, DefinitionSet>(32, 0.75f, true) {
 		private static final long serialVersionUID = 1L;
@@ -91,15 +97,82 @@ public class DefinitionSets extends BaseObject {
 	 */
 	@PostConstruct
 	public void registerBoot() {
-		Map<String, String> files = this.readLiveFiles();
-		DefinitionSet set = this.assemble(files, null, "BOOT", null, this.liveMcpHash(), false);
-		this.current = set;
+		DefinitionSet set = this.registerLive("BOOT", null);
 		LogUtil.sysout("dstone-ai-engine definitionset: 현재 묶음 = " + set.id() + " (파일 " + set.files().size() + "개)");
+	}
+
+	/**
+	 * <pre>
+	 * 정의 폴더의 지금 파일로 묶음을 만들어 DB에 저장하고 현재 묶음으로 바꿉니다.
+	 * 정의 다시 읽기(DefinitionReloader)가 새 정의를 등록한 직후에 부릅니다. 내용이 그대로면 같은 id라 행이 늘지 않습니다.
+	 * </pre>
+	 *
+	 * @param source 만든 이유(BOOT, RELOAD, DESIGNER, ROLLBACK)
+	 * @param label  사람이 읽을 설명(없으면 null)
+	 */
+	public synchronized DefinitionSet registerLive(String source, String label) {
+		DefinitionSet before = this.current;
+		DefinitionSet set = this.assemble(this.readLiveFiles(), before == null ? null : before.id(), source, label, this.liveMcpHash(), false);
+		this.current = set;
+		return set;
 	}
 
 	/** 지금 등록된 묶음입니다. */
 	public DefinitionSet current() {
 		return this.current;
+	}
+
+	/**
+	 * <pre>
+	 * 실행이 쓸 묶음을 돌려줍니다. 실행에 묶음 id가 적혀 있으면 그 묶음이고, 비어 있으면(옛 실행, 시험용 실행) 현재 묶음입니다.
+	 * </pre>
+	 *
+	 * @param execution Workflow 실행(null이면 현재 묶음)
+	 */
+	public DefinitionSet of(WorkFlowExecution execution) {
+		return this.get(execution == null ? null : execution.definitionSetId());
+	}
+
+	/**
+	 * 돌고 있는 실행에 묶음을 이어 둡니다. 실행이 끝나거나 멈추면 unbind()로 풉니다(WorkFlowExecutor가 맡습니다).
+	 *
+	 * @param executionId 실행 id
+	 * @param set         그 실행이 쓸 묶음
+	 */
+	public void bind(String executionId, DefinitionSet set) {
+		this.running.put(executionId, set);
+	}
+
+	/**
+	 * 실행에 이어 둔 묶음을 풉니다.
+	 *
+	 * @param executionId 실행 id
+	 */
+	public void unbind(String executionId) {
+		this.running.remove(executionId);
+	}
+
+	/**
+	 * <pre>
+	 * step이 속한 실행의 묶음을 돌려줍니다. 돌고 있는 실행에 이어 둔 것이 없으면(채팅, SM 보조 화면처럼 실행 밖의 호출) 현재 묶음입니다.
+	 * AgentExecutor가 Skill과 Sub Agent를 찾을 때 씁니다.
+	 * </pre>
+	 *
+	 * @param stepRef 지금 도는 step(없으면 null)
+	 */
+	public DefinitionSet forStep(StepRef stepRef) {
+		DefinitionSet bound = stepRef == null || stepRef.executionId() == null ? null : this.running.get(stepRef.executionId());
+		return bound == null ? this.current : bound;
+	}
+
+	/**
+	 * <pre>
+	 * 지금 스레드에서 돌고 있는 실행의 묶음을 돌려줍니다(Tool이 실행의 묶음을 알아야 할 때). 실행 안이 아니면 현재 묶음입니다.
+	 * </pre>
+	 */
+	public DefinitionSet ofContext() {
+		Object execution = ExecContext.getInstance().get("WorkFlowExecution");
+		return this.of(execution instanceof WorkFlowExecution found ? found : null);
 	}
 
 	/**
@@ -159,8 +232,8 @@ public class DefinitionSets extends BaseObject {
 		LogUtil.sysout("dstone-ai-engine definitionset: 현재 묶음 = " + set.id() + " (" + set.source() + ")");
 	}
 
-	/** 메모리에 든 묶음을 모두 버립니다. 엔진을 다시 띄운 것처럼 DB에서 다시 만드는지 시험할 때 씁니다. */
-	void clearCache() {
+	/** 메모리에 든 묶음을 모두 버립니다(현재 묶음은 남습니다). 엔진을 다시 띄운 것처럼 DB에서 다시 만드는지 시험할 때 씁니다. */
+	public void clearCache() {
 		synchronized (this.cache) {
 			this.cache.clear();
 		}

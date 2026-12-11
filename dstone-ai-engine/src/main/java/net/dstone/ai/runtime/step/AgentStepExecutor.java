@@ -1,5 +1,6 @@
 package net.dstone.ai.runtime.step;
 
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -29,7 +30,7 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 public class AgentStepExecutor {
 
 	@Autowired
-	private AgentRegistry agentRegistry;
+	private DefinitionSets definitionSets;
 	@Autowired
 	private AgentExecutor agentExecutor;
 
@@ -47,7 +48,7 @@ public class AgentStepExecutor {
 	 * @param input           표현식을 계산해 채운 input입니다(Agent input 모양).
 	 */
 	public StepOutcome run(WorkFlowExecution execution, AgentStepDefinition step, Object input) {
-		AgentDefinition agent = this.agentRegistry.resolve(step.agent(), execution.caller());
+		AgentDefinition agent = this.definitionSets.of(execution).resolveAgent(step.agent(), execution.caller());
 		try {
 			
 			return StepOutcome.success(
