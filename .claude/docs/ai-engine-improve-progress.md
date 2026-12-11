@@ -20,7 +20,7 @@
 체크는 커밋까지 끝났을 때만 한다. 커밋 해시를 함께 적는다.
 
 ### M0 기준점
-- [ ] M0-1 미커밋 작업 확인(`ToolCallLog`, `RepeatCallGuardCallback`, `AgentExecutor`, `AgentDefinition`, `EnginePrompt`, `sm-verifier-agent` 3.3.0, docs 2개) → 테스트 통과 → 커밋. `bin/*.yml`은 커밋 안 함
+- [ ] M0-1 기준점 확인. 12-12 미커밋이던 작업(`ToolCallLog`, `RepeatCallGuardCallback`, `sm-verifier-agent` 3.3.0 등)은 다른 세션에서 `06219f72`로 이미 커밋됨. 남은 일: 그 커밋 기준으로 `mvn test -DskipTests=false` 통과 확인, 기준 커밋 해시를 여기에 적기
 
 ### M1 정의 묶음 · 지표 (끝나면 Opus 리뷰)
 - [ ] M1-1 테이블 3개 + `AI_WORKFLOW_EXECUTION.DEFINITION_SET_ID`, `DefinitionSet`·`DefinitionSets`(build/get/publish/current), 기동 시 BOOT 묶음 저장. 기준: 단위 테스트(같은 내용 → 같은 id, DB에서 다시 만들기)
