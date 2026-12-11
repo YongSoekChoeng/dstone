@@ -106,6 +106,10 @@ public class JavaCompileTool extends BaseObject {
 		if (!root.isDirectory()) {
 			return ToolOutcome.fail("원본 폴더가 없습니다: " + root);
 		}
+		// 데이터(SQL)만 바꾼 작업은 변경 폴더를 만들지 않습니다. 작업 폴더가 맞게 적혔을 때만 건너뜁니다.
+		if (!overlay.exists() && overlay.getAbsoluteFile().getParentFile() != null && overlay.getAbsoluteFile().getParentFile().isDirectory()) {
+			return ToolOutcome.pass("바꾼 소스가 없어 컴파일 확인을 건너뜁니다: " + overlay);
+		}
 		if (!overlay.isDirectory()) {
 			return ToolOutcome.fail("변경 폴더가 없습니다: " + overlay);
 		}

@@ -1,6 +1,7 @@
 package net.dstone.ai.tools.db;
 
 import java.io.Reader;
+import java.sql.Types;
 import java.sql.Clob;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
@@ -352,9 +353,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 				boolean scaleNull = columns.wasNull();
 				String remarks = oneLine(columns.getString("REMARKS"));
 				sb.append(columns.getInt("ORDINAL_POSITION")).append("  ").append(name).append(primaryKeys.contains(name) ? "(PK)" : "").append("  ").append(type);
-				if (size > 0) {
-					sb.append('(').append(size).append(!scaleNull && scale > 0 ? "," + scale : "").append(')');
-				}
+				sb.append(typeSize(columns.getInt("DATA_TYPE"), size, scaleNull ? 0 : scale));
 				sb.append("  ").append("NO".equals(columns.getString("IS_NULLABLE")) ? "NOT NULL" : "NULL");
 				if (remarks.length() > 0) {
 					sb.append("  ").append(remarks);
@@ -366,6 +365,29 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		}
 		appendMore(sb, total, shown);
 		return sb.toString();
+	}
+
+	/**
+	 * <pre>
+	 * 컬럼 타입 뒤에 붙일 크기입니다. DDL에 그대로 옮겨 적을 수 있는 것만 붙입니다.
+	 * 날짜·시각의 COLUMN_SIZE는 글자로 보일 때의 길이(DATETIME이면 19)라서 붙이면 'DATETIME(19)' 같은 잘못된 DDL이 됩니다.
+	 * </pre>
+	 */
+	static String typeSize(int dataType, int size, int scale) {
+		switch (dataType) {
+			case Types.CHAR:
+			case Types.VARCHAR:
+			case Types.NCHAR:
+			case Types.NVARCHAR:
+			case Types.BINARY:
+			case Types.VARBINARY:
+				return size > 0 ? "(" + size + ")" : "";
+			case Types.DECIMAL:
+			case Types.NUMERIC:
+				return size > 0 ? "(" + size + (scale > 0 ? "," + scale : "") + ")" : "";
+			default:
+				return "";
+		}
 	}
 
 	/** 결과 행을 "열1 | 열2" 모양으로 쓴다. 쓴 행 수를 돌려준다 */

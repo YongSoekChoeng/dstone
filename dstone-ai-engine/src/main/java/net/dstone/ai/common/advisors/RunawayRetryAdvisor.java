@@ -91,7 +91,17 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		+ "더 해야 할 확인이 있으면 Tool을 실제로 부르고, 없으면 지금까지 확인한 것으로 요구한 형식의 답을 답 글에 쓰십시오. "
 		+ "확인하지 못한 것은 확인하지 못했다고 적으십시오.";
 
+	/** JSON으로 답해야 하는 호출의 사용자 메시지에 들어가는 머리 문장입니다(AgentExecutor가 붙입니다). */
+	public static final String JSON_HEADER = "Your response must be a single JSON value only.";
+
+	/** 객체를 달라고 했는데 글로만 끝났을 때 붙이는 엔진 안내입니다. */
+	static final String PROSE_NOTE = "[엔진 안내] 바로 앞 응답은 요구한 JSON이 아니라 글이었습니다. 이미 한 일을 다시 하지 말고, 지금까지 한 일을 바탕으로 "
+		+ "요구한 JSON Schema 모양의 JSON 하나만 답 글에 쓰십시오. 하지 않은 일을 했다고 적지 마십시오.";
+
 	private final String agentId;
+
+	/** 글로만 끝나 다시 부른 적이 있는가 */
+	private boolean proseRetried;
 
 	/** 빈 답 때문에 다시 부른 횟수 */
 	private int silentRetries;
@@ -140,7 +150,35 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 				+ this.silentRetries + "/" + MAX_SILENT_RETRIES + ")");
 			response = callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, SILENT_NOTE, "버린 생각의 끝부분(참고)", reasoningTail(response.chatResponse())));
 		}
+		if (!this.proseRetried && isProseInsteadOfJson(chatClientRequest, response == null ? null : response.chatResponse())) {
+			this.proseRetried = true;
+			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] JSON 대신 글로 끝나 같은 대화로 한 번 다시 부릅니다");
+			String text = response.chatResponse().getResult().getOutput().getText();
+			String tail = text.length() <= REASONING_TAIL_CHARS ? text : "… " + text.substring(text.length() - REASONING_TAIL_CHARS);
+			response = callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, PROSE_NOTE, "바로 앞 응답(참고)", tail));
+		}
 		return response;
+	}
+
+	/** 객체 모양의 JSON을 달라고 한 호출인데, 마지막 답이 중괄호 하나 없는 글인가 */
+	static boolean isProseInsteadOfJson(ChatClientRequest request, ChatResponse response) {
+		if (response == null || response.getResult() == null || response.getResult().getMetadata() == null || request == null || request.prompt() == null) {
+			return false;
+		}
+		Generation result = response.getResult();
+		AssistantMessage output = result.getOutput();
+		if (output == null || !"STOP".equalsIgnoreCase(result.getMetadata().getFinishReason())
+			|| (output.getToolCalls() != null && !output.getToolCalls().isEmpty())
+			|| output.getText() == null || output.getText().isBlank() || output.getText().indexOf('{') >= 0) {
+			return false;
+		}
+		for (Message message : request.prompt().getInstructions()) {
+			String text = message instanceof UserMessage ? message.getText() : null;
+			if (text != null && text.contains(JSON_HEADER) && text.substring(text.indexOf(JSON_HEADER)).contains("\"properties\"")) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** 한 라운드를 부릅니다. 출력 한도에 걸린 라운드는 여기에서 다시 부릅니다. */

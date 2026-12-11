@@ -27,6 +27,9 @@ import net.dstone.common.utils.LogUtil;
  *   다른 Tool을 사이에 부름                   처음부터 다시 셉니다(고치고 다시 컴파일하는 것은 반복이 아닙니다)
  *   기다리는 용도의 Tool(@RepeatableTool, MCP의 repeatableTools)   세지 않고, 셈도 처음부터 다시 합니다
  *
+ *   같은 Tool + 같은 인자(결과는 달라도)     따로 셉니다. 화면 이동처럼 결과가 매번 조금씩 달라 위의 셈에 안 걸리는 반복을 잡습니다
+ *                                          (ANY_RESULT_NOTICE_AT번째부터 안내를 덧붙이고 ANY_RESULT_FAIL_AT번째에 중단)
+ *
  *   noticeAt번째(기본 3)부터     결과를 다시 싣지 않고 "같은 결과가 이미 위에 있다"는 안내를 줍니다
  *   failAt번째(기본 5)           AgentContractException을 던져 이 Agent 호출을 "반복 호출"로 끝냅니다
  *
@@ -49,9 +52,11 @@ public class RepeatCallGuardCallback implements ToolCallback {
 		private String lastKey;
 		private String lastResult;
 		private int count;
+		private int sameKeyCount;
 
 		/** 이번 호출을 적고, 같은 호출·같은 결과가 연달아 몇 번째인지 돌려줍니다. */
 		synchronized int record(String key, String result) {
+			this.sameKeyCount = key.equals(this.lastKey) ? this.sameKeyCount + 1 : 1;
 			if (key.equals(this.lastKey) && result.equals(this.lastResult)) {
 				this.count++;
 			} else {
@@ -60,6 +65,11 @@ public class RepeatCallGuardCallback implements ToolCallback {
 				this.count = 1;
 			}
 			return this.count;
+		}
+
+		/** 결과와 상관없이 같은 Tool, 같은 인자가 연달아 몇 번째인지입니다. */
+		synchronized int sameKeyCount() {
+			return this.sameKeyCount;
 		}
 
 		/**
@@ -80,8 +90,14 @@ public class RepeatCallGuardCallback implements ToolCallback {
 			this.lastKey = null;
 			this.lastResult = null;
 			this.count = 0;
+			this.sameKeyCount = 0;
 		}
 	}
+
+	/** 결과가 달라도 같은 호출이 이만큼 이어지면 안내를 덧붙입니다 */
+	static final int ANY_RESULT_NOTICE_AT = 12;
+	/** 결과가 달라도 같은 호출이 이만큼 이어지면 중단합니다. 로그를 거듭 읽는 일 같은 정상 반복보다 넉넉히 둡니다 */
+	static final int ANY_RESULT_FAIL_AT = 20;
 
 	private final ToolCallback delegate;
 	private final Tracker tracker;
@@ -163,6 +179,16 @@ public class RepeatCallGuardCallback implements ToolCallback {
 			LogUtil.sysout("dstone-ai-engine tool: agent[" + this.agentId + "]가 [" + name + "]를 같은 인자로 " + count
 				+ "번 연달아 불렀고 결과도 같아서 결과 대신 안내를 줬습니다.");
 			return notice(name, count, this.failAt);
+		}
+		// 두 상한 모두 반복 감지를 끈 설정(0)이면 보지 않습니다
+		int sameKey = this.tracker.sameKeyCount();
+		if (this.failAt > 0 && sameKey >= ANY_RESULT_FAIL_AT) {
+			throw new AgentContractException("반복 호출: agent[" + this.agentId + "]가 [" + name + "]를 같은 인자로 " + sameKey
+				+ "번 연달아 불러(결과는 달랐음) 중단했습니다. 인자: " + abbreviate(toolInput) + this.progressText());
+		}
+		if (this.noticeAt > 0 && sameKey >= ANY_RESULT_NOTICE_AT) {
+			return result + "\n(안내: " + name + "를 같은 인자로 " + sameKey + "번 연달아 불렀습니다. 더 불러도 달라지지 않으면 확인하지 못한 것으로 적고 최종 답을 내십시오. "
+				+ (this.failAt > 0 ? (ANY_RESULT_FAIL_AT - sameKey) + "번 더 부르면 중단됩니다." : "") + ")";
 		}
 		return result;
 	}

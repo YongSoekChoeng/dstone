@@ -1,5 +1,6 @@
 package net.dstone.ai.runtime.agent;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -50,6 +51,24 @@ class RepeatCallGuardTest {
 			log.result = (i + 1) + "줄";
 			assertThat(guarded.call("{\"filePath\":\"server.log\"}")).isEqualTo((i + 1) + "줄");
 		}
+	}
+
+	@Test
+	void 결과가_달라도_같은_호출이_스무_번이면_중단한다() {
+		FakeTool page = new FakeTool("browser_navigate", "화면");
+		ToolCallback guarded = this.guarded(page, false);
+
+		for (int i = 1; i < 20; i++) {
+			page.result = "화면 " + i;
+			assertThat(guarded.call("{\"url\":\"/home\"}")).startsWith("화면 " + i);
+		}
+		page.result = "화면 20";
+		assertThatThrownBy(new ThrowingCallable() {
+			@Override
+			public void call() {
+				guarded.call("{\"url\":\"/home\"}");
+			}
+		}).isInstanceOf(AgentContractException.class).hasMessageContaining("20번");
 	}
 
 	@Test

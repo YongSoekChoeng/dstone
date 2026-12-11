@@ -646,6 +646,34 @@ public class FileTool {
 			+ contents.substring(contents.length() - maxChars);
 	}
 
+	@ReplaySafe(write = { "baseDir", "fileFullPath" })
+	@Tool(description = "작업 폴더 baseDir 안에 잘못 만든 파일 하나를 지운다. baseDir 밖의 파일과 폴더는 지우지 않는다. "
+		+ "원본에서 없애야 하는 파일은 지우는 것이 아니라 삭제 목록에 적는다.")
+	public String deleteWorkFile(@ToolParam(description = "작업 폴더의 절대경로") String baseDir,
+			@ToolParam(description = "지울 파일의 절대경로(baseDir 아래)") String fileFullPath) {
+		try {
+			if (baseDir == null || baseDir.isBlank() || fileFullPath == null || fileFullPath.isBlank()) {
+				return "실패: baseDir과 fileFullPath를 모두 적어야 합니다.";
+			}
+			java.nio.file.Path base = java.nio.file.Paths.get(baseDir.trim()).toAbsolutePath().normalize();
+			java.nio.file.Path file = java.nio.file.Paths.get(fileFullPath.trim()).toAbsolutePath().normalize();
+			if (!file.startsWith(base) || file.equals(base)) {
+				return "실패: 작업 폴더(" + base + ") 아래의 파일만 지울 수 있습니다: " + file;
+			}
+			if (!java.nio.file.Files.isRegularFile(file)) {
+				return "실패: 파일이 없습니다: " + file;
+			}
+			// 링크를 거쳐 작업 폴더 밖을 가리키는 것도 막는다
+			if (!file.toRealPath().startsWith(base.toRealPath())) {
+				return "실패: 작업 폴더 밖을 가리키는 파일입니다: " + file;
+			}
+			java.nio.file.Files.delete(file);
+			return "지웠습니다: " + file;
+		} catch (java.io.IOException e) {
+			return "실패: 지우지 못했습니다: " + e.getMessage();
+		}
+	}
+
 	@ReplaySafe(write = { "fileFullPath" })
 	@Tool(description = "절대경로 filePath의 파일을 삭제한다. 사용자가 '파일 삭제' 등을 요청할 때 사용한다.")
 	public void deleteFile(@ToolParam String fileFullPath) {

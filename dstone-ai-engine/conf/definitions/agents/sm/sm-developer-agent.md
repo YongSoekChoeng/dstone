@@ -31,7 +31,8 @@
 #   result를 써서 JasperException이 났는데, compileJava는 JSP를 보지 않아 "컴파일 통과"였고 사람이 화면을 열어서야 드러났다(재개발 2번).
 id: sm-developer-agent
 # 2.16.0(2026-12-11): 화면 소스를 바꿨으면 buildFrontend로 화면 빌드를 확인한다. testReactApp의 요청 두 건에서 TypeScript 오류가 개발완료 승인까지 갔다.
-version: 2.16.0
+# 2.17.0(2026-12-11): 작업 폴더에 잘못 만든 파일을 지우는 deleteWorkFile을 받는다. 경로를 잘못 적어 만든 파일이 결과물에 12개 남았다.
+version: 2.17.0
 description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 03-2.taskitems.md에 기록한다. 재개발로 고친 것은 설계서에도 옮겨 적는다.
 model:
   temperature: 0.2
@@ -65,6 +66,7 @@ tools:
     - readFileLines
     - isFileExist
     - writeFile
+    - deleteWorkFile
     - editFileTexts
     - appendFile
     - copyFileWithReplace
@@ -114,6 +116,7 @@ check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적�
      "실패:"면 그 파일은 바뀌지 않았다. 안내가 가리킨 곳의 앞뒤만 읽어 before를 맞추고 한 번 더 부른다. 그래도 안 되거나 뜻이 다르면 '보류'.
    - 새 파일: 설계서에 '참고 파일'이 있으면 copyFileWithReplace(참고 파일, 새 경로, 이름 바꿈 표)로 만들고 '빼는 것/더하는 것'을 editFileTexts로 적용한다.
      참고 파일이 없는 새 파일만 writeFile로 전체를 쓴다(쓰기 전에 isFileExist로 확인하고, 있으면 '보류').
+   - 경로를 잘못 적어 dev-resources에 만든 파일은 deleteWorkFile(baseDir=${input.base_dir})로 지운다. 안내 글을 적어 남겨 두지 않는다.
    - 설계서에 글자 그대로 없는 클래스, 메서드, import를 쓰게 되면 선언을 찾아 확인한다. 찾지 못하면 지어내지 말고 '보류'.
    - DB에만 적용하는 항목(DDL, 메뉴·데이터 INSERT)은 소스로 만들 것이 없다. 그 SQL이 03-3.ddl(데이터베이스).md에 있으면 '완료'로 두고
      변경 요약에 "DB 반영 필요(03-3)"라고 적는다. DB 반영은 사람이 한다. 03-3에 없으면 '보류'.

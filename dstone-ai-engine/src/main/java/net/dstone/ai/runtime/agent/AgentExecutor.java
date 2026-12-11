@@ -425,7 +425,7 @@ public class AgentExecutor extends BaseObject {
 		StringBuilder question = new StringBuilder();
 		question.append(userMessage).append("\n");
 		question.append("-------------------------------------------------------------------------------").append("\n");
-		question.append("Your response must be a single JSON value only.").append("\n");
+		question.append(RunawayRetryAdvisor.JSON_HEADER).append("\n");
 		question.append("Do not include any explanations, markdown code blocks, or text outside the JSON.").append("\n");
 		question.append("The JSON value must strictly follow this JSON Schema:").append("\n");
 		question.append(JsonSchemaUtil.toPrettyJson(schema)).append("\n");

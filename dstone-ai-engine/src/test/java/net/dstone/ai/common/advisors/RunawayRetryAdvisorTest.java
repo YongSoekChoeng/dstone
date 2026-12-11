@@ -69,6 +69,27 @@ public class RunawayRetryAdvisorTest {
 	}
 
 	@Test
+	void 객체를_달라고_했는데_글로만_끝나면_안내를_붙여_한_번_다시_부른다() {
+		ChatClientRequest json = ChatClientRequest.builder().prompt(new Prompt(List.<Message>of(new UserMessage(
+			"개발하십시오\n" + RunawayRetryAdvisor.JSON_HEADER + "\n{\"type\":\"object\",\"properties\":{}}")))).build();
+		FakeChain chain = new FakeChain(List.of(prose("모든 작업이 완료되었습니다."), prose("{}")));
+		ChatClientResponse response = new RunawayRetryAdvisor("a").adviseCall(json, chain);
+
+		assertThat(chain.requests).hasSize(2);
+		assertThat(response.chatResponse().getResult().getOutput().getText()).isEqualTo("{}");
+
+		// JSON을 달라고 하지 않은 호출은 글이 정상입니다
+		FakeChain text = new FakeChain(List.of(prose("답입니다")));
+		new RunawayRetryAdvisor("a").adviseCall(request(), text);
+		assertThat(text.requests).hasSize(1);
+	}
+
+	private static ChatResponse prose(String text) {
+		AssistantMessage message = AssistantMessage.builder().content(text).build();
+		return new ChatResponse(List.of(new Generation(message, ChatGenerationMetadata.builder().finishReason("STOP").build())));
+	}
+
+	@Test
 	void 되풀이하다_한도에_걸린_라운드는_안내를_붙여_한_번_다시_부른다() {
 		FakeChain chain = new FakeChain(List.of(runaway(), toolCall()));
 		ChatClientResponse response = new RunawayRetryAdvisor("a").adviseCall(request(), chain);

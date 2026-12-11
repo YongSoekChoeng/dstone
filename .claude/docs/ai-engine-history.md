@@ -115,3 +115,12 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - `checkSources`에 `sourceDir`, `ruleSkills`를 더했다. `ruleSkills`(예: `projects/testB2bApp`) 아래 Skill 폴더의 `screen-check.yml`을 `tools.build.ScreenCheck`가 읽어 없는 CSS 클래스, 외부 주소의 자원, `style` 속성, 금지 패턴을 본다. 원본의 같은 경로 파일에 글자가 같은 줄은 지적하지 않는다. `error`는 `problems`(기존 '형식 오류 고치기'로 감), `warn`은 새 `warnings`(흐름을 막지 않음).
 - 프로젝트 Skill `skills/projects/testB2bApp/b2b-portal-ui`(목업 `docs/mockup/GIT_장비주문포털.html` 기준 UI 카탈로그)와 규칙 파일. `sm-developer-agent` 2.14.0, `sm-auto-fix-agent` 2.9.0이 같은 인자를 넘긴다.
 - 실측(`pending/`의 orders·cart·assets·quote·screen을 새 화면 파일로 옮긴 상황): error 0, warn 18(`style` 17, 바로 쓴 한글 문구 1 — 모두 Skill 관례상 맞는 지적). 처음 돌렸을 때 긴 문자열에서 정규식이 `StackOverflowError`를 냈고(소유 수량자로 고침), `classList.toggle('a', id==='b')`의 비교값을 클래스로 읽었다(인자 하나가 통째로 따옴표 글자일 때만 봄). 테스트 `ScreenCheckTest`(6). 규칙 파일이 Skill 참고 자료로 세져 Agent 9개에 'readFile 없음' 경고가 나서 `SkillTool.hasReferenceFiles`가 `screen-check.yml`(`Constants.Definition.SCREEN_CHECK_FILE`)을 빼게 했다. 실제 LLM으로 Workflow를 돌려 보지는 않았다.
+
+## 2026-12-11 testReactApp 10과제에서 드러난 결함 수정
+- 반복 호출: 결과가 매번 달라 감지를 피한 `browser_navigate` 반복(100회 이상)이 있었다. 같은 인자 호출만 세는 상한(12 안내, 20 중단)을 더했다. 일시정지는 step이 끝나야 적용된다(바꾸지 않음).
+- 객체를 요구한 호출이 중괄호 없는 글로 끝나면 같은 대화로 한 번 다시 부른다(`RunawayRetryAdvisor`).
+- `dbTableInfo`가 `DATETIME(19)`처럼 표시 길이를 붙이던 것을 문자·이진·DECIMAL에만 붙인다.
+- `compileJava`: 작업 폴더는 있고 변경 폴더가 없으면(데이터만 바꾼 작업) 통과로 건너뛴다.
+- `deleteWorkFile` 추가(작업 폴더 안의 파일만). sm 개발·자동 수정 Agent가 받는다.
+- sm 설계 Agent: 데이터 INSERT/UPDATE도 03-3에 적는다.
+- 남은 것: 데이터만 바꾼 작업의 테스트 DB 반영·검증, Agent 변경의 실제 실행 3회 확인.
