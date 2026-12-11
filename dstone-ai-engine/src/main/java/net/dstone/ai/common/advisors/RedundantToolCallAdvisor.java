@@ -20,6 +20,7 @@ import org.springframework.ai.chat.model.Generation;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import net.dstone.ai.runtime.metrics.GuardCounter;
 import net.dstone.ai.runtime.agent.ReadHistory;
 import net.dstone.ai.runtime.agent.RepeatCallGuardCallback;
 import net.dstone.ai.runtime.agent.SkillTool;
@@ -101,6 +102,9 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 	/** 그 응답들의 본문 가운데 가장 긴 것 */
 	private String longestText = "";
 
+	/** 호출을 끊을 때 세는 도구(없으면 세지 않습니다) */
+	private GuardCounter counter;
+
 	/**
 	 * @param agentId     이 호출의 Agent id입니다(로그용).
 	 * @param readHistory 이번 호출에서 받은 Skill을 적어 둔 장부입니다(SkillTool과 같은 것). 없으면 null(Skill은 따로 보지 않습니다)
@@ -127,6 +131,17 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 		this.used = used;
 		this.maxCalls = maxCalls;
 		this.budgetedNames = budgetedNames == null ? Set.of() : budgetedNames;
+		return this;
+	}
+
+	/**
+	 * 막을 때마다 실행 지표에 센다고 알립니다(없으면 세지 않습니다).
+	 *
+	 * @param counter 세는 도구
+	 * @return 자기 자신
+	 */
+	public RedundantToolCallAdvisor counter(GuardCounter counter) {
+		this.counter = counter;
 		return this;
 	}
 
@@ -175,6 +190,7 @@ public class RedundantToolCallAdvisor implements CallAdvisor {
 		}
 		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "]가 또 불러도 달라질 것이 없는 Tool(" + redundancy.toolNames + ")만 본문과 함께 불러서, 부른 것을 떼고 본문("
 			+ this.longestText.length() + "자)을 최종 답으로 삼았습니다(연속 " + this.streak + "번째).");
+		GuardCounter.hit(this.counter);
 		return response.mutate().chatResponse(withoutToolCalls(chatResponse, this.longestText)).build();
 	}
 

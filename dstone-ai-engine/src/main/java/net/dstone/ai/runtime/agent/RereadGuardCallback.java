@@ -14,6 +14,7 @@ import org.springframework.ai.tool.metadata.ToolMetadata;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import net.dstone.ai.runtime.metrics.GuardCounter;
 import net.dstone.ai.runtime.workflow.file.FileAccessRule;
 import net.dstone.ai.tools.file.FileTool;
 
@@ -54,6 +55,8 @@ public class RereadGuardCallback implements ToolCallback {
 	private final ToolCallback delegate;
 	private final ReadHistory history;
 	private final String agentId;
+	/** 가드가 막을 때 세는 도구(없으면 세지 않습니다) */
+	private GuardCounter counter;
 
 	/**
 	 * @param delegate 실제 Tool 호출을 맡는 원래 ToolCallback입니다.
@@ -64,6 +67,17 @@ public class RereadGuardCallback implements ToolCallback {
 		this.delegate = delegate;
 		this.history = history;
 		this.agentId = agentId;
+	}
+
+	/**
+	 * 막을 때마다 실행 지표에 센다고 알립니다(없으면 세지 않습니다).
+	 *
+	 * @param counter 세는 도구
+	 * @return 자기 자신
+	 */
+	public RereadGuardCallback counter(GuardCounter counter) {
+		this.counter = counter;
+		return this;
 	}
 
 	@Override
@@ -117,6 +131,7 @@ public class RereadGuardCallback implements ToolCallback {
 
 		String stamp = stampOf(path);
 		if (this.history.covers(key, stamp, from, to)) {
+			GuardCounter.hit(this.counter);
 			LOGGER.info("dstone-ai-engine tool: agent[" + this.agentId + "]가 이미 읽은 범위를 다시 읽으려 해서 [" + name + "]를 실행하지 않았습니다 - "
 				+ path + " " + from + "~" + (to == ReadHistory.END ? "끝" : String.valueOf(to)) + "줄");
 			return alreadyReadNotice(name, from, to);

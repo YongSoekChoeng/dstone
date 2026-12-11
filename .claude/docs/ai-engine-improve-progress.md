@@ -4,8 +4,8 @@
 
 ## 지금 상태
 
-- 마지막 갱신: 2026-12-12 (M1-2 완료)
-- 다음 할 일: **M1-3**
+- 마지막 갱신: 2026-12-12 (M1-3 완료)
+- 다음 할 일: **M1-R (Opus 리뷰, 사용자에게 알리고 대기)**
 - 하던 일(끊긴 경우): 없음
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
@@ -25,7 +25,7 @@
 ### M1 정의 묶음 · 지표 (끝나면 Opus 리뷰)
 - [x] M1-1 (커밋은 아래 기록) 테이블 3개 + `AI_WORKFLOW_EXECUTION.DEFINITION_SET_ID`, `DefinitionSet`·`DefinitionSets`(build/get/publish/current), 기동 시 BOOT 묶음 저장. 기준: 단위 테스트(같은 내용 → 같은 id, DB에서 다시 만들기)
 - [x] M1-2 (커밋은 아래 기록) 실행이 묶음을 쓰게 바꾸기(WorkFlowExecutionService 등 설계 4.1 표 전부). 기준: 4.3의 1~4번 테스트
-- [ ] M1-3 `AI_WORKFLOW_EXECUTION_METRIC`, `ExecutionMetrics`, 가드 횟수, 실행 관리 화면에 토큰. 기준: 4.3의 5번 테스트 + sm-workflow 실제 1회
+- [x] M1-3 (커밋은 아래 기록) `AI_WORKFLOW_EXECUTION_METRIC`, `ExecutionMetrics`, 가드 횟수, 실행 관리 화면에 토큰. 기준: 4.3의 5번 테스트 + sm-workflow 실제 1회
 - [ ] M1-R Opus 리뷰 (사용자에게 알리고 대기)
 
 ### M2 반복 평가 (M2-2 끝나면 Opus 리뷰)
@@ -75,3 +75,7 @@
   - ③ `StaticCheckTool`의 `DefinitionSets`는 `@Lazy`(순환: AgentRegistry→ConfigTool→StaticCheckTool→DefinitionSets). `resumePoint` 등의 "정의 버전이 시작할 때와 다름" 경고는 묶음 id가 없는 옛 실행에서만 뜨게 되어 그대로 둠.
   - 주의: `conf/application.yml`의 `dstone.ai.test.llmcall: true`라서 기본 시험은 대본형 테스트 46건을 건너뜀. 대본형까지 돌리려면 `-Ddstone.ai.test.llmcall=false`.
   - 남은 것: 묶음 폴더(`LOGS/dstone-ai-engine/definition-sets/`)는 지우는 정책이 없음(M1-R에서 정리 여부 결정). 실제 sm-workflow 1회 실행 확인은 M1-3 끝에 함께 한다.
+- 2026-12-12 M1-3: 실행 지표. `AI_WORKFLOW_EXECUTION_METRIC`를 개발 DB에 직접 반영(`06-upgrade-execution-metric-…sql`, 02 끝에도). `runtime.metrics`(`ExecutionMetrics`=StepEndListener, `ExecutionMetricStore`+`sqlmap/metrics/ExecutionMetricDao.xml`, `GuardCounter`). `AgentCallStatsAdvisor`가 회차마다 값을 더하고, 가드 5종(`RereadGuard`, `RepeatFailureGuard`, `RepeatCallGuard`, `ToolCallBudget`, `RedundantToolCallAdvisor`)이 막을 때 `GuardCounter.hit`. 실행 목록 API(`WorkFlowExecutionSummary`)에 `promptTokens/completionTokens/definitionSetId`, 실행 관리 화면은 기존 "현재 스텝" 칸에 토큰을 덧붙임(`현재 스텝 · 토큰`). 시험: `ExecutionMetricsTest` 4건(회차 3·Tool 2 각본), 옵트인 `ExecutionMetricStoreDbTest`(실제 DB UPSERT 확인), `ScriptedChatModel`이 회차마다 입력 100/출력 20 토큰을 알려 줌. 전체 482건 통과(대본 모드).
+  - 실제 확인: 8181 사본(`target/classes` + 클래스패스, 힙 1GB)에서 `sample-agent-basic-echo`를 실제 LLM으로 1회 돌려 실행에 묶음 id(`80c0aa84…`)와 지표(1회차, 입력 215/출력 38, 모델 qwen/qwen3.8-27b)가 DB에 남고 목록 API에 토큰이 나오는 것까지 봄. **sm-workflow 실제 실행은 하지 않음**(토큰 비용이 커서 B-1에서 사용자 승인 후 한다). 사본은 내렸고 8081 엔진은 옛 jar 그대로.
+  - 알아 둘 것: 모델 이름은 provider 응답의 모델명을 쓰고, 없으면 Agent 모델, 그것도 없으면 `provider:(기본)`. 엔진이 죽으면 step이 끝나지 않은 회차의 지표는 잃음(설계대로). 재현 실행(`replay-`)과 실행 밖 호출은 모으지 않음.
+  - M1-R에서 볼 것: ① 묶음 폴더 정리 정책 ② 바인딩(실행 id) 방식과 `ReplayService`가 현재 묶음을 쓰는 결정 ③ `StaticCheckTool`의 `@Lazy` ④ 8081 엔진에 새 코드를 올리는 시점(jar 재빌드가 필요해 사용자가 엔진을 멈출 수 있을 때).

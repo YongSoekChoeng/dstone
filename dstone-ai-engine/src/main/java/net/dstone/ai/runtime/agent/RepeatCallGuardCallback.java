@@ -9,6 +9,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 
+import net.dstone.ai.runtime.metrics.GuardCounter;
 import net.dstone.ai.common.exception.AgentContractException;
 import net.dstone.common.utils.LogUtil;
 
@@ -127,6 +128,8 @@ public class RepeatCallGuardCallback implements ToolCallback {
 	private final int failAt;
 	private Set<String> succeededTools;
 	private Set<String> writtenPaths;
+	/** 가드가 막을 때 세는 도구(없으면 세지 않습니다) */
+	private GuardCounter counter;
 
 	/**
 	 * @param delegate 실제 Tool 호출을 맡는 ToolCallback
@@ -143,6 +146,17 @@ public class RepeatCallGuardCallback implements ToolCallback {
 		this.exempt = exempt;
 		this.noticeAt = noticeAt;
 		this.failAt = failAt;
+	}
+
+	/**
+	 * 막을 때마다 실행 지표에 센다고 알립니다(없으면 세지 않습니다).
+	 *
+	 * @param counter 세는 도구
+	 * @return 자기 자신
+	 */
+	public RepeatCallGuardCallback counter(GuardCounter counter) {
+		this.counter = counter;
+		return this;
 	}
 
 	/**
@@ -195,10 +209,12 @@ public class RepeatCallGuardCallback implements ToolCallback {
 		this.tracker.remember(name, toolInput, result);
 		int count = this.tracker.record(key, result == null ? "" : result);
 		if (this.failAt > 0 && count >= this.failAt) {
+			GuardCounter.hit(this.counter);
 			throw new AgentContractException("반복 호출: agent[" + this.agentId + "]가 [" + name + "]를 같은 인자로 " + count
 				+ "번 연달아 불렀고 결과도 매번 같아서 중단했습니다. 인자: " + abbreviate(toolInput) + this.progressText());
 		}
 		if (this.noticeAt > 0 && count >= this.noticeAt) {
+			GuardCounter.hit(this.counter);
 			LogUtil.sysout("dstone-ai-engine tool: agent[" + this.agentId + "]가 [" + name + "]를 같은 인자로 " + count
 				+ "번 연달아 불렀고 결과도 같아서 결과 대신 안내를 줬습니다.");
 			return notice(name, count, this.failAt);
@@ -206,10 +222,12 @@ public class RepeatCallGuardCallback implements ToolCallback {
 		// 두 상한 모두 반복 감지를 끈 설정(0)이면 보지 않습니다
 		int sameKey = this.tracker.sameKeyCount();
 		if (this.failAt > 0 && sameKey >= ANY_RESULT_FAIL_AT) {
+			GuardCounter.hit(this.counter);
 			throw new AgentContractException("반복 호출: agent[" + this.agentId + "]가 [" + name + "]를 같은 인자로 " + sameKey
 				+ "번 연달아 불러(결과는 달랐음) 중단했습니다. 인자: " + abbreviate(toolInput) + this.progressText());
 		}
 		if (this.noticeAt > 0 && sameKey >= ANY_RESULT_NOTICE_AT) {
+			GuardCounter.hit(this.counter);
 			return result + "\n(안내: " + name + "를 같은 인자로 " + sameKey + "번 연달아 불렀습니다. 더 불러도 달라지지 않으면 확인하지 못한 것으로 적고 최종 답을 내십시오. "
 				+ (this.failAt > 0 ? (ANY_RESULT_FAIL_AT - sameKey) + "번 더 부르면 중단됩니다." : "") + ")";
 		}

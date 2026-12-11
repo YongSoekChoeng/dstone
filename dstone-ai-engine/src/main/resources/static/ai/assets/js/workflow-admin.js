@@ -271,11 +271,20 @@ var DstoneAiWorkflowAdmin = (function () {
 		return "<td><span class=\"wa-cell-ellipsis\" title=\"" + escapeHtml(parts.join("\n")) + "\">" + escapeHtml(parts.join(" · ")) + "</span></td>";
 	}
 
+	// 토큰 수를 읽기 쉽게 줄인다(1234 -> 1.2k).
+	function formatCount(n) {
+		n = Number(n) || 0;
+		return n >= 1000000 ? (n / 1000000).toFixed(1) + "M" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n);
+	}
+
 	// 현재 스텝 칸. step id를 보여 주고, 길면 말줄임 + 풍선 도움말로 전체를 보여 준다.
 	// id 기록이 생기기 전에 시작한 옛 실행이면 순번(1부터)만 보여 준다.
 	function currentStepCell(row) {
 		var text = row.currentStepId ? row.currentStepId : "#" + (row.currentStepIndex + 1);
-		return "<td><span class=\"wa-cell-ellipsis\" title=\"" + escapeHtml(text) + "\">" + escapeHtml(text) + "</span></td>";
+		// 토큰은 같은 칸에 덧붙인다(줄을 늘리지 않는다). 지표가 없는 옛 실행은 붙이지 않는다.
+		var tokens = row.promptTokens == null ? "" : "토큰 입력 " + formatCount(row.promptTokens) + " / 출력 " + formatCount(row.completionTokens);
+		var shown = tokens ? text + " · " + tokens : text;
+		return "<td><span class=\"wa-cell-ellipsis\" title=\"" + escapeHtml(shown) + "\">" + escapeHtml(shown) + "</span></td>";
 	}
 
 	// [이전] 1 2 3 [다음]. 지금 페이지 앞뒤로 두 개씩만 보여 준다.

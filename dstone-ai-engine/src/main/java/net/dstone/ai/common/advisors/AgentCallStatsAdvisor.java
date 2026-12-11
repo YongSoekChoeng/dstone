@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import net.dstone.ai.runtime.metrics.ExecutionMetrics;
+import net.dstone.ai.runtime.tool.StepRef;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClientRequest;
@@ -52,6 +54,11 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 	private final long startedAt = System.currentTimeMillis();
 	private final Map<String, Integer> toolCounts = new TreeMap<String, Integer>();
 
+	/** 실행 지표를 모으는 곳과 이 호출이 속한 step, 모델입니다. 없으면(채팅 등 실행 밖 호출) 지표는 모으지 않습니다. */
+	private final ExecutionMetrics metrics;
+	private final StepRef stepRef;
+	private final String model;
+
 	private int rounds = 0;
 	private long promptTokens = 0;
 	private long completionTokens = 0;
@@ -60,7 +67,20 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 	 * @param agentId 이 호출의 Agent id입니다.
 	 */
 	public AgentCallStatsAdvisor(String agentId) {
+		this(agentId, null, null, null);
+	}
+
+	/**
+	 * @param agentId 이 호출의 Agent id입니다.
+	 * @param metrics 회차마다 값을 더할 지표 장부입니다(없으면 null).
+	 * @param stepRef 이 호출이 속한 step입니다(없으면 null).
+	 * @param model   쓰는 모델입니다(모르면 null).
+	 */
+	public AgentCallStatsAdvisor(String agentId, ExecutionMetrics metrics, StepRef stepRef, String model) {
 		this.agentId = agentId;
+		this.metrics = metrics;
+		this.stepRef = stepRef;
+		this.model = model;
 	}
 
 	@Override
@@ -125,6 +145,14 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 		}
 		// 숫자를 받아 갈 쪽이 있으면 그쪽에도 더합니다(AgentCallStats.begin()을 부른 스레드만).
 		AgentCallStats.add(requestedNames, prompt, completion);
+		if (this.metrics != null) {
+			// provider가 응답에 모델명을 담아 주면 그것을, 아니면 호출할 때 알려 준 이름(Agent의 모델, 없으면 provider 기본)을 씁니다.
+			String usedModel = this.model;
+			if (response != null && response.getMetadata() != null && response.getMetadata().getModel() != null && !response.getMetadata().getModel().isBlank()) {
+				usedModel = response.getMetadata().getModel();
+			}
+			this.metrics.round(this.stepRef, this.agentId, usedModel, prompt, completion, requestedNames.size(), elapsedMs);
+		}
 
 		String line = "dstone-ai-engine agent: agent[" + this.agentId + "] " + this.rounds + "회차 " + elapsedMs + "ms" + roundTokens
 			+ (requested.length() == 0 ? ", Tool 요청 없음" : ", Tool 요청 [" + requested + "]") + (requested.length() == 0 ? "" : saidText(said));

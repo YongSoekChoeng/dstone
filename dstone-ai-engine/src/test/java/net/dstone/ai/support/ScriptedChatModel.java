@@ -9,6 +9,8 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -41,6 +43,10 @@ import reactor.core.publisher.Flux;
  * </pre>
  */
 public class ScriptedChatModel implements ChatModel {
+
+	/** 미리 넣은 답을 돌려줄 때 회차마다 알려 주는 토큰 수 */
+	public static final int PROMPT_TOKENS_PER_ROUND = 100;
+	public static final int COMPLETION_TOKENS_PER_ROUND = 20;
 
 	/** true면 실제 provider를 부릅니다(dstone.ai.test.llmcall). */
 	private final boolean llmCall;
@@ -236,7 +242,8 @@ public class ScriptedChatModel implements ChatModel {
 			}
 			List<Generation> generations = new ArrayList<Generation>();
 			generations.add(new Generation(message));
-			return new ChatResponse(generations);
+			// 회차마다 입력 100, 출력 20 토큰을 썼다고 알려 줍니다(지표를 세는 시험이 합계를 확인할 수 있게)
+			return new ChatResponse(generations, ChatResponseMetadata.builder().usage(new DefaultUsage(Integer.valueOf(PROMPT_TOKENS_PER_ROUND), Integer.valueOf(COMPLETION_TOKENS_PER_ROUND))).build());
 		}
 	}
 

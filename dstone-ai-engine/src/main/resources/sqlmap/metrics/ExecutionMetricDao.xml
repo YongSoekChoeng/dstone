@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- Workflow 실행 지표(AI_WORKFLOW_EXECUTION_METRIC).
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 06-upgrade-execution-metric-postgresql-dstone-ai.sql)
+     runtime.metrics.ExecutionMetricStore 가 쓴다 -->
+<mapper namespace="net.dstone.ai.runtime.metrics.ExecutionMetricStore">
+
+    <!-- 같은 (실행, step, Agent)가 있으면 숫자를 더한다 -->
+    <insert id="upsertMetric" parameterType="java.util.Map">
+        INSERT INTO AI_WORKFLOW_EXECUTION_METRIC
+            (EXECUTION_ID, STEP_ID, AGENT_ID, MODEL, CALLS, ROUNDS, PROMPT_TOKENS, COMPLETION_TOKENS, TOOL_CALLS, GUARD_HITS, ELAPSED_MS)
+        VALUES
+            (#{executionId}, #{stepId}, #{agentId}, #{model, jdbcType=VARCHAR}, #{calls}, #{rounds}, #{promptTokens}, #{completionTokens}, #{toolCalls}, #{guardHits}, #{elapsedMs})
+        ON CONFLICT (EXECUTION_ID, STEP_ID, AGENT_ID)
+        DO UPDATE SET MODEL = COALESCE(EXCLUDED.MODEL, AI_WORKFLOW_EXECUTION_METRIC.MODEL)
+                    , CALLS = AI_WORKFLOW_EXECUTION_METRIC.CALLS + EXCLUDED.CALLS
+                    , ROUNDS = AI_WORKFLOW_EXECUTION_METRIC.ROUNDS + EXCLUDED.ROUNDS
+                    , PROMPT_TOKENS = AI_WORKFLOW_EXECUTION_METRIC.PROMPT_TOKENS + EXCLUDED.PROMPT_TOKENS
+                    , COMPLETION_TOKENS = AI_WORKFLOW_EXECUTION_METRIC.COMPLETION_TOKENS + EXCLUDED.COMPLETION_TOKENS
+                    , TOOL_CALLS = AI_WORKFLOW_EXECUTION_METRIC.TOOL_CALLS + EXCLUDED.TOOL_CALLS
+                    , GUARD_HITS = AI_WORKFLOW_EXECUTION_METRIC.GUARD_HITS + EXCLUDED.GUARD_HITS
+                    , ELAPSED_MS = AI_WORKFLOW_EXECUTION_METRIC.ELAPSED_MS + EXCLUDED.ELAPSED_MS
+                    , UPDATED_AT = now()
+    </insert>
+
+    <select id="selectByExecution" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT STEP_ID AS "stepId"
+             , AGENT_ID AS "agentId"
+             , MODEL AS "model"
+             , CALLS AS "calls"
+             , ROUNDS AS "rounds"
+             , PROMPT_TOKENS AS "promptTokens"
+             , COMPLETION_TOKENS AS "completionTokens"
+             , TOOL_CALLS AS "toolCalls"
+             , GUARD_HITS AS "guardHits"
+             , ELAPSED_MS AS "elapsedMs"
+          FROM AI_WORKFLOW_EXECUTION_METRIC
+         WHERE EXECUTION_ID = #{executionId}
+         ORDER BY STEP_ID, AGENT_ID
+    </select>
+
+    <!-- 실행 목록 화면용: 실행마다 토큰 합계 -->
+    <select id="selectTotals" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT EXECUTION_ID AS "executionId"
+             , SUM(PROMPT_TOKENS) AS "promptTokens"
+             , SUM(COMPLETION_TOKENS) AS "completionTokens"
+             , SUM(GUARD_HITS) AS "guardHits"
+          FROM AI_WORKFLOW_EXECUTION_METRIC
+         WHERE EXECUTION_ID IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+         GROUP BY EXECUTION_ID
+    </select>
+
+</mapper>

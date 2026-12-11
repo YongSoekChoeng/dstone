@@ -53,6 +53,8 @@ import net.dstone.ai.common.registry.AgentRegistry;
 import net.dstone.ai.common.registry.SkillRegistry;
 import net.dstone.ai.common.schema.JsonSchemaUtil;
 import net.dstone.ai.runtime.definitionset.DefinitionSet;
+import net.dstone.ai.runtime.metrics.ExecutionMetrics;
+import net.dstone.ai.runtime.metrics.GuardCounter;
 import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.runtime.prompt.EnginePrompt;
 import net.dstone.ai.runtime.tool.StepRef;
@@ -153,6 +155,8 @@ public class AgentExecutor extends BaseObject {
 	private AgentRegistry agentRegistry;
 	@Autowired
 	private DefinitionSets definitionSets;
+	@Autowired
+	private ExecutionMetrics executionMetrics;
 	@Autowired
 	private Environment environment;
 
@@ -757,7 +761,8 @@ public class AgentExecutor extends BaseObject {
 		// Tool 호출 횟수 장부입니다. 횟수를 세는 Tool들(ToolCallBudgetCallback)과, 한도를 다 쓴 뒤의 응답을 끝내는 RedundantToolCallAdvisor가 함께 봅니다.
 		int maxCalls = this.maxToolCalls(agent);
 		AtomicInteger usedCalls = new AtomicInteger();
-		List<ToolCallback> budgetedTools = this.budgeted(agent, tools, succeededTools, writtenPaths, readHistory, repeatTracker, usedCalls, maxCalls);
+		GuardCounter guardCounter = new GuardCounter(this.executionMetrics, stepRef, agent.id());
+		List<ToolCallback> budgetedTools = this.budgeted(agent, tools, succeededTools, writtenPaths, readHistory, repeatTracker, usedCalls, maxCalls, guardCounter);
 		Set<String> budgetedNames = new HashSet<String>();
 		for (ToolCallback budgetedTool : budgetedTools) {
 			budgetedNames.add(budgetedTool.getToolDefinition().name());
@@ -785,7 +790,7 @@ public class AgentExecutor extends BaseObject {
 		// 그 자리에서 끝냅니다(RedundantToolCallAdvisor). Tool 호출이 하나라도 있어야 의미가 있습니다.
 		if (!callbacks.isEmpty()
 			&& this.environment.getProperty(Constants.Agent.REDUNDANT_TOOL_END, Boolean.class, Boolean.TRUE).booleanValue()) {
-			spec = spec.advisors(new RedundantToolCallAdvisor(agent.id(), readHistory, repeatTracker).budget(usedCalls, maxCalls, budgetedNames));
+			spec = spec.advisors(new RedundantToolCallAdvisor(agent.id(), readHistory, repeatTracker).counter(guardCounter).budget(usedCalls, maxCalls, budgetedNames));
 		}
 
 		// 같은 생각을 되풀이하다 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드는, 대화를 그대로 두고 한 번 다시 부릅니다(RunawayRetryAdvisor).
@@ -794,7 +799,10 @@ public class AgentExecutor extends BaseObject {
 		}
 
 		// LLM 호출 횟수, Tool별 호출 횟수, 토큰을 로그에 남깁니다(Tool이 없어도 붙입니다).
-		spec = spec.advisors(new AgentCallStatsAdvisor(agent.id()));
+		// 지표에 적는 모델 이름입니다. Agent나 호출이 모델을 정하지 않았으면 provider의 기본 모델을 쓴다는 뜻으로 provider 이름을 적습니다.
+		String metricModel = model != null ? model : provider + ":(기본)";
+		this.executionMetrics.call(stepRef, agent.id(), metricModel);
+		spec = spec.advisors(new AgentCallStatsAdvisor(agent.id(), this.executionMetrics, stepRef, metricModel));
 
 		// LLM 요청 한 번마다 provider별 동시 요청 수를 묶고, 429를 받으면 쉬었다가 다시 보냅니다(LlmCallGate).
 		spec = this.gated(spec, provider, agent.id());
@@ -1017,9 +1025,10 @@ public class AgentExecutor extends BaseObject {
 	 * @param readHistory    이 호출에서 읽은 파일 범위 장부. 주면 같은 범위를 다시 읽지 못하게 막습니다(RereadGuardCallback). 끄면 null
 	 * @param used           지금까지 부른 횟수. 여기서 감싼 Tool들과 RedundantToolCallAdvisor가 함께 봅니다
 	 * @param maxCalls       부를 수 있는 횟수(maxToolCalls())
+	 * @param counter        가드가 막을 때 실행 지표에 세는 도구
 	 */
 	private List<ToolCallback> budgeted(AgentDefinition agent, List<ToolCallback> callbacks, Set<String> succeededTools, Set<String> writtenPaths, ReadHistory readHistory,
-			RepeatCallGuardCallback.Tracker repeatTracker, AtomicInteger used, int maxCalls) {
+			RepeatCallGuardCallback.Tracker repeatTracker, AtomicInteger used, int maxCalls, GuardCounter counter) {
 		// 꼭 해야 하는 Tool(requiredTools)을 아직 못 했으면 마지막 몇 번은 그 Tool 몫으로 남겨 둡니다(ToolCallBudgetCallback).
 		AtomicInteger reserveRefusals = new AtomicInteger();
 		// 같은 Tool을 같은 인자로 다시 불러 또 실패할 호출을 막는 기억입니다(RepeatFailureGuardCallback). 이 호출의 Tool들이 함께 씁니다.
@@ -1030,15 +1039,15 @@ public class AgentExecutor extends BaseObject {
 		List<ToolCallback> result = new ArrayList<>(callbacks.size());
 		for (ToolCallback callback : callbacks) {
 			// 다시 읽기 막기는 횟수 세기보다 안쪽에 둡니다. 막은 호출도 한 번으로 셉니다.
-			ToolCallback inner = readHistory == null ? callback : new RereadGuardCallback(callback, readHistory, agent.id());
+			ToolCallback inner = readHistory == null ? callback : new RereadGuardCallback(callback, readHistory, agent.id()).counter(counter);
 			// 같은 인자로 이미 실패한 호출은 실행하지 않습니다. 막은 호출도 바깥의 횟수 세기에서 한 번으로 셉니다.
-			inner = new RepeatFailureGuardCallback(inner, failures, agent.id());
+			inner = new RepeatFailureGuardCallback(inner, failures, agent.id()).counter(counter);
 			// 같은 호출·같은 결과가 연달아 나오면 안내하거나 중단합니다. 안쪽 포장지가 돌려준 같은 안내가 되풀이되는 것도 셉니다.
 			// 횟수 세기(ToolCallBudgetCallback)보다 안쪽에 둬서, 거기서 붙이는 "남은 횟수" 안내 때문에 결과가 달라 보이지 않게 합니다.
 			boolean repeatable = this.configTool.isRepeatable(callback.getToolDefinition().name());
-			inner = new RepeatCallGuardCallback(inner, repeatTracker, agent.id(), repeatable, repeatNoticeAt, repeatFailAt).progress(succeededTools, writtenPaths);
+			inner = new RepeatCallGuardCallback(inner, repeatTracker, agent.id(), repeatable, repeatNoticeAt, repeatFailAt).progress(succeededTools, writtenPaths).counter(counter);
 			result.add(new ToolCallBudgetCallback(inner, agent.id(), used, maxCalls, succeededTools, requiredTools, reserveRefusals, writtenPaths)
-				.prerequisites(agent.toolPrerequisites()));
+				.prerequisites(agent.toolPrerequisites()).counter(counter));
 		}
 		return result;
 	}

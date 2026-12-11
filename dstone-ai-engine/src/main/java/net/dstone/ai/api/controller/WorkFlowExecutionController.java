@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import net.dstone.ai.runtime.metrics.ExecutionMetricStore;
 import net.dstone.ai.api.dto.WorkFlowFileContent;
 import net.dstone.ai.api.dto.RewindPoint;
 import net.dstone.ai.api.dto.WorkFlowDecisionRequest;
@@ -56,6 +57,8 @@ import net.dstone.common.biz.BaseController;
 @RestController
 @RequestMapping("/api/ai/workflow/executions")
 public class WorkFlowExecutionController extends BaseController {
+	@Autowired
+	private ExecutionMetricStore metricStore;
 	@Autowired
 	private ExecutionAccess executionAccess;
 
@@ -105,13 +108,36 @@ public class WorkFlowExecutionController extends BaseController {
 		List<WorkFlowExecutionSummary> summaries = new ArrayList<WorkFlowExecutionSummary>();
 		java.util.Map<String, List<net.dstone.ai.common.security.ExecutionParticipant>> participants = this.workFlowExecutionService.participantsOf(executions);
 		java.util.Map<String, String> references = this.workFlowExecutionService.referencesOf(executions);
+		java.util.Map<String, Map<String, Object>> tokens = this.tokensOf(executions);
 		for (WorkFlowExecution execution : executions) {
 			// 업무 규칙이 맡은 실행은 볼 수 있는 사람의 목록에만 담습니다(전체 건수는 거르기 전 값입니다).
 			if (this.executionAccess.canRead(servletRequest, execution)) {
-				summaries.add(WorkFlowExecutionSummary.from(execution).withParticipants(participants.get(execution.executionId())).withReference(references.get(execution.executionId())));
+				summaries.add(WorkFlowExecutionSummary.from(execution).withParticipants(participants.get(execution.executionId())).withReference(references.get(execution.executionId())).withTokens(this.numberOf(tokens, execution.executionId(), "promptTokens"), this.numberOf(tokens, execution.executionId(), "completionTokens")));
 			}
 		}
 		return new WorkFlowExecutionPage(summaries, this.workFlowExecutionService.count(status, workflowId, executionId, caller, requestedBy), safePage, safeSize);
+	}
+
+	/** 실행들의 토큰 합계를 실행 id별로 읽습니다. 읽지 못해도 목록은 보이도록 비어 있는 맵을 돌려줍니다. */
+	private java.util.Map<String, Map<String, Object>> tokensOf(List<WorkFlowExecution> executions) {
+		java.util.Map<String, Map<String, Object>> result = new java.util.HashMap<String, Map<String, Object>>();
+		List<String> ids = new ArrayList<String>();
+		for (WorkFlowExecution execution : executions) {
+			ids.add(execution.executionId());
+		}
+		try {
+			for (Map<String, Object> row : this.metricStore.totalsOf(ids)) {
+				result.put(String.valueOf(row.get("executionId")), row);
+			}
+		} catch (RuntimeException e) {
+			// 지표 테이블이 아직 없는 DB에서도 목록은 떠야 합니다.
+		}
+		return result;
+	}
+
+	private Long numberOf(java.util.Map<String, Map<String, Object>> tokens, String executionId, String name) {
+		Map<String, Object> row = tokens.get(executionId);
+		return row == null || row.get(name) == null ? null : Long.valueOf(((Number) row.get(name)).longValue());
 	}
 
 	/**

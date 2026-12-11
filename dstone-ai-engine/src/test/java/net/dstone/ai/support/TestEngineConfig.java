@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.core.RedisTemplate;
 
 import net.dstone.ai.runtime.definitionset.DefinitionSetStore;
+import net.dstone.ai.runtime.metrics.ExecutionMetricStore;
 import net.dstone.ai.sm.common.SmStore;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileStore;
@@ -24,6 +25,7 @@ import net.dstone.ai.runtime.workflow.file.WorkFlowFileStore;
  *   빈                              대신하는 것            왜 필요한가
  *   InMemoryWorkFlowExecutionStore  PostgreSQL 실행 기록   WorkFlowExecutor가 step마다 실행 상태를 저장합니다
  *   InMemoryWorkFlowFileStore       PostgreSQL 파일 기록   파일 Tool이 step별로 읽고 쓴 파일을 기록합니다
+ *   InMemoryExecutionMetricStore    PostgreSQL 실행 지표   step이 끝날 때 Agent별 회차·토큰을 더해 씁니다
  *   InMemoryDefinitionSetStore      PostgreSQL 정의 묶음   기동 때 만든 정의 묶음을 저장합니다
  *   SmStore(Mockito)                PostgreSQL 업무 요청   실행 권한을 볼 때 요청에 딸린 실행인지 묻습니다(대역은 늘 아니라고 답합니다)
  *   DataSource(Mockito)             PostgreSQL 접속        ConfigMapper가 MyBatis 세션을 만들려면 DataSource가 있어야 합니다(쓰이지는 않음)
@@ -43,6 +45,13 @@ public class TestEngineConfig {
 	@Primary
 	public WorkFlowExecutionStore inMemoryWorkFlowExecutionStore() {
 		return new InMemoryWorkFlowExecutionStore();
+	}
+
+	/** DB 대신 메모리에 실행 지표를 둡니다. */
+	@Bean
+	@Primary
+	public ExecutionMetricStore inMemoryExecutionMetricStore() {
+		return new InMemoryExecutionMetricStore();
 	}
 
 	/** DB 대신 메모리에 정의 묶음을 둡니다. */

@@ -11,6 +11,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 
+import net.dstone.ai.runtime.metrics.GuardCounter;
 import net.dstone.ai.common.exception.AgentContractException;
 import net.dstone.ai.runtime.workflow.file.FileAccessRule;
 import net.dstone.common.utils.LogUtil;
@@ -64,6 +65,8 @@ public class ToolCallBudgetCallback implements ToolCallback {
 	private final List<String> requiredTools;
 	private final AtomicInteger reserveRefusals;
 	private final Set<String> writtenPaths;
+	/** 가드가 막을 때 세는 도구(없으면 세지 않습니다) */
+	private GuardCounter counter;
 	private Map<String, List<String>> prerequisites = Map.of();
 
 	/**
@@ -123,6 +126,17 @@ public class ToolCallBudgetCallback implements ToolCallback {
 		return this;
 	}
 
+	/**
+	 * 막을 때마다 실행 지표에 센다고 알립니다(없으면 세지 않습니다).
+	 *
+	 * @param counter 세는 도구
+	 * @return 자기 자신
+	 */
+	public ToolCallBudgetCallback counter(GuardCounter counter) {
+		this.counter = counter;
+		return this;
+	}
+
 	@Override
 	public ToolDefinition getToolDefinition() {
 		return this.delegate.getToolDefinition();
@@ -144,6 +158,7 @@ public class ToolCallBudgetCallback implements ToolCallback {
 		}
 		String early = this.tooEarly();
 		if (early != null) {
+			GuardCounter.hit(this.counter);
 			return this.withNotice(early, count);
 		}
 		return this.withNotice(this.recorded(this.delegate.call(toolInput), toolInput), count);
@@ -160,6 +175,7 @@ public class ToolCallBudgetCallback implements ToolCallback {
 		}
 		String early = this.tooEarly();
 		if (early != null) {
+			GuardCounter.hit(this.counter);
 			return this.withNotice(early, count);
 		}
 		return this.withNotice(this.recorded(this.delegate.call(toolInput, toolContext), toolInput), count);
@@ -189,6 +205,7 @@ public class ToolCallBudgetCallback implements ToolCallback {
 	 * @throws AgentContractException 안내를 MAX_REFUSALS번 돌려준 뒤에도 또 불렀을 때
 	 */
 	private String refused(int count) {
+		GuardCounter.hit(this.counter);
 		if (count > this.maxCalls + MAX_REFUSALS) {
 			throw new AgentContractException("agent[" + this.agentId + "]가 Tool 호출 한도(" + this.maxCalls + "번)를 다 쓴 뒤에도 Tool을 계속 불러서 중단했습니다. "
 				+ "같은 조회를 되풀이하지 않도록 prompt를 고치거나, 정말 많이 불러야 하는 일이면 Agent의 maxToolCalls를 올리십시오.");
@@ -216,6 +233,7 @@ public class ToolCallBudgetCallback implements ToolCallback {
 	 * @throws AgentContractException 안내를 MAX_REFUSALS번 돌려준 뒤에도 또 다른 Tool을 불렀을 때
 	 */
 	private String saveFirst() {
+		GuardCounter.hit(this.counter);
 		int refusals = this.reserveRefusals.incrementAndGet();
 		String names = String.join(", ", this.requiredTools);
 		if (refusals > MAX_REFUSALS) {

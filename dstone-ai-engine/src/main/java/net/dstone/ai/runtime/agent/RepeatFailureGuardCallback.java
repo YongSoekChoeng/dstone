@@ -7,6 +7,7 @@ import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 
+import net.dstone.ai.runtime.metrics.GuardCounter;
 import net.dstone.ai.runtime.workflow.file.FileAccessRule;
 import net.dstone.common.utils.LogUtil;
 
@@ -34,6 +35,8 @@ public class RepeatFailureGuardCallback implements ToolCallback {
 	private final ToolCallback delegate;
 	private final Map<String, String> failures;
 	private final String agentId;
+	/** 가드가 막을 때 세는 도구(없으면 세지 않습니다) */
+	private GuardCounter counter;
 
 	/**
 	 * @param delegate 실제 Tool 호출을 맡는 ToolCallback입니다.
@@ -44,6 +47,17 @@ public class RepeatFailureGuardCallback implements ToolCallback {
 		this.delegate = delegate;
 		this.failures = failures;
 		this.agentId = agentId;
+	}
+
+	/**
+	 * 막을 때마다 실행 지표에 센다고 알립니다(없으면 세지 않습니다).
+	 *
+	 * @param counter 세는 도구
+	 * @return 자기 자신
+	 */
+	public RepeatFailureGuardCallback counter(GuardCounter counter) {
+		this.counter = counter;
+		return this;
 	}
 
 	@Override
@@ -74,6 +88,7 @@ public class RepeatFailureGuardCallback implements ToolCallback {
 		if (previous == null) {
 			return null;
 		}
+		GuardCounter.hit(this.counter);
 		String name = this.delegate.getToolDefinition().name();
 		LogUtil.sysout("dstone-ai-engine tool: agent[" + this.agentId + "]가 같은 인자로 이미 실패한 [" + name + "]를 다시 불러서 실행하지 않았습니다.");
 		String reason = previous.length() > REASON_MAX_CHARS ? previous.substring(0, REASON_MAX_CHARS) + "..." : previous;
