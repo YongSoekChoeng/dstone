@@ -71,10 +71,25 @@ svg.ov a:hover rect{filter:brightness(.96)}
 .strip .node.k-APPROVAL{border-radius:16px}
 .strip .node small{color:var(--kc);font-size:10.5px;font-weight:700}
 .strip .arr{color:#94a3b8;font-weight:700}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:10px}
-@media (max-width:640px){.cards{grid-template-columns:1fr}}
+/* 카드는 숨겨 두고, 누르면 팝업에 복사해 보여 준다 */
+.sec .cards{display:none}
+.strip .node{cursor:pointer}
+.strip .node:hover{filter:brightness(.95);box-shadow:0 0 0 2px var(--kc)}
+.strip .node.cur{box-shadow:0 0 0 3px #f59e0b}
+.strip .node.dim{opacity:.25}
+.strip.side{background:#fff;border-style:dotted;margin-top:-6px}
+.strip.side .sl{font-size:11.5px;font-weight:700;color:#6b7280;margin-right:6px}
+#pop{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px}
+#pop.on{display:flex}
+#pop .pbox{background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.3);width:min(860px,100%);max-height:88vh;display:flex;flex-direction:column}
+#pop .phead{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--sub)}
+#pop .phead button{border:1px solid var(--line);background:#f8fafc;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:12.5px}
+#pop .phead button:disabled{opacity:.35;cursor:default}
+#pop .phead .psec{font-weight:700;color:var(--ink);margin-left:6px}
+#pop .phead .px{margin-left:auto;font-size:15px;padding:1px 10px}
+#pop .pbody{overflow:auto;padding:12px 14px}
+#pop .card{border-left-width:6px}
 .card{border:1px solid var(--line);border-left:5px solid var(--kc);border-radius:8px;padding:10px 12px;background:#fff}
-.card:target{outline:3px solid #fbbf24;outline-offset:2px}
 .ch{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
 .sid{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--sub)}
 .sname{font-weight:700;font-size:14.5px}
@@ -231,7 +246,8 @@ svg.seq .sept{font-size:11.5px;fill:#b45309}
 <main class="tab" id="t2">
 <div class="box">
   <h2>step 지도와 상세</h2>
-  <p>구간마다 위쪽 점선 상자가 <b>정상 흐름</b>이고, 아래 카드가 step 하나씩이다. 카드의 <b>갈 곳</b>·<b>오는 곳</b> 칩을 누르면 그 step으로 이동한다.
+  <p>구간마다 점선 상자가 <b>정상 흐름</b>이고, 그 아래 <b>곁가지</b> 줄은 승인에서 되돌아가거나 예외가 났을 때만 지나는 step이다. step을 누르면 상세 카드가 팝업으로 뜬다.
+  팝업에서 <b>갈 곳</b>·<b>오는 곳</b> 칩을 누르면 그 step으로 바뀐다. <b>← 이전</b>을 누르면 직전에 본 step으로 돌아가고, <b>◀ ▶</b>(키보드 ← →)로 같은 구간의 앞뒤 step을 본다. 닫을 때는 Esc를 누른다.
   카드의 <b>서버 클래스 · 메소드</b>를 펼치면 엔진이 그 step을 돌릴 때 지나가는 클래스가 보인다(패키지 앞부분 <code>net.dstone.ai.</code>).</p>
   <p class="note">step id(<code>stepNN</code>)는 한 번 정하면 바뀌지 않아 흐름 순서와 다르다. 흐름 순서는 이름 앞 번호(<code>001-</code>…)를 본다.</p>
   <div class="toc"><a href="#sec-A" style="border-color:#64748b"><b style="color:#64748b">A</b> 준비 <small>3</small></a><a href="#sec-B" style="border-color:#0891b2"><b style="color:#0891b2">B</b> 이어받기 <small>9</small></a><a href="#sec-C" style="border-color:#2563eb"><b style="color:#2563eb">C</b> 요구 명세 <small>13</small></a><a href="#sec-D" style="border-color:#7c3aed"><b style="color:#7c3aed">D</b> 영향도 분석서 <small>6</small></a><a href="#sec-E" style="border-color:#9333ea"><b style="color:#9333ea">E</b> 영향 후보 <small>12</small></a><a href="#sec-F" style="border-color:#dc2626"><b style="color:#dc2626">F</b> 영향도 승인 <small>2</small></a><a href="#sec-G" style="border-color:#0d9488"><b style="color:#0d9488">G</b> 참고 기능 <small>4</small></a><a href="#sec-H" style="border-color:#ea580c"><b style="color:#ea580c">H</b> 설계 <small>12</small></a><a href="#sec-I" style="border-color:#16a34a"><b style="color:#16a34a">I</b> 개발 <small>14</small></a><a href="#sec-J" style="border-color:#65a30d"><b style="color:#65a30d">J</b> 컴파일·형식 확인 <small>7</small></a><a href="#sec-K" style="border-color:#0369a1"><b style="color:#0369a1">K</b> 검증 수준 고르기 <small>5</small></a><a href="#sec-L" style="border-color:#be185d"><b style="color:#be185d">L</b> 서버 검증·자동 수정 <small>9</small></a><a href="#sec-M" style="border-color:#a16207"><b style="color:#a16207">M</b> 변경 검토 <small>7</small></a><a href="#sec-N" style="border-color:#b91c1c"><b style="color:#b91c1c">N</b> 개발완료 승인 <small>2</small></a></div>
@@ -334,7 +350,7 @@ svg.seq .sept{font-size:11.5px;fill:#b45309}
 요청서에서 새로 생겼거나 달라진 것만 반영하고, 나머지는 그대로 둔다.
 수정 이…</code></td></tr><tr><td><code>history</code></td><td><code>${decisions:}</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.AgentStepExecutor</code> <code class="m">run()</code></td><td class="note">common.registry.AgentRegistry.resolve()로 정의를 찾음</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.agent.AgentExecutor</code> <code class="m">call() → buildSpec() → ask()</code></td><td class="note">Skill preload, Tool 예산, 출력 계약 검사, LLM 호출</td></tr><tr><td class="who">정의</td><td><code>conf/definitions/agents/sm/sm-requirement-analyze-agent.md</code></td><td class="note">프롬프트와 쓸 Tool·Skill</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
-</div></div></section><section class="sec" id="sec-C" style="--sc:#2563eb"><h2><span class="sk">C</span>요구 명세 <small>step 13개</small></h2><p class="ssum">요청서를 요청 항목(R)·화면(S)·행동(B)·질문(Q)으로 펼친다. 뒤 단계는 모두 행동 ID(B-..)로 따라간다.</p><div class="strip"><a class="node k-AGENT" href="#step03"><small>step03</small>고객요청사항 분석</a><span class="arr">→</span><a class="node k-TOOL" href="#step88"><small>step88</small>요구 명세 저장</a><span class="arr">→</span><a class="node k-TOOL" href="#step89"><small>step89</small>요구 명세 연결 검사</a><span class="arr">→</span><a class="node k-ROUTE" href="#step90"><small>step90</small>연결이 끊긴 곳이 있는지</a><span class="arr">→</span><a class="node k-TOOL" href="#step92"><small>step92</small>요구 명세 문서 그리기</a><span class="arr">→</span><a class="node k-TOOL" href="#step93"><small>step93</small>승인에 보일 함축·추정 행동 고르기</a><span class="arr">→</span><a class="node k-TOOL" href="#step94"><small>step94</small>승인에 보일 명세 요약 그리기</a><span class="arr">→</span><a class="node k-TOOL" href="#step04"><small>step04</small>요구 명세 문서 읽기</a><span class="arr">→</span><a class="node k-SUPERVISOR" href="#step05"><small>step05</small>고객요청사항 분석 리뷰</a></div><div class="cards"><div class="card k-AGENT" id="step03" data-q="step03 013-고객요청사항 분석 sm-requirement-analyze-agent">
+</div></div></section><section class="sec" id="sec-C" style="--sc:#2563eb"><h2><span class="sk">C</span>요구 명세 <small>step 13개</small></h2><p class="ssum">요청서를 요청 항목(R)·화면(S)·행동(B)·질문(Q)으로 펼친다. 뒤 단계는 모두 행동 ID(B-..)로 따라간다.</p><div class="strip"><a class="node k-AGENT" href="#step03"><small>step03</small>고객요청사항 분석</a><span class="arr">→</span><a class="node k-TOOL" href="#step88"><small>step88</small>요구 명세 저장</a><span class="arr">→</span><a class="node k-TOOL" href="#step89"><small>step89</small>요구 명세 연결 검사</a><span class="arr">→</span><a class="node k-ROUTE" href="#step90"><small>step90</small>연결이 끊긴 곳이 있는지</a><span class="arr">→</span><a class="node k-TOOL" href="#step92"><small>step92</small>요구 명세 문서 그리기</a><span class="arr">→</span><a class="node k-TOOL" href="#step93"><small>step93</small>승인에 보일 함축·추정 행동 고르기</a><span class="arr">→</span><a class="node k-TOOL" href="#step94"><small>step94</small>승인에 보일 명세 요약 그리기</a><span class="arr">→</span><a class="node k-TOOL" href="#step04"><small>step04</small>요구 명세 문서 읽기</a><span class="arr">→</span><a class="node k-SUPERVISOR" href="#step05"><small>step05</small>고객요청사항 분석 리뷰</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-AGENT" href="#step91"><small>step91</small>요구 명세 연결 고치기</a><a class="node k-APPROVAL" href="#step06"><small>step06</small>리뷰 불통과 처리 결정</a><a class="node k-AGENT" href="#step39"><small>step39</small>리뷰 지적에 따른 요구 명세 수정</a><a class="node k-AGENT" href="#step27"><small>step27</small>요구 명세 수정</a></div><div class="cards"><div class="card k-AGENT" id="step03" data-q="step03 013-고객요청사항 분석 sm-requirement-analyze-agent">
 <div class="ch"><span class="badge k-AGENT">AGENT</span><span class="sid">step03</span><span class="sname">013-고객요청사항 분석</span><span class="tgt">sm-requirement-analyze-agent</span></div>
 <div class="what">요청서를 요청 항목(R)·화면과 컨트롤(S)·행동(B)·질문(Q)으로 펼쳐 JSON으로 답한다. 소스는 조사하지 않는다.</div><div class="why">💡 명세는 언제나 이 Agent가 고친다. document-revise-agent는 문서 끝에 수정 이력을 덧붙여 JSON을 깨뜨리기 때문이다.</div>
 <div class="meta">save <code>spec</code></div>
@@ -448,7 +464,7 @@ ${state.review…</code></td></tr><tr><td><code>history</code></td><td><code>${d
 <div class="go in"><b>오는 곳</b> <a class="chip k-APPROVAL" href="#step09" title="039-영향도 분석 승인">영향도 분석 승인 <small>step09</small></a><span class="via">요구사항 수정</span></div>
 <details class="args"><summary>넘기는 값 (4)</summary><table><tr><td><code>request</code></td><td><code>${state.request}</code></td></tr><tr><td><code>previous</code></td><td><code>${state.spec}</code></td></tr><tr><td><code>instruction</code></td><td><code>${arrival}</code></td></tr><tr><td><code>history</code></td><td><code>${decisions:}</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.AgentStepExecutor</code> <code class="m">run()</code></td><td class="note">common.registry.AgentRegistry.resolve()로 정의를 찾음</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.agent.AgentExecutor</code> <code class="m">call() → buildSpec() → ask()</code></td><td class="note">Skill preload, Tool 예산, 출력 계약 검사, LLM 호출</td></tr><tr><td class="who">정의</td><td><code>conf/definitions/agents/sm/sm-requirement-analyze-agent.md</code></td><td class="note">프롬프트와 쓸 Tool·Skill</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
-</div></div></section><section class="sec" id="sec-D" style="--sc:#7c3aed"><h2><span class="sk">D</span>영향도 분석서 <small>step 6개</small></h2><p class="ssum">요청 항목마다 무엇을 새로 만들고 무엇을 고칠지 조사해 02.impact.md를 쓴다. 이미 있으면 바뀐 줄만 맞춘다.</p><div class="strip"><a class="node k-ROUTE" href="#step07"><small>step07</small>기존 영향도분석서 확인</a><span class="arr">→</span><a class="node k-TOOL" href="#step111"><small>step111</small>영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기</a><span class="arr">→</span><a class="node k-ROUTE" href="#step112"><small>step112</small>영향도분석서를 맞출지</a><span class="arr">→</span><a class="node k-AGENT" href="#step38"><small>step38</small>기존 영향도분석서 맞춤</a><span class="arr">→</span><a class="node k-TOOL" href="#step108"><small>step108</small>영향도분석서의 기준 명세 남기기</a></div><div class="cards"><div class="card k-ROUTE" id="step07" data-q="step07 023-기존 영향도분석서 확인 isfileexist">
+</div></div></section><section class="sec" id="sec-D" style="--sc:#7c3aed"><h2><span class="sk">D</span>영향도 분석서 <small>step 6개</small></h2><p class="ssum">요청 항목마다 무엇을 새로 만들고 무엇을 고칠지 조사해 02.impact.md를 쓴다. 이미 있으면 바뀐 줄만 맞춘다.</p><div class="strip"><a class="node k-ROUTE" href="#step07"><small>step07</small>기존 영향도분석서 확인</a><span class="arr">→</span><a class="node k-TOOL" href="#step111"><small>step111</small>영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기</a><span class="arr">→</span><a class="node k-ROUTE" href="#step112"><small>step112</small>영향도분석서를 맞출지</a><span class="arr">→</span><a class="node k-AGENT" href="#step38"><small>step38</small>기존 영향도분석서 맞춤</a><span class="arr">→</span><a class="node k-TOOL" href="#step108"><small>step108</small>영향도분석서의 기준 명세 남기기</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-AGENT" href="#step08"><small>step08</small>영향도 분석</a></div><div class="cards"><div class="card k-ROUTE" id="step07" data-q="step07 023-기존 영향도분석서 확인 isfileexist">
 <div class="ch"><span class="badge k-ROUTE">TOOL·분기</span><span class="sid">step07</span><span class="sname">023-기존 영향도분석서 확인</span><span class="tgt">isFileExist</span></div>
 <div class="what">작업 폴더에 <code>02.impact.md</code>가 이미 있는지 본다(이어받았거나, 요구사항 수정 뒤 다시 돌아온 경우). 있으면 맞추고 없으면 새로 쓴다.</div>
 <div class="meta"></div>
@@ -498,7 +514,7 @@ ${state.requirement}</code></td></tr></table></details>
 <div class="go in"><b>오는 곳</b> <a class="chip k-AGENT" href="#step08" title="100-영향도 분석">영향도 분석 <small>step08</small></a><span class="via">다음</span> <a class="chip k-AGENT" href="#step38" title="026-기존 영향도분석서 맞춤">기존 영향도분석서 맞춤 <small>step38</small></a><span class="via">다음</span></div>
 <details class="args"><summary>넘기는 값 (2)</summary><table><tr><td><code>filePath</code></td><td><code>${input}/${state.now}/02.impact.basis/01.customer_requirement.md</code></td></tr><tr><td><code>fileContents</code></td><td><code>${state.requirement}</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.ToolStepExecutor</code> <code class="m">run()</code></td><td class="note">인자를 JSON으로 바꿔 Tool을 부르고 success·route로 결과를 판정</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.tool.ToolExecutor</code> <code class="m">call()</code></td><td class="note">common.config.ConfigTool.findByName()으로 Tool을 찾아 직접 호출</td></tr><tr><td class="who">Tool</td><td><code>net.dstone.ai.tools.file.FileTool</code> <code class="m">writeFile()</code></td><td class="note"></td></tr></table></details>
-</div></div></section><section class="sec" id="sec-E" style="--sc:#9333ea"><h2><span class="sk">E</span>영향 후보 <small>step 12개</small></h2><p class="ssum">고치는 코드·테이블 때문에 같이 손봐야 할 기존 프로그램을 기계로 모으고, 후보마다 Agent가 판정한다.</p><div class="strip"><a class="node k-TOOL" href="#step78"><small>step78</small>승인 전 참고 기능 시작점 읽기</a><span class="arr">→</span><a class="node k-TOOL" href="#step79"><small>step79</small>승인 전 참고 기능 코드 모으기</a><span class="arr">→</span><a class="node k-TOOL" href="#step98"><small>step98</small>변경 대상 표 읽기</a><span class="arr">→</span><a class="node k-TOOL" href="#step104"><small>step104</small>변경 대상 검사</a><span class="arr">→</span><a class="node k-ROUTE" href="#step105"><small>step105</small>변경 대상에 걸린 것이 있는지</a><span class="arr">→</span><a class="node k-TOOL" href="#step99"><small>step99</small>영향 후보 모으기</a><span class="arr">→</span><a class="node k-AGENT" href="#step100"><small>step100</small>영향 후보 판정</a><span class="arr">→</span><a class="node k-TOOL" href="#step101"><small>step101</small>수정 필요 후보 고르기</a><span class="arr">→</span><a class="node k-TOOL" href="#step102"><small>step102</small>영향 판정 문서 그리기</a><span class="arr">→</span><a class="node k-TOOL" href="#step103"><small>step103</small>승인에 보일 영향 판정 요약 그리기</a></div><div class="cards"><div class="card k-TOOL" id="step78" data-q="step78 027-승인 전 참고 기능 시작점 읽기 readmarkdownsection">
+</div></div></section><section class="sec" id="sec-E" style="--sc:#9333ea"><h2><span class="sk">E</span>영향 후보 <small>step 12개</small></h2><p class="ssum">고치는 코드·테이블 때문에 같이 손봐야 할 기존 프로그램을 기계로 모으고, 후보마다 Agent가 판정한다.</p><div class="strip"><a class="node k-TOOL" href="#step78"><small>step78</small>승인 전 참고 기능 시작점 읽기</a><span class="arr">→</span><a class="node k-TOOL" href="#step79"><small>step79</small>승인 전 참고 기능 코드 모으기</a><span class="arr">→</span><a class="node k-TOOL" href="#step98"><small>step98</small>변경 대상 표 읽기</a><span class="arr">→</span><a class="node k-TOOL" href="#step104"><small>step104</small>변경 대상 검사</a><span class="arr">→</span><a class="node k-ROUTE" href="#step105"><small>step105</small>변경 대상에 걸린 것이 있는지</a><span class="arr">→</span><a class="node k-TOOL" href="#step99"><small>step99</small>영향 후보 모으기</a><span class="arr">→</span><a class="node k-AGENT" href="#step100"><small>step100</small>영향 후보 판정</a><span class="arr">→</span><a class="node k-TOOL" href="#step101"><small>step101</small>수정 필요 후보 고르기</a><span class="arr">→</span><a class="node k-TOOL" href="#step102"><small>step102</small>영향 판정 문서 그리기</a><span class="arr">→</span><a class="node k-TOOL" href="#step103"><small>step103</small>승인에 보일 영향 판정 요약 그리기</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-AGENT" href="#step107"><small>step107</small>변경 대상 표 다시 쓰기</a><a class="node k-AGENT" href="#step106"><small>step106</small>변경 대상 고치기</a></div><div class="cards"><div class="card k-TOOL" id="step78" data-q="step78 027-승인 전 참고 기능 시작점 읽기 readmarkdownsection">
 <div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step78</span><span class="sname">027-승인 전 참고 기능 시작점 읽기</span><span class="tgt">readMarkdownSection</span></div>
 <div class="what">분석서의 <code>## 참고 기능</code> 절(본뜰 기존 화면이나 주소)을 읽는다. 없어도 정상이다(optional).</div>
 <div class="meta">save <code>previewEntries</code> · saveError <code>previewError</code></div>
@@ -603,7 +619,7 @@ ${state.requirement}</code></td></tr></table></details>
 {{item.id}} {{item.title}} 수정 필요: {{{result.change}}}
 {{/resu…</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.ToolStepExecutor</code> <code class="m">run()</code></td><td class="note">인자를 JSON으로 바꿔 Tool을 부르고 success·route로 결과를 판정</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.tool.ToolExecutor</code> <code class="m">call()</code></td><td class="note">common.config.ConfigTool.findByName()으로 Tool을 찾아 직접 호출</td></tr><tr><td class="who">Tool</td><td><code>net.dstone.ai.tools.file.DocumentTool</code> <code class="m">renderTemplate()</code></td><td class="note">Mustache 템플릿</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
-</div></div></section><section class="sec" id="sec-F" style="--sc:#dc2626"><h2><span class="sk">F</span>영향도 승인 <small>step 2개</small></h2><p class="ssum">설계자가 명세와 영향도를 한꺼번에 보고 결정한다. 사람의 첫 번째 결정이다.</p><div class="strip"><a class="node k-APPROVAL" href="#step09"><small>step09</small>영향도 분석 승인</a></div><div class="cards"><div class="card k-APPROVAL" id="step09" data-q="step09 039-영향도 분석 승인 ">
+</div></div></section><section class="sec" id="sec-F" style="--sc:#dc2626"><h2><span class="sk">F</span>영향도 승인 <small>step 2개</small></h2><p class="ssum">설계자가 명세와 영향도를 한꺼번에 보고 결정한다. 사람의 첫 번째 결정이다.</p><div class="strip"><a class="node k-APPROVAL" href="#step09"><small>step09</small>영향도 분석 승인</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-AGENT" href="#step26"><small>step26</small>영향도분석서 수정</a></div><div class="cards"><div class="card k-APPROVAL" id="step09" data-q="step09 039-영향도 분석 승인 ">
 <div class="ch"><span class="badge k-APPROVAL">APPROVAL</span><span class="sid">step09</span><span class="sname">039-영향도 분석 승인</span><span class="tgt"></span></div>
 <div class="what">설계자가 명세의 함축·추정 행동과 질문, 연결 검사에서 남은 문제, 영향 판정 요약을 함께 보고 결정한다. 승인(설계진행) / 영향도 수정 / 영향도 재분석 / 요구사항 수정 / 중지.</div><div class="why">💡 명세 승인을 따로 두지 않고 여기서 겸한다. SM 화면의 검토용 실행은 이 step까지 와서 멈춘다(review-done-step).</div>
 <div class="meta">save <code>impactApproval</code> · 승인자 <b>ARCHITECT</b></div>
@@ -651,7 +667,7 @@ ${state.requirement}</code></td></tr></table></details>
 <div class="go in"><b>오는 곳</b> <a class="chip k-TOOL" href="#step48" title="042-참고 기능 코드 모으기">참고 기능 코드 모으기 <small>step48</small></a><span class="via">다음</span></div>
 <details class="args"><summary>넘기는 값 (2)</summary><table><tr><td><code>fileFullPath</code></td><td><code>${input}/${state.now}/02-1.reference-code.md</code></td></tr><tr><td><code>maxChars</code></td><td><code>60000</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.ToolStepExecutor</code> <code class="m">run()</code></td><td class="note">인자를 JSON으로 바꿔 Tool을 부르고 success·route로 결과를 판정</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.tool.ToolExecutor</code> <code class="m">call()</code></td><td class="note">common.config.ConfigTool.findByName()으로 Tool을 찾아 직접 호출</td></tr><tr><td class="who">Tool</td><td><code>net.dstone.ai.tools.file.FileTool</code> <code class="m">readFile()</code></td><td class="note"></td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
-</div></div></section><section class="sec" id="sec-H" style="--sc:#ea580c"><h2><span class="sk">H</span>설계 <small>step 12개</small></h2><p class="ssum">설계서·태스크아이템·DDL을 쓰고 형식을 기계로 검사한 뒤 설계자가 승인한다. 사람의 두 번째 결정이다.</p><div class="strip"><a class="node k-ROUTE" href="#step11"><small>step11</small>기존 설계서 확인</a><span class="arr">→</span><a class="node k-AGENT" href="#step12"><small>step12</small>아키텍처 설계</a><span class="arr">→</span><a class="node k-TOOL" href="#step113"><small>step113</small>설계서의 기준 문서 남기기(요구사항분석서)</a><span class="arr">→</span><a class="node k-TOOL" href="#step114"><small>step114</small>설계서의 기준 문서 남기기(영향도분석서)</a><span class="arr">→</span><a class="node k-ROUTE" href="#step50"><small>step50</small>설계 문서 형식 확인</a><span class="arr">→</span><a class="node k-APPROVAL" href="#step13"><small>step13</small>설계 승인</a></div><div class="cards"><div class="card k-ROUTE" id="step11" data-q="step11 044-기존 설계서 확인 isfileexist">
+</div></div></section><section class="sec" id="sec-H" style="--sc:#ea580c"><h2><span class="sk">H</span>설계 <small>step 12개</small></h2><p class="ssum">설계서·태스크아이템·DDL을 쓰고 형식을 기계로 검사한 뒤 설계자가 승인한다. 사람의 두 번째 결정이다.</p><div class="strip"><a class="node k-ROUTE" href="#step11"><small>step11</small>기존 설계서 확인</a><span class="arr">→</span><a class="node k-AGENT" href="#step12"><small>step12</small>아키텍처 설계</a><span class="arr">→</span><a class="node k-TOOL" href="#step113"><small>step113</small>설계서의 기준 문서 남기기(요구사항분석서)</a><span class="arr">→</span><a class="node k-TOOL" href="#step114"><small>step114</small>설계서의 기준 문서 남기기(영향도분석서)</a><span class="arr">→</span><a class="node k-ROUTE" href="#step50"><small>step50</small>설계 문서 형식 확인</a><span class="arr">→</span><a class="node k-APPROVAL" href="#step13"><small>step13</small>설계 승인</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-TOOL" href="#step115"><small>step115</small>설계서를 쓴 뒤 바뀐 앞 문서 찾기</a><a class="node k-ROUTE" href="#step116"><small>step116</small>설계서를 맞출지</a><a class="node k-ROUTE" href="#step117"><small>step117</small>설계서에 전할 승인 의견이 없는지</a><a class="node k-AGENT" href="#step37"><small>step37</small>기존 설계서 맞춤</a><a class="node k-AGENT" href="#step52"><small>step52</small>설계 문서 형식 고치기</a><a class="node k-AGENT" href="#step25"><small>step25</small>설계서 수정</a></div><div class="cards"><div class="card k-ROUTE" id="step11" data-q="step11 044-기존 설계서 확인 isfileexist">
 <div class="ch"><span class="badge k-ROUTE">TOOL·분기</span><span class="sid">step11</span><span class="sname">044-기존 설계서 확인</span><span class="tgt">isFileExist</span></div>
 <div class="what">작업 폴더에 설계서 <code>03-1.design.md</code>가 있는지 본다. 영향도 수정 뒤처럼 설계 뒤에서 돌아왔을 때만 있다.</div>
 <div class="meta"></div>
@@ -753,7 +769,7 @@ ${state.impact}</code></td></tr></table></details>
 <div class="go in"><b>오는 곳</b> <a class="chip k-APPROVAL" href="#step13" title="050-설계 승인">설계 승인 <small>step13</small></a><span class="via">설계 수정</span> <a class="chip k-APPROVAL" href="#step19" title="090-개발완료 승인">개발완료 승인 <small>step19</small></a><span class="via">설계 수정</span></div>
 <details class="args"><summary>넘기는 값 (7)</summary><table><tr><td><code>project_id</code></td><td><code>${state.projectId}</code></td></tr><tr><td><code>documents</code></td><td><code>[&quot;${input}/${state.now}/03-1.design.md&quot;, &quot;${input}/${state.now}/03-2.taskitems.md&quot;, &quot;${input}/${state.now}/…</code></td></tr><tr><td><code>request</code></td><td><code>${state.request}</code></td></tr><tr><td><code>source_dir</code></td><td><code>${state.projectRevision.sourceRoot}</code></td></tr><tr><td><code>instruction</code></td><td><code>${arrival}</code></td></tr><tr><td><code>history</code></td><td><code>${decisions:}</code></td></tr><tr><td><code>reference</code></td><td><code>${state.compileError:}</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.AgentStepExecutor</code> <code class="m">run()</code></td><td class="note">common.registry.AgentRegistry.resolve()로 정의를 찾음</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.agent.AgentExecutor</code> <code class="m">call() → buildSpec() → ask()</code></td><td class="note">Skill preload, Tool 예산, 출력 계약 검사, LLM 호출</td></tr><tr><td class="who">정의</td><td><code>conf/definitions/agents/common/document-revise-agent.md</code></td><td class="note">프롬프트와 쓸 Tool·Skill</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
-</div></div></section><section class="sec" id="sec-I" style="--sc:#16a34a"><h2><span class="sk">I</span>개발 <small>step 14개</small></h2><p class="ssum">설계서대로 코드를 만들어 dev-resources에 쌓는다. 원본 소스는 건드리지 않는다.</p><div class="strip"><a class="node k-TOOL" href="#step14"><small>step14</small>설계서와 태스크아이템 목록 읽기</a><span class="arr">→</span><a class="node k-TOOL" href="#step16"><small>step16</small>기존개발디렉토리초기화</a><span class="arr">→</span><a class="node k-TOOL" href="#step63"><small>step63</small>검증 누적 결과 비우기</a><span class="arr">→</span><a class="node k-TOOL" href="#step65"><small>step65</small>개발에 넘길 검증 결과 고르기(PASS 제외)</a><span class="arr">→</span><a class="node k-TOOL" href="#step71"><small>step71</small>지난 변경 검토 의견 비우기</a><span class="arr">→</span><a class="node k-TOOL" href="#step72"><small>step72</small>지난 검토 보완 결과 비우기</a><span class="arr">→</span><a class="node k-TOOL" href="#step70"><small>step70</small>개발 전 개발 폴더 상태 남기기</a><span class="arr">→</span><a class="node k-AGENT" href="#step17"><small>step17</small>개발</a><span class="arr">→</span><a class="node k-TOOL" href="#step66"><small>step66</small>개발이 바꾼 파일 확인</a><span class="arr">→</span><a class="node k-ROUTE" href="#step67"><small>step67</small>바뀐 파일이 있는지</a><span class="arr">→</span><a class="node k-ROUTE" href="#step54"><small>step54</small>손대지 못한 보류가 없는지</a></div><div class="cards"><div class="card k-TOOL" id="step14" data-q="step14 051-설계서와 태스크아이템 목록 읽기 readfiles">
+</div></div></section><section class="sec" id="sec-I" style="--sc:#16a34a"><h2><span class="sk">I</span>개발 <small>step 14개</small></h2><p class="ssum">설계서대로 코드를 만들어 dev-resources에 쌓는다. 원본 소스는 건드리지 않는다.</p><div class="strip"><a class="node k-TOOL" href="#step14"><small>step14</small>설계서와 태스크아이템 목록 읽기</a><span class="arr">→</span><a class="node k-TOOL" href="#step16"><small>step16</small>기존개발디렉토리초기화</a><span class="arr">→</span><a class="node k-TOOL" href="#step63"><small>step63</small>검증 누적 결과 비우기</a><span class="arr">→</span><a class="node k-TOOL" href="#step65"><small>step65</small>개발에 넘길 검증 결과 고르기(PASS 제외)</a><span class="arr">→</span><a class="node k-TOOL" href="#step71"><small>step71</small>지난 변경 검토 의견 비우기</a><span class="arr">→</span><a class="node k-TOOL" href="#step72"><small>step72</small>지난 검토 보완 결과 비우기</a><span class="arr">→</span><a class="node k-TOOL" href="#step70"><small>step70</small>개발 전 개발 폴더 상태 남기기</a><span class="arr">→</span><a class="node k-AGENT" href="#step17"><small>step17</small>개발</a><span class="arr">→</span><a class="node k-TOOL" href="#step66"><small>step66</small>개발이 바꾼 파일 확인</a><span class="arr">→</span><a class="node k-ROUTE" href="#step67"><small>step67</small>바뀐 파일이 있는지</a><span class="arr">→</span><a class="node k-ROUTE" href="#step54"><small>step54</small>손대지 못한 보류가 없는지</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-AGENT" href="#step68"><small>step68</small>수정 없는 개발 다시 시키기</a><a class="node k-APPROVAL" href="#step69"><small>step69</small>코드 수정 없음 승인</a><a class="node k-AGENT" href="#step57"><small>step57</small>보류 이어서 개발</a></div><div class="cards"><div class="card k-TOOL" id="step14" data-q="step14 051-설계서와 태스크아이템 목록 읽기 readfiles">
 <div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step14</span><span class="sname">051-설계서와 태스크아이템 목록 읽기</span><span class="tgt">readFiles</span></div>
 <div class="what">설계서와 태스크아이템 목록을 한 번에 읽어 <code>state.docs</code>({design, taskitems})에 둔다.</div><div class="why">💡 설계서가 10만 자를 넘으면 실패하고 설계 승인(step13)으로 돌아간다.</div>
 <div class="meta">save <code>docs</code></div>
@@ -868,7 +884,7 @@ ${state.impact}</code></td></tr></table></details>
 사람의 결정이나 DB 반영이 필요해 보류한 것은 그대로 보류로 둔다.
 ${state.develop.pe…</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.WorkFlowExecutor</code> <code class="m">countLimit()</code></td><td class="note">실행 전에 횟수를 세고 넘으면 limit.over로</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.AgentStepExecutor</code> <code class="m">run()</code></td><td class="note">common.registry.AgentRegistry.resolve()로 정의를 찾음</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.agent.AgentExecutor</code> <code class="m">call() → buildSpec() → ask()</code></td><td class="note">Skill preload, Tool 예산, 출력 계약 검사, LLM 호출</td></tr><tr><td class="who">정의</td><td><code>conf/definitions/agents/sm/sm-developer-agent.md</code></td><td class="note">프롬프트와 쓸 Tool·Skill</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
-</div></div></section><section class="sec" id="sec-J" style="--sc:#65a30d"><h2><span class="sk">J</span>컴파일·형식 확인 <small>step 7개</small></h2><p class="ssum">사람에게 가기 전에 기계로 잡을 수 있는 오류(Java·JSP·화면 빌드·형식·설계서 크기)를 잡는다.</p><div class="strip"><a class="node k-TOOL" href="#step18"><small>step18</small>컴파일 확인</a><span class="arr">→</span><a class="node k-TOOL" href="#step96"><small>step96</small>JSP 컴파일 확인</a><span class="arr">→</span><a class="node k-TOOL" href="#step118"><small>step118</small>화면 빌드 확인</a><span class="arr">→</span><a class="node k-ROUTE" href="#step53"><small>step53</small>개발 결과 형식 확인</a><span class="arr">→</span><a class="node k-ROUTE" href="#step86"><small>step86</small>설계서 크기 확인</a></div><div class="cards"><div class="card k-TOOL" id="step18" data-q="step18 064-컴파일 확인 compilejava">
+</div></div></section><section class="sec" id="sec-J" style="--sc:#65a30d"><h2><span class="sk">J</span>컴파일·형식 확인 <small>step 7개</small></h2><p class="ssum">사람에게 가기 전에 기계로 잡을 수 있는 오류(Java·JSP·화면 빌드·형식·설계서 크기)를 잡는다.</p><div class="strip"><a class="node k-TOOL" href="#step18"><small>step18</small>컴파일 확인</a><span class="arr">→</span><a class="node k-TOOL" href="#step96"><small>step96</small>JSP 컴파일 확인</a><span class="arr">→</span><a class="node k-TOOL" href="#step118"><small>step118</small>화면 빌드 확인</a><span class="arr">→</span><a class="node k-ROUTE" href="#step53"><small>step53</small>개발 결과 형식 확인</a><span class="arr">→</span><a class="node k-ROUTE" href="#step86"><small>step86</small>설계서 크기 확인</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-AGENT" href="#step58"><small>step58</small>형식 오류 고치기</a><a class="node k-AGENT" href="#step87"><small>step87</small>설계서 크기 줄이기</a></div><div class="cards"><div class="card k-TOOL" id="step18" data-q="step18 064-컴파일 확인 compilejava">
 <div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step18</span><span class="sname">064-컴파일 확인</span><span class="tgt">compileJava</span></div>
 <div class="what">리비전의 클래스·의존성 위에 <code>dev-resources</code>를 겹쳐 바뀐 Java만 컴파일한다(출력은 <code>compile-check/</code>).</div><div class="why">💡 실패하면 검증하지 않고 곧장 개발완료 승인으로 간다. 오류는 compileError로 남아 다음 개발에 전달된다.</div>
 <div class="meta">save <code>compileResult</code> · saveError <code>compileError</code></div>
@@ -925,7 +941,7 @@ ${state.develop.pe…</code></td></tr></table></details>
 <details class="args"><summary>넘기는 값 (5)</summary><table><tr><td><code>project_id</code></td><td><code>${state.projectId}</code></td></tr><tr><td><code>documents</code></td><td><code>[&quot;${input}/${state.now}/03-1.design.md&quot;]</code></td></tr><tr><td><code>request</code></td><td><code>${state.request}</code></td></tr><tr><td><code>instruction</code></td><td><code>재개발로 설계서가 상한보다 커졌다. 읽는 step은 상한을 넘으면 실행을 실패시키므로 지금 줄인다.
 같은 내용을 되풀이한 설명, 이미 dev-resources에 반영된 &#x27;변경 전&#x27; 코드, 길게…</code></td></tr><tr><td><code>history</code></td><td><code>${decisions:}</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.WorkFlowExecutor</code> <code class="m">countLimit()</code></td><td class="note">실행 전에 횟수를 세고 넘으면 limit.over로</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.AgentStepExecutor</code> <code class="m">run()</code></td><td class="note">common.registry.AgentRegistry.resolve()로 정의를 찾음</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.agent.AgentExecutor</code> <code class="m">call() → buildSpec() → ask()</code></td><td class="note">Skill preload, Tool 예산, 출력 계약 검사, LLM 호출</td></tr><tr><td class="who">정의</td><td><code>conf/definitions/agents/common/document-revise-agent.md</code></td><td class="note">프롬프트와 쓸 Tool·Skill</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
-</div></div></section><section class="sec" id="sec-K" style="--sc:#0369a1"><h2><span class="sk">K</span>검증 수준 고르기 <small>step 5개</small></h2><p class="ssum">테스트 서버를 띄울 수 있는지, DDL이 반영됐는지 보고 서버 검증 / 기본 검증 / 변경 검토로 나눈다.</p><div class="strip"><a class="node k-ROUTE" href="#step28"><small>step28</small>테스트할 리비전이 있는지</a><span class="arr">→</span><a class="node k-ROUTE" href="#step60"><small>step60</small>DDL 반영 확인</a><span class="arr">→</span><a class="node k-ROUTE" href="#step43"><small>step43</small>검증 수준 고르기(생략은 결정 뒤 첫 검증에만)</a><span class="arr">→</span><a class="node k-ROUTE" href="#step64"><small>step64</small>설계 승인에서 고른 검증 수준</a></div><div class="cards"><div class="card k-ROUTE" id="step28" data-q="step28 070-테스트할 리비전이 있는지 containsvalue">
+</div></div></section><section class="sec" id="sec-K" style="--sc:#0369a1"><h2><span class="sk">K</span>검증 수준 고르기 <small>step 5개</small></h2><p class="ssum">테스트 서버를 띄울 수 있는지, DDL이 반영됐는지 보고 서버 검증 / 기본 검증 / 변경 검토로 나눈다.</p><div class="strip"><a class="node k-ROUTE" href="#step28"><small>step28</small>테스트할 리비전이 있는지</a><span class="arr">→</span><a class="node k-ROUTE" href="#step60"><small>step60</small>DDL 반영 확인</a><span class="arr">→</span><a class="node k-ROUTE" href="#step43"><small>step43</small>검증 수준 고르기(생략은 결정 뒤 첫 검증에만)</a><span class="arr">→</span><a class="node k-ROUTE" href="#step64"><small>step64</small>설계 승인에서 고른 검증 수준</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-APPROVAL" href="#step61"><small>step61</small>DDL 반영 승인</a></div><div class="cards"><div class="card k-ROUTE" id="step28" data-q="step28 070-테스트할 리비전이 있는지 containsvalue">
 <div class="ch"><span class="badge k-ROUTE">TOOL·분기</span><span class="sid">step28</span><span class="sname">070-테스트할 리비전이 있는지</span><span class="tgt">containsValue</span></div>
 <div class="what">빌드된 리비전이 있는지(<code>projectRevision.route = ok</code>) 본다. 없으면 테스트 서버를 띄울 수 없어 개발완료 승인으로 간다.</div>
 <div class="meta"></div>
@@ -965,7 +981,7 @@ ${state.develop.pe…</code></td></tr></table></details>
 <div class="go in"><b>오는 곳</b> <a class="chip k-ROUTE" href="#step43" title="072-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)">검증 수준 고르기(생략은 결정 뒤 첫 검증에만) <small>step43</small></a><span class="via">설계 승인</span> <a class="chip k-ROUTE" href="#step43" title="072-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)">검증 수준 고르기(생략은 결정 뒤 첫 검증에만) <small>step43</small></a><span class="via">설계 수정</span></div>
 <details class="args"><summary>넘기는 값 (1)</summary><table><tr><td><code>value</code></td><td><code>${state.designApproval.decision:}</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.ToolStepExecutor</code> <code class="m">run()</code></td><td class="note">인자를 JSON으로 바꿔 Tool을 부르고 success·route로 결과를 판정 (routes → succeeded())</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.tool.ToolExecutor</code> <code class="m">call()</code></td><td class="note">common.config.ConfigTool.findByName()으로 Tool을 찾아 직접 호출</td></tr><tr><td class="who">Tool</td><td><code>net.dstone.ai.tools.data.DataTool</code> <code class="m">routeValue()</code></td><td class="note">DataLogic</td></tr></table></details>
-</div></div></section><section class="sec" id="sec-L" style="--sc:#be185d"><h2><span class="sk">L</span>서버 검증·자동 수정 <small>step 9개</small></h2><p class="ssum">테스트 서버를 띄워 행동마다 눌러 보고, FAIL이면 Agent가 고쳐 컴파일부터 다시 돈다.</p><div class="strip"><a class="node k-TOOL" href="#step41"><small>step41</small>검증 전 설계서와 태스크아이템 목록 다시 읽기</a><span class="arr">→</span><a class="node k-TOOL" href="#step40"><small>step40</small>검증 전 바뀐 파일 확인(서버 기동 전)</a><span class="arr">→</span><a class="node k-TOOL" href="#step29"><small>step29</small>테스트 서버 기동 확인</a><span class="arr">→</span><a class="node k-AGENT" href="#step35"><small>step35</small>동작 검증</a><span class="arr">→</span><a class="node k-TOOL" href="#step62"><small>step62</small>검증 결과 누적</a><span class="arr">→</span><a class="node k-ROUTE" href="#step36"><small>step36</small>실패한 완료 기준이 있는지</a></div><div class="cards"><div class="card k-TOOL" id="step41" data-q="step41 073-검증 전 설계서와 태스크아이템 목록 다시 읽기 readfiles">
+</div></div></section><section class="sec" id="sec-L" style="--sc:#be185d"><h2><span class="sk">L</span>서버 검증·자동 수정 <small>step 9개</small></h2><p class="ssum">테스트 서버를 띄워 행동마다 눌러 보고, FAIL이면 Agent가 고쳐 컴파일부터 다시 돈다.</p><div class="strip"><a class="node k-TOOL" href="#step41"><small>step41</small>검증 전 설계서와 태스크아이템 목록 다시 읽기</a><span class="arr">→</span><a class="node k-TOOL" href="#step40"><small>step40</small>검증 전 바뀐 파일 확인(서버 기동 전)</a><span class="arr">→</span><a class="node k-TOOL" href="#step29"><small>step29</small>테스트 서버 기동 확인</a><span class="arr">→</span><a class="node k-AGENT" href="#step35"><small>step35</small>동작 검증</a><span class="arr">→</span><a class="node k-TOOL" href="#step62"><small>step62</small>검증 결과 누적</a><span class="arr">→</span><a class="node k-ROUTE" href="#step36"><small>step36</small>실패한 완료 기준이 있는지</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-ROUTE" href="#step30"><small>step30</small>기동 실패가 개발 결과 탓인지</a><a class="node k-TOOL" href="#step32"><small>step32</small>자동 수정 전 설계서와 태스크아이템 목록 다시 읽기</a><a class="node k-AGENT" href="#step34"><small>step34</small>자동 수정</a></div><div class="cards"><div class="card k-TOOL" id="step41" data-q="step41 073-검증 전 설계서와 태스크아이템 목록 다시 읽기 readfiles">
 <div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step41</span><span class="sname">073-검증 전 설계서와 태스크아이템 목록 다시 읽기</span><span class="tgt">readFiles</span></div>
 <div class="what">검증 전에 설계서와 태스크아이템을 다시 읽는다. Agent가 고쳤을 수 있어서다.</div>
 <div class="meta">save <code>docs</code></div>
@@ -1095,7 +1111,7 @@ ${state.developApproval.comment:}</code></td></tr><tr><td><code>history</code></
 <div class="go in"><b>오는 곳</b> <a class="chip k-TOOL" href="#step97" title="087-보완 뒤 JSP 컴파일 확인">보완 뒤 JSP 컴파일 확인 <small>step97</small></a><span class="via">다음</span></div>
 <details class="args"><summary>넘기는 값 (4)</summary><table><tr><td><code>sourceRoot</code></td><td><code>${state.projectRevision.sourceRoot}</code></td></tr><tr><td><code>overlayDir</code></td><td><code>${input}/${state.now}/dev-resources</code></td></tr><tr><td><code>outputDir</code></td><td><code>${input}/${state.now}/compile-check</code></td></tr><tr><td><code>deleteList</code></td><td><code>${input}/${state.now}/dev-resources/_delete-files.txt</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.ToolStepExecutor</code> <code class="m">run()</code></td><td class="note">인자를 JSON으로 바꿔 Tool을 부르고 success·route로 결과를 판정</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.tool.ToolExecutor</code> <code class="m">call()</code></td><td class="note">common.config.ConfigTool.findByName()으로 Tool을 찾아 직접 호출</td></tr><tr><td class="who">Tool</td><td><code>net.dstone.ai.tools.build.FrontendBuildTool</code> <code class="m">buildFrontend()</code></td><td class="note">리비전의 build-layout.properties</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
-</div></div></section><section class="sec" id="sec-N" style="--sc:#b91c1c"><h2><span class="sk">N</span>개발완료 승인 <small>step 2개</small></h2><p class="ssum">개발자가 결과를 받아 보고 끝낼지, 다시 개발시킬지 정한다. 사람의 세 번째 결정이다.</p><div class="strip"><a class="node k-APPROVAL" href="#step19"><small>step19</small>개발완료 승인</a></div><div class="cards"><div class="card k-APPROVAL" id="step19" data-q="step19 090-개발완료 승인 ">
+</div></div></section><section class="sec" id="sec-N" style="--sc:#b91c1c"><h2><span class="sk">N</span>개발완료 승인 <small>step 2개</small></h2><p class="ssum">개발자가 결과를 받아 보고 끝낼지, 다시 개발시킬지 정한다. 사람의 세 번째 결정이다.</p><div class="strip"><a class="node k-APPROVAL" href="#step19"><small>step19</small>개발완료 승인</a></div><div class="strip side"><span class="sl">곁가지</span><a class="node k-TOOL" href="#step20"><small>step20</small>재개발 전 설계서와 태스크아이템 목록 다시 읽기</a></div><div class="cards"><div class="card k-APPROVAL" id="step19" data-q="step19 090-개발완료 승인 ">
 <div class="ch"><span class="badge k-APPROVAL">APPROVAL</span><span class="sid">step19</span><span class="sname">090-개발완료 승인</span><span class="tgt"></span></div>
 <div class="what">개발자가 테스트 서버 링크, 검증 결과, 컴파일 오류, 검토 의견을 보고 결정한다. 승인(완료) / 재개발(서버 검증) / 재개발(기본 검증) / 설계 수정 / 실패. 바뀐 소스와 문서는 ZIP으로 받거나 로컬 폴더에 반영한다(deliverable).</div>
 <div class="meta">save <code>developApproval</code> · 승인자 <b>DEVELOPER</b></div>
@@ -1417,6 +1433,10 @@ B-03  FAIL     제목 "점검" + 작성자 "kim" → 제목만 걸린 6건이 �
 
 </main>
 
+<div id="pop" role="dialog" aria-modal="true"><div class="pbox">
+  <div class="phead"><button class="pback" title="직전에 본 step">← 이전</button><button class="pprev" title="같은 구간의 앞 step">◀</button><button class="pnext" title="같은 구간의 다음 step">▶</button><span class="psec"></span><span class="ppos"></span><button class="px" title="닫기 (Esc)">✕</button></div>
+  <div class="pbody"></div>
+</div></div>
 <script>
 (function () {
   var buttons = document.querySelectorAll('.tabs button');
@@ -1426,12 +1446,116 @@ B-03  FAIL     제목 "점검" + 작성자 "kim" → 제목만 걸린 6건이 �
     var tabs = document.querySelectorAll('main.tab');
     for (i = 0; i < tabs.length; i++) { tabs[i].classList.toggle('on', tabs[i].id === id); }
   }
+  function activeTab() {
+    var t = document.querySelector('main.tab.on');
+    return t ? t.id : '';
+  }
   for (var i = 0; i < buttons.length; i++) {
     buttons[i].addEventListener('click', function () { show(this.getAttribute('data-tab')); window.scrollTo(0, 0); });
   }
+
+  // ---- step 팝업 ----
+  var pop = document.getElementById('pop');
+  var body = pop.querySelector('.pbody');
+  var backBtn = pop.querySelector('.pback');
+  var prevBtn = pop.querySelector('.pprev');
+  var nextBtn = pop.querySelector('.pnext');
+  var secLabel = pop.querySelector('.psec');
+  var posLabel = pop.querySelector('.ppos');
+  var current = null;
+  var history_ = [];
+
+  function cardOf(id) {
+    var el = document.getElementById(id);
+    return el && el.classList.contains('card') ? el : null;
+  }
+  // 구간 안의 step 순서: 정상 흐름 줄 다음 곁가지 줄
+  function orderOf(sec) {
+    var list = [];
+    var nodes = sec.querySelectorAll('.strip .node');
+    for (var k = 0; k < nodes.length; k++) { list.push(nodes[k].getAttribute('href').substring(1)); }
+    return list;
+  }
+  function markNode(id) {
+    var nodes = document.querySelectorAll('.strip .node');
+    for (var k = 0; k < nodes.length; k++) { nodes[k].classList.toggle('cur', nodes[k].getAttribute('href') === '#' + id); }
+  }
+  function openStep(id, remember) {
+    var card = cardOf(id);
+    if (!card) { return false; }
+    if (remember && current && current !== id) { history_.push(current); }
+    current = id;
+    var copy = card.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.classList.remove('hidden');
+    body.innerHTML = '';
+    body.appendChild(copy);
+    body.scrollTop = 0;
+    var sec = card.closest('.sec');
+    var list = orderOf(sec);
+    var at = list.indexOf(id);
+    secLabel.textContent = sec.querySelector('.sk').textContent + ' ' + sec.querySelector('h2').childNodes[1].textContent.trim();
+    posLabel.textContent = (at + 1) + ' / ' + list.length;
+    prevBtn.disabled = at <= 0;
+    nextBtn.disabled = at < 0 || at >= list.length - 1;
+    backBtn.disabled = history_.length === 0;
+    markNode(id);
+    // 뒤에 깔린 지도도 그 step 위치로 옮겨 두면, 닫았을 때 어디였는지 바로 보인다
+    if (activeTab() === 't2') {
+      var node = sec.querySelector('.strip .node[href="#' + id + '"]');
+      if (node) {
+        var r = node.getBoundingClientRect();
+        if (r.top < 80 || r.bottom > window.innerHeight - 20) { window.scrollBy(0, r.top - window.innerHeight / 2); }
+      }
+    }
+    pop.classList.add('on');
+    if (location.hash !== '#' + id) { history.replaceState(null, '', '#' + id); }
+    return true;
+  }
+  function closePop() {
+    pop.classList.remove('on');
+    current = null;
+    history_ = [];
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  function step(delta) {
+    if (!current) { return; }
+    var list = orderOf(cardOf(current).closest('.sec'));
+    var at = list.indexOf(current) + delta;
+    if (at >= 0 && at < list.length) { openStep(list[at], true); }
+  }
+  backBtn.addEventListener('click', function () {
+    if (history_.length) { openStep(history_.pop(), false); }
+  });
+  prevBtn.addEventListener('click', function () { step(-1); });
+  nextBtn.addEventListener('click', function () { step(1); });
+  pop.querySelector('.px').addEventListener('click', closePop);
+  pop.addEventListener('click', function (e) { if (e.target === pop) { closePop(); } });
+  document.addEventListener('keydown', function (e) {
+    if (!pop.classList.contains('on')) { return; }
+    if (e.key === 'Escape') { closePop(); }
+    else if (e.key === 'ArrowLeft') { step(-1); }
+    else if (e.key === 'ArrowRight') { step(1); }
+  });
+  // step으로 가는 링크는 어느 탭에 있든 팝업으로 연다
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#"]');
+    if (!a) { return; }
+    var id = a.getAttribute('href').substring(1);
+    if (cardOf(id)) {
+      e.preventDefault();
+      openStep(id, pop.classList.contains('on'));
+    }
+  });
+
   function followHash() {
     var id = decodeURIComponent(location.hash.replace('#', ''));
     if (!id) { return; }
+    if (cardOf(id)) {
+      show('t2');
+      openStep(id, false);
+      return;
+    }
     var el = document.getElementById(id);
     if (!el) { return; }
     var tab = el.closest('main.tab');
@@ -1440,18 +1564,32 @@ B-03  FAIL     제목 "점검" + 작성자 "kim" → 제목만 걸린 6건이 �
   }
   window.addEventListener('hashchange', followHash);
   followHash();
+
+  // ---- 찾기: 맞는 step만 진하게, 없는 구간은 숨김. Enter는 첫 결과를 연다 ----
   var q = document.getElementById('q');
+  function matches(node, v) {
+    var card = cardOf(node.getAttribute('href').substring(1));
+    return v === '' || (card && card.getAttribute('data-q').indexOf(v) >= 0);
+  }
   q.addEventListener('input', function () {
     var v = q.value.trim().toLowerCase();
     if (v) { show('t2'); }
-    var cards = document.querySelectorAll('.card');
-    for (var j = 0; j < cards.length; j++) {
-      cards[j].classList.toggle('hidden', v !== '' && cards[j].getAttribute('data-q').indexOf(v) < 0);
-    }
     var secs = document.querySelectorAll('.sec');
     for (var k = 0; k < secs.length; k++) {
-      secs[k].classList.toggle('hidden', v !== '' && secs[k].querySelectorAll('.card:not(.hidden)').length === 0);
+      var nodes = secs[k].querySelectorAll('.strip .node');
+      var hit = 0;
+      for (var j = 0; j < nodes.length; j++) {
+        var ok = matches(nodes[j], v);
+        nodes[j].classList.toggle('dim', !ok);
+        if (ok) { hit++; }
+      }
+      secs[k].classList.toggle('hidden', hit === 0);
     }
+  });
+  q.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') { return; }
+    var first = document.querySelector('.sec:not(.hidden) .strip .node:not(.dim)');
+    if (first && q.value.trim()) { openStep(first.getAttribute('href').substring(1), false); }
   });
 })();
 </script>
