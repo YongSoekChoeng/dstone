@@ -492,3 +492,28 @@ Now the generator itself (tabs, diagrams, step cards, server mapping, scenario).
 **함께 고친 문서:** `docs/README.md`와 `docs/01.index.md`의 문서 목록에 새 HTML을 추가했습니다. 기존 `09.dstone-ai-engine-sm-workflow.md` 머리말에도 링크를 걸었습니다. 커밋은 하지 않았습니다.
 
 **정의가 바뀔 때:** HTML을 만든 생성 스크립트는 임시 폴더 `/tmp/claude-1000/s/310307845274/scratchpad/`의 `gen.py`, `desc.py`, `page.html`, `scenario.html`에 있습니다. 이 폴더는 지워질 수 있습니다. sm-workflow 정의가 바뀔 때 다시 생성하려면 저장소 안 적당한 곳으로 옮겨 두는 편이 좋습니다. 원하시면 옮기겠습니다.
+
+---
+
+## 질문
+
+커밋 푸시해줘.
+
+---
+
+## 답변
+
+`bin/snap*.yml` 두 파일은 이번 작업과 무관해서 빼고, 문서 4개만 커밋합니다.
+
+---
+
+## 답변
+
+커밋하고 `main`에 푸시까지 끝냈습니다(커밋 `429f9f67`, `29c9aaf3..429f9f67`).
+
+커밋에 넣은 파일은 4개입니다.
+- `docs/09.dstone-ai-engine-sm-workflow.html` (새 개발자 가이드)
+- `docs/01.index.md`, `docs/README.md` (문서 목록에 링크 추가)
+- `docs/09.dstone-ai-engine-sm-workflow.md` (머리말에 링크 추가)
+
+`dstone-ai-engine/bin/`의 `snap1.yml`과 `snap-login.yml`은 이번 작업과 상관없는 파일이라 커밋하지 않았고, 추적하지 않는 상태 그대로 있습니다.
