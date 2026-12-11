@@ -38,6 +38,7 @@ import net.dstone.ai.common.security.ExecutionAccess;
 import net.dstone.common.utils.StringUtil;
 import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.common.security.RequesterContext;
+import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.common.biz.BaseController;
 
@@ -345,8 +346,10 @@ public class WorkFlowExecutionController extends BaseController {
 	/** 실행 상태 하나를 상세 응답으로 만듭니다. */
 	private WorkFlowExecutionDetail detailOf(WorkFlowExecution execution, int maxValueChars) {
 		String executionId = execution.executionId();
-		return WorkFlowExecutionDetail.from(execution, this.workFlowExecutionService.history(executionId), this.workFlowExecutionService.pendingApproval(execution),
-			this.workFlowExecutionService.isPauseRequested(executionId), this.workFlowExecutionService.resumePoint(execution), maxValueChars);
+		List<StepHistoryEntry> history = this.workFlowExecutionService.history(executionId);
+		return WorkFlowExecutionDetail.from(execution, history, this.workFlowExecutionService.pendingApproval(execution),
+			this.workFlowExecutionService.isPauseRequested(executionId), this.workFlowExecutionService.resumePoint(execution), maxValueChars,
+			this.workFlowExecutionService.approvalMap(execution, history));
 	}
 
 	/** 설정에서 글자 수 한도를 읽습니다. 적혀 있지 않으면 기본값을 씁니다(0이면 줄이지 않습니다). */

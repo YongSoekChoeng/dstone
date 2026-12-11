@@ -1,0 +1,30 @@
+/*
+ * Workflow 실행관리(admin/workflow/workflow.html)에만 쓰는 모양입니다.
+ * 빠른 거르기, 승인 단계 지도, 결정마다 "고르면 어떻게 되는지" 한 줄(2026-12-10 사용자 화면 개선).
+ */
+
+/* 빠른 거르기 */
+.wa-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.ai-body .wa-quick button { height: auto; min-height: 30px; padding: 4px 14px; border-radius: 999px; }
+.ai-body .wa-quick button[aria-pressed="true"] { background: var(--cs-primary); border-color: var(--cs-primary); color: #fff; }
+
+/* 승인 단계 지도 */
+.wa-gates { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.wa-gates[hidden] { display: none; }
+.wa-gates-label { color: var(--cs-muted); font-size: 12px; }
+.wa-gates ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wa-gates li { display: flex; align-items: center; gap: 6px; padding: 3px 12px; border: 1px solid var(--cs-border-strong); border-radius: 999px; color: var(--cs-muted); font-size: 12.5px; background: var(--cs-surface); }
+.wa-gates li { position: relative; }
+.wa-gates li + li { margin-left: 16px; }
+.wa-gates li + li::before { content: "→"; position: absolute; left: -17px; color: var(--cs-muted); }
+.wa-gates li span { font-size: 11.5px; }
+.wa-gates li.is-done { color: var(--cs-success); border-color: var(--cs-success); }
+.wa-gates li.is-now { color: #fff; background: var(--cs-primary); border-color: var(--cs-primary); }
+.wa-gates li.is-optional { border-style: dashed; }
+
+/* 결정을 고르면 어떻게 되는지 */
+.wa-choice-path { grid-column: 2 / -1; margin-top: -4px; color: var(--cs-muted); font-size: 12.5px; }
+.wa-path-forward, .wa-path-end { color: var(--cs-success); }
+.wa-path-loop { color: var(--cs-warning); }
+.wa-path-back { color: var(--cs-primary); }
+.wa-path-fail { color: var(--cs-danger); }

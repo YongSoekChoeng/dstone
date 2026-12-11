@@ -226,4 +226,22 @@
          ORDER BY EXECUTED_AT ASC, ID ASC
     </select>
 
+    <!-- 승인 결정 뒤 다음 승인까지 걸린 시간을 계산할 재료: 같은 Workflow 의 최근 실행 몇 건의 스텝 기록(실행마다 실행한 순서대로).
+         계산은 api.service.ApprovalOutlookService 가 한다 -->
+    <select id="selectRouteHistory" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT H.EXECUTION_ID AS "executionId"
+             , H.STEP_ID AS "stepId"
+             , H.STEP_TYPE AS "stepType"
+             , H.DURATION_MS AS "durationMs"
+             , H.EXECUTED_AT AS "executedAt"
+             , H.ARRIVED_FROM AS "arrivedFrom"
+             , H.ARRIVED_VIA AS "arrivedVia"
+          FROM AI_WORKFLOW_EXECUTION_STEP_HISTORY H
+         WHERE H.EXECUTION_ID IN (SELECT E.EXECUTION_ID FROM AI_WORKFLOW_EXECUTION E
+                                   WHERE E.WORKFLOW_ID = #{workflowId}
+                                   ORDER BY E.CREATED_AT DESC
+                                   LIMIT #{limit})
+         ORDER BY H.EXECUTION_ID, H.EXECUTED_AT ASC, H.ID ASC
+    </select>
+
 </mapper>

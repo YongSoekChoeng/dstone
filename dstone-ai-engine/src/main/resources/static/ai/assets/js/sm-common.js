@@ -97,7 +97,7 @@ var DstoneSm = (function () {
 	/** 단추. kind: "plain"(흰 바탕), "link"(글자만), 없으면 대표 색 */
 	function button(label, action, kind, disabled) {
 		return el("button", { type: "button", text: label, onclick: action, disabled: disabled,
-			"class": kind === "plain" ? "kn-plain" : kind === "link" ? "sm-link" : null });
+			"class": kind === "plain" ? "kn-plain" : kind === "link" ? "sm-link" : kind === "danger" ? "sm-danger" : null });
 	}
 
 	function statusTag(status, forStaff) {
@@ -196,15 +196,17 @@ var DstoneSm = (function () {
 
 	/** 작성 중인(보낸 적 없는) 요청을 확인받고 지운다. done은 지운 뒤에, 실패해도(이미 보냈거나 지운 경우) 부른다 */
 	function removeDraft(requestId, title, done) {
-		if (!confirm("'" + title + "' 요청을 삭제하시겠습니까?\n대화와 첨부 파일도 함께 지워지며 되돌릴 수 없습니다.")) {
-			return;
-		}
-		api("DELETE", requestPath(requestId)).then(function () {
-			toast("삭제했습니다.");
-			setTimeout(done, 600);
-		}).catch(function (error) {
-			fail(error);
-			setTimeout(done, 1500);
+		confirmBox("요청 삭제", ["'" + title + "' 요청을 삭제합니다.", "대화와 첨부 파일도 함께 지워지며 되돌릴 수 없습니다."], "삭제", true).then(function (ok) {
+			if (!ok) {
+				return;
+			}
+			api("DELETE", requestPath(requestId)).then(function () {
+				toast("삭제했습니다.");
+				setTimeout(done, 600);
+			}).catch(function (error) {
+				fail(error);
+				setTimeout(done, 1500);
+			});
 		});
 	}
 
@@ -239,6 +241,66 @@ var DstoneSm = (function () {
 		document.addEventListener("keydown", onKey);
 		closeButton.focus();
 		return { body: body, close: close };
+	}
+
+	/**
+	 * <pre>
+	 * 브라우저 기본 확인 창(confirm) 대신 쓰는 확인 창입니다. 무엇이 일어나는지 줄마다 보여 주고 [취소]와 [okText]를 둡니다.
+	 * lines의 항목은 글이나 화면 요소입니다. 누른 쪽을 Promise로 돌려줍니다(확인 true, 취소·닫기 false).
+	 * </pre>
+	 */
+	function confirmBox(title, lines, okText, danger) {
+		return new Promise(function (resolve) {
+			var answered = false;
+			var dialog = modal(title, function () {
+				if (!answered) {
+					answered = true;
+					resolve(false);
+				}
+			});
+			var ok = button(okText || "확인", function () {
+				answered = true;
+				dialog.close();
+				resolve(true);
+			}, danger ? "danger" : null);
+			fill(dialog.body, [el("div", { "class": "sm-confirm-lines" }, (lines || []).filter(function (line) { return line; }).map(function (line) {
+				return typeof line === "string" ? el("p", { text: line }) : line;
+			})), el("div", { "class": "sm-actions" }, [button("취소", dialog.close, "plain"), ok])]);
+			ok.focus();
+		});
+	}
+
+	/**
+	 * <pre>
+	 * 브라우저 기본 입력 창(prompt) 대신 쓰는 사유 입력 창입니다. 비워 두면 보낼 수 없습니다.
+	 * 적은 글을 Promise로 돌려줍니다(취소·닫기는 null).
+	 * </pre>
+	 */
+	function promptBox(title, lines, placeholder, okText) {
+		return new Promise(function (resolve) {
+			var answered = false;
+			var dialog = modal(title, function () {
+				if (!answered) {
+					answered = true;
+					resolve(null);
+				}
+			});
+			var area = el("textarea", { rows: 4, maxlength: 1000, placeholder: placeholder || "", "aria-label": title });
+			var ok = button(okText || "확인", function () {
+				if (!area.value.trim()) {
+					toast("사유를 적어 주십시오.");
+					area.focus();
+					return;
+				}
+				answered = true;
+				dialog.close();
+				resolve(area.value.trim());
+			});
+			fill(dialog.body, [el("div", { "class": "sm-confirm-lines" }, (lines || []).filter(function (line) { return line; }).map(function (line) {
+				return typeof line === "string" ? el("p", { text: line }) : line;
+			})), area, el("div", { "class": "sm-actions" }, [button("취소", dialog.close, "plain"), ok])]);
+			area.focus();
+		});
 	}
 
 	/**
@@ -302,6 +364,8 @@ var DstoneSm = (function () {
 		toast: toast,
 		fail: fail,
 		removeDraft: removeDraft,
-		modal: modal
+		modal: modal,
+		confirmBox: confirmBox,
+		promptBox: promptBox
 	};
 })();

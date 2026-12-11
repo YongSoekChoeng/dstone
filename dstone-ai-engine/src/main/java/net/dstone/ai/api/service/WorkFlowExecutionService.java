@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import net.dstone.ai.common.expression.ContextResolver;
+import net.dstone.ai.api.dto.ApprovalGate;
 import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.api.dto.ResumePoint;
 import net.dstone.ai.api.dto.RewindPoint;
@@ -71,6 +72,8 @@ public class WorkFlowExecutionService extends BaseService {
 	private WorkFlowFileStore fileStore;
 	@Autowired
 	private WorkFlowThreadPools threadPools;
+	@Autowired
+	private ApprovalOutlookService approvalOutlook;
 
 	/**
 	 * 새 실행을 만들고, 끝날 때까지(또는 승인 대기 상태가 될 때까지) 기다린 뒤 최종 상태를 돌려줍니다.
@@ -695,7 +698,34 @@ public class WorkFlowExecutionService extends BaseService {
 		for (Map.Entry<String, String> route : approval.decisionRoutes().entrySet()) {
 			receivers.put(route.getKey(), this.receiverLabel(workflow, route.getValue()));
 		}
-		return new PendingApproval(approval.id(), approval.approverRole(), new ArrayList<>(approval.decisionRoutes().keySet()), approval.artifact(), receivers, approval.hints(), this.linksOf(approval, execution), this.notesOf(approval, execution));
+		return new PendingApproval(approval.id(), approval.approverRole(), new ArrayList<>(approval.decisionRoutes().keySet()), approval.artifact(), receivers, approval.hints(), this.linksOf(approval, execution), this.notesOf(approval, execution),
+			this.approvalOutlook.routeOutcomes(workflow, approval));
+	}
+
+	/**
+	 * <pre>
+	 * 실행 화면 위쪽에 그릴 승인 지도입니다. Workflow의 승인 step을 정의 순서대로 담고, 이 실행에서 몇 번 결정했는지와 지금 기다리는 곳을 표시합니다.
+	 * Workflow 정의를 찾지 못하면(지워졌거나 바뀐 경우) 빈 목록입니다.
+	 * </pre>
+	 *
+	 * @param execution 실행입니다.
+	 * @param history   그 실행의 step 기록입니다.
+	 */
+	public List<ApprovalGate> approvalMap(WorkFlowExecution execution, List<StepHistoryEntry> history) {
+		WorkFlowDefinition workflow;
+		try {
+			workflow = this.workFlowRegistry.resolve(execution.workflowId(), execution.caller());
+		} catch (RuntimeException e) {
+			return List.of();
+		}
+		String current = null;
+		if (execution.status() == WorkFlowExecutionStatus.WAITING_APPROVAL) {
+			int index = this.currentIndexOf(workflow, execution);
+			if (index >= 0 && workflow.steps().get(index) instanceof ApprovalStepDefinition) {
+				current = workflow.steps().get(index).id();
+			}
+		}
+		return this.approvalOutlook.approvalMap(workflow, history, current);
 	}
 
 	/** approval.links를 지금 컨텍스트로 읽습니다. 화면에서 눌러도 안전하게 http·https 주소만 남깁니다. */

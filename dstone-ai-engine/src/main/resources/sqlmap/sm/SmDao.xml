@@ -75,9 +75,27 @@
         <include refid="requestListWhere"/>
     </select>
 
-    <select id="selectProjectOptions" resultType="java.util.LinkedHashMap">
-        SELECT PROJECT_ID AS "projectId", PROJECT_NAME AS "projectName" FROM ai_management_project WHERE USE_YN = 'Y' ORDER BY PROJECT_NAME
+    <!-- 요청서를 쓸 수 있는 시스템. 연결된 그룹(ai_management_project_group)이 없으면 모두에게, 있으면 그 그룹 사람에게만 보인다. 관리자는 모두 본다.
+         lastRequestedAt: 이 사람이 이 시스템에 마지막으로 요청서를 만든 때(새 요청 시작 화면의 "최근에 요청함") -->
+    <select id="selectProjectOptions" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT P.PROJECT_ID AS "projectId", P.PROJECT_NAME AS "projectName", P.USER_DESCRIPTION AS "userDescription",
+               (SELECT MAX(R.CREATED_AT) FROM AI_SM_REQUEST R WHERE R.PROJECT_ID = P.PROJECT_ID AND R.REQUESTER_ID = #{me}) AS "lastRequestedAt"
+          FROM ai_management_project P
+         WHERE P.USE_YN = 'Y'
+        <if test="!admin">
+           AND (NOT EXISTS (SELECT 1 FROM ai_management_project_group PG WHERE PG.PROJECT_ID = P.PROJECT_ID)
+                OR EXISTS (SELECT 1 FROM ai_management_project_group PG
+                             JOIN ai_management_group_user GU ON GU.GROUP_ID = PG.GROUP_ID
+                            WHERE PG.PROJECT_ID = P.PROJECT_ID AND GU.USER_ID = #{me}))
+        </if>
+         ORDER BY P.PROJECT_NAME
     </select>
+
+    <!-- 보내기 전(DRAFT)에만 대상 시스템을 바꾼다 -->
+    <update id="updateProject" parameterType="java.util.Map">
+        UPDATE AI_SM_REQUEST SET PROJECT_ID = #{projectId}, REVISION = REVISION + 1, UPDATED_AT = now()
+         WHERE REQUEST_ID = #{requestId} AND STATUS = 'DRAFT'
+    </update>
 
     <select id="selectMaxRequestId" parameterType="java.util.Map" resultType="string">
         SELECT MAX(REQUEST_ID) FROM AI_SM_REQUEST WHERE REQUEST_ID LIKE #{prefix} || '%'

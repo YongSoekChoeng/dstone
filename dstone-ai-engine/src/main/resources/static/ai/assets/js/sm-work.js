@@ -255,7 +255,7 @@
 				: request.status === "CONFIRM_WAIT" ? "현업이 확정하기를 기다립니다. 확정하면 [설계 시작]을 할 수 있습니다."
 				: request.status === "FEEDBACK" ? "현업이 질문에 답하기를 기다립니다. 답이 오면 요청서에 반영됩니다."
 				: busy ? "검토용 분석이 도는 중입니다. 끝나면 분석 결과를 읽어 보세요."
-				: analyzedNow ? "분석 결과를 읽고, 모호한 곳은 아래 도우미로 질문을 만들어 현업에게 보내세요. 질문이 없으면 [현업에 확정 요청]을 누르세요."
+				: analyzedNow ? "분석 결과를 읽고, 모호한 곳은 오른쪽 도우미로 질문을 만들어 현업에게 보내세요. 질문이 없으면 [현업에 확정 요청]을 누르세요."
 				: "요청서를 읽은 뒤 [검토용 분석 시작]을 누르세요. 요청 내용이 바뀌었다면 다시 눌러야 합니다.";
 			head.appendChild(el("div", { "class": "sm-work-steps" }, [
 				el("p", { "class": "sm-work-now", text: "지금 할 일: " + nowText }),
@@ -270,29 +270,31 @@
 			var analyzed = view.analysis === "CURRENT";
 			if (reviewing) {
 				var start = button("검토용 분석 시작", function () {
-					if (confirm("지금 요청 내용으로 영향도 분석까지 실행합니다. 앞서 만든 분석 문서가 있으면 이어받아 달라진 부분을 맞춥니다. 몇 분 걸립니다. 시작하시겠습니까?")) {
-						act("/review-run", {}, "검토용 분석을 시작했습니다.", start);
-					}
+					Sm.confirmBox("검토용 분석 시작", ["지금 요청 내용으로 영향도 분석까지 실행합니다. 몇 분 걸립니다.",
+						"앞서 만든 분석 문서가 있으면 이어받아 달라진 부분만 맞춥니다.", "설계로 넘어가지는 않습니다. 끝나면 이 화면에서 분석 문서를 볼 수 있습니다."], "분석 시작").then(function (ok) {
+						if (ok) {
+							act("/review-run", {}, "검토용 분석을 시작했습니다.", start);
+						}
+					});
 				}, analyzed ? "plain" : null, busy);
 				actions.appendChild(start);
 			}
 			if (request.status === "REVIEW") {
 				var ask = button("현업에 확정 요청", function () {
 					if (analyzed) {
-						if (confirm("현업에게 지금 내용으로 확정해 달라고 요청합니다.")) {
-							act("/confirm-request", {}, "확정을 요청했습니다.", ask);
+						Sm.confirmBox("현업에 확정 요청", ["현업에게 지금 내용으로 확정해 달라고 요청합니다.", "현업이 확정하면 설계자와 개발자를 골라 [설계 시작]을 할 수 있습니다."], "확정 요청").then(function (ok) {
+							if (ok) {
+								act("/confirm-request", {}, "확정을 요청했습니다.", ask);
+							}
+						});
+						return;
+					}
+					Sm.promptBox("분석 없이 확정 요청", [ANALYSIS_NOTICE[view.analysis], "그래도 확정을 요청하시려면 사유를 적어 주십시오. 요청 이력에 남습니다."],
+						"예: 화면 문구만 바꾸는 요청이라 분석이 필요 없습니다.", "확정 요청").then(function (reason) {
+						if (reason) {
+							act("/confirm-request", { reason: reason }, "확정을 요청했습니다.", ask);
 						}
-						return;
-					}
-					var reason = prompt(ANALYSIS_NOTICE[view.analysis] + "\n그래도 확정을 요청하시려면 사유를 적어 주십시오. 요청 이력에 남습니다.");
-					if (reason === null) {
-						return;
-					}
-					if (!reason.trim()) {
-						Sm.toast("사유를 적어야 확정을 요청할 수 있습니다.");
-						return;
-					}
-					act("/confirm-request", { reason: reason }, "확정을 요청했습니다.", ask);
+					});
 				}, analyzed ? null : "plain", busy);
 				actions.appendChild(ask);
 				if (!analyzed && !busy) {
@@ -302,10 +304,11 @@
 			if (reviewing || request.status === "CONFIRMED") {
 				actions.appendChild(button("작업 나누기", function () { DstoneSmSplit.open(requestId, text, view.attachments); }, "plain", busy));
 				actions.appendChild(button("진행하지 않음", function () {
-					var note = prompt("진행하지 않는 사유를 적어 주십시오. 현업에게 보입니다.");
-					if (note && note.trim()) {
-						act("/reject", { note: note }, "반려했습니다.");
-					}
+					Sm.promptBox("진행하지 않음", ["이 요청을 진행하지 않고 끝냅니다. 적은 사유는 현업에게 보입니다."], "진행하지 않는 사유", "진행하지 않음").then(function (note) {
+						if (note) {
+							act("/reject", { note: note }, "반려했습니다.");
+						}
+					});
 				}, "link", busy));
 			}
 			head.appendChild(actions);
@@ -316,9 +319,12 @@
 				var architect = userSelect("sm-architect", options.architects, request.architectId);
 				var developer = userSelect("sm-developer", options.developers, request.developerId);
 				var begin = button("설계 시작", function () {
-					if (confirm("확정한 요청서로 설계를 처음부터 실행합니다. 승인은 지정한 설계자와 개발자가 합니다.")) {
-						act("/main-run", { architectId: architect.value, developerId: developer.value }, "설계를 시작했습니다.", begin);
-					}
+					Sm.confirmBox("설계 시작", ["확정한 요청서로 설계를 처음부터 실행합니다.",
+						"결정은 설계자(" + (architect.selectedOptions[0] ? architect.selectedOptions[0].text : "-") + ")와 개발자(" + (developer.selectedOptions[0] ? developer.selectedOptions[0].text : "-") + ")가 합니다."], "설계 시작").then(function (ok) {
+						if (ok) {
+							act("/main-run", { architectId: architect.value, developerId: developer.value }, "설계를 시작했습니다.", begin);
+						}
+					});
 				}, null, busy || !options.architects.length || !options.developers.length);
 				head.appendChild(el("div", { "class": "sm-note sm-row" }, [el("label", { "for": "sm-architect", text: "설계자" }), architect,
 					el("label", { "for": "sm-developer", text: "개발자" }), developer, begin]));
@@ -417,7 +423,9 @@
 		}
 
 		var helping = scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT", "CONFIRMED"].indexOf(request.status) >= 0;
-		Sm.fill(detailBox, [head, columns, helping ? helperBox : null, questions]);
+		// 도우미는 다른 화면과 같이 오른쪽에 둔다
+		Sm.fill(detailBox, helping ? [head, el("div", { "class": "sm-review-split" }, [el("div", {}, [columns, questions]), el("div", { "class": "sm-review-side" }, [helperBox])])]
+			: [head, columns, questions]);
 		if (helping) {
 			DstoneSmAssist.init(helperBox, { requestId: requestId, onQuestion: question ? function (text) {
 				var box = detailBox.querySelector("textarea[aria-label='질문']");
@@ -428,6 +436,8 @@
 				box.value = box.value ? box.value + "\n" + text : text;
 				box.scrollIntoView({ behavior: "smooth", block: "center" });
 				box.focus();
+				box.classList.add("sm-flash-input");
+				setTimeout(function () { box.classList.remove("sm-flash-input"); }, 1600);
 				Sm.toast("질문 칸에 넣었습니다. 확인한 뒤 [질문 보내기]를 눌러 주세요.");
 			} : null });
 			DstoneSmAssist.refresh();

@@ -16,6 +16,12 @@
 			.pj-db-table td { padding: 8px 6px; }
 			.pj-db-table td input { box-sizing: border-box; width: 100%; min-width: 0; }
 			.pj-build-log { max-height: 360px; overflow: auto; white-space: pre-wrap; font-size: 12px; }
+			/* 이 시스템을 쓰는 그룹, 현업에게 보이는 모습 */
+			.pj-groups { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+			.pj-groups label { display: inline-flex; align-items: center; gap: 6px; font-weight: normal; }
+			.pj-preview { margin-top: 8px; }
+			.pj-preview-card { display: flex; flex-direction: column; gap: 4px; max-width: 360px; padding: 12px 14px; border: 1px solid var(--cs-border-strong); border-radius: var(--cs-radius); background: var(--cs-surface); }
+			.pj-preview-card span { color: var(--cs-muted); font-size: 13px; }
 		</style>
 		<script src="/ai/assets/js/console.js"></script>
 		<script src="/ai/assets/js/ai-menu.js"></script>
@@ -38,7 +44,7 @@
 				<h3>목록 <span id="pj-count" class="ai-hint"></span></h3>
 				<div class="wa-table-scroll">
 					<table class="document-list-table wa-table">
-						<thead><tr><th>프로젝트ID</th><th>프로젝트명</th><th>소스 디렉토리</th><th>형상관리</th><th>현재 리비전</th><th>DB</th><th>사용</th></tr></thead>
+						<thead><tr><th>프로젝트ID</th><th>프로젝트명</th><th>쓰는 그룹</th><th>소스 디렉토리</th><th>형상관리</th><th>현재 리비전</th><th>DB</th><th>사용</th></tr></thead>
 						<tbody id="pj-list-body"></tbody>
 					</table>
 				</div>
@@ -51,7 +57,12 @@
 						<colgroup><col class="ai-form-name" /><col /></colgroup>
 						<tr><th><label for="pj-projectId">프로젝트ID</label></th><td><input type="text" id="pj-projectId" placeholder="영문·숫자·_- (요청서의 프로젝트ID)" /></td></tr>
 						<tr><th><label for="pj-projectName">프로젝트명</label></th><td><input type="text" id="pj-projectName" /></td></tr>
-						<tr><th><label for="pj-description">프로젝트설명</label></th><td><textarea id="pj-description" rows="3"></textarea></td></tr>
+						<tr><th><label for="pj-userDescription">현업에게 보이는 설명</label></th><td><input type="text" id="pj-userDescription" maxlength="200" placeholder="예: 온라인 쇼핑몰의 주문·반품·회원 화면" />
+							<div class="ai-hint">SM '새 요청 시작' 화면의 시스템 카드에 나옵니다. 현업이 알아볼 수 있는 말로 한 줄(200자 이내) 적어 주세요.</div>
+							<div id="pj-userPreview" class="pj-preview" aria-label="현업에게 보이는 모습"></div></td></tr>
+						<tr><th>이 시스템을 쓰는 그룹</th><td><div id="pj-groups" class="pj-groups" role="group" aria-label="이 시스템을 쓰는 그룹"></div>
+							<div class="ai-hint">고른 그룹의 사람만 이 시스템으로 요청서를 쓸 수 있습니다. 하나도 고르지 않으면 모두에게 보입니다. 관리자는 늘 모두 봅니다. 전산 담당·설계자·개발자 지정에는 쓰지 않습니다.</div></td></tr>
+						<tr><th><label for="pj-description">프로젝트설명 (관리자용)</label></th><td><textarea id="pj-description" rows="3"></textarea></td></tr>
 						<tr><th><label for="pj-sourceDir">소스 디렉토리</label></th><td><input type="text" id="pj-sourceDir" placeholder="엔진이 읽을 수 있는 절대경로" /></td></tr>
 						<tr><th><label for="pj-scmType">형상관리 종류</label></th><td><select id="pj-scmType"><option value="">(선택 안 함)</option><option value="GIT">GIT</option><option value="SVN">SVN</option><option value="NONE">없음</option></select></td></tr>
 						<tr><th><label for="pj-scmUrl">형상관리 URL</label></th><td><input type="text" id="pj-scmUrl" /></td></tr>

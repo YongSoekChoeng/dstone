@@ -27,6 +27,14 @@ document.addEventListener("DOMContentLoaded", function () {
 		design: "설계서가 요청한 내용을 모두 담았는지 봐 주세요. 승인하면 개발이 시작됩니다.",
 		develop: "컴파일·검증 결과의 경고를 보고, '개발 결과 받기'나 테스트 서버에서 직접 확인해 주세요."
 	};
+	/** 결정을 보내면 흐름이 어떻게 가는지(엔진의 routeOutcomes.kind) */
+	var OUTCOME = {
+		FORWARD: ["다음 단계로", "sm-out-go"],
+		LOOP: ["AI가 다시 작업한 뒤 이 결정으로 돌아옵니다", "sm-out-loop"],
+		BACK: ["앞 단계로 되돌아갑니다", "sm-out-back"],
+		END: ["작업을 마칩니다", "sm-out-go"],
+		FAIL: ["여기서 중지합니다", "sm-out-stop"]
+	};
 	var DECISION_HEADING = /^(#{1,6})\s+.*결정\s*필요/;
 	var STOP_RECEIVER = "실패로 끝냄";
 	var POLL_MILLIS = 3000;
@@ -43,8 +51,9 @@ document.addEventListener("DOMContentLoaded", function () {
 	var tipBox = el("div", {});
 	var todoBox = el("div", {});
 	var assistBox = el("div", {});
-	// 도우미가 붙는 승인에서만 sm-run-split으로 나란히 놓는다(sm-assist.js의 onLayout)
-	var splitBox = el("div", {}, [todoBox, assistBox]);
+	// 도우미는 어느 상태에서나 오른쪽 같은 자리에 둔다(물어볼 수 없을 때는 이유를 보인다)
+	var assistSide = el("div", { "class": "sm-run-side" }, [assistBox]);
+	var splitBox = el("div", { "class": "sm-run-split" }, [todoBox, assistSide]);
 	var docsBox = el("div", {});
 	var historyBox = el("div", {});
 
@@ -71,22 +80,40 @@ document.addEventListener("DOMContentLoaded", function () {
 		DstoneSmAssist.init(assistBox, {
 			requestId: requestId,
 			executionId: executionId,
-			onLayout: function (active) { splitBox.className = active ? "sm-run-split" : ""; },
+			closedReason: closedReason,
 			note: run.runType === "REVIEW" ? "이 검토용 분석에서는 승인하지 않고 문서만 고칩니다. 고친 내용은 설계에 이어집니다." : "",
 			onStage: showTip,
 			onApplied: function () { loadFiles(); },
 			onOpinion: useOpinion
 		});
 		var deliverable = document.getElementById("wa-deliverable");
-		var guide = Sm.guide("run", ["위 '지금 할 일'의 안내와 경고를 먼저 읽어 주세요.",
-				"아래 '문서'에서 문서를 열어 확인합니다. 모르는 것은 오른쪽 도우미에게 물어보세요.",
-				"'결정 필요 사항'에 답하고, 전할 말은 '의견'에 적어 주세요.",
-				"결정을 하나 고르고 [결정 보내기]를 누르면 다음 작업이 이어집니다."], "도우미는 담당자의 결정을 기다리는 단계에서만 나타납니다.");
+		var guide = Sm.guide("run", ["① 확인하기: 무엇을 결정하는지와 경고를 읽고, 문서를 열어 봅니다.",
+				"② 답하기: 문서가 묻는 '결정 필요 사항'에 답합니다.",
+				"③ 결정하기: 카드마다 보내면 어디로 가는지 나옵니다. 하나 고르고 의견을 적어 [결정 보내기]를 누릅니다.",
+				"모르는 것은 오른쪽 도우미에게 물어보세요. 보내기 전에 [점검 요청]을 해 두면 빠진 곳을 짚어 줍니다."], "도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
 			Sm.fill(app, [headBox, guide, tipBox, splitBox, docsBox, deliverable, historyBox]);
 		return load();
 	}).catch(function (error) {
 		Sm.fill(app, el("div", { "class": "ai-panel" }, [el("p", { text: error.message }), el("a", { "class": "cs-btn", href: page, text: "목록으로" })]));
 	});
+
+	/** 도우미에게 물어볼 수 없을 때 보일 이유 */
+	function closedReason() {
+		if (!detail) {
+			return null;
+		}
+		if (isActive()) {
+			return "AI가 작업하고 있습니다. 결정이 필요한 단계가 오면 물어볼 수 있습니다.";
+		}
+		if (detail.status === "WAITING_APPROVAL") {
+			var blocked = detail.pendingApproval ? waitingFor(detail.pendingApproval.approverRole) : null;
+			return blocked || "이 결정 단계에서는 도우미를 쓰지 않습니다.";
+		}
+		if (detail.status === "DONE") {
+			return "작업이 끝났습니다.";
+		}
+		return "작업이 멈춰 있습니다.";
+	}
 
 	/** 지금 승인에서 볼 것 한 줄 */
 	function showTip(stage) {
@@ -279,9 +306,30 @@ document.addEventListener("DOMContentLoaded", function () {
 					el("h2", { text: request.title })]),
 				el("a", { "class": "cs-btn", href: listUrl, text: run.runType === "REVIEW" ? "검토 화면으로 돌아가기" : "목록으로" })]),
 			Sm.flow(request),
+			gateMap(),
 			run.runType === "REVIEW" ? el("div", { "class": "sm-note", text: "여기서는 분석 문서를 읽고 고치기만 합니다. 다 보았으면 [검토 화면으로 돌아가기]를 눌러 현업에게 질문하거나 확정을 요청하세요." }) : null,
 			el("div", { "class": "sm-muted", text: "전산 담당 " + (request.opsName || "-") + "  ·  설계자 " + (request.architectName || "-") + "  ·  개발자 "
 				+ (request.developerName || "-") + (run.runType === "REVIEW" ? "  ·  검토용 분석" : "") })]));
+	}
+
+	/**
+	 * <pre>
+	 * 승인 지도: 이 작업의 결정 단계를 순서대로 보이고, 지난 것·지금 것·남은 것을 구분합니다(엔진의 approvalMap).
+	 * 경우에 따라서만 오는 결정(리뷰 불통과 등)은 지났거나 지금일 때만 보입니다.
+	 * </pre>
+	 */
+	function gateMap() {
+		var gates = (detail && detail.approvalMap || []).filter(function (gate) { return !gate.optional || gate.rounds > 0 || gate.current; });
+		if (!gates.length) {
+			return null;
+		}
+		return el("div", { "class": "sm-gates", "aria-label": "결정 단계" }, [el("span", { "class": "sm-muted sm-gates-label", text: "결정 단계" }),
+			el("ol", {}, gates.map(function (gate) {
+				var name = String(gate.name || gate.stepId).replace(/^\d+-/, "");
+				var state = gate.current ? "sm-gate-now" : gate.rounds > 0 ? "sm-gate-done" : "";
+				var note = gate.current ? (gate.rounds > 0 ? (gate.rounds + 1) + "번째 · 지금" : "지금") : gate.rounds > 1 ? gate.rounds + "번 결정" : gate.rounds === 1 ? "지남" : "";
+				return el("li", { "class": state + (gate.optional ? " sm-gate-opt" : "") }, [el("b", { text: name }), note ? el("span", { text: note }) : null]);
+			}))]);
 	}
 
 	function stepName(stepId) {
@@ -313,9 +361,11 @@ document.addEventListener("DOMContentLoaded", function () {
 				(point.warnings || []).length ? el("ul", {}, point.warnings.map(function (warning) { return el("li", { text: warning }); })) : null,
 				point.resumable && !run.canAct ? el("p", { "class": "sm-muted", text: "이 단계의 담당자가 이어서 실행할 수 있습니다." }) : null,
 				point.resumable && run.canAct ? button("이 단계부터 이어서 실행", function () {
-					if (confirm(stepName(point.stepId) + " 단계부터 이어서 실행합니다.")) {
-						control("/resume");
-					}
+					Sm.confirmBox("이어서 실행", [stepName(point.stepId) + " 단계부터 이어서 실행합니다."], "이어서 실행").then(function (ok) {
+						if (ok) {
+							control("/resume");
+						}
+					});
 				}) : null]));
 		} else {
 			Sm.fill(todoBox, el("div", { "class": "ai-panel sm-run-now" }, [
@@ -376,38 +426,57 @@ document.addEventListener("DOMContentLoaded", function () {
 				+ (decided ? "'" + decided.decision + "'(" + (decided.approver || "-") + ")" : "결정") + "을 " + Sm.time(last.executedAt)
 				+ "에 보냈고, 그 뒤 다시 이 승인으로 돌아왔습니다. 아래에서 이번 내용을 확인해 주세요." }));
 		}
+		// ① 확인하기: 무엇을 결정하는지, 열어 볼 문서, 경고
+		var check = [];
+		var primaryFiles = decisions ? decisions.primary.map(function (one) { return one.file; }) : [];
+		if (primaryFiles.length) {
+			check.push(el("div", { "class": "sm-check-docs" }, [el("span", { "class": "sm-muted", text: "이번에 볼 문서 " })]
+				.concat(primaryFiles.map(function (file) { return button(file.name + " 열기", function () { openDocument(file); }, "plain"); }))));
+		}
 		var links = Object.keys(pending.links || {});
 		var notes = Object.keys(pending.notes || {});
 		if (links.length) {
-			panel.appendChild(el("div", { "class": "sm-note" }, links.map(function (name) {
+			check.push(el("div", { "class": "sm-note" }, links.map(function (name) {
 				return el("div", {}, [name + ": ", el("a", { href: pending.links[name], target: "_blank", rel: "noopener noreferrer", text: pending.links[name] })]);
 			})));
 		}
 		if (notes.length) {
-			panel.appendChild(el("div", { "class": "sm-warn" }, notes.map(function (name) {
-				return el("div", {}, [el("strong", { text: name }), el("ul", {}, pending.notes[name].map(function (line) { return el("li", { "class": "sm-pre", text: line }); }))]);
+			check.push(el("div", { "class": "sm-warn" }, notes.map(function (name) {
+				return el("div", {}, [el("strong", { text: name }), el("ul", { "class": "sm-check-list" }, pending.notes[name].map(function (line) {
+					return el("li", {}, [el("span", { "class": "sm-pre", text: line }), editable ? el("span", { "class": "sm-check-actions" }, [
+						button("의견에 넣기", function () { addToComment(line); }, "link"),
+						button("도우미에게 묻기", function () { DstoneSmAssist.ask("다음 내용이 무슨 뜻인지, 결정할 때 무엇을 보면 되는지 알려 주세요.\n" + line); }, "link")]) : null]);
+				}))]);
 			})));
 		}
 		if (deletions.length) {
-			panel.appendChild(el("div", { "class": "sm-warn" }, [el("strong", { text: "개발 결과를 반영하면 지워지는 파일 " + deletions.length + "개 (지우면 안 되는 파일이면 의견에 적어 재개발을 보내 주세요)" }),
+			check.push(el("div", { "class": "sm-warn" }, [el("strong", { text: "개발 결과를 반영하면 지워지는 파일 " + deletions.length + "개 (지우면 안 되는 파일이면 의견에 적어 재개발을 보내 주세요)" }),
 				el("ul", {}, deletions.map(function (path) { return el("li", { text: path }); }))]));
-		}
-		panel.appendChild(decisionSection(editable));
-		if (editable) {
-			panel.appendChild(commentSection());
-		}
-		if (!blocked) {
-			panel.appendChild(choiceSection(pending, review));
 		}
 		var referred = referredOpinions(pending);
 		if (referred.length) {
-			panel.appendChild(el("section", { "class": "sm-referred", "aria-label": "다른 단계에서 온 의견" }, [el("h4", { text: "다른 단계에서 이 승인으로 보낸 의견" })]
+			check.push(el("section", { "class": "sm-referred", "aria-label": "다른 단계에서 온 의견" }, [el("h4", { text: "다른 단계에서 이 결정으로 보낸 의견" })]
 				.concat(referred.map(function (one) {
 					return el("div", { "class": "sm-decision" }, [
 						el("div", {}, [el("b", { text: stepName(one.stepId).replace(/^\d+-/, "") }), el("span", { "class": "sm-tag sm-tag-warn", text: one.decision }),
 							el("span", { "class": "sm-muted", text: "  " + one.approver + " · " + Sm.time(one.executedAt) })]),
 						one.comment ? el("div", { "class": "sm-pre" }, [Sm.markdown(one.comment)]) : el("p", { "class": "sm-muted", text: "(적은 의견 없음)" })]);
 				}))));
+		}
+		if (!check.length) {
+			check.push(el("p", { "class": "sm-muted", text: decisions ? "따로 짚을 경고는 없습니다. 아래 '문서'에서 만든 문서를 열어 볼 수 있습니다." : "확인할 것을 읽고 있습니다…" }));
+		}
+		panel.appendChild(stepBlock(1, "확인하기", "무엇을 결정하는지 읽고 문서를 열어 봅니다.", check));
+		// ② 답하기
+		panel.appendChild(stepBlock(2, "답하기", "문서가 묻는 '결정 필요 사항'에 답합니다. 답은 결정과 함께 전달됩니다.", [decisionSection(editable)]));
+		// ③ 결정하기
+		if (!blocked) {
+			panel.appendChild(stepBlock(3, "결정하기", "카드를 고르면 보낸 뒤 어디로 가는지 보입니다.", [choiceSection(pending, review, editable)]));
+			// 보내기 줄은 결정 상자 전체에서 화면 아래에 붙어, 확인하기·답하기를 보는 중에도 보인다
+			var bar = panel.querySelector(".sm-send-bar");
+			if (bar) {
+				panel.appendChild(bar);
+			}
 		}
 		return panel;
 	}
@@ -582,6 +651,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		var quick = options.map(function (name) { return button(name, function () { fill(name + "로 합니다. "); }, "plain"); });
 		quick.push(button("문서에 적힌 임시안대로", function () { fill("문서에 적힌 임시안(채택안)대로 합니다."); }, "plain"));
 		quick.push(button("이번에는 정하지 않음", function () { fill("이번에는 정하지 않습니다. 결정 필요 사항에 남겨 주세요."); }, "plain"));
+		quick.push(button("도우미에게 묻기", function () { DstoneSmAssist.ask("이 결정 필요 사항에 어떻게 답하면 좋을지 추천해 주세요.\n" + itemTitle(item)); }, "plain"));
 		card.appendChild(el("div", { "class": "sm-quick" }, quick));
 		card.appendChild(area);
 		return card;
@@ -595,6 +665,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	function updateAnswerCount() {
+		updateSendBar();
 		var node = document.getElementById("sm-answer-count");
 		if (node) {
 			var left = unanswered();
@@ -621,14 +692,43 @@ document.addEventListener("DOMContentLoaded", function () {
 		return lines.join("\n");
 	}
 
+	/* ---------- 단계 상자 ---------- */
+
+	/** ①②③ 단계 하나. 번호, 이름, 한 줄 설명, 내용 */
+	function stepBlock(number, title, help, children) {
+		return el("section", { "class": "sm-step-block", "aria-label": title }, [
+			el("div", { "class": "sm-step-head" }, [el("span", { "class": "sm-step-no", text: String(number) }), el("h4", { text: title }),
+				el("span", { "class": "sm-muted", text: help })])].concat(children));
+	}
+
+	/** 확인 사항 한 줄을 의견 칸 끝에 붙인다 */
+	function addToComment(line) {
+		input.comment = input.comment.trim() ? input.comment.trim() + "\n- " + line : "- " + line;
+		keepInput();
+		renderTodo();
+		var comment = document.getElementById("sm-comment");
+		if (comment) {
+			comment.scrollIntoView({ behavior: "smooth", block: "center" });
+			comment.classList.add("sm-flash-input");
+		}
+		Sm.toast("의견 칸에 넣었습니다. 결정을 고르고 함께 보내 주세요.");
+	}
+
 	/* ---------- 의견 ---------- */
 
-	/** 결정 필요 사항의 답에 덧붙이는 의견이라 그 바로 아래에 둔다 */
-	function commentSection() {
+	/** 결정 카드 아래에 둔다. 다시 작업시키는 결정이면 무엇을 고칠지 적도록 눈에 띄게 한다 */
+	function commentSection(outcome, receiver) {
+		var rework = outcome && (outcome.kind === "LOOP" || outcome.kind === "BACK");
 		var comment = el("textarea", { rows: 4, id: "sm-comment", value: input.comment,
-			placeholder: "그 밖에 전할 의견. 동작하지 않는 문제라면 재현 순서와 오류 메시지를 함께 적어 주십시오.",
-			oninput: function () { input.comment = comment.value; keepInput(); } });
-		return el("section", { "class": "sm-comment" }, [el("label", { "for": "sm-comment", text: "의견 (선택)" }), comment]);
+			placeholder: rework ? "무엇을 고칠지 적어 주세요. " + (receiver ? receiver + "이(가) " : "") + "이 의견을 그대로 받아 다시 작업합니다."
+				: "그 밖에 전할 의견. 동작하지 않는 문제라면 재현 순서와 오류 메시지를 함께 적어 주십시오.",
+			oninput: function () {
+				input.comment = comment.value;
+				keepInput();
+				updateSendBar();
+			} });
+		return el("section", { "class": "sm-comment" + (rework && !composeComment() ? " sm-comment-need" : "") }, [
+			el("label", { "for": "sm-comment", text: rework ? "의견 (다시 작업할 내용을 적어 주세요)" : "의견 (선택)" }), comment]);
 	}
 
 	/* ---------- 결정 ---------- */
@@ -638,7 +738,60 @@ document.addEventListener("DOMContentLoaded", function () {
 		return (pending.routes || []).filter(function (route) { return hidden.indexOf(route) >= 0; });
 	}
 
-	function choiceSection(pending, review) {
+	/** 결정 하나를 보내면 어떻게 되는지(엔진 계산). 없으면 받는 곳 글로 짐작한다 */
+	function outcomeOf(pending, route) {
+		var outcome = (pending.routeOutcomes || {})[route];
+		if (outcome) {
+			return outcome;
+		}
+		var receiver = String((pending.receivers || {})[route] || "");
+		return { kind: receiver.indexOf(STOP_RECEIVER) >= 0 ? "FAIL" : receiver === "끝(END)" ? "END" : "FORWARD", aiSteps: [] };
+	}
+
+	/** 결정 카드 안의 "보내면 이렇게 갑니다" 줄들 */
+	function outcomeLines(outcome) {
+		var info = OUTCOME[outcome.kind] || OUTCOME.FORWARD;
+		var lines = [el("span", { "class": "sm-out " + info[1], text: info[0] })];
+		var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+-/, ""); });
+		if (ai.length) {
+			lines.push(el("span", { text: "AI가 할 일: " + ai.join(" → ") }));
+		}
+		if (outcome.nextApprovalName && outcome.kind !== "LOOP") {
+			lines.push(el("span", { text: "그다음 결정: " + String(outcome.nextApprovalName).replace(/^\d+-/, "") }));
+		}
+		if (outcome.typicalMinutes) {
+			lines.push(el("span", { "class": "sm-muted", text: "보통 약 " + outcome.typicalMinutes + "분 걸렸습니다" }));
+		}
+		return lines;
+	}
+
+	var sendBar = null;   // 지금 그려 둔 보내기 줄 {summary, send}
+
+	/** 보내기 줄의 요약(답 · 의견 · 결정)과 단추 상태를 맞춘다 */
+	function updateSendBar() {
+		if (!sendBar) {
+			return;
+		}
+		var total = decisions ? unanswered() + answeredNow() : 0;
+		var parts = [];
+		if (total) {
+			parts.push("답 " + answeredNow() + "/" + total);
+		}
+		parts.push(input.comment.trim() ? "의견 있음" : "의견 없음");
+		parts.push(sendBar.routes.indexOf(input.choice) >= 0 ? "결정: " + input.choice : "결정을 하나 골라 주세요");
+		sendBar.summary.textContent = parts.join("  ·  ");
+		sendBar.send.disabled = sendBar.routes.indexOf(input.choice) < 0;
+	}
+
+	/** 이번에 화면에서 답을 적은 결정 필요 사항 수 */
+	function answeredNow() {
+		var answers = answeredBefore();
+		return (decisions ? decisions.primary : []).reduce(function (sum, one) {
+			return sum + one.items.filter(function (item) { return !answers[itemTitle(item)] && (input.answers[answerKey(one, item)] || "").trim(); }).length;
+		}, 0);
+	}
+
+	function choiceSection(pending, review, editable) {
 		var receivers = pending.receivers || {};
 		var hints = pending.hints || {};
 		var hidden = hiddenRoutes(pending);
@@ -650,28 +803,39 @@ document.addEventListener("DOMContentLoaded", function () {
 				|| (run.proceedDecisions || []).indexOf(route) >= 0;
 		});
 		var send = button("결정 보내기", submit, null, routes.indexOf(input.choice) < 0);
-		// 보내는 줄은 화면 아래에 붙어 있어서, 길게 스크롤하지 않아도 지금 고른 결정이 보인다
-		var hint = el("span", { "class": "sm-muted sm-send-hint", text: hintText(input.choice) });
-		function hintText(choice) {
-			return routes.indexOf(choice) >= 0 ? "'" + choice + "'(으)로 보냅니다" : "결정을 하나 고르면 보낼 수 있습니다";
-		}
-		var list = el("div", { "class": "sm-choice-list", role: "radiogroup", "aria-label": "결정" }, routes.map(function (route) {
+		var summary = el("span", { "class": "sm-send-summary" });
+		var commentBox = el("div", {});
+		function card(route) {
+			var outcome = outcomeOf(pending, route);
+			var stop = outcome.kind === "FAIL";
 			var radio = el("input", { type: "radio", name: "sm-choice", checked: input.choice === route, onchange: function () {
 				input.choice = route;
 				keepInput();
-				send.disabled = false;
-				hint.textContent = hintText(route);
+				drawComment();
+				updateSendBar();
 			} });
-			var stop = String(receivers[route] || "").indexOf(STOP_RECEIVER) >= 0;
 			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") }, [radio,
-				el("span", {}, [el("b", { text: route }), el("span", { "class": "sm-muted",
-					text: hints[route] || (stop ? "작업을 여기서 끝냅니다." : receivers[route] === "끝(END)" ? "작업을 마칩니다." : "") })])]);
-		}));
+				el("span", { "class": "sm-choice-body" }, [el("b", { text: route }),
+					el("span", { "class": "sm-muted", text: hints[route] || (stop ? "작업을 여기서 끝냅니다." : outcome.kind === "END" ? "작업을 마칩니다." : "") }),
+					stop ? null : el("span", { "class": "sm-path" }, outcomeLines(outcome))])]);
+		}
+		var main = routes.filter(function (route) { return outcomeOf(pending, route).kind !== "FAIL"; });
+		var stops = routes.filter(function (route) { return outcomeOf(pending, route).kind === "FAIL"; });
+		var list = el("div", { "class": "sm-choice-list", role: "radiogroup", "aria-label": "결정" }, main.map(card).concat(stops.length
+			? [el("div", { "class": "sm-choice-stops" }, [el("span", { "class": "sm-muted", text: "작업을 그만두려면" })].concat(stops.map(card)))] : []));
+		function drawComment() {
+			var chosen = routes.indexOf(input.choice) >= 0 ? outcomeOf(pending, input.choice) : null;
+			var receiver = chosen ? String(receivers[input.choice] || "").replace(/^step\d+\s*/, "").replace(/\s*·.*$/, "") : "";
+			Sm.fill(commentBox, editable ? commentSection(chosen, receiver.replace(/^\d+-/, "")) : []);
+		}
+		drawComment();
+		sendBar = { summary: summary, send: send, routes: routes };
 
 		function submit() {
 			var choice = input.choice;
 			var receiver = String(receivers[choice] || "");
-			var stop = receiver.indexOf(STOP_RECEIVER) >= 0;
+			var outcome = outcomeOf(pending, choice);
+			var stop = outcome.kind === "FAIL";
 			if (!decisions) {
 				Sm.toast("결정 필요 사항을 확인하는 중입니다. 잠시만 기다려 주십시오.");
 				return;
@@ -683,39 +847,60 @@ document.addEventListener("DOMContentLoaded", function () {
 				Sm.toast("무엇을 고칠지 의견이나 결정 필요 사항의 답을 적어 주십시오.");
 				return;
 			}
-			var message = "'" + choice + "'(으)로 결정합니다.";
+			var info = OUTCOME[outcome.kind] || OUTCOME.FORWARD;
+			var lines = [el("p", {}, [el("b", { text: "'" + choice + "'" }), "(으)로 보냅니다. " + info[0] + "."])];
+			if (!stop) {
+				lines.push(el("div", { "class": "sm-path" }, outcomeLines(outcome).slice(1)));
+			}
 			if (left) {
-				message = "아직 답하지 않은 결정 필요 사항이 " + left + "건 있습니다.\n그대로 '" + choice + "'(으)로 보내시겠습니까?";
+				lines.push(el("div", { "class": "sm-warn", text: "아직 답하지 않은 결정 필요 사항이 " + left + "건 있습니다. 그대로 보내면 AI가 알아서 정합니다." }));
+			}
+			if (!body && (outcome.kind === "LOOP" || outcome.kind === "BACK")) {
+				lines.push(el("div", { "class": "sm-warn", text: "의견이 비어 있습니다. 무엇을 고칠지 모른 채 다시 작업합니다." }));
 			}
 			if (body && receiver === "끝(END)") {
-				message += "\n\n이 결정 뒤에는 이어지는 작업이 없어, 적은 내용은 기록으로만 남습니다.";
+				lines.push("이 결정 뒤에는 이어지는 작업이 없어, 적은 내용은 기록으로만 남습니다.");
 			}
-			if (!confirm(message)) {
-				var first = todoBox.querySelector(".sm-decision:not(.sm-answered) textarea");
-				if (left && first) {
-					first.scrollIntoView({ behavior: "smooth", block: "center" });
-					first.focus();
+			Sm.confirmBox("결정 보내기", lines, "보내기", stop).then(function (ok) {
+				if (!ok) {
+					var first = todoBox.querySelector(".sm-decision:not(.sm-answered) textarea");
+					if (left && first) {
+						first.scrollIntoView({ behavior: "smooth", block: "center" });
+						first.focus();
+					}
+					return;
 				}
-				return;
-			}
-			// 보내는 동안에는 결정을 바꾸거나 다시 보낼 수 없게 막고, 보내는 중임을 보인다
-			send.disabled = true;
-			send.textContent = "보내는 중…";
-			hint.textContent = "'" + choice + "'(으)로 보내고 있습니다. 창을 닫거나 다시 누르지 마십시오.";
-			Array.prototype.forEach.call(list.querySelectorAll("input"), function (radio) { radio.disabled = true; });
-			Sm.api("POST", executionUrl + "/decision", { decision: choice, approver: session.userId, comment: body || null }).then(function () {
-				sessionStorage.removeItem(storageKey());
-				location.href = listUrl + "&decided=1";
-			}).catch(function (error) {
-				// 응답이 실패여도 결정은 이미 들어갔을 수 있다. 단추를 되살리지 않고 실행 상태를 다시 읽어 그대로 보인다
-				// (승인을 아직 기다리면 다시 결정 화면이, 이미 이어서 돌고 있으면 '작업하고 있습니다'가 나온다)
-				Sm.fail(error);
-				load();
+				// 보내는 동안에는 결정을 바꾸거나 다시 보낼 수 없게 막고, 보내는 중임을 보인다
+				send.disabled = true;
+				send.textContent = "보내는 중…";
+				summary.textContent = "'" + choice + "'(으)로 보내고 있습니다. 창을 닫거나 다시 누르지 마십시오.";
+				Array.prototype.forEach.call(list.querySelectorAll("input"), function (radio) { radio.disabled = true; });
+				Sm.api("POST", executionUrl + "/decision", { decision: choice, approver: session.userId, comment: body || null }).then(function () {
+					sessionStorage.removeItem(storageKey());
+					location.href = listUrl + "&decided=1";
+				}).catch(function (error) {
+					// 응답이 실패여도 결정은 이미 들어갔을 수 있다. 단추를 되살리지 않고 실행 상태를 다시 읽어 그대로 보인다
+					// (승인을 아직 기다리면 다시 결정 화면이, 이미 이어서 돌고 있으면 '작업하고 있습니다'가 나온다)
+					Sm.fail(error);
+					load();
+				});
 			});
 		}
 
 		var note = hidden.length ? el("p", { "class": "sm-muted", text: "[" + hidden.join("], [") + "]은 관리자만 보낼 수 있습니다. 필요하면 관리자에게 요청해 주세요." }) : null;
-		return el("section", { "class": "sm-choose" }, [el("h4", { text: "결정" }), list, note, el("div", { "class": "sm-actions sm-send-bar" }, [hint, send])]);
+		var nudge = button("보내기 전에 도우미 점검을 받아 보세요", function () {
+			var check = document.querySelector(".sm-check-btn");
+			if (check) {
+				check.scrollIntoView({ behavior: "smooth", block: "center" });
+				check.classList.add("sm-flash-input");
+				setTimeout(function () { check.classList.remove("sm-flash-input"); }, 1600);
+			} else {
+				Sm.toast("지금은 도우미 점검을 쓸 수 없습니다.");
+			}
+		}, "link");
+		setTimeout(updateSendBar, 0);
+		return el("div", { "class": "sm-choose" }, [list, note, commentBox,
+			el("div", { "class": "sm-actions sm-send-bar" }, [summary, el("span", { "class": "sm-send-right" }, [editable ? nudge : null, send])])]);
 	}
 
 	/** 도우미의 의견 초안을 의견 칸 끝에 붙이고, 그 결정이 이 승인에 있으면 골라 둔다. 보내는 것은 사람이다 */
@@ -814,7 +999,13 @@ document.addEventListener("DOMContentLoaded", function () {
 			var clear = el("input", { type: "checkbox" });
 			var go = button("다시 실행", function () {
 				var deleting = (point.deleteFiles || []).length;
-				if (deleting && !confirm("이 구간에서 새로 만든 파일 " + deleting + "개를 지우고 다시 실행합니다. 지운 파일은 되살릴 수 없습니다. 계속할까요?")) {
+				if (deleting && !go.confirmed) {
+					Sm.confirmBox("파일을 지우고 다시 실행", ["이 구간에서 새로 만든 파일 " + deleting + "개를 지우고 다시 실행합니다.", "지운 파일은 되살릴 수 없습니다."], "지우고 다시 실행", true).then(function (ok) {
+						if (ok) {
+							go.confirmed = true;
+							go.click();
+						}
+					});
 					return;
 				}
 				go.disabled = true;

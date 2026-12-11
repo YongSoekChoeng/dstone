@@ -79,13 +79,14 @@ public class ProjectStore extends BaseDao implements SecretSource {
 		}
 		Map<String, Object> result = new LinkedHashMap<String, Object>(project);
 		result.put("dbs", this.sqlSessionCommon.selectList(NS + "selectProjectDbList", projectId));
+		result.put("groupIds", this.sqlSessionCommon.selectList(NS + "selectProjectGroupIds", projectId));
 		return result;
 	}
 
 	/**
 	 * 프로젝트를 만들거나 고칩니다. DB 목록은 통째로 바꿉니다.
 	 *
-	 * @param project {projectId, projectName, description, sourceDir, scmType, scmUrl, scmUsername, scmPassword?, javaVersion, wasContainer, wasVersion, contextPath,
+	 * @param project {projectId, projectName, description, userDescription, groupIds: [그룹 id], sourceDir, scmType, scmUrl, scmUsername, scmPassword?, javaVersion, wasContainer, wasVersion, contextPath,
 	 *                buildType, buildArgs, buildWebRoot, buildClassesDir, buildLibDir, buildSourceDirs, testUserId, testPassword?, testStaticPaths?, useYn,
 	 *                dbs: [{dbSeq?, dbName, jdbcUrl, username, password?, schemaName, jndiName, description}]}
 	 * @param by      작업한 사람
@@ -111,6 +112,21 @@ public class ProjectStore extends BaseDao implements SecretSource {
 		param.put("projectId", projectId);
 		param.put("projectName", text(project, "projectName"));
 		param.put("description", text(project, "description"));
+		String userDescription = text(project, "userDescription");
+		if (userDescription != null && userDescription.length() > 200) {
+			throw new IllegalArgumentException("현업에게 보이는 설명은 200자 이내로 넣으세요.");
+		}
+		param.put("userDescription", userDescription);
+		// 이 시스템을 쓰는 그룹: 비우면 모두에게 보입니다.
+		final List<String> groupIds = new ArrayList<String>();
+		if (project.get("groupIds") instanceof List<?> groups) {
+			for (Object group : groups) {
+				String groupId = group == null ? "" : String.valueOf(group).trim();
+				if (!groupId.isEmpty() && !groupIds.contains(groupId)) {
+					groupIds.add(groupId);
+				}
+			}
+		}
 		param.put("sourceDir", text(project, "sourceDir"));
 		param.put("scmType", scmType);
 		param.put("scmUrl", text(project, "scmUrl"));
@@ -207,6 +223,13 @@ public class ProjectStore extends BaseDao implements SecretSource {
 				ProjectStore.this.sqlSessionCommon.delete(NS + "deleteProjectDbs", projectId);
 				for (Map<String, Object> row : dbRows) {
 					ProjectStore.this.sqlSessionCommon.insert(NS + "insertProjectDb", row);
+				}
+				ProjectStore.this.sqlSessionCommon.delete(NS + "deleteProjectGroups", projectId);
+				for (String groupId : groupIds) {
+					Map<String, Object> group = new HashMap<String, Object>();
+					group.put("projectId", projectId);
+					group.put("groupId", groupId);
+					ProjectStore.this.sqlSessionCommon.insert(NS + "insertProjectGroup", group);
 				}
 			}
 		});

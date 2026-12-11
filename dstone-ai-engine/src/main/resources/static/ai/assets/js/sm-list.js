@@ -172,9 +172,11 @@
 				request.status === "DRAFT" ? button("삭제", function () {
 					Sm.removeDraft(requestId, request.title, function () { location.href = "/ai/sm/request-list.html"; });
 				}, "link") : button("요청 취소", function () {
-					if (confirm("이 요청을 취소하시겠습니까? 취소한 요청은 다시 쓸 수 없습니다.")) {
-						act("/cancel", null, "요청을 취소했습니다.");
-					}
+					Sm.confirmBox("요청 취소", ["이 요청을 취소합니다. 취소한 요청은 다시 쓸 수 없습니다."], "요청 취소", true).then(function (ok) {
+						if (ok) {
+							act("/cancel", null, "요청을 취소했습니다.");
+						}
+					});
 				}, "link"),
 				el("a", { "class": "cs-btn", href: "/ai/sm/request-write.html?id=" + encodeURIComponent(requestId), text: "요청서 수정" })]));
 		}

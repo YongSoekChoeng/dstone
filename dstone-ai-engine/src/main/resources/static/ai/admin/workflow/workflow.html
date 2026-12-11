@@ -9,6 +9,7 @@
 		<link rel="stylesheet" href="/ai/assets/css/console.css" />
 		<link rel="stylesheet" href="/ai/assets/css/main.css" />
 		<link rel="stylesheet" href="/ai/assets/css/step-replay.css" />
+		<link rel="stylesheet" href="/ai/assets/css/workflow-admin.css" />
 		<!-- 왼쪽 메뉴와 세션 정보(console.js), AI 메뉴 목록(ai-menu.js) -->
 		<script src="/ai/assets/js/console.js"></script>
 		<script src="/ai/assets/js/ai-menu.js"></script>
@@ -46,6 +47,14 @@
 
 			<section class="ai-panel">
 				<h3>조회 조건</h3>
+				<!-- 자주 보는 상태를 한 번에 거른다. 누르면 아래 '상태'가 바뀌고 바로 조회한다 -->
+				<div id="workflow-admin-quick" class="wa-quick" role="group" aria-label="빠른 거르기">
+					<button type="button" class="kn-plain" data-status="WAITING_APPROVAL">결정 대기</button>
+					<button type="button" class="kn-plain" data-status="RUNNING">실행 중</button>
+					<button type="button" class="kn-plain" data-status="FAILED">실패</button>
+					<button type="button" class="kn-plain" data-status="PAUSED">일시정지</button>
+					<button type="button" class="kn-plain" data-status="">전체</button>
+				</div>
 				<table class="ai-form">
 					<colgroup><col class="ai-form-name" /><col /><col class="ai-form-name" /><col /></colgroup>
 					<tr>
@@ -130,6 +139,8 @@
 						<ol id="wa-strip" class="wa-cards" aria-label="step 흐름"></ol>
 						<div id="wa-strip-text" class="wa-strip-text"></div>
 					</div>
+					<!-- 승인 단계 지도(엔진의 approvalMap). 지난 승인·지금 승인·남은 승인과 결정한 횟수 -->
+					<div id="wa-gates" class="wa-gates" hidden></div>
 				</header>
 
 				<!-- 지금 할 일. 상태에 따라 하나만 보인다(승인 / 일시정지 / 재개 / 다시 실행). 끝난 실행이면 숨긴다 -->

@@ -14,6 +14,9 @@
  *   답은 서버가 뒤에서 만들어 busy가 풀릴 때까지 다시 읽는다.
  *   다시 읽은 내용이 같으면 다시 그리지 않는다(그리면 스크롤·펼친 근거·입력 포커스가 풀려 화면이 흔들려 보인다).
  * - 수정 제안은 [반영]해야 문서가 바뀐다. 의견 초안은 [의견에 넣기], 현업 질문 초안은 [질문 칸에 넣기]로 옮긴다(보내는 것은 사람이다).
+ * - 도우미 칸은 화면 오른쪽 같은 자리에 늘 있다. 물어볼 수 없는 때(AI 작업 중, 다른 담당자 차례)에는 그 이유를 보인다(settings.closedReason).
+ * - 화면 곳곳의 [도우미에게 묻기]는 ask(글)로 입력칸을 채우기만 한다. 보내는 것은 사람이다.
+ * - 점검이 끝나면 알림을 띄우고, 이 단계에서 도우미가 짚은 것과 반영한 것을 센다.
  */
 var DstoneSmAssist = (function () {
 
@@ -48,11 +51,13 @@ var DstoneSmAssist = (function () {
 	var input = null;   // 지금 그려 둔 입력칸
 	var pastOpen = false;   // 이전 대화를 펼쳐 둔 상태
 	var arrived = null;     // 실행이 지금 승인에 도착한 때. 그 전의 말은 같은 승인이어도 지난 것이다
+	var wasBusy = false;    // 바로 전에 읽었을 때 답을 만드는 중이었는지(끝나면 알림을 띄운다)
 
 	/**
 	 * @param target  대화 창을 그릴 자리
 	 * @param settings {requestId, executionId(실행 화면만), onLayout(active), onStage(단계), onApplied(): 문서가 바뀐 뒤,
-	 *                  onOpinion(decision, text): 의견 칸에 붙이기, onQuestion(글): 질문 칸에 넣기}
+	 *                  onOpinion(decision, text): 의견 칸에 붙이기, onQuestion(글): 질문 칸에 넣기,
+	 *                  closedReason(): 물어볼 수 없을 때 보일 이유(없으면 기본 문구)}
 	 */
 	function init(target, settings) {
 		var same = options && options.requestId === settings.requestId && options.executionId === settings.executionId;
@@ -109,9 +114,13 @@ var DstoneSmAssist = (function () {
 		var text = JSON.stringify(next);
 		if (text !== shown) {
 			shown = text;
+			if (wasBusy && !next.busy) {
+				Sm.toast("도우미가 답을 마쳤습니다. 오른쪽 도우미 칸에서 확인해 주세요.");
+			}
 			view = next;
 			redraw();
 		}
+		wasBusy = !!next.busy;
 		clearTimeout(timer);
 		if (view.busy) {
 			timer = setTimeout(refresh, POLL_MILLIS);
@@ -149,9 +158,14 @@ var DstoneSmAssist = (function () {
 		input = null;
 		var messages = view.messages || [];
 		if (!view.active) {
-			Sm.fill(box, messages.length ? el("details", { "class": "ai-panel sm-assist-past" }, [
+			var reason = options.closedReason ? options.closedReason() : null;
+			var past = messages.length ? el("details", { "class": "sm-assist-past" }, [
 				el("summary", { text: "도우미와 나눈 지난 대화 " + messages.length + "건" }),
-				el("div", { "class": "sm-assist-log sm-assist-log-past" }, messages.map(messageNode))]) : []);
+				el("div", { "class": "sm-assist-log sm-assist-log-past" }, messages.map(messageNode))]) : null;
+			Sm.fill(box, el("div", { "class": "ai-panel sm-assist sm-assist-closed" }, [
+				Helper.head(null, "담당자의 결정을 기다리는 단계에서 문서를 점검하고 궁금한 것에 답해 드립니다.", null, null),
+				el("div", { "class": "sm-note", text: "지금은 물어볼 수 없습니다. " + (reason || "이 단계에서는 도우미를 쓰지 않습니다.") }),
+				past]));
 			return;
 		}
 		var stage = STAGES[view.stage] || OTHER;
@@ -166,7 +180,15 @@ var DstoneSmAssist = (function () {
 				? "부탁하실 때만 움직입니다. 아래에 궁금한 것을 물어보시거나, 전체를 한 번에 살펴보려면 위의 [" + stage[2] + "] 단추를 눌러 주세요."
 				: "아직 나눈 대화가 없습니다." }));
 		}
-		var parts = [Helper.head(stage[0], stage[1], view.canTalk ? button(stage[2], recheck, "plain", waiting) : null, stage[4] ? stage[4] + (options.note ? " " + options.note : "") : null), log];
+		var parts = [Helper.head(stage[0], stage[1], null, stage[4] ? stage[4] + (options.note ? " " + options.note : "") : null)];
+		if (view.canTalk) {
+			// 점검 요청은 도우미를 가장 잘 쓰는 방법이라 크게 둔다
+			var check = button(waiting ? "도우미가 확인하는 중…" : stage[2], recheck, null, waiting);
+			check.className = "sm-check-btn";
+			parts.push(check);
+		}
+		parts.push(statsNode(now));
+		parts.push(log);
 		if (view.canTalk) {
 			var last = now[now.length - 1];
 			var followups = last && last.role !== "user" ? (last.detail || {}).followups : null;
@@ -188,6 +210,43 @@ var DstoneSmAssist = (function () {
 			parts.push(el("p", { "class": "sm-muted", text: "이 단계의 담당자만 도우미에게 물어볼 수 있습니다." }));
 		}
 		Sm.fill(box, el("div", { "class": "ai-panel sm-assist" }, parts));
+	}
+
+	/** 이 단계에서 도우미가 짚은 것(수정 제안)과 반영한 것의 수 */
+	function statsNode(now) {
+		var proposed = 0;
+		var applied = 0;
+		now.forEach(function (message) {
+			((message.detail || {}).proposals || []).forEach(function (proposal) {
+				proposed++;
+				if (proposal.state === "applied") {
+					applied++;
+				}
+			});
+		});
+		return el("div", { "class": "sm-assist-stats" }, [
+			el("span", { text: "이 단계에서 도우미가 짚은 것 " }), el("b", { text: String(proposed) }), el("span", { text: "건 · 반영 " }),
+			el("b", { text: String(applied) }), el("span", { text: "건" })]);
+	}
+
+	/**
+	 * 화면의 [도우미에게 묻기]가 부릅니다. 입력칸에 글을 채우고 잠깐 눈에 띄게 합니다. 보내지는 않습니다.
+	 * 지금 물어볼 수 없으면 false를 돌려줍니다.
+	 */
+	function ask(text) {
+		if (!view || !view.active || !view.canTalk || !input || view.busy || sending) {
+			Sm.toast(view && view.busy ? "도우미가 답을 만드는 중입니다. 답이 온 뒤에 물어봐 주세요." : "지금은 도우미에게 물어볼 수 없습니다.");
+			return false;
+		}
+		fillInput(text);
+		input.classList.add("sm-flash-input");
+		input.scrollIntoView({ behavior: "smooth", block: "center" });
+		setTimeout(function () {
+			if (input) {
+				input.classList.remove("sm-flash-input");
+			}
+		}, 1600);
+		return true;
 	}
 
 	/** 지금 단계에서 나눈 말인지. 검토 화면의 말은 실행 없이 저장된다 */
@@ -245,12 +304,15 @@ var DstoneSmAssist = (function () {
 	}
 
 	function recheck() {
-		if (!confirm("지금 단계를 도우미가 처음부터 살펴 확인한 것과 걸리는 점을 알려 드립니다. 몇십 초에서 몇 분 걸립니다. 시작할까요?")) {
-			return;
-		}
-		call("POST", "", { recheck: true }).then(show).catch(function (error) {
-			Sm.fail(error);
-			refresh();
+		Sm.confirmBox("도우미 점검", ["지금 단계를 도우미가 처음부터 살펴, 확인한 것과 걸리는 점을 알려 드립니다.",
+			"몇십 초에서 몇 분 걸립니다. 그동안 다른 일을 하셔도 되고, 끝나면 알려 드립니다."], "점검 시작").then(function (ok) {
+			if (!ok) {
+				return;
+			}
+			call("POST", "", { recheck: true }).then(show).catch(function (error) {
+				Sm.fail(error);
+				refresh();
+			});
 		});
 	}
 
@@ -322,9 +384,11 @@ var DstoneSmAssist = (function () {
 			node.appendChild(el("div", { "class": "sm-actions" }, [
 				button("무시", function () { decide(message, at, "ignore"); }, "plain"),
 				button("반영", function () {
-					if (confirm(proposal.document + " 문서에 반영합니다.")) {
-						decide(message, at, "apply");
-					}
+					Sm.confirmBox("문서에 반영", [proposal.document + " 문서를 '바꾼 뒤' 내용으로 고칩니다."], "반영").then(function (ok) {
+						if (ok) {
+							decide(message, at, "apply");
+						}
+					});
 				})]));
 		}
 		return node;
@@ -366,5 +430,5 @@ var DstoneSmAssist = (function () {
 			options.onQuestion ? "[질문 칸에 넣기]를 누른 뒤 확인하고 [질문 보내기]를 눌러 주세요." : "현업요청 검토 화면의 질문 칸에 붙여 넣어 보내 주세요.", question);
 	}
 
-	return { init: init, arrivedAt: arrivedAt, refresh: refresh };
+	return { init: init, arrivedAt: arrivedAt, refresh: refresh, ask: ask };
 })();

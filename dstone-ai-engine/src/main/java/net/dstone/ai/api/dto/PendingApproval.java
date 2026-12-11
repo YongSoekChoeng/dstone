@@ -18,6 +18,8 @@ import java.util.Map;
  * @param hints       결정 이름 → 그 결정의 뜻을 적은 안내문(YAML approval.hints). 화면이 풍선도움말로 보여 줍니다. 안내문이 없는 결정은 키가 없습니다.
  * @param links        표시 이름 → 열어 볼 주소(YAML approval.links를 지금 state로 읽은 값). 값이 없는 것은 키가 없습니다.
  * @param notes        표시 이름 → 보여 줄 줄들(YAML approval.notes를 지금 state로 읽은 값). 값이 없는 것은 키가 없습니다.
+ * @param routeOutcomes 결정 이름 → 그 결정을 고르면 흐름이 어떻게 가는지(다음 승인, 일하는 AI step, 보통 걸리는 시간). 엔진이 그래프와 지난 기록으로 계산합니다.
  */
-public record PendingApproval(String stepId, String approverRole, List<String> routes, String artifact, Map<String, String> receivers, Map<String, String> hints, Map<String, String> links, Map<String, List<String>> notes) {
+public record PendingApproval(String stepId, String approverRole, List<String> routes, String artifact, Map<String, String> receivers, Map<String, String> hints, Map<String, String> links, Map<String, List<String>> notes,
+	Map<String, RouteOutcome> routeOutcomes) {
 }

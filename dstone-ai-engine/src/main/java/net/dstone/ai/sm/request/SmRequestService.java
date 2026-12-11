@@ -165,15 +165,76 @@ public class SmRequestService extends BaseObject {
 
 	/* ============================== 작성 ============================== */
 
-	public String create(SmUser user, String projectId, String title, String mode) {
-		user.require(SmUser.MENU_WRITE);
+	/**
+	 * <pre>
+	 * 이 사람이 요청서를 쓸 수 있는 시스템 목록입니다. 프로젝트에 연결된 그룹이 없으면 모두에게, 있으면 그 그룹 사람에게만 보입니다.
+	 * 관리자는 모두 봅니다. 전산 담당·설계자·개발자 지정에는 쓰지 않습니다.
+	 * </pre>
+	 */
+	public List<Map<String, Object>> projectOptions(SmUser user) {
+		return this.store.list("selectProjectOptions", SmStore.params("me", user.userId(), "admin", Boolean.valueOf(user.admin())));
+	}
+
+	/** 이 사람이 요청서를 쓸 수 있는 시스템인지 확인합니다. 아니면 400입니다. */
+	private void requireWritableProject(SmUser user, String projectId) {
 		boolean known = false;
-		for (Map<String, Object> project : this.store.list("selectProjectOptions", SmStore.params())) {
+		for (Map<String, Object> project : this.projectOptions(user)) {
 			known = known || project.get("projectId").equals(projectId);
 		}
 		if (!known) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "대상 시스템을 선택해 주십시오.");
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 보내기 전(작성 중)에 대상 시스템을 바꿉니다. 요청 폴더가 프로젝트별로 나뉘어 있어서 첨부 파일이 든 폴더를 새 시스템 쪽으로 옮깁니다.
+	 * 옮긴 뒤 DB를 바꾸지 못하면 폴더를 되돌립니다.
+	 * </pre>
+	 */
+	public void changeProject(String requestId, SmUser user, String projectId) {
+		Map<String, Object> request = this.require(requestId, user);
+		requireRequester(request, user);
+		requireStatus(request, List.of(SmStatus.DRAFT));
+		this.requireWritableProject(user, projectId);
+		String before = SmContent.text(request.get("projectId"));
+		if (projectId.equals(before)) {
+			return;
+		}
+		File from = this.attachmentService.folderOf(before, requestId);
+		File to = this.attachmentService.folderOf(projectId, requestId);
+		if (to.exists()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "새 시스템 쪽에 같은 요청 폴더가 이미 있습니다: " + to);
+		}
+		boolean moved = false;
+		try {
+			if (from.isDirectory()) {
+				Files.createDirectories(to.getParentFile().toPath());
+				Files.move(from.toPath(), to.toPath());
+				moved = true;
+			}
+			if (this.store.write("updateProject", SmStore.params("requestId", requestId, "projectId", projectId)) == 0) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 보낸 요청은 대상 시스템을 바꿀 수 없습니다.");
+			}
+		} catch (IOException e) {
+			throw new IllegalStateException("요청 폴더를 옮기지 못했습니다: " + from + " → " + to + " (" + e.getMessage() + ")", e);
+		} catch (RuntimeException e) {
+			if (moved) {
+				try {
+					Files.move(to.toPath(), from.toPath());
+				} catch (IOException back) {
+					this.info("요청 폴더를 되돌리지 못했습니다: " + to + " → " + from + " (" + back.getMessage() + ")");
+				}
+			}
+			throw e;
+		}
+		this.history(requestId, SmStatus.DRAFT, "대상 시스템 변경: " + before + " → " + projectId, user.userId());
+		this.writeDocument(requestId);
+	}
+
+	public String create(SmUser user, String projectId, String title, String mode) {
+		user.require(SmUser.MENU_WRITE);
+		this.requireWritableProject(user, projectId);
 		String prefix = "REQ-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-";
 		String contentJson = this.json(SmContent.create(mode));
 		String requestId = null;

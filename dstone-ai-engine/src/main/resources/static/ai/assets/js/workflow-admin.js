@@ -169,6 +169,12 @@ var DstoneAiWorkflowAdmin = (function () {
 			loadList(0);
 		});
 		statusFilterEl.addEventListener("change", function () { loadList(0); });
+		Array.prototype.forEach.call(document.querySelectorAll("#workflow-admin-quick button"), function (quick) {
+			quick.addEventListener("click", function () {
+				statusFilterEl.value = quick.getAttribute("data-status");
+				loadList(0);
+			});
+		});
 		[workflowFilterEl, executionFilterEl, participantFilterEl].forEach(function (input) {
 			input.addEventListener("keydown", function (event) {
 				if (event.key === "Enter") {
@@ -187,7 +193,15 @@ var DstoneAiWorkflowAdmin = (function () {
 		loadList(0);
 	}
 
+	/** 빠른 거르기 단추 가운데 지금 상태 조건과 같은 것을 눌린 모양으로 */
+	function markQuick() {
+		Array.prototype.forEach.call(document.querySelectorAll("#workflow-admin-quick button"), function (quick) {
+			quick.setAttribute("aria-pressed", quick.getAttribute("data-status") === statusFilterEl.value ? "true" : "false");
+		});
+	}
+
 	function loadList(page) {
+		markQuick();
 		var params = new URLSearchParams();
 		params.set("status", statusFilterEl.value);
 		params.set("workflowId", workflowFilterEl.value.trim());
@@ -347,6 +361,44 @@ var DstoneAiWorkflowAdmin = (function () {
 		var end = isActive(detail.status) ? Date.now() : Date.parse(detail.updatedAt);
 		headElapsedEl.textContent = isNaN(start) || isNaN(end) ? "-" : durationText(Math.max(end - start, 0));
 		renderStrip(detail);
+		renderGates(detail);
+	}
+
+	/**
+	 * <pre>
+	 * 승인 단계 지도. 정의의 승인 step을 순서대로 보이고 지난 것(결정 횟수)·지금 것을 표시한다(엔진의 approvalMap).
+	 * 경우에 따라서만 오는 승인(optional)은 점선이고, 지나지 않았으면 그리지 않는다.
+	 * </pre>
+	 */
+	function renderGates(detail) {
+		var box = document.getElementById("wa-gates");
+		var gates = (detail.approvalMap || []).filter(function (gate) { return !gate.optional || gate.rounds > 0 || gate.current; });
+		box.hidden = !gates.length;
+		box.innerHTML = "";
+		if (!gates.length) {
+			return;
+		}
+		var label = document.createElement("span");
+		label.className = "wa-gates-label";
+		label.textContent = "승인 단계";
+		box.appendChild(label);
+		var list = document.createElement("ol");
+		gates.forEach(function (gate) {
+			var li = document.createElement("li");
+			li.className = (gate.current ? "is-now" : gate.rounds > 0 ? "is-done" : "") + (gate.optional ? " is-optional" : "");
+			var name = document.createElement("b");
+			name.textContent = String(gate.name || gate.stepId).replace(/^\d+-/, "");
+			li.title = gate.stepId + (gate.optional ? " · 경우에 따라서만 오는 승인" : "");
+			li.appendChild(name);
+			var note = gate.current ? (gate.rounds > 0 ? (gate.rounds + 1) + "번째 · 지금" : "지금") : gate.rounds > 0 ? gate.rounds + "번 결정" : "";
+			if (note) {
+				var span = document.createElement("span");
+				span.textContent = note;
+				li.appendChild(span);
+			}
+			list.appendChild(li);
+		});
+		box.appendChild(list);
 	}
 
 	/*
@@ -1446,13 +1498,33 @@ var DstoneAiWorkflowAdmin = (function () {
 	// routes의 이름마다 한 줄. 줄 오른쪽에 그 결정을 고르면 의견을 받는 곳을 적는다
 	// 선택지가 없으면(지금 정의에서 승인 step을 못 찾음) 목록 대신 그 사실을 알린다. 화면이 선택지를 지어내지 않는다
 	// 고르기만 해서는 보내지 않는다. 오른쪽 아래 단추를 눌러야 보낸다.
+	/** 결정을 고르면 흐름이 어떻게 가는지(엔진의 routeOutcomes) 한 줄 */
+	var OUTCOME_TEXT = { FORWARD: "다음 단계로", LOOP: "다시 작업한 뒤 이 승인으로", BACK: "앞 단계로 되돌아감", END: "끝냄", FAIL: "실패로 끝냄" };
+	function outcomeNode(outcome) {
+		var line = document.createElement("span");
+		line.className = "wa-choice-path wa-path-" + String(outcome.kind || "").toLowerCase();
+		var parts = [OUTCOME_TEXT[outcome.kind] || outcome.kind];
+		if ((outcome.aiSteps || []).length) {
+			parts.push("AI: " + outcome.aiSteps.map(function (name) { return String(name).replace(/^\d+-/, ""); }).join(" → "));
+		}
+		if (outcome.nextApproval && outcome.kind !== "LOOP") {
+			parts.push("다음 승인: " + String(outcome.nextApprovalName || outcome.nextApproval).replace(/^\d+-/, "") + " (" + outcome.nextApproval + ")");
+		}
+		if (outcome.typicalMinutes) {
+			parts.push("보통 약 " + outcome.typicalMinutes + "분");
+		}
+		line.textContent = parts.join("  ·  ");
+		return line;
+	}
+
 	function renderDecisionButtons(pendingApproval) {
 		var routes = (pendingApproval && pendingApproval.routes) || [];
 		var receivers = (pendingApproval && pendingApproval.receivers) || {};
 		var hints = (pendingApproval && pendingApproval.hints) || {};
+		var outcomes = (pendingApproval && pendingApproval.routeOutcomes) || {};
 		decisionChoices = [];
 		routes.forEach(function (route) {
-			decisionChoices.push({ name: route, receiver: receivers[route] || "", hint: hints[route] || "" });
+			decisionChoices.push({ name: route, receiver: receivers[route] || "", hint: hints[route] || "", outcome: outcomes[route] || null });
 		});
 		decisionBodyEl.style.display = routes.length > 0 ? "" : "none";
 		renderDecisionLinks((pendingApproval && pendingApproval.links) || {});
@@ -1499,6 +1571,9 @@ var DstoneAiWorkflowAdmin = (function () {
 			to.textContent = choice.receiver || "받는 곳 없음";
 			to.title = choice.receiver ? "의견을 받는 곳: " + choice.receiver : "이 결정은 의견을 받는 step이 없습니다";
 			row.appendChild(to);
+			if (choice.outcome) {
+				row.appendChild(outcomeNode(choice.outcome));
+			}
 			routeButtonsEl.appendChild(row);
 		});
 

@@ -43,16 +43,28 @@
 
 	/* ============================== 시작 ============================== */
 
+	/**
+	 * <pre>
+	 * 새 요청 시작: 먼저 시스템을 고르고(카드), 그다음 어떤 일인지 고릅니다.
+	 * 시스템 카드에는 현업에게 보이는 설명과, 전에 요청한 시스템이면 "최근에 요청함"이 붙습니다.
+	 * 처음에는 아무것도 고르지 않은 상태라 잘못 고른 채 시작하지 않습니다(시스템이 하나뿐이면 골라 둡니다).
+	 * </pre>
+	 */
 	function showStart() {
 		if (!options.projects.length) {
-			Sm.fill(app, el("div", { "class": "ai-panel", text: "등록된 대상 시스템이 없습니다. 전산팀에 문의해 주십시오." }));
+			Sm.fill(app, el("div", { "class": "ai-panel", text: "요청서를 쓸 수 있는 시스템이 없습니다. 전산팀에 문의해 주십시오." }));
 			return;
 		}
-		var project = el("select", { id: "sm-project" }, options.projects.map(function (one) {
-			return el("option", { value: one.projectId, text: one.projectName });
-		}));
+		var chosen = options.projects.length === 1 ? options.projects[0].projectId : null;
+		var systems = el("div", { "class": "sm-systems", role: "radiogroup", "aria-label": "대상 시스템" });
+		var kinds = el("div", { "class": "sm-start" });
+		var free = el("p", {});
 		function start(title, mode) {
-			Sm.api("POST", "requests", { projectId: project.value, title: title, mode: mode }).then(function (result) {
+			if (!chosen) {
+				Sm.toast("먼저 시스템을 골라 주세요.");
+				return;
+			}
+			Sm.api("POST", "requests", { projectId: chosen, title: title, mode: mode }).then(function (result) {
 				location.href = "/ai/sm/request-write.html?id=" + encodeURIComponent(result.requestId);
 			}).catch(Sm.fail);
 		}
@@ -60,20 +72,66 @@
 			return el("button", { type: "button", onclick: function () { start(null, "talk"); } },
 				[el("b", { text: title }), el("span", { "class": "sm-muted", text: description })]);
 		}
-		Sm.fill(app, [
-			el("section", { "class": "cs-page-head" }, [el("h2", { text: "무엇을 도와드릴까요?" }),
-				el("p", { text: "대상 시스템을 고르고 가까운 것을 선택해 주십시오. 한 요청에 여러 사안을 담을 수 있습니다." })]),
-			Sm.guide("write-start", ["바꾸고 싶은 시스템을 '대상 시스템'에서 골라 주세요.",
-				"가장 가까운 카드를 누르면 도우미와 대화하며 요청서를 씁니다.",
-				"직접 쓰고 싶으면 맨 아래 '자유롭게 작성하기'를 눌러 주세요."], "어느 것을 골라도 나중에 내용을 자유롭게 바꿀 수 있습니다."),
-			el("div", { "class": "sm-row" }, [el("label", { "for": "sm-project", text: "대상 시스템" }), project]),
-			el("div", { "class": "sm-start" }, [
+		function draw() {
+			Sm.fill(systems, options.projects.map(function (one) {
+				return el("button", { type: "button", role: "radio", "aria-pressed": chosen === one.projectId ? "true" : "false",
+					onclick: function () { chosen = one.projectId; draw(); } }, [
+					el("div", {}, [el("b", { text: one.projectName }), one.lastRequestedAt ? el("span", { "class": "sm-recent", text: " 최근에 요청함" }) : null]),
+					el("span", { "class": "sm-muted", text: one.userDescription || "" })]);
+			}));
+			kinds.className = "sm-start" + (chosen ? "" : " sm-locked");
+			Sm.fill(kinds, [
 				card("화면 개선", "항목 추가, 순서 변경, 내려받기"),
 				card("새 기능 요청", "지금은 수작업으로 하는 업무를 시스템에서"),
-				card("오류 신고", "동작하지 않거나 값이 이상한 경우")
-			]),
-			el("p", {}, button("정해진 순서 없이 자유롭게 작성하기", function () { start(null, "free"); }, "plain"))
+				card("오류 신고", "동작하지 않거나 값이 이상한 경우")]);
+			Sm.fill(free, button("정해진 순서 없이 자유롭게 작성하기", function () { start(null, "free"); }, "plain", !chosen));
+		}
+		draw();
+		Sm.fill(app, [
+			el("section", { "class": "cs-page-head" }, [el("h2", { text: "무엇을 도와드릴까요?" }),
+				el("p", { text: "바꾸고 싶은 시스템을 고르고, 가까운 일을 선택해 주십시오. 한 요청에 여러 사안을 담을 수 있습니다." })]),
+			Sm.guide("write-start", ["① 바꾸고 싶은 시스템을 골라 주세요.",
+				"② 가장 가까운 일을 누르면 도우미와 대화하며 요청서를 씁니다.",
+				"직접 쓰고 싶으면 맨 아래 '자유롭게 작성하기'를 눌러 주세요."], "시스템은 보내기 전까지 바꿀 수 있습니다. 내용도 나중에 자유롭게 고칠 수 있습니다."),
+			el("h3", { "class": "sm-start-step", text: "① 어느 시스템을 바꾸고 싶으신가요?" }),
+			systems,
+			el("h3", { "class": "sm-start-step", text: "② 어떤 일인가요?" }),
+			kinds,
+			free
 		]);
+	}
+
+	/** 보내기 전에 대상 시스템을 바꾼다. 첨부 파일도 서버가 함께 옮긴다 */
+	function changeSystem() {
+		var dialog = Sm.modal("대상 시스템 바꾸기");
+		var chosen = view.request.projectId;
+		var list = el("div", { "class": "sm-systems" });
+		var ok = button("이 시스템으로 바꾸기", function () {
+			if (chosen === view.request.projectId) {
+				dialog.close();
+				return;
+			}
+			ok.disabled = true;
+			flush().then(function () {
+				return Sm.api("POST", Sm.requestPath(requestId, "/project"), { projectId: chosen });
+			}).then(function () {
+				dialog.close();
+				Sm.toast("대상 시스템을 바꿨습니다. 첨부 파일도 함께 옮겼습니다.");
+				return reload().then(render);
+			}).catch(function (error) {
+				ok.disabled = false;
+				Sm.fail(error);
+			});
+		});
+		function draw() {
+			Sm.fill(list, options.projects.map(function (one) {
+				return el("button", { type: "button", "aria-pressed": chosen === one.projectId ? "true" : "false", onclick: function () { chosen = one.projectId; draw(); } }, [
+					el("b", { text: one.projectName }), el("span", { "class": "sm-muted", text: one.userDescription || "" })]);
+			}));
+		}
+		draw();
+		Sm.fill(dialog.body, [el("p", { "class": "sm-muted", text: "보내기 전까지 바꿀 수 있습니다. 적은 내용과 첨부 파일은 그대로 남습니다." }), list,
+			el("div", { "class": "sm-actions" }, [button("취소", dialog.close, "plain"), ok])]);
 	}
 
 	/* ============================== 읽기와 저장 ============================== */
@@ -264,13 +322,18 @@
 	}
 
 	function removeAttachment(attachment) {
-		if (state.busy || !confirm(attachment.fileName + " 파일을 삭제하시겠습니까?")) {
+		if (state.busy) {
 			return;
 		}
-		Sm.api("DELETE", Sm.requestPath(requestId, "/attachments/" + attachment.attachmentId)).then(function () {
-			state.pending = state.pending.filter(function (file) { return file.attachmentId !== attachment.attachmentId; });
-			return reload();
-		}).then(render).catch(Sm.fail);
+		Sm.confirmBox("첨부 파일 삭제", [attachment.fileName + " 파일을 삭제합니다."], "삭제", true).then(function (ok) {
+			if (!ok) {
+				return;
+			}
+			Sm.api("DELETE", Sm.requestPath(requestId, "/attachments/" + attachment.attachmentId)).then(function () {
+				state.pending = state.pending.filter(function (file) { return file.attachmentId !== attachment.attachmentId; });
+				return reload();
+			}).then(render).catch(Sm.fail);
+		});
 	}
 
 	/* ============================== 항목 ============================== */
@@ -287,12 +350,17 @@
 	}
 
 	function removeItem() {
-		if (state.busy || !confirm(itemName(item()) + " 항목을 삭제하시겠습니까?")) {
+		if (state.busy) {
 			return;
 		}
-		change(function () {
-			view.content.items.splice(state.current, 1);
-			state.current = Math.max(0, state.current - 1);
+		Sm.confirmBox("항목 삭제", [itemName(item()) + " 항목을 삭제합니다.", "[되돌리기]로 되살릴 수 있습니다."], "삭제", true).then(function (ok) {
+			if (!ok) {
+				return;
+			}
+			change(function () {
+				view.content.items.splice(state.current, 1);
+				state.current = Math.max(0, state.current - 1);
+			});
 		});
 	}
 
@@ -361,8 +429,10 @@
 				}
 			} });
 		var parts = [title,
-			el("div", { "class": "sm-muted" }, ["대상 시스템: " + (view.request.projectName || view.request.projectId) + "  ·  자동 저장됩니다  ·  지금 차례: "
-				+ Sm.turnOf(view.request.status) + "  ·  항목 " + view.content.items.length + "건  ", Sm.statusTag(view.request.status)])];
+			el("div", { "class": "sm-sysbar" }, [el("span", { "class": "sm-muted", text: "대상 시스템" }), el("b", { text: view.request.projectName || view.request.projectId }),
+				draft() && options.projects.length > 1 ? button("바꾸기", changeSystem, "plain", !!state.busy) : null,
+				el("span", { "class": "sm-muted", text: (draft() ? "보내기 전까지 바꿀 수 있습니다  ·  " : "") + "자동 저장됩니다  ·  지금 차례: "
+					+ Sm.turnOf(view.request.status) + "  ·  항목 " + view.content.items.length + "건" }), Sm.statusTag(view.request.status)])];
 		if (draft()) {
 			parts.push(Sm.steps(["작성", "확인", "보내기"], state.step - 1));
 		} else {
@@ -382,11 +452,11 @@
 		var questions = openQuestions().length ? el("div", { "class": "sm-warn sm-between" }, [
 			el("span", { text: "전산팀의 질문이 " + openQuestions().length + "건 있습니다." }),
 			el("a", { href: "/ai/sm/request-list.html?id=" + encodeURIComponent(requestId), text: "답변하러 가기" })]) : null;
-		var guide = Sm.guide("write", ["왼쪽 도우미에게 하고 싶은 일을 말하듯 적어 주세요. 오른쪽 요청서가 채워집니다.",
+		var guide = Sm.guide("write", ["오른쪽 도우미에게 하고 싶은 일을 말하듯 적어 주세요. 왼쪽 요청서가 채워집니다.",
 			"화면 캡처나 파일이 있으면 [파일 첨부]로 함께 보내 주세요.",
 			"요청서의 '확인 필요' 표시는 맞으면 [맞습니다], 틀리면 [직접 수정]을 눌러 주세요.",
 			"다 되었으면 [전체 확인]을 눌러 보내기로 넘어갑니다."], "내용은 자동으로 저장됩니다. 나중에 이어서 쓰셔도 됩니다.");
-		Sm.fill(app, [head(), guide, questions, tabs, el("div", { "class": "sm-cols", "data-tab": state.tab }, [chatPanel(), draftPanel()])]);
+		Sm.fill(app, [head(), guide, questions, tabs, el("div", { "class": "sm-cols", "data-tab": state.tab }, [draftPanel(), chatPanel()])]);
 		var log = app.querySelector(".sm-log");
 		log.scrollTop = log.scrollHeight;
 		var changed = app.querySelector(".sm-flash");
@@ -467,6 +537,21 @@
 		area.focus();
 	}
 
+	/** 오른쪽 도우미 입력칸에 물을 말을 채우고 눈에 띄게 한다(좁은 화면이면 대화 탭으로 옮긴다) */
+	function askHelper(text) {
+		state.typed = text;
+		if (state.tab !== "chat" && window.matchMedia("(max-width: 900px)").matches) {
+			state.tab = "chat";
+			render();
+		}
+		if (messageInput) {
+			messageInput.value = text;
+			messageInput.focus();
+			messageInput.classList.add("sm-flash-input");
+			setTimeout(function () { messageInput.classList.remove("sm-flash-input"); }, 1600);
+		}
+	}
+
 	function fieldBox(one, key) {
 		var value = one.fields[key];
 		var label = options.fields[key];
@@ -476,6 +561,10 @@
 		var actions = [];
 		if (value && value.status === "assumed") {
 			actions.push(button("맞습니다", function () { change(function () { value.status = "confirmed"; }); }, "link", !!state.busy));
+		}
+		if (!value) {
+			// 빈 칸은 무엇을 적을지 도우미에게 물어보게 한다(입력칸에 채우기만 하고 보내는 것은 사람이다)
+			actions.push(button("도우미에게 묻기", function () { askHelper("'" + label + "'에는 무엇을 적으면 되나요? 제 요청에 맞게 예를 들어 주세요."); }, "link", !!state.busy));
 		}
 		actions.push(button("직접 수정", function () {
 			edit(node, label, value ? value.text : "", function (text) {

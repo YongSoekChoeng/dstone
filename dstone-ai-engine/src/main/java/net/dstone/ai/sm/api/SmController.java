@@ -93,7 +93,7 @@ public class SmController extends BaseObject {
 		options.put("userId", user.userId());
 		options.put("admin", Boolean.valueOf(user.admin()));
 		options.put("fields", SmContent.FIELDS);
-		options.put("projects", this.store.list("selectProjectOptions", SmStore.params()));
+		options.put("projects", this.requestService.projectOptions(user));
 		options.put("opsUsers", this.usersOf(SmUser.MENU_REVIEW));
 		options.put("architects", this.usersOf(SmUser.MENU_DESIGN));
 		options.put("developers", this.usersOf(SmUser.MENU_DEVELOP));
@@ -158,6 +158,13 @@ public class SmController extends BaseObject {
 			view.put("analysis", this.runService.analysisState((Map<String, Object>) view.get("request"), runs));
 		}
 		return view;
+	}
+
+	/** 보내기 전에 대상 시스템을 바꿉니다(첨부 파일도 함께 옮깁니다). */
+	@PostMapping("/requests/{requestId}/project")
+	public Map<String, Object> changeProject(@PathVariable String requestId, @RequestBody Map<String, Object> body, HttpServletRequest servletRequest) {
+		this.requestService.changeProject(requestId, this.user(servletRequest), text(body, "projectId"));
+		return answer("ok", Boolean.TRUE);
 	}
 
 	@PutMapping("/requests/{requestId}")

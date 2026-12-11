@@ -226,6 +226,12 @@ public class InMemoryWorkFlowExecutionStore extends WorkFlowExecutionStore {
 		history.add(entry);
 	}
 
+	/** 테스트에서는 지난 실행 기록으로 계산하는 값(보통 걸리는 시간 등)을 쓰지 않습니다. 늘 빈 목록입니다. */
+	@Override
+	public List<Map<String, Object>> findRouteHistory(String workflowId, int limit) {
+		return new ArrayList<Map<String, Object>>();
+	}
+
 	@Override
 	public List<StepHistoryEntry> findHistory(String executionId) {
 		List<StepHistoryEntry> history = this.histories.get(executionId);

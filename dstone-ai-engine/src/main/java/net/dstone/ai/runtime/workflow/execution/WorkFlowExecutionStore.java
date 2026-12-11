@@ -394,6 +394,23 @@ public class WorkFlowExecutionStore extends BaseDao {
 	}
 
 	/**
+	 * <pre>
+	 * 같은 Workflow의 최근 실행 몇 건의 스텝 기록을 실행별·실행 순서대로 읽습니다.
+	 * 승인 결정 뒤 다음 승인까지 보통 얼마나 걸리는지 계산하는 데 씁니다(api.service.ApprovalOutlookService).
+	 * </pre>
+	 *
+	 * @param workflowId Workflow id입니다.
+	 * @param limit      읽을 최근 실행 수입니다.
+	 * @return {executionId, stepId, stepType, durationMs, executedAt, arrivedFrom, arrivedVia} 목록
+	 */
+	public List<Map<String, Object>> findRouteHistory(String workflowId, int limit) {
+		Map<String, Object> param = new HashMap<String, Object>();
+		param.put("workflowId", workflowId);
+		param.put("limit", Integer.valueOf(limit));
+		return this.sqlSessionCommon.selectList(NS + "selectRouteHistory", param);
+	}
+
+	/**
 	 * AI_WORKFLOW_EXECUTION 한 행을 WorkFlowExecution으로 바꿉니다. CONTEXT_JSON 컬럼은 다시 컨텍스트 맵으로 되돌립니다.
 	 * 목록 조회는 CONTEXT_JSON과 RESULT_TEXT를 읽지 않으므로, 그때는 지금 step id(currentStepId)만 든 컨텍스트와 null 결과가 들어갑니다.
 	 */

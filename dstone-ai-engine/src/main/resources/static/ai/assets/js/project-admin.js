@@ -11,7 +11,7 @@
 	var status = document.getElementById("pj-status");
 	var rows = [];
 	var editing = null;
-	var FIELDS = ["projectId", "projectName", "description", "sourceDir", "scmType", "scmUrl", "scmUsername", "javaVersion", "wasContainer", "wasVersion", "contextPath",
+	var FIELDS = ["projectId", "projectName", "description", "userDescription", "sourceDir", "scmType", "scmUrl", "scmUsername", "javaVersion", "wasContainer", "wasVersion", "contextPath",
 		"buildType", "buildArgs", "buildWebRoot", "buildClassesDir", "buildLibDir", "buildSourceDirs", "compileLibDirs", "referenceProjects", "testUserId", "testStaticPaths", "useYn"];
 	// 빌드 종류별 명령과, 저장된 인자가 없을 때 칸에 채워 보여 줄 참고용 기본값
 	var COMMANDS = {
@@ -39,10 +39,10 @@
 		return api("GET", "/api/ai/projects").then(function (list) {
 			rows = list || [];
 			document.getElementById("pj-count").textContent = rows.length + "건";
-			listBody.innerHTML = rows.length === 0 ? "<tr><td colspan=\"7\">프로젝트가 없습니다.</td></tr>" : rows.map(function (r) {
+			listBody.innerHTML = rows.length === 0 ? "<tr><td colspan=\"8\">프로젝트가 없습니다.</td></tr>" : rows.map(function (r) {
 				var on = editing && editing.projectId === r.projectId;
 				return "<tr class=\"ev-row" + (on ? " ev-row-on" : "") + "\" tabindex=\"0\" data-key=\"" + esc(r.projectId) + "\"><td>" + esc(r.projectId) + "</td><td>" + esc(r.projectName)
-					+ "</td><td>" + esc(r.sourceDir || "-") + "</td><td>" + esc(r.scmType || "-") + "</td><td>" + esc(r.currentRevision || "-") + "</td><td>" + esc(String(r.dbCount)) + "</td><td>" + (r.useYn === "Y" ? "예" : "아니오") + "</td></tr>";
+					+ "</td><td>" + esc(r.groupNames || "모두") + "</td><td>" + esc(r.sourceDir || "-") + "</td><td>" + esc(r.scmType || "-") + "</td><td>" + esc(r.currentRevision || "-") + "</td><td>" + esc(String(r.dbCount)) + "</td><td>" + (r.useYn === "Y" ? "예" : "아니오") + "</td></tr>";
 			}).join("");
 		}).catch(function (e) {
 			say("목록을 읽지 못했습니다: " + e.message, false);
@@ -89,7 +89,45 @@
 		document.getElementById("pj-projectId").readOnly = !!project;
 		dbBody.innerHTML = (p.dbs || []).map(dbRow).join("");
 		document.getElementById("pj-delete").hidden = !project;
+		drawGroups(p.groupIds || []);
+		drawPreview();
 	}
+
+	/* ---------- 이 시스템을 쓰는 그룹, 현업에게 보이는 모습 ---------- */
+
+	var groups = [];
+	var groupBox = document.getElementById("pj-groups");
+
+	function drawGroups(checked) {
+		groupBox.innerHTML = groups.length === 0 ? "<span class=\"ai-hint\">그룹이 없습니다. 관리 > 그룹관리에서 만듭니다.</span>" : groups.map(function (g) {
+			return "<label><input type=\"checkbox\" value=\"" + esc(g.groupId) + "\"" + (checked.indexOf(g.groupId) >= 0 ? " checked" : "") + " /> " + esc(g.groupName || g.groupId) + "</label>";
+		}).join("");
+	}
+
+	function checkedGroups() {
+		return Array.prototype.map.call(groupBox.querySelectorAll("input:checked"), function (box) { return box.value; });
+	}
+
+	/** 새 요청 시작 화면의 시스템 카드와 같은 모양으로 미리 보인다 */
+	function drawPreview() {
+		var name = document.getElementById("pj-projectName").value.trim() || "(프로젝트명)";
+		var text = document.getElementById("pj-userDescription").value.trim();
+		var names = Array.prototype.map.call(groupBox.querySelectorAll("input:checked"), function (box) { return box.parentNode.textContent.trim(); });
+		document.getElementById("pj-userPreview").innerHTML = "<div class=\"pj-preview-card\"><b>" + esc(name) + "</b><span>" + esc(text || "현업에게 보이는 설명이 없습니다. 이름만 보입니다.") + "</span></div>"
+			+ "<div class=\"ai-hint\">보이는 사람: " + esc(names.length ? names.join(", ") + " 그룹" : "모두") + "</div>";
+	}
+
+	["pj-projectName", "pj-userDescription"].forEach(function (id) {
+		document.getElementById(id).addEventListener("input", drawPreview);
+	});
+	groupBox.addEventListener("change", drawPreview);
+	api("GET", "/console/management/groups").then(function (list) {
+		groups = list || [];
+		drawGroups(editing ? editing.groupIds || [] : []);
+		drawPreview();
+	}).catch(function () {
+		groupBox.innerHTML = "<span class=\"ai-hint\">그룹 목록을 읽지 못했습니다.</span>";
+	});
 
 	function pick(projectId) {
 		api("GET", "/api/ai/projects/" + encodeURIComponent(projectId)).then(function (project) {
@@ -134,6 +172,7 @@
 		FIELDS.forEach(function (key) {
 			body[key] = document.getElementById("pj-" + key).value.trim();
 		});
+		body.groupIds = checkedGroups();
 		body.testPassword = document.getElementById("pj-testPassword").value;
 		body.scmPassword = document.getElementById("pj-scmPassword").value;
 		body.dbs = Array.prototype.map.call(dbBody.querySelectorAll("tr"), function (tr) {
