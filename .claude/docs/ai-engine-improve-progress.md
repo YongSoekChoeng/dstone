@@ -6,7 +6,7 @@
 
 - 마지막 갱신: 2026-12-12 (M2-2a 완료)
 - 다음 할 일: **M2-2b** (먼저 `BenchRunner` 설계 5.5절과 이 파일의 M2-2a 기록을 읽는다)
-- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`)와 2·3단계(`EvalDb`, `BenchCheckSql`, `BenchCheckBuild`) 커밋됨, 다음은 4단계 `BenchRunner`. 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
+- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`)와 2·3단계(`EvalDb`, `BenchCheckSql`, `BenchCheckBuild`) 커밋됨, 4단계 중 채점부 `BenchScorer` 커밋됨, 다음은 `BenchRunner`(실행 루프: 요청서 쓰기·submit·폴링·승인 정책 적용·토큰 상한·재기동 처리). 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
 ## 지킬 것 (설계 12.1)
@@ -111,3 +111,5 @@
 - 2026-12-12 M2-2b ②③: `improve.bench.EvalDb`(평가 DB 초기화·SQL 반영·직접 조회). 안전장치: 평가 전용 확인(`EVAL_DB_CONFIRMED_BY`)이 없으면 초기화·반영 거부, 엔진 자신의 DB(`spring.datasource.url`, `?`·`;` 옵션과 `log4jdbc:`·`127.0.0.1` 표기는 무시하고 비교)와 같으면 거부, MySQL·MariaDB·PostgreSQL·H2만 비움, 스크립트는 기준 리비전 소스 폴더 밖 경로 거부. 지우기는 JDBC 메타데이터로 뷰→테이블 순(MySQL은 FK 검사를 잠시 끔, PostgreSQL은 CASCADE), 스크립트는 Spring `ScriptUtils`로 실행. `BenchCheckSql`은 테스트 서버가 떠 있고 앱이 연결해 있으면 서버 안 같은 연결(`TestDriverClient`)로, 아니면 `EvalDb.query`로 읽으며 서버가 글자로 준 숫자는 숫자로 바꿈(앞에 0이 있으면 글자). `BenchCheckBuild`는 `FrontendBuild.buildOverlay`.
   - 시험: `EvalDbTest` 7건(H2 메모리 DB로 지우기·재생성·멱등, 확인 없음/엔진 DB/미등록 DB/소스 밖 경로 거부, 스크립트 실패 시 파일 이름), `BenchCheckTest` 3건. 실제 `testReact`/`testVue`의 초기화는 아직 하지 않음(사용자 확인 뒤).
   - `BenchRunner`가 알아 둘 것: `EvalDb.reset`은 `IllegalStateException`을 던진다(회차 ERROR 메시지로 쓰면 됨). 테스트 서버 DB 별칭은 `TestServerService.Result.dbAliases`, 연결 정보는 `TestServerRegistry`(빈).
+- 2026-12-12 M2-2b ④-1: `improve.bench.BenchScorer.score(project, runId, taskId, round, overlayDir, deleteList, appliedSql, workDir)` → `Summary`(dbMessage, serverMessage, error, regression/acceptance 통과·전체, manualPending, 묶음별 결과). 순서: `EvalDb.reset` → appliedSql 재반영 → `TestServerService.startServer(key=bench:RUN:TASK:ROUND, stepRef=null)` → 회귀 묶음 먼저(`groupsFor`가 그 순서) 묶음마다 새 `CheckContext`로 `CheckEngine.run` → `saveResults` → `finally`에서 `stopServer`(원복 문제는 `serverMessage`에 남김). 서버가 안 뜨면 HTTP 항목은 ERROR, SQL·빌드 항목은 가능한 만큼 진행. 초기화 실패(`IllegalStateException`)는 `error`에 담고 서버는 띄우지 않음. 사람 판정(MANUAL_PENDING)은 통과/전체 합계에서 뺀다. `BenchScorerTest` 4건(목).
+  - 주의: 이 파일은 세션 요약 전에 한 번 써 둔 것이 있었으나(미커밋) 덮어썼다. 지금 것이 기준이다.
