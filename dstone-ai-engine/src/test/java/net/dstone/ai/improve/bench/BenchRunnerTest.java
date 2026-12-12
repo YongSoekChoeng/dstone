@@ -11,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -223,6 +224,25 @@ class BenchRunnerTest {
 		verify(this.evalDb).applyScript(this.project, "CREATE TABLE T_NEW (ID INT);");
 		verify(this.service).decide(eq("E1"), eq("APPROVED"), any(), eq("engine-bench"), any());
 		verify(this.scorer).score(eq(this.project), eq("R1"), eq("T1"), eq(1), any(), any(), eq("CREATE TABLE T_NEW (ID INT);"), any());
+	}
+
+	@Test
+	void 승인_없이_끝난_회차는_DDL_문서의_SQL을_채점_때_반영한다() throws Exception {
+		Path doc = Files.createDirectories(this.dir.resolve("docs")).resolve("03-3.ddl.md");
+		Files.write(doc, "```sql\nUPDATE T SET A = 1;\n```\n".getBytes(StandardCharsets.UTF_8));
+		Instant now = Instant.now();
+		List<WorkFlowFileEntry> files = new ArrayList<WorkFlowFileEntry>();
+		files.add(new WorkFlowFileEntry("s2", doc.toString(), "WRITE", 1, now, now, true));
+		when(this.fileStore.list("E1")).thenReturn(files);
+		when(this.runStore.runTasks("R1")).thenReturn(this.rows(row("T1", 1, "WAITING")));
+		when(this.service.find("E1")).thenReturn(execution(WorkFlowExecutionStatus.DONE));
+		List<Map<String, Object>> policies = new ArrayList<Map<String, Object>>();
+		policies.add(policy("step05", 1, "APPROVED", "{\"type\":\"APPLY_SQL_FROM_FILES\",\"files\":\"**/03-3*.md\",\"block\":\"sql\",\"db\":\"eval\"}"));
+		when(this.store.policies("wf")).thenReturn(policies);
+
+		this.runner.execute("R1");
+
+		verify(this.scorer).score(eq(this.project), eq("R1"), eq("T1"), eq(1), any(), any(), eq("UPDATE T SET A = 1;"), any());
 	}
 
 	@Test

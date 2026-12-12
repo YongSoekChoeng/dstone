@@ -109,7 +109,13 @@ public class EvalDb extends BaseObject {
 		if (confirmedBy == null || confirmedBy.isBlank()) {
 			throw new IllegalStateException("평가 DB가 '평가 전용'으로 확인되지 않아 SQL을 반영하지 않습니다.");
 		}
-		List<String> statements = splitStatements(sql);
+		List<String> statements = new ArrayList<String>();
+		for (String statement : splitStatements(sql)) {
+			// 문서의 '확인용 SELECT'는 바꾸는 것이 없으니 실행하지 않고 넘어간다
+			if (!statement.trim().toUpperCase().startsWith("SELECT")) {
+				statements.add(statement);
+			}
+		}
 		try (Connection connection = this.open(project)) {
 			List<String> own = new ArrayList<String>();
 			if (connection.getCatalog() != null) {

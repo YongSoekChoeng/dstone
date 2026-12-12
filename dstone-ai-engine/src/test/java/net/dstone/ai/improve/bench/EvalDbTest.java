@@ -176,7 +176,7 @@ class EvalDbTest {
 	@Test
 	void SQL을_반영하고_읽는다() throws Exception {
 		this.evalDb.reset(this.project);
-		this.evalDb.applyScript(this.project, "ALTER TABLE FRESH ADD COLUMN EXTRA INT;\nUPDATE FRESH SET EXTRA = 7 WHERE ID = 1;");
+		this.evalDb.applyScript(this.project, "ALTER TABLE FRESH ADD COLUMN EXTRA INT;\nUPDATE FRESH SET EXTRA = 7 WHERE ID = 1;\n-- 확인\nSELECT * FROM FRESH;");
 		List<List<Object>> rows = this.evalDb.query(this.project, "SELECT EXTRA, NAME FROM FRESH ORDER BY ID", 10);
 		assertThat(rows).hasSize(2);
 		assertThat(rows.get(0).get(0)).isEqualTo(7);

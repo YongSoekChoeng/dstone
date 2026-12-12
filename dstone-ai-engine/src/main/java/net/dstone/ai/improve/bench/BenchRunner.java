@@ -429,6 +429,14 @@ public class BenchRunner extends BaseObject {
 					this.recordExecution(runId, taskId, round, (String) row.get("executionId"), (String) task.get("workflowId"));
 				}
 			}
+			// 승인에서 반영하지 않은 SQL(예: UPDATE만 있는 DDL 문서는 승인 없이 지나간다)은 배포하는 사람이 하듯 채점 전에 반영한다
+			if (!scoreOnly && appliedSql == null) {
+				String ranId = executionId != null ? executionId : (String) row.get("executionId");
+				appliedSql = this.unapprovedSql(ranId, (String) task.get("workflowId"));
+				if (appliedSql != null) {
+					warning = (warning == null ? "" : warning + " | ") + "승인 없이 끝나 DDL 문서의 SQL을 채점 때 반영";
+				}
+			}
 			this.update(runId, taskId, round, "status", "SCORING");
 			File workDir = new File(this.projectBuildService.workRoot(), "bench-work/" + runId + "/" + taskId + "/" + round);
 			BenchScorer.Summary summary = this.scorer.score(project, runId, taskId, round, overlay, deleteList, appliedSql, workDir);
@@ -581,6 +589,40 @@ public class BenchRunner extends BaseObject {
 			return "승인 step " + stepId + "에 정책대로 결정하지 못했습니다: " + e.getReason();
 		}
 		visits.put(stepId, Integer.valueOf(visit));
+		return null;
+	}
+
+	/** 승인 정책의 SQL 반영 대상(파일 패턴)에 맞는, 이 실행이 쓴 파일의 SQL. 없으면 null */
+	private String unapprovedSql(String executionId, String workflowId) {
+		for (Map<String, Object> policy : this.store.policies(workflowId)) {
+			String action = (String) policy.get("actionJson");
+			if (action == null || action.isBlank()) {
+				continue;
+			}
+			try {
+				JsonNode node = this.json.readTree(action);
+				if (!"APPLY_SQL_FROM_FILES".equals(node.path("type").asText(""))) {
+					continue;
+				}
+				List<WorkFlowFileEntry> written = new ArrayList<WorkFlowFileEntry>();
+				for (WorkFlowFileEntry entry : this.fileStore.list(executionId)) {
+					if ("WRITE".equals(entry.action())) {
+						written.add(entry);
+					}
+				}
+				String path = latestWritten(written, node.path("files").asText(""));
+				if (path == null) {
+					continue;
+				}
+				String text = new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
+				String sql = String.join("\n", extractBlocks(text, node.path("block").asText("sql")));
+				if (!sql.isBlank()) {
+					return sql;
+				}
+			} catch (IOException e) {
+				throw new IllegalStateException("DDL 문서의 SQL을 읽지 못했습니다: " + e.getMessage(), e);
+			}
+		}
 		return null;
 	}
 
