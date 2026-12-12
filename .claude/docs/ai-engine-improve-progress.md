@@ -4,9 +4,9 @@
 
 ## 지금 상태
 
-- 마지막 갱신: 2026-12-12 (B-1 완료, B-2 실행 중)
-- 다음 할 일: **B-2 결과 요약**(평가 e7a94437, 핵심 6과제×3회). 끝나면 아래 B-2 기록에 요약을 쓰고 M3로
-- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`)와 2·3단계(`EvalDb`, `BenchCheckSql`, `BenchCheckBuild`) 커밋됨, `BenchScorer`, `BenchRunner`, 실행 API(`BenchRunController`), [기준 리비전에서 돌려 보기] 버튼까지 만듦. M2-2b 끝, M2-2c(반복 평가 화면)도 만듦. M2-R(Opus 리뷰)까지 끝남. 다음은 **M2-3a(이관 입력)**. 단 B-1 전에 `/app/testScenarios` 처리를 사용자에게 물어야 함(아래 M2-R 기록). 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
+- 마지막 갱신: 2026-12-12 (B-2 이어서 실행 중)
+- 다음 할 일: 평가 e7a94437(N1·N4 6회차)이 끝나면 ① 테스트 드라이버 URL 대조 결함을 고치고(아래 기록) ② [다시 채점] ③ B-2 요약 ④ M3
+- 하던 일(끊긴 경우): `sudo systemctl start mysql` → `dstone-ai-engine/bin/startApp.sh` → 관리자 로그인 → `POST /console/management/improve/runs/e7a94437-…/resume`. M2-3b의 옛 결과 재채점과 `/app/testRuns`·`/app/testScenarios` 삭제(사용자에게 물을 것)는 남아 있음
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
 ## 지킬 것 (설계 12.1)
@@ -145,4 +145,9 @@
 - 2026-12-12 B-2 중간 중단(사용자가 자리를 옮겨 시스템을 내림): 평가 e7a94437을 멈춤(STOPPED, 사용자 중지). 끝난 회차 11/18(I1·I2·I4 각 3회, I6 1~2회째까지 DONE 아님 확인 필요, N1 1회째는 ERROR "중단됨"). 엔진(8081)과 MySQL을 내림.
   - 중간 결과: I1 회귀 62/62·인수 0/3(입력 2.6M·7.3M·2.7M), I2 회귀 61·60·54/62·인수 0/5(8.4M·21.7M·4.5M, 회귀가 깨짐), I4 회귀 62/62·인수 6/6·사람 확인 1건(0.8M·2.0M·2.4M), I6 1회 회귀 62/62·인수 0/4(0.7M). 회차 간 토큰 편차가 큼(최대 약 5배).
   - **이어갈 때**: ① `sudo systemctl start mysql` ② `dstone-ai-engine/bin/startApp.sh` ③ 관리자로 로그인해 `POST /console/management/improve/runs/e7a94437-…/resume`(DONE 칸은 건너뜀, ERROR 칸은 다시 돌지 않을 수 있어 N1 1회는 확인).
+- 2026-12-12 B-2 이어서: 채점기 결함을 고치고 끝난 12회차를 LLM 없이 다시 채점(커밋 `c165baee`, `897a94cd`). 그 전에 적은 "인수 0/N" 값은 버린다.
+  - 화면 파일을 안 바꾼 회차는 화면 빌드가 ERROR가 되어 인수 항목이 하나도 안 돌았음 → 통과 처리, 빌드 ERROR는 묶음을 안 멈춤. [다시 채점] 추가.
+  - `checkDdlApplied`는 CREATE·INSERT만 봐서 UPDATE만 있는 DDL 문서는 step61 승인 없이 지나감(I6) → 채점 때 그 SQL을 반영, 확인용 SELECT는 건너뜀. **sm-workflow 쪽 빈틈은 고치지 않음**(개발자에게 UPDATE 반영을 묻지 않음, B-2 뒤에 판단).
+  - 확인 항목 자료 2건(DB와 `temp/bench-import/gen_import.py`): I6 SQL의 없는 컬럼(`ACC_DV_CD`는 상세 테이블), 회귀 37번은 690051·688266 둘 다 통과(I6를 구현하면 값이 바뀜).
+  - **엔진 결함(미수정)**: 테스트 드라이버가 URL+계정을 글자 그대로 대조함. 프로젝트 DB 등록 URL(`localhost`, 옵션 다름)과 앱 URL(`127.0.0.1`)이 달라 NOCONN → 조용히 커밋된 데이터를 읽음. Agent의 `dbQuery`(`test-…`)와 채점 SQL 둘 다 해당. N1·N4가 끝난 뒤 고친다(B-2 18회차의 Agent 동작을 같게 두려고). 고치기 전의 B-2는 "Agent가 테스트 데이터를 못 보는 상태"의 기준선임.
 
