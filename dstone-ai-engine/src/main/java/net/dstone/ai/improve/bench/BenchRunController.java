@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.servlet.http.HttpServletRequest;
 import net.dstone.ai.common.security.RequesterContext;
-import net.dstone.common.biz.BaseController;
 
 /**
  * <pre>
@@ -37,7 +36,7 @@ import net.dstone.common.biz.BaseController;
  */
 @RestController
 @RequestMapping("/console/management/improve")
-public class BenchRunController extends BaseController {
+public class BenchRunController {
 
 	@Autowired
 	private BenchRunner runner;
