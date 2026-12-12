@@ -1,0 +1,72 @@
+- generic [ref=f7e3]:
+  - banner [ref=f7e4]:
+    - link "testReact" [ref=f7e5] [cursor=pointer]:
+      - /url: /home
+    - generic [ref=f7e6]:
+      - text: 테스트 회사 · 관리자(admin)
+      - button "로그아웃" [ref=f7e7] [cursor=pointer]
+  - generic [ref=f7e8]:
+    - navigation [ref=f7e9]:
+      - generic [ref=f7e24]:
+        - generic [ref=f7e25]: 시스템관리
+        - link "공통코드관리" [ref=f7e26] [cursor=pointer]:
+          - /url: /sys/codes
+        - link "회원사관리" [ref=f7e27] [cursor=pointer]:
+          - /url: /sys/members
+        - link "로그인이력" [ref=f7e28] [cursor=pointer]:
+          - /url: /sys/login-hists
+        - link "월 달력" [ref=f7e29] [cursor=pointer]:
+          - /url: /sys/holidays/calendar
+        - link "휴일 목록" [ref=f7e30] [cursor=pointer]:
+          - /url: /sys/holidays/list
+        - link "임시공휴일 등록" [ref=f7e31] [cursor=pointer]:
+          - /url: /sys/holidays/new
+      - generic [ref=f7e32]:
+        - generic [ref=f7e33]: 샘플
+        - link "샘플게시판" [ref=f7e34] [cursor=pointer]:
+          - /url: /sample/boards
+      - generic [ref=f7e35]:
+        - generic [ref=f7e36]: 상품·고객
+        - link "상품관리" [ref=f7e37] [cursor=pointer]:
+          - /url: /gds/products
+        - link "발전소관리" [ref=f7e38] [cursor=pointer]:
+          - /url: /gds/plants
+        - link "고객관리" [ref=f7e39] [cursor=pointer]:
+          - /url: /cst/persons
+      - generic [ref=f7e40]:
+        - generic [ref=f7e41]: 계약관리
+        - link "상품신청" [ref=f7e42] [cursor=pointer]:
+          - /url: /ctr/requests
+        - link "신청심사" [ref=f7e43] [cursor=pointer]:
+          - /url: /ctr/reviews
+        - link "입금대사" [ref=f7e44] [cursor=pointer]:
+          - /url: /ctr/deposits
+        - link "계약조회" [ref=f7e45] [cursor=pointer]:
+          - /url: /ctr/contracts
+      - generic [ref=f7e46]:
+        - generic [ref=f7e47]: 수익금·정산
+        - link "수익금산출" [ref=f7e48] [cursor=pointer]:
+          - /url: /inc/calcs
+        - link "송금승인" [ref=f7e49] [cursor=pointer]:
+          - /url: /inc/remits
+        - link "해지관리" [ref=f7e50] [cursor=pointer]:
+          - /url: /inc/cancels
+        - link "지급내역" [ref=f7e51] [cursor=pointer]:
+          - /url: /inc/payments
+    - main [ref=f7e10]:
+      - generic [ref=f7e11]:
+        - heading "홈" [level=2] [ref=f7e13]
+        - paragraph [ref=f7e14]: 왼쪽 메뉴에서 화면을 고르세요.
+        - list [ref=f7e15]:
+          - listitem [ref=f7e16]:
+            - link "공통코드관리" [ref=f7e17] [cursor=pointer]:
+              - /url: /sys/codes
+          - listitem [ref=f7e18]:
+            - link "회원사관리" [ref=f7e19] [cursor=pointer]:
+              - /url: /sys/members
+          - listitem [ref=f7e20]:
+            - link "로그인이력" [ref=f7e21] [cursor=pointer]:
+              - /url: /sys/login-hists
+          - listitem [ref=f7e22]:
+            - link "샘플게시판" [ref=f7e23] [cursor=pointer]:
+              - /url: /sample/boards
