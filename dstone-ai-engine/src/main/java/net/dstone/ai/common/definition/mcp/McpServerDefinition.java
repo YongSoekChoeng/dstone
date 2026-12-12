@@ -37,6 +37,8 @@ import net.dstone.ai.common.consts.McpTransport;
  *                     실행이 루프를 벗어나면(끝남, 실패, 승인 대기, 일시정지) 닫습니다. Workflow 밖(채팅)의 호출은 함께 쓰는 접속으로 갑니다
  * @param requestTimeoutSeconds 이 서버에 요청 하나를 보내고 답을 기다리는 시간(초)입니다. 비워두면 MCP 라이브러리 기본값(20초)이고,
  *                     화면을 기다리는 브라우저처럼 오래 걸리는 Tool이 있는 서버는 늘려 둡니다
+ * @param workingDir      transport가 STDIO일 때 서버 프로세스를 띄울 작업 폴더입니다(없으면 만듭니다). 비워두면 엔진의 작업 폴더를 물려받습니다.
+ *                     상대 경로로 파일을 저장하는 서버가 엔진 폴더에 파일을 남기지 않게 할 때 씁니다
  */
 public record McpServerDefinition(
 	String id
@@ -48,5 +50,6 @@ public record McpServerDefinition(
 	, List<String> repeatableTools
 	, Integer requestTimeoutSeconds
 	, McpIsolation isolation
+	, String workingDir
 	) {
 }

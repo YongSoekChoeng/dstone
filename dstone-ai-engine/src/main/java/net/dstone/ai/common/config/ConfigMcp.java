@@ -1,5 +1,6 @@
 package net.dstone.ai.common.config;
 
+import java.io.File;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -84,7 +85,7 @@ public class ConfigMcp extends BaseObject implements StepEndListener {
 
 	/**
 	 * <pre>
-	 * 정의의 command·args·url에 치환되지 않은 ${이름}이 남아 있으면 그 글자를 돌려줍니다. 없으면 null입니다.
+	 * 정의의 command·args·url·workingDir에 치환되지 않은 ${이름}이 남아 있으면 그 글자를 돌려줍니다. 없으면 null입니다.
 	 * 정의 파일을 읽을 때 env*.properties에 값이 없는 ${이름}은 그대로 남습니다(YamlDefinitionLoader).
 	 * </pre>
 	 *
@@ -94,6 +95,7 @@ public class ConfigMcp extends BaseObject implements StepEndListener {
 		List<String> values = new ArrayList<>();
 		values.add(definition.command());
 		values.add(definition.url());
+		values.add(definition.workingDir());
 		if (definition.args() != null) {
 			values.addAll(definition.args());
 		}
@@ -197,9 +199,31 @@ public class ConfigMcp extends BaseObject implements StepEndListener {
 		return switch (definition.transport()) {
 			case STDIO -> {
 				ServerParameters params = this.buildStdioParams(definition);
-				yield new StdioClientTransport(params, jsonMapper);
+				yield this.stdioTransport(params, jsonMapper, definition.workingDir());
 			}
 			case SSE -> HttpClientSseClientTransport.builder(definition.url()).jsonMapper(jsonMapper).build();
+		};
+	}
+
+	/**
+	 * <pre>
+	 * STDIO 트랜스포트를 만듭니다. 작업 폴더가 적혀 있으면 그 폴더에서 서버 프로세스를 띄웁니다.
+	 * MCP 라이브러리에는 작업 폴더 설정이 없어, 프로세스를 만드는 메소드를 덮어씁니다.
+	 * </pre>
+	 */
+	private McpClientTransport stdioTransport(ServerParameters params, McpJsonMapper jsonMapper, String workingDir) {
+		if (StringUtil.isEmpty(workingDir)) {
+			return new StdioClientTransport(params, jsonMapper);
+		}
+		final File directory = new File(workingDir);
+		if (!directory.isDirectory() && !directory.mkdirs()) {
+			throw new IllegalStateException("MCP 서버의 작업 폴더를 만들 수 없습니다: " + workingDir);
+		}
+		return new StdioClientTransport(params, jsonMapper) {
+			@Override
+			protected ProcessBuilder getProcessBuilder() {
+				return super.getProcessBuilder().directory(directory);
+			}
 		};
 	}
 

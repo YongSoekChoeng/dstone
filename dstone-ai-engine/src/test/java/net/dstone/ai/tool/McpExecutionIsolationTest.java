@@ -6,6 +6,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -61,6 +64,14 @@ class McpExecutionIsolationTest extends WorkflowTestBase {
 			// 두 번째 실행이 화면을 옮겨도 첫 번째 실행의 화면은 그대로입니다.
 			assertThat(this.call(first, "browser_snapshot", "{}")).contains("page-alpha").doesNotContain("page-beta");
 			assertThat(this.call(second, "browser_snapshot", "{}")).contains("page-beta").doesNotContain("page-alpha");
+
+			// 파일 이름만 주고 저장하면 엔진의 작업 폴더가 아니라 MCP output 폴더에 남습니다(browser.yml의 workingDir).
+			String name = "workdir-test-" + System.nanoTime() + ".yml";
+			this.call(first, "browser_snapshot", "{\"filename\":\"" + name + "\"}");
+			Path saved = Paths.get(System.getProperty("PLAYWRIGHT_MCP_HOME"), "output", name);
+			assertThat(saved).exists();
+			assertThat(Paths.get(name)).doesNotExist();
+			Files.delete(saved);
 
 			// 한 실행이 끝나도 다른 실행의 브라우저는 남고, 끝난 실행이 다시 부르면 새 브라우저입니다.
 			this.configMcp.executionLeft(first.executionId());
