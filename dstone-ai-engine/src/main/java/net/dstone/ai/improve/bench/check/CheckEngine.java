@@ -202,7 +202,35 @@ public class CheckEngine {
 		}
 		DocumentContext json = JsonPath.parse(toJson(plain));
 		List<?> expects = spec.get("expect") instanceof List<?> l ? l : new ArrayList<Object>();
-		return this.judge(item, ctx, json, expects, rows.size() + "행");
+		// DB 값은 테스트 서버에서 글자로 와서 숫자로 바꾼 것이라, 날짜·코드처럼 문자열을 기대하면 글자로 비교한다
+		return this.judge(item, ctx, json, asText(expects, json), rows.size() + "행");
+	}
+
+	/** 기대값이 문자열인데 읽은 값이 숫자인 비교(equals·notEquals)는 기대값을 숫자로 바꿔 둡니다. */
+	private static List<?> asText(List<?> expects, DocumentContext json) {
+		List<Object> result = new ArrayList<Object>();
+		for (Object raw : expects) {
+			if (!(raw instanceof Map<?, ?> expect)) {
+				result.add(raw);
+				continue;
+			}
+			Map<Object, Object> copy = new LinkedHashMap<Object, Object>(expect);
+			for (String key : new String[] { "equals", "notEquals" }) {
+				if (copy.get(key) instanceof String text) {
+					Object found;
+					try {
+						found = json.read(String.valueOf(copy.getOrDefault("path", "$")));
+					} catch (PathNotFoundException e) {
+						continue;
+					}
+					if (found instanceof Number number && number.toString().equals(text)) {
+						copy.put(key, number);
+					}
+				}
+			}
+			result.add(copy);
+		}
+		return result;
 	}
 
 	/** SELECT 또는 WITH로 시작하는 한 문장만 받습니다(평가 DB라도 확인 항목이 데이터를 바꾸지 못하게). */

@@ -335,4 +335,19 @@ class CheckEngineTest {
 		assertThat(results.get(1).result()).isEqualTo("MANUAL_PENDING");
 	}
 
+	@Test
+	void SQL의_숫자_모양_값은_문자열_기대값과도_맞는다() {
+		CheckSql sql = new CheckSql() {
+			@Override
+			public List<List<Object>> query(String db, String text) {
+				return Arrays.asList(Arrays.<Object>asList(new java.math.BigDecimal("20261230")));
+			}
+		};
+		List<CheckResult> results = this.engine.run(Arrays.asList(
+			this.item(1, "SQL", "{\"sql\":\"SELECT 1\",\"expect\":[{\"path\":\"$[0][0]\",\"equals\":\"20261230\"}]}"),
+			this.item(2, "SQL", "{\"sql\":\"SELECT 1\",\"expect\":[{\"path\":\"$[0][0]\",\"equals\":\"20261231\"}]}")), this.ctx(sql, null));
+		assertThat(results.get(0).result()).isEqualTo("PASS");
+		assertThat(results.get(1).result()).isEqualTo("FAIL");
+	}
+
 }
