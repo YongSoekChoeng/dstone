@@ -2,7 +2,7 @@ package net.dstone.ai.improve.bench.check;
 
 /**
  * <pre>
- * FRONTEND_BUILD 항목이 화면을 빌드하는 통로입니다(프로젝트 설정의 FRONTEND_DIR). 시험에서는 가짜로 바꿔 끼웁니다.
+ * FRONTEND_BUILD 항목이 화면을 빌드하는 통로입니다(프로젝트관리의 화면 폴더 설정). 시험에서는 가짜로 바꿔 끼웁니다.
  * </pre>
  */
 public interface CheckBuild {

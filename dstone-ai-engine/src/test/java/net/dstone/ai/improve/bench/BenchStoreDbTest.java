@@ -72,7 +72,7 @@ public class BenchStoreDbTest {
 			assertThat(store.project(PID).get("evalDbConfirmedBy")).isEqualTo("admin");
 			assertThat(store.project(PID).get("projectName")).isEqualTo("평가 DB 시험");
 			store.saveProject(this.map("projectId", PID, "baseRevision", "r2", "evalDbName", "evalA", "resetScripts", "db/01.sql"
-				, "overlayPattern", "*/dev-resources", "frontendDir", "web"));
+				, "overlayPattern", "*/dev-resources"));
 			Map<String, Object> same = store.project(PID);
 			assertThat(same.get("evalDbConfirmedBy")).as("같은 DB 이름이면 확인이 남는다").isEqualTo("admin");
 			assertThat(same.get("evalDbConfirmedUrl")).isEqualTo("jdbc:mysql://localhost:3306/evala|app");

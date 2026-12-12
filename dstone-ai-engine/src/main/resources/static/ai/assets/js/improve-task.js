@@ -63,11 +63,11 @@
 		return api("GET", BASE + "/projects").then(function (list) {
 			projects = list || [];
 			$("im-pcount").textContent = projects.length + "건";
-			$("im-plist").innerHTML = projects.length === 0 ? "<tr><td colspan=\"5\">등록된 평가 프로젝트가 없습니다.</td></tr>" : projects.map(function (p) {
+			$("im-plist").innerHTML = projects.length === 0 ? "<tr><td colspan=\"4\">등록된 평가 프로젝트가 없습니다.</td></tr>" : projects.map(function (p) {
 				var on = current && current.projectId === p.projectId;
 				var confirmed = p.evalDbConfirmedBy ? "<span class=\"im-badge im-badge-ok\">" + esc(p.evalDbConfirmedBy) + " 확인</span>" : "<span class=\"im-badge im-badge-warn\">확인 안 됨</span>";
 				return "<tr class=\"ev-row" + (on ? " ev-row-on" : "") + "\" tabindex=\"0\" data-key=\"" + esc(p.projectId) + "\"><td>" + esc(p.projectId) + " <span class=\"ai-hint\">" + esc(p.projectName) + "</span></td><td>"
-					+ esc(p.baseRevision) + "</td><td>" + esc(p.evalDbName) + "</td><td>" + confirmed + "</td><td>" + esc(p.frontendDir || "-") + "</td></tr>";
+					+ esc(p.baseRevision) + "</td><td>" + esc(p.evalDbName) + "</td><td>" + confirmed + "</td></tr>";
 			}).join("");
 		}).catch(function (e) {
 			say("im-p-status", "목록을 읽지 못했습니다: " + e.message, false);
@@ -127,7 +127,6 @@
 		$("im-p-reset").value = p.resetScripts || "";
 		$("im-p-overlay").value = p.overlayPattern || "";
 		$("im-p-delete").value = p.deleteListPattern || "";
-		$("im-p-front").value = p.frontendDir || "";
 		$("im-p-memo").value = p.memo || "";
 		$("im-p-confirm").innerHTML = p.evalDbConfirmedBy ? "<span class=\"im-badge im-badge-ok\">" + esc(p.evalDbConfirmedBy) + " 확인함</span>" : "<span class=\"im-badge im-badge-warn\">확인 안 됨</span>";
 		$("im-p-confirmBtn").disabled = false;
@@ -146,7 +145,7 @@
 		event.preventDefault();
 		var body = {
 			projectId: $("im-p-id").value, baseRevision: $("im-p-rev").value, evalDbName: $("im-p-db").value, resetScripts: $("im-p-reset").value,
-			overlayPattern: $("im-p-overlay").value, deleteListPattern: $("im-p-delete").value, frontendDir: $("im-p-front").value, memo: $("im-p-memo").value
+			overlayPattern: $("im-p-overlay").value, deleteListPattern: $("im-p-delete").value, memo: $("im-p-memo").value
 		};
 		api("POST", BASE + "/projects", body).then(function () {
 			say("im-p-status", "저장했습니다.", true);

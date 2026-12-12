@@ -182,7 +182,6 @@ CREATE TABLE IF NOT EXISTS AI_BENCH_PROJECT (
     RESET_SCRIPTS      TEXT NOT NULL,           -- 기준 리비전 소스 기준 SQL 파일 경로, 한 줄에 하나(예: db/01-schema.sql)
     OVERLAY_PATTERN    VARCHAR(300) NOT NULL,   -- 요청 폴더 기준. 가장 최근 것 하나(예: */dev-resources)
     DELETE_LIST_PATTERN VARCHAR(300),           -- 요청 폴더 기준(예: */dev-resources/_delete-files.txt)
-    FRONTEND_DIR       VARCHAR(300),            -- 화면 빌드 폴더(소스 기준). 비면 화면 빌드 확인 안 함
     MEMO               TEXT,
     UPDATED_AT         TIMESTAMPTZ NOT NULL DEFAULT now(),
     UPDATED_BY         VARCHAR(100)
@@ -295,7 +294,7 @@ CREATE TABLE IF NOT EXISTS AI_BENCH_CHECK_RESULT (
 { "kind": "SQL", "db": "eval",               // 평가 DB(테스트 서버와 같은 연결이라 커밋 안 된 값도 보임)
   "sql": "SELECT COUNT(*) FROM TB_X WHERE CUST_ID = '${person}'",
   "expect": [ {"path": "$[0][0]", "equals": 1} ] }
-{ "kind": "FRONTEND_BUILD" }                 // AI_BENCH_PROJECT.FRONTEND_DIR을 빌드해 성공이면 통과
+{ "kind": "FRONTEND_BUILD" }                 // 프로젝트관리의 화면 폴더 설정대로 빌드해 성공이면 통과
 { "kind": "MANUAL", "guide": "새 화면에서 새로고침해도 404가 나지 않는다" }
 ```
 

@@ -260,7 +260,7 @@ class CheckEngineTest {
 		List<CheckResult> fail = this.engine.run(items, this.ctx(null, bad));
 		assertThat(fail.get(0).result()).isEqualTo("FAIL");
 		assertThat(fail.get(0).actual()).contains("TS2304");
-		// 화면 빌드 폴더가 없는 프로젝트는 ERROR
+		// 화면을 빌드할 통로가 없으면 ERROR
 		assertThat(this.engine.run(items.subList(0, 1), this.ctx(null, null)).get(0).result()).isEqualTo("ERROR");
 	}
 

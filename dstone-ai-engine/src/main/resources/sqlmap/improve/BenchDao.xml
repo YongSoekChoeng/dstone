@@ -11,7 +11,7 @@
         p.PROJECT_ID AS "projectId", m.PROJECT_NAME AS "projectName", p.BASE_REVISION AS "baseRevision"
       , p.EVAL_DB_NAME AS "evalDbName", p.EVAL_DB_CONFIRMED_BY AS "evalDbConfirmedBy", p.EVAL_DB_CONFIRMED_AT AS "evalDbConfirmedAt", p.EVAL_DB_CONFIRMED_URL AS "evalDbConfirmedUrl"
       , p.RESET_SCRIPTS AS "resetScripts", p.OVERLAY_PATTERN AS "overlayPattern", p.DELETE_LIST_PATTERN AS "deleteListPattern"
-      , p.FRONTEND_DIR AS "frontendDir", p.MEMO AS "memo", p.UPDATED_AT AS "updatedAt", p.UPDATED_BY AS "updatedBy"
+      , p.MEMO AS "memo", p.UPDATED_AT AS "updatedAt", p.UPDATED_BY AS "updatedBy"
     </sql>
 
     <select id="selectProjects" resultType="java.util.LinkedHashMap">
@@ -29,10 +29,10 @@
     <!-- 평가 DB 이름이 바뀌면 확인자를 비운다(다른 DB를 지우기 전에 다시 확인받는다) -->
     <insert id="upsertProject" parameterType="java.util.Map">
         INSERT INTO AI_BENCH_PROJECT
-            (PROJECT_ID, BASE_REVISION, EVAL_DB_NAME, RESET_SCRIPTS, OVERLAY_PATTERN, DELETE_LIST_PATTERN, FRONTEND_DIR, MEMO, UPDATED_BY)
+            (PROJECT_ID, BASE_REVISION, EVAL_DB_NAME, RESET_SCRIPTS, OVERLAY_PATTERN, DELETE_LIST_PATTERN, MEMO, UPDATED_BY)
         VALUES
             (#{projectId}, #{baseRevision}, #{evalDbName}, #{resetScripts}, #{overlayPattern}
-           , #{deleteListPattern, jdbcType=VARCHAR}, #{frontendDir, jdbcType=VARCHAR}, #{memo, jdbcType=VARCHAR}, #{updatedBy, jdbcType=VARCHAR})
+           , #{deleteListPattern, jdbcType=VARCHAR}, #{memo, jdbcType=VARCHAR}, #{updatedBy, jdbcType=VARCHAR})
         ON CONFLICT (PROJECT_ID)
         DO UPDATE SET BASE_REVISION = EXCLUDED.BASE_REVISION
                     , EVAL_DB_CONFIRMED_BY = CASE WHEN AI_BENCH_PROJECT.EVAL_DB_NAME = EXCLUDED.EVAL_DB_NAME THEN AI_BENCH_PROJECT.EVAL_DB_CONFIRMED_BY ELSE NULL END
@@ -42,7 +42,6 @@
                     , RESET_SCRIPTS = EXCLUDED.RESET_SCRIPTS
                     , OVERLAY_PATTERN = EXCLUDED.OVERLAY_PATTERN
                     , DELETE_LIST_PATTERN = EXCLUDED.DELETE_LIST_PATTERN
-                    , FRONTEND_DIR = EXCLUDED.FRONTEND_DIR
                     , MEMO = EXCLUDED.MEMO
                     , UPDATED_BY = EXCLUDED.UPDATED_BY
                     , UPDATED_AT = now()

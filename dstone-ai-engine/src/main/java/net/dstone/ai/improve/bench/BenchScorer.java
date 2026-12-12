@@ -117,7 +117,7 @@ public class BenchScorer extends BaseObject {
 	/** 화면 빌드 통로(소스를 찾지 못하면 빌드 항목이 ERROR가 되도록 null) */
 	private CheckBuild buildOf(Map<String, Object> project, File overlayDir, File deleteList, File workDir) {
 		Map<String, Object> resolved = this.projectBuildService.resolve((String) project.get("projectId"), (String) project.get("baseRevision"));
-		if (resolved == null || project.get("frontendDir") == null) {
+		if (resolved == null) {
 			return null;
 		}
 		return new BenchCheckBuild(new File(String.valueOf(resolved.get("sourceRoot"))), overlayDir, deletedOf(deleteList), workDir);

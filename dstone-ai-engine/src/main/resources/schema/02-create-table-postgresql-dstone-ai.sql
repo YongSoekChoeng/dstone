@@ -560,7 +560,6 @@ CREATE TABLE IF NOT EXISTS AI_BENCH_PROJECT (
     RESET_SCRIPTS         TEXT         NOT NULL,
     OVERLAY_PATTERN       VARCHAR(300) NOT NULL,
     DELETE_LIST_PATTERN   VARCHAR(300),
-    FRONTEND_DIR          VARCHAR(300),
     MEMO                  TEXT,
     UPDATED_AT            TIMESTAMPTZ  NOT NULL DEFAULT now(),
     UPDATED_BY            VARCHAR(100)
@@ -678,7 +677,6 @@ COMMENT ON COLUMN AI_BENCH_PROJECT.EVAL_DB_CONFIRMED_URL IS '확인할 때의 �
 COMMENT ON COLUMN AI_BENCH_PROJECT.RESET_SCRIPTS         IS '기준 리비전 소스 기준 초기화 SQL 파일 경로, 한 줄에 하나';
 COMMENT ON COLUMN AI_BENCH_PROJECT.OVERLAY_PATTERN       IS '요청 폴더 기준 결과 폴더 패턴. 가장 최근 것 하나(예: */dev-resources)';
 COMMENT ON COLUMN AI_BENCH_PROJECT.DELETE_LIST_PATTERN   IS '요청 폴더 기준 삭제 목록 파일 패턴';
-COMMENT ON COLUMN AI_BENCH_PROJECT.FRONTEND_DIR          IS '화면 빌드 폴더(소스 기준). 비면 화면 빌드 확인 안 함';
 
 COMMENT ON TABLE  AI_BENCH_TASK                          IS '평가 과제(요청 하나). 요청문과 Workflow를 가진다';
 COMMENT ON COLUMN AI_BENCH_TASK.KIND                     IS '사람이 묶어 보는 분류. 엔진은 해석하지 않는다';

@@ -61,7 +61,7 @@ public class CheckContext {
 
 	public CheckBuild build() {
 		if (this.build == null) {
-			throw new CheckError("화면 빌드 확인을 할 수 없습니다(프로젝트 설정에 화면 빌드 폴더가 없습니다)");
+			throw new CheckError("화면 빌드 확인을 할 수 없습니다(기준 리비전의 빌드 결과를 찾지 못했습니다)");
 		}
 		return this.build;
 	}

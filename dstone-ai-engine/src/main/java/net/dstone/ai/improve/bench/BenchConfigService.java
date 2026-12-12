@@ -104,7 +104,6 @@ public class BenchConfigService {
 		param.put("resetScripts", this.required(body, "resetScripts", "초기화 스크립트"));
 		param.put("overlayPattern", this.required(body, "overlayPattern", "결과 폴더 패턴"));
 		param.put("deleteListPattern", this.optional(body, "deleteListPattern"));
-		param.put("frontendDir", this.optional(body, "frontendDir"));
 		param.put("memo", this.optional(body, "memo"));
 		param.put("updatedBy", by);
 		this.store.saveProject(param);
