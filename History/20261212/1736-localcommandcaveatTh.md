@@ -1,0 +1,531 @@
+# localcommandcaveatTh
+
+> 생성일시: 2026-12-12 17:36
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/clear</command-name>
+            <command-message>clear</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/model</command-name>
+            <command-message>model</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+<local-command-stdout>Set model to `Opus 5.5` and saved as your default for new sessions</local-command-stdout>
+
+---
+
+## 질문
+
+dstone-ai-engine 에서 sm-workflow 의 step 지옥에서의 활로가 없을까?  지금 보면 한눈에 안들어 올 뿐만 아니라 이해도 잘 안되려고 해.
+
+---
+
+## 답변
+
+마지막으로, 디자이너에 구간 상자를 접는 기능이 있는지만 확인하고 정리해 드릴게요.
+
+---
+
+## 답변
+
+구간 상자 접기는 디자이너에 이미 있습니다. 그런데도 한눈에 안 들어온다면, 보는 방법보다 정의 자체가 문제입니다.
+
+## 진단: step 106개 중 업무 단계는 30개 정도
+
+`sm-workflow.yml`은 step 106개입니다(TOOL 75, AGENT 24, APPROVAL 6, SUPERVISOR 1). 사람이 업무로 이해해야 하는 것은 Agent와 승인을 합친 30개 정도입니다. 나머지 75개는 대부분 몇 가지 배관 패턴이 되풀이된 것입니다.
+
+| 패턴 | 해당 step | 개수 |
+|---|---|---|
+| ① 파일이 있으면 복사(이어받기) | step80~83, 109, 110, 85 | 7 |
+| ② 검사 → "걸린 게 있는지" → Agent가 고침 → 다시 검사 | 요구 명세 연결 89·90·91, 변경 대상 98·107·104·105·106, 설계 형식 50·52, 개발 형식 53·58, 크기 86·87, 보류 54·57, 변경 검토 73~76 | 약 22 |
+| ③ 기준 사본 남기기 + diff로 맞출지 정하기 | 108, 111, 112, 38 / 113~117, 37 | 10 |
+| ④ 컴파일 3종(Java·JSP·화면 빌드)을 두 번 | 18·96·118 / 77·97·119 | 6 |
+| ⑤ Agent 앞에서 문서 다시 읽기 | 04, 10, 14, 20, 32, 41 | 6 |
+| ⑥ 승인 화면용 요약 그리기 | 93, 94, 102, 103 | 4 |
+
+이 여섯 가지가 약 55개입니다. 특히 ②번의 "있는지" step(90, 105, 116, 117, 36, 54, 75)은 route 값 하나를 만들려고 존재합니다. 이런 노드가 업무 노드와 같은 크기로 그려지니 흐름이 묻힙니다.
+
+헤더 주석도 200줄이 넘습니다. 그만큼 "왜 이렇게 생겼는지"를 글로 설명해야 하는 구조라는 뜻입니다.
+
+## 활로는 세 가지이고, 순서대로 하는 것을 권합니다
+
+### 1. 반복 패턴을 엔진 기능으로 흡수하기 (효과가 가장 큼)
+
+YAML에 로직을 넣지 않는다는 원칙은 그대로 두고, 패턴 자체를 엔진이 알게 합니다.
+
+- **②번은 AGENT/TOOL step의 `check:` 속성으로 만듭니다.** 예를 들어 `check: {tool: checkData, with: …, fix: sm-requirement-analyze-agent, limit: 1}`처럼 씁니다. 그러면 검사, 판정, 고치기, 다시 검사가 노드 하나 안에서 끝납니다. 지금 있는 `limit`·`saveError` 의미도 그대로 옮길 수 있습니다. 22개가 7개로 줄어듭니다.
+- **⑤번은 Agent `with`에서 파일을 읽는 표현으로 바꿉니다.** 이것은 로직이 아니라 값을 읽는 경로입니다. 파일이 없거나 `maxChars`를 넘으면 step 실패(`onFailure`)로 처리하면 지금과 같습니다. 6개가 0개로 줄어듭니다.
+- **①·③·④번은 범용 Tool 하나씩으로 묶습니다.** 여러 파일을 "있으면 복사"하는 Tool, 사본 남기기와 비교를 한 번에 하는 Tool, 컴파일 종류를 목록으로 받는 Tool입니다. Workflow 전용 Tool이 아니므로 규칙에도 맞습니다.
+
+이렇게 하면 106개가 50개 안팎으로 줄고, 남는 노드는 대부분 업무 단계입니다.
+
+### 2. 하위 Workflow(SUB_WORKFLOW) 도입
+
+`ai-engine-dataflow.md`에 `SUB_WORKFLOW`는 "일부러 또는 시간이 없어 구현하지 않음"으로 적혀 있습니다. 1번을 하고 나서도 크면 이 단계로 갑니다.
+
+- 바깥 흐름은 준비 → 요구 명세 → 영향도 → 설계 → 개발 → 검증 → 개발 승인, 이렇게 15개 이하가 됩니다.
+- 각 단계는 하위 Workflow 하나가 맡고, 크기는 10~15 step입니다.
+- 비용이 큰 부분이 있습니다.
+  - 하위 Workflow를 건너는 `state` 전달
+  - 승인과 되감기·재개를 하위 Workflow 안팎으로 어떻게 넘길지
+  - `${decisions:}` 범위
+  - step 재현테스트
+
+  엔진 작업으로는 이쪽이 훨씬 무겁습니다. 그래서 1번을 먼저 하는 편이 낫습니다. 1번을 해 두면 하위 Workflow로 나눌 때도 경계가 깔끔해집니다.
+
+### 3. 화면에서 배관 노드 흐리게 보이기 (바로 할 수 있는 임시방편)
+
+디자이너에 "업무 보기" 토글을 둡니다. 켜면 AGENT·APPROVAL·SUPERVISOR만 진하게 그리고, TOOL은 작은 점이나 연결선 위 라벨로 줄입니다. 정의는 건드리지 않으니 위험이 없습니다. 다만 근본 해결은 아닙니다.
+
+## 제 추천
+
+1번 중에서 ②번 `check:` 속성부터 하는 것을 권합니다. 줄어드는 양이 가장 크고, 같은 모양의 고리 7개가 한 가지 문법으로 통일되어 이해하기도 가장 쉬워집니다. 이렇게 진행해도 될지, 아니면 설계 문서를 먼저 써 볼지 알려 주세요.
+
+설계를 시작한다면 sm-workflow를 지금 실행 결과와 비교해야 하므로, 같은 요청을 변경 전후로 돌려 보는 검증까지 함께 계획하겠습니다.
+
+---
+
+## 질문
+
+지금 이 프롬프트에서 동그라미안의 숫자가 너무 작아서 안보여. 동그라미안의 숫자를 크게 표현해줘. 그리고 이건 앞으로 계속 기억해.
+
+---
+
+## 답변
+
+동그라미 숫자(①②③)는 터미널에서 크게 키울 방법이 없어서, 앞으로는 아예 쓰지 않겠습니다. 대신 **패턴 1**, **(1)**처럼 일반 숫자로 씁니다. 이 규칙은 메모리에 저장해 두어서 다음 대화부터도 적용됩니다.
+
+앞의 표를 일반 숫자로 다시 정리했습니다.
+
+| 번호 | 패턴 | 해당 step | 개수 |
+|---|---|---|---|
+| **패턴 1** | 파일이 있으면 복사(이어받기) | step80~83, 109, 110, 85 | 7 |
+| **패턴 2** | 검사 → "걸린 게 있는지" → Agent가 고침 → 다시 검사 | 89·90·91, 98·107·104·105·106, 50·52, 53·58, 86·87, 54·57, 73~76 | 약 22 |
+| **패턴 3** | 기준 사본 남기기 + diff로 맞출지 정하기 | 108, 111, 112, 38 / 113~117, 37 | 10 |
+| **패턴 4** | 컴파일 3종(Java·JSP·화면 빌드)을 두 번 | 18·96·118 / 77·97·119 | 6 |
+| **패턴 5** | Agent 앞에서 문서 다시 읽기 | 04, 10, 14, 20, 32, 41 | 6 |
+| **패턴 6** | 승인 화면용 요약 그리기 | 93, 94, 102, 103 | 4 |
+
+추천도 그대로입니다. **패턴 2**(검사하고 고치는 고리)를 AGENT/TOOL step의 `check:` 속성 하나로 만드는 것부터 시작하면, 노드 약 22개가 7개로 줄어듭니다.
+
+---
+
+## 질문
+
+응 아까 제시했던 1번 진행해줘.
+
+---
+
+## 답변
+
+1번(반복 패턴을 엔진 기능으로 흡수)을 시작합니다. 먼저 엔진이 step을 어떻게 읽고 실행하는지부터 파악하겠습니다.
+
+---
+
+## 답변
+
+본문을 다 읽었습니다. 반복 패턴이 실제로 어떻게 쓰였는지 확인했으니, 이제 엔진의 TOOL route 처리와 기존 테스트를 보겠습니다.
+
+---
+
+## 답변
+
+방향을 정했습니다. step id 참조가 Java 코드나 테스트에도 있는지 확인합니다.
+
+---
+
+## 답변
+
+승인 step만 참조하고 있어서 영향이 없습니다. 새 범용 Tool을 둘 자리(FileSetTool)와 `@ReplaySafe` 규칙을 봅니다.
+
+---
+
+## 답변
+
+새 범용 Tool 두 개(`copyFiles`, `checkBuild`)와 기존 Tool 두 개의 `route` 추가로 정했습니다. 고칠 곳을 마저 확인합니다.
+
+---
+
+## 답변
+
+다음은 범용 Tool `copyFiles`입니다. "이 폴더의 파일들을 저 폴더로 같은 상대경로로 복사"하는 기능이고, `FileSetTool`에 넣습니다.
+
+---
+
+## 답변
+
+이제 컴파일 3종(Java → JSP → 화면 빌드)을 차례로 돌리는 `checkBuild`를 만듭니다. 그 전에 실패한 step의 결과도 `save`에 저장되는지 확인합니다.
+
+---
+
+## 답변
+
+새 Tool 두 개를 만들었습니다. 이제 sm-workflow.yml을 고칩니다. 지울 step 15개를 묶어서 한 번에 바꾸고, 바꾼 뒤 남은 참조가 없는지 검사하겠습니다.
+
+---
+
+## 답변
+
+step 수는 106에서 91로 줄었습니다. 머리 주석에 남은 옛 id 참조 네 곳을 고칩니다.
+
+---
+
+## 답변
+
+먼저 옮긴 알고리즘이 맞는지, 고치기 전 파일에 돌려 기존 순번과 똑같이 나오는지 확인합니다.
+
+---
+
+## 답변
+
+layout.json에서 지운 step의 위치·화살표·구간 정보를 걷어 냅니다.
+
+---
+
+## 답변
+
+diff가 지나치게 큽니다. JSON 서식이 원본과 달라진 것 같아 원본 서식을 확인합니다.
+
+---
+
+## 답변
+
+layout도 필요한 줄만 바뀌었습니다. 이제 지운 step을 쓰던 테스트를 고칩니다. 먼저 `SmCompileCheckTest`부터 봅니다.
+
+---
+
+## 답변
+
+Next, `SmKeepFixesTest` (step111/112, 113/114, 115/116).
+
+---
+
+## 답변
+
+Now `SmImpactJudgeTest` (step105).
+
+---
+
+## 답변
+
+sm 테스트는 다 고쳤습니다. 새 Tool과 `route` 추가에 대한 단위 테스트를 기존 테스트 파일에 넣겠습니다.
+
+---
+
+## 답변
+
+jar로 돌고 있어서 `mvn test`는 영향을 주지 않습니다. 먼저 dstone-common이 설치돼 있는지 보고, 바꾼 부분과 직접 관련된 테스트부터 돌리겠습니다.
+
+---
+
+## 답변
+
+Log output is too long, so I'll look at the surefire reports only.
+
+---
+
+## 답변
+
+sm 테스트 74개가 건너뜀 없이 모두 통과했습니다. 다른 곳(Tool 목록, 정의 검증 등)이 깨지지 않았는지 전체 테스트도 돌립니다.
+
+---
+
+## 답변
+
+전체 577개가 통과했습니다(DB가 있어야 도는 4개만 건너뜀). 이제 문서를 맞춥니다. 옛 step id나 Tool 설명이 남은 곳을 찾습니다.
+
+---
+
+## 답변
+
+HTML도 "정의가 바뀌면 다시 만든다"고 적혀 있습니다. 만드는 스크립트가 어딘가에 있는지 찾아봅니다.
+
+---
+
+## 답변
+
+구조가 규칙적이라 스크립트로 고칠 수 있습니다. 카드의 "오는 곳/갈 곳" 표기 방식(한도 초과, END/FAIL 등)을 모두 파악합니다.
+
+---
+
+## 답변
+
+두 가지만 다릅니다. onFailure가 없으면 '실패'를 적지 않고, 첫 step에는 "(첫 step)"이라고 적습니다. 이 둘을 반영해 다시 비교합니다.
+
+---
+
+## 답변
+
+Remaining refs to deleted steps exist outside the cards. Let me see where they are.
+
+---
+
+## 답변
+
+HTML에 지운 step 참조는 이제 없습니다. 본문 글이나 그림(SVG)에 옛 Tool 이름이 남았는지도 봅니다.
+
+---
+
+## 답변
+
+HTML 지도 정리를 마쳤습니다. 태그 짝이 깨지지 않았는지만 간단히 확인합니다.
+
+---
+
+## 답변
+
+HTML 태그 짝도 맞습니다. 이제 같은 내용의 Markdown 문서(`dstone-ai-engine-sm-workflow.md`)를 고칩니다. 앞부분부터 봅니다.
+
+---
+
+## 답변
+
+Now I'll batch-edit the clearly identified spots in the MD document.
+
+---
+
+## 질문
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Edit, Read, Write</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   - The user said, in Korean, that `sm-workflow` in `dstone-ai-engine` is "step 지옥" and hard to read or understand, and asked whether there is a way out.
+   - I diagnosed it as 106 steps (TOOL 75, AGENT 24, APPROVAL 6, SUPERVISOR 1), mostly repeated plumbing patterns, and proposed three options. Option 1 was to absorb the repeated patterns. Option 2 was SUB_WORKFLOW. Option 3 was a "업무 보기" designer toggle. I recommended option 1.
+   - The user then asked never to use circled digits (①②③) because they are too small in the terminal, and to remember this permanently. Done: memory saved.
+   - The user's latest request: "응 아까 제시했던 1번 진행해줘." This means implementing option 1, reducing the plumbing steps.
+   - I changed the approach and told the user why (in Korean). An engine `check:` attribute did not fit: only 2 of the 7 fix loops are a clean "fix → recheck" (the others go through save/read/compile). So I used generic Tools plus the existing `routes` instead. This needs no engine or designer change.
+
+2. Key Technical Concepts:
+   - dstone-ai-engine WorkFlowExecutor: a state machine that runs one step, persists it, then moves to the next.
+   - Step routing: `next`, `onFailure`, `routes`, `limit{max,scope,over}`.
+   - TOOL routes: the step uses the result value, or `result.route` when the result is a map (`ToolStepExecutor.succeeded`, ROUTE_KEY="route").
+   - `saveOutput` saves the output even when the step fails; `saveError` stores null on success.
+   - `@AiTool(stepOnly=true)` tools are hidden from the LLM and exempt from max-result-chars. `@ReplaySafe(read,write)` arg names are path args.
+   - Step IDs never change and new steps take max+1. The flow number is the `NN-` prefix of `name`, renumbered by the designer's `flowOrderSteps` / `numberStepNames` (I ported this to Python).
+   - Repo rules: no lambdas in Java, no Lombok, Korean friendly comments, Javadoc text in `<pre>`, product hygiene (scratch files only in /app/dstone/temp or the scratchpad).
+   - Tests: `mvn test -DskipTests=false`. `conf/application.yml` has `dstone.ai.test.llmcall: true`, so scripted tests need `-Ddstone.ai.test.llmcall=false`.
+   - Port 8081 runs `../target/dstone-ai-engine.jar` from bin. `mvn test` does not affect it.
+
+3. Files and Code Sections:
+   - Memory, created: `/home/jysn007/.claude/projects/-app-dstone/memory/feedback_no-circled-digits.md`. It bans ①②③ and says to use "패턴 1" or "(1)" instead. Its pointer line was added to MEMORY.md.
+   - `dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataLogic.java`:
+     - Added the constants `ROUTE_OK = "ok"` and `ROUTE_PROBLEM = "problem"`.
+     - `checkResult` now adds `result.put("route", problems.isEmpty() ? ROUTE_OK : ROUTE_PROBLEM);`.
+     - Javadoc updated.
+   - `tools/data/DataTool.java`: the checkData Javadoc and the @Tool description now mention `route(ok|problem)`.
+   - `tools/knowledge/KnowledgeImpactTool.java`:
+     - Added `import net.dstone.ai.tools.data.DataLogic;`.
+     - knowledgeCheckTargets now does `result.put("route", ok ? DataLogic.ROUTE_OK : DataLogic.ROUTE_PROBLEM);`.
+     - The description mentions route.
+   - `tools/file/FileSetTool.java`:
+     - Added `import java.nio.file.StandardCopyOption;`.
+     - Added a new stepOnly Tool: `@ReplaySafe(read={"fromDir"}, write={"toDir"}) public Map<String,Object> copyFiles(String fromDir, String toDir, List<String> files, Boolean optional)`.
+     - It copies the files under toDir at the same relative path, overwriting with REPLACE_EXISTING.
+     - It validates all files first: no absolute paths and no `..`. When optional is not true, any missing file fails the whole call and nothing is copied.
+     - It returns `{copied, missing, message}`; a failure is `{success:false, message}`.
+   - New file `tools/build/BuildCheckTool.java`:
+     - `@AiTool(stepOnly=true)`. It autowires JavaCompileTool, JspCompileTool and FrontendBuildTool.
+     - `checkBuild(sourceRoot, overlayDir, outputDir, deleteList)` calls `compileJava(… null×5)`, then `compileJsp(…, null, [outputDir/classes], null, null)`, then `buildFrontend`, and stops at the first failure.
+     - It returns `{success, message, java, jsp, front}`. A check that did not run is "". On failure, message is the failing tool's message unchanged. There is no ReplaySafe because the frontend build runs a process.
+   - `conf/definitions/workflows/sm/sm-workflow.yml`:
+     - Version 3.8.0 → 3.9.0. A backup is at `/tmp/claude-1000/s/712877514146/scratchpad/sm-workflow.before.yml`.
+     - Steps went from 106 to 91. Removed: step81, 82, 83, 109, 110, 90, 105, 112, 114, 116, 96, 118, 97, 119, 67.
+     - step80 is now "05-앞선 실행의 문서 이어받기": copyFiles from `${input}/carry-over` to `${input}/${state.now}` with files [01.customer_requirement.json, 02.impact.md, 02.impact.basis/01.customer_requirement.md], optional: true, next step85, onFailure FAIL.
+     - step89 routes: ok→step92, problem→step91 (onFailure step92).
+     - step104 routes: ok→step99, problem→step106.
+     - step111 routes: same→78, changed→38, unknown→78.
+     - step115 routes: same→117, changed→37, unknown→117 (onFailure changed to step117).
+     - step66 routes: first/changed→54, unchanged→68.
+     - step113 is "40-설계서의 기준 문서 남기기": copyFiles from `${input}/${state.now}` to `.../03-1.design.basis` with [01.customer_requirement.md, 02.impact.md], next/onFailure step50.
+     - step18 is "53-컴파일 확인(Java, JSP, 화면 빌드)" and step77 is "74-보완 뒤 컴파일 확인(Java, JSP, 화면 빌드)". Both use checkBuild with save buildResult and saveError compileError. step18: next step53, onFailure step19. step77: step19 / step19.
+     - step19 notes now use `화면 빌드: ${state.buildResult.front:}`.
+     - In the state section, compileResult, jspCompileResult and frontBuildResult were replaced by buildResult; the compileError description was updated.
+     - All names were renumbered 01–91 (2-digit) with the ported designer algorithm.
+     - Header "흐름 한눈에 보기" was rewritten with the new ranges: 01~04 준비, 05~08 이어받기, 09~16 요구 명세, 17~20 영향도, 21~29 영향 후보, 30~31 영향도 승인, 32~34 참고 기능, 35~42 설계, 43~57 개발, 58~66 서버 검증, 67~69 자동 수정, 70~74 변경 검토, 77 개발 승인, plus the 곁가지 list.
+     - Other comments fixed: step104/106, step80, checkBuild, and the basis copy (writeFile for the impact basis, copyFiles for the design basis, step113).
+     - Added a note that diffFiles, fileChanges, checkData, knowledgeCheckTargets, checkDocuments and checkSources return `route`, so their routes are written directly on the step (3.9.0).
+   - `sm-workflow.layout.json`:
+     - Removed the removed ids from nodes, edges, ports and groups. Added step120 to the 준비 group after step02.
+     - Rewrote it in the original Jackson style (`"key" : value`, inline arrays, trailing newline), so the diff is small (+8/−405).
+     - Positions keep gaps, and step120 has no position. The user needs to press [자동 배치] and then [저장] in the designer.
+   - Tests modified:
+     - SmCompileCheckTest: step18 is now checkBuild. It asserts buildResult.java/jsp/front and next step53→step86. The failure test asserts buildResult.jsp == "".
+     - SmKeepFixesTest: removed the step116, step112 and step114 calls and lists.
+     - SmImpactJudgeTest: jumps to step106 instead of stepping step105, and adds `check.put("route","problem")`.
+     - SmDecisionFlowTest: removed step90, step81/82/83/109/110, step82 and step67.
+     - KnowledgeImpactToolTest: asserts route problem/ok.
+   - Tests created: `src/test/java/net/dstone/ai/tools/file/FileSetToolCopyFilesTest.java` (4 tests) and `src/test/java/net/dstone/ai/tools/data/DataLogicCheckResultTest.java` (2 tests).
+   - Scratch scripts:
+     - `/tmp/claude-1000/s/712877514146/scratchpad/renumber.py` is the designer flow-order port. It was verified to match the existing order; the old file was only stale because of step120.
+     - `/tmp/claude-1000/s/712877514146/scratchpad/smmap.py` has the HTML card generator functions `load`, `kind`, `label`, `chip`, `edges`, `go_out` and `go_in`. Fail is listed only when onFailure is explicit, and step01 incoming shows "(첫 step)". It reproduced all 106 existing cards' 오는 곳/갈 곳 exactly from before.yml.
+
+4. Errors and fixes:
+   - The first test run skipped the scripted sm tests because llmcall is true in conf. Fixed by re-running with `-Ddstone.ai.test.llmcall=false`.
+   - The first layout.json rewrite produced a huge diff because of formatting. Fixed by emulating the Jackson pretty printer.
+   - The smmap generator first mismatched on omitted onFailure and on the first-step incoming text. Both fixed; the mismatch is now 0.
+
+5. Problem Solving and Verification Results:
+   - sm tests with llmcall=false: all 74 passed, 0 skipped. These were RequiredTools 7, SmChangeReview 5, SmCompileCheck 3, SmDecisionFlow 11, SmDeliverable 1, SmImpactJudge 5, SmKeepFixes 17, SmStaticCheck 7, SmVerifyLoop 14 and WorkFlowTest 4.
+   - Full suite (`mvn -q -o test -DskipTests=false -Ddstone.ai.test.llmcall=false`): exit 0, 577 run, 0 fail, 0 error, 4 skipped (the DB tests).
+   - Java code and test references to removed step ids are clean. SmSettings and application.yml only reference approval steps (06, 09, 13, 19, 61, 69), which were kept.
+
+6. All user messages:
+   - "dstone-ai-engine 에서 sm-workflow 의 step 지옥에서의 활로가 없을까?  지금 보면 한눈에 안들어 올 뿐만 아니라 이해도 잘 안되려고 해."
+   - "지금 이 프롬프트에서 동그라미안의 숫자가 너무 작아서 안보여. 동그라미안의 숫자를 크게 표현해줘. 그리고 이건 앞으로 계속 기억해."
+   - "응 아까 제시했던 1번 진행해줘."
+
+7. Pending Tasks:
+   - Update docs so they match the definition:
+     - `docs/05.dstone-ai-engine/dstone-ai-engine-sm-workflow.html`, the map (in progress).
+     - `docs/05.dstone-ai-engine/dstone-ai-engine-sm-workflow.md`: line 9 "3.8.0, step 106개"; add a 3.9.0 history entry near lines 30–31; mermaid diagrams with step90, 67, 105, 112, 116; sections for step89/90, 111/112, 115/116, 104/105, 67, 109/110 (line 828), and the 02.impact.basis table at line 223; regenerate the "13. 노드 전체 색인" table at about line 2127 from the YAML, keeping the section letters.
+     - `docs/05.dstone-ai-engine/dstone-ai-engine.md` lines 273, 1327 and 1328 (step96/118/97/119).
+     - `.claude/docs/ai-engine-history.md`: add a 3.9.0 entry.
+     - `.claude/docs/ai-engine-packages.md`: add copyFiles and checkBuild, and route on checkData/knowledgeCheckTargets.
+   - Use the humanizer style for Korean text.
+   - Final report to the user in Korean, with no circled digits. It must give the files and locations changed, the count 106→91, why `check:` and pattern 5 (re-reading docs via engine `files:`) were not done, and the designer [자동 배치]→[저장] note.
+   - Do not commit unless asked.
+
+8. Current Work:
+   I was updating the sm-workflow map HTML (`docs/05.dstone-ai-engine/dstone-ai-engine-sm-workflow.html`, about 400KB, hand-maintained, no generator in the repo).
+   - Card structure: `<div class="card k-KIND" id="stepX" data-q="stepX name lowertgt">`, then `<div class="ch">` with a badge (TOOL / TOOL·분기 for k-ROUTE / AGENT / APPROVAL / SUPERVISOR), sid, sname and tgt; then `<div class="what">…</div><div class="why">💡…</div>`; then `<div class="meta">save <code>x</code> · saveError <code>y</code> · limit <code>…</code></div>`; then `<div class="go in">`; then `<details class="args">` (넘기는 값 (N)); then `<details class="srv">` (a chain table with rows for 엔진 ToolStepExecutor run(), where ROUTE adds " (routes → succeeded())", then ToolExecutor call(), the Tool class.method(), and WorkFlowContext saveOutput() when there is a save); then `<div class="go">`.
+   - Sections: `<section class="sec" id="sec-X">` with `<small>step N개</small>`, `div.strip` nodes `<a class="node k-X" href="#id"><small>id</small>label</a>` joined by `<span class="arr">→</span>`, and a side strip.
+   - The header meta at line 144 reads "version 3.8.0 · step 106개 · TOOL 51 · TOOL·분기 24 · AGENT 24 · SUPERVISOR 1 · APPROVAL 6", and line 161 also has the version.
+   - There is a tool table at about line 1196 (Tool | 클래스.메소드 | 안에서 부르는 것 | 쓰는 step) and path examples at about line 1300 that use step112.
+   - Planned edits:
+     - Delete the cards for the removed ids.
+     - For every card, regenerate the go/go-in sections, the header (kind, name, tgt), data-q and the card class from the new YAML.
+     - For the changed steps (80, 89, 104, 111, 113, 115, 66, 18, 77), rewrite the what text, meta, args and srv. Planned what text:
+       - step80: copy carry-over docs, only those that exist; keep its why.
+       - step89, 104, 111, 115, 66: append the route explanation.
+       - step113: copy both docs to `03-1.design.basis/`.
+       - step18 and step77: Java→JSP→화면 빌드 via checkBuild, with srv BuildCheckTool.checkBuild().
+     - Update all chips and strip nodes elsewhere: titles, labels and kinds. Remove strip nodes for removed ids.
+     - Recount the steps per section, update the header counts and version, and update the tool table and path examples.
+     - Afterwards, grep for leftover removed ids.
+
+9. Optional Next Step:
+   Continue the HTML map update with a Python script that uses `/tmp/claude-1000/s/712877514146/scratchpad/smmap.py` on the new YAML, as described in Current Work. Then update the .md docs (sm-workflow.md, dstone-ai-engine.md, .claude/docs history and packages), grep for leftover references to removed step ids, and give the final Korean report. This continues the user's request "응 아까 제시했던 1번 진행해줘". I had just printed the existing what texts for step104, 111, 113, 114, 115, 66, 77, 85, 96 and 118 to write the replacements.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /home/jysn007/.claude/projects/-app-dstone/bc02b6fa-d609-4500-971c-0586dd4615ae.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+---
+
+## 답변
+
+지금 sm-workflow 해설 문서(md)의 맨 끝 "노드 전체 색인" 표를 새 정의(91개)로 다시 만들고 있습니다. 구간 글자는 기존 표에서 그대로 가져옵니다.
+
+---
+
+## 답변
+
+엔진 개요 문서와 `.claude/docs` 이력·패키지 문서의 옛 step 언급을 고치는 중입니다.
+
+---
+
+## 답변
+
+엔진 개요 문서(`dstone-ai-engine.md`)의 구간 그림 번호를 새 정의에 맞추는 중입니다. yml 머리말의 구간 번호를 확인합니다.
+
+---
+
+## 답변
+
+Numbers are consistent. Now I'm adding the 3.9.0 entry to the history doc and doing a last check of leftover references and tests.
+
+---
+
+## 답변
+
+1번(반복되는 배관 step을 흡수하기)을 끝냈습니다. sm-workflow는 3.9.0이 되었고 step은 106개에서 91개로 줄었습니다. Agent·승인 step과 각 Agent가 받는 값은 그대로이고, 엔진과 디자이너는 고치지 않았습니다. 전체 테스트 577건이 통과했습니다(DB 테스트 4건은 건너뜀). 실제 LLM을 부르는 실행은 아직 돌려 보지 않았습니다.
+
+**없앤 step 15개는 세 가지 방법으로 흡수했습니다**
+
+| 방법 | 없앤 step | 바꾼 곳 |
+|---|---|---|
+| 검사 Tool이 결과에 `route`를 담아, 뒤에서 결과만 보던 분기 step 없이 그 step에서 바로 갈라지게 함 | 요구 명세 연결이 끊겼는지, 변경 대상에 걸린 것이 있는지, 영향도분석서를 맞출지, 설계서를 맞출지, 바뀐 파일이 있는지 (5개) | `DataLogic.checkResult()`, `KnowledgeImpactTool.knowledgeCheckTargets()` |
+| 여러 파일을 한 번에 복사하는 범용 Tool `copyFiles` 추가 | 이어받을 문서마다 "있는지 확인 → 복사"를 하던 5개, 설계서 기준 사본 1개 (6개) | `FileSetTool.copyFiles()` (새 메소드) |
+| 컴파일 확인을 한 번에 하는 범용 Tool `checkBuild` 추가 (Java → JSP → 화면 빌드 순서로 보고, 앞이 실패하면 멈춤) | JSP 컴파일, 화면 빌드와 보완 뒤의 같은 두 확인 (4개) | `tools/build/BuildCheckTool.java` (새 파일) |
+
+- **정의 파일** `sm-workflow.yml`: 위 15개를 지웠고, 이름 앞 순번을 디자이너와 같은 규칙으로 01~91로 다시 매겼습니다. 머리말의 "흐름 한눈에 보기"도 새 구간 번호(01~04 준비 … 77 개발 승인)로 고쳤습니다. 컴파일 결과를 담던 값 셋(`compileResult`·`jspCompileResult`·`frontBuildResult`)은 `buildResult` 하나로 합쳤습니다.
+- **디자이너 배치** `sm-workflow.layout.json`: 지운 노드만 뺐습니다.
+- **테스트**: sm 테스트 4개(`SmCompileCheckTest`, `SmKeepFixesTest`, `SmImpactJudgeTest`, `SmDecisionFlowTest`)와 `KnowledgeImpactToolTest`를 새 흐름에 맞췄습니다. 새 테스트는 `FileSetToolCopyFilesTest`(4건)와 `DataLogicCheckResultTest`(2건)입니다.
+- **문서**:
+  - `dstone-ai-engine-sm-workflow.html`: 카드 91개, 오는 곳·갈 곳, Tool 표, 진행 경로를 새 정의로 다시 만들었습니다.
+  - `dstone-ai-engine-sm-workflow.md`: 3.9.0 이력, 흐름 그림, 바뀐 step의 해설, 맨 끝 노드 전체 색인을 고쳤습니다.
+  - `dstone-ai-engine.md`: 구간 그림과 컴파일 확인 설명을 고쳤습니다.
+  - `.claude/docs/ai-engine-history.md`, `ai-engine-packages.md`: 이번 변경과 새 Tool을 적었습니다.
+
+**하지 않은 것**
+- **"검사 → 고치기"를 노드 하나로 묶는 엔진 속성(`check:`)**: 고치는 고리 7개 가운데 고친 뒤 바로 다시 검사하는 것은 2개뿐입니다. 나머지는 저장·다시 읽기·컴파일을 거쳐 돌아옵니다. 또 묶으면 Agent 호출이 노드 안에 숨어서 되감기·재현테스트·진행 기록이 어느 지점을 가리키는지 흐려집니다.
+- **문서를 다시 읽는 step을 엔진이 대신 읽게 하는 것**: 엔진 문법을 늘리는 일이라 이번 범위에서 뺐습니다.
+
+**직접 해 주셔야 할 일**
+- 디자이너에서 sm-workflow를 열고 [자동 배치] → [저장]을 눌러 주세요. 지난 판에서 더한 "요청서의 리비전 읽기" step(step120)은 아직 화면 위치가 없고, 지운 노드 자리도 빈칸으로 남아 있습니다.
+- 커밋은 하지 않았습니다. 이 작업 전부터 바뀌어 있던 `dstone-ai-engine/bin/` 아래 파일과 엔진개선(`improve`) 쪽 새 파일은 건드리지 않았으니, 커밋할 때 따로 골라 주세요.
+
+---
+
+## 질문
+
+결국 91개가 최선인건가?
+
+---
+
+## 답변
+
+아니요, 91개가 끝은 아닙니다. 다만 정의 파일만 고쳐서 줄일 수 있는 것은 이번에 거의 다 줄였고, 더 줄이려면 엔진 기능을 늘리거나 흐름을 바꿔야 합니다.
+
+**지금 91개의 구성**
+
+| 종류 | 개수 | 성격 |
+|---|---|---|
+| AGENT 24, APPROVAL 6, SUPERVISOR 1 | 31 | 실제 업무 단계라 줄일 수 없음 |
+| 기계 검사·분기 (`checkBuild`, `checkSources`, `checkData`, `diffFiles`, `containsValue` 등) | 약 25 | 업무 판단에 해당해 대부분 남겨야 함 |
+| 배관 (읽기·비우기·그리기·고르기) | 약 35 | 아직 줄일 여지가 있음 |
+
+**더 줄일 수 있는 후보** (엔진 기능을 늘리거나 흐름을 바꿔야 함)
+
+| 묶음 | 지금 step | 방법 | 줄어드는 수 |
+|---|---|---|---|
+| 설계서·문서를 다시 읽는 step | 설계서와 태스크아이템 목록 읽기 4번(개발 전, 검증 전, 자동 수정 전, 재개발 전), 영향도분석서 읽기, 참고 기능 코드 읽기, 요구 명세 문서 읽기 | Agent step에 `files:`를 적으면 엔진이 호출 직전에 읽어 넘기게 함 (지난번 "패턴 5") | 약 6 |
+| 지난 결과 비우기 | 검증 누적 결과 비우기, 지난 변경 검토 의견 비우기, 지난 검토 보완 결과 비우기 | step에 `clear: [이름, …]` 같은 엔진 속성을 둠 | 2~3 |
+| 참고 기능 코드를 두 번 모으기 | 승인 전 참고 기능 시작점 읽기·코드 모으기, 승인 뒤 시작점 읽기·코드 모으기·코드 읽기 | 승인 뒤에 영향도분석서가 그대로면 승인 전에 모은 것을 다시 씀 (흐름 변경) | 약 3 |
+| 승인 화면용 요약 그리기 | 명세 쪽 "그리기 → 고르기 → 요약 그리기", 영향 판정 쪽 같은 셋 | 템플릿 하나가 문서와 요약을 함께 냄 | 2~4 |
+
+이걸 다 해도 75개 안팎입니다. 업무 단계 31개와 검사 25개가 바닥이라 60개 밑으로는 내려가지 않습니다.
+
+**제 의견:** 처음 말씀하신 "한눈에 안 들어온다"는 문제는 개수를 75로 줄여도 크게 나아지지 않습니다. 사람이 흐름을 따라갈 때 보고 싶은 것은 업무 단계 31개인데, 거기에 검사·배관 60개가 섞여 있는 게 근본 원인이기 때문입니다. 그래서 다음 순서를 권합니다.
+
+1. **디자이너에 "업무 보기"를 둡니다** (처음 제안한 3번). Agent·승인·리뷰 31개만 보이고, 그 사이의 Tool step은 선 위의 작은 표시로 접힙니다. 정의와 엔진은 그대로라 위험이 가장 작고, 실제로 보는 개수가 91에서 31로 줄어듭니다.
+2. 그다음 필요하면 위 표의 "다시 읽는 step"부터 엔진 `files:`로 흡수합니다. 효과가 가장 큰 묶음입니다.
+
+어느 쪽으로 진행할지 정해 주시면 이어서 하겠습니다.
