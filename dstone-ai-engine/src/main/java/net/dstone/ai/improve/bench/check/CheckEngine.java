@@ -26,7 +26,7 @@ import com.jayway.jsonpath.PathNotFoundException;
  *  - FRONTEND_BUILD: 화면을 빌드해 성공이면 통과
  *  - MANUAL: 사람이 판정합니다(MANUAL_PENDING으로 남김)
  *
- * 항목이 확인할 수 없는 상태가 되면(CheckError) 그 항목은 ERROR, 같은 묶음의 남은 항목은 NOT_RUN입니다.
+ * 항목이 확인할 수 없는 상태가 되면(CheckError) 그 항목은 ERROR, 같은 묶음의 남은 항목은 NOT_RUN입니다(FRONTEND_BUILD의 ERROR는 묶음을 멈추지 않습니다).
  * 값이 기대와 다른 것(FAIL)은 묶음을 멈추지 않습니다. 다른 묶음은 영향이 없습니다.
  * </pre>
  */
@@ -56,7 +56,8 @@ public class CheckEngine {
 			}
 			CheckResult result = this.runOne(item, ctx);
 			results.add(result);
-			if (CheckResult.ERROR.equals(result.result())) {
+			// 화면 빌드는 뒤 항목에 넘기는 값이 없으므로 확인하지 못해도 묶음을 이어 간다
+			if (CheckResult.ERROR.equals(result.result()) && !"FRONTEND_BUILD".equals(item.kind())) {
 				stopped = true;
 			}
 		}

@@ -263,6 +263,19 @@ class BenchRunnerTest {
 	}
 
 	@Test
+	void 다시_채점은_DONE_회차만_제출_없이_채점하고_원래_상태로_돌린다() {
+		when(this.runStore.runTasks("R1")).thenReturn(this.rows(row("T1", 1, "DONE"), row("T1", 2, "ERROR"), row("T1", 3, "WAITING")));
+		this.runStore.run("R1").put("purpose", "SCORE_ONLY");
+
+		this.runner.executeRescore("R1", "STOPPED", "사용자 중지");
+
+		verify(this.service, never()).submitAsync(anyString(), anyString(), anyString(), anyString(), any(), anyString());
+		verify(this.scorer, times(1)).score(any(), eq("R1"), eq("T1"), eq(1), any(), any(), any(), any());
+		verify(this.scorer, times(1)).score(any(), anyString(), anyString(), org.mockito.ArgumentMatchers.anyInt(), any(), any(), any(), any());
+		verify(this.runStore).transition("R1", "RUNNING", "STOPPED", "사용자 중지");
+	}
+
+	@Test
 	void 이미_끝난_회차는_건너뛰고_채점만_하는_평가는_제출하지_않는다() {
 		when(this.runStore.runTasks("R1")).thenReturn(this.rows(row("T1", 1, "DONE"), row("T1", 2, "WAITING")));
 		this.runStore.run("R1").put("purpose", "SCORE_ONLY");

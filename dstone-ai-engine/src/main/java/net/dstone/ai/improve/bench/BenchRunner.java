@@ -243,14 +243,73 @@ public class BenchRunner extends BaseObject {
 		}
 	}
 
+	/**
+	 * <pre>
+	 * 끝났거나 멈춘 평가의 DONE 회차를 지금의 확인 항목·채점기로 다시 채점합니다. LLM을 쓰지 않고, 남은 회차는 돌리지 않습니다.
+	 * 평가 상태는 채점이 끝나면 원래대로 돌아갑니다. 사람이 판정한 항목은 그대로 둡니다.
+	 * </pre>
+	 *
+	 * @throws IllegalArgumentException 다시 채점할 수 없는 상태일 때
+	 */
+	public void rescore(final String runId) {
+		Map<String, Object> run = this.runStore.run(runId);
+		if (run == null || run.isEmpty()) {
+			throw new IllegalArgumentException("없는 평가입니다: " + runId);
+		}
+		final String previous = (String) run.get("status");
+		final String reason = (String) run.get("stopReason");
+		if (!("DONE".equals(previous) || "STOPPED".equals(previous)) || !this.runStore.transition(runId, previous, "QUEUED", null)) {
+			throw new IllegalArgumentException("끝났거나 멈춘 평가만 다시 채점할 수 있습니다(지금 상태: " + previous + ")");
+		}
+		this.enqueue(runId, new Runnable() {
+			@Override
+			public void run() {
+				BenchRunner.this.executeRescore(runId, previous, reason);
+			}
+		});
+	}
+
+	/** 다시 채점 한 번(실행기 스레드에서 부릅니다). */
+	void executeRescore(String runId, String previous, String reason) {
+		if (!this.runStore.transition(runId, "QUEUED", "RUNNING", null)) {
+			return;
+		}
+		this.currentRunId = runId;
+		this.stopRequested = false;
+		try {
+			Map<String, Object> run = this.runStore.run(runId);
+			boolean scoreOnly = "SCORE_ONLY".equals(run.get("purpose"));
+			for (Map<String, Object> row : this.runStore.runTasks(runId)) {
+				if (this.stopRequested) {
+					break;
+				}
+				if ("DONE".equals(row.get("status"))) {
+					this.runRound(run, (String) row.get("taskId"), ((Number) row.get("round")).intValue(), row, scoreOnly);
+				}
+			}
+			this.runStore.transition(runId, "RUNNING", previous, reason);
+		} finally {
+			this.currentRunId = null;
+		}
+	}
+
 	private void enqueue(final String runId) {
+		this.enqueue(runId, new Runnable() {
+			@Override
+			public void run() {
+				BenchRunner.this.execute(runId);
+			}
+		});
+	}
+
+	private void enqueue(final String runId, final Runnable job) {
 		this.owned.add(runId);
 		this.runStore.touch(java.util.Collections.singleton(runId));
 		this.executor.submit(new Runnable() {
 			@Override
 			public void run() {
 				try {
-					BenchRunner.this.execute(runId);
+					job.run();
 				} catch (RuntimeException e) {
 					BenchRunner.this.error("평가 " + runId + " 실행 중 오류: " + e.getMessage());
 					BenchRunner.this.runStore.transition(runId, "RUNNING", "FAILED", e.getMessage());
@@ -341,7 +400,10 @@ public class BenchRunner extends BaseObject {
 			String appliedSql = null;
 			File overlay = null;
 			File deleteList = null;
-			if (!scoreOnly) {
+			// 실행이 이미 끝난 회차(채점만 다시 하거나, 채점 중에 끊긴 회차)는 LLM을 다시 돌리지 않는다
+			boolean finished = row.get("executionId") != null
+				&& (scoreOnly || this.executionService.find((String) row.get("executionId")).status() == WorkFlowExecutionStatus.DONE);
+			if (!scoreOnly && !finished) {
 				this.evalDb.reset(project);
 				this.writeRequest(requestDir, task, project);
 				executionId = this.executionService.submitAsync((String) run.get("definitionSetId"), (String) task.get("workflowId"), "bench-" + runId + "-" + taskId + "-" + round,
@@ -357,12 +419,15 @@ public class BenchRunner extends BaseObject {
 				deleteList = latestMatch(requestDir, (String) project.get("deleteListPattern"), false);
 				this.recordExecution(runId, taskId, round, executionId, (String) task.get("workflowId"));
 				warning = this.otherRoundReads(executionId, requestDir);
-			} else if (row.get("executionId") != null) {
+			} else if (finished) {
 				// 이미 끝난 실행을 새 확인 항목으로 다시 채점하는 경우: 개발 결과는 그 실행이 받은 요청 폴더(실행 입력)에 있다
 				File executed = this.inputFolderOf((String) row.get("executionId"));
 				overlay = latestMatch(executed, (String) project.get("overlayPattern"), true);
 				deleteList = latestMatch(executed, (String) project.get("deleteListPattern"), false);
 				appliedSql = (String) row.get("appliedSql");
+				if (!scoreOnly) {
+					this.recordExecution(runId, taskId, round, (String) row.get("executionId"), (String) task.get("workflowId"));
+				}
 			}
 			this.update(runId, taskId, round, "status", "SCORING");
 			File workDir = new File(this.projectBuildService.workRoot(), "bench-work/" + runId + "/" + taskId + "/" + round);

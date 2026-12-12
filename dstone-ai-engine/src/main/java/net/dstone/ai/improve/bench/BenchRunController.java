@@ -100,6 +100,16 @@ public class BenchRunController {
 		}
 	}
 
+	@PostMapping("/runs/{runId}/rescore")
+	public ResponseEntity<Object> rescore(@PathVariable String runId) {
+		try {
+			this.runner.rescore(runId);
+			return this.ok();
+		} catch (IllegalArgumentException e) {
+			return this.bad(e);
+		}
+	}
+
 	@PostMapping("/runs/{runId}/stop")
 	public ResponseEntity<Object> stop(@PathVariable String runId) {
 		this.runner.requestStop(runId);

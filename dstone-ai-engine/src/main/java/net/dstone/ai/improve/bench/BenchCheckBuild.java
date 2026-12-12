@@ -46,7 +46,8 @@ public class BenchCheckBuild implements CheckBuild {
 			}
 			File over = this.overlay == null ? new File(this.workDir, "no-overlay") : this.overlay;
 			FrontendBuild.Outcome outcome = FrontendBuild.buildOverlay(this.sourceRoot, settings, over, this.deleted, new File(this.workDir, "front"), TIMEOUT_SECONDS);
-			if (FrontendBuild.OK.equals(outcome.status)) {
+			// 화면 파일을 바꾸지 않았으면 화면은 기준 리비전 그대로다(기준 리비전은 [Build]에서 빌드됐다). 백엔드만 고친 결과가 여기에 온다
+			if (FrontendBuild.OK.equals(outcome.status) || FrontendBuild.SKIPPED.equals(outcome.status)) {
 				return new Outcome(true, outcome.message);
 			}
 			if (FrontendBuild.FAILED.equals(outcome.status)) {

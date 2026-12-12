@@ -158,6 +158,7 @@
 				+ "<td class=\"im-mono\">" + esc(r.definitionSetId || "") + "</td>"
 				+ "<td><button type=\"button\" class=\"kn-plain bn-open\" data-id=\"" + esc(r.runId) + "\">보기</button>"
 				+ (r.status === "STOPPED" ? " <button type=\"button\" class=\"kn-plain bn-resume\" data-id=\"" + esc(r.runId) + "\">이어서 돌리기</button>" : "")
+				+ (r.status === "STOPPED" || r.status === "DONE" ? " <button type=\"button\" class=\"kn-plain bn-rescore\" data-id=\"" + esc(r.runId) + "\">다시 채점</button>" : "")
 				+ (live ? " <button type=\"button\" class=\"kn-plain bn-stop\" data-id=\"" + esc(r.runId) + "\">멈추기</button>" : "")
 				+ "</td></tr>";
 		}
@@ -175,6 +176,8 @@
 			openRun(id, false);
 		} else if (t.classList.contains("bn-resume")) {
 			api("POST", BASE + "/runs/" + encodeURIComponent(id) + "/resume").then(loadRuns).catch(function (e) { window.alert(e.message); });
+		} else if (t.classList.contains("bn-rescore")) {
+			api("POST", BASE + "/runs/" + encodeURIComponent(id) + "/rescore").then(loadRuns).catch(function (e) { window.alert(e.message); });
 		} else if (t.classList.contains("bn-stop")) {
 			api("POST", BASE + "/runs/" + encodeURIComponent(id) + "/stop").then(loadRuns).catch(function (e) { window.alert(e.message); });
 		} else if (t.classList.contains("bn-pick")) {

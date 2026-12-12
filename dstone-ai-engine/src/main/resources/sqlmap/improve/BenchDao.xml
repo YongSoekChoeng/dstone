@@ -169,6 +169,8 @@
         VALUES (#{runId}, #{taskId}, #{round}, #{groupId}, #{seq}, #{result}, #{actual, jdbcType=VARCHAR}, #{message, jdbcType=VARCHAR}, #{judgedBy, jdbcType=VARCHAR})
         ON CONFLICT (RUN_ID, TASK_ID, ROUND, GROUP_ID, SEQ)
         DO UPDATE SET RESULT = EXCLUDED.RESULT, ACTUAL = EXCLUDED.ACTUAL, MESSAGE = EXCLUDED.MESSAGE, JUDGED_BY = EXCLUDED.JUDGED_BY
+        <!-- 다시 채점해도 사람이 판정한 항목은 그대로 둔다 -->
+         WHERE AI_BENCH_CHECK_RESULT.JUDGED_BY IS NULL OR EXCLUDED.RESULT != 'MANUAL_PENDING'
     </insert>
 
     <!-- 사람 판정: 사람이 보는 항목(MANUAL_PENDING)이거나 이미 사람이 판정한 항목만 PASS/FAIL로 바꾼다 -->

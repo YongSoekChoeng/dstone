@@ -322,4 +322,17 @@ class CheckEngineTest {
 		assertThat(results.get(0).actual().length()).isLessThanOrEqualTo(2001);
 	}
 
+	@Test
+	void 화면_빌드를_확인하지_못해도_남은_항목은_돈다() {
+		CheckBuild broken = new CheckBuild() {
+			@Override
+			public Outcome build() {
+				throw new CheckError("확인 불가");
+			}
+		};
+		List<CheckResult> results = this.engine.run(Arrays.asList(this.item(1, "FRONTEND_BUILD", "{}"), this.item(2, "MANUAL", "{}")), this.ctx(null, broken));
+		assertThat(results.get(0).result()).isEqualTo("ERROR");
+		assertThat(results.get(1).result()).isEqualTo("MANUAL_PENDING");
+	}
+
 }
