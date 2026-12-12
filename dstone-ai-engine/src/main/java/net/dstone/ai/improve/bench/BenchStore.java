@@ -57,11 +57,13 @@ public class BenchStore extends BaseDao {
 	 *
 	 * @param projectId   프로젝트 ID
 	 * @param confirmedBy 확인한 관리자
+	 * @param confirmedUrl 확인할 때의 연결 지문(EvalDb.fingerprint). 연결이 바뀌면 초기화를 거부할 때 씁니다
 	 */
-	public void confirmEvalDb(String projectId, String confirmedBy) {
+	public void confirmEvalDb(String projectId, String confirmedBy, String confirmedUrl) {
 		Map<String, Object> param = new HashMap<String, Object>();
 		param.put("projectId", projectId);
 		param.put("confirmedBy", confirmedBy);
+		param.put("confirmedUrl", confirmedUrl);
 		this.sqlSessionCommon.update(NS + "confirmEvalDb", param);
 	}
 

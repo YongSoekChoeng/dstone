@@ -10,6 +10,7 @@
         RUN_ID AS "runId", PURPOSE AS "purpose", LABEL AS "label", DEFINITION_SET_ID AS "definitionSetId", ENGINE_BUILD AS "engineBuild"
       , REPEAT_COUNT AS "repeatCount", TOKEN_LIMIT AS "tokenLimit", CANDIDATE_ID AS "candidateId", LEARNING_ITEM_ID AS "learningItemId"
       , STATUS AS "status", STOP_REASON AS "stopReason", CREATED_AT AS "createdAt", CREATED_BY AS "createdBy", FINISHED_AT AS "finishedAt"
+      , HEARTBEAT_AT AS "heartbeatAt"
     </sql>
 
     <insert id="insertRun" parameterType="java.util.Map">
@@ -39,6 +40,21 @@
              , FINISHED_AT = CASE WHEN #{to} IN ('DONE', 'STOPPED', 'FAILED') THEN now() ELSE NULL END
          WHERE RUN_ID = #{runId} AND STATUS = #{from}
     </update>
+
+    <!-- 이 엔진이 맡은(대기·도는) 평가에 살아 있다고 남긴다 -->
+    <update id="touchRuns" parameterType="java.util.Map">
+        UPDATE AI_BENCH_RUN SET HEARTBEAT_AT = now()
+         WHERE STATUS IN ('QUEUED', 'RUNNING')
+           AND RUN_ID IN <foreach collection="runIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <!-- 맡은 엔진이 minutes분 넘게 소식이 없는 대기·도는 평가(엔진이 내려간 것) -->
+    <select id="selectStaleRuns" parameterType="int" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="runColumns"/> FROM AI_BENCH_RUN
+         WHERE STATUS IN ('QUEUED', 'RUNNING')
+           AND COALESCE(HEARTBEAT_AT, CREATED_AT) &lt; now() - make_interval(mins => #{minutes})
+         ORDER BY CREATED_AT
+    </select>
 
     <insert id="upsertRunTask" parameterType="java.util.Map">
         INSERT INTO AI_BENCH_RUN_TASK (RUN_ID, TASK_ID, ROUND, STATUS, MESSAGE)

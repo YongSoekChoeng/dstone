@@ -9,7 +9,7 @@
     <!-- ===== 프로젝트 설정 ===== -->
     <sql id="projectColumns">
         p.PROJECT_ID AS "projectId", m.PROJECT_NAME AS "projectName", p.BASE_REVISION AS "baseRevision"
-      , p.EVAL_DB_NAME AS "evalDbName", p.EVAL_DB_CONFIRMED_BY AS "evalDbConfirmedBy", p.EVAL_DB_CONFIRMED_AT AS "evalDbConfirmedAt"
+      , p.EVAL_DB_NAME AS "evalDbName", p.EVAL_DB_CONFIRMED_BY AS "evalDbConfirmedBy", p.EVAL_DB_CONFIRMED_AT AS "evalDbConfirmedAt", p.EVAL_DB_CONFIRMED_URL AS "evalDbConfirmedUrl"
       , p.RESET_SCRIPTS AS "resetScripts", p.OVERLAY_PATTERN AS "overlayPattern", p.DELETE_LIST_PATTERN AS "deleteListPattern"
       , p.FRONTEND_DIR AS "frontendDir", p.MEMO AS "memo", p.UPDATED_AT AS "updatedAt", p.UPDATED_BY AS "updatedBy"
     </sql>
@@ -37,6 +37,7 @@
         DO UPDATE SET BASE_REVISION = EXCLUDED.BASE_REVISION
                     , EVAL_DB_CONFIRMED_BY = CASE WHEN AI_BENCH_PROJECT.EVAL_DB_NAME = EXCLUDED.EVAL_DB_NAME THEN AI_BENCH_PROJECT.EVAL_DB_CONFIRMED_BY ELSE NULL END
                     , EVAL_DB_CONFIRMED_AT = CASE WHEN AI_BENCH_PROJECT.EVAL_DB_NAME = EXCLUDED.EVAL_DB_NAME THEN AI_BENCH_PROJECT.EVAL_DB_CONFIRMED_AT ELSE NULL END
+                    , EVAL_DB_CONFIRMED_URL = CASE WHEN AI_BENCH_PROJECT.EVAL_DB_NAME = EXCLUDED.EVAL_DB_NAME THEN AI_BENCH_PROJECT.EVAL_DB_CONFIRMED_URL ELSE NULL END
                     , EVAL_DB_NAME = EXCLUDED.EVAL_DB_NAME
                     , RESET_SCRIPTS = EXCLUDED.RESET_SCRIPTS
                     , OVERLAY_PATTERN = EXCLUDED.OVERLAY_PATTERN
@@ -49,7 +50,7 @@
 
     <update id="confirmEvalDb" parameterType="java.util.Map">
         UPDATE AI_BENCH_PROJECT
-           SET EVAL_DB_CONFIRMED_BY = #{confirmedBy}, EVAL_DB_CONFIRMED_AT = now()
+           SET EVAL_DB_CONFIRMED_BY = #{confirmedBy}, EVAL_DB_CONFIRMED_AT = now(), EVAL_DB_CONFIRMED_URL = #{confirmedUrl}
          WHERE PROJECT_ID = #{projectId}
     </update>
 

@@ -84,12 +84,23 @@ public class BenchRunner extends BaseObject {
 	@Value("${dstone.ai.bench.poll-seconds:20}")
 	private int pollSeconds;
 
+	/** 한 회차(제출부터 실행이 끝날 때까지)의 최대 분. 넘으면 그 회차는 ERROR, 실행은 그대로 둔다 */
+	@Value("${dstone.ai.bench.round-timeout-minutes:240}")
+	private int roundTimeoutMinutes;
+
+	/** 맡은 엔진이 이 분 넘게 소식이 없으면 그 평가를 "엔진 재기동"으로 멈춘다 */
+	static final int STALE_MINUTES = 3;
+
 	/** 엔진이 뜰 때 "엔진 재기동"으로 멈춘 평가를 자동으로 이어 갈지 */
 	@Value("${dstone.ai.bench.resume-on-boot:false}")
 	private boolean resumeOnBoot;
 
 	private final ObjectMapper json = new ObjectMapper();
 	private ExecutorService executor;
+	/** heartbeat와 끊긴 평가 정리를 30초마다 */
+	private java.util.concurrent.ScheduledExecutorService ticker;
+	/** 이 엔진이 맡은(대기열에 넣었거나 도는) 평가 */
+	private final java.util.Set<String> owned = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private volatile String currentRunId;
 	private volatile boolean stopRequested;
 	/** 시험에서 폴링을 빠르게 하려고 밀리초로도 정할 수 있다(0 이상이면 pollSeconds보다 우선) */
@@ -105,16 +116,38 @@ public class BenchRunner extends BaseObject {
 				return thread;
 			}
 		});
+		this.ticker = Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
+			@Override
+			public Thread newThread(Runnable runnable) {
+				Thread thread = new Thread(runnable, "dstone-ai-bench-heartbeat");
+				thread.setDaemon(true);
+				return thread;
+			}
+		});
+		this.ticker.scheduleWithFixedDelay(new Runnable() {
+			@Override
+			public void run() {
+				BenchRunner.this.tick();
+			}
+		}, 0L, 30L, java.util.concurrent.TimeUnit.SECONDS);
+	}
+
+	/** 30초마다: 맡은 평가에 살아 있다고 남기고, 다른 엔진이 맡았다가 끊긴 평가를 정리한다 */
+	void tick() {
 		try {
+			this.runStore.touch(this.owned);
 			this.recoverAfterRestart();
 		} catch (RuntimeException e) {
-			this.error("평가 실행 기록을 정리하지 못했습니다: " + e.getMessage());
+			this.error("평가 heartbeat·정리에 실패했습니다: " + e.getMessage());
 		}
 	}
 
 	@PreDestroy
 	void shutdown() {
 		this.stopRequested = true;
+		if (this.ticker != null) {
+			this.ticker.shutdownNow();
+		}
 		if (this.executor != null) {
 			this.executor.shutdownNow();
 		}
@@ -211,6 +244,8 @@ public class BenchRunner extends BaseObject {
 	}
 
 	private void enqueue(final String runId) {
+		this.owned.add(runId);
+		this.runStore.touch(java.util.Collections.singleton(runId));
 		this.executor.submit(new Runnable() {
 			@Override
 			public void run() {
@@ -219,17 +254,26 @@ public class BenchRunner extends BaseObject {
 				} catch (RuntimeException e) {
 					BenchRunner.this.error("평가 " + runId + " 실행 중 오류: " + e.getMessage());
 					BenchRunner.this.runStore.transition(runId, "RUNNING", "FAILED", e.getMessage());
+				} finally {
+					BenchRunner.this.owned.remove(runId);
 				}
 			}
 		});
 	}
 
-	/** 엔진이 다시 뜰 때: 돌던 평가를 STOPPED로, 하던 회차를 ERROR로 바꾸고 설정에 따라 자동으로 잇는다. */
+	/**
+	 * <pre>
+	 * 맡은 엔진이 내려간 평가를 정리합니다: 돌던 평가는 STOPPED("엔진 재기동"), 하던 회차는 ERROR로 바꾸고 설정에 따라 자동으로 잇습니다.
+	 * 기동할 때만이 아니라 30초마다 봅니다. 같은 DB에 시험 사본 엔진을 띄워도, 살아 있는 엔진이 30초마다 heartbeat를 남기므로
+	 * 그 평가는 건드리지 않습니다(3분 넘게 소식이 없는 것만 정리).
+	 * </pre>
+	 */
 	void recoverAfterRestart() {
-		List<Map<String, Object>> stale = new ArrayList<Map<String, Object>>(this.runStore.runsByStatus("RUNNING"));
-		stale.addAll(this.runStore.runsByStatus("QUEUED"));
-		for (Map<String, Object> run : stale) {
+		for (Map<String, Object> run : this.runStore.staleRuns(STALE_MINUTES)) {
 			String runId = (String) run.get("runId");
+			if (this.owned.contains(runId)) {
+				continue;
+			}
 			this.runStore.interruptRunTasks(runId);
 			if (!this.runStore.transition(runId, (String) run.get("status"), "STOPPED", "엔진 재기동")) {
 				continue;
@@ -275,6 +319,10 @@ public class BenchRunner extends BaseObject {
 					return;
 				}
 			}
+			if (this.stopRequested) {
+				this.runStore.transition(runId, "RUNNING", "STOPPED", "사용자 중지");
+				return;
+			}
 			this.runStore.transition(runId, "RUNNING", "DONE", null);
 		} finally {
 			this.currentRunId = null;
@@ -289,6 +337,7 @@ public class BenchRunner extends BaseObject {
 		try {
 			File requestDir = this.requestDir(runId, taskId, round);
 			String executionId = null;
+			String warning = null;
 			String appliedSql = null;
 			File overlay = null;
 			File deleteList = null;
@@ -307,10 +356,12 @@ public class BenchRunner extends BaseObject {
 				overlay = latestMatch(requestDir, (String) project.get("overlayPattern"), true);
 				deleteList = latestMatch(requestDir, (String) project.get("deleteListPattern"), false);
 				this.recordExecution(runId, taskId, round, executionId, (String) task.get("workflowId"));
+				warning = this.otherRoundReads(executionId, requestDir);
 			} else if (row.get("executionId") != null) {
-				// 이미 끝난 실행을 새 확인 항목으로 다시 채점하는 경우(개발 결과 폴더는 그 실행의 요청 폴더)
-				overlay = latestMatch(requestDir, (String) project.get("overlayPattern"), true);
-				deleteList = latestMatch(requestDir, (String) project.get("deleteListPattern"), false);
+				// 이미 끝난 실행을 새 확인 항목으로 다시 채점하는 경우: 개발 결과는 그 실행이 받은 요청 폴더(실행 입력)에 있다
+				File executed = this.inputFolderOf((String) row.get("executionId"));
+				overlay = latestMatch(executed, (String) project.get("overlayPattern"), true);
+				deleteList = latestMatch(executed, (String) project.get("deleteListPattern"), false);
 				appliedSql = (String) row.get("appliedSql");
 			}
 			this.update(runId, taskId, round, "status", "SCORING");
@@ -320,10 +371,41 @@ public class BenchRunner extends BaseObject {
 				this.update(runId, taskId, round, "status", "ERROR", "message", "채점하지 못했습니다: " + summary.error);
 				return;
 			}
-			this.update(runId, taskId, round, "status", "DONE", "message", summaryText(summary));
+			this.update(runId, taskId, round, "status", "DONE", "message", (warning == null ? "" : warning + " | ") + summaryText(summary));
 		} catch (RuntimeException e) {
 			this.update(runId, taskId, round, "status", "ERROR", "message", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 이 실행이 다른 평가·회차의 요청 폴더 파일을 읽었는지 봅니다. 읽었으면 회차끼리 독립이 아니므로 결과에 경고를 붙입니다.
+	 * 읽기 Tool(readFile 등)의 기록만 보므로 검색 Tool로 훑은 것은 잡지 못합니다.
+	 * </pre>
+	 */
+	private String otherRoundReads(String executionId, File requestDir) {
+		String benchRoot = new File(this.projectBuildService.workRoot(), "bench").getAbsolutePath().replace('\\', '/') + "/";
+		String own = requestDir.getAbsolutePath().replace('\\', '/') + "/";
+		java.util.Set<String> others = new java.util.TreeSet<String>();
+		for (WorkFlowFileEntry entry : this.fileStore.list(executionId)) {
+			String path = entry.path() == null ? "" : entry.path().replace('\\', '/');
+			if ("READ".equals(entry.action()) && path.startsWith(benchRoot) && !path.startsWith(own)) {
+				others.add(path);
+			}
+		}
+		if (others.isEmpty()) {
+			return null;
+		}
+		return "주의: 다른 회차 폴더를 읽음(" + others.size() + "개, 예: " + others.iterator().next() + ")";
+	}
+
+	/** 실행이 입력으로 받은 폴더(요청 폴더 경로를 입력으로 받는 Workflow). 글자가 아니면 오류 */
+	private File inputFolderOf(String executionId) {
+		Object input = this.executionService.find(executionId).context().get(net.dstone.ai.common.consts.Constants.WorkFlow.Context.INPUT);
+		if (!(input instanceof String) || !new File((String) input).isDirectory()) {
+			throw new IllegalStateException("실행 " + executionId + "의 입력이 요청 폴더 경로가 아니라 다시 채점할 수 없습니다.");
+		}
+		return new File((String) input);
 	}
 
 	/** 한 줄 요약(회귀 통과/전체, 인수 통과/전체, 사람 확인 대기) */
@@ -355,7 +437,14 @@ public class BenchRunner extends BaseObject {
 		Outcome outcome = new Outcome();
 		Map<String, Integer> visits = new HashMap<String, Integer>();
 		StringBuilder applied = new StringBuilder();
+		long deadline = System.currentTimeMillis() + this.roundTimeoutMinutes * 60_000L;
 		while (true) {
+			if (System.currentTimeMillis() > deadline) {
+				outcome.status = "ERROR";
+				outcome.message = "시간 초과(" + this.roundTimeoutMinutes + "분). 실행은 그대로 두었습니다.";
+				outcome.appliedSql = applied.length() == 0 ? null : applied.toString();
+				return outcome;
+			}
 			if (this.stopRequested || Thread.currentThread().isInterrupted()) {
 				outcome.status = "ERROR";
 				outcome.message = "중단됨(사용자 중지)";
@@ -418,9 +507,13 @@ public class BenchRunner extends BaseObject {
 		}
 		try {
 			this.executionService.decide(execution.executionId(), route, null, REQUESTER, (String) policy.get("comment"));
-		} catch (RuntimeException e) {
-			// 다른 곳이 먼저 결정했거나 아직 상태가 안 바뀐 경우: 이번 차례로 세지 않고 다음 폴링에서 다시 본다
-			return null;
+		} catch (org.springframework.web.server.ResponseStatusException e) {
+			if (e.getStatusCode().value() == 409) {
+				// 다른 곳이 먼저 결정했거나 아직 상태가 안 바뀐 경우: 이번 차례로 세지 않고 다음 폴링에서 다시 본다
+				return null;
+			}
+			// 그 밖(코멘트가 꼭 필요한데 정책에 없음 등)은 다시 해도 같으므로 멈춘다
+			return "승인 step " + stepId + "에 정책대로 결정하지 못했습니다: " + e.getReason();
 		}
 		visits.put(stepId, Integer.valueOf(visit));
 		return null;

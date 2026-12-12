@@ -59,6 +59,21 @@ public class BenchRunStore extends BaseDao {
 		return this.sqlSessionCommon.update(NS + "updateRunStatus", param) > 0;
 	}
 
+	/** 이 엔진이 맡은 평가들에 살아 있다고 남깁니다(30초마다). */
+	public void touch(java.util.Collection<String> runIds) {
+		if (runIds == null || runIds.isEmpty()) {
+			return;
+		}
+		Map<String, Object> param = new HashMap<String, Object>();
+		param.put("runIds", new java.util.ArrayList<String>(runIds));
+		this.sqlSessionCommon.update(NS + "touchRuns", param);
+	}
+
+	/** 맡은 엔진이 minutes분 넘게 소식이 없는 대기·도는 평가 */
+	public List<Map<String, Object>> staleRuns(int minutes) {
+		return this.sqlSessionCommon.selectList(NS + "selectStaleRuns", Integer.valueOf(minutes));
+	}
+
 	/** 과제 x 회차 칸을 만들거나 상태를 덮어씁니다. */
 	public void putRunTask(String runId, String taskId, int round, String status, String message) {
 		Map<String, Object> param = new HashMap<String, Object>();

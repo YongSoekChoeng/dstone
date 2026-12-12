@@ -104,6 +104,7 @@ class BenchRunnerTest {
 		ReflectionTestUtils.setField(this.runner, "projectBuildService", build);
 		ReflectionTestUtils.setField(this.runner, "definitionSets", mock(DefinitionSets.class));
 		ReflectionTestUtils.setField(this.runner, "pollMillisOverride", Long.valueOf(1L));
+		ReflectionTestUtils.setField(this.runner, "roundTimeoutMinutes", Integer.valueOf(240));
 
 		this.project = new HashMap<String, Object>();
 		this.project.put("projectId", "app");
@@ -274,19 +275,108 @@ class BenchRunnerTest {
 	}
 
 	@Test
-	void 엔진이_다시_뜨면_돌던_평가를_멈춤으로_바꾼다() {
+	void 맡은_엔진이_끊긴_평가만_멈춤으로_바꾸고_내가_맡은_것은_두다() {
 		Map<String, Object> stale = new HashMap<String, Object>();
 		stale.put("runId", "R9");
 		stale.put("status", "RUNNING");
-		when(this.runStore.runsByStatus("RUNNING")).thenReturn(this.rows(stale));
-		when(this.runStore.runsByStatus("QUEUED")).thenReturn(new ArrayList<Map<String, Object>>());
+		Map<String, Object> mine = new HashMap<String, Object>();
+		mine.put("runId", "R8");
+		mine.put("status", "QUEUED");
+		when(this.runStore.staleRuns(BenchRunner.STALE_MINUTES)).thenReturn(this.rows(stale, mine));
 		when(this.runStore.transition("R9", "RUNNING", "STOPPED", "엔진 재기동")).thenReturn(true);
+		@SuppressWarnings("unchecked")
+		java.util.Set<String> owned = (java.util.Set<String>) ReflectionTestUtils.getField(this.runner, "owned");
+		owned.add("R8");
 
-		this.runner.recoverAfterRestart();
+		this.runner.tick();
 
+		verify(this.runStore).touch(owned);
 		verify(this.runStore).interruptRunTasks("R9");
 		verify(this.runStore).transition("R9", "RUNNING", "STOPPED", "엔진 재기동");
 		verify(this.runStore, never()).transition("R9", "STOPPED", "QUEUED", null);
+		verify(this.runStore, never()).interruptRunTasks("R8");
+	}
+
+	@Test
+	void 결정이_충돌이_아닌_이유로_거절되면_반복하지_않고_멈춘다() {
+		when(this.runStore.runTasks("R1")).thenReturn(this.rows(row("T1", 1, "WAITING")));
+		when(this.service.find("E1")).thenReturn(execution(WorkFlowExecutionStatus.WAITING_APPROVAL));
+		PendingApproval pending = this.pending("step05", "REJECTED");
+		when(this.service.pendingApproval(any())).thenReturn(pending);
+		List<Map<String, Object>> policies = new ArrayList<Map<String, Object>>();
+		policies.add(policy("step05", 1, "REJECTED", null));
+		when(this.store.policies("wf")).thenReturn(policies);
+		when(this.service.decide(any(), any(), any(), any(), any())).thenThrow(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "코멘트가 필요합니다"));
+
+		this.runner.execute("R1");
+
+		verify(this.service, times(1)).decide(any(), any(), any(), any(), any());
+		ArgumentCaptor<Map<String, Object>> captor = mapCaptor();
+		verify(this.runStore, org.mockito.Mockito.atLeastOnce()).updateRunTask(eq("R1"), eq("T1"), eq(1), captor.capture());
+		Map<String, Object> last = captor.getAllValues().get(captor.getAllValues().size() - 1);
+		assertThat(last.get("status")).isEqualTo("POLICY_MISS");
+		assertThat((String) last.get("message")).contains("코멘트가 필요합니다");
+	}
+
+	@Test
+	void 회차_시간이_넘으면_오류로_끝내고_다음으로_간다() {
+		ReflectionTestUtils.setField(this.runner, "roundTimeoutMinutes", Integer.valueOf(0));
+		when(this.runStore.runTasks("R1")).thenReturn(this.rows(row("T1", 1, "WAITING")));
+		when(this.service.find("E1")).thenReturn(execution(WorkFlowExecutionStatus.RUNNING));
+		ReflectionTestUtils.setField(this.runner, "pollMillisOverride", Long.valueOf(5L));
+
+		this.runner.execute("R1");
+
+		ArgumentCaptor<Map<String, Object>> captor = mapCaptor();
+		verify(this.runStore, org.mockito.Mockito.atLeastOnce()).updateRunTask(eq("R1"), eq("T1"), eq(1), captor.capture());
+		Map<String, Object> last = captor.getAllValues().get(captor.getAllValues().size() - 1);
+		assertThat(last.get("status")).isEqualTo("ERROR");
+		assertThat((String) last.get("message")).contains("시간 초과");
+		verify(this.runStore).transition("R1", "RUNNING", "DONE", null);
+	}
+
+	@Test
+	void 다른_회차_폴더를_읽었으면_결과에_경고를_붙인다() {
+		when(this.runStore.runTasks("R1")).thenReturn(this.rows(row("T1", 2, "WAITING")));
+		when(this.service.find("E1")).thenReturn(execution(WorkFlowExecutionStatus.DONE));
+		Instant now = Instant.now();
+		List<WorkFlowFileEntry> files = new ArrayList<WorkFlowFileEntry>();
+		files.add(new WorkFlowFileEntry("s1", this.dir.resolve("bench/R1/T1/2/00.request.md").toString(), "READ", 1, now, now, false));
+		files.add(new WorkFlowFileEntry("s2", this.dir.resolve("bench/R1/T1/1/dev-resources/A.java").toString(), "READ", 1, now, now, false));
+		when(this.fileStore.list("E1")).thenReturn(files);
+
+		this.runner.execute("R1");
+
+		ArgumentCaptor<Map<String, Object>> captor = mapCaptor();
+		verify(this.runStore, org.mockito.Mockito.atLeastOnce()).updateRunTask(eq("R1"), eq("T1"), eq(2), captor.capture());
+		Map<String, Object> last = captor.getAllValues().get(captor.getAllValues().size() - 1);
+		assertThat(last.get("status")).isEqualTo("DONE");
+		assertThat((String) last.get("message")).startsWith("주의: 다른 회차 폴더를 읽음(1개").contains("/1/dev-resources/A.java");
+	}
+
+	@Test
+	void 마지막_회차에서_멈추기를_눌러도_끝남이_아니라_멈춤이_된다() {
+		when(this.runStore.runTasks("R1")).thenReturn(this.rows(row("T1", 1, "WAITING")));
+		when(this.service.find("E1")).thenReturn(execution(WorkFlowExecutionStatus.RUNNING));
+		when(this.runStore.transition("R1", "QUEUED", "STOPPED", "사용자 중지")).thenReturn(false);
+		ReflectionTestUtils.setField(this.runner, "pollMillisOverride", Long.valueOf(20L));
+		Thread stopper = new Thread(new Runnable() {
+			@Override
+			public void run() {
+				try {
+					Thread.sleep(150L);
+				} catch (InterruptedException e) {
+					return;
+				}
+				BenchRunnerTest.this.runner.requestStop("R1");
+			}
+		});
+		stopper.start();
+
+		this.runner.execute("R1");
+
+		verify(this.runStore).transition("R1", "RUNNING", "STOPPED", "사용자 중지");
+		verify(this.runStore, never()).transition("R1", "RUNNING", "DONE", null);
 	}
 
 	@Test

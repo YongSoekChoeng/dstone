@@ -6,7 +6,7 @@
 
 - 마지막 갱신: 2026-12-12 (M2-2a 완료)
 - 다음 할 일: **M2-2b** (먼저 `BenchRunner` 설계 5.5절과 이 파일의 M2-2a 기록을 읽는다)
-- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`)와 2·3단계(`EvalDb`, `BenchCheckSql`, `BenchCheckBuild`) 커밋됨, `BenchScorer`, `BenchRunner`, 실행 API(`BenchRunController`), [기준 리비전에서 돌려 보기] 버튼까지 만듦. M2-2b 끝, M2-2c(반복 평가 화면)도 만듦. 다음은 **M2-R(Opus 리뷰)** — 사용자에게 알리고 멈춘다. 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
+- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`)와 2·3단계(`EvalDb`, `BenchCheckSql`, `BenchCheckBuild`) 커밋됨, `BenchScorer`, `BenchRunner`, 실행 API(`BenchRunController`), [기준 리비전에서 돌려 보기] 버튼까지 만듦. M2-2b 끝, M2-2c(반복 평가 화면)도 만듦. M2-R(Opus 리뷰)까지 끝남. 다음은 **M2-3a(이관 입력)**. 단 B-1 전에 `/app/testScenarios` 처리를 사용자에게 물어야 함(아래 M2-R 기록). 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
 ## 지킬 것 (설계 12.1)
@@ -34,7 +34,7 @@
 - [x] M2-2a (커밋은 아래 기록) `TestServerService` 분리(Tool 동작 불변), sm-workflow 리비전 절 + `resolveProjectRevision(revision)`
 - [x] M2-2b (커밋은 아래 기록) `BenchRunner`(초기화·제출·승인 정책·채점·이어서 돌리기·토큰 상한) + 평가 과제 화면의 [기준 리비전에서 돌려 보기](LLM 없이 기준 리비전 그대로 채점, 인수 항목이 통과하면 "변별력 없음" 표시) + `CheckSql`(평가 DB)·`CheckBuild`(화면 빌드) 구현 + 승인 정책 찾기(VISIT, 과제별 덮어쓰기)
 - [x] M2-2c (커밋은 아래 기록) 반복 평가 화면(진행 표, 사람 확인 판정, 두 평가 비교)
-- [ ] M2-R Opus 리뷰 (정답 격리, DB 초기화 안전장치)
+- [x] M2-R (커밋은 아래 기록) Opus 리뷰 (정답 격리, DB 초기화 안전장치)
 - [ ] M2-3a 이관 입력(testReactApp, testVueApp. 스크립트는 `/app/dstone/temp/`)
 - [ ] M2-3b 옛 결과 3건 재채점 = `채점.md` 확인 → **사용자에게 묻고** `/app/testRuns`, `/app/testScenarios` 삭제
 
@@ -123,3 +123,9 @@
   - 서버: `POST runs/{id}/judge`(PASS/FAIL만, 사람이 볼 항목(MANUAL_PENDING)이거나 이미 사람이 판정한 항목만 바뀜: `BenchStore.judgeResult`), `GET runs/{id}` 응답에 `projectId`와 결과별 `regression` 추가. 시험 `BenchRunControllerTest` 6건. 전체 553건 통과(4건 건너뜀).
   - 안 해 본 것: 두 화면(task.html 버튼, bench.html)을 브라우저로 열어 보기(관리자 비밀번호를 몰라 못 엶). 8081 엔진에는 아직 이 코드가 없음.
   - 다음: **M2-R Opus 리뷰**(정답 격리: 요청 폴더·Agent가 읽는 곳에 정답이 새지 않는지 / 평가 DB 초기화 안전장치). 사용자에게 알리고 멈춘다.
+- 2026-12-12 M2-R(Opus 리뷰, 발견 즉시 고침). 설계 5.5·5.7 고침. 개발 DB에 `09-upgrade-bench-review-…sql` 반영(지문 없는 옛 확인은 지워짐 → 평가 과제 화면에서 다시 확인해야 함).
+  - 정답 격리: ① 설계에 있던 DB Tool의 엔진 DB 거부와 HTTP Tool의 엔진 자신 거부가 **구현돼 있지 않았음** → `DbQueryTool.connections()`가 `spring.datasource.url`과 같은 연결을 뺌, `HttpCallTool.isEngineItself`(같은 컴퓨터 + `server.port`) 거부. 공용 비교는 `common.project.JdbcUrls`(EvalDb에서 옮김). ② 승인 정책 의견은 `${decisions}`로 Agent에게 감 → 화면 안내. ③ 다른 회차 폴더 읽기는 막을 수 없어 감지만(READ 기록 → 회차 메시지 "주의: …"). ④ 파일 Tool은 경로 제한이 없음: **`/app/testScenarios/03-정답표.md`를 Agent가 읽을 수 있다** → B-1 전에 사용자에게 지우거나 옮길지 물을 것(M2-3b에서 지우기로 했던 것을 앞당길지). MyBatis DEBUG 로그를 켜면 확인 항목이 로그에 남음(기본 INFO라 안 남음).
+  - DB 초기화 안전: ⑤ 확인이 DB 이름에만 묶여 있어 프로젝트관리에서 연결 주소를 바꾸면 다른 DB를 지울 수 있었음 → 확인할 때 연결 지문(`EVAL_DB_CONFIRMED_URL` = 다듬은 주소|계정)을 남기고 `EvalDb.open`에서 비교, 확인부터 엔진 DB·미등록 DB 거부. ⑥ MySQL 연결에 DB 이름이 없으면 JDBC가 모든 DB의 표를 돌려줌 → 거부. PostgreSQL 스키마 이름의 `_`·`%` 이스케이프, 지울 때 DB·스키마를 이름 앞에 붙임. ⑦ 다른 실행의 테스트 서버가 커밋 안 한 연결을 쥐고 있으면 MySQL DROP이 1년(lock_wait_timeout 기본)까지 기다림 → 세션 잠금 대기 30초. ⑧ Agent가 쓴 SQL을 평가 DB 계정 권한으로 그대로 실행했음(다른 DB `USE`·`DROP DATABASE`·`INTO OUTFILE` 가능) → `EvalDb.applyScript`가 문장마다 검사(허용 종류만, 다른 DB·스키마 대상 거부, 파일·서버 구문 거부), 하나라도 걸리면 아무것도 실행 안 함. 검사 중 DROP 목록의 두 번째 이름을 못 보던 정규식 결함도 시험으로 찾아 고침.
+  - 실행기: ⑨ 기동 시 RUNNING을 모두 STOPPED로 바꿨음 → 같은 DB에 시험 사본(8181)을 띄우면 8081의 살아 있는 평가가 멈춤 처리됨 → heartbeat(`HEARTBEAT_AT`, 30초)와 3분 기준 정리(30초마다, 기동 직후 재기동도 3분 뒤 정리됨). ⑩ `decide`가 400(의견 필수 등)으로 거절돼도 null을 돌려 20초마다 영원히 다시 시도 → 409만 재시도, 나머지는 POLICY_MISS. ⑪ 실행이 PAUSED·멈춤이면 끝없이 기다림 → 회차 시간 상한(`round-timeout-minutes`, 240). ⑫ 마지막 회차에서 멈추기를 누르면 평가가 DONE으로 끝남 → STOPPED. ⑬ 옛 실행 다시 채점(SCORE_ONLY + executionId)이 지금 평가의 요청 폴더에서 결과를 찾음 → 그 실행의 입력 폴더에서 찾음(M2-3b에서 씀).
+  - 시험: `EvalDbTest` 10건, `BenchRunnerTest` 18건, `BenchConfigServiceTest` 8건, `DbQueryToolTest`에 1건, 새 `HttpCallToolSelfTest` 1건, 옵트인 실제 DB 시험 2건(heartbeat·끊긴 평가 찾기, 지문 저장·지우기, 남은 행 없음). 전체 563건 통과(4건 건너뜀).
+  - 남은 위험(고치지 않음): 파일 Tool 경로 제한 없음(엔진 범용 기능이라 평가 때문에 막지 않음), 다른 회차 폴더는 감지만, 실제 MySQL 초기화는 아직 안 해 봄(B-1 전 사용자 확인).

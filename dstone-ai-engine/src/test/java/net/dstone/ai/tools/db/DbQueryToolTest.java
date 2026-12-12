@@ -61,6 +61,14 @@ class DbQueryToolTest {
 	}
 
 	@Test
+	void 엔진_자신의_DB는_설정에_있어도_열지_않는다() {
+		MockEnvironment env = (MockEnvironment) ReflectionTestUtils.getField(this.tool, "environment");
+		env.setProperty("spring.datasource.url", "jdbc:log4jdbc:" + URL.substring("jdbc:".length()) + ";MODE=PostgreSQL");
+		assertThat(this.tool.dbListConnections()).doesNotContain("test-db");
+		assertThat(this.tool.dbQuery("test-db", "SELECT 1", null)).startsWith("실패:").doesNotContain("USER");
+	}
+
+	@Test
 	void 등록되지_않은_별칭은_실패한다() {
 		assertThat(this.tool.dbQuery("none", "SELECT 1", null)).startsWith("실패: 등록되지 않은 DB 별칭").contains("test-db");
 	}

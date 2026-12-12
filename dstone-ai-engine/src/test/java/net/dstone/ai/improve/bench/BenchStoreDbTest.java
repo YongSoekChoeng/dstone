@@ -68,17 +68,19 @@ public class BenchStoreDbTest {
 			store.saveProject(this.map("projectId", PID, "baseRevision", "r1", "evalDbName", "evalA", "resetScripts", "db/01.sql\ndb/02.sql"
 				, "overlayPattern", "*/dev-resources", "updatedBy", "tester"));
 			assertThat(store.project(PID).get("evalDbConfirmedBy")).isNull();
-			store.confirmEvalDb(PID, "admin");
+			store.confirmEvalDb(PID, "admin", "jdbc:mysql://localhost:3306/evala|app");
 			assertThat(store.project(PID).get("evalDbConfirmedBy")).isEqualTo("admin");
 			assertThat(store.project(PID).get("projectName")).isEqualTo("평가 DB 시험");
 			store.saveProject(this.map("projectId", PID, "baseRevision", "r2", "evalDbName", "evalA", "resetScripts", "db/01.sql"
 				, "overlayPattern", "*/dev-resources", "frontendDir", "web"));
 			Map<String, Object> same = store.project(PID);
 			assertThat(same.get("evalDbConfirmedBy")).as("같은 DB 이름이면 확인이 남는다").isEqualTo("admin");
+			assertThat(same.get("evalDbConfirmedUrl")).isEqualTo("jdbc:mysql://localhost:3306/evala|app");
 			assertThat(same.get("baseRevision")).isEqualTo("r2");
 			store.saveProject(this.map("projectId", PID, "baseRevision", "r2", "evalDbName", "evalB", "resetScripts", "db/01.sql"
 				, "overlayPattern", "*/dev-resources"));
 			assertThat(store.project(PID).get("evalDbConfirmedBy")).as("다른 DB 이름이면 확인이 지워진다").isNull();
+			assertThat(store.project(PID).get("evalDbConfirmedUrl")).as("지문도 함께 지워진다").isNull();
 			assertThat(store.projects()).extracting("projectId").contains(PID);
 
 			// 과제, 묶음(회귀가 먼저), 항목

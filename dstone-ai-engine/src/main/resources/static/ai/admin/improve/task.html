@@ -160,7 +160,8 @@
 							<label for="im-l-visit">몇 번째</label> <input type="number" id="im-l-visit" value="1" min="0" style="width:90px" />
 							<span class="ai-hint">그 step에 몇 번째 섰을 때인지(0이면 매번)</span></td></tr>
 						<tr><th><label for="im-l-route">누를 단추</label></th><td><input type="text" id="im-l-route" placeholder="승인 단추의 이름 그대로 (예: 승인(개발진행))" /></td></tr>
-						<tr><th><label for="im-l-comment">의견</label></th><td><input type="text" id="im-l-comment" placeholder="결정에 붙일 의견(없으면 비움)" /></td></tr>
+						<tr><th><label for="im-l-comment">의견</label></th><td><input type="text" id="im-l-comment" placeholder="결정에 붙일 의견(없으면 비움)" />
+							<div class="ai-hint">의견은 결정과 함께 Agent에게 전해집니다. 사람이 실제로 할 만한 말만 쓰고, 확인 항목이나 기대값 같은 정답은 쓰지 마세요.</div></td></tr>
 						<tr><th><label for="im-l-action">결정 전에 할 일</label></th><td><textarea id="im-l-action" rows="4" class="im-mono" placeholder='{"type":"APPLY_SQL_FROM_FILES","files":"**/03-3*.md","block":"sql","db":"eval"}'></textarea>
 							<div class="ai-hint">없으면 비웁니다. 지금은 APPLY_SQL_FROM_FILES(실행이 쓴 파일의 sql 블록을 평가 DB에 반영)만 있습니다.</div></td></tr>
 					</table>

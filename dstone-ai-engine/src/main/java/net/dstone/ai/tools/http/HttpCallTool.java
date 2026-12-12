@@ -55,6 +55,9 @@ public class HttpCallTool extends BaseObject {
 		if (!this.isAllowedHost(uri.getHost())) {
 			return "실패: 화이트리스트에 없는 호스트입니다: " + uri.getHost();
 		}
+		if (this.isEngineItself(uri)) {
+			return "실패: 이 엔진 자신의 주소는 부를 수 없습니다: " + uri.getHost() + ":" + uri.getPort();
+		}
 
 		WebClient webClient = WcUtil.getInstance().getWebClient((int) this.timeout().toSeconds());
 		try {
@@ -111,6 +114,33 @@ public class HttpCallTool extends BaseObject {
 		}
 		List<String> allowedHosts = Binder.get(this.environment).bind(Constants.Tool.Http.PREFIX + ".allowed-hosts", Bindable.listOf(String.class)).orElse(List.of());
 		return allowedHosts.contains(host);
+	}
+
+	/**
+	 * <pre>
+	 * 이 엔진 자신(같은 컴퓨터의 server.port)을 부르는지 봅니다. 화이트리스트에 있어도 거부합니다.
+	 * 엔진에는 실행 기록과 평가 정보가 있어 Agent가 읽으면 안 됩니다(엔진개선 설계 5.7).
+	 * </pre>
+	 */
+	boolean isEngineItself(URI uri) {
+		int port = uri.getPort();
+		if (port < 0) {
+			port = "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+		}
+		String own = this.environment.getProperty("server.port", "8080");
+		if (!String.valueOf(port).equals(own.trim())) {
+			return false;
+		}
+		String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+		if (host.equals("localhost") || host.equals("127.0.0.1") || host.equals("::1") || host.equals("[::1]") || host.equals("0.0.0.0")) {
+			return true;
+		}
+		try {
+			java.net.InetAddress local = java.net.InetAddress.getLocalHost();
+			return host.equalsIgnoreCase(local.getHostName()) || host.equals(local.getHostAddress());
+		} catch (java.io.IOException e) {
+			return false;
+		}
 	}
 
 	private Duration timeout() {

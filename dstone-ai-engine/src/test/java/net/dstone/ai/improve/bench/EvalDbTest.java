@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import net.dstone.ai.common.project.JdbcUrls;
 import net.dstone.ai.common.project.ProjectBuildService;
 import net.dstone.ai.common.project.ProjectStore;
 
@@ -184,10 +185,66 @@ class EvalDbTest {
 	}
 
 	@Test
+	void 확인한_뒤_연결이_바뀌었으면_아무것도_지우지_않는다() throws Exception {
+		this.project.put("evalDbConfirmedUrl", "jdbc:h2:mem:다른db|sa");
+		try {
+			this.evalDb.reset(this.project);
+			throw new AssertionError("거부돼야 합니다");
+		} catch (IllegalStateException e) {
+			assertThat(e.getMessage()).contains("연결(주소·계정)이 바뀌었습니다");
+		}
+		assertThat(this.count("SELECT COUNT(*) FROM OLD_PARENT")).isEqualTo(1);
+		Map<String, String> setting = new HashMap<String, String>();
+		setting.put("url", "jdbc:log4jdbc:" + URL.substring("jdbc:".length()));
+		setting.put("username", "sa");
+		this.project.put("evalDbConfirmedUrl", EvalDb.fingerprint(setting));
+		this.evalDb.reset(this.project);
+		assertThat(this.count("SELECT COUNT(*) FROM FRESH")).isEqualTo(2);
+	}
+
+	@Test
+	void Agent가_쓴_SQL은_검사에_하나라도_걸리면_아무것도_실행하지_않는다() throws Exception {
+		this.evalDb.reset(this.project);
+		try {
+			this.evalDb.applyScript(this.project, "ALTER TABLE FRESH ADD COLUMN C1 INT;\nCREATE SCHEMA OTHER;");
+			throw new AssertionError("거부돼야 합니다");
+		} catch (IllegalStateException e) {
+			assertThat(e.getMessage()).contains("받지 않는 종류의 문장").contains("CREATE SCHEMA");
+		}
+		assertThat(this.count("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'FRESH' AND COLUMN_NAME = 'C1'")).as("앞 문장도 실행되지 않음").isZero();
+		assertThat(this.evalDb.applyScript(this.project, "-- 주석; 안의 세미콜론\nALTER TABLE PUBLIC.FRESH ADD COLUMN C1 INT;\nINSERT INTO FRESH (ID, NAME) VALUES (3, 'x;y');"))
+			.contains("2문장");
+		assertThat(this.count("SELECT COUNT(*) FROM FRESH WHERE NAME = 'x;y'")).isEqualTo(1);
+	}
+
+	@Test
+	void 문장_나누기와_거부_규칙() {
+		assertThat(EvalDb.splitStatements("A 'x;y' ; /* c; */ B \"q;\" ;\n-- z;\n# 샵 주석;\nC;;")).containsExactly("A 'x;y'", "B \"q;\"", "C");
+		List<String> own = java.util.Arrays.asList("testreact");
+		assertThat(EvalDb.refuseReason("CREATE TABLE T (ID INT)", own)).isNull();
+		assertThat(EvalDb.refuseReason("create table if not exists `testReact`.`T` (ID INT)", own)).isNull();
+		assertThat(EvalDb.refuseReason("CREATE UNIQUE INDEX IX ON T (ID)", own)).isNull();
+		assertThat(EvalDb.refuseReason("CREATE INDEX IX ON other.T (ID)", own)).contains("other");
+		assertThat(EvalDb.refuseReason("INSERT INTO T(ID) SELECT 1", own)).isNull();
+		assertThat(EvalDb.refuseReason("UPDATE prod.T SET A = 1", own)).contains("prod");
+		assertThat(EvalDb.refuseReason("DROP TABLE IF EXISTS T, prod.U", own)).contains("prod");
+		assertThat(EvalDb.refuseReason("COMMENT ON COLUMN T.ID IS 'x'", own)).isNull();
+		assertThat(EvalDb.refuseReason("COMMENT ON COLUMN prod.T.ID IS 'x'", own)).contains("prod");
+		assertThat(EvalDb.refuseReason("USE prod", own)).contains("받지 않는");
+		assertThat(EvalDb.refuseReason("GRANT ALL ON *.* TO x", own)).contains("받지 않는");
+		assertThat(EvalDb.refuseReason("DROP DATABASE prod", own)).contains("받지 않는");
+		assertThat(EvalDb.refuseReason("SET GLOBAL x = 1", own)).contains("받지 않는");
+		assertThat(EvalDb.refuseReason("INSERT INTO T SELECT LOAD_FILE('/etc/passwd')", own)).contains("파일");
+		assertThat(EvalDb.refuseReason("UPDATE T SET A = 1 INTO OUTFILE '/tmp/x'", own)).contains("파일");
+		assertThat(EvalDb.refuseReason("ALTER TABLE T RENAME TO prod.T", own)).contains("파일");
+		assertThat(EvalDb.escapePattern("test_a%", "\\")).isEqualTo("test\\_a\\%");
+	}
+
+	@Test
 	void 주소_비교와_스크립트_목록_도우미() {
-		assertThat(EvalDb.sameDatabase("jdbc:log4jdbc:postgresql://localhost:5432/dstone_ai", "jdbc:postgresql://127.0.0.1:5432/dstone_ai?x=1")).isTrue();
-		assertThat(EvalDb.sameDatabase("jdbc:mysql://localhost:3306/testReact?a=b", "jdbc:log4jdbc:postgresql://localhost:5432/dstone_ai")).isFalse();
-		assertThat(EvalDb.sameDatabase("jdbc:mysql://localhost:3306/a", "")).isFalse();
+		assertThat(JdbcUrls.sameDatabase("jdbc:log4jdbc:postgresql://localhost:5432/dstone_ai", "jdbc:postgresql://127.0.0.1:5432/dstone_ai?x=1")).isTrue();
+		assertThat(JdbcUrls.sameDatabase("jdbc:mysql://localhost:3306/testReact?a=b", "jdbc:log4jdbc:postgresql://localhost:5432/dstone_ai")).isFalse();
+		assertThat(JdbcUrls.sameDatabase("jdbc:mysql://localhost:3306/a", "")).isFalse();
 		assertThat(EvalDb.scriptsOf(" a.sql\r\n\r\n#x\n b.sql ")).containsExactly("a.sql", "b.sql");
 		assertThat(EvalDb.scriptsOf(null)).isEmpty();
 		assertThat(new File("x")).isNotNull();

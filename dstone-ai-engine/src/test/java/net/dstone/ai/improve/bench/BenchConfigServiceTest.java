@@ -127,8 +127,33 @@ class BenchConfigServiceTest {
 	@Test
 	void 평가에_없는_프로젝트는_확인할_수_없다() {
 		assertThat(this.failure("confirm", this.map("projectId", "ghost"))).contains("등록한 프로젝트가 아닙니다");
+	}
+
+	@Test
+	void 확인할_때_연결_지문을_남기고_엔진_DB나_미등록_DB는_거부한다() {
+		Map<String, Map<String, String>> connections = new HashMap<String, Map<String, String>>();
+		Map<String, String> eval = new HashMap<String, String>();
+		eval.put("url", "jdbc:log4jdbc:mysql://127.0.0.1:3306/evalA?useSSL=false");
+		eval.put("username", "app");
+		connections.put("app.evalA", eval);
+		Map<String, String> engine = new HashMap<String, String>();
+		engine.put("url", "jdbc:postgresql://localhost:5432/dstone_ai");
+		engine.put("username", "dstone_ai");
+		connections.put("app.engine", engine);
+		when(this.projectStore.connections()).thenReturn(connections);
+		ReflectionTestUtils.setField(this.service, "ownUrl", "jdbc:log4jdbc:postgresql://localhost:5432/dstone_ai");
+		Map<String, Object> bench = new HashMap<String, Object>();
+		bench.put("projectId", "app");
+		bench.put("evalDbName", "evalA");
+		when(this.store.project("app")).thenReturn(bench);
+
 		this.service.confirmEvalDb("app", "admin");
-		verify(this.store).confirmEvalDb("app", "admin");
+		verify(this.store).confirmEvalDb("app", "admin", "jdbc:mysql://localhost:3306/evala|app");
+
+		bench.put("evalDbName", "engine");
+		assertThat(this.failure("confirm", this.map("projectId", "app"))).contains("엔진 자신의 DB");
+		bench.put("evalDbName", "nothing");
+		assertThat(this.failure("confirm", this.map("projectId", "app"))).contains("등록된 DB가 아닙니다");
 	}
 
 	@Test

@@ -20,6 +20,7 @@ import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.stereotype.Service;
 
+import net.dstone.ai.common.project.JdbcUrls;
 import net.dstone.ai.common.project.ProjectBuildService;
 import net.dstone.ai.common.project.ProjectStore;
 import net.dstone.common.core.BaseObject;
@@ -68,6 +69,7 @@ public class EvalDb extends BaseObject {
 		File sourceRoot = this.sourceRootOf(project);
 		List<String> scripts = scriptsOf((String) project.get("resetScripts"));
 		try (Connection connection = this.open(project)) {
+			limitLockWait(connection);
 			int[] dropped = dropAll(connection);
 			int run = 0;
 			for (String path : scripts) {
@@ -89,24 +91,52 @@ public class EvalDb extends BaseObject {
 	}
 
 	/**
-	 * 평가 DB에 SQL 글을 실행합니다(문장은 ;로 나눕니다). 평가 전용 확인이 없으면 거부합니다.
+	 * <pre>
+	 * Agent가 쓴 SQL(승인 정책의 할 일, 채점 때 다시 반영)을 평가 DB에 실행합니다. 평가 전용 확인이 없으면 거부합니다.
+	 * Agent가 쓴 글이라 믿지 않습니다. 실행 전에 문장을 모두 검사해 하나라도 걸리면 아무것도 실행하지 않습니다.
+	 *   - 테이블·뷰·인덱스·시퀀스 만들기/바꾸기/지우기, INSERT/UPDATE/DELETE/TRUNCATE, COMMENT ON만 받습니다.
+	 *     (USE, GRANT, CREATE DATABASE, SET, CALL, COPY, LOAD DATA 같은 것은 거부)
+	 *   - 대상 이름에 다른 DB·스키마를 붙였으면(other.T) 거부합니다. 평가 DB 계정이 다른 DB에 권한이 있어도 건드리지 못하게 하려는 것입니다.
+	 *   - 파일을 읽고 쓰는 함수(INTO OUTFILE, LOAD_FILE, pg_read_file 등)가 보이면 거부합니다.
+	 * </pre>
 	 *
 	 * @param project AI_BENCH_PROJECT 한 행
 	 * @param sql     실행할 SQL 글
-	 * @return 실행한 글 수는 알 수 없어 "반영했습니다" 안내
+	 * @return 실행한 문장 수 안내
 	 */
 	public String applyScript(Map<String, Object> project, String sql) {
 		String confirmedBy = (String) project.get("evalDbConfirmedBy");
 		if (confirmedBy == null || confirmedBy.isBlank()) {
 			throw new IllegalStateException("평가 DB가 '평가 전용'으로 확인되지 않아 SQL을 반영하지 않습니다.");
 		}
+		List<String> statements = splitStatements(sql);
 		try (Connection connection = this.open(project)) {
-			ScriptUtils.executeSqlScript(connection, new EncodedResource(new ByteArrayResource(sql.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
-			return "SQL을 반영했습니다.";
+			List<String> own = new ArrayList<String>();
+			if (connection.getCatalog() != null) {
+				own.add(connection.getCatalog().toLowerCase());
+			}
+			if (connection.getSchema() != null) {
+				own.add(connection.getSchema().toLowerCase());
+			}
+			for (String statement : statements) {
+				String problem = refuseReason(statement, own);
+				if (problem != null) {
+					throw new IllegalStateException("Agent가 쓴 SQL을 반영하지 않았습니다(" + problem + "): " + abbreviate(statement));
+				}
+			}
+			limitLockWait(connection);
+			try (Statement st = connection.createStatement()) {
+				for (String statement : statements) {
+					try {
+						st.execute(statement);
+					} catch (SQLException e) {
+						throw new IllegalStateException("평가 DB에 SQL을 반영하지 못했습니다 - " + e.getMessage() + ": " + abbreviate(statement), e);
+					}
+				}
+			}
+			return "SQL " + statements.size() + "문장을 반영했습니다.";
 		} catch (SQLException e) {
 			throw new IllegalStateException("평가 DB에 SQL을 반영하지 못했습니다 - " + e.getMessage(), e);
-		} catch (RuntimeException e) {
-			throw new IllegalStateException("평가 DB에 SQL을 반영하지 못했습니다 - " + rootMessage(e), e);
 		}
 	}
 
@@ -146,10 +176,14 @@ public class EvalDb extends BaseObject {
 		if (setting == null) {
 			throw new IllegalStateException("프로젝트관리에 등록된 DB가 아닙니다: " + key);
 		}
-		if (sameDatabase(setting.get("url"), this.ownUrl)) {
+		if (JdbcUrls.sameDatabase(setting.get("url"), this.ownUrl)) {
 			throw new IllegalStateException("평가 DB가 엔진 자신의 DB와 같아 쓰지 않습니다: " + key);
 		}
-		Connection connection = DriverManager.getConnection(plainUrl(setting.get("url")), setting.get("username"), setting.get("password"));
+		String confirmed = (String) project.get("evalDbConfirmedUrl");
+		if (confirmed != null && !confirmed.equals(fingerprint(setting))) {
+			throw new IllegalStateException("평가 전용으로 확인한 뒤 프로젝트관리에서 이 DB의 연결(주소·계정)이 바뀌었습니다. 평가 과제 화면에서 다시 확인하세요: " + key);
+		}
+		Connection connection = DriverManager.getConnection(JdbcUrls.plain(setting.get("url")), setting.get("username"), setting.get("password"));
 		connection.setAutoCommit(true);
 		return connection;
 	}
@@ -164,29 +198,9 @@ public class EvalDb extends BaseObject {
 
 	// ------------------------------------------------------------------ 순수 도우미(시험 대상)
 
-	/** log4jdbc 같은 감싸기를 벗긴 JDBC 주소 */
-	static String plainUrl(String url) {
-		return url == null ? "" : url.replace("jdbc:log4jdbc:", "jdbc:");
-	}
-
-	/** 두 JDBC 주소가 같은 데이터베이스를 가리키는지(감싸기·질의 문자열·localhost 표기를 무시) */
-	static boolean sameDatabase(String a, String b) {
-		if (a == null || b == null || a.isBlank() || b.isBlank()) {
-			return false;
-		}
-		return normalize(a).equals(normalize(b));
-	}
-
-	private static String normalize(String url) {
-		String text = plainUrl(url).toLowerCase();
-		// ?옵션(MySQL·PostgreSQL)과 ;옵션(H2·SQL Server)을 떼고 주소만 비교한다
-		for (char mark : new char[] { '?', ';' }) {
-			int at = text.indexOf(mark);
-			if (at >= 0) {
-				text = text.substring(0, at);
-			}
-		}
-		return text.replace("127.0.0.1", "localhost");
+	/** 확인할 때 남기는 연결 지문(다듬은 주소 + 계정). 연결이 바뀌었는지 볼 때 씁니다 */
+	public static String fingerprint(Map<String, String> setting) {
+		return JdbcUrls.normalize(setting.get("url")) + "|" + (setting.get("username") == null ? "" : setting.get("username"));
 	}
 
 	/** 초기화 스크립트 목록(한 줄에 하나, 빈 줄과 # 줄은 뺀다) */
@@ -219,17 +233,28 @@ public class EvalDb extends BaseObject {
 		}
 		String catalog = mysql ? connection.getCatalog() : null;
 		String schema = mysql ? null : (postgres ? connection.getSchema() : "PUBLIC");
-		List<String> tables = namesOf(meta, catalog, schema, "TABLE");
-		List<String> views = namesOf(meta, catalog, schema, "VIEW");
+		// 비어 있으면 JDBC가 모든 DB·스키마의 테이블을 돌려주므로 거부한다
+		if (mysql && (catalog == null || catalog.isBlank())) {
+			throw new IllegalStateException("연결 주소에 DB 이름이 없어 초기화하지 않습니다(jdbc:mysql://호스트:포트/DB이름).");
+		}
+		if (!mysql && (schema == null || schema.isBlank())) {
+			throw new IllegalStateException("연결의 기본 스키마를 알 수 없어 초기화하지 않습니다.");
+		}
+		// 스키마 이름은 LIKE 패턴으로 쓰이므로 _ % 를 이스케이프한다(test_a 가 testXa 와 맞지 않게)
+		String schemaPattern = schema == null ? null : escapePattern(schema, meta.getSearchStringEscape());
+		List<String> tables = namesOf(meta, catalog, schemaPattern, "TABLE");
+		List<String> views = namesOf(meta, catalog, schemaPattern, "VIEW");
 		try (Statement statement = connection.createStatement()) {
 			if (mysql) {
 				statement.execute("SET FOREIGN_KEY_CHECKS = 0");
 			}
+			// 이름 앞에 DB·스키마를 붙여 그 DB·스키마의 것만 지운다
+			String owner = quote(connection, mysql ? catalog : schema) + ".";
 			for (String view : views) {
-				statement.execute("DROP VIEW " + quote(connection, view));
+				statement.execute("DROP VIEW IF EXISTS " + owner + quote(connection, view) + (mysql ? "" : " CASCADE"));
 			}
 			for (String table : tables) {
-				statement.execute("DROP TABLE " + quote(connection, table) + (mysql ? "" : " CASCADE"));
+				statement.execute("DROP TABLE IF EXISTS " + owner + quote(connection, table) + (mysql ? "" : " CASCADE"));
 			}
 			if (mysql) {
 				statement.execute("SET FOREIGN_KEY_CHECKS = 1");
@@ -252,6 +277,154 @@ public class EvalDb extends BaseObject {
 		String q = connection.getMetaData().getIdentifierQuoteString();
 		String quote = q == null || q.isBlank() ? "" : q.trim();
 		return quote + name.replace(quote, quote + quote) + quote;
+	}
+
+	/**
+	 * 잠금을 오래 기다리지 않게 합니다. 다른 실행의 테스트 서버가 커밋하지 않은 연결을 쥐고 있으면 DROP이 끝없이 기다릴 수 있어서,
+	 * 30초 안에 못 얻으면 실패하게 합니다(MySQL lock_wait_timeout 기본값은 1년).
+	 */
+	static void limitLockWait(Connection connection) throws SQLException {
+		String product = connection.getMetaData().getDatabaseProductName().toLowerCase();
+		try (Statement statement = connection.createStatement()) {
+			if (product.contains("mysql") || product.contains("mariadb")) {
+				statement.execute("SET SESSION lock_wait_timeout = 30");
+				statement.execute("SET SESSION innodb_lock_wait_timeout = 30");
+			} else if (product.contains("postgres")) {
+				statement.execute("SET lock_timeout = '30s'");
+			}
+		}
+	}
+
+	static String escapePattern(String name, String escape) {
+		if (escape == null || escape.isEmpty()) {
+			return name;
+		}
+		return name.replace(escape, escape + escape).replace("_", escape + "_").replace("%", escape + "%");
+	}
+
+	/** SQL 글을 ; 로 문장마다 나눕니다(따옴표·주석 안의 ; 는 나누지 않음, 주석은 뺌, 빈 문장은 버림) */
+	static List<String> splitStatements(String sql) {
+		List<String> statements = new ArrayList<String>();
+		if (sql == null) {
+			return statements;
+		}
+		StringBuilder current = new StringBuilder();
+		char quote = 0;
+		int i = 0;
+		int n = sql.length();
+		while (i < n) {
+			char c = sql.charAt(i);
+			if (quote != 0) {
+				current.append(c);
+				if (c == quote) {
+					if (i + 1 < n && sql.charAt(i + 1) == quote) {
+						current.append(quote);
+						i++;
+					} else {
+						quote = 0;
+					}
+				}
+				i++;
+				continue;
+			}
+			if (c == '\'' || c == '"' || c == '`') {
+				quote = c;
+				current.append(c);
+				i++;
+			} else if (c == '-' && i + 1 < n && sql.charAt(i + 1) == '-') {
+				while (i < n && sql.charAt(i) != '\n') {
+					i++;
+				}
+			} else if (c == '#' && current.toString().isBlank()) {
+				while (i < n && sql.charAt(i) != '\n') {
+					i++;
+				}
+			} else if (c == '/' && i + 1 < n && sql.charAt(i + 1) == '*') {
+				int end = sql.indexOf("*/", i + 2);
+				i = end < 0 ? n : end + 2;
+				current.append(' ');
+			} else if (c == ';') {
+				if (!current.toString().isBlank()) {
+					statements.add(current.toString().trim());
+				}
+				current.setLength(0);
+				i++;
+			} else {
+				current.append(c);
+				i++;
+			}
+		}
+		if (!current.toString().isBlank()) {
+			statements.add(current.toString().trim());
+		}
+		return statements;
+	}
+
+	/** 받는 문장의 앞부분과, 그 뒤에 오는 대상 이름 */
+	private static final java.util.regex.Pattern ALLOWED = java.util.regex.Pattern.compile(
+		"^(CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?\\S+\\s+ON|CREATE\\s+(?:OR\\s+REPLACE\\s+)?VIEW(?:\\s+IF\\s+NOT\\s+EXISTS)?"
+			+ "|CREATE\\s+(?:TABLE|SEQUENCE)(?:\\s+IF\\s+NOT\\s+EXISTS)?|ALTER\\s+(?:TABLE|SEQUENCE|VIEW)(?:\\s+IF\\s+EXISTS)?"
+			+ "|DROP\\s+(?:TABLE|VIEW|SEQUENCE|INDEX)(?:\\s+IF\\s+EXISTS)?|INSERT\\s+INTO|UPDATE|DELETE\\s+FROM|TRUNCATE(?:\\s+TABLE)?"
+			+ "|COMMENT\\s+ON\\s+(?:TABLE|COLUMN|VIEW|INDEX|SEQUENCE))\\s+([^\\s(,]+(?:\\s*,\\s*[^\\s(,]+)*)",
+		java.util.regex.Pattern.CASE_INSENSITIVE);
+
+	/** 어디에 있든 거부하는 것(파일 읽기·쓰기, 서버 명령) */
+	private static final java.util.regex.Pattern FORBIDDEN_ANYWHERE = java.util.regex.Pattern.compile(
+		"\\bINTO\\s+(?:OUTFILE|DUMPFILE)\\b|\\bLOAD_FILE\\s*\\(|\\bpg_(?:read|ls|stat)_\\w*\\s*\\(|\\blo_(?:import|export)\\s*\\(|\\bdblink\\w*\\s*\\(|\\bFROM\\s+PROGRAM\\b|\\bRENAME\\s+(?:TO|AS)\\s+[^\\s.]+\\s*\\.",
+		java.util.regex.Pattern.CASE_INSENSITIVE);
+
+	/**
+	 * Agent가 쓴 문장 하나를 받을 수 없는 이유. 받을 수 있으면 null.
+	 *
+	 * @param own 평가 DB의 이름들(소문자, 카탈로그·스키마). 대상 이름에 이것이 아닌 것이 붙었으면 거부
+	 */
+	static String refuseReason(String statement, List<String> own) {
+		String text = statement.trim().replaceAll("\\s+", " ");
+		if (FORBIDDEN_ANYWHERE.matcher(text).find()) {
+			return "파일·서버를 건드리는 구문";
+		}
+		java.util.regex.Matcher m = ALLOWED.matcher(text);
+		if (!m.find()) {
+			return "받지 않는 종류의 문장";
+		}
+		// COMMENT ON COLUMN 은 표.열 이 기본이라 점이 두 개일 때만 앞이 DB·스키마다
+		boolean column = text.toUpperCase().startsWith("COMMENT ON COLUMN");
+		for (String name : m.group(2).split(",")) {
+			String target = name.trim();
+			int dot = indexOfUnquotedDot(target);
+			if (column && (dot < 0 || indexOfUnquotedDot(target.substring(dot + 1)) < 0)) {
+				dot = -1;
+			}
+			if (dot >= 0) {
+				String owner = target.substring(0, dot).replace("`", "").replace("\"", "").trim().toLowerCase();
+				if (!own.contains(owner)) {
+					return "다른 DB·스키마(" + owner + ")의 대상";
+				}
+			}
+		}
+		return null;
+	}
+
+	private static int indexOfUnquotedDot(String name) {
+		char quote = 0;
+		for (int i = 0; i < name.length(); i++) {
+			char c = name.charAt(i);
+			if (quote != 0) {
+				if (c == quote) {
+					quote = 0;
+				}
+			} else if (c == '`' || c == '"') {
+				quote = c;
+			} else if (c == '.') {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static String abbreviate(String statement) {
+		String one = statement.replaceAll("\\s+", " ").trim();
+		return one.length() > 120 ? one.substring(0, 120) + "…" : one;
 	}
 
 	private static String rootMessage(Throwable e) {

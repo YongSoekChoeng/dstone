@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import net.dstone.ai.common.project.JdbcUrls;
 import net.dstone.ai.common.project.ProjectStore;
 import net.dstone.ai.runtime.definitionset.DefinitionSets;
 
@@ -33,6 +34,10 @@ public class BenchConfigService {
 	private BenchStore store;
 	@Autowired
 	private ProjectStore projectStore;
+
+	/** 엔진 자신의 DB 주소(평가 DB로 확인하지 못하게) */
+	@org.springframework.beans.factory.annotation.Value("${spring.datasource.url:}")
+	private String ownUrl;
 	@Autowired
 	private DefinitionSets definitionSets;
 
@@ -107,10 +112,20 @@ public class BenchConfigService {
 
 	/** 평가 DB가 "평가 전용, 지워도 됨"임을 확인한 것으로 남깁니다. */
 	public void confirmEvalDb(String projectId, String by) {
-		if (this.store.project(projectId) == null) {
+		Map<String, Object> project = this.store.project(projectId);
+		if (project == null) {
 			throw new IllegalArgumentException("평가에 등록한 프로젝트가 아닙니다: " + projectId);
 		}
-		this.store.confirmEvalDb(projectId, by);
+		String key = projectId + "." + project.get("evalDbName");
+		Map<String, String> setting = this.projectStore.connections().get(key);
+		if (setting == null) {
+			throw new IllegalArgumentException("프로젝트관리에 등록된 DB가 아닙니다: " + key);
+		}
+		if (JdbcUrls.sameDatabase(setting.get("url"), this.ownUrl)) {
+			throw new IllegalArgumentException("엔진 자신의 DB는 평가 DB로 쓸 수 없습니다: " + key);
+		}
+		// 지금 연결(주소·계정)을 함께 남긴다. 나중에 프로젝트관리에서 연결이 바뀌면 초기화가 거부된다
+		this.store.confirmEvalDb(projectId, by, EvalDb.fingerprint(setting));
 	}
 
 	/** 과제를 저장합니다. Workflow는 지금 등록된 것이어야 합니다. */

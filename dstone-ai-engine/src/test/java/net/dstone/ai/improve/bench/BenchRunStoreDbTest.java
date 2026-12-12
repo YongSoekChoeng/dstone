@@ -59,6 +59,12 @@ public class BenchRunStoreDbTest {
 			store.insertRun(run);
 			assertThat(store.run(RUN).get("status")).isEqualTo("QUEUED");
 
+			assertThat(store.staleRuns(3)).as("막 만든 평가는 끊긴 것이 아니다").extracting("runId").doesNotContain(RUN);
+			jdbc.update("UPDATE AI_BENCH_RUN SET CREATED_AT = now() - interval '10 minutes' WHERE RUN_ID = ?", RUN);
+			assertThat(store.staleRuns(3)).as("10분 소식이 없으면 끊긴 것").extracting("runId").contains(RUN);
+			store.touch(java.util.Collections.singleton(RUN));
+			assertThat(store.staleRuns(3)).as("heartbeat를 남기면 다시 산 것").extracting("runId").doesNotContain(RUN);
+			assertThat(store.run(RUN).get("heartbeatAt")).isNotNull();
 			assertThat(store.transition(RUN, "QUEUED", "RUNNING", null)).isTrue();
 			assertThat(store.transition(RUN, "QUEUED", "RUNNING", null)).as("이미 바뀐 상태에서 또 바꾸면 거절").isFalse();
 			assertThat(store.runsByStatus("RUNNING")).extracting("runId").contains(RUN);

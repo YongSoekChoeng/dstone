@@ -33,6 +33,7 @@ import com.zaxxer.hikari.HikariDataSource;
 
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.consts.Constants;
+import net.dstone.ai.common.project.JdbcUrls;
 import net.dstone.ai.common.project.ProjectStore;
 import net.dstone.ai.tools.build.testserver.TestDriverClient;
 import net.dstone.ai.tools.build.testserver.TestServerRegistry;
@@ -599,6 +600,16 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 			.bind(Constants.Tool.Db.PREFIX + ".connections", Bindable.mapOf(String.class, DbConnectionSetting.class)).orElse(new LinkedHashMap<String, DbConnectionSetting>());
 		for (Map.Entry<String, DbConnectionSetting> entry : configured.entrySet()) {
 			result.putIfAbsent(entry.getKey(), entry.getValue());
+		}
+		// 엔진 자신의 DB(실행 기록, 평가 정답)는 프로젝트나 설정에 잘못 등록돼 있어도 열지 않는다(엔진개선 설계 5.7)
+		String own = this.environment.getProperty("spring.datasource.url");
+		Iterator<Map.Entry<String, DbConnectionSetting>> owned = result.entrySet().iterator();
+		while (owned.hasNext()) {
+			Map.Entry<String, DbConnectionSetting> entry = owned.next();
+			if (JdbcUrls.sameDatabase(entry.getValue().getUrl(), own)) {
+				LogUtil.sysout("dstone-ai-engine tool: DB 별칭 " + entry.getKey() + "은 엔진 자신의 DB라서 조회 목록에서 뺍니다.");
+				owned.remove();
+			}
 		}
 		if (this.sandboxRegistry != null) {
 			Map<String, Map<String, String>> sandboxes = this.sandboxRegistry.connections();

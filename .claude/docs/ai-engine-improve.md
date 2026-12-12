@@ -324,7 +324,8 @@ CREATE TABLE IF NOT EXISTS AI_BENCH_CHECK_RESULT (
 평가 실행은 한 번에 하나만 돈다(평가 DB가 하나라서). `WorkFlowThreadPools`가 아니라 단일 스레드 실행기에 둔다.
 
 **끊겨도 이어 간다.** 사용자가 WSL을 끄거나 엔진이 내려가는 일이 잦다.
-- 엔진이 다시 뜨면 RUNNING이던 평가는 STOPPED("엔진 재기동")로 바꾼다. 하던 회차는 ERROR("중단됨")로 둔다.
+- 평가를 맡은 엔진은 30초마다 `AI_BENCH_RUN.HEARTBEAT_AT`을 남긴다. 3분 넘게 소식이 없는 QUEUED·RUNNING 평가는 어느 엔진이든 30초마다 STOPPED("엔진 재기동")로 바꾸고 하던 회차는 ERROR("중단됨")로 둔다. 같은 DB에 시험 사본 엔진을 띄워도 살아 있는 평가는 건드리지 않는다.
+- 한 회차는 `dstone.ai.bench.round-timeout-minutes`(기본 240분)를 넘기면 ERROR("시간 초과")로 끝내고 실행은 그대로 둔다. 결정이 409(먼저 결정됨)가 아닌 이유로 거절되면 다시 하지 않고 POLICY_MISS로 멈춘다.
 - 화면의 [이어서 돌리기]는 DONE인 회차를 건너뛰고, 중단된 회차는 DB 초기화부터 새로 시작한다. 같은 RUN_ID에 이어서 기록하므로 결과 표가 하나로 모인다.
 - 설정 `bench.resume-on-boot`(기본 false)를 켜면 엔진이 뜰 때 STOPPED("엔진 재기동") 평가를 자동으로 이어 간다.
 
@@ -366,11 +367,18 @@ CREATE TABLE IF NOT EXISTS AI_BENCH_CHECK_RESULT (
 
 | 경로 | 막는 방법 |
 |---|---|
-| DB 조회 Tool(`DbQueryTool`) | 프로젝트관리 DB와 설정의 연결만 연다. 여기에 더해, 엔진 자신의 DB(`dstone_ai`)와 JDBC URL이 같은 연결은 거부하는 검사를 `DbConnectionSetting`에 넣는다. |
-| HTTP Tool(`HttpCallTool`) | `allowed-hosts`에 등록한 호스트만. 그래도 엔진 자신의 호스트·포트는 등록돼 있어도 거부하게 한다. |
+| DB 조회 Tool(`DbQueryTool`) | 프로젝트관리 DB와 설정의 연결만 연다. 엔진 자신의 DB(`spring.datasource.url`)와 같은 연결은 목록에서 뺀다(`DbQueryTool.connections()`, 비교는 `common.project.JdbcUrls`). |
+| HTTP Tool(`HttpCallTool`) | `allowed-hosts`에 등록한 호스트만. 엔진 자신(같은 컴퓨터의 `server.port`)은 등록돼 있어도 거부한다(`isEngineItself`). |
 | 브라우저 MCP | 엔진의 평가 API는 `/api/**`가 아니라 **`/console/management/improve/**`**에 둔다. `ConsoleLoginFilter`가 관리자 로그인만 통과시키므로(dstone-common, 106줄), 로그인 세션이 없는 브라우저는 읽지 못한다. |
-| 파일 | 요청 폴더에는 요청문만 쓴다. 확인 항목·기대값은 파일로 쓰지 않는다. |
+| 파일 | 요청 폴더에는 요청문만 쓴다. 확인 항목·기대값은 파일로 쓰지 않는다. 파일 Tool은 경로 제한이 없으므로, 정답이 담긴 파일(옛 정답표 등)을 Agent가 읽을 수 있는 디스크에 두지 않는다. MyBatis DEBUG 로그를 켜면 확인 항목이 로그 파일에 남으므로 평가 중에는 켜지 않는다. |
+| 다른 회차 | 앞 회차의 결과 폴더도 같은 디스크에 있어 막지는 못한다. 실행의 읽기 기록(`AI_WORKFLOW_EXECUTION_FILE` READ)에 다른 회차 폴더가 있으면 회차 메시지에 "주의: 다른 회차 폴더를 읽음"을 붙인다(검색 Tool로 훑은 것은 잡지 못함). |
+| 승인 정책의 의견 | 결정과 함께 Agent에게 간다(`${decisions}`). 화면에 "정답을 쓰지 말라"는 안내를 둔다. |
 | 실패 분석 Agent | 실패한 항목의 이름, 기대값, 실제값을 받는다. 개발 Agent가 아니므로 괜찮지만, 그 출력이 학습 항목이 될 때 기대값이 새지 않게 6.4절의 검사를 거친다. |
+
+**평가 DB 안전장치(M2-R 리뷰 반영)**
+- 확인(`EVAL_DB_CONFIRMED_BY`)과 함께 그때의 연결 지문(다듬은 주소|계정, `EVAL_DB_CONFIRMED_URL`)을 남긴다. 프로젝트관리에서 연결이 바뀌면 초기화·반영을 거부하고 다시 확인받는다. 엔진 자신의 DB는 확인부터 거부한다.
+- 지우기는 연결의 현재 DB(MySQL)·기본 스키마(PostgreSQL)의 것만, 이름 앞에 DB·스키마를 붙여 지운다. 현재 DB를 알 수 없으면 거부한다. 잠금은 30초까지만 기다린다(다른 실행의 테스트 서버가 커밋하지 않은 연결을 쥐고 있으면 MySQL DROP이 끝없이 기다리므로).
+- Agent가 쓴 SQL(`APPLY_SQL_FROM_FILES`, 채점 때 재반영)은 믿지 않는다. 문장을 모두 검사해 하나라도 걸리면 아무것도 실행하지 않는다: 테이블·뷰·인덱스·시퀀스 DDL, INSERT/UPDATE/DELETE/TRUNCATE, COMMENT ON만 받고, 대상에 다른 DB·스키마가 붙었거나 파일·서버를 건드리는 구문(INTO OUTFILE, LOAD_FILE, pg_read_file, RENAME TO 다른DB.표 등)이 있으면 거부한다. 그래도 평가 DB 계정에는 그 DB 권한만 주는 것을 권한다.
 
 ### 5.8 이관과 삭제 (`/app/testRuns`, `/app/testScenarios`)
 
