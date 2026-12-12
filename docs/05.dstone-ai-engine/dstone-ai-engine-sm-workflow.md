@@ -6,7 +6,7 @@
 
 - 엔진 전체 개념과 정의 파일 문법은 [`dstone-ai-engine.md`](dstone-ai-engine.md), 실행이 어떤 클래스를 지나가는지는 [`dstone-ai-engine-workflow.md`](dstone-ai-engine-workflow.md)에 있다.
 - 이 문서는 "sm-workflow가 무엇을, 왜, 어떤 순서로 하는가" 하나만 다룬다.
-- 지금 정의(3.7.0)의 step 105개 전체, step마다 지나가는 서버 클래스·메소드, 진행 시나리오는 [`dstone-ai-engine-sm-workflow.html`](dstone-ai-engine-sm-workflow.html)에 있다. step 표는 정의 파일에서 뽑았다.
+- 지금 정의(3.8.0)의 step 106개 전체, step마다 지나가는 서버 클래스·메소드, 진행 시나리오는 [`dstone-ai-engine-sm-workflow.html`](dstone-ai-engine-sm-workflow.html)에 있다. step 표는 정의 파일에서 뽑았다.
 - 2.9.0(2026-11-26, 테스트 서버 재설계): 요청서의 `## 프로젝트ID`가 필수가 되고 소스는 프로젝트의 리비전([Build] 결과)에서 온다(step02·59). 서버 기동 전에 DDL 반영을 확인한다(step60·61). 격리 시험 서버(DB 복제)는 테스트 서버(개발 DB를 쓰고 원복)로 바뀌었고, 전문가 해결 경로(step22~24)는 없앴다.
 - 2.9.1(2026-11-27, 호출 구조 정리): 2.9.0부터 중복이던 step47(요청서의 프로젝트ID 다시 읽기)을 지웠다. `name` 앞 번호를 "정상 흐름 먼저, 곁가지 뒤" 규칙으로 다시 매겼다(예: `영향도 분석` 45 → 10). 실행 관리의 진행 기록에서 줄마다 어디서 어떤 길로 왔는지 보인다.
 - 2.10.0(2026-11-27, 관측 보강): DDL 반영 확인(step60)이 초기 데이터(INSERT) 행도 본다. 동작 검증(step35)이 사람이 개발 승인에서 알린 증상을 `reported`로 따로 받아 재현한다. step40이 바뀐 줄(diff)을 만들어 자동 수정(step34)과 개발(step17)에 넘긴다. 실행 0fb4c669에서 회의실 0건, 묻힌 "목록이 노출되지 않음", 잘못된 수정 이력을 믿은 재개발이 겹쳐 화면이 비었던 것을 막으려는 것이다.
@@ -28,6 +28,7 @@
 - 3.2.0(2026-12-09, 영향 후보): 영향도 승인 앞에 영향 후보 구간(step98~103)을 넣었다. 아래 [구간 C-2](#구간-c-2-영향-후보--step98step103). `name` 앞 번호는 26부터 6씩 밀렸다(영향도 승인 32).
 - 3.4.0(2026-12-09, 산출물 모양에 기대지 않기): `## 변경 대상` 표를 칸 순서가 아니라 머리줄 이름으로 읽는다(`readMarkdownTable`의 `columns`). 제목에 번호·강조·끝 괄호가 붙어도 찾는다. 제목·표·칸이 없으면 빈 목록으로 넘기지 않고 이유를 붙여 결정마다 한 번 다시 쓰게 한다(step107), 그래도 못 읽으면 승인 화면에 보인다. 예전에는 모델이 제목에 번호를 붙이거나 칸 순서를 바꾸면 영향 후보 판정이 조용히 빠지거나 값이 엉뚱한 칸에 들어갔다. `name` 앞 번호는 27부터 1씩 밀렸다(영향도 승인 36).
 - 3.3.0(2026-12-09, 변경 대상 검사): 영향 후보를 모으기 전에 `## 변경 대상` 표를 분석 결과에 비추어 검사한다(step104~106). 이름이 분석 결과에 없거나 10줄을 넘으면 문제, TABLE인데 '바뀌는 것'에 그 테이블 칸 이름이 있으면 알림이다. 걸리면 `document-revise-agent`가 표만 한 번 고치고, 남은 것은 영향도 승인 화면에 보인다. 영향도 Agent가 칸 하나가 바뀌는데 TABLE 통째로 적은 것이 6회 중 5회였다. `name` 앞 번호는 27부터 3씩 밀렸다(영향도 승인 35).
+- 3.8.0(2026-12-12, 요청서가 리비전을 정함): 요청서에 `## 프로젝트리비전` 절이 있으면 step120이 읽어 `state.requestedRevision`에 두고, step59(`resolveProjectRevision`)가 새로 받지 않고 그 리비전을 쓴다. 빌드에 성공한 리비전이 아니면 다른 리비전으로 넘어가지 않고 실패한다. 절이 없으면 전과 같다(`refresh: true`로 새로 받음). 사람이 "이 리비전 기준으로"라고 할 때와, 반복 평가가 늘 같은 기준 리비전에서 시작할 때 쓴다.
 - 3.6.0(2026-12-10, 고칠 수 있는 것만 고치게): 변경 대상이 상한(10줄)을 넘는 것은 더 이상 '변경 대상 고치기'(step106)에 보내지 않고 영향도 승인 화면에만 알린다(`knowledgeCheckTargets`의 `notice`). 11줄 모두 실제로 바뀌는 곳일 때 "10줄 안으로 줄이세요"를 받은 Agent가 빠져나갈 길 없이 네 라운드 모두 출력 한도까지 맴돌다 실행이 실패한 것이 계기다(REQ-20261209-001 검토용 분석). 기계 검사 뒤 고치기 step(91, 106, 107, 52, 87, 58)은 실패하면 고치기 전 상태로 이어 가고(`onFailure`), 사유는 `specFixError`·`impactFixError`·`designFixError`·`devFixError`로 다음 승인 화면(step06·09, 09, 13, 19)에 보인다.
 - 3.5.0(2026-12-10, 바뀐 줄만 맞추기): 뒤 문서(영향도분석서, 설계서)를 앞 문서에 맞출 때 두 문서 전체 대조를 맡기지 않는다. 뒤 문서를 쓰거나 맞춘 직후 그때의 앞 문서를 기준 사본(`02.impact.basis/`, `03-1.design.basis/`)으로 남기고, 다음에는 범용 Tool `diffFiles`가 사본과 지금 앞 문서의 차이를 구한다. 차이가 없으면 맞춤 Agent를 부르지 않고, 있으면 바뀐 줄만 넘긴다(step108~117). 실행 cded406c에서 요구 명세가 그대로인데 전체 대조를 맡은 '기존 영향도분석서 맞춤'이 추론만 6만 토큰씩 쓰다 네 번 모두 실패한 것이 계기다. 아래 [구간 C](#구간-c-영향도-분석--step07step09-step38-step26-step7879)와 [구간 E](#구간-e-설계--step11step13-step37-step50step52-step25).
 - 노드 이름은 yml의 `id`(`step01`~`step117`, 빈 번호가 있음)와 화면에 보이는 `name`(`01-고객요청서 읽기` …)을 함께 적는다. `id`는 한 번 정하면 바꾸지 않아서 번호가 흐름 순서와 다르다. **흐름 순서는 `name` 앞의 번호**를 보면 된다.
@@ -183,6 +184,7 @@ myApp
 | 절 | 읽는 노드 | 없으면 |
 |---|---|---|
 | `## 프로젝트ID` | step02 (`readMarkdownSection`), 여러 Agent | **실행이 실패한다**(step59가 프로젝트 관리에서 찾지 못해도 실패) |
+| `## 프로젝트리비전` | step120 (`readMarkdownSection`, 없어도 됨) → step59 | 현재 리비전을 새로 받아 쓴다. 적었는데 빌드에 성공한 리비전이 아니면 **실행이 실패한다** |
 | 요청서 전체 | step01 (`readFile`) → 거의 모든 Agent의 `request` | — |
 
 > 계정과 비밀번호는 요청서에 적지 않는다. 화면 로그인용 테스트계정은 **프로젝트 관리**에 암호화해 둔다. `## 소스경로`·`## 시험환경`은 2.9.0부터 읽지 않는다.
@@ -252,7 +254,7 @@ flowchart TD
     START((시작)) --> step01
 
     subgraph A["A. 준비"]
-        step01["step01 · 01<br/>요청서 읽기<br/>readFile"]:::tool --> step02["step02 · 02<br/>프로젝트ID 읽기<br/>readMarkdownSection"]:::tool --> step59["step59 · 03<br/>리비전 정하기<br/>resolveProjectRevision"]:::tool
+        step01["step01 · 01<br/>요청서 읽기<br/>readFile"]:::tool --> step02["step02 · 02<br/>프로젝트ID 읽기<br/>readMarkdownSection"]:::tool --> step120["step120 · 12<br/>요청서 리비전 읽기<br/>readMarkdownSection"]:::tool --> step59["step59 · 03<br/>리비전 정하기<br/>resolveProjectRevision"]:::tool
     end
 
     subgraph B["B. 요구사항"]
@@ -478,7 +480,7 @@ flowchart TD
 
 ---
 
-### 구간 A. 준비 — step01~step02, step59
+### 구간 A. 준비 — step01~step02, step120, step59
 
 LLM을 한 번도 부르지 않고 필요한 값(작업 시각, 요청서, 프로젝트ID, 리비전)을 state에 올려 둔다.
 
@@ -487,7 +489,8 @@ flowchart LR
     IN[/"input<br/>요청서 폴더"/] --> ST["settings.startTime<br/>(노드 아님)"]:::eng
     ST -->|"state.now<br/>20261125-0930"| step01["step01<br/>readFile<br/>00.request.md"]:::tool
     step01 -->|"state.request<br/>요청서 전문"| step02["step02<br/>readMarkdownSection<br/>## 프로젝트ID"]:::tool
-    step02 -->|"state.projectId<br/>myApp"| step59["step59<br/>resolveProjectRevision"]:::tool
+    step02 -->|"state.projectId<br/>myApp"| step120["step120<br/>readMarkdownSection<br/>## 프로젝트리비전(없어도 됨)"]:::tool
+    step120 -->|"state.requestedRevision<br/>빈 값 또는 리비전"| step59["step59<br/>resolveProjectRevision"]:::tool
     step59 -->|"state.projectRevision<br/>리비전·소스 위치"| NEXT(["→ step03"])
     classDef tool fill:#eef2f7,stroke:#5b6b82,color:#1f2937
     classDef eng fill:#f3f4f6,stroke:#9ca3af,color:#374151,stroke-dasharray: 4 3
@@ -507,6 +510,17 @@ flowchart LR
 
 요청서 전체를 읽어 둔다. 거의 모든 Agent가 `request`로 받는다. **요청서가 없으면 여기서 멈춘다.**
 
+#### step120 · `12-요청서의 프로젝트 리비전 읽기`
+
+| 항목 | 내용 |
+|---|---|
+| 종류 | TOOL — `readMarkdownSection`(`optional: true`) |
+| 받는 값 | `fileFullPath: ${input}/00.request.md`, `heading: 프로젝트리비전` |
+| 남기는 값 | `requestedRevision` |
+| 다음 | step59 / 실패 → FAIL |
+
+요청서의 `## 프로젝트리비전` 절 아래 글을 떼어 낸다. **절이 없으면 빈 값**이고 실패하지 않는다. 값이 있으면 step59가 `revision` 인자로 받아 새로 받지 않고 그 리비전을 쓴다.
+
 #### step02 · `02-프로젝트ID 읽기`
 
 | 항목 | 내용 |
@@ -514,7 +528,7 @@ flowchart LR
 | 종류 | TOOL — `readMarkdownSection` |
 | 받는 값 | `fileFullPath: ${input}/00.request.md`, `heading: 프로젝트ID` |
 | 남기는 값 | `projectId` |
-| 다음 | step59 / 실패 → FAIL |
+| 다음 | step120 / 실패 → FAIL |
 
 요청서의 `## 프로젝트ID` 절 아래 글만 떼어 낸다. **이 절이 없으면 실행이 실패한다.**
 
@@ -523,7 +537,7 @@ flowchart LR
 | 항목 | 내용 |
 |---|---|
 | 종류 | TOOL — `resolveProjectRevision` (TOOL step 전용) |
-| 받는 값 | `projectId: ${state.projectId}`, `refresh: true` |
+| 받는 값 | `projectId: ${state.projectId}`, `refresh: true`, `revision: ${state.requestedRevision}`(3.8.0, 요청서가 정한 리비전. 비면 무시) |
 | 남기는 값 | `projectRevision` (`{route: ok \| none, revision, sourceRoot, kind, …}`) |
 | 다음 | step03 / 실패 → FAIL |
 
