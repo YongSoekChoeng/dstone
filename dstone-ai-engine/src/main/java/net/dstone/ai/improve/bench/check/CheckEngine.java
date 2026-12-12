@@ -236,7 +236,8 @@ public class CheckEngine {
 			if (!(raw instanceof Map<?, ?> expect)) {
 				throw new CheckError("expect 항목은 객체여야 합니다: " + raw);
 			}
-			String path = expect.get("path") == null ? "$" : String.valueOf(expect.get("path"));
+			// 경로 안의 ${이름}은 앞 항목이 꺼낸 값으로 바꾼다(예: $[?(@.ctrId=='${loan}')].realPayAmt)
+			String path = expect.get("path") == null ? "$" : ctx.resolveText(String.valueOf(expect.get("path")));
 			Object found;
 			boolean present = true;
 			try {

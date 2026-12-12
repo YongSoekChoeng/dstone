@@ -181,6 +181,17 @@ class CheckEngineTest {
 	}
 
 	@Test
+	void 기대_경로_안에서도_꺼낸_값을_쓴다() {
+		List<CheckItem> items = Arrays.asList(
+			this.item(1, "HTTP", "{\"path\":\"/api/persons\",\"extract\":{\"person\":\"$[?(@.name=='시험고객')].id\"}}"),
+			this.item(2, "HTTP", "{\"path\":\"/api/persons\",\"expect\":[{\"path\":\"$[?(@.id==${person})].amt\",\"equals\":[100000]}]}"),
+			this.item(3, "HTTP", "{\"path\":\"/api/persons\",\"expect\":[{\"path\":\"$[?(@.id==${nothing})].amt\",\"equals\":[1]}]}"));
+		List<CheckResult> results = this.engine.run(items, this.ctx(null, null));
+		assertThat(results.get(1).result()).as(results.get(1).message()).isEqualTo("PASS");
+		assertThat(results.get(2).result()).isEqualTo("ERROR");
+	}
+
+	@Test
 	void 꺼낼_값이_없으면_ERROR() {
 		List<CheckItem> items = Arrays.asList(
 			this.item(1, "HTTP", "{\"path\":\"/api/persons\",\"extract\":{\"x\":\"$[?(@.name=='없는사람')].id\"}}"),
