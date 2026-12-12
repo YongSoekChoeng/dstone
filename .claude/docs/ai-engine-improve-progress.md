@@ -6,7 +6,7 @@
 
 - 마지막 갱신: 2026-12-12 (M2-2a 완료)
 - 다음 할 일: **M2-2b** (먼저 `BenchRunner` 설계 5.5절과 이 파일의 M2-2a 기록을 읽는다)
-- 하던 일(끊긴 경우): M2-2b 착수 전 조사만 마침(코드 변경 없음). 아래 "M2-2b 조사 메모" 참조
+- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`) 커밋됨, 다음은 2단계 `EvalDb`. 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
 ## 지킬 것 (설계 12.1)
@@ -107,3 +107,4 @@
   - 쓸 수 있는 기존 부품: 프로젝트 DB 접속은 `ProjectStore.connections()`(키 `프로젝트ID.DB이름` → url·username·복호화된 password·schema), 승인 결정은 `WorkFlowExecutionService.decide(executionId, decision, approved, approver, comment)`와 `pendingApproval(execution)`(`stepId`·결정 이름 목록), 평가용 제출은 `submitAsync(setId, workflowId, sessionId, caller, input, requestedBy)`, 테스트 서버는 `TestServerService.startServer/stopServer`(키 `bench:{RUN}:{TASK}:{ROUND}`), 화면 빌드는 `common.project.FrontendBuild`(`settingsOf`, `buildOverlay`), 비밀값은 `ProjectStore.secret("프로젝트ID.testPassword")`(`CheckContext`의 `SecretSource`로 그대로 넘기면 됨).
   - 만들 것(순서 제안): ① `BenchRunStore`(`AI_BENCH_RUN`/`RUN_TASK` Dao) + `PolicyResolver`(순수 로직, VISIT·과제별 덮어쓰기) ② `EvalDb`(평가 전용 확인 없으면 거부, 테이블·뷰 전부 삭제, `RESET_SCRIPTS` 실행, `CheckSql` 구현, `APPLY_SQL_FROM_FILES`) ③ `CheckBuild` 구현(`FrontendBuild`) ④ `BenchRunner`(단일 스레드, 요청 폴더 쓰기, 제출, 20초 폴링, 승인 정책, 토큰 상한, 채점, 이어서 돌리기, 기동 시 RUNNING→STOPPED) ⑤ [기준 리비전에서 돌려 보기] API·화면 버튼. 각 단위마다 시험과 커밋.
   - 주의: 평가 DB 지우기는 개발 DB를 건드린다. 시험은 가짜 DB로 하고 실제 초기화는 `testReact`/`testVue`에서 사용자 확인 뒤에만 한다. 서버는 실패해도 `finally`에서 `stopServer`.
+- 2026-12-12 M2-2b ①: `improve.bench.BenchRunStore`(+`sqlmap/improve/BenchRunDao.xml`: `insertRun`, `transition(runId, from, to, reason)`=조건부 UPDATE, `putRunTask`, `updateRunTask`(넣은 키만 바뀜), `runTasks`, `tokenTotal`, `interruptRunTasks`)와 `PolicyResolver.find(policies, taskId, stepId, visit)`(과제 전용+정확한 차례 → 과제 전용+매번 → 기본(*)+정확한 차례 → 기본+매번). 시험: `PolicyResolverTest` 4건, 옵트인 `BenchRunStoreDbTest`(실제 DB, 행은 지움).

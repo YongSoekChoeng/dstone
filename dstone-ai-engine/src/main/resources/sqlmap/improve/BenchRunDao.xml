@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 반복 평가 실행 기록(AI_BENCH_RUN, AI_BENCH_RUN_TASK).
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 07-upgrade-bench-postgresql-dstone-ai.sql)
+     improve.bench.BenchRunStore 가 쓴다 -->
+<mapper namespace="net.dstone.ai.improve.bench.BenchRunStore">
+
+    <sql id="runColumns">
+        RUN_ID AS "runId", PURPOSE AS "purpose", LABEL AS "label", DEFINITION_SET_ID AS "definitionSetId", ENGINE_BUILD AS "engineBuild"
+      , REPEAT_COUNT AS "repeatCount", TOKEN_LIMIT AS "tokenLimit", CANDIDATE_ID AS "candidateId", LEARNING_ITEM_ID AS "learningItemId"
+      , STATUS AS "status", STOP_REASON AS "stopReason", CREATED_AT AS "createdAt", CREATED_BY AS "createdBy", FINISHED_AT AS "finishedAt"
+    </sql>
+
+    <insert id="insertRun" parameterType="java.util.Map">
+        INSERT INTO AI_BENCH_RUN
+            (RUN_ID, PURPOSE, LABEL, DEFINITION_SET_ID, ENGINE_BUILD, REPEAT_COUNT, TOKEN_LIMIT, CANDIDATE_ID, LEARNING_ITEM_ID, STATUS, CREATED_BY)
+        VALUES
+            (#{runId}, #{purpose}, #{label, jdbcType=VARCHAR}, #{definitionSetId}, #{engineBuild, jdbcType=VARCHAR}, #{repeatCount}
+           , #{tokenLimit, jdbcType=BIGINT}, #{candidateId, jdbcType=VARCHAR}, #{learningItemId, jdbcType=VARCHAR}, #{status}, #{createdBy, jdbcType=VARCHAR})
+    </insert>
+
+    <select id="selectRun" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="runColumns"/> FROM AI_BENCH_RUN WHERE RUN_ID = #{runId}
+    </select>
+
+    <select id="selectRuns" parameterType="int" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="runColumns"/> FROM AI_BENCH_RUN ORDER BY CREATED_AT DESC LIMIT #{limit}
+    </select>
+
+    <select id="selectRunsByStatus" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="runColumns"/> FROM AI_BENCH_RUN WHERE STATUS = #{status} ORDER BY CREATED_AT
+    </select>
+
+    <!-- 상태 전이는 조건부로: 지금 상태가 from일 때만 바꾼다(바뀐 행 수가 0이면 다른 곳이 먼저 바꾼 것) -->
+    <update id="updateRunStatus" parameterType="java.util.Map">
+        UPDATE AI_BENCH_RUN
+           SET STATUS = #{to}, STOP_REASON = #{reason, jdbcType=VARCHAR}
+             , FINISHED_AT = CASE WHEN #{to} IN ('DONE', 'STOPPED', 'FAILED') THEN now() ELSE NULL END
+         WHERE RUN_ID = #{runId} AND STATUS = #{from}
+    </update>
+
+    <insert id="upsertRunTask" parameterType="java.util.Map">
+        INSERT INTO AI_BENCH_RUN_TASK (RUN_ID, TASK_ID, ROUND, STATUS, MESSAGE)
+        VALUES (#{runId}, #{taskId}, #{round}, #{status}, #{message, jdbcType=VARCHAR})
+        ON CONFLICT (RUN_ID, TASK_ID, ROUND)
+        DO UPDATE SET STATUS = EXCLUDED.STATUS, MESSAGE = EXCLUDED.MESSAGE
+    </insert>
+
+    <!-- 회차 기록 고치기: 값이 null이면 그대로 둔다 -->
+    <update id="updateRunTask" parameterType="java.util.Map">
+        UPDATE AI_BENCH_RUN_TASK
+           SET STATUS = COALESCE(#{status, jdbcType=VARCHAR}, STATUS)
+             , MESSAGE = COALESCE(#{message, jdbcType=VARCHAR}, MESSAGE)
+             , EXECUTION_ID = COALESCE(#{executionId, jdbcType=VARCHAR}, EXECUTION_ID)
+             , WORKFLOW_STATUS = COALESCE(#{workflowStatus, jdbcType=VARCHAR}, WORKFLOW_STATUS)
+             , SELF_PASS = COALESCE(#{selfPass, jdbcType=INTEGER}, SELF_PASS)
+             , SELF_FAIL = COALESCE(#{selfFail, jdbcType=INTEGER}, SELF_FAIL)
+             , SELF_BLOCKED = COALESCE(#{selfBlocked, jdbcType=INTEGER}, SELF_BLOCKED)
+             , PROMPT_TOKENS = COALESCE(#{promptTokens, jdbcType=BIGINT}, PROMPT_TOKENS)
+             , COMPLETION_TOKENS = COALESCE(#{completionTokens, jdbcType=BIGINT}, COMPLETION_TOKENS)
+             , ELAPSED_MS = COALESCE(#{elapsedMs, jdbcType=BIGINT}, ELAPSED_MS)
+             , APPLIED_SQL = COALESCE(#{appliedSql, jdbcType=VARCHAR}, APPLIED_SQL)
+             , STARTED_AT = CASE WHEN #{status, jdbcType=VARCHAR} = 'RUNNING' AND STARTED_AT IS NULL THEN now() ELSE STARTED_AT END
+             , FINISHED_AT = CASE WHEN #{status, jdbcType=VARCHAR} IN ('DONE', 'POLICY_MISS', 'ERROR', 'SKIPPED') THEN now() ELSE FINISHED_AT END
+         WHERE RUN_ID = #{runId} AND TASK_ID = #{taskId} AND ROUND = #{round}
+    </update>
+
+    <select id="selectRunTasks" parameterType="string" resultType="java.util.LinkedHashMap">
+        SELECT RUN_ID AS "runId", TASK_ID AS "taskId", ROUND AS "round", EXECUTION_ID AS "executionId", STATUS AS "status", MESSAGE AS "message"
+             , WORKFLOW_STATUS AS "workflowStatus", SELF_PASS AS "selfPass", SELF_FAIL AS "selfFail", SELF_BLOCKED AS "selfBlocked"
+             , PROMPT_TOKENS AS "promptTokens", COMPLETION_TOKENS AS "completionTokens", ELAPSED_MS AS "elapsedMs", APPLIED_SQL AS "appliedSql"
+             , STARTED_AT AS "startedAt", FINISHED_AT AS "finishedAt"
+          FROM AI_BENCH_RUN_TASK WHERE RUN_ID = #{runId} ORDER BY TASK_ID, ROUND
+    </select>
+
+    <!-- 평가 전체의 토큰 합계(토큰 상한 검사용) -->
+    <select id="selectTokenTotal" parameterType="string" resultType="java.lang.Long">
+        SELECT COALESCE(SUM(COALESCE(PROMPT_TOKENS, 0) + COALESCE(COMPLETION_TOKENS, 0)), 0)
+          FROM AI_BENCH_RUN_TASK WHERE RUN_ID = #{runId}
+    </select>
+
+    <!-- 엔진이 다시 뜰 때: 돌던 회차를 중단으로 바꾼다 -->
+    <update id="interruptRunTasks" parameterType="string">
+        UPDATE AI_BENCH_RUN_TASK
+           SET STATUS = 'ERROR', MESSAGE = '중단됨(엔진 재기동)', FINISHED_AT = now()
+         WHERE RUN_ID = #{runId} AND STATUS IN ('RUNNING', 'SCORING')
+    </update>
+
+</mapper>
