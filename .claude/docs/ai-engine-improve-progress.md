@@ -6,7 +6,7 @@
 
 - 마지막 갱신: 2026-12-12 (M2-2a 완료)
 - 다음 할 일: **M2-2b** (먼저 `BenchRunner` 설계 5.5절과 이 파일의 M2-2a 기록을 읽는다)
-- 하던 일(끊긴 경우): 없음
+- 하던 일(끊긴 경우): M2-2b 착수 전 조사만 마침(코드 변경 없음). 아래 "M2-2b 조사 메모" 참조
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
 ## 지킬 것 (설계 12.1)
@@ -102,3 +102,8 @@
   - **M2-2b가 알아 둘 것**: 평가는 서버를 띄운 뒤 반드시 `stopServer`로 내려야 한다(`executionLeft`는 실행 id 키만 정리하므로 `bench:` 키는 유휴 reaper가 아니면 남음). 실패해도 finally에서 내린다.
   - **문서 반영 대기**: `docs/`가 다른 작업에서 폴더를 재배치하는 중이라(이름 변경이 스테이징돼 있음) 이번에는 `docs/`를 고치지 않았다. 재배치 커밋 뒤에 `docs/05.dstone-ai-engine/dstone-ai-engine-sm-workflow.md`(3.8.0 변경 이력, step120)와 `dstone-ai-engine.md`(TestServerService 분리)와 `.claude/docs/ai-engine-packages.md`를 고친다(최종 문서 단계에 합쳐도 됨).
   - 이 작업의 커밋은 내 파일만 경로로 지정해 했다. 작업 트리에는 다른 세션의 미커밋 변경(conf/application.yml, env*.properties, k8s, `.claude/docs/*`, `docs/` 재배치)이 있다.
+- 2026-12-12 docs 반영: 재배치가 끝나 sm-workflow 3.8.0(step120, 요청서 `## 프로젝트리비전`)·`TestServerService`·엔진개선 패키지(`runtime.definitionset`, `runtime.metrics`, `improve.bench`)를 문서에 반영(커밋 `18003a3a`). `dstone-ai-engine-sm-workflow.html`(step 표 자동 생성)은 다시 만들지 않았다.
+- **M2-2b 조사 메모**(코드 변경 없음, 사용량 한도로 중단):
+  - 쓸 수 있는 기존 부품: 프로젝트 DB 접속은 `ProjectStore.connections()`(키 `프로젝트ID.DB이름` → url·username·복호화된 password·schema), 승인 결정은 `WorkFlowExecutionService.decide(executionId, decision, approved, approver, comment)`와 `pendingApproval(execution)`(`stepId`·결정 이름 목록), 평가용 제출은 `submitAsync(setId, workflowId, sessionId, caller, input, requestedBy)`, 테스트 서버는 `TestServerService.startServer/stopServer`(키 `bench:{RUN}:{TASK}:{ROUND}`), 화면 빌드는 `common.project.FrontendBuild`(`settingsOf`, `buildOverlay`), 비밀값은 `ProjectStore.secret("프로젝트ID.testPassword")`(`CheckContext`의 `SecretSource`로 그대로 넘기면 됨).
+  - 만들 것(순서 제안): ① `BenchRunStore`(`AI_BENCH_RUN`/`RUN_TASK` Dao) + `PolicyResolver`(순수 로직, VISIT·과제별 덮어쓰기) ② `EvalDb`(평가 전용 확인 없으면 거부, 테이블·뷰 전부 삭제, `RESET_SCRIPTS` 실행, `CheckSql` 구현, `APPLY_SQL_FROM_FILES`) ③ `CheckBuild` 구현(`FrontendBuild`) ④ `BenchRunner`(단일 스레드, 요청 폴더 쓰기, 제출, 20초 폴링, 승인 정책, 토큰 상한, 채점, 이어서 돌리기, 기동 시 RUNNING→STOPPED) ⑤ [기준 리비전에서 돌려 보기] API·화면 버튼. 각 단위마다 시험과 커밋.
+  - 주의: 평가 DB 지우기는 개발 DB를 건드린다. 시험은 가짜 DB로 하고 실제 초기화는 `testReact`/`testVue`에서 사용자 확인 뒤에만 한다. 서버는 실패해도 `finally`에서 `stopServer`.
