@@ -270,7 +270,7 @@ sequenceDiagram
     Note over EX: step13 APPROVAL 설계 승인 → … → step17 AGENT 개발
     EX->>FS: copyFileWithReplace / editFileTexts (dev-resources)
     EX->>FS: compileJava (javax.tools, 리비전 classes 참조)
-    Note over EX: step18 compileJava → step96 compileJsp → step118 buildFrontend → step29 테스트 서버 → step35 AGENT 동작 검증
+    Note over EX: step18 checkBuild(compileJava → compileJsp → buildFrontend) → step29 테스트 서버 → step35 AGENT 동작 검증
     Note over EX: step19 APPROVAL 개발완료 승인 → [승인(완료)] → END
     EX->>PG: UPDATE STATUS=DONE, OUTPUT=…
 
@@ -732,6 +732,25 @@ conf/definitions/
 - 구간이 있으면 [자동 배치]는 구간별로 덩어리를 지어 놓는다. 구간은 흐름 순서대로 왼쪽부터 놓고, 앞 구간 아래에 들어가면 아래에 쌓는다. 긴 구간은 두 단 이상으로 나눈다. 한 단의 줄 수는 그림 전체가 화면에 가장 크게 보이는 값이라 화면 크기에 따라 달라진다. 구간에 들지 않은 step은 이어진 것끼리 상자 없이 놓는다. 화살표를 놓는 규칙은 구간이 없을 때와 같다. 구간이 없는 Workflow의 자동 배치는 위 표의 설명대로다.
 - 위치가 없는 노드가 4개 이상이면 보통은 열 때 전체를 자동 배치하지만, 구간이 있으면 빠진 노드만 아래에 놓는다(맞춰 둔 배치를 묻지 않고 바꾸지 않는다). 위치가 하나도 없으면 자동 배치한다.
 - [화살표 재배치]는 노드를 옮기지 않으므로 구간이 흐트러지지 않는다.
+
+**디자이너의 업무 보기(2026-12-12)** — step이 많은 Workflow에서 사람과 Agent가 하는 일만 따라가려고 쓴다. 그림 위 [업무 보기]를 켜면 AGENT·SUPERVISOR·ROUTER·APPROVAL step만 노드로 남고, TOOL step은 그 사이 화살표 안에 접힌다(sm-workflow는 91개 → 31개). 보기만 하는 그림이라 정의와 `<id>.layout.json`은 바뀌지 않고, 켜 둔 상태는 브라우저에만 기억한다.
+
+| 보이는 것 | 뜻 |
+|---|---|
+| 왼쪽 첫 칸(줄기) | 시작에서 END까지 정상 길로 어떻게 가도 꼭 지나는 step(sm-workflow: 리뷰 → 영향 후보 판정 → 영향도 승인 → 설계 승인 → 개발 → 개발완료 승인). 흐름 순번에는 곁가지가 섞여 있어서 순번이 아니라 이것으로 정한다 |
+| 오른쪽 노드 | 그 줄기 높이에서 갈라지는 곁가지(한 줄에 4개, 넘으면 아래 줄) |
+| 굵은 선 | 노드마다 이어지는 길 하나. 정상 길 가운데 END → 뒤의 줄기 step → 뒤의 고치기 아닌 step → 앞의 고치기 아닌 step 차례로 고른다. 고치기 step은 횟수 한도(`limit`)가 있는 step이다 |
+| 주황 선 | 들어오는 선이 하나도 없는 노드에 처음 들어오는 길 |
+| 빨간·회색 점선 | 실패(`onFailure`)·한도 초과로만 가는 길. SUPERVISOR의 불합격은 정상 길로 본다 |
+| 선 위 글자 | 첫 갈래 이름과 숨은 step 수. 줄기 사이의 선과 고른 노드의 선에만 붙인다 |
+
+- 노드를 누르면 그 노드의 모든 길이 보이고, 오른쪽 칸에 나가는 길·들어오는 길을 조건(지나가는 TOOL step과 그 갈래 값)과 함께 적는다. [모든 길]을 켜면 처음부터 다 보인다.
+- 선을 누르면 그 선에 숨은 step과 조건이 나온다. [전체 보기에서 보기]를 누르면 업무 보기가 꺼지고, 숨은 step들을 고른 채로 그 자리를 확대해 보여 준다.
+- 두 노드 사이의 길을 모두 세면 갈래가 곱해져 수만 개가 되므로(sm-workflow의 '개발'만 7천 개), 닿는 곳마다 가장 짧은 정상 길 하나(없으면 가장 짧은 예외 길 하나)만 구한다. 오른쪽 칸의 조건은 그 대표 길이다.
+- 업무 보기에서는 끌어 놓기, 선 잇기, 지우기, 노드 옮기기, [자동 배치], [화살표 재배치], [구간으로 묶기]를 막는다. 고치려면 업무 보기를 끈다.
+- 코드는 `workflow-designer.js`의 업무 보기 절(`bizPaths`, `bizModel`, `bizSpine`, `bizLayout`, `redrawBiz`)이다.
+
+**화살표 사이에 step 넣기(2026-12-12)** — 전체 보기에서 화살표를 고르고 오른쪽 칸의 [여기에 step 넣기]에서 종류를 골라 [넣기]를 누른다. 그 화살표는 새 step으로 가고, 새 step은 원래 갈 곳으로 이어진다(TOOL·AGENT·SUPERVISOR는 `next`, ROUTER는 경로 `경로1`, APPROVAL은 결정 `APPROVED`). 실패하면 갈 곳(`onFailure`)은 업무 판단이라 비워 두고 안내한다. 새 step은 YAML 목록에서 출발 step 바로 뒤, 그림에서는 두 노드 가운데에 놓이고, 두 노드가 같은 구간이면 그 구간에 든다. 원래 화살표의 꺾는 점과 연결점은 버린다. 되돌리기로 되돌릴 수 있다(`insertStepOnEdge`).
 
 화면은 같은 앱의 `/api/ai/**`를 바로 부른다(`ai-common.js`의 `DstoneAi.api()`). 공통 모양은 `ai/assets/css/console.css`·`main.css`, 왼쪽 메뉴는 `ai/assets/js/console.js` + `ai-menu.js`. 이 공통 파일들은 dstone-knowledge(`knowledge/assets`)에도 똑같은 사본이 있으니 고칠 때 둘 다 맞춘다.
 
@@ -1278,42 +1297,42 @@ description: <언제 쓰는지 한두 문장>
 요청서 폴더 하나를 받아 **요구 명세 → 리뷰 → 영향도 분석 → 영향 후보 판정 → 설계 → 개발 → 컴파일·형식 확인 → 동작 검증**까지 가고, 단계마다 사람이 승인한다.
 작업 폴더는 `입력 폴더/실행 시각(yyyyMMdd-HHmm)`이고, 개발 결과는 그 아래 `dev-resources`에 원본과 같은 경로로 쌓인다(원본은 건드리지 않는다).
 요청서의 `## 프로젝트ID`가 필수다(2.9.0). 시작할 때 그 프로젝트의 현재 리비전(프로젝트 관리 [Build] 결과, 11.2절)을 정하고, 그 실행은 끝까지 그 리비전의 소스만 쓴다.
-step 103개를 구간별로 그림과 표로 풀어 쓴 해설은 [`dstone-ai-engine-sm-workflow.md`](dstone-ai-engine-sm-workflow.md)에 있다. 아래 그림은 구간 단위로 줄인 것이다. 상자 안의 번호는 화면에 보이는 `name` 앞 순번(흐름 순서)이고, 괄호는 yml의 `id`다.
+step 91개를 구간별로 그림과 표로 풀어 쓴 해설은 [`dstone-ai-engine-sm-workflow.md`](dstone-ai-engine-sm-workflow.md)에 있다. 아래 그림은 구간 단위로 줄인 것이다. 상자 안의 번호는 화면에 보이는 `name` 앞 순번(흐름 순서)이고, 괄호는 yml의 `id`다.
 
 ```mermaid
 flowchart TD
-    P["01~03 준비<br/>요청서·프로젝트ID 읽기, 리비전 정하기<br/>(step01, 02, 59)"] --> C["04~10 이어받기<br/>앞선 실행의 명세·영향도분석서(와 그 기준 사본)가 있으면 가져와 맞춤<br/>(step80~85, 95, 109, 110)"]
-    C --> R["11~19 요구 명세<br/>sm-requirement-analyze-agent가 JSON으로 답함 → 저장 → ID 연결 검사·고치기 → 문서 그리기<br/>(step03, 88~94, 04)"]
-    R --> RV{"20 리뷰<br/>SUPERVISOR (step05)"}
+    P["01~04 준비<br/>요청서·프로젝트ID·요청서의 리비전 읽기, 리비전 정하기<br/>(step01, 02, 120, 59)"] --> C["05~08 이어받기<br/>앞선 실행의 명세·영향도분석서(와 그 기준 사본) 가운데 있는 것을 copyFiles로 가져와 맞춤<br/>(step80, 85, 95, 84)"]
+    C --> R["09~15 요구 명세<br/>sm-requirement-analyze-agent가 JSON으로 답함 → 저장 → ID 연결 검사(걸리면 고치기) → 문서 그리기<br/>(step03, 88, 89, 91~94, 04)"]
+    R --> RV{"16 리뷰<br/>SUPERVISOR (step05)"}
     RV -->|통과| IM
-    RV -->|불통과| RJ{{"92 리뷰 불통과 처리<br/>APPROVAL (step06)"}}
-    RJ -->|요구사항분석서 수정| RF["93 리뷰 지적대로 명세 수정 (step39)"] --> R
+    RV -->|불통과| RJ{{"89 리뷰 불통과 처리<br/>APPROVAL (step06)"}}
+    RJ -->|요구사항분석서 수정| RF["90 리뷰 지적대로 명세 수정 (step39)"] --> R
     RJ -->|고객요청사항 재분석| R
     RJ -->|그대로 진행| IM
-    IM["21~25 영향도 분석<br/>sm-analyze-impact-agent (있으면 기준 사본과 비교해 명세가 바뀐 줄만 맞춤 step111·112·38, 없으면 새로 step08)<br/>참고 기능 코드 모으기 (step78, 79)"] --> IC
-    IC["26~35 영향 후보<br/>변경 대상 표 읽기(없으면 다시 쓰기) → 분석 결과로 검사(걸리면 한 번 고치기)<br/>→ knowledgeImpactAll로 후보 모으기 → sm-impact-judge-agent 판정 → 판정 문서<br/>(step98, 107, 104~106, 99~103)"] --> IA
-    IA{{"36 영향도 분석 승인<br/>APPROVAL (step09)"}}
-    IA -->|"승인(설계진행)"| RC["37~40 영향도분석서·참고 기능 코드 읽기<br/>(step10, 46, 48, 49)"]
-    IA -->|영향도 수정| IR["90 영향도분석서 수정 (step26)"] --> IC
+    IM["17~20 영향도 분석<br/>sm-analyze-impact-agent (있으면 기준 사본과 비교해 명세가 바뀐 줄만 맞춤 step111·38, 없으면 새로 step08)<br/>참고 기능 코드 모으기 (step78, 79)"] --> IC
+    IC["21~29 영향 후보<br/>변경 대상 표 읽기(없으면 다시 쓰기) → 분석 결과로 검사(걸리면 한 번 고치기)<br/>→ knowledgeImpactAll로 후보 모으기 → sm-impact-judge-agent 판정 → 판정 문서<br/>(step98, 107, 104, 106, 99~103)"] --> IA
+    IA{{"30 영향도 분석 승인<br/>APPROVAL (step09)"}}
+    IA -->|"승인(설계진행)"| RC["31~34 영향도분석서·참고 기능 코드 읽기<br/>(step10, 46, 48, 49)"]
+    IA -->|영향도 수정| IR["84 영향도분석서 수정 (step26)"] --> IC
     IA -->|영향도 재분석| IM
-    IA -->|요구사항 수정| SR["91 요구 명세 수정 (step27)"] --> R
-    RC --> DS["41~44 설계<br/>sm-architect-agent (있으면 기준 사본과 비교해 바뀐 줄·승인 의견만 맞춤 step115~117·37, 없으면 새로 step12)<br/>→ 형식·수정 필요 후보 확인 (step50, 걸리면 step52)"]
-    DS --> DA{{"45 설계 승인<br/>APPROVAL (step13)"}}
+    IA -->|요구사항 수정| SR["85 요구 명세 수정 (step27)"] --> R
+    RC --> DS["35~41 설계<br/>sm-architect-agent (있으면 기준 사본과 비교해 바뀐 줄·승인 의견만 맞춤 step115·117·37, 없으면 새로 step12)<br/>→ 기준 사본 남기기(step113) → 형식·수정 필요 후보 확인 (step50, 걸리면 step52)"]
+    DS --> DA{{"42 설계 승인<br/>APPROVAL (step13)"}}
     DA -->|"승인(개발진행, 서버/기본 검증)"| DV
-    DA -->|설계 수정| DR["88 설계서 수정 (step25)"] --> DS
+    DA -->|설계 수정| DR["82 설계서 수정 (step25)"] --> DS
     DA -->|설계 다시 작성| DS
     DA -->|영향도 수정| IR
-    DV["46~64 개발<br/>개발 폴더 비우기 → sm-developer-agent → 바뀐 파일·보류 확인<br/>→ compileJava → compileJsp → buildFrontend → 형식 확인 (step14~18, 96, 118, 53, 86)"]
-    DV --> LV{"65~67 리비전·DDL 확인 → 검증 수준<br/>(step28, 60, 43, 64)"}
-    LV -->|DDL 미반영| DDL{{"84 DDL 반영 승인 (step61)"}} --> LV
-    LV -->|기본 검증| CR["77~82 변경 검토(재개발일 때)<br/>sm-change-reviewer-agent → 보완 (step73~77, 97)"]
-    LV -->|서버 검증| TS["68~73 테스트 서버 → sm-verifier-agent 동작 검증 → 결과 누적<br/>(step41, 40, 29, 35, 62, 36)"]
-    TS -->|FAIL| AF["74~76 자동 수정<br/>sm-auto-fix-agent (결정마다 2번까지, step30, 32, 34)"] --> DV
+    DV["43~57 개발<br/>개발 폴더 비우기 → sm-developer-agent → 바뀐 파일·보류 확인<br/>→ checkBuild(Java → JSP → 화면 빌드) → 형식 확인 (step14~18, 53, 86)"]
+    DV --> LV{"58~60 리비전·DDL 확인 → 검증 수준<br/>(step28, 60, 43, 64)"}
+    LV -->|DDL 미반영| DDL{{"76 DDL 반영 승인 (step61)"}} --> LV
+    LV -->|기본 검증| CR["70~74 변경 검토(재개발일 때)<br/>sm-change-reviewer-agent → 보완 → checkBuild (step73~77)"]
+    LV -->|서버 검증| TS["61~66 테스트 서버 → sm-verifier-agent 동작 검증 → 결과 누적<br/>(step41, 40, 29, 35, 62, 36)"]
+    TS -->|FAIL| AF["67~69 자동 수정<br/>sm-auto-fix-agent (결정마다 2번까지, step30, 32, 34)"] --> DV
     TS -->|"FAIL 없음·BLOCKED"| FA
     CR --> FA
-    FA{{"85 개발완료 승인<br/>APPROVAL (step19)"}}
+    FA{{"77 개발완료 승인<br/>APPROVAL (step19)"}}
     FA -->|"승인(완료)"| END((END))
-    FA -->|"재개발(서버/기본 검증)"| RD["86 설계서·목록 다시 읽기 (step20)"] --> DV
+    FA -->|"재개발(서버/기본 검증)"| RD["81 설계서·목록 다시 읽기 (step20)"] --> DV
     FA -->|설계 수정| DR
 ```
 
@@ -1324,9 +1343,9 @@ flowchart TD
 - **승인 의견 전달** — 모든 Agent step이 `instruction: ${arrival:}`, `history: ${decisions:}`를 받는다. 읽는 법은 Skill `handling-instructions`에 있다. 반영할 수 없는 의견은 Agent가 답의 "반영하지 않은 지시"에 적고, 다음 승인 화면에서 사람이 본다.
 - **Skill** — `handling-instructions`, `source-investigation`, `document-writing`은 preload, 프로젝트 관례는 `projects/${input.project_id}/**`(allowed. 대상 프로젝트의 관례 Skill은 `skills/projects/{프로젝트ID}/<이름>/SKILL.md`).
   `troubleshooting`(증상별로 먼저 볼 것, 값 대조표, 고친 뒤 확인)은 개발 Agent와 자동 수정 Agent가 preload한다.
-- **JSP 컴파일 확인**(sm-workflow 3.1.0, step96 · 보완 뒤 step97) — `compileJava`는 JSP를 보지 않아서, 스크립틀릿 오류(선언하지 않은 변수 등)가 사람이 화면을 열 때에야 드러났다(실행 `9cef4427`, 재개발 2번). 그래서 컴파일 확인 바로 뒤에 `compileJsp`를 두었다. 실패하면 `compileError`에 담겨 개발 승인으로 가고 다음 재개발이 받는다. 개발·자동 수정 Agent도 JSP를 고치면 이 Tool로 스스로 확인한다(최대 3번).
-- **화면 빌드 확인**(sm-workflow 3.7.0, step118 · 보완 뒤 step119) — 화면 빌드 설정이 있는 프로젝트에서 바뀐 화면 소스를 빌드한다. 실패는 `compileError`에 담기고, '확인하지 못함'과 새로 넣은 라이브러리는 개발 승인의 `화면 빌드` 안내에 보인다. 개발·자동 수정 Agent도 `buildFrontend`로 스스로 확인한다.
-- **컴파일 확인** — 개발 Agent가 `compileJava`로 스스로 고치고(최대 3번), step18이 한 번 더 확인한다. 통과든 실패든 개발 승인으로 가고, 오류는 다음 개발(`compile_error`)·설계 수정(`reference`)에 전달된다. step16이 개발 폴더를 비우면 오류도 비운다. 원본을 한 번은 빌드해 둬야 한다.
+- **JSP 컴파일 확인**(sm-workflow 3.1.0, 3.9.0부터 step18·보완 뒤 step77의 `checkBuild` 안) — `compileJava`는 JSP를 보지 않아서, 스크립틀릿 오류(선언하지 않은 변수 등)가 사람이 화면을 열 때에야 드러났다(실행 `9cef4427`, 재개발 2번). 그래서 Java 컴파일 바로 뒤에 `compileJsp`를 부른다. 실패하면 `compileError`에 담겨 개발 승인으로 가고 다음 재개발이 받는다. 개발·자동 수정 Agent도 JSP를 고치면 이 Tool로 스스로 확인한다(최대 3번).
+- **화면 빌드 확인**(sm-workflow 3.7.0, 3.9.0부터 `checkBuild`의 마지막 확인) — 화면 빌드 설정이 있는 프로젝트에서 바뀐 화면 소스를 빌드한다. 실패는 `compileError`에 담기고, '확인하지 못함'과 새로 넣은 라이브러리는 개발 승인의 `화면 빌드` 안내에 보인다. 개발·자동 수정 Agent도 `buildFrontend`로 스스로 확인한다.
+- **컴파일 확인** — 개발 Agent가 `compileJava`로 스스로 고치고(최대 3번), step18이 범용 Tool `checkBuild`로 Java → JSP → 화면 빌드를 한 번 더 확인한다(앞이 실패하면 거기서 멈춤). 통과든 실패든 개발 승인으로 가고, 오류는 다음 개발(`compile_error`)·설계 수정(`reference`)에 전달된다. step16이 개발 폴더를 비우면 오류도 비운다. 원본을 한 번은 빌드해 둬야 한다.
 - **자동 동작 검증** — 컴파일이 통과하면 사람에게 묻기 전에 테스트 서버(11.2절)에서 실제로 돌린다. `sm-verifier-agent`가 완료 기준마다 `PASS`·`FAIL`·`BLOCKED`와 관측 근거를 내고(`BLOCKED`는 PASS가 아닌 이유 `blockedReason`과 해결 방법 `remedy`도 낸다), `FAIL`이거나 개발 결과 탓으로 뜨지 않으면 `sm-auto-fix-agent`가 고친다(사람의 결정 하나마다 최대 2번). 검증하지 못한 것은 통과가 아니다. 이유(`state.projectRevision`(빌드된 리비전 없음)·`serverError`·`verificationError`, 시나리오의 `BLOCKED`)와 함께 개발 승인으로 간다. `PASS`도 LLM의 판정이므로 승인은 사람이 한다. 화면으로만 시험하므로 API를 바로 부르는 경로의 결함은 놓칠 수 있다.
 - **검증 수준은 설계 승인에서 고른다(2.7.0, 2.22.0부터 둘)** — 모든 변경에 서버를 띄울 필요는 없다. 설계 승인에서 `승인(개발진행, 서버 검증)`(테스트 서버를 띄우고 검증 Agent가 확인. 화면·배치·연동·쿼리처럼 동작이 바뀌는 변경)과 `승인(개발진행, 기본 검증)`(서버를 띄우지 않고 컴파일과 형식 오류만. 주석·안내 문구·설정값 하나) 가운데 고른다. 설계 Agent가 설계서의 `검증 방법 제안`에 어느 쪽인지와 이유를 적지만 고르는 것은 사람이다. 개발 승인에서도 `재개발(서버 검증)`, `재개발(기본 검증)`으로 다시 고른다. step43(`routeValue`)이 마지막 개발 승인의 선택으로 나누고, 개발 승인 전이거나 문서 수정을 고른 뒤에는 step64가 설계 승인의 선택을 따른다. 고른 수준은 사람의 결정 뒤 첫 검증에만 적용하고(step43의 `limit`), 자동 수정으로 다시 돌 때는 서버 검증으로 간다. 서버 기동만 보던 수준(step45)은 2.22.0에서 없앴다.
 - **재개발(기본 검증)의 변경 검토(2.23.0)** — 서버를 띄우지 않는 재개발에서는 `sm-change-reviewer-agent`가 사람의 의견과 이번에 바뀐 줄을 코드로 따라가 항목마다 해결로 보임·근거 부족·안 고쳐짐과 직접 확인할 순서를 낸다(Tool 한도 15, 읽기 Tool만). 안 고쳐짐이 있으면 개발 Agent가 한 번만 보완하고 컴파일한다. 실행해 본 것이 아니라 검토 의견이다. 결과는 개발 승인 화면의 `approval.notes`에 보인다. 단계별 설명은 [`dstone-ai-engine-sm-workflow.md`](dstone-ai-engine-sm-workflow.md) 구간 H-2.

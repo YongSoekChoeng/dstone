@@ -22,6 +22,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
 import net.dstone.ai.common.annotation.ToolCategory;
 import net.dstone.ai.common.exception.KnowledgeCallException;
 import net.dstone.ai.common.knowledge.KnowledgeClient;
+import net.dstone.ai.tools.data.DataLogic;
 import net.dstone.ai.tools.file.FileTool;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;
@@ -292,7 +293,7 @@ public class KnowledgeImpactTool extends BaseObject {
 	@Tool(description = "변경 대상 목록(targets: {id, kind, target, change?})을 dstone-knowledge 분석 결과에 비추어 검사한다. "
 		+ "TABLE·COLUMN·STATEMENT·METHOD·TYPE 이름이 분석 결과에 있는지(문제), TABLE인데 change에 그 테이블의 칸 이름이 있는지(알림)를 본다. FILE은 보지 않는다. "
 		+ "줄 수가 maxRows를 넘는지는 문제로 세지 않고 notice에만 적는다(어느 줄을 뺄지는 기계가 정할 수 없다). "
-		+ "결과 {success, ok(문제·알림이 하나도 없으면 true), problems, hints, feedback(고칠 사람에게 줄 글. ok면 빈 글), rows, overLimit, notice(줄 수가 넘으면 사람에게 보일 글, 아니면 빈 글)}")
+		+ "결과 {success, ok(문제·알림이 하나도 없으면 true), route(ok면 ok, 아니면 problem), problems, hints, feedback(고칠 사람에게 줄 글. ok면 빈 글), rows, overLimit, notice(줄 수가 넘으면 사람에게 보일 글, 아니면 빈 글)}")
 	public Map<String, Object> knowledgeCheckTargets(
 			@ToolParam(description = "프로젝트 ID(dstone-knowledge에 분석해 둔 것)") String projectId,
 			@ToolParam(description = "변경 대상 목록. 항목마다 id, kind, target, change") List<Map<String, Object>> targets,
@@ -371,6 +372,7 @@ public class KnowledgeImpactTool extends BaseObject {
 		}
 		result.put("success", Boolean.TRUE);
 		result.put("ok", Boolean.valueOf(ok));
+		result.put("route", ok ? DataLogic.ROUTE_OK : DataLogic.ROUTE_PROBLEM);
 		result.put("revisionId", Long.valueOf(revisionId));
 		result.put("rows", Integer.valueOf(rows));
 		result.put("problems", problems);

@@ -148,14 +148,14 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		Map<String, Object> check = new LinkedHashMap<String, Object>();
 		check.put("success", Boolean.TRUE);
 		check.put("ok", Boolean.FALSE);
+		check.put("route", "problem");
 		check.put("feedback", feedback);
 
 		// 검사 결과는 dstone-knowledge가 있어야 해서 state에 직접 넣는다(Tool 자체는 KnowledgeImpactToolTest)
 		WorkflowStepper flow = this.flow();
 		flow.put("impactTargetCheck", check);
-		flow.jumpTo("step105");
-		flow.step("step105");
-		assertThat(flow.currentStepId()).isEqualTo("step106");
+		// 걸리면(route problem) step104의 routes가 step106으로 보낸다(sm-workflow 3.9.0). 검사는 건너뛰고 고치기부터 본다
+		flow.jumpTo("step106");
 
 		this.chatModel.answerToolCalls("editFileTexts", "{\"filePath\": \"" + impact.toString().replace("\\", "/")
 			+ "\", \"edits\": [{\"before\": \"| T-01 | TABLE | TB_ORDER |\", \"after\": \"| T-01 | COLUMN | TB_ORDER.ORDER_AMT |\"}]}");
@@ -169,9 +169,8 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 
 		// 다시 걸려도 같은 결정 안에서는 또 고치지 않고 후보를 모으러 간다
 		flow.put("impactTargetCheck", check);
-		flow.jumpTo("step105");
-		flow.step("step105");
-		assertThat(flow.currentStepId()).isEqualTo("step106");
+		// 걸리면(route problem) step104의 routes가 step106으로 보낸다(sm-workflow 3.9.0). 검사는 건너뛰고 고치기부터 본다
+		flow.jumpTo("step106");
 		flow.step("step106");
 		assertThat(flow.currentStepId()).isEqualTo("step99");
 		// 처음 고칠 때 부른 두 번(Tool 호출, 마무리 답)뿐이다
@@ -184,12 +183,12 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		Map<String, Object> check = new LinkedHashMap<String, Object>();
 		check.put("success", Boolean.TRUE);
 		check.put("ok", Boolean.FALSE);
+		check.put("route", "problem");
 		check.put("feedback", "'## 변경 대상' 표에서 고칠 것:\n- T-01 COLUMN TB_ORDER.NO_COL: 분석 결과의 SQL에 칸 NO_COL이 나오지 않습니다.");
 		WorkflowStepper flow = this.flow();
 		flow.put("impactTargetCheck", check);
-		flow.jumpTo("step105");
-		flow.step("step105");
-		assertThat(flow.currentStepId()).isEqualTo("step106");
+		// 걸리면(route problem) step104의 routes가 step106으로 보낸다(sm-workflow 3.9.0). 검사는 건너뛰고 고치기부터 본다
+		flow.jumpTo("step106");
 
 		// 문서를 고치지 않고 답만 하면 계약(requiredWrites) 위반이다. 폭주로 한도를 다 쓴 것과 같은 '계약에 맞는 답을 받지 못함' 실패다.
 		// 실행을 끝내지 않고 고치기 전 표로 후보를 모으러 간다

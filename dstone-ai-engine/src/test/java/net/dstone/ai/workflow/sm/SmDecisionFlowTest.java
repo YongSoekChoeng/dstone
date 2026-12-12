@@ -110,7 +110,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 			.contains("목록이 보인다").contains("[Skill: spec-checklist]");
 
 		// 원본 JSON을 저장하고, ID 연결을 검사하고(문제 없음), 사람이 읽을 문서를 그린다.
-		for (String stepId : List.of("step88", "step89", "step90", "step92", "step93", "step94")) {
+		for (String stepId : List.of("step88", "step89", "step92", "step93", "step94")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -133,7 +133,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 
 		WorkflowStepper flow = this.atStep("step88");
 		flow.put("spec", this.json(broken));
-		for (String stepId : List.of("step88", "step89", "step90")) {
+		for (String stepId : List.of("step88", "step89")) {
 			flow.step(stepId);
 		}
 		assertThat(flow.currentStepId()).isEqualTo("step91");
@@ -141,7 +141,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		String prompt = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
 		assertThat(prompt).contains("행동의 req가 요청 항목에 없습니다: R-09");
 		// 고친 답도 그대로 끊겨 있으면, 같은 결정 안에서는 다시 부르지 않고 문서를 그리러 간다.
-		for (String stepId : List.of("step88", "step89", "step90", "step91")) {
+		for (String stepId : List.of("step88", "step89", "step91")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -201,7 +201,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 
 		WorkflowStepper flow = this.atStep("step80");
 		flow.put("projectId", "myApp");
-		for (String stepId : List.of("step80", "step81", "step82", "step83", "step109", "step110", "step85", "step95", "step84")) {
+		for (String stepId : List.of("step80", "step85", "step95", "step84")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -227,7 +227,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.put("spec", this.json(SPEC));
 		flow.step("step06");
 		flow.decide("요구사항분석서 수정", "회원은 외부 고객입니다");
-		for (String stepId : List.of("step39", "step88", "step89", "step90", "step92", "step93", "step94", "step04", "step05")) {
+		for (String stepId : List.of("step39", "step88", "step89", "step92", "step93", "step94", "step04", "step05")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -241,7 +241,6 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	void 이어받을_문서가_없으면_처음부터_분석한다() {
 		WorkflowStepper flow = this.atStep("step80");
 		flow.step("step80");
-		flow.step("step82");
 		flow.step("step85");
 		assertThat(flow.currentStepId()).isEqualTo("step03");
 	}
@@ -273,7 +272,6 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		// 개발이 아무것도 바꾸지 않고 끝난 것처럼 바로 비교합니다.
 		flow.jumpTo("step66");
 		flow.step("step66");
-		flow.step("step67");
 		assertThat(flow.currentStepId()).isEqualTo("step68");
 
 		// 두 번째에도 안 바뀌면 한도를 다 써서 다시 부르지 않고 승인으로 갑니다.
@@ -281,7 +279,6 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		this.chatModel.answer("{\"completed\":1,\"pending\":0,\"pendingReasons\":[],\"unfinished\":0,\"notApplied\":[],\"reportedFixes\":[],\"unresolved\":[],\"taskitemsRecorded\":true,\"designSynced\":false}");
 		flow.step("step68");
 		flow.step("step66");
-		flow.step("step67");
 		assertThat(flow.currentStepId()).isEqualTo("step68");
 		flow.step("step68");
 		assertThat(flow.currentStepId()).isEqualTo("step69");
@@ -305,7 +302,6 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		Files.writeString(folder.resolve("dev-resources/A.java"), "class A { int x; }", StandardCharsets.UTF_8);
 		flow.jumpTo("step66");
 		flow.step("step66");
-		flow.step("step67");
 
 		assertThat(flow.currentStepId()).isEqualTo("step54");
 	}

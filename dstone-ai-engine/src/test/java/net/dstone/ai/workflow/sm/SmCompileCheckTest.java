@@ -22,7 +22,7 @@ import net.dstone.ai.support.WorkflowTestBase;
 
 /**
  * <pre>
- * sm-workflow의 컴파일 확인 step(step18, 범용 Tool compileJava)을 LLM 없이 돌려 봅니다.
+ * sm-workflow의 컴파일 확인 step(step18, 범용 Tool checkBuild = compileJava → compileJsp → buildFrontend)을 LLM 없이 돌려 봅니다.
  * 작은 Maven 프로젝트를 임시 폴더에 만들고(원본 클래스는 javac로 미리 만들어 둔다), 의존성 경로는 실제 mvn으로 구합니다.
  * mvn이 없는 곳에서는 건너뜁니다.
  * </pre>
@@ -55,30 +55,25 @@ public class SmCompileCheckTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 통과하면_compileResult에_남고_다음은_자동_검증이다() throws IOException {
+	void 통과하면_buildResult에_남고_다음은_형식_검사다() throws IOException {
 		this.devFile("New.java", "package demo;\npublic class New { Old old = new Old(); }\n");
 
 		WorkflowStepper flow = this.stepper("sm-workflow", "step18", this.args());
 		flow.step("step18");
 
-		assertThat(flow.currentStepId()).isEqualTo("step96");
-		assertThat(String.valueOf(flow.state("compileResult"))).contains("컴파일 통과").contains("Maven");
+		// step18(checkBuild)은 Java 컴파일 → JSP 컴파일 → 화면 빌드를 한 step에서 차례로 본다(sm-workflow 3.9.0)
+		assertThat(flow.currentStepId()).as(String.valueOf(flow.state("compileError"))).isEqualTo("step53");
 		assertThat(flow.state("compileError")).isNull();
-		// Java 컴파일 뒤에는 JSP 컴파일 확인(step96, sm-workflow 3.1.0)이 있다. 이 step은 앞 step의 상태가 없어서 따로 시작한다.
+		Map<String, Object> build = flow.stateMap("buildResult");
+		assertThat(String.valueOf(build.get("java"))).contains("컴파일 통과").contains("Maven");
 		// 바뀐 JSP가 없으면 웹 루트나 서버 jar를 찾지 않고 바로 통과한다
-		WorkflowStepper jsp = this.stepper("sm-workflow", "step96", this.args());
-		jsp.step("step96");
-		assertThat(jsp.currentStepId()).as(String.valueOf(jsp.state("compileError"))).isEqualTo("step118");
-		assertThat(String.valueOf(jsp.state("jspCompileResult"))).contains("컴파일할 JSP가 없습니다");
-		assertThat(jsp.state("compileError")).isNull();
-		// JSP 다음은 화면 빌드 확인(step118, sm-workflow 3.7.0)이다. 화면 빌드 설정이 없는 프로젝트는 건너뛴다
-		jsp.step("step118");
-		assertThat(jsp.currentStepId()).as(String.valueOf(jsp.state("compileError"))).isEqualTo("step53");
-		assertThat(String.valueOf(jsp.state("frontBuildResult"))).contains("건너뜁니다");
+		assertThat(String.valueOf(build.get("jsp"))).contains("컴파일할 JSP가 없습니다");
+		// 화면 빌드 설정이 없는 프로젝트는 건너뛴다
+		assertThat(String.valueOf(build.get("front"))).contains("건너뜁니다");
 		// 컴파일 뒤에는 서버를 띄우지 않는 형식 검사(XML·JSP·JavaScript)를 거쳐, 설계서 크기를 본 뒤 자동 검증으로 간다(step86, sm-workflow 2.27.0)
-		jsp.step("step53");
-		assertThat(jsp.currentStepId()).isEqualTo("step86");
-		assertThat(jsp.stateMap("sourceCheck").get("route")).isEqualTo("ok");
+		flow.step("step53");
+		assertThat(flow.currentStepId()).isEqualTo("step86");
+		assertThat(flow.stateMap("sourceCheck").get("route")).isEqualTo("ok");
 	}
 
 	@Test
@@ -90,6 +85,8 @@ public class SmCompileCheckTest extends WorkflowTestBase {
 
 		assertThat(flow.currentStepId()).isEqualTo("step19");
 		assertThat(String.valueOf(flow.state("compileError"))).contains("src/main/java/demo/New.java:2:").contains("demo.missing");
+		// Java가 깨지면 JSP와 화면 빌드는 보지 않는다
+		assertThat(flow.stateMap("buildResult").get("jsp")).isEqualTo("");
 	}
 
 	@Test

@@ -118,6 +118,8 @@ var DstoneAiDesigner = (function () {
 	var collapsed = {};
 	/** 모두 접어 개요 모양으로 그리는 중인지(이때 놓인 자리는 저장하지 않습니다) */
 	var overview = false;
+	/** 업무 보기(사람과 Agent의 step만 노드로, TOOL step은 화살표 안에)로 그리는 중인지. 보기만 하고 고치지 않습니다 */
+	var bizView = false;
 
 	/**
 	 * 화살표 모양. router = 길 찾기, connector = 선을 그리는 법(X6 기본 제공).
@@ -1251,7 +1253,7 @@ var DstoneAiDesigner = (function () {
 
 	/** 고른 것(step 또는 화살표)을 지웁니다. step을 지우면 그 step을 가리키던 화살표도 지웁니다. */
 	function deleteSelected() {
-		if (!selected) {
+		if (!selected || blockedInBizView()) {
 			return;
 		}
 		if (selected.type === "step") {
@@ -1396,7 +1398,7 @@ var DstoneAiDesigner = (function () {
 				// 구간 상자와 접은 구간은 끌어 옮기지 않는다. 개요 모양에서는 아무것도 옮기지 않는다(그 자리는 저장하지 않으므로).
 				nodeMovable: function (view) {
 					var data = view.cell.getData() || {};
-					return !overview && !isGroupKind(data.kind);
+					return !overview && !bizView && !isGroupKind(data.kind);
 				},
 				edgeMovable: false,
 				arrowheadMovable: false,
@@ -1425,6 +1427,10 @@ var DstoneAiDesigner = (function () {
 					});
 				},
 				validateConnection: function (args) {
+					// 업무 보기는 보기만 한다.
+					if (bizView) {
+						return false;
+					}
 					// 막는 것은 흐름상 말이 안 되는 경우뿐이다. 시작으로 들어오거나 END/FAIL에서 나가는 화살표는 없다.
 					if (!args.targetCell || !args.sourceCell || args.sourceCell.id === END_ID || args.sourceCell.id === FAIL_ID) {
 						return false;
@@ -1465,6 +1471,9 @@ var DstoneAiDesigner = (function () {
 			target: graph,
 			scaled: false,
 			validateNode: function (node) {
+				if (blockedInBizView()) {
+					return false;
+				}
 				// 그림에 바로 넣지 않고 model에 step을 만든 뒤 다시 그린다.
 				addStep(node.getData().type, node.getPosition());
 				return false;
@@ -1484,7 +1493,7 @@ var DstoneAiDesigner = (function () {
 			if (data.kind === "grouptitle") {
 				selected = { type: "group", title: data.title };
 			} else {
-				selected = data.kind === "step" ? { type: "step", id: args.node.id } : null;
+				selected = data.kind === "step" || data.kind === "bizstep" ? { type: "step", id: args.node.id } : null;
 			}
 			redraw();
 			showPanel();
@@ -1492,6 +1501,12 @@ var DstoneAiDesigner = (function () {
 		graph.on("edge:click", function (args) {
 			var data = args.edge.getData() || {};
 			if (data.kind === "merged") {
+				return;
+			}
+			if (data.kind === "bizedge") {
+				selected = { type: "bizedge", from: data.from, to: data.to };
+				redraw();
+				showPanel();
 				return;
 			}
 			if (data.kind === "start") {
@@ -1982,6 +1997,10 @@ var DstoneAiDesigner = (function () {
 		if (!doc) {
 			return;
 		}
+		if (bizView) {
+			redrawBiz();
+			return;
+		}
 		var cells = [];
 		var ids = {};
 		// 고른 step이 접은 구간에 들어 있으면(설정 칸의 step 링크, 되돌리기 등) 그 구간을 펼친다.
@@ -2133,6 +2152,769 @@ var DstoneAiDesigner = (function () {
 	}
 
 	/* ====================================================================
+	 * 업무 보기: 사람과 Agent가 일하는 step(AGENT, SUPERVISOR, ROUTER, APPROVAL)만 노드로 그리고,
+	 * 그 사이의 TOOL step은 화살표 안에 접어 둡니다. 보기만 하는 그림이라 정의 파일과 실행에는 영향이 없습니다.
+	 * 고치려면 [전체 보기에서 보기]로 넘어가서 고칩니다.
+	 * 자리는 그때그때 계산하고 저장하지 않습니다(이름.layout.json은 전체 보기의 자리만 담습니다).
+	 * ==================================================================== */
+
+	/** 업무 보기를 켜 둘지(이 브라우저에만 기억합니다) */
+	var BIZ_VIEW_KEY = "dstone.designer.bizView";
+	/** 업무 보기 칸 간격(px) */
+	var BIZ_GAP = { x: 70, y: 60 };
+
+	/** 업무 보기에서 노드로 남기는 step인지 봅니다. */
+	function isBizStep(step) {
+		return !!step && (step.type === "AGENT" || step.type === "SUPERVISOR" || step.type === "ROUTER" || step.type === "APPROVAL");
+	}
+
+	/**
+	 * 화살표 하나가 예외 길(실패, 횟수 한도 초과)인지 봅니다.
+	 * SUPERVISOR의 onFailure는 고장이 아니라 '불합격' 판정이라 정상 길로 봅니다.
+	 */
+	function isExceptionEdge(step, kind) {
+		if (kind === "limitOver") {
+			return true;
+		}
+		return kind === "onFailure" && !(step && step.type === "SUPERVISOR");
+	}
+
+	/** 화살표에 붙일 글자입니다(경로 이름, 실패, 한도 초과 …). */
+	function edgeLabelOf(step, kind, route) {
+		if (kind === "next" && step && step.type === "SUPERVISOR") {
+			return "통과";
+		}
+		if (kind === "onFailure" && step && step.type === "SUPERVISOR") {
+			return "불합격";
+		}
+		if (kind === "route") {
+			return String(route);
+		}
+		return { onFailure: "실패", rejectTo: "REJECTED", limitOver: "한도 초과" }[kind] || "";
+	}
+
+	/**
+	 * <pre>
+	 * 업무 노드(와 시작)마다, TOOL step을 지나 닿는 다음 업무 노드·END·FAIL까지의 길을 구합니다.
+	 * 모든 길을 세면 갈래가 곱해져 수만 개가 되므로(sm-workflow의 '개발'만 7천 개),
+	 * 닿는 곳마다 가장 짧은 정상 길 하나와, 정상 길이 없으면 가장 짧은 예외 길 하나만 남깁니다.
+	 * 정상 길은 실패·한도 초과 화살표를 한 번도 지나지 않은 길입니다.
+	 * </pre>
+	 * @return [{from, to, normal, edges: [{from, kind, route, label}]}]. edges[0]은 업무 노드에서 나가는 화살표,
+	 *         그 뒤는 지나간 TOOL step에서 나가는 화살표입니다(숨은 step = edges[1..]의 from)
+	 */
+	function bizPaths() {
+		var list = steps().filter(function (step) {
+			return step && step.id;
+		});
+		var known = {};
+		list.forEach(function (step) {
+			known[step.id] = true;
+		});
+		function isStop(id) {
+			return id === END_ID || id === FAIL_ID || (known[id] && isBizStep(stepById(id)));
+		}
+		var result = [];
+		function walkFrom(sourceId, firstEdges) {
+			// 닿은 곳 → { normal: 길, exception: 길 }
+			var found = {};
+			var order = [];
+			// TOOL step 상태(step id + 예외를 지났는지)마다 한 번만 지나간다. 먼저 닿은 길이 가장 짧다(너비 우선).
+			var visited = {};
+			var queue = [];
+			function reach(target, exception, edges) {
+				if (!found[target]) {
+					found[target] = {};
+					order.push(target);
+				}
+				var slot = exception ? "exception" : "normal";
+				if (!found[target][slot]) {
+					found[target][slot] = edges;
+				}
+			}
+			function follow(target, exception, edges) {
+				if (isStop(target)) {
+					reach(target, exception, edges);
+					return;
+				}
+				if (!known[target]) {
+					// 없는 step을 가리키는 화살표는 전체 보기에서 빨간 상자로 보인다. 업무 보기에서는 뺀다.
+					return;
+				}
+				var key = target + "|" + (exception ? 1 : 0);
+				if (!visited[key]) {
+					visited[key] = true;
+					queue.push({ id: target, exception: exception, edges: edges });
+				}
+			}
+			firstEdges.forEach(function (edge) {
+				follow(edge.target, edge.exception, [edge.hop]);
+			});
+			while (queue.length > 0) {
+				var item = queue.shift();
+				var tool = stepById(item.id);
+				outgoing(tool).forEach(function (edge) {
+					var hop = { from: tool.id, kind: edge.kind, route: edge.route, label: edgeLabelOf(tool, edge.kind, edge.route) };
+					follow(edge.target, item.exception || isExceptionEdge(tool, edge.kind), item.edges.concat([hop]));
+				});
+			}
+			order.forEach(function (target) {
+				var slot = found[target];
+				if (slot.normal) {
+					result.push({ from: sourceId, to: target, normal: true, edges: slot.normal });
+				} else {
+					result.push({ from: sourceId, to: target, normal: false, edges: slot.exception });
+				}
+			});
+		}
+		if (list.length > 0) {
+			walkFrom(START_ID, [{ target: list[0].id, exception: false, hop: { from: START_ID, kind: "start", route: null, label: "" } }]);
+		}
+		list.forEach(function (step) {
+			if (!isBizStep(step)) {
+				return;
+			}
+			walkFrom(step.id, outgoing(step).map(function (edge) {
+				return {
+					target: edge.target,
+					exception: isExceptionEdge(step, edge.kind),
+					hop: { from: step.id, kind: edge.kind, route: edge.route, label: edgeLabelOf(step, edge.kind, edge.route) }
+				};
+			}));
+		});
+		return result;
+	}
+
+	/**
+	 * <pre>
+	 * 업무 보기의 그림 재료를 만듭니다.
+	 *  - 노드: 업무 step을 흐름 순서(name 앞 순번과 같은 순서)로.
+	 *  - 줄기: 시작에서 END까지 정상 길로 어떻게 가도 꼭 지나는 업무 step(예: 리뷰, 각 승인, 개발).
+	 *    흐름 순번에는 곁가지(고치기, 다시 하기)가 섞여 있어 순번만으로는 정상 흐름을 가릴 수 없다.
+	 *  - 기본으로 그리는 화살표: 노드마다 '이어지는 길' 하나와, 들어오는 화살표가 하나도 없는 노드에 들어오는 길 하나.
+	 *    이어지는 길은 정상 길 가운데 END → 뒤의 줄기 step → 뒤의 고치기 아닌 step → 앞의 고치기 아닌 step → 뒤의 아무 step 차례로,
+	 *    같은 차례 안에서는 흐름 순서가 가장 가까운 것을 고른다.
+	 *    고치기 step은 횟수 한도(limit)가 있는 step이다(재작업·보완처럼 되돌아오는 곳).
+	 *  - 나머지 길은 노드를 고르거나 [모든 길]을 켜면 보인다.
+	 * </pre>
+	 */
+	function bizModel() {
+		var order = flowOrderSteps().filter(isBizStep);
+		var rank = {};
+		rank[START_ID] = -1;
+		order.forEach(function (step, i) {
+			rank[step.id] = i;
+		});
+		var paths = bizPaths();
+		// 같은 두 끝의 길은 화살표 하나로 그린다.
+		var pairs = {};
+		var pairKeys = [];
+		paths.forEach(function (path) {
+			var key = path.from + ">" + path.to;
+			if (!pairs[key]) {
+				pairs[key] = { key: key, from: path.from, to: path.to, paths: [], normal: false, main: false, entry: false };
+				pairKeys.push(key);
+			}
+			pairs[key].paths.push(path);
+			pairs[key].normal = pairs[key].normal || path.normal;
+		});
+		var pairList = pairKeys.map(function (key) {
+			return pairs[key];
+		});
+		var spine = bizSpine(order, pairList);
+		var onSpine = {};
+		spine.forEach(function (id) {
+			onSpine[id] = true;
+		});
+		function isFixer(id) {
+			var step = stepById(id);
+			return !!(step && step.limit);
+		}
+		function rankOf(id) {
+			return rank[id] === undefined ? order.length : rank[id];
+		}
+		function pickMain(from) {
+			var own = rankOf(from);
+			var candidates = pairList.filter(function (pair) {
+				return pair.from === from && pair.normal && pair.to !== from && pair.to !== FAIL_ID;
+			});
+			var tests = [
+				function (pair) { return pair.to === END_ID && from !== START_ID; },
+				function (pair) { return onSpine[pair.to] && rankOf(pair.to) > own; },
+				function (pair) { return pair.to !== END_ID && rankOf(pair.to) > own && !isFixer(pair.to); },
+				function (pair) { return pair.to !== END_ID && rankOf(pair.to) < own && !isFixer(pair.to); },
+				function (pair) { return pair.to !== END_ID && rankOf(pair.to) > own; },
+				function () { return true; }
+			];
+			for (var t = 0; t < tests.length; t++) {
+				var hits = candidates.filter(tests[t]);
+				if (hits.length > 0) {
+					hits.sort(function (a, b) {
+						return Math.abs(rankOf(a.to) - own) - Math.abs(rankOf(b.to) - own);
+					});
+					return hits[0];
+				}
+			}
+			return null;
+		}
+		var mainOf = {};
+		[START_ID].concat(order.map(function (step) {
+			return step.id;
+		})).forEach(function (id) {
+			var pair = pickMain(id);
+			if (pair) {
+				pair.main = true;
+				mainOf[id] = pair;
+			}
+		});
+		// 들어오는 화살표가 하나도 없는 노드에는 흐름 순서상 가장 앞의 출발점에서 오는 길 하나를 보인다(정상 길 먼저).
+		var shownIn = {};
+		pairList.forEach(function (pair) {
+			if (pair.main) {
+				shownIn[pair.to] = true;
+			}
+		});
+		order.forEach(function (step) {
+			if (shownIn[step.id]) {
+				return;
+			}
+			var incoming = pairList.filter(function (pair) {
+				return pair.to === step.id && pair.from !== step.id;
+			});
+			incoming.sort(function (a, b) {
+				if (a.normal !== b.normal) {
+					return a.normal ? -1 : 1;
+				}
+				return rankOf(a.from) - rankOf(b.from);
+			});
+			if (incoming.length > 0) {
+				incoming[0].entry = true;
+				shownIn[step.id] = true;
+			}
+		});
+		return { order: order, rank: rank, pairs: pairs, pairKeys: pairKeys, mainOf: mainOf, spine: spine };
+	}
+
+	/**
+	 * <pre>
+	 * 줄기: 시작에서 END까지 정상 길로 갈 때 꼭 지나는 업무 step을 흐름 순서로 돌려줍니다.
+	 * step 하나를 빼 보고, 그래도 END에 닿으면 꼭 지나는 step이 아닙니다(노드가 수십 개라 하나씩 빼 봐도 충분히 빠릅니다).
+	 * 정상 길로 END에 닿지 않는 Workflow면 빈 목록입니다.
+	 * </pre>
+	 */
+	function bizSpine(order, pairList) {
+		function reachesEnd(skip) {
+			var seen = {};
+			var queue = [START_ID];
+			seen[START_ID] = true;
+			while (queue.length > 0) {
+				var at = queue.shift();
+				if (at === END_ID) {
+					return true;
+				}
+				pairList.forEach(function (pair) {
+					if (pair.normal && pair.from === at && pair.to !== skip && !seen[pair.to]) {
+						seen[pair.to] = true;
+						queue.push(pair.to);
+					}
+				});
+			}
+			return false;
+		}
+		if (!reachesEnd(null)) {
+			return [];
+		}
+		return order.filter(function (step) {
+			return !reachesEnd(step.id);
+		}).map(function (step) {
+			return step.id;
+		});
+	}
+
+	/** 줄기 높이에 곁가지를 한 줄에 몇 개까지 놓을지(넘으면 아래 줄로) */
+	var BIZ_SIDE_PER_LINE = 4;
+
+	/**
+	 * <pre>
+	 * 업무 보기의 자리를 정합니다.
+	 * 시작과 줄기 step을 왼쪽 첫 칸에 위에서 아래로 놓습니다.
+	 * 나머지 노드는 기본으로 보이는 들어오는 화살표의 출발 노드가 속한 줄기 높이의 오른쪽에, 한 줄에 BIZ_SIDE_PER_LINE개씩 놓습니다.
+	 * 출발 노드를 정할 수 없으면 흐름 순서가 바로 앞인 줄기 높이에 놓습니다.
+	 * </pre>
+	 * @return {positions: {id: {x, y}}, cell: {id: {row, col}}}
+	 */
+	function bizLayout(model) {
+		var bands = [START_ID].concat(model.spine);
+		var bandOf = {};
+		bands.forEach(function (id, i) {
+			bandOf[id] = i;
+		});
+		var members = bands.map(function () {
+			return [];
+		});
+		// 곁가지마다 줄기 높이를 정한다. 출발 노드가 곁가지면 그 곁가지의 높이를 따른다.
+		var waiting = model.order.map(function (step) {
+			return step.id;
+		}).filter(function (id) {
+			return bandOf[id] === undefined;
+		});
+		var progress = true;
+		while (waiting.length > 0 && progress) {
+			progress = false;
+			waiting = waiting.filter(function (id) {
+				var anchor = null;
+				model.pairKeys.forEach(function (key) {
+					var pair = model.pairs[key];
+					if (anchor === null && pair.to === id && (pair.main || pair.entry) && bandOf[pair.from] !== undefined) {
+						anchor = pair.from;
+					}
+				});
+				if (anchor === null) {
+					return true;
+				}
+				bandOf[id] = bandOf[anchor];
+				members[bandOf[id]].push(id);
+				progress = true;
+				return false;
+			});
+		}
+		waiting.forEach(function (id) {
+			var band = 0;
+			bands.forEach(function (spineId, i) {
+				if (model.rank[spineId] <= model.rank[id]) {
+					band = i;
+				}
+			});
+			bandOf[id] = band;
+			members[band].push(id);
+		});
+		var cell = {};
+		var line = 0;
+		bands.forEach(function (id, i) {
+			cell[id] = { row: line, col: 0 };
+			members[i].forEach(function (side, k) {
+				cell[side] = { row: line + Math.floor(k / BIZ_SIDE_PER_LINE), col: 1 + (k % BIZ_SIDE_PER_LINE) };
+			});
+			line += Math.max(1, Math.ceil(members[i].length / BIZ_SIDE_PER_LINE));
+		});
+		var colWidth = STEP_W + BIZ_GAP.x;
+		var rowHeight = STEP_H + BIZ_GAP.y;
+		var positions = {};
+		Object.keys(cell).forEach(function (id) {
+			positions[id] = { x: 40 + cell[id].col * colWidth, y: 40 + cell[id].row * rowHeight };
+		});
+		// 동그라미(시작)는 노드 칸 가운데에
+		positions[START_ID] = { x: 40 + Math.round((STEP_W - TERM_SIZE) / 2), y: 40 };
+		cell[END_ID] = { row: line, col: 0 };
+		positions[END_ID] = { x: positions[START_ID].x, y: 40 + line * rowHeight };
+		cell[FAIL_ID] = { row: line, col: BIZ_SIDE_PER_LINE + 1 };
+		positions[FAIL_ID] = { x: positions[START_ID].x + (BIZ_SIDE_PER_LINE + 1) * colWidth, y: 40 + line * rowHeight };
+		return { positions: positions, cell: cell };
+	}
+
+	/** 업무 보기 화살표의 연결점: 줄과 칸의 차이로 고릅니다. */
+	function bizPorts(a, b) {
+		if (!a || !b) {
+			return { source: "out", target: "in" };
+		}
+		if (a.row === b.row) {
+			return b.col > a.col ? { source: "right", target: "left" } : { source: "left", target: "right" };
+		}
+		if (b.row > a.row) {
+			return { source: "out", target: "in" };
+		}
+		// 되돌아 올라가는 길: 줄기(첫 칸)끼리는 왼쪽으로, 아니면 오른쪽으로 돌아간다.
+		return b.col === 0 && a.col === 0 ? { source: "left", target: "left" } : { source: "right", target: "right" };
+	}
+
+	/** 화살표 하나(같은 두 끝의 길 묶음)에 붙일 글자: 첫 화살표의 이름과 숨은 step 수. */
+	function bizPairLabel(pair) {
+		var path = bizBestPath(pair);
+		var hidden = path.edges.length - 1;
+		var text = path.edges[0].label || "";
+		if (hidden > 0) {
+			text += (text ? " · " : "") + "숨은 step " + hidden;
+		}
+		return text;
+	}
+
+	/** 같은 두 끝의 길 가운데 대표 길: 정상 길이 먼저, 그 안에서 짧은 것. */
+	function bizBestPath(pair) {
+		var list = pair.paths.slice();
+		list.sort(function (a, b) {
+			if (a.normal !== b.normal) {
+				return a.normal ? -1 : 1;
+			}
+			return a.edges.length - b.edges.length;
+		});
+		return list[0];
+	}
+
+	function bizEdgeId(from, to) {
+		return "biz|" + from + "|" + to;
+	}
+
+	/** 업무 보기로 다시 그립니다(redraw()가 부릅니다). */
+	function redrawBiz() {
+		if (selected && selected.type === "step" && !isBizStep(stepById(selected.id))) {
+			selected = null;
+		}
+		if (selected && selected.type !== "step" && selected.type !== "bizedge") {
+			selected = null;
+		}
+		var model = bizModel();
+		if (selected && selected.type === "bizedge" && !model.pairs[selected.from + ">" + selected.to]) {
+			selected = null;
+		}
+		var layout = bizLayout(model);
+		var showAll = !!(document.getElementById("wd-biz-all") || {}).checked;
+		var focusId = selected && selected.type === "step" ? selected.id : null;
+		var shown = model.pairKeys.map(function (key) {
+			return model.pairs[key];
+		}).filter(function (pair) {
+			if (pair.from === pair.to) {
+				return false;
+			}
+			if (hideFailEdges && pair.to === FAIL_ID) {
+				return false;
+			}
+			if (selected && selected.type === "bizedge" && selected.from === pair.from && selected.to === pair.to) {
+				return true;
+			}
+			return showAll || pair.main || pair.entry || (focusId !== null && (pair.from === focusId || pair.to === focusId));
+		});
+		var focus = null;
+		if (focusId !== null) {
+			var nodes = {};
+			shown.forEach(function (pair) {
+				if (pair.from === focusId) {
+					nodes[pair.to] = (nodes[pair.to] || 0) | FOCUS_NEXT;
+				}
+				if (pair.to === focusId) {
+					nodes[pair.from] = (nodes[pair.from] || 0) | FOCUS_PREV;
+				}
+			});
+			focus = { id: focusId, nodes: nodes };
+		} else if (selected && selected.type === "bizedge") {
+			var edgeNodes = {};
+			edgeNodes[selected.to] = FOCUS_NEXT;
+			focus = { id: selected.from, nodes: edgeNodes, edgeId: bizEdgeId(selected.from, selected.to) };
+		}
+		var cells = [];
+		var terminals = [[START_ID, "시작", "#007b9d"], [END_ID, "END", "#15803d"], [FAIL_ID, "FAIL", "#b91c1c"]];
+		terminals.forEach(function (t) {
+			cells.push(graph.createNode(focusNode(terminalNodeConfig(t[0], t[1], t[2], layout.positions[t[0]]), focus)));
+		});
+		model.order.forEach(function (step) {
+			var config = stepNodeConfig(step, layout.positions[step.id] || { x: 0, y: 0 });
+			config.data = { kind: "bizstep", type: step.type };
+			// 업무 보기에서는 선을 새로 잇지 않으므로 연결점을 숨긴다.
+			config.ports = { groups: PORT_GROUPS, items: PORTS.map(function (port) {
+				return { id: port, group: port, attrs: { circle: { r: 0, magnet: false } } };
+			}) };
+			cells.push(graph.createNode(focusNode(config, focus)));
+		});
+		shown.forEach(function (pair) {
+			var style = pair.normal ? (pair.main ? EDGE_STYLES.next : EDGE_STYLES.route) : (bizBestPath(pair).edges.some(function (hop) {
+				return hop.kind === "limitOver";
+			}) ? EDGE_STYLES.limitOver : EDGE_STYLES.onFailure);
+			var ports = bizPorts(layout.cell[pair.from], layout.cell[pair.to]);
+			var isPicked = selected && selected.type === "bizedge" && selected.from === pair.from && selected.to === pair.to;
+			// 글자는 줄기 사이의 선, 고른 노드·선에 이어진 선, [모든 길]일 때만 붙인다(곁가지 선마다 붙이면 글자가 그림을 덮는다).
+			var spineEdge = pair.main && (pair.from === START_ID || model.spine.indexOf(pair.from) >= 0) && (pair.to === END_ID || model.spine.indexOf(pair.to) >= 0);
+			var related = isPicked || (focusId !== null && (pair.from === focusId || pair.to === focusId));
+			var label = spineEdge || related || showAll ? bizPairLabel(pair) : "";
+			var config = {
+				shape: "edge",
+				id: bizEdgeId(pair.from, pair.to),
+				source: { cell: pair.from, port: ports.source },
+				target: { cell: pair.to, port: ports.target },
+				router: routerOf(ports.source, ports.target, false),
+				connector: LINE_STYLES[lineStyle].connector,
+				zIndex: 1,
+				data: { kind: "bizedge", from: pair.from, to: pair.to },
+				attrs: {
+					line: {
+						stroke: isPicked ? "#007b9d" : style.stroke,
+						strokeWidth: isPicked ? 3 : (pair.main ? 2.2 : 1.6),
+						strokeDasharray: style.dash,
+						targetMarker: { name: "block", width: 10, height: 7 }
+					}
+				},
+				labels: label ? [{ position: pair.to === FAIL_ID ? { distance: 28 } : undefined, attrs: { text: { text: shorten(label, 26), fill: style.stroke, fontSize: 11 } } }] : []
+			};
+			cells.push(graph.createEdge(focusEdge(config, pair.from, pair.to, focus)));
+		});
+		if (selection) {
+			selection.clean();
+		}
+		graph.resetCells(cells);
+	}
+
+	/** 길 하나를 '조건 → 조건 → …' 글로 씁니다. 지나간 TOOL step은 이름으로 적습니다. */
+	function bizPathText(path) {
+		var parts = [];
+		path.edges.forEach(function (hop, i) {
+			if (i === 0) {
+				if (hop.label) {
+					parts.push("<b>" + escapeHtml(hop.label) + "</b>");
+				}
+				return;
+			}
+			parts.push(stepLink(hop.from) + (hop.label ? " <b>" + escapeHtml(hop.label) + "</b>" : ""));
+		});
+		return parts.length ? parts.join(" → ") : "<span class=\"ai-hint\">바로</span>";
+	}
+
+	/** 업무 보기에서 고른 것이 없을 때의 설정 칸: 읽는 법과 개수 */
+	function showBizWorkflowPanel() {
+		var model = bizModel();
+		var total = steps().filter(function (step) {
+			return step && step.id;
+		}).length;
+		var hiddenSteps = total - model.order.length;
+		var html = "<h4>업무 보기</h4>"
+			+ (model.order.length === 0 ? "<p class=\"ai-hint\">이 Workflow에는 AGENT·SUPERVISOR·ROUTER·APPROVAL step이 없어 시작과 끝만 보입니다.</p>" : "")
+			+ "<p>사람과 Agent가 일하는 step " + model.order.length + "개만 노드로 그렸습니다. TOOL step " + hiddenSteps + "개는 화살표 안에 접혀 있습니다.</p>"
+			+ "<ul class=\"wd-biz-help\">"
+			+ "<li>굵은 선: 흐름이 이어지는 길(노드마다 하나)</li>"
+			+ "<li>주황 선: 다른 노드에서 처음 들어오는 길</li>"
+			+ "<li>빨간·회색 점선: 실패·한도 초과로만 가는 길</li>"
+			+ "<li>선 위 글자: 첫 갈래 이름과 숨은 step 수(줄기 사이의 선과 고른 노드의 선에만)</li>"
+			+ "<li>왼쪽 첫 칸(줄기): 시작에서 END까지 어느 길로 가도 꼭 지나는 step. 오른쪽은 그 높이에서 갈라지는 곁가지</li>"
+			+ "<li>노드를 누르면 그 노드의 모든 길이 보입니다. 위의 [모든 길]을 켜면 처음부터 다 보입니다.</li>"
+			+ "<li>선을 누르면 숨은 step과 조건이 오른쪽에 나옵니다.</li>"
+			+ "</ul>"
+			+ "<p class=\"ai-hint\">업무 보기는 보기만 합니다. 고치려면 [업무 보기]를 끄거나, 노드·선을 고른 뒤 [전체 보기에서 보기]를 누르십시오."
+			+ " 같은 두 노드 사이에 길이 여럿이면 가장 짧은 길만 보입니다.</p>";
+		els.props.innerHTML = html;
+	}
+
+	/** 업무 보기에서 노드를 골랐을 때: 나가는 길과 들어오는 길을 조건과 함께 */
+	function showBizStepPanel(step) {
+		var model = bizModel();
+		var outRows = [];
+		var inRows = [];
+		model.pairKeys.forEach(function (key) {
+			var pair = model.pairs[key];
+			var path = bizBestPath(pair);
+			var mark = pair.normal ? "" : " <span class=\"wd-biz-exception\">(실패·한도 초과로만)</span>";
+			if (pair.from === step.id) {
+				outRows.push("<tr><td>" + bizPathText(path) + mark + "</td><td>" + stepLink(pair.to) + "</td></tr>");
+			}
+			if (pair.to === step.id && pair.from !== step.id) {
+				inRows.push("<tr><td>" + (pair.from === START_ID ? "<b>시작</b>" : stepLink(pair.from)) + "</td><td>" + bizPathText(path) + mark + "</td></tr>");
+			}
+		});
+		var target = step.agent || step.tool || (step.approval && step.approval.approverRole ? "승인자 " + step.approval.approverRole : "");
+		var html = "<h4>" + escapeHtml(step.name || step.id) + "</h4>"
+			+ "<p>" + escapeHtml(step.type) + (target ? " · " + escapeHtml(target) : "") + " <span class=\"wd-step-id\">(" + escapeHtml(step.id) + ")</span></p>"
+			+ "<h4>나가는 길 " + outRows.length + "</h4>"
+			+ (outRows.length ? "<table class=\"wd-biz-table\"><colgroup><col style=\"width: 64%\" /><col /></colgroup><tr><th>조건(지나가는 step)</th><th>가는 곳</th></tr>" + outRows.join("") + "</table>" : "<p class=\"ai-hint\">없음</p>")
+			+ "<h4>들어오는 길 " + inRows.length + "</h4>"
+			+ (inRows.length ? "<table class=\"wd-biz-table\"><colgroup><col style=\"width: 36%\" /><col /></colgroup><tr><th>오는 곳</th><th>조건(지나가는 step)</th></tr>" + inRows.join("") + "</table>" : "<p class=\"ai-hint\">없음</p>")
+			+ "<p class=\"ai-hint\">같은 곳으로 가는 길이 여럿이면 가장 짧은 길만 적었습니다.</p>"
+			+ "<div class=\"wd-inline-actions\"><button type=\"button\" id=\"wd-biz-open-btn\">전체 보기에서 보기</button></div>";
+		els.props.innerHTML = html;
+		bindBizLinks();
+		document.getElementById("wd-biz-open-btn").addEventListener("click", function () {
+			openInFullView([step.id], { type: "step", id: step.id });
+		});
+	}
+
+	/** 업무 보기에서 선을 골랐을 때: 그 선에 접힌 길과 숨은 step */
+	function showBizEdgePanel(edge) {
+		var model = bizModel();
+		var pair = model.pairs[edge.from + ">" + edge.to];
+		var path = bizBestPath(pair);
+		var hidden = path.edges.slice(1).map(function (hop) {
+			return hop.from;
+		});
+		var html = "<h4>업무 보기의 선</h4>"
+			+ "<p>" + (edge.from === START_ID ? "<b>시작</b>" : stepLink(edge.from)) + " → " + stepLink(edge.to) + "</p>"
+			+ "<p>" + (pair.normal ? "정상 길" : "<span class=\"wd-biz-exception\">실패·한도 초과로만 가는 길</span>") + "</p>"
+			+ "<h4>조건(지나가는 step)</h4><p>" + bizPathText(path) + "</p>"
+			+ "<h4>숨은 step " + hidden.length + "</h4>"
+			+ (hidden.length ? "<ol class=\"wd-biz-hidden\">" + hidden.map(function (id) {
+				var step = stepById(id);
+				return "<li>" + stepLink(id) + (step && step.tool ? " <span class=\"wd-help\">" + escapeHtml(step.tool) + "</span>" : "") + "</li>";
+			}).join("") + "</ol>" : "<p class=\"ai-hint\">없음(바로 이어짐)</p>")
+			+ "<p class=\"ai-hint\">같은 두 노드 사이의 길이 여럿이면 가장 짧은 길만 적었습니다. [전체 보기에서 보기]를 누르면 위의 step들을 고른 채로 전체 그림에 보입니다."
+			+ " 그 자리에서 화살표를 골라 [여기에 step 넣기]로 step을 끼워 넣을 수 있습니다.</p>"
+			+ "<div class=\"wd-inline-actions\"><button type=\"button\" id=\"wd-biz-open-btn\">전체 보기에서 보기</button></div>";
+		els.props.innerHTML = html;
+		bindBizLinks();
+		document.getElementById("wd-biz-open-btn").addEventListener("click", function () {
+			var first = path.edges[0];
+			if (hidden.length > 0) {
+				openInFullView(hidden, null);
+			} else if (first.kind === "start") {
+				openInFullView([edge.to], { type: "step", id: edge.to });
+			} else {
+				openInFullView([edge.from, edge.to], { type: "edge", from: first.from, kind: first.kind, route: first.route });
+			}
+		});
+	}
+
+	/** 업무 보기 설정 칸의 step 링크: 업무 step이면 업무 보기에서 고르고, TOOL step이면 전체 보기로 넘어가 고릅니다. */
+	function bindBizLinks() {
+		Array.prototype.forEach.call(els.props.querySelectorAll("[data-step-goto]"), function (link) {
+			link.addEventListener("click", function () {
+				var id = link.getAttribute("data-step-goto");
+				var step = stepById(id);
+				if (!step) {
+					return;
+				}
+				if (!isBizStep(step)) {
+					openInFullView([id], { type: "step", id: id });
+					return;
+				}
+				selected = { type: "step", id: id };
+				redraw();
+				showPanel();
+				var node = graph.getCellById(id);
+				if (node) {
+					graph.centerCell(node);
+				}
+			});
+		});
+	}
+
+	/**
+	 * 업무 보기를 끄고 전체 보기에서 step들을 보여 줍니다.
+	 * pick이 있으면 그것을 고르고, 없으면 ids를 영역 선택으로 함께 골라 둡니다. 그림은 그 step들이 보이게 맞춥니다.
+	 */
+	function openInFullView(ids, pick) {
+		setBizView(false);
+		selected = pick;
+		redraw();
+		showPanel();
+		var cells = ids.map(function (id) {
+			return graph.getCellById(id);
+		}).filter(function (cell) {
+			return !!cell;
+		});
+		if (cells.length === 0) {
+			return;
+		}
+		if (!pick && selection) {
+			selection.select(cells);
+			showMessage("info", "업무 보기의 선에 숨어 있던 step " + cells.length + "개를 골라 두었습니다. 화살표를 누르면 [여기에 step 넣기]로 그 사이에 step을 넣을 수 있습니다.");
+		}
+		var box = graph.getCellsBBox(cells);
+		if (box) {
+			graph.zoomToRect({ x: box.x - 120, y: box.y - 120, width: box.width + 240, height: box.height + 240 }, { maxScale: 1 });
+		}
+	}
+
+	/** 업무 보기를 켜거나 끕니다. 고르던 것이 새 보기에 없으면 풉니다. */
+	function setBizView(on) {
+		bizView = !!on;
+		var box = document.getElementById("wd-biz-view");
+		if (box) {
+			box.checked = bizView;
+		}
+		var allLabel = document.getElementById("wd-biz-all-label");
+		if (allLabel) {
+			allLabel.style.display = bizView ? "" : "none";
+		}
+		if (els.graphBox) {
+			els.graphBox.className = "wd-graph-box" + (bizView ? " wd-biz-on" : "");
+		}
+		try {
+			window.localStorage.setItem(BIZ_VIEW_KEY, bizView ? "1" : "");
+		} catch (e) {
+			// 기억하지 못해도 지금 화면에는 반영한다.
+		}
+		if (bizView && selected && (selected.type !== "step" || !isBizStep(stepById(selected.id)))) {
+			selected = null;
+		}
+		if (!bizView && selected && selected.type === "bizedge") {
+			selected = null;
+		}
+	}
+
+	/** 업무 보기에서 고치는 동작을 막을 때 알립니다. 막았으면 true. */
+	function blockedInBizView() {
+		if (!bizView) {
+			return false;
+		}
+		showMessage("info", "업무 보기는 보기만 합니다. 고치려면 [업무 보기]를 끄십시오.");
+		return true;
+	}
+
+	/* ====================================================================
+	 * 화살표 사이에 step 넣기
+	 * ==================================================================== */
+
+	/**
+	 * <pre>
+	 * 고른 화살표(from → 갈 곳) 사이에 새 step을 넣습니다.
+	 * 화살표는 새 step으로 가게 바꾸고, 새 step은 원래 갈 곳으로 이어 줍니다(TOOL·AGENT·SUPERVISOR는 next,
+	 * ROUTER는 경로 '경로1', APPROVAL은 결정 APPROVED). 실패하면 갈 곳(onFailure)은 업무 판단이라 비워 두고 알립니다.
+	 * 새 step은 YAML 목록에서 출발 step 바로 뒤에, 그림에서는 두 노드 가운데에 놓습니다.
+	 * 출발 step과 갈 곳이 같은 구간이면 새 step도 그 구간에 넣습니다.
+	 * </pre>
+	 */
+	function insertStepOnEdge(edge, type) {
+		var step = stepById(edge.from);
+		if (!step) {
+			return;
+		}
+		var current = outgoing(step).filter(function (e) {
+			return e.kind === edge.kind && (e.route || null) === (edge.route || null);
+		})[0];
+		if (!current) {
+			return;
+		}
+		var target = current.target;
+		var newId = null;
+		change(function () {
+			newId = nextStepId();
+			var added = { id: newId, type: type };
+			if (type === "AGENT" || type === "SUPERVISOR" || type === "ROUTER") {
+				added["with"] = "${input}";
+			}
+			if (type === "APPROVAL") {
+				added.approval = { approverRole: "PL" };
+				added.routes = { APPROVED: target };
+			} else if (type === "ROUTER") {
+				added.routes = { "경로1": target };
+			} else {
+				added.next = target;
+			}
+			if (edge.kind === "route") {
+				step.routes[edge.route] = newId;
+			} else if (edge.kind === "rejectTo") {
+				step.approval.rejectTo = newId;
+			} else if (edge.kind === "limitOver") {
+				step.limit.over = newId;
+			} else {
+				step[edge.kind] = newId;
+			}
+			var list = steps();
+			list.splice(list.indexOf(step) + 1, 0, added);
+			// 꺾는 점과 연결점은 원래 갈 곳을 향한 것이라 버린다.
+			var oldKey = edgeKey(edge.from, edge.kind, edge.route);
+			delete edgeVertices[oldKey];
+			delete edgePorts[oldKey];
+			var a = positions[edge.from] || { x: 0, y: 0 };
+			var b = positions[target] || { x: a.x, y: a.y + 2 * STEP_H + 60 };
+			positions[newId] = { x: Math.round((a.x + b.x) / 2) + 30, y: Math.round((a.y + b.y) / 2) };
+			var group = groupOf(edge.from);
+			if (group && group === groupOf(target)) {
+				group.steps.push(newId);
+			}
+			selected = { type: "step", id: newId };
+		});
+		if (newId && stepById(newId)) {
+			showMessage("ok", newId + " step을 " + edge.from + "와 " + target + " 사이에 넣었습니다. 오른쪽 칸에서 부를 "
+				+ (type === "TOOL" ? "Tool" : (type === "APPROVAL" ? "승인 설정" : "Agent")) + "과 이름, 실패하면 갈 곳(onFailure)을 정하십시오."
+				+ " 자리가 겹치면 [자동 배치]를 누르십시오.");
+		}
+	}
+
+	/* ====================================================================
 	 * 구간: step 묶음을 상자로 보여 주고, 접으면 노드 하나로 줄입니다.
 	 * 그림에만 쓰는 값이라 정의 파일(YAML)과 실행에는 영향이 없습니다.
 	 * ==================================================================== */
@@ -2275,7 +3057,7 @@ var DstoneAiDesigner = (function () {
 
 	/** [구간으로 묶기]: 영역 선택한 step들(없으면 고른 step 하나)을 묶습니다. */
 	function groupSelectedSteps() {
-		if (!doc) {
+		if (!doc || blockedInBizView()) {
 			return;
 		}
 		var ids = selection.getSelectedCells().filter(function (cell) {
@@ -3759,6 +4541,17 @@ var DstoneAiDesigner = (function () {
 			els.props.innerHTML = "";
 			return;
 		}
+		if (bizView) {
+			if (selected && selected.type === "step" && isBizStep(stepById(selected.id))) {
+				showBizStepPanel(stepById(selected.id));
+			} else if (selected && selected.type === "bizedge") {
+				showBizEdgePanel(selected);
+			} else {
+				selected = null;
+				showBizWorkflowPanel();
+			}
+			return;
+		}
 		if (selected && selected.type === "step" && stepById(selected.id)) {
 			showStepPanel(stepById(selected.id));
 		} else if (selected && selected.type === "edge" && stepById(selected.from)) {
@@ -4217,11 +5010,18 @@ var DstoneAiDesigner = (function () {
 		var bends = edgeVertices[edgeKey(edge.from, edge.kind, edge.route)] || [];
 		html += "<p class=\"ai-hint wd-bend-help\">꺾는 점: 그림에서 이 화살표의 선 위를 끌면 점이 생기고, 점을 끌면 옮겨지고, 점을 두 번 누르면 지워집니다. 선 모양이 직선·곡선이면 점을 그대로 잇고, 직각이면 점을 지나는 직각 선이 됩니다. 점은 노드 위치와 함께 저장되고, [자동 배치]를 누르면 자동 배치가 새로 정한 점으로 바뀝니다."
 			+ " 지금 " + bends.length + "개" + (bends.length ? " <button type=\"button\" class=\"kn-plain\" id=\"wd-clear-bends-btn\">꺾는 점 모두 지우기</button>" : "") + "</p>";
+		html += row("여기에 step 넣기", "이 화살표 사이에 새 step을 넣습니다. 새 step은 원래 갈 곳(" + current.target + ")으로 이어지고, 실패하면 갈 곳은 넣은 뒤 정합니다.",
+			"<select id=\"wd-insert-type\">" + ["TOOL", "AGENT", "SUPERVISOR", "ROUTER", "APPROVAL"].map(function (type) {
+				return "<option value=\"" + type + "\">" + type + "</option>";
+			}).join("") + "</select> <button type=\"button\" class=\"kn-plain\" id=\"wd-insert-step-btn\">넣기</button>");
 		html += "<div class=\"wd-inline-actions\"><button type=\"button\" class=\"kn-plain\" id=\"wd-delete-edge-btn\">이 화살표 지우기</button>"
 			+ "<button type=\"button\" class=\"kn-plain\" id=\"wd-back-step-btn\">" + escapeHtml(edge.from) + " step 설정</button></div>";
 		els.props.innerHTML = html;
 		bindStepLinks();
 
+		document.getElementById("wd-insert-step-btn").addEventListener("click", function () {
+			insertStepOnEdge(edge, document.getElementById("wd-insert-type").value);
+		});
 		document.getElementById("wd-edge-kind").addEventListener("change", function (e) {
 			var kind = e.target.value;
 			change(function () {
@@ -6037,7 +6837,7 @@ var DstoneAiDesigner = (function () {
 		document.getElementById("wd-rename-btn").addEventListener("click", renameCurrentWorkflow);
 		document.getElementById("wd-reload-btn").addEventListener("click", reloadEngine);
 		document.getElementById("wd-layout-btn").addEventListener("click", function () {
-			if (!doc) {
+			if (!doc || blockedInBizView()) {
 				return;
 			}
 			// 노드가 모두 움직이므로 손으로 놓은 꺾는 점·연결점도 버리고, 자동 배치가 새로 정한 것으로 바꾼다.
@@ -6048,7 +6848,7 @@ var DstoneAiDesigner = (function () {
 			graph.zoomToFit({ padding: 30, maxScale: 1 });
 		});
 		document.getElementById("wd-reroute-btn").addEventListener("click", function () {
-			if (!doc) {
+			if (!doc || blockedInBizView()) {
 				return;
 			}
 			// 노드는 그대로 두고, 손으로 놓은 꺾는 점·연결점은 버리고 새로 정한다.
@@ -6072,6 +6872,22 @@ var DstoneAiDesigner = (function () {
 		document.getElementById("wd-check-btn").addEventListener("click", checkWorkflow);
 		document.getElementById("wd-save-btn").addEventListener("click", saveWorkflow);
 		document.getElementById("wd-yaml-apply-btn").addEventListener("click", applyYaml);
+		var bizBox = document.getElementById("wd-biz-view");
+		try {
+			bizView = window.localStorage.getItem(BIZ_VIEW_KEY) === "1";
+		} catch (e) {
+			// 브라우저 저장소를 쓸 수 없으면 전체 보기로 시작한다.
+		}
+		setBizView(bizView);
+		bizBox.addEventListener("change", function () {
+			setBizView(bizBox.checked);
+			redraw();
+			showPanel();
+			graph.zoomToFit({ padding: 30, maxScale: 1 });
+		});
+		document.getElementById("wd-biz-all").addEventListener("change", function () {
+			redraw();
+		});
 		document.getElementById("wd-hide-fail").addEventListener("change", function (e) {
 			hideFailEdges = e.target.checked;
 			redraw();
@@ -6106,6 +6922,9 @@ var DstoneAiDesigner = (function () {
 		Array.prototype.forEach.call(document.querySelectorAll(".wd-palette-item"), function (item) {
 			item.addEventListener("mousedown", function (e) {
 				if (!doc) {
+					return;
+				}
+				if (blockedInBizView()) {
 					return;
 				}
 				var type = item.getAttribute("data-type");

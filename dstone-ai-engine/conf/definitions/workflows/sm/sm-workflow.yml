@@ -3,25 +3,26 @@
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
 # [흐름 한눈에 보기] name 앞 번호가 흐름 순서입니다(괄호는 step id). 디자이너가 [검사]·[저장] 때 다시 매깁니다.
-#   01~03  준비         요청서, 프로젝트ID, 요청서의 리비전(없으면 빈 값), 프로젝트 리비전(step01, 02, 120, 59). 작업 시각은 settings.startTime이 넣습니다
-#   04~10  이어받기     앞선 실행의 문서가 있으면 가져와 요구 명세를 요청서에 맞춤(step80~85, 95, 109, 110)
-#   11~20  요구 명세     분석(이어받았으면 건너뜀, step03) → JSON 저장(step88) → ID 연결 검사(step89~91) → 문서 그리기(step92)
+#   01~04  준비         요청서, 프로젝트ID, 요청서의 리비전(없으면 빈 값), 프로젝트 리비전(step01, 02, 120, 59). 작업 시각은 settings.startTime이 넣습니다
+#   05~08  이어받기     앞선 실행의 문서가 있으면 가져와(step80) 요구 명세를 요청서에 맞춤(step85, 95, 84)
+#   09~16  요구 명세     분석(이어받았으면 건너뜀, step03) → JSON 저장(step88) → ID 연결 검사(step89, 걸리면 고치기 step91) → 문서 그리기(step92)
 #                → 승인에 보일 함축·추정과 질문 요약(step93, 94) → 문서 읽기(step04) → 리뷰(step05)
-#   21~25  영향도        분석서가 있으면 기준 사본과 비교해 명세가 바뀐 곳만 맞추고(step111, 112, 38) 없으면 새로 씀(step08). 기준 사본 남기기(step108).
+#   17~20  영향도        분석서가 있으면 기준 사본과 비교해 명세가 바뀐 곳만 맞추고(step111, 38) 없으면 새로 씀(step08). 기준 사본 남기기(step108).
 #                승인하는 사람이 볼 수 있게 참고 기능 코드를 한 번 모음(step78, 79)
-#   26~35  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 다시 쓰기 step107) → 검사(step104), 걸리면 표 고치기(step105, 106) → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
+#   21~29  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 다시 쓰기 step107) → 검사(step104), 걸리면 표 고치기(step106) → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103)
-#   36~37  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
-#   38~40  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
-#   41~45  설계          설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step115, 116, 37) 없으면 새로 씀(step12) → 기준 사본 남기기(step113, 114)
+#   30~31  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
+#   32~34  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
+#   35~42  설계          설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step115, 117, 37) 없으면 새로 씀(step12) → 기준 사본 남기기(step113)
 #                → 형식·수정 필요 후보 확인(step50) → 승인(step13)
-#   46~64  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 보류 확인 → 컴파일(step18) → JSP 컴파일(step96) → 형식 확인(step53) → 설계서 크기 확인(step86)
-#   65~73  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → FAIL 확인(step36)
-#   74~76  자동 수정      기동 실패 원인 확인(step30), 자동 수정 전 다시 읽기(step32), 자동 수정(step34)
-#   77~82  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77, 97)
-#   85     개발 승인(step19). [승인]이면 끝
-#   곁가지  82 설계 승인의 검증 수준, 83 DDL 반영 승인, 85 재개발 전 다시 읽기, 86 보류 이어서 개발,
-#          87~88 설계서 수정과 형식 고치기, 89 영향도분석서 수정, 90 요구 명세 수정, 91~92 리뷰 불통과 처리
+#   43~57  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86)
+#   58~66  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → FAIL 확인(step36)
+#   67~69  자동 수정      기동 실패 원인 확인(step30), 자동 수정 전 다시 읽기(step32), 자동 수정(step34)
+#   70~74  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
+#   77     개발 승인(step19). [승인]이면 끝
+#   곁가지  75 설계 승인의 검증 수준, 76 DDL 반영 승인, 78 보류 이어서 개발, 79~80 수정 없는 개발 다시 시키기와 승인, 81 재개발 전 다시 읽기,
+#          82~83 설계서 수정과 형식 고치기, 84 영향도분석서 수정, 85 요구 명세 수정, 86~88 영향도분석서 맞춤·새로 씀·기준 사본,
+#          89~90 리뷰 불통과 처리, 91 요구 명세 연결 고치기
 # 화면(디자이너)에는 같은 묶음이 구간 상자로 보입니다(sm-workflow.layout.json의 groups).
 # 한 실행이 실제로 지나온 길은 실행 관리 > 진행 기록에서 줄마다 "← 앞 step · 고른 길"로 보입니다.
 #
@@ -38,7 +39,7 @@
 # [문서 이어받기] 같은 요청의 앞선 실행에서 사람이 바로잡은 문서를 다음 실행이 버리지 않게 합니다(step80~85, 95).
 #   입력 폴더의 carry-over/에 01.customer_requirement.json, 02.impact.md가 있으면 작업 폴더로 복사합니다. 파일은 이 Workflow를 부르는 쪽이 넣습니다.
 #   요구 명세를 이어받으면 새로 쓰지 않고(step03을 건너뜀) 읽어서(step95) 요청서에서 달라진 곳만 고칩니다(step84). 영향도분석서는 step07이 보고
-#   아래 [뒤 문서 맞추기]대로 맞춥니다. 영향도분석서의 기준 사본(02.impact.basis/)도 같은 실행의 것을 함께 이어받습니다(step109, 110. SM 화면이 넣음).
+#   아래 [뒤 문서 맞추기]대로 맞춥니다. 영향도분석서의 기준 사본(02.impact.basis/)도 같은 실행의 것을 함께 이어받습니다(step80. SM 화면이 넣음).
 #   명세 JSON이 깨져 읽지 못하면 처음부터 씁니다(step95의 onFailure).
 #   carry-over/가 없으면 전처럼 처음부터 씁니다. 리뷰에서 [고객요청사항 재분석]을 고르면 이어받은 명세도 새로 씁니다.
 #   3.0.0 전의 실행이 남긴 01.customer_requirement.md(TASK 표)는 이어받지 않습니다. 명세는 새로 만듭니다.
@@ -65,9 +66,9 @@
 #
 # [뒤 문서 맞추기] 맞추는 Agent에는 "앞 문서에서 바뀐 줄"만 넘깁니다. 두 문서 전체를 대조해 어긋난 곳을 찾으라고 하면 끝이 없어서,
 #   2026-12-10 실행 cded406c에서 명세가 하나도 바뀌지 않았는데도 추론만 6만 토큰씩 쓰고 맴돌다 네 번 모두 실패했습니다(모델 두 가지에서 같음).
-#   - 뒤 문서를 쓰거나 맞춘 직후, 그때 기준으로 삼은 앞 문서를 사본으로 남깁니다(writeFile).
+#   - 뒤 문서를 쓰거나 맞춘 직후, 그때 기준으로 삼은 앞 문서를 사본으로 남깁니다(영향도분석서는 writeFile, 설계서는 copyFiles).
 #       영향도분석서: 02.impact.basis/01.customer_requirement.md (step108)
-#       설계서: 03-1.design.basis/01.customer_requirement.md, 02.impact.md (step113, 114)
+#       설계서: 03-1.design.basis/01.customer_requirement.md, 02.impact.md (step113)
 #   - 다음에 맞출 때 범용 Tool diffFiles가 사본과 지금 문서를 비교합니다(수정 이력 절은 뺌, step111, 115).
 #       same이면 맞추지 않고 넘어갑니다. changed면 바뀐 줄(text)만 instruction에 넣어 맞춥니다.
 #       설계서는 영향도 승인의 의견(${arrival.comment})이 있으면 같아도 맞춥니다(step117). 그때 할 일은 그 의견입니다.
@@ -75,6 +76,8 @@
 #       unknown(사본이 없음: 이 방식 전의 실행에서 이어받은 문서)이면 맞추지 않고, 다음 승인 화면에 그렇다고 보입니다(warning).
 #   - 사람이 고른 [영향도 수정]·[설계 수정]은 앞 문서를 바꾸지 않으므로 사본을 새로 남기지 않습니다.
 #   문서가 있는지는 범용 Tool isFileExist의 true/false를 routes로 받아 나눕니다(없는 것은 실패가 아니라 정상 결과).
+#   diffFiles·fileChanges·checkData·knowledgeCheckTargets·checkDocuments·checkSources는 결과에 route를 담아 돌려주므로,
+#   그 step에 routes를 바로 적어 길을 나눕니다. "걸린 게 있는지" 같은 갈림 step을 따로 두지 않습니다(3.9.0).
 #
 # [기계 검사 뒤 고치기] Tool이 찾은 문제를 Agent에게 고치게 하는 step(91, 106, 107, 52, 87, 58)은 넘기는 문제마다 Agent가 고칠 수 있어야 합니다.
 #   어느 줄을 뺄지처럼 기계가 답을 정할 수 없는 것은 Agent에게 보내지 않고 승인 화면에 보입니다. 크기 줄이기처럼 다 못 할 수 있는 일은
@@ -95,7 +98,7 @@
 #
 # [컴파일과 형식 검사] 사람 승인 한 번이 20~40분이라, 기계로 잡을 수 있는 것은 사람에게 가기 전에 잡습니다.
 #   컴파일: 개발 Agent가 끝나기 전에 범용 Tool compileJava로 스스로 고치고(최대 3번), step18이 한 번 더 확인합니다.
-#   JSP는 compileJava가 보지 않으므로 범용 Tool compileJsp(Jasper)로 따로 확인합니다(step96, 보완 뒤는 step97). 서버를 띄우지 않고 바뀐 .jsp만 컴파일합니다.
+#   JSP는 compileJava가 보지 않으므로 범용 Tool compileJsp(Jasper)로 따로 확인합니다. step18(보완 뒤는 step77)의 범용 Tool checkBuild가 Java → JSP → 화면 빌드를 차례로 부릅니다. 서버를 띄우지 않고 바뀐 .jsp만 컴파일합니다.
 #     원본 전체를 빌드하지 않고 리비전의 클래스 폴더와 의존성을 참조해 바뀐 파일(과 그것을 쓰는 원본 파일)만 컴파일합니다.
 #     실패해도 다음으로 가고, 실패 내용(state.compileError)은 다음 개발·설계 수정에 전달됩니다.
 #   설계 뒤(step50): checkDocuments가 닫히지 않은 코드 블록, 칸이 어긋난 표, DDL을 봅니다. 걸리면 형식만 고칩니다(step52, 결정마다 1번).
@@ -183,7 +186,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.8.0
+version: 3.9.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -202,7 +205,7 @@ input: string, 요청서(00.request.md)가 들어 있는 폴더의 절대경로
 steps:
 
   - id: step01
-    name: 001-고객요청서 읽기
+    name: 01-고객요청서 읽기
     type: TOOL
     tool: readFile
     with:
@@ -212,7 +215,7 @@ steps:
     onFailure: FAIL
 
   - id: step02
-    name: 002-프로젝트ID 읽기
+    name: 02-프로젝트ID 읽기
     type: TOOL
     tool: readMarkdownSection
     with:
@@ -224,7 +227,7 @@ steps:
 
   # 요청서에 '## 프로젝트리비전' 절이 있으면 그 리비전으로 시작한다(사람이 "이 리비전 기준으로"라고 할 때, 반복 평가가 늘 같은 기준에서 시작할 때). 없으면 빈 값
   - id: step120
-    name: 012-요청서의 프로젝트 리비전 읽기
+    name: 03-요청서의 프로젝트 리비전 읽기
     type: TOOL
     tool: readMarkdownSection
     with:
@@ -236,7 +239,7 @@ steps:
     onFailure: FAIL
 
   - id: step59
-    name: 003-프로젝트 리비전 정하기
+    name: 04-프로젝트 리비전 정하기
     type: TOOL
     tool: resolveProjectRevision
     with:
@@ -248,70 +251,22 @@ steps:
     onFailure: FAIL
 
   - id: step80
-    name: 004-이어받을 요구 명세 확인
+    name: 05-앞선 실행의 문서 이어받기
     type: TOOL
-    tool: isFileExist
+    tool: copyFiles
     with:
-      filePath: ${input}/carry-over/01.customer_requirement.json
-    routes:
-      "true": step81
-      "false": step82
-    onFailure: FAIL
-
-  - id: step81
-    name: 005-요구 명세 이어받기
-    type: TOOL
-    tool: copyFileWithReplace
-    with:
-      sourcePath: ${input}/carry-over/01.customer_requirement.json
-      targetPath: ${input}/${state.now}/01.customer_requirement.json
-    next: step82
-    onFailure: FAIL
-
-  - id: step82
-    name: 006-이어받을 영향도분석서 확인
-    type: TOOL
-    tool: isFileExist
-    with:
-      filePath: ${input}/carry-over/02.impact.md
-    routes:
-      "true": step83
-      "false": step85
-    onFailure: FAIL
-
-  - id: step83
-    name: 007-영향도분석서 이어받기
-    type: TOOL
-    tool: copyFileWithReplace
-    with:
-      sourcePath: ${input}/carry-over/02.impact.md
-      targetPath: ${input}/${state.now}/02.impact.md
-    next: step109
-    onFailure: FAIL
-
-  - id: step109
-    name: 008-이어받을 영향도분석서의 기준 명세 확인
-    type: TOOL
-    tool: isFileExist
-    with:
-      filePath: ${input}/carry-over/02.impact.basis/01.customer_requirement.md
-    routes:
-      "true": step110
-      "false": step85
-    onFailure: step85
-
-  - id: step110
-    name: 009-영향도분석서의 기준 명세 이어받기
-    type: TOOL
-    tool: copyFileWithReplace
-    with:
-      sourcePath: ${input}/carry-over/02.impact.basis/01.customer_requirement.md
-      targetPath: ${input}/${state.now}/02.impact.basis/01.customer_requirement.md
+      fromDir: ${input}/carry-over
+      toDir: ${input}/${state.now}
+      files:
+        - 01.customer_requirement.json
+        - 02.impact.md
+        - 02.impact.basis/01.customer_requirement.md
+      optional: true
     next: step85
-    onFailure: step85
+    onFailure: FAIL
 
   - id: step85
-    name: 010-요구 명세를 새로 쓸지 맞출지
+    name: 06-요구 명세를 새로 쓸지 맞출지
     type: TOOL
     tool: isFileExist
     with:
@@ -322,7 +277,7 @@ steps:
     onFailure: FAIL
 
   - id: step03
-    name: 013-고객요청사항 분석
+    name: 09-고객요청사항 분석
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -333,7 +288,7 @@ steps:
     next: step88
 
   - id: step88
-    name: 014-요구 명세 저장
+    name: 10-요구 명세 저장
     type: TOOL
     tool: writeJson
     with:
@@ -343,7 +298,7 @@ steps:
     onFailure: FAIL
 
   - id: step89
-    name: 015-요구 명세 연결 검사
+    name: 11-요구 명세 연결 검사
     type: TOOL
     tool: checkData
     with:
@@ -385,22 +340,13 @@ steps:
           inField: screen
           message: 행동이 하나도 없는 화면입니다
     save: specCheck
-    next: step90
-    onFailure: step92
-
-  - id: step90
-    name: 016-연결이 끊긴 곳이 있는지
-    type: TOOL
-    tool: routeValue
-    with:
-      value: ${state.specCheck.ok}
     routes:
-      "true": step92
-      "false": step91
+      ok: step92
+      problem: step91
     onFailure: step92
 
   - id: step91
-    name: 017-요구 명세 연결 고치기
+    name: 91-요구 명세 연결 고치기
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -419,7 +365,7 @@ steps:
     saveError: specFixError
 
   - id: step92
-    name: 018-요구 명세 문서 그리기
+    name: 12-요구 명세 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -505,7 +451,7 @@ steps:
     onFailure: FAIL
 
   - id: step93
-    name: 019-승인에 보일 함축·추정 행동 고르기
+    name: 13-승인에 보일 함축·추정 행동 고르기
     type: TOOL
     tool: filterList
     with:
@@ -517,7 +463,7 @@ steps:
     onFailure: step04
 
   - id: step94
-    name: 020-승인에 보일 명세 요약 그리기
+    name: 14-승인에 보일 명세 요약 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -536,7 +482,7 @@ steps:
     onFailure: step04
 
   - id: step95
-    name: 011-이어받은 요구 명세 읽기
+    name: 07-이어받은 요구 명세 읽기
     type: TOOL
     tool: readJson
     with:
@@ -546,7 +492,7 @@ steps:
     onFailure: step03
 
   - id: step04
-    name: 021-요구 명세 문서 읽기
+    name: 15-요구 명세 문서 읽기
     type: TOOL
     tool: readFile
     with:
@@ -557,7 +503,7 @@ steps:
     onFailure: FAIL
 
   - id: step05
-    name: 022-고객요청사항 분석 리뷰
+    name: 16-고객요청사항 분석 리뷰
     type: SUPERVISOR
     agent: sm-requirement-analyze-reviewer-agent
     with:
@@ -569,7 +515,7 @@ steps:
     onFailure: step06
 
   - id: step06
-    name: 102-리뷰 불통과 처리 결정
+    name: 89-리뷰 불통과 처리 결정
     type: APPROVAL
     approval:
       approverRole: ARCHITECT
@@ -586,7 +532,7 @@ steps:
       중지: FAIL
 
   - id: step07
-    name: 023-기존 영향도분석서 확인
+    name: 17-기존 영향도분석서 확인
     type: TOOL
     tool: isFileExist
     with:
@@ -597,7 +543,7 @@ steps:
     onFailure: FAIL
 
   - id: step111
-    name: 024-영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기
+    name: 18-영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기
     type: TOOL
     tool: diffFiles
     with:
@@ -608,15 +554,6 @@ steps:
       ignoreSections:
         - 수정 이력
     save: impactSpecDiff
-    next: step112
-    onFailure: step78
-
-  - id: step112
-    name: 025-영향도분석서를 맞출지
-    type: TOOL
-    tool: routeValue
-    with:
-      value: ${state.impactSpecDiff.route}
     routes:
       same: step78
       changed: step38
@@ -624,7 +561,7 @@ steps:
     onFailure: step78
 
   - id: step08
-    name: 100-영향도 분석
+    name: 87-영향도 분석
     type: AGENT
     agent: sm-analyze-impact-agent
     with:
@@ -640,7 +577,7 @@ steps:
     save: impactPath
 
   - id: step108
-    name: 101-영향도분석서의 기준 명세 남기기
+    name: 88-영향도분석서의 기준 명세 남기기
     type: TOOL
     tool: writeFile
     with:
@@ -650,7 +587,7 @@ steps:
     onFailure: step78
 
   - id: step78
-    name: 027-승인 전 참고 기능 시작점 읽기
+    name: 19-승인 전 참고 기능 시작점 읽기
     type: TOOL
     tool: readMarkdownSection
     with:
@@ -663,7 +600,7 @@ steps:
     onFailure: step09
 
   - id: step79
-    name: 028-승인 전 참고 기능 코드 모으기
+    name: 20-승인 전 참고 기능 코드 모으기
     type: TOOL
     tool: knowledgeFeatureCode
     with:
@@ -680,7 +617,7 @@ steps:
     onFailure: step98
 
   - id: step98
-    name: 029-변경 대상 표 읽기
+    name: 21-변경 대상 표 읽기
     type: TOOL
     tool: readMarkdownTable
     with:
@@ -699,7 +636,7 @@ steps:
     onFailure: step107
 
   - id: step107
-    name: 038-변경 대상 표 다시 쓰기
+    name: 29-변경 대상 표 다시 쓰기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -724,7 +661,7 @@ steps:
     saveError: impactFixError
 
   - id: step104
-    name: 030-변경 대상 검사
+    name: 22-변경 대상 검사
     type: TOOL
     tool: knowledgeCheckTargets
     with:
@@ -733,22 +670,13 @@ steps:
       maxRows: 10
     save: impactTargetCheck
     saveError: impactCandidatesError
-    next: step105
-    onFailure: step99
-
-  - id: step105
-    name: 031-변경 대상에 걸린 것이 있는지
-    type: TOOL
-    tool: routeValue
-    with:
-      value: ${state.impactTargetCheck.ok}
     routes:
-      "true": step99
-      "false": step106
+      ok: step99
+      problem: step106
     onFailure: step99
 
   - id: step106
-    name: 032-변경 대상 고치기
+    name: 28-변경 대상 고치기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -772,7 +700,7 @@ steps:
     saveError: impactFixError
 
   - id: step99
-    name: 033-영향 후보 모으기
+    name: 23-영향 후보 모으기
     type: TOOL
     tool: knowledgeImpactAll
     with:
@@ -785,7 +713,7 @@ steps:
     onFailure: step100
 
   - id: step100
-    name: 034-영향 후보 판정
+    name: 24-영향 후보 판정
     type: AGENT
     agent: sm-impact-judge-agent
     forEach: ${state.impactCandidates.candidates}
@@ -802,7 +730,7 @@ steps:
     onFailure: step101
 
   - id: step101
-    name: 035-수정 필요 후보 고르기
+    name: 25-수정 필요 후보 고르기
     type: TOOL
     tool: filterList
     with:
@@ -814,7 +742,7 @@ steps:
     onFailure: step102
 
   - id: step102
-    name: 036-영향 판정 문서 그리기
+    name: 26-영향 판정 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -864,7 +792,7 @@ steps:
     onFailure: step103
 
   - id: step103
-    name: 037-승인에 보일 영향 판정 요약 그리기
+    name: 27-승인에 보일 영향 판정 요약 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -886,7 +814,7 @@ steps:
     onFailure: step09
 
   - id: step09
-    name: 039-영향도 분석 승인
+    name: 30-영향도 분석 승인
     type: APPROVAL
     approval:
       artifact: 1차 승인 · 요구 명세(01)와 영향도분석서(02)를 확인하고 설계를 시작할지 결정합니다. 명세는 요청서에 없던 행동(함축·추정)과 질문을 먼저 보세요. (다음은 설계 승인)
@@ -917,7 +845,7 @@ steps:
       중지: FAIL
 
   - id: step10
-    name: 040-영향도분석서 읽기
+    name: 31-영향도분석서 읽기
     type: TOOL
     tool: readFile
     with:
@@ -928,7 +856,7 @@ steps:
     onFailure: FAIL
 
   - id: step11
-    name: 044-기존 설계서 확인
+    name: 35-기존 설계서 확인
     type: TOOL
     tool: isFileExist
     with:
@@ -939,7 +867,7 @@ steps:
     onFailure: FAIL
 
   - id: step115
-    name: 045-설계서를 쓴 뒤 바뀐 앞 문서 찾기
+    name: 36-설계서를 쓴 뒤 바뀐 앞 문서 찾기
     type: TOOL
     tool: diffFiles
     with:
@@ -953,15 +881,6 @@ steps:
       ignoreSections:
         - 수정 이력
     save: designBasisDiff
-    next: step116
-    onFailure: step50
-
-  - id: step116
-    name: 046-설계서를 맞출지
-    type: TOOL
-    tool: routeValue
-    with:
-      value: ${state.designBasisDiff.route}
     routes:
       same: step117
       changed: step37
@@ -969,7 +888,7 @@ steps:
     onFailure: step117
 
   - id: step117
-    name: 047-설계서에 전할 승인 의견이 없는지
+    name: 37-설계서에 전할 승인 의견이 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -981,7 +900,7 @@ steps:
     onFailure: step37
 
   - id: step12
-    name: 095-아키텍처 설계
+    name: 39-아키텍처 설계
     type: AGENT
     agent: sm-architect-agent
     with:
@@ -1000,27 +919,20 @@ steps:
     save: architectPath
 
   - id: step113
-    name: 096-설계서의 기준 문서 남기기(요구사항분석서)
+    name: 40-설계서의 기준 문서 남기기
     type: TOOL
-    tool: writeFile
+    tool: copyFiles
     with:
-      filePath: ${input}/${state.now}/03-1.design.basis/01.customer_requirement.md
-      fileContents: ${state.requirement}
-    next: step114
-    onFailure: step114
-
-  - id: step114
-    name: 097-설계서의 기준 문서 남기기(영향도분석서)
-    type: TOOL
-    tool: writeFile
-    with:
-      filePath: ${input}/${state.now}/03-1.design.basis/02.impact.md
-      fileContents: ${state.impact}
+      fromDir: ${input}/${state.now}
+      toDir: ${input}/${state.now}/03-1.design.basis
+      files:
+        - 01.customer_requirement.md
+        - 02.impact.md
     next: step50
     onFailure: step50
 
   - id: step13
-    name: 050-설계 승인
+    name: 42-설계 승인
     type: APPROVAL
     approval:
       artifact: 2차 승인 · 설계서와 태스크아이템을 확인하고 개발을 시작할지 결정합니다. (영향도 분석 승인은 끝남)
@@ -1041,7 +953,7 @@ steps:
       중지: FAIL
 
   - id: step14
-    name: 051-설계서와 태스크아이템 목록 읽기
+    name: 43-설계서와 태스크아이템 목록 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1059,7 +971,7 @@ steps:
     onFailure: step13
 
   - id: step16
-    name: 052-기존개발디렉토리초기화
+    name: 44-기존개발디렉토리초기화
     type: TOOL
     tool: deleteDir
     with:
@@ -1068,7 +980,7 @@ steps:
     next: step63
 
   - id: step63
-    name: 053-검증 누적 결과 비우기
+    name: 45-검증 누적 결과 비우기
     type: TOOL
     tool: mergeByKey
     with:
@@ -1077,7 +989,7 @@ steps:
     next: step65
 
   - id: step17
-    name: 058-개발
+    name: 50-개발
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1097,51 +1009,21 @@ steps:
     onFailure: FAIL
 
   - id: step18
-    name: 064-컴파일 확인
+    name: 53-컴파일 확인(Java, JSP, 화면 빌드)
     type: TOOL
-    tool: compileJava
+    tool: checkBuild
     with:
       sourceRoot: ${state.projectRevision.sourceRoot}
       overlayDir: ${input}/${state.now}/dev-resources
       outputDir: ${input}/${state.now}/compile-check
       deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
-    save: compileResult
-    saveError: compileError
-    next: step96
-    onFailure: step19
-
-  - id: step96
-    name: 065-JSP 컴파일 확인
-    type: TOOL
-    tool: compileJsp
-    with:
-      sourceRoot: ${state.projectRevision.sourceRoot}
-      overlayDir: ${input}/${state.now}/dev-resources
-      outputDir: ${input}/${state.now}/compile-check
-      deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
-      classesDirs:
-        - ${input}/${state.now}/compile-check/classes
-    save: jspCompileResult
-    saveError: compileError
-    next: step118
-    onFailure: step19
-
-  - id: step118
-    name: 066-화면 빌드 확인
-    type: TOOL
-    tool: buildFrontend
-    with:
-      sourceRoot: ${state.projectRevision.sourceRoot}
-      overlayDir: ${input}/${state.now}/dev-resources
-      outputDir: ${input}/${state.now}/compile-check
-      deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
-    save: frontBuildResult
+    save: buildResult
     saveError: compileError
     next: step53
     onFailure: step19
 
   - id: step19
-    name: 090-개발완료 승인
+    name: 77-개발완료 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -1156,7 +1038,7 @@ steps:
         환경 때문에 확인하지 못함(마지막 서버 검증): ${state.verification.environmentProblem:}
         테스트 서버 기동 실패(마지막 시도): ${state.serverError:}
         컴파일 오류: ${state.compileError:}
-        화면 빌드: ${state.frontBuildResult.message:}
+        화면 빌드: ${state.buildResult.front:}
         개발 결과의 형식 오류나 설계서 크기를 고치는 Agent가 실패했습니다(사유): ${state.devFixError:}
         변경 검토 의견(실행 확인 아님, 보완 전 결과 기준): ${state.changeReview.report:}
         검토 뒤 보완한 것: ${state.reviewFix.reportedFixes:}
@@ -1181,7 +1063,7 @@ steps:
       실패: FAIL
 
   - id: step20
-    name: 091-재개발 전 설계서와 태스크아이템 목록 다시 읽기
+    name: 81-재개발 전 설계서와 태스크아이템 목록 다시 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1199,7 +1081,7 @@ steps:
     onFailure: FAIL
 
   - id: step25
-    name: 093-설계서 수정
+    name: 82-설계서 수정
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1217,7 +1099,7 @@ steps:
     next: step50
 
   - id: step26
-    name: 098-영향도분석서 수정
+    name: 84-영향도분석서 수정
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1232,7 +1114,7 @@ steps:
     next: step78
 
   - id: step27
-    name: 099-요구 명세 수정
+    name: 85-요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -1244,7 +1126,7 @@ steps:
     next: step88
 
   - id: step28
-    name: 070-테스트할 리비전이 있는지
+    name: 58-테스트할 리비전이 있는지
     type: TOOL
     tool: containsValue
     with:
@@ -1256,7 +1138,7 @@ steps:
     onFailure: step19
 
   - id: step60
-    name: 071-DDL 반영 확인
+    name: 59-DDL 반영 확인
     type: TOOL
     tool: checkDdlApplied
     with:
@@ -1270,7 +1152,7 @@ steps:
     onFailure: step43
 
   - id: step61
-    name: 089-DDL 반영 승인
+    name: 76-DDL 반영 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -1284,7 +1166,7 @@ steps:
       중지: FAIL
 
   - id: step65
-    name: 054-개발에 넘길 검증 결과 고르기(PASS 제외)
+    name: 46-개발에 넘길 검증 결과 고르기(PASS 제외)
     type: TOOL
     tool: filterList
     with:
@@ -1296,7 +1178,7 @@ steps:
     onFailure: step71
 
   - id: step71
-    name: 055-지난 변경 검토 의견 비우기
+    name: 47-지난 변경 검토 의견 비우기
     type: TOOL
     tool: mergeByKey
     with:
@@ -1306,7 +1188,7 @@ steps:
     onFailure: step72
 
   - id: step72
-    name: 056-지난 검토 보완 결과 비우기
+    name: 48-지난 검토 보완 결과 비우기
     type: TOOL
     tool: mergeByKey
     with:
@@ -1316,7 +1198,7 @@ steps:
     onFailure: step70
 
   - id: step70
-    name: 057-개발 전 개발 폴더 상태 남기기
+    name: 49-개발 전 개발 폴더 상태 남기기
     type: TOOL
     tool: fileChanges
     with:
@@ -1327,22 +1209,13 @@ steps:
     onFailure: step17
 
   - id: step66
-    name: 059-개발이 바꾼 파일 확인
+    name: 51-개발이 바꾼 파일 확인
     type: TOOL
     tool: fileChanges
     with:
       basePath: ${input}/${state.now}/dev-resources
       previous: ${state.devBefore.snapshot:}
     save: devChanges
-    next: step67
-    onFailure: step54
-
-  - id: step67
-    name: 060-바뀐 파일이 있는지
-    type: TOOL
-    tool: routeValue
-    with:
-      value: ${state.devChanges.route}
     routes:
       first: step54
       changed: step54
@@ -1350,7 +1223,7 @@ steps:
     onFailure: step54
 
   - id: step68
-    name: 061-수정 없는 개발 다시 시키기
+    name: 79-수정 없는 개발 다시 시키기
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1377,7 +1250,7 @@ steps:
     onFailure: step69
 
   - id: step69
-    name: 062-코드 수정 없음 승인
+    name: 80-코드 수정 없음 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -1395,7 +1268,7 @@ steps:
       실패: FAIL
 
   - id: step43
-    name: 072-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)
+    name: 60-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)
     type: TOOL
     tool: routeValue
     with:
@@ -1413,7 +1286,7 @@ steps:
     onFailure: step41
 
   - id: step64
-    name: 088-설계 승인에서 고른 검증 수준
+    name: 75-설계 승인에서 고른 검증 수준
     type: TOOL
     tool: routeValue
     with:
@@ -1424,7 +1297,7 @@ steps:
     onFailure: step41
 
   - id: step29
-    name: 075-테스트 서버 기동 확인
+    name: 63-테스트 서버 기동 확인
     type: TOOL
     tool: startTestServer
     with:
@@ -1438,7 +1311,7 @@ steps:
     onFailure: step30
 
   - id: step30
-    name: 079-기동 실패가 개발 결과 탓인지
+    name: 67-기동 실패가 개발 결과 탓인지
     type: TOOL
     tool: containsValue
     with:
@@ -1450,7 +1323,7 @@ steps:
     onFailure: step19
 
   - id: step32
-    name: 080-자동 수정 전 설계서와 태스크아이템 목록 다시 읽기
+    name: 68-자동 수정 전 설계서와 태스크아이템 목록 다시 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1472,7 +1345,7 @@ steps:
     onFailure: step19
 
   - id: step34
-    name: 081-자동 수정
+    name: 69-자동 수정
     type: AGENT
     agent: sm-auto-fix-agent
     with:
@@ -1492,7 +1365,7 @@ steps:
     onFailure: step19
 
   - id: step35
-    name: 076-동작 검증
+    name: 64-동작 검증
     type: AGENT
     agent: sm-verifier-agent
     with:
@@ -1512,7 +1385,7 @@ steps:
     onFailure: step19
 
   - id: step62
-    name: 077-검증 결과 누적
+    name: 65-검증 결과 누적
     type: TOOL
     tool: mergeByKey
     with:
@@ -1525,7 +1398,7 @@ steps:
     onFailure: step19
 
   - id: step36
-    name: 078-실패한 완료 기준이 있는지
+    name: 66-실패한 완료 기준이 있는지
     type: TOOL
     tool: containsValue
     with:
@@ -1538,7 +1411,7 @@ steps:
     onFailure: step19
 
   - id: step37
-    name: 048-기존 설계서 맞춤
+    name: 38-기존 설계서 맞춤
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1567,7 +1440,7 @@ steps:
     next: step113
 
   - id: step38
-    name: 026-기존 영향도분석서 맞춤
+    name: 86-기존 영향도분석서 맞춤
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1590,7 +1463,7 @@ steps:
     next: step108
 
   - id: step39
-    name: 103-리뷰 지적에 따른 요구 명세 수정
+    name: 90-리뷰 지적에 따른 요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -1606,7 +1479,7 @@ steps:
     next: step88
 
   - id: step84
-    name: 012-이어받은 요구 명세 맞춤
+    name: 08-이어받은 요구 명세 맞춤
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -1624,7 +1497,7 @@ steps:
     next: step88
 
   - id: step40
-    name: 074-검증 전 바뀐 파일 확인(서버 기동 전)
+    name: 62-검증 전 바뀐 파일 확인(서버 기동 전)
     type: TOOL
     tool: fileChanges
     with:
@@ -1637,7 +1510,7 @@ steps:
     onFailure: step29
 
   - id: step41
-    name: 073-검증 전 설계서와 태스크아이템 목록 다시 읽기
+    name: 61-검증 전 설계서와 태스크아이템 목록 다시 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1654,7 +1527,7 @@ steps:
     onFailure: step19
 
   - id: step46
-    name: 041-참고 기능 시작점 읽기
+    name: 32-참고 기능 시작점 읽기
     type: TOOL
     tool: readMarkdownSection
     with:
@@ -1666,7 +1539,7 @@ steps:
     onFailure: step11
 
   - id: step48
-    name: 042-참고 기능 코드 모으기
+    name: 33-참고 기능 코드 모으기
     type: TOOL
     tool: knowledgeFeatureCode
     with:
@@ -1682,7 +1555,7 @@ steps:
     onFailure: step11
 
   - id: step49
-    name: 043-참고 기능 코드 읽기
+    name: 34-참고 기능 코드 읽기
     type: TOOL
     tool: readFile
     with:
@@ -1694,7 +1567,7 @@ steps:
     onFailure: step11
 
   - id: step50
-    name: 049-설계 문서 형식 확인
+    name: 41-설계 문서 형식 확인
     type: TOOL
     tool: checkDocuments
     with:
@@ -1719,7 +1592,7 @@ steps:
     onFailure: step13
 
   - id: step52
-    name: 094-설계 문서 형식 고치기
+    name: 83-설계 문서 형식 고치기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1749,7 +1622,7 @@ steps:
     saveError: designFixError
 
   - id: step53
-    name: 066-개발 결과 형식 확인
+    name: 54-개발 결과 형식 확인
     type: TOOL
     tool: checkSources
     with:
@@ -1763,7 +1636,7 @@ steps:
     onFailure: step86
 
   - id: step86
-    name: 067-설계서 크기 확인
+    name: 55-설계서 크기 확인
     type: TOOL
     tool: checkDocuments
     with:
@@ -1779,7 +1652,7 @@ steps:
     onFailure: step28
 
   - id: step87
-    name: 068-설계서 크기 줄이기
+    name: 56-설계서 크기 줄이기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1804,7 +1677,7 @@ steps:
     saveError: devFixError
 
   - id: step54
-    name: 063-손대지 못한 보류가 없는지
+    name: 52-손대지 못한 보류가 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -1816,7 +1689,7 @@ steps:
     onFailure: step18
 
   - id: step57
-    name: 092-보류 이어서 개발
+    name: 78-보류 이어서 개발
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1843,7 +1716,7 @@ steps:
     onFailure: step18
 
   - id: step58
-    name: 069-형식 오류 고치기
+    name: 57-형식 오류 고치기
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1868,7 +1741,7 @@ steps:
     saveError: devFixError
 
   - id: step73
-    name: 082-검토할 바뀐 줄 확인
+    name: 70-검토할 바뀐 줄 확인
     type: TOOL
     tool: fileChanges
     with:
@@ -1883,7 +1756,7 @@ steps:
     onFailure: step19
 
   - id: step74
-    name: 083-변경 검토
+    name: 71-변경 검토
     type: AGENT
     agent: sm-change-reviewer-agent
     with:
@@ -1899,7 +1772,7 @@ steps:
     onFailure: step19
 
   - id: step75
-    name: 084-안 고쳐진 항목이 없는지
+    name: 72-안 고쳐진 항목이 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -1911,7 +1784,7 @@ steps:
     onFailure: step19
 
   - id: step76
-    name: 085-검토 지적 보완
+    name: 73-검토 지적 보완
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1936,48 +1809,19 @@ steps:
     onFailure: step77
 
   - id: step77
-    name: 086-보완 뒤 컴파일 확인
+    name: 74-보완 뒤 컴파일 확인(Java, JSP, 화면 빌드)
     type: TOOL
-    tool: compileJava
+    tool: checkBuild
     with:
       sourceRoot: ${state.projectRevision.sourceRoot}
       overlayDir: ${input}/${state.now}/dev-resources
       outputDir: ${input}/${state.now}/compile-check
       deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
-    save: compileResult
-    saveError: compileError
-    next: step97
-    onFailure: step19
-
-  - id: step97
-    name: 087-보완 뒤 JSP 컴파일 확인
-    type: TOOL
-    tool: compileJsp
-    with:
-      sourceRoot: ${state.projectRevision.sourceRoot}
-      overlayDir: ${input}/${state.now}/dev-resources
-      outputDir: ${input}/${state.now}/compile-check
-      deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
-      classesDirs:
-        - ${input}/${state.now}/compile-check/classes
-    save: jspCompileResult
-    saveError: compileError
-    next: step119
-    onFailure: step19
-
-  - id: step119
-    name: 088-보완 뒤 화면 빌드 확인
-    type: TOOL
-    tool: buildFrontend
-    with:
-      sourceRoot: ${state.projectRevision.sourceRoot}
-      overlayDir: ${input}/${state.now}/dev-resources
-      outputDir: ${input}/${state.now}/compile-check
-      deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
-    save: frontBuildResult
+    save: buildResult
     saveError: compileError
     next: step19
     onFailure: step19
+
 state:
   reviewChanges: 재개발(기본 검증)에서 이번에 바뀐 파일과 줄(step73, fileChanges 결과)
   changeReview: 변경 검토(step74)의 답({report, howToCheck, notFixed}. 개발에 앞서 step71이 비움)
@@ -2015,10 +1859,8 @@ state:
   impactPath: 영향도 분석(step08)이 돌려준 답(저장 파일과 결정 필요 사항)
   architectPath: 아키텍처 설계(step12)가 돌려준 답(저장 파일과 결정 필요 사항)
   revision: 문서 수정(step25, 26, 37, 38, 106, 107)이 돌려준 답(고친 파일, 반영한 지시, 반영하지 않은 지시)
-  compileResult: 컴파일 확인(step18)이 통과했을 때의 출력
-  jspCompileResult: JSP 컴파일 확인(step96, 97)이 통과했을 때의 출력
-  frontBuildResult: 화면 빌드 확인(step118, 119) 결과({success, message}. 화면 빌드를 쓰지 않으면 건너뛰었다는 안내)
-  compileError: 컴파일 확인(step18, 77)과 JSP 컴파일 확인(step96, 97)이 실패했을 때의 오류(통과하거나 step16가 개발 폴더를 비우면 비어 있다)
+  buildResult: 컴파일 확인(step18, 77, checkBuild) 결과({success, message, java, jsp, front}. 각 확인의 메시지이고 하지 않은 확인은 빈 글자)
+  compileError: 컴파일 확인(step18, 77)이 실패했을 때의 오류(Java·JSP·화면 빌드 가운데 처음 실패한 것)(통과하거나 step16가 개발 폴더를 비우면 비어 있다)
   previewEntries: 승인 전에 읽은 영향도분석서의 '## 참고 기능'(step78)
   previewReference: 승인 전 참고 기능 코드 모으기(step79) 결과
   previewError: 승인 전에 참고 기능 코드를 모으지 못한 이유(step78, 79)

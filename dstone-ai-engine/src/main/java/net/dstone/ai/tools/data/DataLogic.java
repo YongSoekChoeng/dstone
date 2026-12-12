@@ -25,6 +25,12 @@ public final class DataLogic {
 	/** 검증에 걸린 것이 없을 때의 글자입니다. */
 	public static final String NO_PROBLEM = "문제 없음";
 
+	/** 검사 결과의 route: 걸린 것이 없습니다. */
+	public static final String ROUTE_OK = "ok";
+
+	/** 검사 결과의 route: 걸린 것이 있습니다. */
+	public static final String ROUTE_PROBLEM = "problem";
+
 	/** countUp의 route: 아직 한도 안이라 한 번 더 해도 됩니다. */
 	public static final String COUNT_WITHIN = "within";
 
@@ -311,6 +317,7 @@ public final class DataLogic {
 	 * <pre>
 	 * 걸린 문장 목록을 Workflow가 쓸 값으로 만듭니다.
 	 *   ok        걸린 것이 없으면 true
+	 *   route     걸린 것이 없으면 ok, 있으면 problem(TOOL step이 routes로 바로 길을 나눌 때. checkDocuments·checkSources와 같은 이름)
 	 *   problems  걸린 문장 목록
 	 *   text      문서에 넣을 글자("문제 없음" 또는 "- 문장" 줄들)
 	 *   feedback  Agent에게 다시 시킬 때 넘길 글자(걸린 것이 없으면 빈 글자. "문제 없음"을 지적 사항으로 넘기지 않으려고 따로 둡니다)
@@ -326,6 +333,7 @@ public final class DataLogic {
 		String text = problems.isEmpty() ? NO_PROBLEM : String.join("\n", lines);
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("ok", problems.isEmpty());
+		result.put("route", problems.isEmpty() ? ROUTE_OK : ROUTE_PROBLEM);
 		result.put("problems", problems);
 		result.put("text", text);
 		result.put("feedback", problems.isEmpty() ? "" : text);

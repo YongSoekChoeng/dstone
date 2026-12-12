@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -107,6 +108,78 @@ public class FileSetTool {
 		result.put("missing", missing);
 		result.put("text", joined(contents));
 		result.putAll(named);
+		return result;
+	}
+
+	/**
+	 * <pre>
+	 * fromDir 아래 파일들을 toDir 아래 같은 상대경로로 복사합니다. 대상 파일이 있으면 덮어씁니다.
+	 * 돌려주는 값: {copied: [복사한 상대경로], missing: [원본이 없던 상대경로], message}
+	 *
+	 * 쓰는 곳
+	 *   - 앞선 실행의 문서 이어받기: 있는 것만 가져오고 없는 것은 건너뜁니다(optional: true).
+	 *   - 문서의 기준 사본 남기기: 지금 문서를 사본 폴더로 복사해 두고, 다음에 diffFiles로 비교합니다.
+	 * optional이 true가 아니면 원본이 하나라도 없을 때 실패합니다(아무것도 복사하지 않습니다).
+	 * 상대경로는 fromDir·toDir 밖을 가리킬 수 없습니다(절대경로, ".." 금지).
+	 *
+	 * YAML 예: 앞선 실행의 문서가 있으면 작업 폴더로 가져오기
+	 *   tool: copyFiles
+	 *   with:
+	 *     fromDir: ${input}/carry-over
+	 *     toDir: ${input}/${state.now}
+	 *     files: [01.customer_requirement.json, 02.impact.md]
+	 *     optional: true
+	 * </pre>
+	 *
+	 * @param fromDir  원본 폴더의 절대경로
+	 * @param toDir    대상 폴더의 절대경로(없으면 만듭니다)
+	 * @param files    복사할 파일의 상대경로 목록(두 폴더 기준)
+	 * @param optional true면 없는 원본은 건너뜁니다
+	 */
+	@ReplaySafe(read = { "fromDir" }, write = { "toDir" })
+	@Tool(description = "fromDir 아래 파일들을 toDir 아래 같은 상대경로로 복사한다(있으면 덮어씀). {copied, missing, message}를 돌려준다. "
+		+ "optional이 true면 없는 원본은 건너뛰고, 아니면 하나라도 없을 때 실패한다.")
+	public Map<String, Object> copyFiles(
+			@ToolParam(description = "원본 폴더의 절대경로") String fromDir,
+			@ToolParam(description = "대상 폴더의 절대경로") String toDir,
+			@ToolParam(description = "복사할 파일의 상대경로 목록") List<String> files,
+			@ToolParam(required = false, description = "true면 없는 원본은 건너뛴다") Boolean optional) {
+		if (fromDir == null || fromDir.isBlank() || toDir == null || toDir.isBlank()) {
+			return this.fail("copyFiles에는 fromDir와 toDir가 있어야 합니다.");
+		}
+		File from = new File(fromDir.trim());
+		File to = new File(toDir.trim());
+		List<String> sources = new ArrayList<>();
+		List<String> missing = new ArrayList<>();
+		// 먼저 모두 확인하고 나서 복사합니다. 필수인 원본이 없으면 하나도 복사하지 않으려는 것입니다.
+		for (String file : files == null ? List.<String>of() : files) {
+			String relative = file == null ? "" : file.trim().replace('\\', '/');
+			if (relative.isEmpty() || relative.startsWith("/") || new File(relative).isAbsolute() || Arrays.asList(relative.split("/")).contains("..")) {
+				return this.fail("copyFiles의 files에는 폴더 안의 상대경로만 적을 수 있습니다: " + file);
+			}
+			if (new File(from, relative).isFile()) {
+				sources.add(relative);
+			} else if (Boolean.TRUE.equals(optional)) {
+				missing.add(relative);
+			} else {
+				return this.fail("복사할 파일이 없습니다: " + new File(from, relative).getPath());
+			}
+		}
+		for (String relative : sources) {
+			File target = new File(to, relative);
+			try {
+				if (target.getParentFile() != null) {
+					Files.createDirectories(target.getParentFile().toPath());
+				}
+				Files.copy(new File(from, relative).toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException e) {
+				return this.fail("파일을 복사하지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + target.getPath());
+			}
+		}
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("copied", sources);
+		result.put("missing", missing);
+		result.put("message", sources.size() + "개 복사" + (missing.isEmpty() ? "" : ", 없어서 건너뜀 " + missing));
 		return result;
 	}
 

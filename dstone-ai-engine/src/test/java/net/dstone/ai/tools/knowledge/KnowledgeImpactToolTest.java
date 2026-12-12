@@ -232,6 +232,8 @@ public class KnowledgeImpactToolTest {
 
 		assertThat(result.get("success")).isEqualTo(Boolean.TRUE);
 		assertThat(result.get("ok")).isEqualTo(Boolean.FALSE);
+		// step의 routes로 바로 길을 나눌 수 있게 route도 준다(sm-workflow 3.9.0)
+		assertThat(result.get("route")).isEqualTo("problem");
 		assertThat(result.get("rows")).isEqualTo(Integer.valueOf(8));
 		List<String> problems = (List<String>) result.get("problems");
 		// 줄 수 초과는 고칠 목록에 넣지 않고 사람에게 보일 notice에만 적는다(어느 줄을 뺄지는 기계가 정할 수 없다)
@@ -255,6 +257,7 @@ public class KnowledgeImpactToolTest {
 		targets.add(target("T-02", "TABLE", "TB_ORDER", "", "새 칸을 더한다"));
 		Map<String, Object> result = this.tool(new FakeClient()).knowledgeCheckTargets("myApp", targets, null);
 		assertThat(result.get("ok")).isEqualTo(Boolean.TRUE);
+		assertThat(result.get("route")).isEqualTo("ok");
 		assertThat(result.get("feedback")).isEqualTo("");
 		assertThat(result.get("notice")).isEqualTo("");
 	}

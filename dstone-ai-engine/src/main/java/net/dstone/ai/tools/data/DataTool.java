@@ -148,7 +148,8 @@ public class DataTool {
 
 	/**
 	 * <pre>
-	 * 규칙들을 확인하고 {ok, problems, text, feedback}을 돌려줍니다(모양은 DataLogic.checkResult 참고).
+	 * 규칙들을 확인하고 {ok, route, problems, text, feedback}을 돌려줍니다(모양은 DataLogic.checkResult 참고).
+	 * route는 걸린 것이 없으면 ok, 있으면 problem이라 step의 routes로 바로 길을 나눌 수 있습니다.
 	 * 걸린 것이 있어도 Tool은 성공입니다(걸린 내용을 문서에 넣거나 Agent에게 되돌려 주는 것은 Workflow가 정합니다).
 	 * 규칙을 잘못 적었으면(모르는 rule) 실패입니다({success: false, message}).
 	 *
@@ -168,7 +169,7 @@ public class DataTool {
 	 * </pre>
 	 */
 	@ReplaySafe(read = { "rules" })
-	@Tool(description = "규칙들로 값을 맞춰 보고 {ok, problems, text, feedback}을 돌려준다. 규칙마다 rule(unique: 값이 서로 달라야 함, allIn: 값이 모두 inList 안에 있어야 함, "
+	@Tool(description = "규칙들로 값을 맞춰 보고 {ok, route(ok|problem), problems, text, feedback}을 돌려준다. 규칙마다 rule(unique: 값이 서로 달라야 함, allIn: 값이 모두 inList 안에 있어야 함, "
 		+ "filesExist: 그 경로에 파일이 있어야 함, filesAbsent: 없어야 함), list(볼 목록), where(볼 항목의 조건), field(값으로 볼 필드), inList/inField(allIn에서 견줄 쪽), message(걸렸을 때 보여 줄 말)를 적는다.")
 	public Map<String, Object> checkData(@ToolParam(description = "규칙 목록") List<Map<String, Object>> rules) {
 		try {

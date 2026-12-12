@@ -1003,6 +1003,62 @@
 	font-size: 12.5px;
 }
 
+/* 업무 보기: 켜는 상자, 켜져 있을 때 그림 칸 테두리, 설정 칸의 길 표 */
+.wd-tabs label.wd-biz-view,
+.wd-tabs label.wd-biz-all {
+	margin-left: 12px;
+	font-size: 12.5px;
+}
+
+.wd-tabs label.wd-biz-view {
+	font-weight: bold;
+}
+
+.wd-graph-box.wd-biz-on {
+	outline: 2px solid #2563eb;
+	outline-offset: -2px;
+}
+
+.wd-biz-help {
+	margin: 0 0 8px;
+	padding-left: 18px;
+	font-size: 12.5px;
+	line-height: 1.7;
+}
+
+table.wd-biz-table {
+	width: 100%;
+	table-layout: fixed;
+	border-collapse: collapse;
+	font-size: 12px;
+	margin-bottom: 8px;
+}
+
+table.wd-biz-table th,
+table.wd-biz-table td {
+	border: 1px solid #e5e7eb;
+	padding: 4px 6px;
+	text-align: left;
+	vertical-align: top;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+
+table.wd-biz-table th {
+	background: #f3f4f6;
+}
+
+.wd-biz-hidden {
+	margin: 0 0 8px;
+	padding-left: 20px;
+	font-size: 12.5px;
+	line-height: 1.7;
+}
+
+.wd-biz-exception {
+	color: #b91c1c;
+}
+
 /* 노드는 그대로 두고 화살표만 다시 놓는 버튼 */
 .ai-body .wd-tabs button.wd-reroute-btn,
 .ai-body .wd-tabs .wd-group-tools button {

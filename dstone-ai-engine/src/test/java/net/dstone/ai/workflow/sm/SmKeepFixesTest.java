@@ -46,6 +46,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall());
 		this.write("01.customer_requirement.md", "# 요구사항\n");
 		this.write("02.impact.md", "# 영향도 NEW_IMPACT\n");
+		// step113(copyFiles)은 지금 문서를 기준 사본 폴더로 복사한다(sm-workflow 3.9.0)
 		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n");
 		this.write("03-1.design.basis/02.impact.md", "# 영향도 OLD_IMPACT\n");
 		Path design = this.write("03-1.design.md", "# 설계\nFIX_FROM_REDEVELOP\n");
@@ -59,11 +60,9 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step46"); // '참고 기능' 절이 없으면 본뜰 기능의 코드 없이 간다
 		flow.step("step11");
 		flow.step("step115");
-		flow.step("step116");
 		assertThat(flow.currentStepId()).isEqualTo("step37");
 		flow.step("step37");
 		flow.step("step113");
-		flow.step("step114");
 		assertThat(flow.currentStepId()).isEqualTo("step50");
 		flow.step("step50");
 
@@ -85,7 +84,6 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step11");
 		flow.step("step11");
 		flow.step("step115");
-		flow.step("step116");
 		flow.step("step117"); // 전할 승인 의견도 없다
 
 		assertThat(flow.currentStepId()).isEqualTo("step50");
@@ -106,7 +104,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step09");
 		flow.step("step09");
 		flow.decide("승인(설계진행)", "COMMON_CODE_TOO");
-		for (String stepId : List.of("step10", "step46", "step11", "step115", "step116", "step117")) {
+		for (String stepId : List.of("step10", "step46", "step11", "step115", "step117")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -127,7 +125,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step09");
 		flow.step("step09");
 		flow.decide("승인(설계진행)", null);
-		for (String stepId : List.of("step10", "step46", "step11", "step115", "step116", "step117")) {
+		for (String stepId : List.of("step10", "step46", "step11", "step115", "step117")) {
 			flow.step(stepId);
 		}
 
@@ -198,7 +196,6 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.decide("그대로 진행", "진행");
 		flow.step("step07");
 		flow.step("step111");
-		flow.step("step112");
 		assertThat(flow.currentStepId()).isEqualTo("step38");
 		flow.step("step38");
 		flow.step("step108");
@@ -220,7 +217,6 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step07");
 		flow.step("step07");
 		flow.step("step111");
-		flow.step("step112");
 
 		assertThat(flow.currentStepId()).isEqualTo("step78");
 		assertThat(this.chatModel.prompts()).isEmpty();
@@ -233,7 +229,6 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step07");
 		flow.step("step07");
 		flow.step("step111");
-		flow.step("step112");
 
 		assertThat(flow.currentStepId()).isEqualTo("step78");
 		assertThat(this.chatModel.prompts()).isEmpty();
