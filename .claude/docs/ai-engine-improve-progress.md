@@ -4,8 +4,8 @@
 
 ## 지금 상태
 
-- 마지막 갱신: 2026-12-12 (M2-1a 완료)
-- 다음 할 일: **M2-1b**
+- 마지막 갱신: 2026-12-12 (M2-1b 완료)
+- 다음 할 일: **M2-2a**
 - 하던 일(끊긴 경우): 없음
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
@@ -30,9 +30,9 @@
 
 ### M2 반복 평가 (M2-2 끝나면 Opus 리뷰)
 - [x] M2-1a (커밋은 아래 기록) 테이블(5.2), DAO, 확인 항목 해석기(5.3) + 단위 테스트
-- [ ] M2-1b 메뉴 SQL, 평가 과제 화면, [기준 리비전에서 돌려 보기]
+- [x] M2-1b (커밋은 아래 기록) 메뉴 SQL, 평가 과제 화면. **[기준 리비전에서 돌려 보기]는 M2-2a 뒤로 미룸**(테스트 서버 기동이 `TestServerService`에 걸려 있음) → M2-2b 목록에 더함
 - [ ] M2-2a `TestServerService` 분리(Tool 동작 불변), sm-workflow 리비전 절 + `resolveProjectRevision(revision)`
-- [ ] M2-2b `BenchRunner`(초기화·제출·승인 정책·채점·이어서 돌리기·토큰 상한)
+- [ ] M2-2b `BenchRunner`(초기화·제출·승인 정책·채점·이어서 돌리기·토큰 상한) + 평가 과제 화면의 [기준 리비전에서 돌려 보기](LLM 없이 기준 리비전 그대로 채점, 인수 항목이 통과하면 "변별력 없음" 표시) + `CheckSql`(평가 DB)·`CheckBuild`(화면 빌드) 구현 + 승인 정책 찾기(VISIT, 과제별 덮어쓰기)
 - [ ] M2-2c 반복 평가 화면(진행 표, 사람 확인 판정, 두 평가 비교)
 - [ ] M2-R Opus 리뷰 (정답 격리, DB 초기화 안전장치)
 - [ ] M2-3a 이관 입력(testReactApp, testVueApp. 스크립트는 `/app/dstone/temp/`)
@@ -92,3 +92,7 @@
   - 설계에서 더한 것: ① 평가 DB 이름(`EVAL_DB_NAME`)을 바꾸면 `EVAL_DB_CONFIRMED_BY/AT`이 자동으로 지워짐(다른 DB를 지우기 전에 다시 확인) ② SQL 확인 항목은 SELECT/WITH 한 문장만(확인 항목이 데이터를 못 바꾸게) ③ `AI_BENCH_RUN_TASK.APPLIED_SQL` 열을 처음부터 만듦.
   - 해석기 규칙: HTTP는 `expectStatus` 기본 2xx(어긋나면 ERROR, 묶음 멈춤), `error`/숫자/`4xx`로 정하면 어긋날 때 FAIL(묶음 계속). `then.get`이 있으면 `extract`·`expect`는 그 GET 응답에 적용. `extract`는 목록이면 첫 값, 없으면 ERROR. `${이름}`이 값 전체이면 타입(숫자)을 유지.
   - 아직 없음(다음 단위): `BenchRunner`용 `AI_BENCH_RUN*` Dao, 평가 DB 연결로 `CheckSql`을 만드는 구현(M2-2b), 화면 빌드 `CheckBuild` 구현(M2-2b), 승인 정책 찾기 로직(M2-2b).
+- 2026-12-12 M2-1b: 관리자 > 엔진개선 > 평가 과제. 메뉴 `IMPROVE`/`IM_TASK`를 개발 DB에 반영(`08-upgrade-improve-menu-…sql`, 03에도). 화면 `static/ai/admin/improve/task.html` + `assets/js/improve-task.js`(프로젝트 설정·평가 전용 확인 → 과제 → 확인 묶음·항목 편집 → 승인 정책·자체 판정 위치). API는 `improve.bench.BenchConfigController`(`/console/management/improve/**`, 관리자 세션만), 저장 전 검사는 `BenchConfigService`(기준 리비전은 OK인 것, 평가 DB는 프로젝트에 등록된 이름, Workflow 등록 여부, 항목 종류별 필수 값, 정책 `ACTION_JSON` 형식, ID 형식, 다른 프로젝트 ID 도용 거절).
+  - 시험: `BenchConfigServiceTest` 7건, `BenchConfigControllerTest` 5건(MockMvc). 전체 510건 통과(대본 모드). 8181 사본에서 비로그인 요청이 401로 막히는 것까지 확인(정답 격리 5.7의 브라우저 경로).
+  - **화면은 직접 열어 보지 못함**: 관리자 비밀번호가 초기값이 아니고(추측·임시 계정을 만들지 않음) 로그인 우회 설정도 없음. JS는 `node --check` 통과, API 키 이름은 실제 SQL 별칭과 대조함. 사용자가 8081(재기동 필요)에서 한 번 열어 보고 어긋나는 곳을 알려 주면 고친다.
+  - 알아 둘 것: 메뉴 순서는 `IMPROVE`=94, 하위 화면은 941부터. 이후 화면(`IM_BENCH`, `IM_LEARN`, `IM_EVOLVE`)은 같은 두 SQL 파일에 더한다. 8081 엔진에는 jar 재빌드·재기동 전까지 이 화면이 없다.
