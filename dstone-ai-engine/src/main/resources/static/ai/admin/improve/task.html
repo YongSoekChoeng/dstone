@@ -59,6 +59,9 @@
 							<div class="ai-hint">평가가 테이블과 뷰를 모두 지우고 다시 만드는 DB입니다. 프로젝트관리에 등록된 DB 이름이며, 바꾸면 아래 확인이 지워집니다.</div></td></tr>
 						<tr><th>평가 전용 확인</th><td><span id="im-p-confirm"></span> <button type="button" id="im-p-confirmBtn" class="kn-plain" disabled>평가 전용, 지워도 됨 확인</button>
 							<div class="ai-hint">확인하기 전에는 평가가 DB를 초기화하지 않습니다. 운영·개발 데이터가 든 DB는 확인하지 마세요.</div></td></tr>
+						<tr><th>기준 리비전 확인</th><td><button type="button" id="im-p-baseBtn" class="kn-plain" disabled>기준 리비전에서 돌려 보기</button> <span id="im-p-baseStatus"></span>
+							<div class="ai-hint">개발 결과 없이 기준 리비전 그대로 채점합니다(LLM을 쓰지 않음). 회귀 묶음은 모두 통과해야 하고, 과제 묶음에서 통과하는 항목은 "개발 전에도 통과함 - 변별력 없음"으로 표시됩니다. 평가 DB를 초기화합니다.</div>
+							<div id="im-p-baseResult" class="im-mono"></div></td></tr>
 						<tr><th><label for="im-p-reset">초기화 스크립트</label></th><td><textarea id="im-p-reset" rows="4" class="im-mono" placeholder="한 줄에 하나(기준 리비전 소스 기준 경로)&#10;db/01-schema.sql&#10;db/02-data.sql"></textarea></td></tr>
 						<tr><th><label for="im-p-overlay">결과 폴더 패턴</label></th><td><input type="text" id="im-p-overlay" placeholder="요청 폴더 기준, 가장 최근 것 하나 (예: */dev-resources)" /></td></tr>
 						<tr><th><label for="im-p-delete">삭제 목록 패턴</label></th><td><input type="text" id="im-p-delete" placeholder="요청 폴더 기준 (예: */dev-resources/_delete-files.txt)" /></td></tr>

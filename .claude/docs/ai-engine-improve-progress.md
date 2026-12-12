@@ -6,7 +6,7 @@
 
 - 마지막 갱신: 2026-12-12 (M2-2a 완료)
 - 다음 할 일: **M2-2b** (먼저 `BenchRunner` 설계 5.5절과 이 파일의 M2-2a 기록을 읽는다)
-- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`)와 2·3단계(`EvalDb`, `BenchCheckSql`, `BenchCheckBuild`) 커밋됨, 4단계 중 채점부 `BenchScorer` 커밋됨, 다음은 `BenchRunner`(실행 루프: 요청서 쓰기·submit·폴링·승인 정책 적용·토큰 상한·재기동 처리). 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
+- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`)와 2·3단계(`EvalDb`, `BenchCheckSql`, `BenchCheckBuild`) 커밋됨, `BenchScorer`, `BenchRunner`, 실행 API(`BenchRunController`), [기준 리비전에서 돌려 보기] 버튼까지 만듦. M2-2b 끝, 다음은 M2-2c(반복 평가 화면). 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
 ## 지킬 것 (설계 12.1)
@@ -32,7 +32,7 @@
 - [x] M2-1a (커밋은 아래 기록) 테이블(5.2), DAO, 확인 항목 해석기(5.3) + 단위 테스트
 - [x] M2-1b (커밋은 아래 기록) 메뉴 SQL, 평가 과제 화면. **[기준 리비전에서 돌려 보기]는 M2-2a 뒤로 미룸**(테스트 서버 기동이 `TestServerService`에 걸려 있음) → M2-2b 목록에 더함
 - [x] M2-2a (커밋은 아래 기록) `TestServerService` 분리(Tool 동작 불변), sm-workflow 리비전 절 + `resolveProjectRevision(revision)`
-- [ ] M2-2b `BenchRunner`(초기화·제출·승인 정책·채점·이어서 돌리기·토큰 상한) + 평가 과제 화면의 [기준 리비전에서 돌려 보기](LLM 없이 기준 리비전 그대로 채점, 인수 항목이 통과하면 "변별력 없음" 표시) + `CheckSql`(평가 DB)·`CheckBuild`(화면 빌드) 구현 + 승인 정책 찾기(VISIT, 과제별 덮어쓰기)
+- [x] M2-2b (커밋은 아래 기록) `BenchRunner`(초기화·제출·승인 정책·채점·이어서 돌리기·토큰 상한) + 평가 과제 화면의 [기준 리비전에서 돌려 보기](LLM 없이 기준 리비전 그대로 채점, 인수 항목이 통과하면 "변별력 없음" 표시) + `CheckSql`(평가 DB)·`CheckBuild`(화면 빌드) 구현 + 승인 정책 찾기(VISIT, 과제별 덮어쓰기)
 - [ ] M2-2c 반복 평가 화면(진행 표, 사람 확인 판정, 두 평가 비교)
 - [ ] M2-R Opus 리뷰 (정답 격리, DB 초기화 안전장치)
 - [ ] M2-3a 이관 입력(testReactApp, testVueApp. 스크립트는 `/app/dstone/temp/`)
@@ -113,3 +113,9 @@
   - `BenchRunner`가 알아 둘 것: `EvalDb.reset`은 `IllegalStateException`을 던진다(회차 ERROR 메시지로 쓰면 됨). 테스트 서버 DB 별칭은 `TestServerService.Result.dbAliases`, 연결 정보는 `TestServerRegistry`(빈).
 - 2026-12-12 M2-2b ④-1: `improve.bench.BenchScorer.score(project, runId, taskId, round, overlayDir, deleteList, appliedSql, workDir)` → `Summary`(dbMessage, serverMessage, error, regression/acceptance 통과·전체, manualPending, 묶음별 결과). 순서: `EvalDb.reset` → appliedSql 재반영 → `TestServerService.startServer(key=bench:RUN:TASK:ROUND, stepRef=null)` → 회귀 묶음 먼저(`groupsFor`가 그 순서) 묶음마다 새 `CheckContext`로 `CheckEngine.run` → `saveResults` → `finally`에서 `stopServer`(원복 문제는 `serverMessage`에 남김). 서버가 안 뜨면 HTTP 항목은 ERROR, SQL·빌드 항목은 가능한 만큼 진행. 초기화 실패(`IllegalStateException`)는 `error`에 담고 서버는 띄우지 않음. 사람 판정(MANUAL_PENDING)은 통과/전체 합계에서 뺀다. `BenchScorerTest` 4건(목).
   - 주의: 이 파일은 세션 요약 전에 한 번 써 둔 것이 있었으나(미커밋) 덮어썼다. 지금 것이 기준이다.
+- 2026-12-12 M2-2b ④-2·⑤ 완료: `improve.bench.BenchRunner`(단일 스레드 실행기, 설정 `dstone.ai.bench.poll-seconds`(20)·`resume-on-boot`(false))와 `BenchRunController`(`/console/management/improve`: `POST runs`, `POST projects/{id}/base-check`, `GET runs`, `GET runs/{id}`, `POST runs/{id}/resume|stop`).
+  - 흐름: `start`가 평가 기록과 과제×회차 칸(WAITING)을 만들고 대기열에 넣음(평가 DB 확인이 없으면 `IllegalArgumentException`). 회차마다 DB 초기화 → `{작업루트}/bench/{RUN}/{TASK}/{ROUND}/00.request.md`(요청문 + `## 프로젝트ID` + `## 프로젝트리비전`, 정답·확인 항목 없음) → `submitAsync(setId, wf, …, requestedBy=engine-bench)` → 폴링. 승인 대기에서는 `PolicyResolver`로 정책을 찾아 할 일(`APPLY_SQL_FROM_FILES`: 이 실행이 WRITE한 파일 중 glob에 맞는 가장 최근 것의 ```sql 블록을 평가 DB에 반영, 반영한 SQL은 `APPLIED_SQL`에 누적)을 하고 `decide`. 정책 없음·고를 수 없는 결정 이름·할 일 실패는 POLICY_MISS(실행은 승인 대기 그대로). 실행이 FAILED면 그 회차 ERROR. DONE이면 토큰·시간·자체 판정(`AI_BENCH_WORKFLOW`의 경로를 컨텍스트에서 점(.)으로 내려가 PASS/FAIL/BLOCKED를 셈)을 기록하고 `BenchScorer`로 채점. 회차마다 토큰 합계가 상한을 넘으면 남은 회차 SKIPPED + 평가 STOPPED. POLICY_MISS 회차가 있어도 나머지는 계속 돌고 평가는 DONE.
+  - 엔진 재기동: 기동 시 RUNNING·QUEUED였던 평가는 STOPPED("엔진 재기동"), 하던 회차는 ERROR("중단됨"). `resume`은 STOPPED→QUEUED로 되돌려 DONE·SKIPPED 칸을 건너뛰고 이어 돈다.
+  - SCORE_ONLY(기준 리비전 확인 포함)는 제출·초기화 없이 채점만(채점기가 초기화함). `GET runs/{id}`가 기준 리비전 확인의 과제 묶음 PASS 항목에 `indistinct=true`를 붙인다(회귀 묶음은 제외). task.html 프로젝트 설정에 [기준 리비전에서 돌려 보기](평가 DB 확인 뒤에만 활성, 3초마다 결과 갱신) 추가.
+  - 시험: `BenchRunnerTest` 14건(목: 정책 결정·채점, POLICY_MISS, 잘못된 결정 이름, 할 일 SQL 반영·실패, 토큰 상한, 채점만, 재기동, 확인 안 된 DB, 도우미 5개), `BenchRunControllerTest` 5건. 전체 552건 통과(4건 건너뜀 = 옵트인 DB 시험).
+  - 아직 안 해 본 것: 실제 LLM·실제 `testReact`/`testVue` 초기화로 한 회차 돌리기(= B-1, 토큰 비용 보고·승인 필요), task.html 버튼을 브라우저에서 눌러 보기. 8081 엔진에는 아직 이 코드가 없음.

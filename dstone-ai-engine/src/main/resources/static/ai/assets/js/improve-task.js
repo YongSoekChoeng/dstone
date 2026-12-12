@@ -97,6 +97,7 @@
 		});
 		$("im-p-confirm").textContent = "";
 		$("im-p-confirmBtn").disabled = true;
+		$("im-p-baseBtn").disabled = true;
 		$("im-p-delBtn").hidden = true;
 		say("im-p-status", "");
 		// 이미 등록한 프로젝트를 빼려면 목록을 먼저 다시 읽어야 한다
@@ -130,6 +131,7 @@
 		$("im-p-memo").value = p.memo || "";
 		$("im-p-confirm").innerHTML = p.evalDbConfirmedBy ? "<span class=\"im-badge im-badge-ok\">" + esc(p.evalDbConfirmedBy) + " 확인함</span>" : "<span class=\"im-badge im-badge-warn\">확인 안 됨</span>";
 		$("im-p-confirmBtn").disabled = false;
+		$("im-p-baseBtn").disabled = !p.evalDbConfirmedBy;
 		$("im-p-delBtn").hidden = false;
 		$("im-detail").className = "";
 		say("im-p-status", "");
@@ -153,6 +155,59 @@
 			selectProject(body.projectId);
 		}).catch(function (e) {
 			say("im-p-status", e.message, false);
+		});
+	}
+
+	var baseTimer = null;
+
+	/** 기준 리비전에서 돌려 보기: 시작하고 끝날 때까지 3초마다 결과를 읽어 보여 준다 */
+	function runBaseCheck() {
+		if (!current) {
+			return;
+		}
+		var ok = window.confirm("평가 DB '" + current.evalDbName + "'를 초기화한 뒤 기준 리비전 그대로 확인 항목을 돌립니다. 계속할까요?");
+		if (!ok) {
+			return;
+		}
+		$("im-p-baseBtn").disabled = true;
+		$("im-p-baseResult").textContent = "";
+		api("POST", BASE + "/projects/" + encodeURIComponent(current.projectId) + "/base-check", {}).then(function (answer) {
+			say("im-p-baseStatus", "돌리는 중...", true);
+			watchRun(answer.runId);
+		}).catch(function (e) {
+			say("im-p-baseStatus", e.message, false);
+			$("im-p-baseBtn").disabled = false;
+		});
+	}
+
+	function watchRun(runId) {
+		if (baseTimer) {
+			window.clearTimeout(baseTimer);
+		}
+		api("GET", BASE + "/runs/" + encodeURIComponent(runId)).then(function (run) {
+			var lines = [];
+			for (var i = 0; i < run.tasks.length; i++) {
+				var t = run.tasks[i];
+				lines.push(t.taskId + " 회차 " + t.round + ": " + t.status + (t.message ? " - " + t.message : ""));
+			}
+			var results = run.results || [];
+			var pass = 0, fail = 0, indistinct = 0;
+			for (var r = 0; r < results.length; r++) {
+				if (results[r].result === "PASS") { pass++; }
+				if (results[r].result === "FAIL" || results[r].result === "ERROR") { fail++; }
+				if (results[r].indistinct) { indistinct++; }
+			}
+			lines.push("항목: 통과 " + pass + ", 실패·오류 " + fail + (indistinct ? ", 개발 전에도 통과함 - 변별력 없음 " + indistinct : ""));
+			$("im-p-baseResult").textContent = lines.join("\n");
+			if (run.status === "QUEUED" || run.status === "RUNNING") {
+				baseTimer = window.setTimeout(function () { watchRun(runId); }, 3000);
+				return;
+			}
+			say("im-p-baseStatus", run.status === "DONE" ? "끝났습니다." : "멈췄습니다: " + (run.stopReason || run.status), run.status === "DONE");
+			$("im-p-baseBtn").disabled = false;
+		}).catch(function (e) {
+			say("im-p-baseStatus", e.message, false);
+			$("im-p-baseBtn").disabled = false;
 		});
 	}
 
@@ -572,6 +627,7 @@
 		fillProjectChoices($("im-p-id").value, null, null);
 	});
 	$("im-p-confirmBtn").addEventListener("click", confirmDb);
+	$("im-p-baseBtn").addEventListener("click", runBaseCheck);
 	$("im-p-delBtn").addEventListener("click", deleteProject);
 	$("im-p-newBtn").addEventListener("click", resetProjectForm);
 	$("im-tform").addEventListener("submit", saveTask);
