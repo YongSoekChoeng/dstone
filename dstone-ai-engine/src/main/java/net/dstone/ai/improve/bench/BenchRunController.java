@@ -32,6 +32,7 @@ import net.dstone.common.biz.BaseController;
  *   GET    runs/{id}                   평가 한 건(회차 기록 + 확인 결과 + 변별력 표시)
  *   POST   runs/{id}/resume            멈춘 평가 이어서 돌리기
  *   POST   runs/{id}/stop              도는 평가 멈추기
+ *   POST   runs/{id}/judge             사람이 보는 항목의 판정 {taskId, round, groupId, seq, result(PASS|FAIL), message}
  * </pre>
  */
 @RestController
@@ -86,6 +87,7 @@ public class BenchRunController extends BaseController {
 		detail.put("running", Boolean.valueOf(runId.equals(this.runner.currentRunId())));
 		detail.put("tasks", this.runStore.runTasks(runId));
 		detail.put("results", this.markIndistinct(run, this.store.results(runId, null)));
+		detail.put("projectId", this.projectOf(runId));
 		return ResponseEntity.ok((Object) detail);
 	}
 
@@ -105,6 +107,25 @@ public class BenchRunController extends BaseController {
 		return this.ok();
 	}
 
+	@PostMapping("/runs/{runId}/judge")
+	public ResponseEntity<Object> judge(@PathVariable String runId, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+		String result = text(body.get("result"), "");
+		if (!"PASS".equals(result) && !"FAIL".equals(result)) {
+			return this.bad(new IllegalArgumentException("판정은 PASS 또는 FAIL이어야 합니다."));
+		}
+		Object round = body.get("round");
+		Object seq = body.get("seq");
+		if (!(round instanceof Number) || !(seq instanceof Number) || text(body.get("taskId"), null) == null || text(body.get("groupId"), null) == null) {
+			return this.bad(new IllegalArgumentException("taskId, round, groupId, seq가 필요합니다."));
+		}
+		boolean changed = this.store.judgeResult(runId, text(body.get("taskId"), null), ((Number) round).intValue(), text(body.get("groupId"), null), ((Number) seq).intValue(),
+			result, RequesterContext.userOf(request), text(body.get("message"), null));
+		if (!changed) {
+			return this.bad(new IllegalArgumentException("사람이 확인할 항목이 아니라서 판정을 바꾸지 않았습니다."));
+		}
+		return this.ok();
+	}
+
 	// ------------------------------------------------------------------ 도우미
 
 	/**
@@ -118,6 +139,7 @@ public class BenchRunController extends BaseController {
 			Map<String, Object> copy = new LinkedHashMap<String, Object>(result);
 			boolean indistinct = baseCheck && "PASS".equals(result.get("result")) && !regressionGroupIds.contains(result.get("groupId"));
 			copy.put("indistinct", Boolean.valueOf(indistinct));
+			copy.put("regression", Boolean.valueOf(regressionGroupIds.contains(result.get("groupId"))));
 			marked.add(copy);
 		}
 		return marked;
@@ -140,6 +162,17 @@ public class BenchRunController extends BaseController {
 			}
 		}
 		return markIndistinct(run, results, regression);
+	}
+
+	/** 평가의 첫 과제가 속한 프로젝트(화면이 과제·묶음 이름을 읽을 때 쓴다) */
+	private String projectOf(String runId) {
+		for (Map<String, Object> task : this.runStore.runTasks(runId)) {
+			Map<String, Object> def = this.store.task((String) task.get("taskId"));
+			if (def != null && def.get("projectId") != null) {
+				return (String) def.get("projectId");
+			}
+		}
+		return null;
 	}
 
 	private static String text(Object value, String fallback) {

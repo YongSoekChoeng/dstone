@@ -6,7 +6,7 @@
 
 - 마지막 갱신: 2026-12-12 (M2-2a 완료)
 - 다음 할 일: **M2-2b** (먼저 `BenchRunner` 설계 5.5절과 이 파일의 M2-2a 기록을 읽는다)
-- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`)와 2·3단계(`EvalDb`, `BenchCheckSql`, `BenchCheckBuild`) 커밋됨, `BenchScorer`, `BenchRunner`, 실행 API(`BenchRunController`), [기준 리비전에서 돌려 보기] 버튼까지 만듦. M2-2b 끝, 다음은 M2-2c(반복 평가 화면). 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
+- 하던 일(끊긴 경우): M2-2b 진행 중. 1단계(`BenchRunStore`, `PolicyResolver`)와 2·3단계(`EvalDb`, `BenchCheckSql`, `BenchCheckBuild`) 커밋됨, `BenchScorer`, `BenchRunner`, 실행 API(`BenchRunController`), [기준 리비전에서 돌려 보기] 버튼까지 만듦. M2-2b 끝, M2-2c(반복 평가 화면)도 만듦. 다음은 **M2-R(Opus 리뷰)** — 사용자에게 알리고 멈춘다. 아래 "M2-2b 조사 메모"의 순서 ①~⑤ 참조
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
 ## 지킬 것 (설계 12.1)
@@ -33,7 +33,7 @@
 - [x] M2-1b (커밋은 아래 기록) 메뉴 SQL, 평가 과제 화면. **[기준 리비전에서 돌려 보기]는 M2-2a 뒤로 미룸**(테스트 서버 기동이 `TestServerService`에 걸려 있음) → M2-2b 목록에 더함
 - [x] M2-2a (커밋은 아래 기록) `TestServerService` 분리(Tool 동작 불변), sm-workflow 리비전 절 + `resolveProjectRevision(revision)`
 - [x] M2-2b (커밋은 아래 기록) `BenchRunner`(초기화·제출·승인 정책·채점·이어서 돌리기·토큰 상한) + 평가 과제 화면의 [기준 리비전에서 돌려 보기](LLM 없이 기준 리비전 그대로 채점, 인수 항목이 통과하면 "변별력 없음" 표시) + `CheckSql`(평가 DB)·`CheckBuild`(화면 빌드) 구현 + 승인 정책 찾기(VISIT, 과제별 덮어쓰기)
-- [ ] M2-2c 반복 평가 화면(진행 표, 사람 확인 판정, 두 평가 비교)
+- [x] M2-2c (커밋은 아래 기록) 반복 평가 화면(진행 표, 사람 확인 판정, 두 평가 비교)
 - [ ] M2-R Opus 리뷰 (정답 격리, DB 초기화 안전장치)
 - [ ] M2-3a 이관 입력(testReactApp, testVueApp. 스크립트는 `/app/dstone/temp/`)
 - [ ] M2-3b 옛 결과 3건 재채점 = `채점.md` 확인 → **사용자에게 묻고** `/app/testRuns`, `/app/testScenarios` 삭제
@@ -119,3 +119,7 @@
   - SCORE_ONLY(기준 리비전 확인 포함)는 제출·초기화 없이 채점만(채점기가 초기화함). `GET runs/{id}`가 기준 리비전 확인의 과제 묶음 PASS 항목에 `indistinct=true`를 붙인다(회귀 묶음은 제외). task.html 프로젝트 설정에 [기준 리비전에서 돌려 보기](평가 DB 확인 뒤에만 활성, 3초마다 결과 갱신) 추가.
   - 시험: `BenchRunnerTest` 14건(목: 정책 결정·채점, POLICY_MISS, 잘못된 결정 이름, 할 일 SQL 반영·실패, 토큰 상한, 채점만, 재기동, 확인 안 된 DB, 도우미 5개), `BenchRunControllerTest` 5건. 전체 552건 통과(4건 건너뜀 = 옵트인 DB 시험).
   - 아직 안 해 본 것: 실제 LLM·실제 `testReact`/`testVue` 초기화로 한 회차 돌리기(= B-1, 토큰 비용 보고·승인 필요), task.html 버튼을 브라우저에서 눌러 보기. 8081 엔진에는 아직 이 코드가 없음.
+- 2026-12-12 M2-2c: 반복 평가 화면 `static/ai/admin/improve/bench.html` + `assets/js/improve-bench.js`(메뉴 `IM_BENCH`, `03`·`08` SQL에 추가, 개발 DB에는 `08` 반영함). 구성: 평가 시작(프로젝트·과제 체크·회수·토큰 상한·이름, 시작 전 확인 창) → 평가 목록(상태, 정의 묶음, [보기]/[이어서 돌리기]/[멈추기], 비교 칸 2개) → 상세(회차 표: 회귀·인수 통과/전체, 사람 확인 대기, 엔진 자체 판정, 토큰, 시간, 메시지 + 항목별 결과, 사람이 볼 항목은 [통과]/[실패]로 판정, "개발 전에도 통과함 - 변별력 없음" 표시) → 두 평가 비교(과제별 회귀·인수 통과율, 평균 토큰·시간, 끝난 회차만). 도는 평가가 있으면 5초마다 새로 읽음.
+  - 서버: `POST runs/{id}/judge`(PASS/FAIL만, 사람이 볼 항목(MANUAL_PENDING)이거나 이미 사람이 판정한 항목만 바뀜: `BenchStore.judgeResult`), `GET runs/{id}` 응답에 `projectId`와 결과별 `regression` 추가. 시험 `BenchRunControllerTest` 6건. 전체 553건 통과(4건 건너뜀).
+  - 안 해 본 것: 두 화면(task.html 버튼, bench.html)을 브라우저로 열어 보기(관리자 비밀번호를 몰라 못 엶). 8081 엔진에는 아직 이 코드가 없음.
+  - 다음: **M2-R Opus 리뷰**(정답 격리: 요청 폴더·Agent가 읽는 곳에 정답이 새지 않는지 / 평가 DB 초기화 안전장치). 사용자에게 알리고 멈춘다.

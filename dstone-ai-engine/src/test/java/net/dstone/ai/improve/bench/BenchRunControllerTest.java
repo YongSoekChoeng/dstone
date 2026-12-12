@@ -99,7 +99,21 @@ class BenchRunControllerTest {
 		this.mvc.perform(get("/console/management/improve/runs/R1")).andExpect(status().isOk())
 			.andExpect(jsonPath("$.tasks[0].taskId").value("T1"))
 			.andExpect(jsonPath("$.results[0].indistinct").value(false))
-			.andExpect(jsonPath("$.results[1].indistinct").value(true));
+			.andExpect(jsonPath("$.results[1].indistinct").value(true))
+			.andExpect(jsonPath("$.results[0].regression").value(true))
+			.andExpect(jsonPath("$.projectId").value("app"));
+	}
+
+	@Test
+	void 사람_판정은_PASS_FAIL만_받고_사람이_볼_항목만_바꾼다() throws Exception {
+		String url = "/console/management/improve/runs/R1/judge";
+		String ok = "{\"taskId\":\"T1\",\"round\":1,\"groupId\":\"G1\",\"seq\":2,\"result\":\"PASS\"}";
+		when(this.store.judgeResult(eq("R1"), eq("T1"), eq(1), eq("G1"), eq(2), eq("PASS"), any(), any())).thenReturn(true);
+		this.mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(ok)).andExpect(status().isOk());
+		this.mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(ok.replace("PASS", "MAYBE"))).andExpect(status().isBadRequest());
+		this.mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content("{\"result\":\"PASS\"}")).andExpect(status().isBadRequest());
+		this.mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(ok.replace("\"seq\":2", "\"seq\":3"))).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("사람이 확인할 항목이 아니라서 판정을 바꾸지 않았습니다."));
 	}
 
 	private Map<String, Object> result(String groupId, String result) {

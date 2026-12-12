@@ -203,6 +203,24 @@ public class BenchStore extends BaseDao {
 	}
 
 	/**
+	 * 사람이 확인한 항목의 결과를 PASS 또는 FAIL로 정합니다. 사람이 보는 항목(MANUAL_PENDING)이거나 이미 사람이 판정한 항목만 바뀝니다.
+	 *
+	 * @return 바뀌었으면 true
+	 */
+	public boolean judgeResult(String runId, String taskId, int round, String groupId, int seq, String result, String judgedBy, String message) {
+		Map<String, Object> param = new HashMap<String, Object>();
+		param.put("runId", runId);
+		param.put("taskId", taskId);
+		param.put("round", Integer.valueOf(round));
+		param.put("groupId", groupId);
+		param.put("seq", Integer.valueOf(seq));
+		param.put("result", result);
+		param.put("judgedBy", judgedBy);
+		param.put("message", message);
+		return this.sqlSessionCommon.update(NS + "judgeCheckResult", param) > 0;
+	}
+
+	/**
 	 * 평가 한 번의 확인 결과를 읽습니다.
 	 *
 	 * @param runId  평가 실행 ID

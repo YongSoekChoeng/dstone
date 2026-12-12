@@ -170,6 +170,14 @@
         DO UPDATE SET RESULT = EXCLUDED.RESULT, ACTUAL = EXCLUDED.ACTUAL, MESSAGE = EXCLUDED.MESSAGE, JUDGED_BY = EXCLUDED.JUDGED_BY
     </insert>
 
+    <!-- 사람 판정: 사람이 보는 항목(MANUAL_PENDING)이거나 이미 사람이 판정한 항목만 PASS/FAIL로 바꾼다 -->
+    <update id="judgeCheckResult" parameterType="java.util.Map">
+        UPDATE AI_BENCH_CHECK_RESULT
+           SET RESULT = #{result}, JUDGED_BY = #{judgedBy}, MESSAGE = COALESCE(#{message, jdbcType=VARCHAR}, MESSAGE)
+         WHERE RUN_ID = #{runId} AND TASK_ID = #{taskId} AND ROUND = #{round} AND GROUP_ID = #{groupId} AND SEQ = #{seq}
+           AND (RESULT = 'MANUAL_PENDING' OR JUDGED_BY IS NOT NULL)
+    </update>
+
     <select id="selectCheckResults" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
         SELECT RUN_ID AS "runId", TASK_ID AS "taskId", ROUND AS "round", GROUP_ID AS "groupId", SEQ AS "seq"
              , RESULT AS "result", ACTUAL AS "actual", MESSAGE AS "message", JUDGED_BY AS "judgedBy"

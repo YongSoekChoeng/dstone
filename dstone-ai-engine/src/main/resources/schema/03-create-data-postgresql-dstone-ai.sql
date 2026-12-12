@@ -47,6 +47,7 @@ INSERT INTO ai_management_menu (MENU_ID, PARENT_ID, MENU_NAME, URL, ICON, SORT_O
     ('WF_DESIGNER', 'ADMIN', 'Workflow 디자이너',   '/ai/designer/designer.html',          'flow',      93, 'Y', 'N'),
     ('IMPROVE',     'ADMIN', '엔진개선',            NULL,                                  NULL,        94, 'Y', 'N'),
     ('IM_TASK',     'IMPROVE', '평가 과제',         '/ai/admin/improve/task.html',         'list',      941, 'Y', 'N'),
+    ('IM_BENCH',    'IMPROVE', '반복 평가',         '/ai/admin/improve/bench.html',        'list',      942, 'Y', 'N'),
     ('MG_USER',     'ADMIN', '사용자관리',          '/ai/admin/management/user.html',      'user',      95, 'Y', 'N'),
     ('MG_GROUP',    'ADMIN', '사용자그룹관리',      '/ai/admin/management/group.html',     'user',      96, 'Y', 'N'),
     ('MG_MENU',     'ADMIN', '메뉴관리',            '/ai/admin/management/menu.html',      'list',      97, 'Y', 'N'),
@@ -57,6 +58,7 @@ ON CONFLICT (MENU_ID) DO NOTHING;
 INSERT INTO ai_management_auth_menu (AUTH_ID, MENU_ID) VALUES
     ('ADMIN', 'WF_TEST'), ('ADMIN', 'WF_EXEC'), ('ADMIN', 'WF_DESIGNER'),
     ('ADMIN', 'IM_TASK'),
+    ('ADMIN', 'IM_BENCH'),
     ('ADMIN', 'MG_USER'), ('ADMIN', 'MG_GROUP'), ('ADMIN', 'MG_MENU'), ('ADMIN', 'MG_AUTH'), ('ADMIN', 'MG_PROJECT'),
     ('SM_REQUEST', 'SM_REQ_WRITE'), ('SM_REQUEST', 'SM_REQ_LIST'),
     ('SM_OPS', 'HOME'), ('SM_OPS', 'CHAT'), ('SM_OPS', 'SM_OPS_REVIEW'), ('SM_OPS', 'SM_OPS_DESIGN'),
