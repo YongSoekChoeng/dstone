@@ -55,10 +55,24 @@ public class WorkFlowTest extends WorkflowTestBase {
 		flow.step("step01");
 		flow.step("step02");
 		assertThat(flow.state("projectId")).isEqualTo("myApp");
+		assertThat(flow.currentStepId()).isEqualTo("step120");
+		flow.step("step120");
+		assertThat(String.valueOf(flow.state("requestedRevision"))).as("절이 없으면 빈 값").isEmpty();
 		assertThat(flow.currentStepId()).isEqualTo("step59");
 		if (!this.chatModel.isLlmCall()) {
 			assertThat(this.chatModel.prompts()).isEmpty();
 		}
+	}
+
+	@Test
+	void 요청서에_리비전_절이_있으면_그_값을_state에_담는다() throws IOException {
+		this.writeDoc("00.request.md", "## 현업요청\n이미지 게시판\n\n## 프로젝트ID\n\tmyApp\n\n## 프로젝트리비전\n\t68b5fd8\n");
+		WorkflowStepper flow = this.stepper(WORKFLOW_ID, this.workDir.toString().replace("\\", "/"));
+		flow.step("step01");
+		flow.step("step02");
+		flow.step("step120");
+		assertThat(flow.state("requestedRevision")).isEqualTo("68b5fd8");
+		assertThat(flow.currentStepId()).isEqualTo("step59");
 	}
 
 	@Test

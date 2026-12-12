@@ -22,6 +22,8 @@ import net.dstone.common.core.BaseObject;
  * 실행은 여기서 받은 리비전을 state에 두고 끝까지 그것만 씁니다. 그 사이에 새 리비전이 생겨도 영향이 없고,
  * 받아 간 리비전은 실행이 끝나기 전에는 지워지지 않습니다.
  *
+ * revision을 주면(요청서가 "이 리비전 기준으로"라고 한 경우) 새로 받지 않고 그 리비전을 씁니다. 빌드에 성공한 리비전이 아니면 실패합니다.
+ *
  * refresh=true면 먼저 형상관리에서 새 소스를 받아 빌드하고(프로젝트 관리의 [Build]와 같음) 그 리비전을 씁니다.
  * 형상관리가 없거나 빌드 설정이 없는 프로젝트는 갱신하지 않습니다. 갱신이나 빌드에 실패하면 지난 리비전으로 넘어가지 않습니다.
  *
@@ -46,6 +48,7 @@ public class ProjectRevisionTool extends BaseObject {
 		+ "{success, route: ok | none, projectId, revision, sourceRoot, kind, webRoot, classesDir, libDir, referenceProjects, message}. 빌드한 리비전이 없으면 route=none.")
 	public Map<String, Object> resolveProjectRevision(@ToolParam(description = "프로젝트ID(요청서의 프로젝트ID)") String projectId,
 			@ToolParam(required = false, description = "true면 형상관리에서 새 소스를 받아 빌드한 뒤 그 리비전을 쓴다. 기본 false") Boolean refresh,
+			@ToolParam(required = false, description = "쓸 리비전 이름. 주면 refresh와 상관없이 새로 받지 않고 이 리비전(빌드에 성공한 것)을 쓴다. 비우면 현재 리비전") String revision,
 			ToolContext toolContext) {
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
 		String id = projectId == null ? "" : projectId.trim();
@@ -61,22 +64,27 @@ public class ProjectRevisionTool extends BaseObject {
 		}
 		StepRef stepRef = StepRef.from(toolContext);
 		String executionId = stepRef == null ? null : stepRef.executionId();
-		String revision = null;
+		String chosen = revision == null || revision.isBlank() ? null : revision.trim();
 		String refreshed = "";
 		Map<String, Object> resolved;
 		try {
-			if (Boolean.TRUE.equals(refresh)) {
+			if (chosen != null) {
+				refreshed = "요청서가 정한 리비전 " + chosen + "을 씁니다(새로 받지 않음). ";
+			} else if (Boolean.TRUE.equals(refresh)) {
 				ProjectBuildService.BuildOutcome outcome = this.projectBuildService.refresh(id, this.requesterOf(executionId));
 				if (outcome == null) {
 					refreshed = "형상관리나 빌드 설정이 없는 프로젝트라 갱신하지 않았습니다. ";
 				} else if (!outcome.ok()) {
 					return fail(result, "리비전 갱신에 실패했습니다. " + outcome.message());
 				} else {
-					revision = outcome.revision();
+					chosen = outcome.revision();
 					refreshed = outcome.message() + ". ";
 				}
 			}
-			resolved = this.projectBuildService.resolveAndPin(id, revision, executionId);
+			resolved = this.projectBuildService.resolveAndPin(id, chosen, executionId);
+			if (resolved == null && revision != null && !revision.isBlank()) {
+				return fail(result, "요청서에 적은 리비전을 쓸 수 없습니다(프로젝트 관리에서 빌드에 성공한 리비전이어야 합니다): " + revision.trim());
+			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			return fail(result, "리비전 갱신이 중단됐습니다.");

@@ -4,8 +4,8 @@
 
 ## 지금 상태
 
-- 마지막 갱신: 2026-12-12 (M2-1b 완료)
-- 다음 할 일: **M2-2a**
+- 마지막 갱신: 2026-12-12 (M2-2a 완료)
+- 다음 할 일: **M2-2b** (먼저 `BenchRunner` 설계 5.5절과 이 파일의 M2-2a 기록을 읽는다)
 - 하던 일(끊긴 경우): 없음
 - 결정 대기: 설계 13장 두 건(기본값으로 진행 가능)
 
@@ -31,7 +31,7 @@
 ### M2 반복 평가 (M2-2 끝나면 Opus 리뷰)
 - [x] M2-1a (커밋은 아래 기록) 테이블(5.2), DAO, 확인 항목 해석기(5.3) + 단위 테스트
 - [x] M2-1b (커밋은 아래 기록) 메뉴 SQL, 평가 과제 화면. **[기준 리비전에서 돌려 보기]는 M2-2a 뒤로 미룸**(테스트 서버 기동이 `TestServerService`에 걸려 있음) → M2-2b 목록에 더함
-- [ ] M2-2a `TestServerService` 분리(Tool 동작 불변), sm-workflow 리비전 절 + `resolveProjectRevision(revision)`
+- [x] M2-2a (커밋은 아래 기록) `TestServerService` 분리(Tool 동작 불변), sm-workflow 리비전 절 + `resolveProjectRevision(revision)`
 - [ ] M2-2b `BenchRunner`(초기화·제출·승인 정책·채점·이어서 돌리기·토큰 상한) + 평가 과제 화면의 [기준 리비전에서 돌려 보기](LLM 없이 기준 리비전 그대로 채점, 인수 항목이 통과하면 "변별력 없음" 표시) + `CheckSql`(평가 DB)·`CheckBuild`(화면 빌드) 구현 + 승인 정책 찾기(VISIT, 과제별 덮어쓰기)
 - [ ] M2-2c 반복 평가 화면(진행 표, 사람 확인 판정, 두 평가 비교)
 - [ ] M2-R Opus 리뷰 (정답 격리, DB 초기화 안전장치)
@@ -96,3 +96,9 @@
   - 시험: `BenchConfigServiceTest` 7건, `BenchConfigControllerTest` 5건(MockMvc). 전체 510건 통과(대본 모드). 8181 사본에서 비로그인 요청이 401로 막히는 것까지 확인(정답 격리 5.7의 브라우저 경로).
   - **화면은 직접 열어 보지 못함**: 관리자 비밀번호가 초기값이 아니고(추측·임시 계정을 만들지 않음) 로그인 우회 설정도 없음. JS는 `node --check` 통과, API 키 이름은 실제 SQL 별칭과 대조함. 사용자가 8081(재기동 필요)에서 한 번 열어 보고 어긋나는 곳을 알려 주면 고친다.
   - 알아 둘 것: 메뉴 순서는 `IMPROVE`=94, 하위 화면은 941부터. 이후 화면(`IM_BENCH`, `IM_LEARN`, `IM_EVOLVE`)은 같은 두 SQL 파일에 더한다. 8081 엔진에는 jar 재빌드·재기동 전까지 이 화면이 없다.
+- 2026-12-12 M2-2a: ① `tools.build.TestServerTool`의 구현 전체를 `TestServerService`(@Service, `StepEndListener`)로 옮기고 Tool은 위임만 남김. 서비스는 키를 인자로 받는다: `startServer(key, projectId, revision, overlayDir, deleteList, stepRef)`→`Result`, `isRunning(key)`, `stopServer(key)`(원복 확인 못 하면 이유, 아니면 null), `testAccountLine`, `static keyOf(stepRef, projectId)`. Tool의 키는 전과 같은 `keyOf`(실행 id, 없으면 adhoc-프로젝트ID)라 동작은 같고, 평가는 `bench:{RUN_ID}:{TASK_ID}:{ROUND}`를 넘긴다. `stepRef`가 null이면(평가) `TestServerRegistry.opened`를 부르지 않는다. 테스트의 static 도우미 참조는 `TestServerService`로 바꿈.
+  - ② sm-workflow 3.7.0→3.8.0: step120(`012-요청서의 프로젝트 리비전 읽기`, `readMarkdownSection` optional, `state.requestedRevision`)을 step02와 step59 사이에 더함. step59의 `resolveProjectRevision`에 `revision` 인자: 값이 있으면 새로 받지 않고(refresh 무시) 그 리비전을 `resolveAndPin`, 빌드에 성공한 리비전이 아니면 다른 리비전으로 넘어가지 않고 실패.
+  - 시험: `ProjectRevisionToolTest` 3건, `WorkFlowTest`에 리비전 절 2건, 기존 `TestServer*Test`·`TestDriverReloadTest` 통과. 전체 514건 통과(대본 모드).
+  - **M2-2b가 알아 둘 것**: 평가는 서버를 띄운 뒤 반드시 `stopServer`로 내려야 한다(`executionLeft`는 실행 id 키만 정리하므로 `bench:` 키는 유휴 reaper가 아니면 남음). 실패해도 finally에서 내린다.
+  - **문서 반영 대기**: `docs/`가 다른 작업에서 폴더를 재배치하는 중이라(이름 변경이 스테이징돼 있음) 이번에는 `docs/`를 고치지 않았다. 재배치 커밋 뒤에 `docs/05.dstone-ai-engine/dstone-ai-engine-sm-workflow.md`(3.8.0 변경 이력, step120)와 `dstone-ai-engine.md`(TestServerService 분리)와 `.claude/docs/ai-engine-packages.md`를 고친다(최종 문서 단계에 합쳐도 됨).
+  - 이 작업의 커밋은 내 파일만 경로로 지정해 했다. 작업 트리에는 다른 세션의 미커밋 변경(conf/application.yml, env*.properties, k8s, `.claude/docs/*`, `docs/` 재배치)이 있다.

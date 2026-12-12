@@ -97,7 +97,7 @@ public class WorkFlowExecutor extends BaseObject {
 	private WorkFlowThreadPools threadPools;
 	@Autowired
 	private WorkFlowExecutionStore executionStore;
-	/** step이 끝날 때마다 부를 bean들입니다(예: 임시 시험 서버를 내리는 tools.build.TestServerTool). */
+	/** step이 끝날 때마다 부를 bean들입니다(예: 임시 시험 서버를 내리는 tools.build.TestServerService). */
 	@Autowired
 	private List<StepEndListener> stepEndListeners;
 	/** Agent step이 마주한 입력·파일·답을 남깁니다(재현테스트용). */

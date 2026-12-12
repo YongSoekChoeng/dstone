@@ -83,29 +83,29 @@ public class TestServerToolTest {
 	@Test
 	void 화면_파일만_바뀌면_WEB_INF_아래라도_앱을_다시_올리지_않는다() {
 		List<String> none = List.of();
-		assertThat(TestServerTool.needsReload(List.of("list.jsp", "WEB-INF/views/list.jsp", "WEB-INF/views/part.JSPF", "WEB-INF/tags/a.tag"), none)).isFalse();
-		assertThat(TestServerTool.needsReload(List.of("js/app.js"), none)).isFalse();
-		assertThat(TestServerTool.needsReload(List.of("WEB-INF/views/list.jsp", "WEB-INF/web.xml"), none)).isTrue();
-		assertThat(TestServerTool.needsReload(List.of("WEB-INF/lib/a.jar"), none)).isTrue();
-		assertThat(TestServerTool.needsReload(none, List.of("a/Keep.class"))).isTrue();
+		assertThat(TestServerService.needsReload(List.of("list.jsp", "WEB-INF/views/list.jsp", "WEB-INF/views/part.JSPF", "WEB-INF/tags/a.tag"), none)).isFalse();
+		assertThat(TestServerService.needsReload(List.of("js/app.js"), none)).isFalse();
+		assertThat(TestServerService.needsReload(List.of("WEB-INF/views/list.jsp", "WEB-INF/web.xml"), none)).isTrue();
+		assertThat(TestServerService.needsReload(List.of("WEB-INF/lib/a.jar"), none)).isTrue();
+		assertThat(TestServerService.needsReload(none, List.of("a/Keep.class"))).isTrue();
 	}
 
 	@Test
 	void JDBC_URL에서_DB_주소를_읽는다() {
-		assertThat(TestServerTool.endpointsOf("jdbc:mysql://localhost:3306/app?x=1")).containsExactly(new SandboxGuard.Endpoint("localhost", 3306));
-		assertThat(TestServerTool.endpointsOf("jdbc:log4jdbc:postgresql://db/app")).containsExactly(new SandboxGuard.Endpoint("db", 5432));
-		assertThat(TestServerTool.endpointsOf("jdbc:oracle:thin:@db:1521:ORCL")).containsExactly(new SandboxGuard.Endpoint("db", 1521));
-		assertThat(TestServerTool.endpointsOf("jdbc:oracle:thin:@//db2/svc")).containsExactly(new SandboxGuard.Endpoint("db2", 1521));
-		assertThat(TestServerTool.endpointsOf("jdbc:oracle:thin:@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=a)(PORT=1530))(CONNECT_DATA=(SERVICE_NAME=S)))"))
+		assertThat(TestServerService.endpointsOf("jdbc:mysql://localhost:3306/app?x=1")).containsExactly(new SandboxGuard.Endpoint("localhost", 3306));
+		assertThat(TestServerService.endpointsOf("jdbc:log4jdbc:postgresql://db/app")).containsExactly(new SandboxGuard.Endpoint("db", 5432));
+		assertThat(TestServerService.endpointsOf("jdbc:oracle:thin:@db:1521:ORCL")).containsExactly(new SandboxGuard.Endpoint("db", 1521));
+		assertThat(TestServerService.endpointsOf("jdbc:oracle:thin:@//db2/svc")).containsExactly(new SandboxGuard.Endpoint("db2", 1521));
+		assertThat(TestServerService.endpointsOf("jdbc:oracle:thin:@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=a)(PORT=1530))(CONNECT_DATA=(SERVICE_NAME=S)))"))
 			.containsExactly(new SandboxGuard.Endpoint("a", 1530));
-		assertThat(TestServerTool.endpointsOf("jdbc:mysql://h1:3306,h2:3307/app")).hasSize(2);
+		assertThat(TestServerService.endpointsOf("jdbc:mysql://h1:3306,h2:3307/app")).hasSize(2);
 	}
 
 	@Test
 	void 예외_설정은_적은_프로젝트에만_걸린다() {
 		String setting = "shop=ojdbc8, shop=lettuce, stock=kafka-clients";
-		assertThat(TestServerTool.forProject(setting, "shop")).isEqualTo("ojdbc8,lettuce");
-		assertThat(TestServerTool.forProject(setting, "sho")).isEmpty();
+		assertThat(TestServerService.forProject(setting, "shop")).isEqualTo("ojdbc8,lettuce");
+		assertThat(TestServerService.forProject(setting, "sho")).isEmpty();
 	}
 
 	@Test
@@ -200,7 +200,7 @@ public class TestServerToolTest {
 
 	@Test
 	void 업로드_시험_파일은_그림_둘과_글자_파일과_큰_그림이다(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-		java.util.List<String> lines = TestServerTool.writeUploadSamples(dir.resolve("output").toFile(), 2);
+		java.util.List<String> lines = TestServerService.writeUploadSamples(dir.resolve("output").toFile(), 2);
 		assertThat(lines).hasSize(4);
 		java.io.File out = dir.resolve("output").toFile();
 		assertThat(javax.imageio.ImageIO.read(new java.io.File(out, "dstone-upload-sample.png"))).isNotNull();
@@ -209,7 +209,7 @@ public class TestServerToolTest {
 		java.io.File large = new java.io.File(out, "dstone-upload-sample-large.png");
 		assertThat(large.length()).isEqualTo(2L * 1024 * 1024);
 		assertThat(javax.imageio.ImageIO.read(large)).isNotNull();
-		assertThat(TestServerTool.writeUploadSamples(out, 0)).hasSize(3);
+		assertThat(TestServerService.writeUploadSamples(out, 0)).hasSize(3);
 	}
 
 }

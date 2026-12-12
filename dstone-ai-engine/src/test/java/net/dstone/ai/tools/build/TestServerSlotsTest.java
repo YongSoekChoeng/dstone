@@ -77,13 +77,13 @@ public class TestServerSlotsTest {
 
 	@Test
 	void 힙_상한_설정을_JVM_옵션으로_바꾼다() {
-		assertThat(TestServerTool.heapOption("1g")).isEqualTo("-Xmx1g");
-		assertThat(TestServerTool.heapOption(" 768m ")).isEqualTo("-Xmx768m");
-		assertThat(TestServerTool.heapOption("none")).isEmpty();
+		assertThat(TestServerService.heapOption("1g")).isEqualTo("-Xmx1g");
+		assertThat(TestServerService.heapOption(" 768m ")).isEqualTo("-Xmx768m");
+		assertThat(TestServerService.heapOption("none")).isEmpty();
 		assertThatThrownBy(new org.assertj.core.api.ThrowableAssert.ThrowingCallable() {
 			@Override
 			public void call() {
-				TestServerTool.heapOption("1g -Dx=y");
+				TestServerService.heapOption("1g -Dx=y");
 			}
 		}).isInstanceOf(IllegalArgumentException.class);
 	}

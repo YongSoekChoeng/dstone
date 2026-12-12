@@ -169,7 +169,7 @@ public final class Constants {
 			public final static String ALLOWED_TOOLS = "dstone.ai.tool.secret.allowed-tools";
 		}
 
-		/** 원본 + 개발 결과로 임시 시험 서버를 띄우고 내리는 Tool(tools.build.TestServerTool)의 설정 키 접두사입니다. */
+		/** 원본 + 개발 결과로 임시 시험 서버를 띄우고 내리는 서비스(tools.build.TestServerService)의 설정 키 접두사입니다. */
 		public static final class TestServer {
 			public final static String PREFIX = "dstone.ai.tool.test-server";
 		}

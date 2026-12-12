@@ -3,7 +3,7 @@
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
 # [흐름 한눈에 보기] name 앞 번호가 흐름 순서입니다(괄호는 step id). 디자이너가 [검사]·[저장] 때 다시 매깁니다.
-#   01~03  준비         요청서, 프로젝트ID, 프로젝트 리비전(step01, 02, 59). 작업 시각은 settings.startTime이 넣습니다
+#   01~03  준비         요청서, 프로젝트ID, 요청서의 리비전(없으면 빈 값), 프로젝트 리비전(step01, 02, 120, 59). 작업 시각은 settings.startTime이 넣습니다
 #   04~10  이어받기     앞선 실행의 문서가 있으면 가져와 요구 명세를 요청서에 맞춤(step80~85, 95, 109, 110)
 #   11~20  요구 명세     분석(이어받았으면 건너뜀, step03) → JSON 저장(step88) → ID 연결 검사(step89~91) → 문서 그리기(step92)
 #                → 승인에 보일 함축·추정과 질문 요약(step93, 94) → 문서 읽기(step04) → 리뷰(step05)
@@ -183,7 +183,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.7.0
+version: 3.8.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -219,6 +219,19 @@ steps:
       fileFullPath: ${input}/00.request.md
       heading: 프로젝트ID
     save: projectId
+    next: step120
+    onFailure: FAIL
+
+  # 요청서에 '## 프로젝트리비전' 절이 있으면 그 리비전으로 시작한다(사람이 "이 리비전 기준으로"라고 할 때, 반복 평가가 늘 같은 기준에서 시작할 때). 없으면 빈 값
+  - id: step120
+    name: 012-요청서의 프로젝트 리비전 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/00.request.md
+      heading: 프로젝트리비전
+      optional: true
+    save: requestedRevision
     next: step59
     onFailure: FAIL
 
@@ -229,6 +242,7 @@ steps:
     with:
       projectId: ${state.projectId}
       refresh: true
+      revision: ${state.requestedRevision}
     save: projectRevision
     next: step80
     onFailure: FAIL
@@ -1969,6 +1983,7 @@ state:
   changeReview: 변경 검토(step74)의 답({report, howToCheck, notFixed}. 개발에 앞서 step71이 비움)
   reviewFix: 검토 지적 보완(step76)의 답(개발에 앞서 step72가 비움)
   projectId: 요청서의 프로젝트ID(step02)
+  requestedRevision: 요청서의 '## 프로젝트리비전'(step120. 없으면 빈 값. 값이 있으면 step59는 새로 받지 않고 그 리비전을 쓴다)
   serverCheck: 테스트 서버 기동 확인(step29) 결과({success, cause, message, url, dbAliases})
   serverError: 테스트 서버 기동에 실패한 이유(서버 검증을 못 했거나 개발 결과의 기동 오류)
   projectRevision: 이 실행이 쓰는 프로젝트 리비전(step59. route는 ok 또는 none, 그 밖에 revision, sourceRoot, kind, message)
