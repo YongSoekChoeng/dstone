@@ -8,10 +8,10 @@
   - [1.3 빠른 참조](#13-빠른-참조)
   - [1.4 빌드 순서](#14-빌드-순서)
 - [2. 문서 목록](#2-문서-목록)
-  - [2.1 모듈별 문서](#21-모듈별-문서)
-  - [2.2 개발 환경 / 인프라](#22-개발-환경--인프라)
-  - [2.3 다이어그램 (`images/`)](#23-다이어그램-images)
-  - [2.4 데이터 파일 (`data/`)](#24-데이터-파일-data)
+  - [2.1 처음 보는 순서](#21-처음-보는-순서)
+  - [2.2 모듈별 문서](#22-모듈별-문서)
+  - [2.3 개발 환경 / 인프라](#23-개발-환경--인프라-00project)
+  - [2.4 다이어그램과 데이터 파일](#24-다이어그램과-데이터-파일)
 - [3. 공통 아키텍처 패턴](#3-공통-아키텍처-패턴)
   - [3.1 설정 분리 구조](#31-설정-분리-구조)
   - [3.2 보안 (Jasypt 암호화)](#32-보안-jasypt-암호화)
@@ -83,72 +83,105 @@ cd dstone-knowledge && mvn clean package   # JAR
 mvn clean install
 ```
 
-빌드 명령/산출물, VM 스타일(`bin/*.sh`) 및 컨테이너(kind) 배포, Jenkins CI/CD 파이프라인을 종합 정리한 문서는 [03.build.md](03.build.md) 참고.
+빌드 명령/산출물, VM 스타일(`bin/*.sh`) 및 컨테이너(kind) 배포, Jenkins CI/CD 파이프라인을 종합 정리한 문서는 [02.build.md](00.project/02.build.md) 참고.
 
 ## 2. 문서 목록
 
-> 📚 표 없이 한눈에 훑어보고 싶다면 [01.index.md](01.index.md) — `docs/` 전체(및 `software/` 하위) md 문서를 번호순 인덱스로 정리해둔 문서다.
+문서는 모듈마다 `NN.모듈명/` 폴더에 두고, 모듈과 상관없는 문서는 `00.project/`에 둔다. 모듈 폴더의 번호는 위 1.1 모듈 구성 순서와 같다. 폴더 안의 그림은 `images/`, 데이터 파일은 `data/`에 그 문서와 함께 둔다.
 
-### 2.1 모듈별 문서
+```
+docs/
+├── README.md                     이 문서 (전체 색인)
+├── 00.project/                   모듈과 무관한 문서
+│   ├── 01.environment.md         개발 환경, 설치 소프트웨어 목록
+│   ├── 02.build.md               빌드, 배포, CI/CD
+│   ├── 03.cloud-architecture.md  클라우드 구조 모사 설계
+│   ├── software/                 소프트웨어별 설치 가이드
+│   ├── images/                   Jenkins 파이프라인 그림
+│   └── data/                     RabbitMQ 설정, WSL 설치 목록
+├── 01.dstone-common/
+├── 02.dstone-boot/               (+ SAGA 샘플 문서와 그림)
+├── 03.dstone-batch/              (+ Postman 컬렉션)
+├── 04.dstone-batchadmin/
+├── 05.dstone-ai-engine/          (+ sm-workflow 해설, Postman 컬렉션)
+├── 06.dstone-knowledge/          (+ RAG, 규칙 길잡이, 시드 데이터)
+└── temp/                         작업 중 자료 (git 관리, 언제든 지워질 수 있음)
+```
+
+> 새 문서는 해당 폴더에 둔다. 새 모듈이 생기면 다음 번호의 폴더를 만들고 아래 표에 행을 추가한다. `CLAUDE.md`, `.claude/`, 각 모듈의 `conf/*`나 코드 주석이 `docs/` 경로를 직접 적어 두므로, 문서를 옮기거나 이름을 바꿀 때는 그곳도 함께 고친다.
+
+### 2.1 처음 보는 순서
+
+- **처음 이 프로젝트를 받았다면**: [환경](00.project/01.environment.md)에서 설치 목록을 보고, 필요한 [software/](00.project/software/) 문서를 따라 로컬 환경을 만든다.
+- **특정 모듈의 기능과 API가 궁금하다면**: 아래 2.2의 모듈 문서로 바로 간다.
+- **빌드, 배포, CI/CD가 궁금하다면**: [빌드](00.project/02.build.md)에서 명령과 산출물을 보고, 왜 그렇게 설계했는지는 [클라우드 구조](00.project/03.cloud-architecture.md)에서 본다.
+
+### 2.2 모듈별 문서
+
 | 문서 | 내용 |
 |---|---|
-| [05.dstone-common.md](05.dstone-common.md) | 공통 유틸리티, 설정, 보안, 환경 변수 |
-| [06.dstone-boot.md](06.dstone-boot.md) | 웹 애플리케이션 프레임워크, 소스 코드 분석기, `dstone-ai-engine` 연동 채팅/RAG 문서업로드 화면 |
-| [07.dstone-batch.md](07.dstone-batch.md) | Spring Batch 기반 배치 잡 개발 프레임워크 |
-| [08.dstone-batchadmin.md](08.dstone-batchadmin.md) | 배치 잡 관리(모니터링·스케줄링·원격제어) 웹 애플리케이션 |
-| [09.dstone-ai-engine.md](09.dstone-ai-engine.md) | Spring AI 기반 provider-agnostic AI/MLOps 엔진 — Workflow→Step→Agent→Tool, 휴먼 승인(HITL)/PostgreSQL 영속화 실행, RAG(Embedding 적재와 분리), MCP 클라이언트, API Key 인증·Rate Limit(옵트인) |
-| [09.dstone-ai-engine-sm-workflow.md](09.dstone-ai-engine-sm-workflow.md) | `sm-workflow`(운영 요청 처리) 노드별 해설 — 구간별 흐름 그림, 승인 선택지, 자동 수정 한도, state 사전 |
-| [09.dstone-ai-engine-sm-workflow.html](09.dstone-ai-engine-sm-workflow.html) | `sm-workflow` 개발자 가이드(HTML, 3.7.0) — 구간별 step 지도와 카드, step마다 지나가는 서버 클래스·메소드, 가상 요청 하나의 진행 시나리오 |
-| [10.dstone-saga.md](10.dstone-saga.md) | SAGA + Outbox 패턴 샘플 기능의 전체 실행 흐름 추적 |
-| [11.dstone-knowledge.md](11.dstone-knowledge.md) | Java 애플리케이션 정적 분석 · Knowledge Graph · RAG 데이터 생성 모듈 (M0~M8 구축 완료, 이관(M9) 예정. 0절에 그림으로 보는 안내) |
-| [11.dstone-knowledge-rag.md](11.dstone-knowledge-rag.md) | dstone-knowledge의 RAG: 문서 업로드·소스 분석 → 청킹 → 임베딩 → 검색 한 바퀴, 검색 화면 |
-| [11.dstone-knowledge-rules.md](11.dstone-knowledge-rules.md) | dstone-knowledge의 규칙(conf/rules): 규칙마다 소스 → 처리기 → 테이블 → 조회 → 화면 루트, 규칙 추가 작업 길잡이 |
-| [03.build.md](03.build.md) | 빌드 명령, 산출물, VM 스타일/컨테이너 배포, CI/CD 파이프라인 종합 |
+| [01.dstone-common/dstone-common.md](01.dstone-common/dstone-common.md) | 공통 유틸리티, 설정, 보안, 환경 변수 |
+| [02.dstone-boot/dstone-boot.md](02.dstone-boot/dstone-boot.md) | 웹 애플리케이션 프레임워크, 소스 코드 분석기, `dstone-ai-engine` 연동 채팅/RAG 문서업로드 화면 |
+| [02.dstone-boot/dstone-saga.md](02.dstone-boot/dstone-saga.md) | boot의 SAGA + Outbox 샘플 기능 전체 실행 흐름(기동 초기화 → 사가 시작 → Outbox 릴레이 → Kafka 컨슈머 → 종결/보상) |
+| [03.dstone-batch/dstone-batch.md](03.dstone-batch/dstone-batch.md) | Spring Batch 기반 배치 잡 개발 프레임워크 |
+| [04.dstone-batchadmin/dstone-batchadmin.md](04.dstone-batchadmin/dstone-batchadmin.md) | 배치 잡 관리(모니터링·스케줄링·원격제어) 웹 애플리케이션 |
+| [05.dstone-ai-engine/dstone-ai-engine.md](05.dstone-ai-engine/dstone-ai-engine.md) | Spring AI 기반 provider-agnostic AI/MLOps 엔진 — Workflow→Step→Agent→Tool, 휴먼 승인(HITL)/PostgreSQL 영속화 실행, MCP 클라이언트, API Key 인증·Rate Limit(옵트인) |
+| [05.dstone-ai-engine/dstone-ai-engine-workflow.md](05.dstone-ai-engine/dstone-ai-engine-workflow.md) | Workflow 한 번이 지나가는 길 — [실행]부터 종료까지 요청이 지나는 클래스와 순서 |
+| [05.dstone-ai-engine/dstone-ai-engine-sm-workflow.md](05.dstone-ai-engine/dstone-ai-engine-sm-workflow.md) | `sm-workflow`(운영 요청 처리) 노드별 해설 — 구간별 흐름 그림, 승인 선택지, 자동 수정 한도, state 사전 |
+| [05.dstone-ai-engine/dstone-ai-engine-sm-workflow.html](05.dstone-ai-engine/dstone-ai-engine-sm-workflow.html) | `sm-workflow` 개발자 가이드(HTML) — 구간별 step 지도와 카드, step마다 지나가는 서버 클래스·메소드, 가상 요청 하나의 진행 시나리오 |
+| [05.dstone-ai-engine/dstone-ai-engine.html](05.dstone-ai-engine/dstone-ai-engine.html) | `dstone-ai-engine` 개발자 가이드(HTML) |
+| [06.dstone-knowledge/dstone-knowledge.md](06.dstone-knowledge/dstone-knowledge.md) | Java 애플리케이션 정적 분석 · Knowledge Graph · RAG 데이터 생성 모듈 (0절에 그림으로 보는 안내) |
+| [06.dstone-knowledge/dstone-knowledge-rag.md](06.dstone-knowledge/dstone-knowledge-rag.md) | RAG: 문서 업로드·소스 분석 → 청킹 → 임베딩 → 검색 한 바퀴, 검색 화면 |
+| [06.dstone-knowledge/dstone-knowledge-rules.md](06.dstone-knowledge/dstone-knowledge-rules.md) | 규칙(conf/rules): 규칙마다 소스 → 처리기 → 테이블 → 조회 → 화면 루트, 규칙 추가 작업 길잡이 |
 
-### 2.2 개발 환경 / 인프라
-| 문서 | 내용 |
-|---|---|
-| [02.environment.md](02.environment.md) | WSL 개발 환경에 설치된 전체 소프트웨어 목록, 시작/정지 스크립트 운용, WSL export/import로 개발 환경을 다른 PC로 이전하는 절차 |
-| [04.cloud-architecture.md](04.cloud-architecture.md) | dstone을 클라우드 아키텍처와 유사하게 운용하기 위한 설계(쿠버네티스 배포, VM 스타일 운영, CI/CD) |
-
-`software/` 디렉터리에는 [02.environment.md 2절](02.environment.md#2-목록) 표에 나열된 소프트웨어별 설치·설정 상세 문서가 있다:
+### 2.3 개발 환경 / 인프라 (`00.project/`)
 
 | 문서 | 내용 |
 |---|---|
-| [software/01.jdk.md](software/01.jdk.md) | OpenJDK 21 설치 |
-| [software/02.maven.md](software/02.maven.md) | Apache Maven 설치 |
-| [software/03.git.md](software/03.git.md) | Git 설치 |
-| [software/04.mysql.md](software/04.mysql.md) | MySQL Server 설치·계정/스키마 구성·서비스 시작/정지 |
-| [software/05.postgresql.md](software/05.postgresql.md) | PostgreSQL 설치 |
-| [software/06.redis.md](software/06.redis.md) | Redis 설치·서비스 시작/정지 |
-| [software/07.rabbitmq.md](software/07.rabbitmq.md) | RabbitMQ 설치·dstone용 vhost/사용자/큐/익스체인지 구성·서비스 시작/정지 |
-| [software/08.kafka.md](software/08.kafka.md) | Apache Kafka(KRaft 모드) 설치·리스너 구성·서비스 시작/정지 |
-| [software/09.kafbat-ui.md](software/09.kafbat-ui.md) | Kafka 관리 콘솔(Kafbat UI) 설치 |
-| [software/10.docker.md](software/10.docker.md) | Docker CE + Compose plugin 설치·서비스 시작/정지 |
-| [software/11.kubernetes.md](software/11.kubernetes.md) | kubectl + kind(로컬 K8s) 설치·클러스터/로컬 레지스트리 시작·정지 |
-| [software/12.jenkins.md](software/12.jenkins.md) | Jenkins 설치·서비스 시작/정지 |
-| [software/13.nodejs.md](software/13.nodejs.md) | Node.js + npm 설치 |
-| [software/14.ollama.md](software/14.ollama.md) | Ollama(로컬 LLM/임베딩 모델 런타임) 설치·`dstone-ai-engine` RAG 임베딩(`bge-m3`) 연동·서비스 시작/정지 |
-| [software/15.ollama-webui-lite.md](software/15.ollama-webui-lite.md) | Ollama 관리 콘솔(Ollama Web UI Lite) 설치·CORS/IPv6 연동 이슈 해결 |
+| [00.project/01.environment.md](00.project/01.environment.md) | WSL 개발 환경에 설치된 전체 소프트웨어 목록, 시작/정지 스크립트 운용, WSL export/import로 환경을 다른 PC로 옮기는 절차 |
+| [00.project/02.build.md](00.project/02.build.md) | 빌드 명령, 산출물, VM 스타일/컨테이너 배포, CI/CD 파이프라인 종합 |
+| [00.project/03.cloud-architecture.md](00.project/03.cloud-architecture.md) | dstone을 클라우드 아키텍처와 비슷하게 운용하기 위한 설계(쿠버네티스 배포, VM 스타일 운영, CI/CD) |
 
-### 2.3 다이어그램 (`images/`)
+`00.project/software/`에는 [환경 문서 2절](00.project/01.environment.md#2-목록) 표에 나열된 소프트웨어별 설치·설정 문서가 있다. 파일명 번호는 설치 순서다.
 
-각 문서 안에 인라인으로 삽입되는 SVG 다이어그램이다. 별도로 열람하기보다, 아래 문서 본문에서 문맥과 함께 보는 것을 권장한다.
+| 문서 | 내용 |
+|---|---|
+| [01.jdk.md](00.project/software/01.jdk.md) | OpenJDK 21 설치 |
+| [02.maven.md](00.project/software/02.maven.md) | Apache Maven 설치 |
+| [03.git.md](00.project/software/03.git.md) | Git 설치 |
+| [04.mysql.md](00.project/software/04.mysql.md) | MySQL Server 설치·계정/스키마 구성·서비스 시작/정지 |
+| [05.postgresql.md](00.project/software/05.postgresql.md) | PostgreSQL 설치(+ pgvector) |
+| [06.redis.md](00.project/software/06.redis.md) | Redis 설치·서비스 시작/정지 |
+| [07.rabbitmq.md](00.project/software/07.rabbitmq.md) | RabbitMQ 설치·dstone용 vhost/사용자/큐/익스체인지 구성·서비스 시작/정지 |
+| [08.kafka.md](00.project/software/08.kafka.md) | Apache Kafka(KRaft 모드) 설치·리스너 구성·서비스 시작/정지 |
+| [09.kafbat-ui.md](00.project/software/09.kafbat-ui.md) | Kafka 관리 콘솔(Kafbat UI) 설치 |
+| [10.docker.md](00.project/software/10.docker.md) | Docker CE + Compose plugin 설치·서비스 시작/정지 |
+| [11.kubernetes.md](00.project/software/11.kubernetes.md) | kubectl + kind(로컬 K8s) 설치·클러스터/로컬 레지스트리 시작·정지 |
+| [12.jenkins.md](00.project/software/12.jenkins.md) | Jenkins 설치·서비스 시작/정지 |
+| [13.nodejs.md](00.project/software/13.nodejs.md) | Node.js + npm 설치 |
+| [14.ollama.md](00.project/software/14.ollama.md) | Ollama(로컬 LLM/임베딩 런타임) 설치·RAG 임베딩(`bge-m3`) 연동·서비스 시작/정지 |
+| [15.ollama-webui-lite.md](00.project/software/15.ollama-webui-lite.md) | Ollama 관리 콘솔 설치·CORS/IPv6 연동 이슈 해결 |
+| [16.playwright-mcp.md](00.project/software/16.playwright-mcp.md) | Playwright MCP 설치 |
+| [17.tomcat.md](00.project/software/17.tomcat.md) | Tomcat 설치 |
 
-| 파일 | 삽입 위치 | 내용 |
+### 2.4 다이어그램과 데이터 파일
+
+폴더별 `images/`의 SVG는 문서 본문에 삽입되므로 문서와 함께 보는 것을 권한다.
+
+| 파일 | 소속 문서 | 내용 |
 |---|---|---|
-| [images/jenkins-job-setup-flow.svg](images/jenkins-job-setup-flow.svg) | [04.cloud-architecture.md](04.cloud-architecture.md) | Jenkins Pipeline Job 생성 절차 |
-| [images/jenkins-boot-pipeline-flow.svg](images/jenkins-boot-pipeline-flow.svg) | [04.cloud-architecture.md](04.cloud-architecture.md) | `dstone-boot/Jenkinsfile` 파이프라인 스테이지(Docker 빌드/푸시 → kind 배포) |
-| [images/jenkins-batch-pipeline-flow.svg](images/jenkins-batch-pipeline-flow.svg) | [04.cloud-architecture.md](04.cloud-architecture.md) | `dstone-batch`/`dstone-batchadmin` Jenkinsfile 파이프라인 스테이지(VM 스타일 재배포) |
-| [images/saga-00-overview.svg](images/saga-00-overview.svg) ~ [saga-06-compensate.svg](images/saga-06-compensate.svg) (7개) | [10.dstone-saga.md](10.dstone-saga.md) | SAGA + Outbox 샘플 기능의 단계별 실행 흐름(기동 초기화 → 사가 시작 → Outbox 릴레이 → Kafka 컨슈머 → 종결/보상) |
-
-### 2.4 데이터 파일 (`data/`)
+| [00.project/images/jenkins-job-setup-flow.svg](00.project/images/jenkins-job-setup-flow.svg) | [클라우드 구조](00.project/03.cloud-architecture.md) | Jenkins Pipeline Job 생성 절차 |
+| [00.project/images/jenkins-boot-pipeline-flow.svg](00.project/images/jenkins-boot-pipeline-flow.svg) | [클라우드 구조](00.project/03.cloud-architecture.md) | `dstone-boot/Jenkinsfile` 스테이지(Docker 빌드/푸시 → kind 배포) |
+| [00.project/images/jenkins-batch-pipeline-flow.svg](00.project/images/jenkins-batch-pipeline-flow.svg) | [클라우드 구조](00.project/03.cloud-architecture.md) | `dstone-batch`/`dstone-batchadmin` Jenkinsfile 스테이지(VM 스타일 재배포) |
+| [02.dstone-boot/images/](02.dstone-boot/images/) (`saga-00` ~ `saga-06`, 7개) | [dstone-saga.md](02.dstone-boot/dstone-saga.md) | SAGA + Outbox 샘플의 단계별 실행 흐름 |
 
 | 파일 | 내용 |
 |---|---|
-| [data/dstone-batch-postman-collection.json](data/dstone-batch-postman-collection.json) | dstone-batch 샘플 잡 호출용 Postman 컬렉션 |
-| [data/dstone-ai-engine-postman-collection.json](data/dstone-ai-engine-postman-collection.json) | dstone-ai-engine 채팅(일반/RAG-증강)·RAG 문서 업로드/삭제/검색 API 호출용 Postman 컬렉션 |
-| [data/rabbitmq-basic-config.json](data/rabbitmq-basic-config.json) | RabbitMQ Definitions 파일 — [software/07.rabbitmq.md](software/07.rabbitmq.md)에서 만드는 dstone용 vhost/사용자/큐/익스체인지/바인딩 구성을 `rabbitmqctl import_definitions` 한 번으로 반영하기 위한 내보내기 파일 |
+| [00.project/data/rabbitmq-basic-config.json](00.project/data/rabbitmq-basic-config.json) | RabbitMQ Definitions 파일 — [07.rabbitmq.md](00.project/software/07.rabbitmq.md)의 vhost/사용자/큐/익스체인지/바인딩 구성을 `rabbitmqctl import_definitions` 한 번으로 반영 |
+| [00.project/data/install-all-wsl.txt](00.project/data/install-all-wsl.txt) | WSL 환경 일괄 설치 목록 |
+| [03.dstone-batch/data/dstone-batch-postman-collection.json](03.dstone-batch/data/dstone-batch-postman-collection.json) | dstone-batch 샘플 잡 호출용 Postman 컬렉션 |
+| [05.dstone-ai-engine/data/dstone-ai-engine-postman-collection.json](05.dstone-ai-engine/data/dstone-ai-engine-postman-collection.json) | dstone-ai-engine 채팅(일반/RAG-증강)·RAG 문서 업로드/삭제/검색 API 호출용 Postman 컬렉션 |
+| [06.dstone-knowledge/data/oracle-to-postgresql-rag-seed.jsonl](06.dstone-knowledge/data/oracle-to-postgresql-rag-seed.jsonl) | Oracle → PostgreSQL 변환 예제 RAG 시드(`.jsonl` 업로드용) |
 
 ## 3. 공통 아키텍처 패턴
 
@@ -161,7 +194,7 @@ conf/
 └── log4j2.xml           → 로깅 설정, 역시 APP_CONF_DIR에서 외부 로드
 ```
 
-애플리케이션 기동 시 `setSysProperties()`가 `-Dspring.profiles.active=<profile>`에 대응하는 `env-<profile>.properties`(기본은 `env.properties`)를 클래스패스에서 읽어 System Properties로 먼저 등록하고, 그 안의 `APP_CONF_DIR` 값을 이용해 `application.yml`/`log4j2.xml`을 디스크에서 로드한다. 프로파일별 배포 대상은 [04.cloud-architecture.md](04.cloud-architecture.md#4-dstone-batch--dstone-batchadmin--vm-스타일)에 정리되어 있다.
+애플리케이션 기동 시 `setSysProperties()`가 `-Dspring.profiles.active=<profile>`에 대응하는 `env-<profile>.properties`(기본은 `env.properties`)를 클래스패스에서 읽어 System Properties로 먼저 등록하고, 그 안의 `APP_CONF_DIR` 값을 이용해 `application.yml`/`log4j2.xml`을 디스크에서 로드한다. 프로파일별 배포 대상은 [03.cloud-architecture.md](00.project/03.cloud-architecture.md#4-dstone-batch--dstone-batchadmin--vm-스타일)에 정리되어 있다.
 
 ### 3.2 보안 (Jasypt 암호화)
 
@@ -181,7 +214,7 @@ spring.datasource.<name>.hikari:
 
 각 모듈의 실제 테이블 생성 스크립트는 `src/main/resources/schema/*.sql`(dstone-boot/dstone-batch/dstone-batchadmin 각각에 있음)에 있다 — Spring Batch/Boot이 자동으로 스키마를 만들지 않으므로(`initialize-schema: NEVER`) 최초 1회 수동 실행해야 한다.
 
-> `dstone-ai-engine`은 예외다: datasource가 하나뿐이라(`spring.datasource.*`, PostgreSQL+pgvector) `<name>` 세그먼트 없이 표준 Spring Boot 단일 datasource 자동설정을 그대로 쓴다. 벡터 테이블(`vector_store`)은 `spring.ai.vectorstore.pgvector.initialize-schema: true`로 앱이 직접 생성하지만, Workflow 실행 영속화 테이블(`AI_WORKFLOW_EXECUTION*`)은 다른 dstone 모듈과 동일하게 수동 스키마 SQL(`schema/01-create-table-postgresql-ai-workflow-execution.sql`)을 배포 전에 한 번 실행해야 한다. 상세: [09.dstone-ai-engine.md 11절](09.dstone-ai-engine.md#13-applicationyml-항목-설명).
+> `dstone-ai-engine`은 예외다: datasource가 하나뿐이라(`spring.datasource.*`, PostgreSQL+pgvector) `<name>` 세그먼트 없이 표준 Spring Boot 단일 datasource 자동설정을 그대로 쓴다. 벡터 테이블(`vector_store`)은 `spring.ai.vectorstore.pgvector.initialize-schema: true`로 앱이 직접 생성하지만, Workflow 실행 영속화 테이블(`AI_WORKFLOW_EXECUTION*`)은 다른 dstone 모듈과 동일하게 수동 스키마 SQL(`schema/01-create-table-postgresql-ai-workflow-execution.sql`)을 배포 전에 한 번 실행해야 한다. 상세: [dstone-ai-engine.md 11절](dstone-ai-engine.md#13-applicationyml-항목-설명).
 
 ### 3.4 Spring Security 설정 방식
 
@@ -213,8 +246,8 @@ spring.autoconfigure.exclude:
 | Ollama (또는 OpenAI) | 청크 임베딩 모델 추론 | dstone-knowledge |
 | dstone-knowledge | 코드 분석 결과와 올린 문서 찾기(`KnowledgeTool`) | dstone-ai-engine (그 Tool을 쓸 때) |
 
-WSL 환경 설치 방법은 [02.environment.md](02.environment.md)와 [software/](software/) 참고. `dstone-ai-engine`의 상세 아키텍처/설정/API는 [09.dstone-ai-engine.md](09.dstone-ai-engine.md) 참고.
+WSL 환경 설치 방법은 [01.environment.md](00.project/01.environment.md)와 [software/](00.project/software/) 참고. `dstone-ai-engine`의 상세 아키텍처/설정/API는 [dstone-ai-engine.md](05.dstone-ai-engine/dstone-ai-engine.md) 참고.
 
 ## 5. 클라우드 아키텍처 시뮬레이션
 
-`dstone-boot`과 `dstone-ai-engine`은 컨테이너화되어 로컬 `kind` 쿠버네티스 클러스터에 Pod로 배포되고(단, `dstone-ai-engine`은 매니페스트만 준비된 상태로 아직 실제 배포 전), `dstone-batch`/`dstone-batchadmin`은 systemd 없이 `bin/*.sh` 쉘 스크립트로 제어되는 VM 스타일 프로세스로 운영된다. MySQL/Redis/RabbitMQ/Kafka/PostgreSQL/Ollama는 클러스터 밖의 CSP 매니지드 서비스에 대응한다. 자세한 설계와 CI/CD 파이프라인 구성은 [04.cloud-architecture.md](04.cloud-architecture.md) 참고.
+`dstone-boot`과 `dstone-ai-engine`은 컨테이너화되어 로컬 `kind` 쿠버네티스 클러스터에 Pod로 배포되고(단, `dstone-ai-engine`은 매니페스트만 준비된 상태로 아직 실제 배포 전), `dstone-batch`/`dstone-batchadmin`은 systemd 없이 `bin/*.sh` 쉘 스크립트로 제어되는 VM 스타일 프로세스로 운영된다. MySQL/Redis/RabbitMQ/Kafka/PostgreSQL/Ollama는 클러스터 밖의 CSP 매니지드 서비스에 대응한다. 자세한 설계와 CI/CD 파이프라인 구성은 [03.cloud-architecture.md](00.project/03.cloud-architecture.md) 참고.

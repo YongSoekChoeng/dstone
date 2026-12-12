@@ -5,7 +5,7 @@ description: WSL 개발 환경을 클라우드 배포 형태로 흉내 낸 dston
 
 # WSL 위의 클라우드 아키텍처 시뮬레이션
 
-WSL 개발 환경을 클라우드 배포 모양 그대로 만들어 직접 다뤄 보는 것이 목적이다. **전체 설계와 현재 상태는 `docs/04.cloud-architecture.md`가 기준**이다. 작업 전에 먼저 읽는다. 이 문서는 거기서 놓치기 쉬운 점만 추린 것이다.
+WSL 개발 환경을 클라우드 배포 모양 그대로 만들어 직접 다뤄 보는 것이 목적이다. **전체 설계와 현재 상태는 `docs/00.project/03.cloud-architecture.md`가 기준**이다. 작업 전에 먼저 읽는다. 이 문서는 거기서 놓치기 쉬운 점만 추린 것이다.
 
 ## 구조
 
@@ -53,4 +53,4 @@ kind Pod가 docker 브리지 너머의 호스트 인프라에 닿아야 하는 �
 
 ## 문서
 
-인프라나 배포 구조를 바꾸면 `docs/04.cloud-architecture.md`, `docs/02.environment.md`, 해당 `docs/software/*.md`를 함께 고친다. 예전 설정을 바꾼 이유는 지우지 말고 날짜를 붙인 "이전 이력"으로 남긴다. 남은 한계는 `docs/04.cloud-architecture.md`의 "알려진 한계" 절에 있다.
+인프라나 배포 구조를 바꾸면 `docs/00.project/03.cloud-architecture.md`, `docs/00.project/01.environment.md`, 해당 `docs/00.project/software/*.md`를 함께 고친다. 예전 설정을 바꾼 이유는 지우지 말고 날짜를 붙인 "이전 이력"으로 남긴다. 남은 한계는 `docs/00.project/03.cloud-architecture.md`의 "알려진 한계" 절에 있다.

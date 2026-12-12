@@ -133,7 +133,7 @@ spring:
 
         ##########################################################################################
         # spring.ai.model.chat=ollama이거나 Agent가 model.provider: ollama를 고를 때 쓰는 설정.(로컬/사내망 Ollama 서버, API 키 불필요).
-        # 설치 절차: docs/software/14.ollama.md
+        # 설치 절차: docs/00.project/software/14.ollama.md
         ##########################################################################################
         ollama:
             base-url: http://localhost:11434 # ollama 와 통신할 URL            

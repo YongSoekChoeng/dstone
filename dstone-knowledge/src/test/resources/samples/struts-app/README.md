@@ -52,7 +52,7 @@
 
 ## 영향도 정답표
 
-소스를 읽고 손으로 센 값이다. `StrutsAppImpactGoldenTest`가 떠 있는 서버의 `/impact` 응답과 견준다(`docs/11` 4.1절).
+소스를 읽고 손으로 센 값이다. `StrutsAppImpactGoldenTest`가 떠 있는 서버의 `/impact` 응답과 견준다(`docs/06` 4.1절).
 신뢰도가 HIGH가 아닌 곳에는 이유를 적었다.
 
 | 대상 | 출발 메소드(`BoardDAO`) | 진입점 | 화면 |

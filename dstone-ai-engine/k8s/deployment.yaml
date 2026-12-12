@@ -42,7 +42,7 @@ spec:
           configMap:
             name: dstone-ai-engine-conf
         # 노드(kind라면 kind 노드 컨테이너) 안의 경로다. kind에서 WSL의 /app/dstone/dstone-ai-engine/conf/definitions를 쓰려면
-        # 클러스터를 만들 때 extraMounts로 그 폴더를 노드의 같은 경로에 붙여야 한다(docs/04.cloud-architecture.md 참고).
+        # 클러스터를 만들 때 extraMounts로 그 폴더를 노드의 같은 경로에 붙여야 한다(docs/00.project/03.cloud-architecture.md 참고).
         - name: definitions
           hostPath:
             path: /app/dstone/dstone-ai-engine/conf/definitions

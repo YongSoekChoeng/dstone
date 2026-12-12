@@ -228,7 +228,7 @@ ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS BUILD_SOURCE_DIRS VAR
 -- 서버(Tomcat 등)가 제공해 프로젝트 안에 없는 jar 폴더(예: servlet-api). 컴파일 확인이 클래스패스에 더한다. 절대경로, 쉼표·줄바꿈으로 구분
 ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS COMPILE_LIB_DIRS VARCHAR(2000);
 
--- 2026-12-10 추가(사용자 화면 개선, docs/09 8.6절 "프로젝트 관리"). 이미 만든 DB 에도 다시 실행하면 붙는다.
+-- 2026-12-10 추가(사용자 화면 개선, docs/05 8.6절 "프로젝트 관리"). 이미 만든 DB 에도 다시 실행하면 붙는다.
 -- 현업에게 보이는 설명. SM 새 요청 시작 화면의 시스템 카드에 나온다(DESCRIPTION 은 관리자용).
 ALTER TABLE ai_management_project ADD COLUMN IF NOT EXISTS USER_DESCRIPTION VARCHAR(200);
 -- 이 시스템을 쓰는 그룹. 현업이 요청서를 쓸 때 고를 수 있는 시스템을 거른다.

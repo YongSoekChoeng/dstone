@@ -1,6 +1,6 @@
 -- dstone-knowledge 전용 롤/데이터베이스 초기화.
 -- postgres 슈퍼유저 권한으로 실행해야 한다: sudo -u postgres psql -f 01-init-postgresql-dstone-knowledge.sql
--- 상세 배경: docs/software/05.postgresql.md, docs/11.dstone-knowledge.md 참고.
+-- 상세 배경: docs/00.project/software/05.postgresql.md, docs/06.dstone-knowledge/dstone-knowledge.md 참고.
 
 -- dstone_knowledge 롤(앱 전용 계정) 생성 - 이미 있으면 건너뜀
 DO $$
@@ -23,5 +23,5 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'dstone_knowledge')\ge
 \c dstone_knowledge
 
 -- pgvector: rag_embedding 테이블의 vector 타입/HNSW 인덱스에 필요.
--- postgresql-18-pgvector 패키지가 미리 설치되어 있어야 한다(docs/software/05.postgresql.md 7.2절 참고).
+-- postgresql-18-pgvector 패키지가 미리 설치되어 있어야 한다(docs/00.project/software/05.postgresql.md 7.2절 참고).
 CREATE EXTENSION IF NOT EXISTS vector;

@@ -11,7 +11,7 @@
 # 쓰려면 두 가지가 필요합니다.
 # - conf/application.yml의 dstone.ai.tool.knowledge.base-url에 dstone-knowledge 주소가 있어야 합니다.
 #   (비어 있으면 모든 Tool이 "실패: ..."를 돌려줍니다. 오류가 아니라 꺼져 있는 상태입니다.)
-# - dstone-knowledge에 프로젝트가 등록되고 분석이 끝나 있어야 합니다(docs/11.dstone-knowledge.md 8절).
+# - dstone-knowledge에 프로젝트가 등록되고 분석이 끝나 있어야 합니다(docs/06.dstone-knowledge/dstone-knowledge.md 8절).
 #
 # 호출 예 (POST /api/ai/chat):
 #   {"agent": "sample-knowledge-agent", "input": {"projectId": "struts-app", "question": "TB_BOARD 테이블을 고치면 어떤 화면이 영향을 받나?"}}

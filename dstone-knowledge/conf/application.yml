@@ -41,7 +41,7 @@ spring:
             max-request-size: 105MB
     datasource:
         # 분석 결과/그래프/RAG 청크/임베딩을 모두 담는 단일 스키마(PostgreSQL + pgvector).
-        # 롤/DB 생성 절차: src/main/resources/schema/01-init-postgresql-dstone-knowledge.sql, docs/software/05.postgresql.md 참고.
+        # 롤/DB 생성 절차: src/main/resources/schema/01-init-postgresql-dstone-knowledge.sql, docs/00.project/software/05.postgresql.md 참고.
         common:
             hikari:
                 driver-class-name: net.sf.log4jdbc.sql.jdbcapi.DriverSpy
@@ -58,7 +58,7 @@ spring:
     # <임베딩 모델>
     # 분석 결과로 만든 문서 조각(청크)을 벡터로 바꿀 때 쓴다. 이 모듈은 채팅 모델을 쓰지 않는다.
     # 이 환경은 로컬 Ollama 의 bge-m3(다국어/한국어 지원, 1024차원)를 dstone-ai-engine 과 같이 쓴다.
-    # 설치와 기동: docs/software/14.ollama.md
+    # 설치와 기동: docs/00.project/software/14.ollama.md
     # 모델을 바꾸면 차원이 달라질 수 있다. 그때는 dstone.knowledge.rag.embedding.dimensions 와
     # rag_embedding.embedding 컬럼(vector(1024)), 그 인덱스를 함께 바꿔야 한다.
     ##########################################################################################

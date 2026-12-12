@@ -23,4 +23,4 @@ Jenkins Git 플러그인이 `file:///app/dstone` 체크아웃을 막았을 때, 
 
 ## 적용 대상
 
-`dstone-boot`, `dstone-batch`, `dstone-batchadmin`, `dstone-ai-engine`의 Jenkins Job과 앞으로 만드는 모든 CI 설정. 자세한 구성은 `docs/software/12.jenkins.md`, `docs/04.cloud-architecture.md`를 본다.
+`dstone-boot`, `dstone-batch`, `dstone-batchadmin`, `dstone-ai-engine`의 Jenkins Job과 앞으로 만드는 모든 CI 설정. 자세한 구성은 `docs/00.project/software/12.jenkins.md`, `docs/00.project/03.cloud-architecture.md`를 본다.
