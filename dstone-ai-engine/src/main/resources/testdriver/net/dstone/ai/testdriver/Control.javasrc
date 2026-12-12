@@ -127,7 +127,7 @@ final class Control {
 				while ((read = in.read(buffer)) > 0) {
 					sql.append(buffer, 0, read);
 				}
-				Holder holder = TestDriver.HOLDERS.get(url + "\u0000" + (user == null ? "" : user));
+				Holder holder = TestDriver.find(url, user == null ? "" : user);
 				answer = holder == null ? "NOCONN\n" : holder.query(sql.toString().trim(), maxRows);
 			} else {
 				answer = "FAIL 모르는 명령입니다: " + command;

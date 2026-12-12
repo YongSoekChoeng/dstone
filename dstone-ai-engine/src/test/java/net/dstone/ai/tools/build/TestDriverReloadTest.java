@@ -71,4 +71,16 @@ public class TestDriverReloadTest {
 		}
 	}
 
+	@Test
+	void 등록한_URL과_앱_URL이_달라도_같은_DB면_찾는다() throws Exception {
+		File driverJar = TestDriverJar.ensure(this.dir.toFile());
+		try (URLClassLoader loader = new URLClassLoader(new URL[] { driverJar.toURI().toURL() }, ClassLoader.getPlatformClassLoader())) {
+			java.lang.reflect.Method same = Class.forName(TestDriverJar.DRIVER_CLASS, true, loader).getDeclaredMethod("sameDatabase", String.class, String.class);
+			same.setAccessible(true);
+			assertThat(same.invoke(null, "jdbc:mysql://127.0.0.1:3306/app?serverTimezone=Asia/Seoul", "jdbc:mysql://localhost:3306/app?useSSL=false")).isEqualTo(true);
+			assertThat(same.invoke(null, "jdbc:mysql://localhost:3306/app", "jdbc:mysql://localhost:3306/other")).isEqualTo(false);
+			assertThat(same.invoke(null, "jdbc:sqlserver://db:1433;databaseName=a", "jdbc:sqlserver://db:1433;databaseName=b")).isEqualTo(false);
+		}
+	}
+
 }

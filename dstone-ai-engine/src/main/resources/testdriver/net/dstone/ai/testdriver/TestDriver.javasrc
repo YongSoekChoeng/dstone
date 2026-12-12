@@ -42,6 +42,51 @@ public final class TestDriver implements Driver {
 		Control.startOnce();
 	}
 
+	/**
+	 * 조회에 쓸 연결을 찾습니다. 등록한 URL과 앱이 실제로 쓰는 URL은 글자가 다를 수 있어(localhost와 127.0.0.1, 옵션)
+	 * 똑같은 것이 없으면 같은 계정의 같은 DB를 찾습니다. 없으면 null.
+	 */
+	static Holder find(String url, String user) {
+		Holder holder = HOLDERS.get(url + "\u0000" + user);
+		if (holder != null) {
+			return holder;
+		}
+		for (Holder other : HOLDERS.values()) {
+			if (other.user.equals(user) && sameDatabase(other.url, url)) {
+				return other;
+			}
+		}
+		return null;
+	}
+
+	/** 두 JDBC 주소가 같은 DB를 가리키는지(net.dstone.ai.common.project.JdbcUrls와 같은 규칙. databaseName 옵션은 비교에 남김) */
+	static boolean sameDatabase(String a, String b) {
+		return a != null && b != null && normalize(a).equals(normalize(b));
+	}
+
+	private static String normalize(String url) {
+		String text = url.replace("jdbc:log4jdbc:", "jdbc:").trim().toLowerCase(java.util.Locale.ROOT);
+		int database = text.indexOf(";databasename=");
+		String name = "";
+		if (database >= 0) {
+			int end = text.indexOf(';', database + 1);
+			name = end < 0 ? text.substring(database) : text.substring(database, end);
+		}
+		int mark = text.indexOf('?');
+		if (mark >= 0) {
+			text = text.substring(0, mark);
+		}
+		mark = text.indexOf(';');
+		if (mark >= 0) {
+			text = text.substring(0, mark);
+		}
+		text = text.replace("127.0.0.1", "localhost").replace("[::1]", "localhost");
+		while (text.endsWith("/")) {
+			text = text.substring(0, text.length() - 1);
+		}
+		return text + name;
+	}
+
 	public Connection connect(String url, Properties info) throws SQLException {
 		if (!this.acceptsURL(url)) {
 			return null;
