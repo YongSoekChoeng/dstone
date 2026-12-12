@@ -1,7 +1,8 @@
 /**
  * 평가 과제 화면(/ai/admin/improve/task.html). API 는 /console/management/improve/**(BenchConfigController, 관리자만).
- * 위에서 아래로: 평가 프로젝트 → 과제 → 확인 묶음(항목 편집) → 승인 정책.
- * 줄을 누르면 아래 폼에 채우고, 저장하면 서버가 형식을 검사해 이유를 돌려준다.
+ * 위: 평가 프로젝트 고르기. 탭: 과제·확인 항목 / 프로젝트 설정 / 승인 정책.
+ * 과제 탭은 왼쪽 목록(맨 위는 모든 과제에 도는 공통 회귀)과 오른쪽 상세(요청문, 확인 항목)다.
+ * 목록을 누르면 폼에 채우고, 저장하면 서버가 형식을 검사해 이유를 돌려준다.
  */
 (function () {
 	var api = DstoneAi.api;
@@ -17,8 +18,11 @@
 	var steps = [];          // 승인 정책 Workflow의 step(APPROVAL)
 	var editingTask = null;
 	var editingGroup = null;
-	var checks = [];         // 묶음 편집 중인 항목들 {kind, name, specJson}
+	var checks = [];         // 묶음 편집 중인 항목들 {kind, name, specJson, open}
 	var editingPolicy = null;
+	var COMMON = "";         // 목록에서 "공통 회귀"를 고른 상태(과제 ID 는 비울 수 없어 겹치지 않는다)
+	var selected = COMMON;   // 고른 과제 ID, COMMON, 또는 null(새 과제)
+	var dirty = { task: false, group: false };
 
 	// 항목 종류별 새로 만들 때의 본보기
 	var SAMPLES = {
@@ -57,21 +61,57 @@
 		return null;
 	}
 
+	// ------------------------------------------------------------------ 화면 전환
+
+	function showTab(name) {
+		["tasks", "project", "policy"].forEach(function (tab) {
+			$("im-tab-" + tab).hidden = tab !== name;
+			var button = document.querySelector(".im-tabs button[data-tab='" + tab + "']");
+			button.className = tab === name ? "im-on" : "";
+			button.disabled = !current && tab !== "project";
+		});
+	}
+
+	function showSub(name) {
+		$("im-tform").hidden = name !== "request";
+		$("im-gform").hidden = name !== "checks";
+		$("im-sub-request").className = "kn-plain" + (name === "request" ? " im-on" : "");
+		$("im-sub-checks").className = "kn-plain" + (name === "checks" ? " im-on" : "");
+		// 공통 회귀에는 요청문이 없고, 새 과제는 저장해야 확인 항목을 넣을 수 있다
+		$("im-sub-request").hidden = selected === COMMON;
+		$("im-sub-checks").disabled = selected === null;
+	}
+
+	/** 저장하지 않은 고친 내용이 있으면 버려도 되는지 묻는다 */
+	function canLeave() {
+		if ((dirty.task || dirty.group) && !window.confirm("저장하지 않은 내용이 있습니다. 버릴까요?")) {
+			return false;
+		}
+		dirty.task = false;
+		dirty.group = false;
+		return true;
+	}
+
 	// ------------------------------------------------------------------ 프로젝트
 
 	function loadProjects() {
 		return api("GET", BASE + "/projects").then(function (list) {
 			projects = list || [];
-			$("im-pcount").textContent = projects.length + "건";
-			$("im-plist").innerHTML = projects.length === 0 ? "<tr><td colspan=\"4\">등록된 평가 프로젝트가 없습니다.</td></tr>" : projects.map(function (p) {
-				var on = current && current.projectId === p.projectId;
-				var confirmed = p.evalDbConfirmedBy ? "<span class=\"im-badge im-badge-ok\">" + esc(p.evalDbConfirmedBy) + " 확인</span>" : "<span class=\"im-badge im-badge-warn\">확인 안 됨</span>";
-				return "<tr class=\"ev-row" + (on ? " ev-row-on" : "") + "\" tabindex=\"0\" data-key=\"" + esc(p.projectId) + "\"><td>" + esc(p.projectId) + " <span class=\"ai-hint\">" + esc(p.projectName) + "</span></td><td>"
-					+ esc(p.baseRevision) + "</td><td>" + esc(p.evalDbName) + "</td><td>" + confirmed + "</td></tr>";
-			}).join("");
-		}).catch(function (e) {
-			say("im-p-status", "목록을 읽지 못했습니다: " + e.message, false);
+			if (current) {
+				current = findBy(projects, "projectId", current.projectId);
+			}
+			fillSelect($("im-project"), projects.map(function (p) {
+				return { value: p.projectId, label: p.projectId + " - " + p.projectName };
+			}), current ? current.projectId : null, current ? "" : "(프로젝트를 고르세요)");
+			renderSummary();
 		});
+	}
+
+	function renderSummary() {
+		var p = current;
+		$("im-summary").innerHTML = !p ? "" : "<span class=\"im-badge\">리비전 " + esc(p.baseRevision) + "</span> <span class=\"im-badge\">DB " + esc(p.evalDbName) + "</span> "
+			+ (p.evalDbConfirmedBy ? "<span class=\"im-badge im-badge-ok\">평가 전용 확인됨</span>" : "<span class=\"im-badge im-badge-warn\">평가 DB 확인 필요</span>");
+		$("im-p-baseBtn").disabled = !p || !p.evalDbConfirmedBy;
 	}
 
 	function optionOf(projectId) {
@@ -87,19 +127,19 @@
 
 	function resetProjectForm() {
 		current = null;
-		editingTask = null;
-		editingGroup = null;
-		editingPolicy = null;
+		dirty.task = false;
+		dirty.group = false;
 		$("im-pform-title").textContent = "프로젝트 등록";
-		$("im-detail").className = "im-hidden";
-		["im-p-reset", "im-p-overlay", "im-p-delete", "im-p-front", "im-p-memo"].forEach(function (id) {
+		["im-p-reset", "im-p-overlay", "im-p-delete", "im-p-memo"].forEach(function (id) {
 			$(id).value = "";
 		});
 		$("im-p-confirm").textContent = "";
 		$("im-p-confirmBtn").disabled = true;
-		$("im-p-baseBtn").disabled = true;
 		$("im-p-delBtn").hidden = true;
+		$("im-p-idField").hidden = false;
+		$("im-result").hidden = true;
 		say("im-p-status", "");
+		showTab("project");
 		// 이미 등록한 프로젝트를 빼려면 목록을 먼저 다시 읽어야 한다
 		return loadProjects().then(function () {
 			var free = [];
@@ -109,20 +149,15 @@
 				}
 			}
 			fillSelect($("im-p-id"), free, null, free.length ? "(프로젝트를 고르세요)" : "(등록할 프로젝트가 없습니다)");
-			$("im-p-id").disabled = false;
 			fillProjectChoices("", null, null);
 		});
 	}
 
-	function selectProject(projectId) {
-		var p = findBy(projects, "projectId", projectId);
-		if (!p) {
-			return;
-		}
-		current = p;
+	function fillProjectForm() {
+		var p = current;
 		$("im-pform-title").textContent = "프로젝트 설정 - " + p.projectId;
 		fillSelect($("im-p-id"), [{ value: p.projectId, label: p.projectId + " - " + p.projectName }], p.projectId);
-		$("im-p-id").disabled = true;
+		$("im-p-idField").hidden = true;
 		fillProjectChoices(p.projectId, p.baseRevision, p.evalDbName);
 		$("im-p-reset").value = p.resetScripts || "";
 		$("im-p-overlay").value = p.overlayPattern || "";
@@ -130,15 +165,30 @@
 		$("im-p-memo").value = p.memo || "";
 		$("im-p-confirm").innerHTML = p.evalDbConfirmedBy ? "<span class=\"im-badge im-badge-ok\">" + esc(p.evalDbConfirmedBy) + " 확인함</span>" : "<span class=\"im-badge im-badge-warn\">확인 안 됨</span>";
 		$("im-p-confirmBtn").disabled = false;
-		$("im-p-baseBtn").disabled = !p.evalDbConfirmedBy;
 		$("im-p-delBtn").hidden = false;
-		$("im-detail").className = "";
 		say("im-p-status", "");
-		editingTask = null;
-		editingGroup = null;
+	}
+
+	/** 프로젝트를 고른다. tab 을 주지 않으면 과제 탭 */
+	function selectProject(projectId, tab) {
+		var p = findBy(projects, "projectId", projectId);
+		if (!p) {
+			return;
+		}
+		current = p;
+		dirty.task = false;
+		dirty.group = false;
 		editingPolicy = null;
-		loadProjects();
-		Promise.all([loadTasks(), loadGroups()]).then(prepareDetail);
+		$("im-project").value = p.projectId;
+		$("im-result").hidden = true;
+		$("im-search").value = "";
+		say("im-p-baseStatus", "");
+		renderSummary();
+		fillProjectForm();
+		showTab(tab || "tasks");
+		Promise.all([loadTasks(), loadGroups()]).then(prepareDetail).catch(function (e) {
+			say("im-t-status", e.message, false);
+		});
 	}
 
 	function saveProject(event) {
@@ -148,10 +198,10 @@
 			overlayPattern: $("im-p-overlay").value, deleteListPattern: $("im-p-delete").value, memo: $("im-p-memo").value
 		};
 		api("POST", BASE + "/projects", body).then(function () {
-			say("im-p-status", "저장했습니다.", true);
 			return loadProjects();
 		}).then(function () {
-			selectProject(body.projectId);
+			selectProject(body.projectId, "project");
+			say("im-p-status", "저장했습니다.", true);
 		}).catch(function (e) {
 			say("im-p-status", e.message, false);
 		});
@@ -170,6 +220,7 @@
 		}
 		$("im-p-baseBtn").disabled = true;
 		$("im-p-baseResult").textContent = "";
+		$("im-result").hidden = false;
 		api("POST", BASE + "/projects/" + encodeURIComponent(current.projectId) + "/base-check", {}).then(function (answer) {
 			say("im-p-baseStatus", "돌리는 중...", true);
 			watchRun(answer.runId);
@@ -221,10 +272,21 @@
 		api("POST", BASE + "/projects/" + encodeURIComponent(current.projectId) + "/confirm-db").then(function () {
 			return loadProjects();
 		}).then(function () {
-			selectProject(current.projectId);
+			fillProjectForm();
 			say("im-p-status", "평가 전용으로 확인했습니다.", true);
 		}).catch(function (e) {
 			say("im-p-status", e.message, false);
+		});
+	}
+
+	/** 지우거나 처음 열 때: 첫 프로젝트를 고르고, 하나도 없으면 등록 폼 */
+	function openFirst() {
+		current = null;
+		return loadProjects().then(function () {
+			if (projects.length === 0) {
+				return resetProjectForm();
+			}
+			selectProject(projects[0].projectId);
 		});
 	}
 
@@ -232,68 +294,91 @@
 		if (!current || !window.confirm("평가 프로젝트 '" + current.projectId + "'와 그 과제·확인 묶음을 모두 지웁니다. 계속할까요?")) {
 			return;
 		}
-		api("DELETE", BASE + "/projects/" + encodeURIComponent(current.projectId)).then(function () {
-			resetProjectForm();
-		}).catch(function (e) {
+		api("DELETE", BASE + "/projects/" + encodeURIComponent(current.projectId)).then(openFirst).catch(function (e) {
 			say("im-p-status", e.message, false);
 		});
 	}
 
-	// ------------------------------------------------------------------ 과제
+	// ------------------------------------------------------------------ 과제 목록
 
 	function loadTasks() {
 		return api("GET", BASE + "/projects/" + encodeURIComponent(current.projectId) + "/tasks").then(function (list) {
 			tasks = list || [];
-			$("im-tcount").textContent = tasks.length + "건";
-			$("im-tlist").innerHTML = tasks.length === 0 ? "<tr><td colspan=\"6\">과제가 없습니다.</td></tr>" : tasks.map(function (t) {
-				var on = editingTask && editingTask.taskId === t.taskId;
-				return "<tr class=\"ev-row" + (on ? " ev-row-on" : "") + "\" tabindex=\"0\" data-key=\"" + esc(t.taskId) + "\"><td>" + esc(String(t.sortOrder)) + "</td><td>" + esc(t.taskId) + "</td><td>" + esc(t.title)
-					+ "</td><td>" + esc(t.workflowId) + "</td><td>" + esc(t.kind || "-") + "</td><td>" + (t.useYn === "Y" ? "예" : "아니오") + "</td></tr>";
-			}).join("");
-			fillSelect($("im-g-task"), tasks.map(function (t) {
+			var choices = tasks.map(function (t) {
 				return { value: t.taskId, label: t.taskId + " - " + t.title };
-			}), editingGroup ? editingGroup.taskId : null, "(회귀 묶음 - 모든 과제)");
-			fillSelect($("im-l-task"), tasks.map(function (t) {
-				return { value: t.taskId, label: t.taskId + " - " + t.title };
-			}), editingPolicy && editingPolicy.taskId !== "*" ? editingPolicy.taskId : null, "(* Workflow 기본값)");
+			});
+			fillSelect($("im-g-task"), choices, null, "(공통 회귀 - 모든 과제)");
+			fillSelect($("im-l-task"), choices, editingPolicy && editingPolicy.taskId !== "*" ? editingPolicy.taskId : null, "(* Workflow 기본값)");
+			renderTasks();
 		});
 	}
 
-	function newTask() {
-		editingTask = null;
-		$("im-tform-title").textContent = "새 과제";
-		$("im-t-id").value = "";
-		$("im-t-id").disabled = false;
-		$("im-t-title").value = "";
-		fillSelect($("im-t-wf"), options.workflows, null);
-		$("im-t-kind").value = "";
-		$("im-t-order").value = String(tasks.length + 1);
-		$("im-t-use").value = "Y";
-		$("im-t-text").value = "";
-		$("im-t-memo").value = "";
-		$("im-t-delBtn").hidden = true;
-		say("im-t-status", "");
+	function groupsOf(taskId) {
+		return groups.filter(function (g) {
+			return (g.taskId || COMMON) === taskId;
+		});
 	}
 
-	function selectTask(taskId) {
-		var t = findBy(tasks, "taskId", taskId);
-		if (!t) {
-			return;
-		}
+	function checkCount(taskId) {
+		return groupsOf(taskId).reduce(function (sum, g) {
+			return sum + g.checks.length;
+		}, 0);
+	}
+
+	function itemHtml(key, title, sub, right) {
+		return "<li tabindex=\"0\" data-key=\"" + esc(key) + "\"" + (key === selected ? " class=\"im-on\"" : "") + "><div class=\"im-item-title\">" + esc(title)
+			+ "</div><div class=\"im-item-sub\"><span>" + esc(sub) + "</span><span>" + right + "</span></div></li>";
+	}
+
+	function renderTasks() {
+		var word = $("im-search").value.trim().toLowerCase();
+		var html = itemHtml(COMMON, "공통 회귀 확인", "모든 과제에 돕니다", "항목 " + checkCount(COMMON));
+		tasks.forEach(function (t) {
+			if (word && (t.taskId + " " + t.title + " " + (t.kind || "")).toLowerCase().indexOf(word) < 0) {
+				return;
+			}
+			var count = checkCount(t.taskId);
+			html += itemHtml(t.taskId, t.title, t.taskId + (t.kind ? " · " + t.kind : ""),
+				(t.useYn === "Y" ? "" : "<span class=\"im-badge\">안 씀</span> ") + (count ? "항목 " + count : "<span class=\"im-badge im-badge-warn\">항목 없음</span>"));
+		});
+		$("im-tlist").innerHTML = html;
+	}
+
+	// ------------------------------------------------------------------ 과제
+
+	function fillTaskForm(t) {
 		editingTask = t;
-		$("im-tform-title").textContent = "과제 - " + t.taskId;
-		$("im-t-id").value = t.taskId;
-		$("im-t-id").disabled = true;
-		$("im-t-title").value = t.title;
-		fillSelect($("im-t-wf"), options.workflows, t.workflowId);
-		$("im-t-kind").value = t.kind || "";
-		$("im-t-order").value = String(t.sortOrder);
-		$("im-t-use").value = t.useYn;
-		$("im-t-text").value = t.requestText;
-		$("im-t-memo").value = t.memo || "";
-		$("im-t-delBtn").hidden = false;
+		$("im-t-id").value = t ? t.taskId : "";
+		$("im-t-id").disabled = !!t;
+		$("im-t-title").value = t ? t.title : "";
+		fillSelect($("im-t-wf"), options.workflows, t ? t.workflowId : null);
+		$("im-t-kind").value = t ? t.kind || "" : "";
+		$("im-t-order").value = String(t ? t.sortOrder : tasks.length + 1);
+		$("im-t-use").value = t ? t.useYn : "Y";
+		$("im-t-text").value = t ? t.requestText : "";
+		$("im-t-memo").value = t ? t.memo || "" : "";
+		$("im-t-delBtn").hidden = !t;
 		say("im-t-status", "");
-		loadTasks();
+		dirty.task = false;
+	}
+
+	/** 목록에서 고른다. key: 과제 ID, COMMON, null(새 과제). sub: 보여 줄 쪽(없으면 지금 보던 쪽) */
+	function select(key, sub) {
+		var t = key ? findBy(tasks, "taskId", key) : null;
+		if (key && !t) {
+			key = COMMON;
+		}
+		var keep = !$("im-gform").hidden && selected !== null ? "checks" : "request";
+		selected = key;
+		fillTaskForm(t);
+		$("im-title").textContent = key === null ? "새 과제" : key === COMMON ? "공통 회귀 확인" : t.title;
+		if (key !== null) {
+			var own = groupsOf(key);
+			fillGroupForm(own.length ? own[0] : null);
+		}
+		$("im-sub-checks").textContent = "확인 항목" + (key === null ? "" : " " + checkCount(key));
+		showSub(key === COMMON ? "checks" : key === null ? "request" : sub || keep);
+		renderTasks();
 	}
 
 	function saveTask(event) {
@@ -303,10 +388,10 @@
 			sortOrder: $("im-t-order").value, useYn: $("im-t-use").value, requestText: $("im-t-text").value, memo: $("im-t-memo").value
 		};
 		api("POST", BASE + "/tasks", body).then(function () {
-			say("im-t-status", "저장했습니다.", true);
 			return loadTasks();
 		}).then(function () {
-			selectTask(body.taskId);
+			select(body.taskId, "request");
+			say("im-t-status", "저장했습니다.", true);
 		}).catch(function (e) {
 			say("im-t-status", e.message, false);
 		});
@@ -317,8 +402,11 @@
 			return;
 		}
 		api("DELETE", BASE + "/tasks/" + encodeURIComponent(editingTask.taskId)).then(function () {
-			newTask();
 			return Promise.all([loadTasks(), loadGroups()]);
+		}).then(function () {
+			dirty.task = false;
+			dirty.group = false;
+			select(COMMON);
 		}).catch(function (e) {
 			say("im-t-status", e.message, false);
 		});
@@ -329,48 +417,42 @@
 	function loadGroups() {
 		return api("GET", BASE + "/projects/" + encodeURIComponent(current.projectId) + "/groups").then(function (list) {
 			groups = list || [];
-			$("im-gcount").textContent = groups.length + "건";
-			$("im-glist").innerHTML = groups.length === 0 ? "<tr><td colspan=\"5\">확인 묶음이 없습니다.</td></tr>" : groups.map(function (g) {
-				var on = editingGroup && editingGroup.groupId === g.groupId;
-				return "<tr class=\"ev-row" + (on ? " ev-row-on" : "") + "\" tabindex=\"0\" data-key=\"" + esc(g.groupId) + "\"><td>" + esc(g.groupId) + "</td><td>" + esc(g.name) + "</td><td>"
-					+ (g.taskId ? esc(g.taskId) : "<span class=\"im-badge\">회귀</span>") + "</td><td>" + esc(String(g.checks.length)) + "</td><td>" + esc(String(g.sortOrder)) + "</td></tr>";
-			}).join("");
 		});
 	}
 
-	function newGroup() {
-		editingGroup = null;
-		$("im-gform-title").textContent = "새 묶음";
-		$("im-g-id").value = "";
-		$("im-g-id").disabled = false;
-		$("im-g-name").value = "";
-		$("im-g-task").value = "";
-		$("im-g-order").value = String(groups.length + 1);
-		checks = [];
-		renderChecks();
-		$("im-g-delBtn").hidden = true;
-		say("im-g-status", "");
+	function renderGroups() {
+		var html = groupsOf(selected).map(function (g) {
+			var on = editingGroup && editingGroup.groupId === g.groupId;
+			return "<button type=\"button\" class=\"kn-plain" + (on ? " im-on" : "") + "\" data-key=\"" + esc(g.groupId) + "\">" + esc(g.name) + " (" + g.checks.length + ")</button>";
+		}).join("");
+		$("im-glist").innerHTML = html + "<button type=\"button\" class=\"kn-plain" + (editingGroup ? "" : " im-on") + "\" data-new=\"1\">+ 새 묶음</button>";
 	}
 
-	function selectGroup(groupId) {
-		var g = findBy(groups, "groupId", groupId);
-		if (!g) {
+	/** g 가 없으면 지금 고른 과제의 새 묶음. ID·이름은 흔히 쓰는 것을 채워 둔다 */
+	function fillGroupForm(g) {
+		editingGroup = g;
+		var id = selected === COMMON ? "reg-" + current.projectId : selected + "-accept";
+		$("im-g-id").value = g ? g.groupId : findBy(groups, "groupId", id) ? "" : id;
+		$("im-g-id").disabled = !!g;
+		$("im-g-name").value = g ? g.name : selected === COMMON ? "회귀 확인" : "인수 확인";
+		$("im-g-task").value = g ? g.taskId || "" : selected;
+		$("im-g-order").value = String(g ? g.sortOrder : groups.length + 1);
+		checks = g ? g.checks.map(function (c) {
+			return { kind: c.kind, name: c.name, specJson: prettyJson(c.specJson), open: false };
+		}) : [];
+		renderChecks();
+		renderGroups();
+		$("im-g-delBtn").hidden = !g;
+		say("im-g-status", "");
+		dirty.group = false;
+	}
+
+	function pickGroup(event) {
+		var button = event.target.closest("button");
+		if (!button || (dirty.group && !window.confirm("저장하지 않은 확인 항목이 있습니다. 버릴까요?"))) {
 			return;
 		}
-		editingGroup = g;
-		$("im-gform-title").textContent = "묶음 - " + g.groupId;
-		$("im-g-id").value = g.groupId;
-		$("im-g-id").disabled = true;
-		$("im-g-name").value = g.name;
-		$("im-g-task").value = g.taskId || "";
-		$("im-g-order").value = String(g.sortOrder);
-		checks = g.checks.map(function (c) {
-			return { kind: c.kind, name: c.name, specJson: prettyJson(c.specJson) };
-		});
-		renderChecks();
-		$("im-g-delBtn").hidden = false;
-		say("im-g-status", "");
-		loadGroups();
+		fillGroupForm(button.getAttribute("data-new") ? null : findBy(groups, "groupId", button.getAttribute("data-key")));
 	}
 
 	function prettyJson(text) {
@@ -381,49 +463,72 @@
 		}
 	}
 
-	/** 편집 중인 항목을 폼 값으로 되돌려 읽는다(순서를 바꾸거나 지우기 전에 부른다) */
+	/** 펼쳐 둔 항목을 폼 값으로 되돌려 읽는다(다시 그리기 전에 부른다) */
 	function readChecks() {
 		var rows = $("im-checks").querySelectorAll(".im-check");
 		for (var i = 0; i < rows.length && i < checks.length; i++) {
-			checks[i].kind = rows[i].querySelector(".im-check-kind").value;
-			checks[i].name = rows[i].querySelector(".im-check-name").value;
-			checks[i].specJson = rows[i].querySelector(".im-check-spec").value;
+			if (checks[i].open) {
+				checks[i].kind = rows[i].querySelector(".im-check-kind").value;
+				checks[i].name = rows[i].querySelector(".im-check-name").value;
+				checks[i].specJson = rows[i].querySelector(".im-check-spec").value;
+			}
 		}
 	}
 
+	/** 한 항목은 한 줄. 줄을 누르면 펼쳐서 고친다 */
 	function renderChecks() {
 		$("im-checks").innerHTML = checks.length === 0 ? "<p class=\"ai-hint\">항목이 없습니다. [항목 더하기]로 넣으세요.</p>" : checks.map(function (c, i) {
-			var kinds = options.checkKinds.map(function (k) {
-				return "<option value=\"" + esc(k) + "\"" + (k === c.kind ? " selected" : "") + ">" + esc(k) + "</option>";
-			}).join("");
-			return "<div class=\"im-check\"><div class=\"im-check-head\"><span class=\"im-seq\">" + (i + 1) + "</span><select class=\"im-check-kind\">" + kinds + "</select>"
-				+ "<input type=\"text\" class=\"im-check-name\" value=\"" + esc(c.name) + "\" placeholder=\"결과 화면에 보일 이름\" />"
-				+ "<button type=\"button\" class=\"kn-plain\" data-act=\"up\" data-i=\"" + i + "\">위로</button><button type=\"button\" class=\"kn-plain\" data-act=\"down\" data-i=\"" + i + "\">아래로</button>"
-				+ "<button type=\"button\" class=\"kn-plain\" data-act=\"del\" data-i=\"" + i + "\">빼기</button></div>"
-				+ "<textarea class=\"im-check-spec\" rows=\"" + Math.min(14, Math.max(4, c.specJson.split("\n").length + 1)) + "\">" + esc(c.specJson) + "</textarea></div>";
+			var html = "<div class=\"im-check" + (c.open ? " im-open" : "") + "\" data-i=\"" + i + "\"><div class=\"im-check-row\" tabindex=\"0\"><span class=\"im-seq\">" + (i + 1) + "</span>"
+				+ "<span class=\"im-badge im-kind\">" + esc(c.kind) + "</span><span class=\"im-check-title\">" + (c.name ? esc(c.name) : "<span class=\"ai-hint\">(이름 없음)</span>") + "</span>"
+				+ "<button type=\"button\" class=\"kn-plain\" data-act=\"up\" title=\"위로\">↑</button><button type=\"button\" class=\"kn-plain\" data-act=\"down\" title=\"아래로\">↓</button>"
+				+ "<button type=\"button\" class=\"kn-plain\" data-act=\"del\" title=\"빼기\">×</button></div>";
+			if (c.open) {
+				var kinds = options.checkKinds.map(function (k) {
+					return "<option value=\"" + esc(k) + "\"" + (k === c.kind ? " selected" : "") + ">" + esc(k) + "</option>";
+				}).join("");
+				html += "<div class=\"im-check-edit\"><div class=\"im-fields\"><div class=\"im-field im-narrow\" style=\"flex-basis:180px\"><label>종류</label><select class=\"im-check-kind\">" + kinds + "</select></div>"
+					+ "<div class=\"im-field\"><label>이름 (결과 화면에 보입니다)</label><input type=\"text\" class=\"im-check-name\" /></div></div>"
+					+ "<textarea class=\"im-check-spec im-mono\" rows=\"" + Math.min(16, Math.max(5, c.specJson.split("\n").length + 1)) + "\">" + esc(c.specJson) + "</textarea></div>";
+			}
+			return html + "</div>";
 		}).join("");
+		// 이름에 따옴표가 있어도 깨지지 않게 값은 따로 넣는다
+		var rows = $("im-checks").querySelectorAll(".im-check");
+		for (var i = 0; i < rows.length; i++) {
+			if (checks[i].open) {
+				rows[i].querySelector(".im-check-name").value = checks[i].name;
+			}
+		}
 	}
 
 	function addCheck() {
 		readChecks();
-		checks.push({ kind: "HTTP", name: "", specJson: SAMPLES.HTTP });
+		checks.push({ kind: "HTTP", name: "", specJson: SAMPLES.HTTP, open: true });
+		dirty.group = true;
 		renderChecks();
+		$("im-checks").lastChild.scrollIntoView({ block: "nearest" });
 	}
 
 	function checkAction(event) {
-		var button = event.target.closest("button[data-act]");
-		if (!button) {
+		var row = event.target.closest(".im-check-row");
+		if (!row) {
 			return;
 		}
 		readChecks();
-		var i = parseInt(button.getAttribute("data-i"), 10);
-		var act = button.getAttribute("data-act");
-		if (act === "del") {
+		var i = parseInt(row.parentNode.getAttribute("data-i"), 10);
+		var button = event.target.closest("button[data-act]");
+		var act = button ? button.getAttribute("data-act") : "toggle";
+		if (act === "toggle") {
+			checks[i].open = !checks[i].open;
+		} else if (act === "del") {
 			checks.splice(i, 1);
+			dirty.group = true;
 		} else if (act === "up" && i > 0) {
 			checks.splice(i - 1, 0, checks.splice(i, 1)[0]);
+			dirty.group = true;
 		} else if (act === "down" && i < checks.length - 1) {
 			checks.splice(i + 1, 0, checks.splice(i, 1)[0]);
+			dirty.group = true;
 		}
 		renderChecks();
 	}
@@ -434,8 +539,7 @@
 			return;
 		}
 		readChecks();
-		var rows = Array.prototype.slice.call($("im-checks").querySelectorAll(".im-check"));
-		var i = rows.indexOf(event.target.closest(".im-check"));
+		var i = parseInt(event.target.closest(".im-check").getAttribute("data-i"), 10);
 		var old = checks[i].specJson.trim();
 		var untouched = old === "" || old === "{}";
 		for (var k in SAMPLES) {
@@ -452,13 +556,31 @@
 		readChecks();
 		var body = {
 			projectId: current.projectId, groupId: $("im-g-id").value, name: $("im-g-name").value, taskId: $("im-g-task").value,
-			sortOrder: $("im-g-order").value, checks: checks
+			sortOrder: $("im-g-order").value, checks: checks.map(function (c) {
+				return { kind: c.kind, name: c.name, specJson: c.specJson };
+			})
 		};
 		api("POST", BASE + "/groups", body).then(function () {
-			say("im-g-status", "저장했습니다.", true);
 			return loadGroups();
 		}).then(function () {
-			selectGroup(body.groupId);
+			// 대상을 바꿔 저장했으면 그 과제로 따라간다. 펼쳐 둔 항목은 그대로 둔다
+			var open = checks.map(function (c) {
+				return c.open;
+			});
+			dirty.group = false;
+			if (body.taskId !== selected) {
+				select(body.taskId, "checks");
+			}
+			fillGroupForm(findBy(groups, "groupId", body.groupId));
+			open.forEach(function (value, i) {
+				if (checks[i]) {
+					checks[i].open = value;
+				}
+			});
+			renderChecks();
+			$("im-sub-checks").textContent = "확인 항목 " + checkCount(selected);
+			renderTasks();
+			say("im-g-status", "저장했습니다.", true);
 		}).catch(function (e) {
 			say("im-g-status", e.message, false);
 		});
@@ -469,8 +591,10 @@
 			return;
 		}
 		api("DELETE", BASE + "/groups/" + encodeURIComponent(editingGroup.groupId)).then(function () {
-			newGroup();
 			return loadGroups();
+		}).then(function () {
+			dirty.group = false;
+			select(selected, "checks");
 		}).catch(function (e) {
 			say("im-g-status", e.message, false);
 		});
@@ -492,8 +616,8 @@
 			}
 		});
 		fillSelect($("im-wf"), ids, ids.length ? ids[0] : null);
-		newTask();
-		newGroup();
+		// 첫 과제를 요청문 쪽으로 연다. 과제가 없으면 새 과제
+		select(tasks.length ? tasks[0].taskId : null, "request");
 		newPolicy();
 		loadPolicies();
 	}
@@ -599,44 +723,88 @@
 
 	// ------------------------------------------------------------------ 연결
 
-	/** 표의 줄을 누르거나 Enter 로 고른다 */
-	function onRow(tbody, handler) {
+	/** 목록이나 표의 줄을 누르거나 Enter 로 고른다 */
+	function onRow(container, handler) {
 		function pick(event) {
-			var row = event.target.closest("tr[data-key]");
+			var row = event.target.closest("[data-key]");
 			if (row) {
 				handler(row.getAttribute("data-key"));
 			}
 		}
-		$(tbody).addEventListener("click", pick);
-		$(tbody).addEventListener("keydown", function (event) {
+		$(container).addEventListener("click", pick);
+		$(container).addEventListener("keydown", function (event) {
 			if (event.key === "Enter") {
 				pick(event);
 			}
 		});
 	}
 
-	onRow("im-plist", selectProject);
-	onRow("im-tlist", selectTask);
-	onRow("im-glist", selectGroup);
+	onRow("im-tlist", function (key) {
+		if (key !== selected && canLeave()) {
+			select(key);
+		}
+	});
 	onRow("im-plc-list", function (key) {
 		selectPolicy(parseInt(key, 10));
 	});
-	$("im-pform").addEventListener("submit", saveProject);
+	document.querySelector(".im-tabs").addEventListener("click", function (event) {
+		var tab = event.target.getAttribute("data-tab");
+		if (tab) {
+			showTab(tab);
+		}
+	});
+	$("im-project").addEventListener("change", function () {
+		if (!$("im-project").value || !canLeave()) {
+			$("im-project").value = current ? current.projectId : "";
+			return;
+		}
+		selectProject($("im-project").value);
+	});
+	$("im-search").addEventListener("input", renderTasks);
+	$("im-sub-request").addEventListener("click", function () {
+		showSub("request");
+	});
+	$("im-sub-checks").addEventListener("click", function () {
+		showSub("checks");
+	});
+	$("im-tab-project").addEventListener("submit", saveProject);
 	$("im-p-id").addEventListener("change", function () {
 		fillProjectChoices($("im-p-id").value, null, null);
 	});
 	$("im-p-confirmBtn").addEventListener("click", confirmDb);
 	$("im-p-baseBtn").addEventListener("click", runBaseCheck);
+	$("im-result-close").addEventListener("click", function () {
+		$("im-result").hidden = true;
+	});
 	$("im-p-delBtn").addEventListener("click", deleteProject);
-	$("im-p-newBtn").addEventListener("click", resetProjectForm);
+	$("im-p-newBtn").addEventListener("click", function () {
+		if (canLeave()) {
+			resetProjectForm();
+		}
+	});
 	$("im-tform").addEventListener("submit", saveTask);
-	$("im-t-newBtn").addEventListener("click", newTask);
+	$("im-tform").addEventListener("input", function () {
+		dirty.task = true;
+	});
+	$("im-t-newBtn").addEventListener("click", function () {
+		if (canLeave()) {
+			select(null);
+		}
+	});
 	$("im-t-delBtn").addEventListener("click", deleteTask);
 	$("im-gform").addEventListener("submit", saveGroup);
-	$("im-g-newBtn").addEventListener("click", newGroup);
+	$("im-gform").addEventListener("input", function () {
+		dirty.group = true;
+	});
+	$("im-glist").addEventListener("click", pickGroup);
 	$("im-g-delBtn").addEventListener("click", deleteGroup);
 	$("im-c-add").addEventListener("click", addCheck);
 	$("im-checks").addEventListener("click", checkAction);
+	$("im-checks").addEventListener("keydown", function (event) {
+		if (event.key === "Enter" && event.target.classList.contains("im-check-row")) {
+			checkAction(event);
+		}
+	});
 	$("im-checks").addEventListener("change", kindChanged);
 	$("im-wf").addEventListener("change", function () {
 		newPolicy();
@@ -649,9 +817,7 @@
 
 	api("GET", BASE + "/options").then(function (answer) {
 		options = answer;
-		return loadProjects();
-	}).then(function () {
-		resetProjectForm();
+		return openFirst();
 	}).catch(function (e) {
 		say("im-p-status", "화면을 준비하지 못했습니다: " + e.message, false);
 	});
