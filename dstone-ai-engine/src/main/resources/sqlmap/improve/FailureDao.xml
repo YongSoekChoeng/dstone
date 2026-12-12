@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 엔진개선의 실패 분석 기록(AI_IMPROVE_CATEGORY, AI_IMPROVE_FAILURE).
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 10-upgrade-improve-failure-postgresql-dstone-ai.sql)
+     improve.analysis.FailureStore 가 쓴다 -->
+<mapper namespace="net.dstone.ai.improve.analysis.FailureStore">
+
+    <select id="selectCategories" resultType="java.util.LinkedHashMap">
+        SELECT CATEGORY_CD AS "categoryCd", NAME AS "name", FIX_KIND AS "fixKind", DESCRIPTION AS "description"
+          FROM AI_IMPROVE_CATEGORY ORDER BY CATEGORY_CD
+    </select>
+
+    <!-- 다시 분석하면 사람이 아직 손대지 않은 지난 기록은 지운다 -->
+    <delete id="deleteUnreviewed" parameterType="java.util.Map">
+        DELETE FROM AI_IMPROVE_FAILURE
+         WHERE RUN_ID = #{runId} AND TASK_ID = #{taskId} AND ROUND = #{round}
+           AND STATUS = 'NEW' AND HUMAN_CATEGORY_CD IS NULL
+    </delete>
+
+    <insert id="insertFailure" parameterType="java.util.Map">
+        INSERT INTO AI_IMPROVE_FAILURE
+            (FAILURE_ID, RUN_ID, TASK_ID, ROUND, EXECUTION_ID, PROJECT_ID, DEFINITION_SET_ID, STAGE_STEP_ID, CATEGORY_CD, SYMPTOM
+           , DIRECT_CAUSE, ROOT_CAUSE, CONTRIBUTING, PREVENTABLE, EVIDENCE_JSON, CONFIDENCE, FIX_KIND, FIX_PROPOSAL, ANALYZED_BY, STATUS)
+        VALUES
+            (#{failureId}, #{runId, jdbcType=VARCHAR}, #{taskId, jdbcType=VARCHAR}, #{round, jdbcType=INTEGER}, #{executionId}
+           , #{projectId, jdbcType=VARCHAR}, #{definitionSetId, jdbcType=VARCHAR}, #{stageStepId, jdbcType=VARCHAR}, #{categoryCd}, #{symptom}
+           , #{directCause, jdbcType=VARCHAR}, #{rootCause, jdbcType=VARCHAR}, #{contributing, jdbcType=VARCHAR}, #{preventable, jdbcType=VARCHAR}
+           , CAST(#{evidenceJson} AS JSONB), #{confidence}, #{fixKind}, #{fixProposal, jdbcType=VARCHAR}, #{analyzedBy}, 'NEW')
+    </insert>
+
+    <select id="selectFailures" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT FAILURE_ID AS "failureId", RUN_ID AS "runId", TASK_ID AS "taskId", ROUND AS "round", EXECUTION_ID AS "executionId"
+             , PROJECT_ID AS "projectId", STAGE_STEP_ID AS "stageStepId", CATEGORY_CD AS "categoryCd", HUMAN_CATEGORY_CD AS "humanCategoryCd"
+             , SYMPTOM AS "symptom", DIRECT_CAUSE AS "directCause", ROOT_CAUSE AS "rootCause", CONTRIBUTING AS "contributing"
+             , PREVENTABLE AS "preventable", CAST(EVIDENCE_JSON AS VARCHAR) AS "evidenceJson", CONFIDENCE AS "confidence"
+             , FIX_KIND AS "fixKind", FIX_PROPOSAL AS "fixProposal", ANALYZED_BY AS "analyzedBy", STATUS AS "status", CREATED_AT AS "createdAt"
+          FROM AI_IMPROVE_FAILURE
+        <where>
+            <if test="runId != null">RUN_ID = #{runId}</if>
+        </where>
+         ORDER BY CREATED_AT DESC
+         LIMIT #{limit}
+    </select>
+
+</mapper>

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.servlet.http.HttpServletRequest;
 import net.dstone.ai.common.security.RequesterContext;
+import net.dstone.ai.improve.analysis.FailureStore;
 
 /**
  * <pre>
@@ -44,6 +45,8 @@ public class BenchRunController {
 	private BenchRunStore runStore;
 	@Autowired
 	private BenchStore store;
+	@Autowired
+	private FailureStore failureStore;
 
 	@PostMapping("/runs")
 	@SuppressWarnings("unchecked")
@@ -114,6 +117,26 @@ public class BenchRunController {
 	public ResponseEntity<Object> stop(@PathVariable String runId) {
 		this.runner.requestStop(runId);
 		return this.ok();
+	}
+
+	/** 실패한 회차 하나를 실패 분석 Workflow로 분석합니다(body: {taskId, round}). 결과는 AI_IMPROVE_FAILURE에 남습니다. */
+	@PostMapping("/runs/{runId}/analyze")
+	public ResponseEntity<Object> analyze(@PathVariable String runId, @RequestBody Map<String, Object> body, HttpServletRequest request) {
+		try {
+			Map<String, Object> answer = new LinkedHashMap<String, Object>();
+			answer.put("ok", Boolean.TRUE);
+			answer.put("executionId", this.runner.analyzeFailure(runId, text(body.get("taskId"), null), Integer.parseInt(String.valueOf(body.get("round"))),
+				RequesterContext.userOf(request)));
+			return ResponseEntity.ok((Object) answer);
+		} catch (IllegalArgumentException e) {
+			return this.bad(e);
+		}
+	}
+
+	/** 실패 분석 기록 */
+	@GetMapping("/failures")
+	public ResponseEntity<Object> failures(@RequestParam(required = false) String runId) {
+		return ResponseEntity.ok(this.failureStore.failures(runId, 200));
 	}
 
 	@PostMapping("/runs/{runId}/judge")

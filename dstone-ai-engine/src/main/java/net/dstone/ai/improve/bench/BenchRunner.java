@@ -100,6 +100,8 @@ public class BenchRunner extends BaseObject {
 	/** heartbeat와 끊긴 평가 정리를 30초마다 */
 	private java.util.concurrent.ScheduledExecutorService ticker;
 	/** 이 엔진이 맡은(대기열에 넣었거나 도는) 평가 */
+	private static final String ANALYSIS_WORKFLOW = "improve-failure-analysis";
+
 	private final java.util.Set<String> owned = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private volatile String currentRunId;
 	private volatile boolean stopRequested;
@@ -231,6 +233,28 @@ public class BenchRunner extends BaseObject {
 			throw new IllegalArgumentException("멈춘 평가만 이어서 돌릴 수 있습니다(지금 상태: " + run.get("status") + ")");
 		}
 		this.enqueue(runId);
+	}
+
+	/**
+	 * 평가 회차 하나의 실패를 실패 분석 Workflow(improve-failure-analysis)로 분석합니다. 바로 돌아오고 분석은 뒤에서 돕니다.
+	 *
+	 * @return 분석 실행 ID
+	 * @throws IllegalArgumentException 없는 회차이거나 분석할 실행이 없을 때
+	 */
+	public String analyzeFailure(String runId, String taskId, int round, String by) {
+		boolean found = false;
+		for (Map<String, Object> row : this.runStore.runTasks(runId)) {
+			found = found || (row.get("taskId").equals(taskId) && ((Number) row.get("round")).intValue() == round && row.get("executionId") != null);
+		}
+		if (!found) {
+			throw new IllegalArgumentException("분석할 실행이 없는 회차입니다: " + taskId + " " + round);
+		}
+		Map<String, Object> input = new HashMap<String, Object>();
+		input.put("runId", runId);
+		input.put("taskId", taskId);
+		input.put("round", Integer.valueOf(round));
+		return this.executionService.submitAsync(this.definitionSets.current().id(), ANALYSIS_WORKFLOW, "improve-" + runId + "-" + taskId + "-" + round,
+			ApiKeyAuthFilter.CONSOLE_CALLER, input, by);
 	}
 
 	/** 도는 평가를 멈추도록 요청합니다(지금 회차에서 멈춤). 대기 중인 평가는 바로 멈춥니다. */
