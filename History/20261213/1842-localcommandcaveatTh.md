@@ -1897,3 +1897,22 @@ step db969dea step86 checkDocuments 성공
 - DB 반영 확인(`checkDdlApplied`)도 통과했습니다. 이번 요청은 DB 변경이 없습니다.
 
 이제 테스트 서버를 띄우고 검증 Agent가 화면을 확인하는 단계로 넘어갑니다. 서버 기동과 화면 확인에는 몇 분에서 수십 분이 걸릴 수 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bf0zee1ll</task-id>
+<summary>Monitor event: "REQ-20261213-001 진행 변화"</summary>
+<event>step db969dea step29 startTestServer 성공
+실행 MAIN db969dea RUNNING step#66</event>
+</task-notification>
+
+---
+
+## 답변
+
+테스트 서버가 떴습니다(`startTestServer` 성공). 이제 검증 Agent(`sm-verifier-agent`)가 브라우저로 화면을 열어 14개 목록의 페이징을 확인합니다.
+
+확인할 행동이 20개(B-01~B-20)라 시간이 걸릴 수 있습니다. 끝나면 통과, 실패, 확인하지 못한 항목(BLOCKED)을 정리해 알려 드리겠습니다.
