@@ -83,6 +83,7 @@ svg.ov a:hover rect{filter:brightness(.96)}
 #pop.on{display:flex}
 #pop .pbox{background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.3);width:min(860px,100%);max-height:88vh;display:flex;flex-direction:column}
 #pop .phead{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--sub)}
+#pop .phead{cursor:move;user-select:none;touch-action:none}
 #pop .phead button{border:1px solid var(--line);background:#f8fafc;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:12.5px}
 #pop .phead button:disabled{opacity:.35;cursor:default}
 #pop .phead .psec{font-weight:700;color:var(--ink);margin-left:6px}
@@ -1471,6 +1472,7 @@ B-03  FAIL     제목 "점검" + 작성자 "kim" → 제목만 걸린 6건이 �
       }
     }
     pop.classList.add('on');
+    moveBox(pos.x, pos.y);
     if (location.hash !== '#' + id) { history.replaceState(null, '', '#' + id); }
     return true;
   }
@@ -1492,7 +1494,38 @@ B-03  FAIL     제목 "점검" + 작성자 "kim" → 제목만 걸린 6건이 �
   prevBtn.addEventListener('click', function () { step(-1); });
   nextBtn.addEventListener('click', function () { step(1); });
   pop.querySelector('.px').addEventListener('click', closePop);
-  pop.addEventListener('click', function (e) { if (e.target === pop) { closePop(); } });
+  // 머리줄을 끌면 팝업이 옮겨진다. 옮긴 자리는 step을 바꾸거나 닫았다 열어도 그대로다 (머리줄 두 번 누르면 제자리)
+  var box = pop.querySelector('.pbox');
+  var head = pop.querySelector('.phead');
+  var pos = { x: 0, y: 0 };
+  var drag = null;
+  var downOnBack = false;
+  function moveBox(x, y) {
+    var r = box.getBoundingClientRect();
+    var left = r.left - pos.x, top = r.top - pos.y;
+    // 다시 잡을 수 있게 좌우는 화면 안에, 위아래는 머리줄이 보이게 남긴다
+    pos.x = Math.min(Math.max(x, -left), window.innerWidth - left - r.width);
+    pos.y = Math.min(Math.max(y, -top), window.innerHeight - 40 - top);
+    box.style.transform = 'translate(' + pos.x + 'px,' + pos.y + 'px)';
+  }
+  head.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || e.target.closest('button')) { return; }
+    drag = { x: e.clientX - pos.x, y: e.clientY - pos.y };
+    head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener('pointermove', function (e) {
+    if (drag) { moveBox(e.clientX - drag.x, e.clientY - drag.y); }
+  });
+  head.addEventListener('lostpointercapture', function () { drag = null; });
+  head.addEventListener('dblclick', function (e) {
+    if (!e.target.closest('button')) { moveBox(0, 0); }
+  });
+  window.addEventListener('resize', function () {
+    if (pop.classList.contains('on')) { moveBox(pos.x, pos.y); }
+  });
+  // 팝업 안에서 끌다가 바깥에서 놓은 것은 닫기로 보지 않는다
+  pop.addEventListener('pointerdown', function (e) { downOnBack = e.target === pop; });
+  pop.addEventListener('click', function (e) { if (e.target === pop && downOnBack) { closePop(); } });
   document.addEventListener('keydown', function (e) {
     if (!pop.classList.contains('on')) { return; }
     if (e.key === 'Escape') { closePop(); }
