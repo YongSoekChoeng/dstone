@@ -728,11 +728,21 @@
 		return finding.at !== undefined && finding.at !== itemText(finding.itemId);
 	}
 
+	/** 점검에서 짚은 곳에 답한 말의 머리글. SmChatService.FINDING_PREFIX와 같아야 한다 */
+	var FINDING_PREFIX = "[점검에서 짚은 곳] ";
+
+	/** 이 지적에 이미 답을 보냈는가. 답이 "지금 내용이 맞다"이면 요청서는 바뀌지 않아 대화에서 찾는다 */
+	function answered(finding) {
+		return view.messages.some(function (message) {
+			return message.role === "user" && (message.body || "").indexOf(FINDING_PREFIX + finding.message) === 0;
+		});
+	}
+
 	/** 짚은 곳을 고치러 간다. 답만 덧붙이면 되게 입력칸에 지적을 채워 두되, 보내지 않은 글이 있으면 건드리지 않는다 */
 	function fix(finding) {
 		finding.at = itemText(finding.itemId); // 고치러 간 때의 항목. 돌아와서 달라졌으면 고친 것으로 본다
 		if (!state.typed.trim() || state.typed === state.prefill) {
-			state.prefill = "[점검에서 짚은 곳] " + finding.message + "\n제 답: ";
+			state.prefill = FINDING_PREFIX + finding.message + "\n제 답: ";
 			state.typed = state.prefill;
 		}
 		goEdit(itemIndex(finding.itemId)).then(function () {
@@ -808,9 +818,10 @@
 		} else {
 			body = el("ul", { "class": "sm-findings" }, found.map(function (finding) {
 				var index = itemIndex(finding.itemId);
-				var done = touched(finding);
+				var changed = touched(finding);
+				var done = changed || answered(finding);
 				return el("li", { "class": done ? "sm-finding-done" : "" }, [
-					done ? el("b", { "class": "sm-finding-mark", text: "✓ 고침 " }) : null,
+					done ? el("b", { "class": "sm-finding-mark", text: changed ? "✓ 고침 " : "✓ 답함 " }) : null,
 					el("span", { "class": "sm-finding-text", text: (finding.itemId ? finding.itemId + " · " : "") + finding.message }), " ",
 					index >= 0 ? button(done ? "다시 고치기" : "이 항목 고치기", function () { fix(finding); }, "link") : null]);
 			}));

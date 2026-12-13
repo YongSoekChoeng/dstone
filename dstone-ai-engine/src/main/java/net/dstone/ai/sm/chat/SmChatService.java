@@ -38,6 +38,9 @@ import net.dstone.common.utils.StringUtil;
 public class SmChatService extends BaseObject {
 
 	private static final int HISTORY_MESSAGES = 12;
+	private static final int HISTORY_FINDINGS = 30;
+	/** 점검에서 짚은 곳에 답한 말의 머리글. 화면(sm-request.js)이 붙입니다 */
+	private static final String FINDING_PREFIX = "[점검에서 짚은 곳] ";
 	/** 첨부 하나의 내용을 Agent에 넘기는 글자 수 상한. 화면 요약(SmAttachmentService)도 이 길이에 맞춘다 */
 	public static final int PROMPT_ATTACHMENT_CHARS = 6000;
 	/** 앞에서 올린 파일의 내용을 다시 넘길 때의 전체 글자 수 상한 */
@@ -210,8 +213,29 @@ public class SmChatService extends BaseObject {
 		Map<String, Object> request = this.requestService.require(requestId, user);
 		Map<String, Object> input = new LinkedHashMap<String, Object>();
 		input.put("document", this.requestService.document(request));
+		input.put("answered", this.answeredFindings(requestId));
 		Map<?, ?> answer = (Map<?, ?>) this.agentExecutor.callWithMedia(this.agent(this.settings.reviewAgent()), ApiKeyAuthFilter.CONSOLE_CALLER, input, null);
 		return answer.get("findings");
+	}
+
+	/**
+	 * <pre>
+	 * 앞선 점검에서 짚은 곳과 작성자가 한 답입니다. 점검 Agent는 대화를 보지 못해, 이 값이 없으면 답을 받은 것을 다시 짚습니다.
+	 * 최근 것부터 정해진 개수까지만 담습니다.
+	 * </pre>
+	 */
+	private String answeredFindings(String requestId) {
+		List<Map<String, Object>> messages = this.store.list("selectMessageList", SmStore.params("requestId", requestId));
+		StringBuilder answered = new StringBuilder();
+		int count = 0;
+		for (int i = messages.size() - 1; i >= 0 && count < HISTORY_FINDINGS; i--) {
+			String body = SmContent.text(messages.get(i).get("body"));
+			if ("user".equals(messages.get(i).get("role")) && body.startsWith(FINDING_PREFIX)) {
+				answered.insert(0, SmContent.cut(body.substring(FINDING_PREFIX.length()), 600) + "\n\n");
+				count++;
+			}
+		}
+		return answered.toString().strip();
 	}
 
 	/** 전산 담당자의 질문을 현업이 읽기 쉬운 말로 바꿔 제안합니다. 보낼지는 담당자가 정합니다. */
