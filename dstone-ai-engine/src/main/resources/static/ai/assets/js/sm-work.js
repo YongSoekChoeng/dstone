@@ -419,14 +419,26 @@
 					return;
 				}
 				polish.disabled = true;
-				// 질문 번호([Q-01])는 다음 분석이 답을 그 질문에 잇는 표시라, 말을 바꾸는 동안 떼었다가 다시 붙인다
-				var tag = (question.value.match(SPEC_QUESTION_TAG) || [""])[0];
-				Sm.api("POST", Sm.requestPath(requestId, "/feedback/polish"), { itemId: itemSelect.value, question: question.value.slice(tag.length) }).then(function (result) {
+				// 질문 번호([Q-01])는 다음 분석이 답을 그 질문에 잇는 표시라 잃으면 안 된다.
+				// 번호가 맨 앞에 하나뿐이면 떼었다가 다시 붙이고, 여럿이면 둔 채로 다듬고 빠진 번호가 있으면 바꾸지 않는다
+				var original = question.value;
+				var tags = original.match(SPEC_QUESTION_TAGS) || [];
+				var lead = tags.length === 1 ? (original.match(SPEC_QUESTION_TAG) || [""])[0] : "";
+				Sm.api("POST", Sm.requestPath(requestId, "/feedback/polish"), { itemId: itemSelect.value, question: original.slice(lead.length) }).then(function (result) {
 					var changed = String((typeof result.question === "string" ? result.question : result.question && result.question.question) || "").trim();
-					if (changed) {
-						question.value = tag + changed.replace(SPEC_QUESTION_TAG, "");
-						Sm.toast("바꾼 질문을 확인한 뒤 보내십시오.");
+					if (!changed) {
+						return;
 					}
+					if (lead) {
+						changed = lead + changed.replace(SPEC_QUESTION_TAG, "");
+					}
+					var lost = tags.filter(function (tag) { return changed.indexOf(tag) < 0; });
+					if (lost.length) {
+						Sm.toast("바꾼 질문에서 질문 번호(" + lost.join(", ") + ")가 빠져 바꾸지 않았습니다. 질문을 하나씩 다듬어 주십시오.");
+						return;
+					}
+					question.value = changed;
+					Sm.toast("바꾼 질문을 확인한 뒤 보내십시오.");
 				}).catch(Sm.fail).then(function () { polish.disabled = false; });
 			}, "plain");
 			var send = button("질문 보내기", function () {
@@ -482,6 +494,7 @@
 	/** 분석이 질문을 적는 문서와 질문 앞에 붙이는 번호 표시. 고객 화면(sm-list.js)은 이 표시를 떼고 보인다 */
 	var SPEC_DOCUMENT = "01.customer_requirement.md";
 	var SPEC_QUESTION_TAG = /^\[Q-\d+\]\s*/;
+	var SPEC_QUESTION_TAGS = /\[Q-\d+\]/g;
 
 	/**
 	 * 검토용 분석의 요구 명세에서 '결정 필요 사항' 표의 질문을 읽는다. [{id, text, fallback}]
@@ -531,13 +544,19 @@
 			return el("span", {});
 		}
 		function asked(id) {
-			return feedback.some(function (one) { return String(one.question || "").indexOf("[" + id + "]") === 0; });
+			return feedback.some(function (one) { return String(one.question || "").indexOf("[" + id + "]") >= 0; });
 		}
+		/** 질문 칸에 덧붙인다. 여러 질문을 한 번에 보낼 수 있게 이미 적은 글은 지우지 않는다 */
 		function put(one) {
-			box.value = "[" + one.id + "] " + one.text + (one.fallback ? "\n정하지 않으시면 '" + one.fallback + "'(으)로 진행합니다." : "");
+			if (box.value.indexOf("[" + one.id + "]") >= 0) {
+				Sm.toast(one.id + "는 이미 질문 칸에 있습니다.");
+				return;
+			}
+			var draft = "[" + one.id + "] " + one.text + (one.fallback ? "\n정하지 않으시면 '" + one.fallback + "'(으)로 진행합니다." : "");
+			box.value = box.value.trim() ? box.value.replace(/\s+$/, "") + "\n\n" + draft : draft;
 			box.scrollIntoView({ behavior: "smooth", block: "center" });
 			box.focus();
-			Sm.toast("질문 칸에 넣었습니다. [쉬운 말로 바꾸기]로 다듬은 뒤 보내 주세요.");
+			Sm.toast("질문 칸 끝에 넣었습니다. 확인한 뒤 [질문 보내기]를 눌러 주세요.");
 		}
 		return el("div", { "class": "sm-field" }, [
 			el("div", { "class": "sm-muted", text: "분석이 만든 질문 " + list.length + "건 · 현업이 정해야 할 것은 칸에 넣어 보내 주세요. 보내지 않은 질문은 설계 승인에서 기본안으로 정합니다." }),

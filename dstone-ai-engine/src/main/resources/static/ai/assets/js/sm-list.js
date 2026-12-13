@@ -127,8 +127,8 @@
 		view.feedback.forEach(function (one) {
 			var node = el("div", { "class": one.answer ? "sm-field" : "sm-warn" }, [
 				el("div", { "class": "sm-muted", text: (one.itemId ? one.itemId + " 항목 · " : "") + (one.askedByName || one.askedBy) + "의 질문 · " + Sm.time(one.askedAt) }),
-				// 앞의 [Q-01]은 분석이 답을 질문에 잇는 표시라 현업에게는 보이지 않는다(sm-work.js의 SPEC_QUESTION_TAG)
-				el("div", { "class": "sm-pre", text: String(one.question || "").replace(/^\[Q-\d+\]\s*/, "") })]);
+				// [Q-01]은 분석이 답을 질문에 잇는 표시라 현업에게는 보이지 않는다(sm-work.js의 SPEC_QUESTION_TAGS)
+				el("div", { "class": "sm-pre", text: String(one.question || "").replace(/\[Q-\d+\][ \t]*/g, "") })]);
 			if (one.answer) {
 				node.appendChild(el("div", { "class": "sm-pre sm-note", text: "답변: " + one.answer }));
 			} else if (view.editable) {
