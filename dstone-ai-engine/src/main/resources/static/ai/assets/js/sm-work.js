@@ -353,15 +353,38 @@
 			}]
 		]);
 
-		/* ---------- 오른쪽: 분석·설계 문서 ---------- */
-		// 만든 문서가 없고 분석도 돌지 않으면 빈 칸을 두지 않고 요청서를 전체 너비로 보인다
-		var showRight = documents.length > 0 || isActive(run);
-		var right = documents.length ? tabs(documents.map(function (one) {
-			return [one.name, function () { return Sm.markdown(one.text); }];
-		})) : el("p", { "class": "sm-muted", text: "분석 중입니다. 문서가 만들어지면 자동으로 보여 줍니다." });
+		/* ---------- 분석·설계 문서: 단추만 두고 누르면 넓은 창으로 ---------- */
+		// 문서를 옆 칸에 두면 둘 다 좁아져 표가 읽기 어렵다. 요청서는 전체 너비로 보이고 문서는 창으로 연다
+		var picked = "";   // 요청서나 문서 창에서 드래그해 고른 글. [고른 글 가져오기]가 질문 칸에 옮긴다
+		function showDocument(index) {
+			var dialog = Sm.modal("분석·설계 문서");
+			dialog.body.parentNode.classList.add("sm-modal-wide");
+			var body = tabs(documents.map(function (one) {
+				return [one.name, function () { return Sm.markdown(one.text); }];
+			}), index, "sm-doc-scroll");
+			var parts = [body];
+			if (question) {
+				parts.push(el("div", { "class": "sm-actions" }, [button("고른 글을 질문 칸에 넣기", function () {
+					var chosen = String(window.getSelection()).trim();
+					if (!chosen) {
+						Sm.toast("먼저 문서에서 글을 드래그해 골라 주십시오.");
+						return;
+					}
+					question.value = (question.value ? question.value + "\n" : "") + "\"" + chosen.slice(0, 500) + "\" ";
+					dialog.close();
+					question.scrollIntoView({ behavior: "smooth", block: "center" });
+					question.focus();
+				}, "plain")]));
+			}
+			Sm.fill(dialog.body, parts);
+		}
+		var docBar = documents.length ? el("div", { "class": "sm-doc-bar" }, [el("span", { "class": "sm-muted", text: "분석·설계 문서" })]
+			.concat(documents.map(function (one, index) {
+				return button(one.name, function () { showDocument(index); }, "plain");
+			})))
+			: isActive(run) ? el("p", { "class": "sm-muted sm-doc-bar", text: "분석 중입니다. 문서가 만들어지면 여기에 단추로 보입니다." }) : null;
 
-		var columns = el("div", { "class": "sm-two" + (showRight ? "" : " sm-one") },
-			[el("div", { "class": "ai-panel" }, left), showRight ? el("div", { "class": "ai-panel" }, right) : null]);
+		var columns = el("div", { "class": "ai-panel" }, [docBar, left]);
 
 		/* ---------- 질문 ---------- */
 		var questions = el("div", { "class": "ai-panel" }, [el("h3", { text: "현업에게 질문" })].concat(view.feedback.map(function (one) {
@@ -375,11 +398,10 @@
 				return el("option", { value: item.id, text: item.id + " " + (item.name || "") });
 			})));
 			question = el("textarea", { rows: 3, maxlength: 4000, "aria-label": "질문",
-				placeholder: "질문을 적으십시오. 위 문서에서 글을 드래그해 고르면 [고른 글 가져오기]로 옮길 수 있습니다." });
-			var picked = "";
+				placeholder: "질문을 적으십시오. 위 요청서에서 글을 드래그해 고르면 [고른 글 가져오기]로, 문서 창에서는 [고른 글을 질문 칸에 넣기]로 옮길 수 있습니다." });
 			var take = button("고른 글 가져오기", function () {
 				if (!picked) {
-					Sm.toast("먼저 위의 문서에서 글을 드래그해 골라 주십시오.");
+					Sm.toast("먼저 위의 요청서에서 글을 드래그해 골라 주십시오.");
 					return;
 				}
 				question.value = (question.value ? question.value + "\n" : "") + "\"" + picked + "\" ";
@@ -535,9 +557,9 @@
 		return select;
 	}
 
-	/** [이름, 내용을 만드는 함수] 목록을 탭으로 보여 준다 */
-	function tabs(list) {
-		var body = el("div", { "class": "sm-scroll" });
+	/** [이름, 내용을 만드는 함수] 목록을 탭으로 보여 준다. start는 처음 펼칠 탭(기본 0), scrollClass는 내용 칸의 높이 제한 */
+	function tabs(list, start, scrollClass) {
+		var body = el("div", { "class": scrollClass || "sm-scroll" });
 		var buttons = list.map(function (one, index) {
 			return button(one[0], function () { show(index); }, "plain");
 		});
@@ -548,7 +570,7 @@
 			});
 			Sm.fill(body, list[index][1]());
 		}
-		show(0);
+		show(start || 0);
 		return el("div", {}, [el("div", { "class": "sm-tabs" }, buttons), body]);
 	}
 

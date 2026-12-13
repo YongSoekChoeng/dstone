@@ -157,6 +157,9 @@
 
 .sm-markdown.markdown-body { background: transparent; font-family: var(--cs-font); font-size: 14px; }
 .sm-scroll { max-height: 70vh; overflow: auto; }
+/* 현업요청 검토 등: 분석·설계 문서는 단추로 두고 넓은 창(sm-modal-wide)으로 연다 */
+.sm-doc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.sm-doc-scroll { max-height: calc(100vh - 220px); overflow: auto; }
 
 .sm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 .sm-two.sm-one { grid-template-columns: minmax(0, 1fr); }
