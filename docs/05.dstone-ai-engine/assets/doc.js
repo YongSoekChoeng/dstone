@@ -4,6 +4,7 @@
     var a = li.querySelector('a');
     if (a.getAttribute('href') === here) {
       li.className = 'on';
+      if (li.closest('[data-notoc]')) { return; }
       var toc = document.createElement('div');
       toc.className = 'toc';
       document.querySelectorAll('main h2, main h3').forEach(function (h, i) {
@@ -21,7 +22,7 @@
     var target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
     if (target) { setTimeout(function () { target.scrollIntoView(); }, 300); }
   }
-  var q = document.getElementById('q'), hits = document.getElementById('hits');
+  var q = document.getElementById('cq') || document.getElementById('q'), hits = document.getElementById('hits');
   function search() {
     var v = q.value.trim().toLowerCase();
     hits.textContent = '';
@@ -62,7 +63,12 @@
   });
   if (window.hljs) { document.querySelectorAll('pre code').forEach(function (b) { window.hljs.highlightElement(b); }); }
   document.querySelectorAll('.diagram').forEach(function (d) {
-    d.addEventListener('dblclick', function () { d.classList.toggle('zoom'); });
+    d.addEventListener('dblclick', function () {
+      // 크게 보기는 그림의 원래 크기로 편다 (큰 지도도 글자가 읽히게)
+      var svg = d.querySelector('pre.mermaid svg');
+      var zoom = d.classList.toggle('zoom');
+      if (svg && svg.viewBox.baseVal) { svg.style.minWidth = zoom ? svg.viewBox.baseVal.width + 'px' : ''; }
+    });
   });
   if (window.mermaid) {
     window.mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose', maxTextSize: 200000, flowchart: { useMaxWidth: true, htmlLabels: true }, sequence: { useMaxWidth: true } });
