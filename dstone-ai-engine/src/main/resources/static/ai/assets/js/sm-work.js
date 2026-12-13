@@ -397,10 +397,12 @@
 					return;
 				}
 				polish.disabled = true;
-				Sm.api("POST", Sm.requestPath(requestId, "/feedback/polish"), { itemId: itemSelect.value, question: question.value }).then(function (result) {
+				// 질문 번호([Q-01])는 다음 분석이 답을 그 질문에 잇는 표시라, 말을 바꾸는 동안 떼었다가 다시 붙인다
+				var tag = (question.value.match(SPEC_QUESTION_TAG) || [""])[0];
+				Sm.api("POST", Sm.requestPath(requestId, "/feedback/polish"), { itemId: itemSelect.value, question: question.value.slice(tag.length) }).then(function (result) {
 					var changed = String((typeof result.question === "string" ? result.question : result.question && result.question.question) || "").trim();
 					if (changed) {
-						question.value = changed;
+						question.value = tag + changed.replace(SPEC_QUESTION_TAG, "");
 						Sm.toast("바꾼 질문을 확인한 뒤 보내십시오.");
 					}
 				}).catch(Sm.fail).then(function () { polish.disabled = false; });
@@ -415,6 +417,7 @@
 			questions.appendChild(el("div", { "class": "sm-row" }, [itemSelect, take]));
 			questions.appendChild(question);
 			questions.appendChild(el("div", { "class": "sm-actions" }, [polish, send]));
+			questions.appendChild(specQuestionList(specQuestions(documents), view.feedback, question, busy));
 			if (busy) {
 				[itemSelect, take, question, polish, send].forEach(function (control) { control.disabled = true; });
 			}
@@ -445,6 +448,76 @@
 		if (isActive(run)) {
 			watch(requestId, run.status);
 		}
+	}
+
+	/* ---------- 요구 명세의 질문 ---------- */
+
+	/** 분석이 질문을 적는 문서와 질문 앞에 붙이는 번호 표시. 고객 화면(sm-list.js)은 이 표시를 떼고 보인다 */
+	var SPEC_DOCUMENT = "01.customer_requirement.md";
+	var SPEC_QUESTION_TAG = /^\[Q-\d+\]\s*/;
+
+	/**
+	 * 검토용 분석의 요구 명세에서 '결정 필요 사항' 표의 질문을 읽는다. [{id, text, fallback}]
+	 * 표 칸은 머리글 이름(ID, 질문, 기본안)으로 찾는다
+	 */
+	function specQuestions(documents) {
+		var spec = (documents || []).filter(function (one) { return one.name === SPEC_DOCUMENT; })[0];
+		var found = [];
+		var open = false;
+		var header = null;
+		String(spec ? spec.text : "").split(/\r?\n/).forEach(function (line) {
+			if (/^#{1,6}\s/.test(line)) {
+				open = /결정\s*필요/.test(line);
+				header = null;
+				return;
+			}
+			if (!open || !/^\|/.test(line)) {
+				return;
+			}
+			var cells = line.trim().replace(/^\||\|$/g, "").split("|").map(function (cell) { return plain(cell.trim()); });
+			if (!header) {
+				header = cells;
+				return;
+			}
+			var row = {};
+			header.forEach(function (name, i) { row[name] = cells[i] || ""; });
+			if (/^Q-\d+$/.test(row.ID || "")) {
+				found.push({ id: row.ID, text: row["질문"] || "", fallback: row["기본안"] || "" });
+			}
+		});
+		return found;
+	}
+
+	/** 문서 템플릿이 HTML 문자로 바꿔 둔 글(&quot; 등)을 원래 글자로 */
+	function plain(text) {
+		var box = document.createElement("textarea");
+		box.innerHTML = text;
+		return box.value;
+	}
+
+	/**
+	 * 요구 명세의 질문을 한 줄씩 보이고, 현업에게 물을 것은 [질문 칸에 넣기]로 초안을 채운다.
+	 * 보내지 않은 질문은 설계 승인에서 기본안으로 정하므로, 업무 판단이 필요한 것은 여기서 현업에게 묻는다
+	 */
+	function specQuestionList(list, feedback, box, busy) {
+		if (!list.length) {
+			return el("span", {});
+		}
+		function asked(id) {
+			return feedback.some(function (one) { return String(one.question || "").indexOf("[" + id + "]") === 0; });
+		}
+		function put(one) {
+			box.value = "[" + one.id + "] " + one.text + (one.fallback ? "\n정하지 않으시면 '" + one.fallback + "'(으)로 진행합니다." : "");
+			box.scrollIntoView({ behavior: "smooth", block: "center" });
+			box.focus();
+			Sm.toast("질문 칸에 넣었습니다. [쉬운 말로 바꾸기]로 다듬은 뒤 보내 주세요.");
+		}
+		return el("div", { "class": "sm-field" }, [
+			el("div", { "class": "sm-muted", text: "분석이 만든 질문 " + list.length + "건 · 현업이 정해야 할 것은 칸에 넣어 보내 주세요. 보내지 않은 질문은 설계 승인에서 기본안으로 정합니다." }),
+			el("ul", { "class": "sm-check-list" }, list.map(function (one) {
+				return el("li", {}, [el("span", { text: one.id + " · " + one.text + (one.fallback ? " · 기본안: " + one.fallback : "") + "  " }),
+					asked(one.id) ? el("span", { "class": "sm-tag", text: "보냄" }) : button("질문 칸에 넣기", function () { put(one); }, "link", busy)]);
+			}))]);
 	}
 
 	function userSelect(id, users, current) {

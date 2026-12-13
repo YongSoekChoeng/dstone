@@ -36,6 +36,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		FAIL: ["여기서 중지합니다", "sm-out-stop"]
 	};
 	var DECISION_HEADING = /^(#{1,6})\s+.*결정\s*필요/;
+	/** 본 실행에서 답하지 않고 보낸 결정 필요 사항에 남기는 답. 다음 승인에서는 답한 항목으로 보인다 */
+	var DEFAULT_ANSWER = "(답하지 않음) 문서에 적힌 기본안(임시안)대로 진행합니다.";
 	var STOP_RECEIVER = "실패로 끝냄";
 	var POLL_MILLIS = 3000;
 
@@ -649,7 +651,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			area.focus();
 		}
 		var quick = options.map(function (name) { return button(name, function () { fill(name + "로 합니다. "); }, "plain"); });
-		quick.push(button("문서에 적힌 임시안대로", function () { fill("문서에 적힌 임시안(채택안)대로 합니다."); }, "plain"));
+		quick.push(button("문서에 적힌 기본안대로", function () { fill("문서에 적힌 기본안(임시안)대로 합니다."); }, "plain"));
 		quick.push(button("이번에는 정하지 않음", function () { fill("이번에는 정하지 않습니다. 결정 필요 사항에 남겨 주세요."); }, "plain"));
 		quick.push(button("도우미에게 묻기", function () { DstoneSmAssist.ask("이 결정 필요 사항에 어떻게 답하면 좋을지 추천해 주세요.\n" + itemTitle(item)); }, "plain"));
 		card.appendChild(el("div", { "class": "sm-quick" }, quick));
@@ -658,10 +660,21 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	function unanswered() {
+		return unansweredItems().length;
+	}
+
+	/** 이번 승인에서 볼 문서의 항목 가운데 앞선 결정에서도, 이번 화면에서도 답하지 않은 것. [{one, item}] */
+	function unansweredItems() {
 		var answers = answeredBefore();
-		return (decisions ? decisions.primary : []).reduce(function (sum, one) {
-			return sum + one.items.filter(function (item) { return !answers[itemTitle(item)] && !(input.answers[answerKey(one, item)] || "").trim(); }).length;
-		}, 0);
+		var left = [];
+		(decisions ? decisions.primary : []).forEach(function (one) {
+			one.items.forEach(function (item) {
+				if (!answers[itemTitle(item)] && !(input.answers[answerKey(one, item)] || "").trim()) {
+					left.push({ one: one, item: item });
+				}
+			});
+		});
+		return left;
 	}
 
 	function updateAnswerCount() {
@@ -840,7 +853,11 @@ document.addEventListener("DOMContentLoaded", function () {
 				Sm.toast("결정 필요 사항을 확인하는 중입니다. 잠시만 기다려 주십시오.");
 				return;
 			}
-			var left = stop ? 0 : unanswered();
+			var leftItems = stop ? [] : unansweredItems();
+			var left = leftItems.length;
+			// 본 실행에서 답하지 않고 보낸 항목은 '기본안대로'를 승인자 이름으로 결정에 남긴다. 누가 받아들였는지 나중에 따라갈 수 있게 한다.
+			// 검토용 실행은 설계로 넘기지 않으니 남기지 않는다. 현업이 정할 것은 요청 화면의 [현업에게 질문]으로 보낸다
+			var recordDefaults = left > 0 && !review;
 			var body = composeComment();
 			// 검토용 실행의 수정 결정은 무엇을 고칠지 알아야 한다
 			if (review && (run.reviseDecisions || []).indexOf(choice) >= 0 && !body) {
@@ -853,7 +870,13 @@ document.addEventListener("DOMContentLoaded", function () {
 				lines.push(el("div", { "class": "sm-path" }, outcomeLines(outcome).slice(1)));
 			}
 			if (left) {
-				lines.push(el("div", { "class": "sm-warn", text: "아직 답하지 않은 결정 필요 사항이 " + left + "건 있습니다. 그대로 보내면 AI가 알아서 정합니다." }));
+				var names = leftItems.slice(0, 5).map(function (one) { return itemTitle(one.item).slice(0, 80); });
+				lines.push(el("div", { "class": "sm-warn" }, [
+					el("div", { text: "아직 답하지 않은 결정 필요 사항이 " + left + "건 있습니다. "
+						+ (recordDefaults ? "보내면 문서에 적힌 기본안(임시안)대로 정한 것으로 내 이름과 함께 남깁니다. 기본안이 없는 항목은 AI가 정합니다."
+							: "검토용 분석이라 정하지 않고 둡니다. 현업이 정할 것은 요청 화면의 [현업에게 질문]으로 보내 주세요.") }),
+					el("ul", {}, names.map(function (name) { return el("li", { text: name }); })
+						.concat(left > names.length ? [el("li", { text: "외 " + (left - names.length) + "건" })] : []))]));
 			}
 			if (!body && (outcome.kind === "LOOP" || outcome.kind === "BACK")) {
 				lines.push(el("div", { "class": "sm-warn", text: "의견이 비어 있습니다. 무엇을 고칠지 모른 채 다시 작업합니다." }));
@@ -870,6 +893,10 @@ document.addEventListener("DOMContentLoaded", function () {
 					}
 					return;
 				}
+				if (recordDefaults) {
+					leftItems.forEach(function (one) { input.answers[answerKey(one.one, one.item)] = DEFAULT_ANSWER; });
+					body = composeComment();
+				}
 				// 보내는 동안에는 결정을 바꾸거나 다시 보낼 수 없게 막고, 보내는 중임을 보인다
 				send.disabled = true;
 				send.textContent = "보내는 중…";
@@ -879,6 +906,9 @@ document.addEventListener("DOMContentLoaded", function () {
 					sessionStorage.removeItem(storageKey());
 					location.href = listUrl + "&decided=1";
 				}).catch(function (error) {
+					if (recordDefaults) {
+						leftItems.forEach(function (one) { delete input.answers[answerKey(one.one, one.item)]; });
+					}
 					// 응답이 실패여도 결정은 이미 들어갔을 수 있다. 단추를 되살리지 않고 실행 상태를 다시 읽어 그대로 보인다
 					// (승인을 아직 기다리면 다시 결정 화면이, 이미 이어서 돌고 있으면 '작업하고 있습니다'가 나온다)
 					Sm.fail(error);
