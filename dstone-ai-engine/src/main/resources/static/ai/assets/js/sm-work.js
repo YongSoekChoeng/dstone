@@ -430,7 +430,12 @@
 		Sm.fill(detailBox, helping ? [head, el("div", { "class": "sm-review-split" }, [el("div", {}, [columns, questions]), el("div", { "class": "sm-review-side" }, [helperBox])])]
 			: [head, columns, questions]);
 		if (helping) {
-			DstoneSmAssist.init(helperBox, { requestId: requestId, onQuestion: question ? function (text) {
+			// 지금 요청 내용으로 분석하기 전에는 도우미 점검보다 [검토용 분석 시작]이 먼저다. 분석 뒤에 점검해야 요구 명세와 영향도분석서까지 대조한다
+			var canAnalyze = !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;   // [검토용 분석 시작]이 보이는 때와 같다
+			var first = !canAnalyze || view.analysis === "CURRENT" ? null : busy
+				? "검토용 분석이 도는 중입니다. 분석이 끝난 뒤에 점검하면 요구 명세와 영향도분석서까지 대조해 드립니다."
+				: "먼저 위의 [검토용 분석 시작]을 눌러 주세요. 분석이 끝난 뒤에 점검하면 요구 명세와 영향도분석서까지 대조하고, 현업에게 보낼 질문을 한 번에 모을 수 있습니다.";
+			DstoneSmAssist.init(helperBox, { requestId: requestId, first: first, onQuestion: question ? function (text) {
 				var box = detailBox.querySelector("textarea[aria-label='질문']");
 				if (!box || box.disabled) {
 					Sm.toast("지금은 질문을 넣을 수 없습니다. 실행이 끝난 뒤에 다시 눌러 주세요.");

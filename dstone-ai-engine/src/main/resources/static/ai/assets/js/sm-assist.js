@@ -182,9 +182,14 @@ var DstoneSmAssist = (function () {
 		}
 		var parts = [Helper.head(stage[0], stage[1], null, stage[4] ? stage[4] + (options.note ? " " + options.note : "") : null)];
 		if (view.canTalk) {
-			// 점검 요청은 도우미를 가장 잘 쓰는 방법이라 크게 둔다
-			var check = button(waiting ? "도우미가 확인하는 중…" : stage[2], recheck, null, waiting);
-			check.className = "sm-check-btn";
+			// 점검 요청은 도우미를 가장 잘 쓰는 방법이라 크게 둔다.
+			// 다만 화면이 먼저 할 일을 알려 주면(options.first) 그 일을 마친 뒤에 점검하도록 작게 두고 이유를 붙인다
+			var check = button(waiting ? "도우미가 확인하는 중…" : stage[2], recheck, options.first ? "plain" : null, waiting);
+			if (options.first) {
+				parts.push(el("div", { "class": "sm-note", text: options.first }));
+			} else {
+				check.className = "sm-check-btn";
+			}
 			parts.push(check);
 		}
 		parts.push(statsNode(now));
