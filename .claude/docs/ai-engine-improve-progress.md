@@ -119,7 +119,7 @@
   - ② sm-workflow 3.7.0→3.8.0: step120(`012-요청서의 프로젝트 리비전 읽기`, `readMarkdownSection` optional, `state.requestedRevision`)을 step02와 step59 사이에 더함. step59의 `resolveProjectRevision`에 `revision` 인자: 값이 있으면 새로 받지 않고(refresh 무시) 그 리비전을 `resolveAndPin`, 빌드에 성공한 리비전이 아니면 다른 리비전으로 넘어가지 않고 실패.
   - 시험: `ProjectRevisionToolTest` 3건, `WorkFlowTest`에 리비전 절 2건, 기존 `TestServer*Test`·`TestDriverReloadTest` 통과. 전체 514건 통과(대본 모드).
   - **M2-2b가 알아 둘 것**: 평가는 서버를 띄운 뒤 반드시 `stopServer`로 내려야 한다(`executionLeft`는 실행 id 키만 정리하므로 `bench:` 키는 유휴 reaper가 아니면 남음). 실패해도 finally에서 내린다.
-  - **문서 반영 대기**: `docs/`가 다른 작업에서 폴더를 재배치하는 중이라(이름 변경이 스테이징돼 있음) 이번에는 `docs/`를 고치지 않았다. 재배치 커밋 뒤에 `docs/05.dstone-ai-engine/dstone-ai-engine-sm-workflow.md`(3.8.0 변경 이력, step120)와 `dstone-ai-engine.md`(TestServerService 분리)와 `.claude/docs/ai-engine-packages.md`를 고친다(최종 문서 단계에 합쳐도 됨).
+  - **문서 반영 대기**: `docs/`가 다른 작업에서 폴더를 재배치하는 중이라(이름 변경이 스테이징돼 있음) 이번에는 `docs/`를 고치지 않았다. 재배치 커밋 뒤에 `docs/05.dstone-ai-engine/13.sm-workflow-node-guide.html`(3.8.0 변경 이력, step120)와 `14.definition-api-operations.html`(TestServerService 분리)와 `.claude/docs/ai-engine-packages.md`를 고친다(최종 문서 단계에 합쳐도 됨).
   - 이 작업의 커밋은 내 파일만 경로로 지정해 했다. 작업 트리에는 다른 세션의 미커밋 변경(conf/application.yml, env*.properties, k8s, `.claude/docs/*`, `docs/` 재배치)이 있다.
 - 2026-12-12 docs 반영: 재배치가 끝나 sm-workflow 3.8.0(step120, 요청서 `## 프로젝트리비전`)·`TestServerService`·엔진개선 패키지(`runtime.definitionset`, `runtime.metrics`, `improve.bench`)를 문서에 반영(커밋 `18003a3a`). `dstone-ai-engine-sm-workflow.html`(step 표 자동 생성)은 다시 만들지 않았다.
 - **M2-2b 조사 메모**(코드 변경 없음, 사용량 한도로 중단):

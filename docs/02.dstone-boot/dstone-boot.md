@@ -320,7 +320,7 @@ java -jar target/dstone-boot.war
 AI 화면과 코드 분석(Knowledge) 화면은 2026-11-18부터 각 앱이 직접 내려주고, 2026-11-22부터는 로그인도 각 앱이 직접 받는다.
 이 모듈에 있던 SSO(`/sso/go.do`, 로그인 때 다른 앱용 사용자 정보를 Redis 세션에 넣던 것, `interface.sso` 설정, 왼쪽 메뉴의 두 링크)는 없앴다.
 
-- AI 화면: `dstone-ai-engine`(`/ai/login.html`). 설명은 [dstone-ai-engine.md 8.6절](../05.dstone-ai-engine/dstone-ai-engine.md#86-staticai--ai-콘솔-화면)
+- AI 화면: `dstone-ai-engine`(`/ai/login.html`). 설명은 [14.definition-api-operations.html 8.6절](../05.dstone-ai-engine/14.definition-api-operations.html#86-staticai--ai-콘솔-화면)
 - 코드 분석 화면: `dstone-knowledge`(`/knowledge/login.html`). 설명은 [dstone-knowledge.md](../06.dstone-knowledge/dstone-knowledge.md)
 
 이 모듈의 로그인 세션(Redis, `LoginSession`)은 이 모듈만 쓴다.

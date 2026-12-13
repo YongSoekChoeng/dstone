@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 장애 분석 가이드 · dstone-ai-engine</title>
+<link rel="stylesheet" href="assets/highlight-github.min.css">
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+<h2><a href="00.index.html">dstone-ai-engine 이해 가이드</a></h2>
+<input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
+<div id="hits"></div>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="13.sm-workflow-node-guide.html">13 sm-workflow 노드별 해설</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="16.engine-improve.html">16 엔진개선(반복 평가)</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
+</nav>
+<main>
+<h1>09 장애 분석 가이드</h1>
+<p class="lead">증상에서 시작해 어디를 볼지 좁혀 갑니다.</p>
+<h2 id="where">먼저 볼 곳</h2>
+<table>
+<tr><th>무엇</th><th>위치</th><th>내용</th></tr>
+<tr><td>애플리케이션 로그</td><td><code>${APP_HOME}/LOGS/${APP_NAME}/execution/execution.log</code>(+콘솔)</td><td>기동, 호출 추적(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigCallLog.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigCallLog.java">ConfigCallLog</a>), 경고. 지난 로그 zip은 3일 뒤 삭제</td></tr>
+<tr><td>LLM 원문</td><td><code>…/llm/yyyyMMdd/{workflowId}/{executionId}/{시각}-{stepId}-{agentId}-{REQ|RES}.log</code></td><td>실제로 보낸 프롬프트와 받은 답(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmLoggerAdvisor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmLoggerAdvisor.java">LlmLoggerAdvisor</a>)</td></tr>
+<tr><td>실행 row</td><td><code>AI_WORKFLOW_EXECUTION</code></td><td><code>STATUS</code>, <code>ERROR_MESSAGE</code>, <code>CONTEXT_JSON</code></td></tr>
+<tr><td>step 이력</td><td><code>AI_WORKFLOW_EXECUTION_STEP_HISTORY</code></td><td>어느 step이 왜 실패했고 어디서 왔는지</td></tr>
+<tr><td>스냅숏</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/snapshot/StepSnapshotRecorder.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/snapshot/StepSnapshotRecorder.java">StepSnapshotRecorder</a>의 저장 폴더</td><td>step 입력, 프롬프트, Tool 호출 목록, 파일 전후</td></tr>
+<tr><td>화면</td><td>실행 상세, 재현테스트</td><td>위 정보를 한곳에서 봄</td></tr>
+</table>
+<div class="note">LLM 로그에는 업무 내용이 그대로 남습니다. 공유할 때 주의하고 보관 기간을 정하십시오.</div>
+<h2 id="tree">출발점</h2>
+<div class="diagram"><pre class="mermaid">flowchart TD
+  S["문제"] --&gt; A{"서버가 뜨는가"}
+  A -- 아니오 --&gt; B["1. 기동 실패"]
+  A -- 예 --&gt; C{"요청이 4xx/503 인가"}
+  C -- 예 --&gt; D["2. 요청 거절"]
+  C -- 아니오 --&gt; E{"실행 상태"}
+  E -- FAILED --&gt; F["3. step 실패"]
+  E -- "QUEUED·RUNNING에 머묾" --&gt; G["4. 멈춤"]
+  E -- DONE인데 결과가 이상 --&gt; H["5. 결과 품질"]
+  E -- WAITING_APPROVAL --&gt; I["6. 승인"]</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+
+<h2 id="boot">1. 기동 실패</h2>
+<table>
+<tr><th>로그 단서</th><th>원인</th><th>볼 곳</th></tr>
+<tr><td>정의 파일 경로가 든 <code>IllegalStateException</code></td><td>YAML·머리말 문법, 없는 step·state·Tool·Agent 참조</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/loader/YamlDefinitionLoader.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/loader/YamlDefinitionLoader.java">YamlDefinitionLoader</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java:158">WorkFlowRegistry.check() :158</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/AgentRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/AgentRegistry.java:118">AgentRegistry.check() :118</a></td></tr>
+<tr><td>설정 값 관련 예외</td><td><code>env*.properties</code> 누락, profile 불일치</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java:66">DstoneAiEngineApplication.setSysProperties() :66</a></td></tr>
+<tr><td>DB·Redis 접속 실패</td><td>서버 미기동, 주소 오류, 스키마 미적용</td><td><code>application.yml</code>, <code>schema/</code></td></tr>
+<tr><td>MCP 연결 지연·실패</td><td>명령 없음, 환경 값 비어 있음</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java:70">ConfigMcp.connect() :70</a></td></tr>
+</table>
+<p>log4j2 초기화 전에 죽으면 파일에 흔적이 없습니다. <code>bin/startApp.sh</code> 끝의 주석 처리된 포그라운드 실행 줄로 확인합니다.</p>
+
+<h2 id="reject">2. 요청 거절</h2>
+<table>
+<tr><th>응답</th><th>원인</th><th>볼 곳</th></tr>
+<tr><td>400 input 모양</td><td>JSON Schema 불일치</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java:911">WorkFlowExecutionService.checkInput() :911</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:363">AgentExecutor.toUserMessage() :363</a></td></tr>
+<tr><td>400 결정 값</td><td><code>routes</code>에 없는 결정, 의견 필수</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java:248">WorkFlowExecutionService.decide() :248</a></td></tr>
+<tr><td>401</td><td>API Key 인증을 켠 상태에서 키 오류</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ApiKeyAuthFilter.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ApiKeyAuthFilter.java">ApiKeyAuthFilter</a></td></tr>
+<tr><td>403</td><td>실행 권한, 편집 비활성, SM 전용 사용자의 <code>/api/ai</code> 접근</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccess.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccess.java">ExecutionAccess</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/DefinitionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/DefinitionService.java">DefinitionService</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/security/SmApiGuardFilter.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/security/SmApiGuardFilter.java">SmApiGuardFilter</a></td></tr>
+<tr><td>409</td><td>상태가 바뀜, 재개·되감기 불가</td><td><a href="04.execution-flow.html#appr">04 승인</a></td></tr>
+<tr><td>429</td><td>호출 한도. <b>한도를 켜면 overrides에 없는 caller는 전부 거절됩니다</b>(<a href="11-code-complexity-report.html#c-rate">11</a>)</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java:66">RateLimitFilter.doFilterInternal() :66</a></td></tr>
+<tr><td>503</td><td>실행 대기열 가득</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java:167">WorkFlowExecutionService.checkRoom() :167</a>, <code>workflow.pool.*</code></td></tr>
+</table>
+
+<h2 id="fail">3. step 실패</h2>
+<p><code>ERROR_MESSAGE</code>의 글로 갈라집니다.</p>
+<table>
+<tr><th>메시지 일부</th><th>뜻</th><th>추적</th></tr>
+<tr><td>최대 실행 횟수(settings.maxIterations …)</td><td>루프가 끝나지 않음</td><td>이력의 step 순서, <code>onFailure</code>/<code>routes</code></td></tr>
+<tr><td>실행 중 예외가 발생했습니다</td><td>시스템 오류(LLM 접속, Tool 없음 등). <code>onFailure</code>를 타지 않음</td><td>스택 로그, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/exception/ProviderErrorMessage.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/exception/ProviderErrorMessage.java">ProviderErrorMessage</a></td></tr>
+<tr><td>실패했고 onFailure가 지정되지 않았습니다</td><td>업무상 실패</td><td>실패한 step의 결과·LLM 로그</td></tr>
+<tr><td>input을 채우지 못했습니다</td><td><code>${…}</code> 경로 오류, 앞 step이 저장 안 함</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java">ContextResolver</a>, context의 <code>state</code></td></tr>
+<tr><td>꼭 성공해야 하는 Tool / 꼭 고쳐야 하는 파일</td><td>Agent가 일을 마치지 않고 답함</td><td>Tool 호출 목록, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:947">AgentExecutor.checkRequiredTools() :947</a></td></tr>
+<tr><td>JSON이 아닙니다 / output 모양</td><td>출력 계약 위반</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:619">AgentExecutor.convert() :619</a>, RES 로그</td></tr>
+<tr><td>Tool 호출 한도</td><td>모델이 Tool만 반복</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/ToolCallBudgetCallback.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/ToolCallBudgetCallback.java">ToolCallBudgetCallback</a>, 반복 가드 로그</td></tr>
+<tr><td>출력 토큰 한도(finishReason=LENGTH)</td><td>추론이 길어 답을 못 씀</td><td><code>max-tokens</code>, 프롬프트·Tool 설계</td></tr>
+<tr><td>빈 답</td><td>Tool 호출을 글로만 쓰고 멈춤</td><td>모델, reasoning 설정</td></tr>
+<tr><td>실행을 맡은 엔진이 멈춰</td><td>재시작·배포로 중단</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionRecovery.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionRecovery.java">WorkFlowExecutionRecovery</a>, 재개</td></tr>
+</table>
+
+<h2 id="stuck">4. QUEUED·RUNNING에 머무름</h2>
+<ul>
+<li><code>QUEUED</code>: 실행 풀이 다 찼는지 확인(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowThreadPools.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowThreadPools.java">WorkFlowThreadPools</a>, <code>pool.max-running</code>).</li>
+<li><code>RUNNING</code>: LLM 로그의 마지막 REQ에 RES가 없으면 응답 대기입니다. <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/LlmCallGate.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/LlmCallGate.java">LlmCallGate</a> 대기(acquire timeout 600초), provider timeout, 429 backoff를 봅니다.</li>
+<li>Tool이 오래 걸림: 셸·빌드·테스트 서버 Tool의 timeout 설정(<code>dstone.ai.tool.*</code>).</li>
+<li>heartbeat가 120초 넘게 끊기면 자동으로 <code>FAILED</code>가 됩니다.</li>
+<li>일시정지는 step 사이에서만 걸리므로 긴 step 중에는 바로 멈추지 않습니다.</li>
+</ul>
+
+<h2 id="quality">5. 결과 품질 문제</h2>
+<ol>
+<li>해당 step의 REQ 로그에서 Agent가 <b>실제로 받은</b> 입력과 프롬프트를 확인합니다.</li>
+<li>필요한 정보가 없었다면 Workflow의 <code>with</code>·state를, 있었는데 틀렸다면 Agent·Skill·모델을 봅니다.</li>
+<li>고친 뒤 재현테스트로 같은 입력을 3번 이상 돌려 봅니다(저장소 원칙).</li>
+</ol>
+
+<h2 id="appr">6. 승인·재개 문제</h2>
+<table>
+<tr><th>증상</th><th>확인</th></tr>
+<tr><td>승인 후에도 그대로</td><td>대기열 상태, 이력의 다음 step</td></tr>
+<tr><td>정의에서 step을 찾지 못함</td><td>step id를 바꾸거나 지운 정의 편집. 실행은 시작 때 묶음을 쓰므로 묶음 복원 로그 확인(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/definitionset/DefinitionSets.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/definitionset/DefinitionSets.java">DefinitionSets</a>)</td></tr>
+<tr><td>재개 후 같은 파일을 두 번 고쳐 실패</td><td>중간까지 진행된 step. <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java:352">WorkFlowExecutionService.resumePoint() :352</a>의 경고</td></tr>
+</table>
+
+<h2 id="area">7. 기능별 체크</h2>
+<table>
+<tr><th>기능</th><th>실패 지점</th><th>설정</th><th>관련 테스트</th></tr>
+<tr><td>Chat</td><td>Agent 권한, Redis, provider</td><td><code>spring.ai.*</code>, <code>session.*</code></td><td><code>runtime/agent/*</code></td></tr>
+<tr><td>Workflow 실행</td><td>정의, 상태 전이</td><td><code>workflow.pool/recovery</code></td><td><code>workflow/execution/*</code>, <code>workflow/sample/*</code></td></tr>
+<tr><td>정의 편집</td><td>검증, 파일 쓰기 권한</td><td><code>definition.*</code></td><td><code>definition/DefinitionReloadTest</code></td></tr>
+<tr><td>재현테스트</td><td>스냅숏 없음, Tool 차단</td><td><code>workflow.snapshot/replay</code></td><td><code>workflow/replay/StepReplayTest</code></td></tr>
+<tr><td>SM 요청</td><td>상태 규칙, 역할, 폴더 쓰기</td><td><code>sm.*</code></td><td><code>sm/*</code>, <code>workflow/sm/*</code></td></tr>
+<tr><td>지식 검색</td><td>knowledge 서버 접속, 키</td><td><code>tool.knowledge.*</code></td><td><code>tools/*</code></td></tr>
+<tr><td>DB 조회 Tool</td><td>프로젝트 DB 접속, 읽기 전용 검사</td><td><code>tool.db.*</code></td><td><code>tools/*</code></td></tr>
+<tr><td>테스트 서버</td><td>빌드 산출물, Tomcat·JDK 경로, DB URL</td><td><code>tool.test-server.*</code></td><td>-</td></tr>
+<tr><td>평가</td><td>평가 DB 초기화, 채점 빌드</td><td>화면 설정</td><td><code>improve/bench/*</code></td></tr>
+</table>
+<p>테스트 칸의 <code>*</code>는 해당 폴더를 가리킵니다. 개별 테스트가 어떤 경로를 검증하는지는 파일을 확인하십시오.</p>
+
+<div class="pager"><a href="08.extension-guide.html">← 08 기능 확장 가이드</a><a href="10-change-impact.html">10 변경 영향도 →</a></div>
+</main>
+</div>
+<script src="assets/class-index.js"></script>
+<script src="assets/highlight.min.js"></script>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/doc.js"></script>
+</body>
+</html>

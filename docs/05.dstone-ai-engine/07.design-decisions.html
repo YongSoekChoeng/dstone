@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 설계 결정 · dstone-ai-engine</title>
+<link rel="stylesheet" href="assets/highlight-github.min.css">
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+<h2><a href="00.index.html">dstone-ai-engine 이해 가이드</a></h2>
+<input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
+<div id="hits"></div>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="13.sm-workflow-node-guide.html">13 sm-workflow 노드별 해설</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="16.engine-improve.html">16 엔진개선(반복 평가)</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
+</nav>
+<main>
+<h1>07 설계 결정</h1>
+<p class="lead">눈에 띄는 설계 선택을 "구현에서 확인되는 사실"과 "그렇게 한 이유(추정 포함)"로 나눠 적었습니다. 저장소의 <code>CLAUDE.md</code>에 규칙으로 적힌 것은 <b>문서 근거</b>로 표시합니다.</p>
+<table>
+<tr><th>결정</th><th>확인되는 구현</th><th>이유</th><th>대가</th></tr>
+<tr><td id="d1">순서는 Java, 판단은 LLM</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java:774">WorkFlowExecutor.nextStepId() :774</a>는 결과의 success·route와 정의만 봅니다.</td><td>(추정) 재현성과 승인·감사</td><td>흐름이 복잡해지면 YAML이 길어짐(sm-workflow 91 step)</td></tr>
+<tr><td>YAML에 로직 없음</td><td>표현식은 값 읽기만 합니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java">ContextResolver</a>).</td><td>(문서 근거) 정의는 데이터로 두고 로직은 테스트할 수 있는 Java Tool로</td><td>작은 가공에도 Tool이 필요</td></tr>
+<tr><td>Workflow 전용 Tool 금지</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java">DataTool</a>처럼 인자로 모두 받는 범용 Tool</td><td>(문서 근거) 재사용, 판매용 솔루션</td><td>인자가 많고 사용법이 정의 파일로 넘어감</td></tr>
+<tr><td>state는 선언하고 저장한 것만</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowContext.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowContext.java:121">WorkFlowContext.saveOutput() :121</a>, 기동 검증</td><td>(추정) 오타와 순서 오류를 기동 때 발견</td><td>step마다 <code>save</code>를 적어야 함</td></tr>
+<tr><td>정의 검증을 기동 시에</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java:158">WorkFlowRegistry.check() :158</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/AgentRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/AgentRegistry.java:118">AgentRegistry.check() :118</a></td><td>실행 중 실패 방지</td><td>파일 하나의 오류로 서버가 뜨지 않음</td></tr>
+<tr><td>실행마다 정의 고정</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/definitionset/DefinitionSets.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/definitionset/DefinitionSets.java:136">DefinitionSets.of() :136</a>, <code>DEFINITION_SET_ID</code></td><td>실행 중 편집해도 안전</td><td>DB와 폴더에 사본 관리 필요</td></tr>
+<tr><td>실패는 값, 예외는 즉시 종료</td><td><code>StepOutcome.failure</code>는 <code>onFailure</code>를 타고, 예외는 바로 <code>FAILED</code></td><td>(추정) 업무상 실패와 시스템 오류를 구분</td><td><code>onFailure</code>가 있어도 예외에는 안 걸림</td></tr>
+<tr><td>상태 전이는 조건부 UPDATE</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionStore.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionStore.java:294">WorkFlowExecutionStore.markQueued() :294</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionStore.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionStore.java:310">WorkFlowExecutionStore.markStarted() :310</a></td><td>중복 실행 방지, 여러 인스턴스 허용</td><td>경합 시 409를 호출자가 처리</td></tr>
+<tr><td>heartbeat로 고아 판정</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionRecovery.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionRecovery.java">WorkFlowExecutionRecovery</a></td><td>(문서 근거) 같은 DB에 시험 사본을 띄워도 남의 실행을 죽이지 않음</td><td>죽은 실행이 120초 뒤에야 정리</td></tr>
+<tr><td>계약 위반은 재시도, 형식만 틀리면 변환</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:186">AgentExecutor.call() :186</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:472">AgentExecutor.reshape() :472</a></td><td>(추정) 작은 모델의 형식 실수에 전체를 다시 돌리지 않으려고</td><td>호출 경로가 여러 갈래라 추적이 어려움</td></tr>
+<tr><td>Advisor를 bean으로 두지 않음</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:662">AgentExecutor.buildSpec() :662</a>에서 호출마다 생성</td><td>(문서 근거) bean이면 기본 로그 Advisor가 빠짐</td><td>buildSpec이 길어짐</td></tr>
+<tr><td>Tool 호출 관문을 하나로</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallGate.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallGate.java">ToolCallGate</a>를 모든 wrapper가 지남</td><td>비밀값·재현·검사를 한 곳에서</td><td>관문 오류가 전체에 영향</td></tr>
+<tr><td>자동 RAG 없음</td><td>문서는 Tool로 읽음</td><td>(추정) 필요한 것만 읽어 토큰 절약</td><td>모델이 Tool을 안 부르면 근거 없이 답함</td></tr>
+<tr><td>Spring Security 제외, 가벼운 필터</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ApiKeyAuthFilter.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ApiKeyAuthFilter.java">ApiKeyAuthFilter</a>, <code>ConsoleLoginFilter</code></td><td>(추정) 내부망 API 서버를 단순하게</td><td>기본 설정에서 <code>/api/**</code>가 열림(<a href="11-code-complexity-report.html#c-auth">11</a>)</td></tr>
+<tr><td>업무(SM)를 별도 패키지로</td><td>엔진 → sm 참조 없음, 정책 인터페이스</td><td>(문서 근거) 다른 프로젝트 재사용</td><td>SM 설정 키가 많음(<code>dstone.ai.sm.*</code>)</td></tr>
+<tr><td>MyBatis, 수동 스키마</td><td><code>sqlmap/**</code>, <code>schema/*.sql</code></td><td>(문서 근거) 저장소 공통 방식</td><td>스키마 갱신을 사람이 챙겨야 함</td></tr>
+</table>
+<h2 id="example">그림으로 보는 결정 하나: 편집해도 도는 실행은 안전하다</h2>
+<div class="diagram"><pre class="mermaid">sequenceDiagram
+  participant E as 실행 A
+  participant DS as DefinitionSets
+  participant ED as 편집 화면
+  E-&gt;&gt;DS: of(A) → 묶음 v1
+  ED-&gt;&gt;DS: registerLive → 묶음 v2
+  E-&gt;&gt;DS: 다음 step: of(A) → 여전히 v1
+  Note over E,DS: 새 실행 B는 v2로 시작</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+
+<div class="pager"><a href="06.core-concepts.html">← 06 핵심 개념</a><a href="08.extension-guide.html">08 기능 확장 가이드 →</a></div>
+</main>
+</div>
+<script src="assets/class-index.js"></script>
+<script src="assets/highlight.min.js"></script>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/doc.js"></script>
+</body>
+</html>

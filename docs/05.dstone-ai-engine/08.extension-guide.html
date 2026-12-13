@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 기능 확장 가이드 · dstone-ai-engine</title>
+<link rel="stylesheet" href="assets/highlight-github.min.css">
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+<h2><a href="00.index.html">dstone-ai-engine 이해 가이드</a></h2>
+<input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
+<div id="hits"></div>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="13.sm-workflow-node-guide.html">13 sm-workflow 노드별 해설</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="16.engine-improve.html">16 엔진개선(반복 평가)</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
+</nav>
+<main>
+<h1>08 기능 확장 가이드</h1>
+<p class="lead">무엇을 더할 때 어디를 고치는지 정리합니다. 먼저 <b>코드를 고치지 않아도 되는지</b> 확인하십시오.</p>
+<h2 id="choose">어디를 고칠지 고르기</h2>
+<div class="diagram"><pre class="mermaid">flowchart TD
+  A["하려는 일"] --&gt; B{"순서·분기를 바꾸는가"}
+  B -- 예 --&gt; W["Workflow YAML"]
+  B -- 아니오 --&gt; C{"판단 방법을 바꾸는가"}
+  C -- 예 --&gt; D{"여러 Agent가 함께 쓰는가"}
+  D -- 예 --&gt; SK["Skill"]
+  D -- 아니오 --&gt; AG["Agent 정의"]
+  C -- 아니오 --&gt; E{"새 동작이 필요한가"}
+  E -- 예 --&gt; F{"기존 범용 Tool로 되는가"}
+  F -- 예 --&gt; W
+  F -- 아니오 --&gt; T["새 범용 Tool"]
+  E -- 아니오 --&gt; J["설정 application.yml"]</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<div class="note">저장소 규칙: <b>정의 파일 수정 → 기존 범용 Tool → 새 범용 Tool → Workflow 단순화</b> 순서로 검토합니다. 특정 Workflow만 위한 Tool 클래스는 만들지 않습니다.</div>
+
+<h2 id="wf">1. Workflow 추가</h2>
+<table>
+<tr><th>위치</th><td><code>conf/definitions/workflows/&lt;폴더&gt;/&lt;id&gt;.yml</code> (id와 파일명은 영문)</td></tr>
+<tr><th>예시</th><td><a class="src" href="../../dstone-ai-engine/conf/definitions/workflows/sample/sample-supervisor-verdict-gate.yml">sample-supervisor-verdict-gate.yml</a></td></tr>
+<tr><th>Java 수정</th><td>없음</td></tr>
+<tr><th>반영</th><td>재기동 또는 <code>/api/ai/definitions/reload</code>, 화면 편집</td></tr>
+</table>
+<div class="codecap"><a class="src" href="../../dstone-ai-engine/conf/definitions/workflows/sample/sample-supervisor-verdict-gate.yml">sample-supervisor-verdict-gate.yml</a> 1~40행</div><pre><code class="language-yaml"># common.registry.WorkFlowRegistry가 기동할 때 이 파일을 읽어서 id로 등록해 둡니다.
+#
+# 이 Workflow는 AGENT step 다음에 SUPERVISOR step이 이어지면서, 구조화된 판정({pass, reason})이
+# 실제로 성공/실패를 잘 가르는지 확인해보기 위한 테스트 전용 Workflow입니다(자세한 내용은
+# runtime.step.SupervisorStepExecutor 참고).
+#
+# - draft: 요청의 input(role, message)을 with 맵으로 sample-role-reply-agent에게 넘기고 답(string)을 받습니다.
+#   role은 그 Agent 프롬프트의 ${input.role}을 채웁니다(프롬프트는 Agent가 받은 input만 읽음).
+# - judge: draft의 답(${state.draft})을 sample-verdict-judge-agent에게 넣어 판정받습니다. 그 Agent는
+#   텍스트에 "안녕"이라는 단어가 들어 있는지만 검사합니다 - 들어 있으면 pass=true가 되어 성공으로,
+#   없으면 pass=false가 되어 FAIL로 끝납니다. 판정({pass, reason})은 state.verdict에 저장됩니다.
+# - 성공 시 최종 결과는 draft의 답입니다(return).
+# - state에 이 Workflow가 저장하는 이름(draft, verdict)이 모두 적혀 있습니다. 엔진이 켜질 때 step이 저장하는 이름과
+#   표현식이 읽는 이름이 여기 선언된 것인지 확인합니다.
+#
+# dstone-boot의 "Workflow 테스트" 화면에서는 이렇게 호출해보면 됩니다:
+#   workflowId: sample-supervisor-verdict-gate
+#   input     : {"message": "\"안녕하세요\"로 시작하는 인사말을 한 문장 만들어줘.", "role": "친절한 상담원"}
+# message를 "인사말 없이 오늘 날씨만 알려줘"처럼 바꿔보면, judge에서 FAIL로 끝나는 것도 확인할 수 있습니다.
+id: sample-supervisor-verdict-gate
+version: 1.0.0
+description: AGENT가 만든 텍스트를 SUPERVISOR(pass/reason)가 판정해 성공/실패를 가르는 흐름 확인용 Workflow.
+input:
+  message: string, draft step Agent에게 보낼 요청
+  role: string, draft step Agent(sample-role-reply-agent)의 역할
+settings:
+  maxIterations: 3
+state:
+  draft:   draft step의 결과
+  verdict: judge step의 결과
+return: ${state.draft}
+steps:
+
+  - id: draft
+    type: AGENT
+    agent: sample-role-reply-agent
+    with:
+      role: ${input.role}
+      message: ${input.message}
+    save: draft</code></pre>
+<p><b>주의</b></p>
+<ul>
+<li>step id는 <code>step01</code> 같은 번호로 정하고 한 번 정하면 바꾸지 않습니다. 새 step은 가장 큰 번호 다음을 씁니다(저장소 규칙). 실행 재개가 id로 step을 찾기 때문입니다.</li>
+<li>state 이름은 <code>state:</code>에 선언하고, 읽는 step보다 저장하는 step이 흐름상 앞에 올 수 있어야 합니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java">WorkFlowRegistry</a>가 검사).</li>
+<li>되돌아가는 흐름에는 <code>maxIterations</code>나 <code>limit</code>을 둡니다. 기본 상한은 10입니다.</li>
+<li>파일을 쓰는 step이 되돌아와 다시 돌 수 있으면 같은 일을 두 번 해도 괜찮게 만드십시오.</li>
+</ul>
+
+<h2 id="agent">2. Agent 추가</h2>
+<table>
+<tr><th>위치</th><td><code>conf/definitions/agents/&lt;폴더&gt;/&lt;id&gt;.md</code></td></tr>
+<tr><th>Java 수정</th><td>없음</td></tr>
+<tr><th>참고 문서</th><td>저장소 <code>.claude/docs/ai-engine-agent-principles.md</code></td></tr>
+</table>
+<div class="codecap"><a class="src" href="../../dstone-ai-engine/conf/definitions/agents/sample/sample-fix-agent.md">sample-fix-agent.md</a> 12~23행</div><pre><code class="language-markdown">#   ${ 가 없는 중괄호 { } 는 글자 그대로 갑니다. JSON 예시를 적어도 됩니다.)
+# - output: {sql}. LLM은 이 모양의 JSON으로만 답해야 하고, 고친 SQL은 fix step이 save: fixed로 저장하고 ${state.fixed.sql}로 꺼냅니다.
+#   LLM이 설명이나 코드펜스를 덧붙여도 sql 값만 깔끔하게 다음 step으로 넘어갑니다.
+# 고친 SQL은 다시 validate로 돌아가 검사를 받고, 이 루프가 끝없이 돌지 않도록 Workflow의 maxIterations가 막아줍니다.
+id: sample-fix-agent
+version: 1.0.0
+description: onFailure 루프 전용 - 검증에 실패한 SQL과 그 사유를 보고 SQL을 고친다.
+input:
+  sql: string, 검증에 실패한 SQL
+  error: string, 검증에 실패한 사유
+output:
+  sql: string, 문법 오류를 고친 단일 SQL 문</code></pre>
+<ul>
+<li><code>input</code>/<code>output</code>은 Picoschema입니다. output이 객체면 step에서 <code>save</code> 후 <code>${state.이름.필드}</code>로 읽습니다.</li>
+<li>Tool은 <code>tools.allowed</code>에 필요한 것만 적습니다. <code>"*"</code>는 <code>stepOnly</code>가 아닌 모든 Tool을 주므로 피하십시오.</li>
+<li>결과를 파일로 남겨야 하면 <code>execution.requiredTools</code>/<code>requiredWrites</code>로 강제합니다. 프롬프트에 "꼭 저장하라"고 적는 것보다 확실합니다.</li>
+<li>실패가 반복되면 프롬프트를 늘리기 전에 원인(입력, Tool, 구조, Skill, 모델, 프롬프트)을 먼저 나눕니다(저장소 규칙).</li>
+</ul>
+
+<h2 id="tool">3. Tool 추가</h2>
+<table>
+<tr><th>위치</th><td><code>net.dstone.ai.tools.&lt;분야&gt;</code>에 <code>@AiTool</code> 클래스</td></tr>
+<tr><th>예시</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/sample/DateTimeTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/sample/DateTimeTool.java">DateTimeTool</a></td></tr>
+<tr><th>설정</th><td>필요하면 <code>dstone.ai.tool.&lt;이름&gt;.*</code>, caller 제한은 <code>dstone.ai.tool.allowed-by-caller</code></td></tr>
+<tr><th>자동 등록</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java:99">ConfigTool.discover() :99</a>가 bean을 찾음. 등록 코드 불필요</td></tr>
+</table>
+<pre><code class="language-java">@AiTool                       // TOOL step 전용이면 @AiTool(stepOnly = true)
+public class MyTool {
+
+    @ReplaySafe(read = { "filePath" })   // 바깥을 바꾸지 않을 때만. 경로 인자를 모두 적습니다
+    @Tool(description = "모델이 언제 이 Tool을 써야 하는지 알 수 있게 씁니다")
+    public String doSomething(@ToolParam(description = "절대경로") String filePath) {
+        ...
+    }
+}</code></pre>
+<ul>
+<li>값은 모두 인자로 받습니다. Workflow id, 업무 이름, 대상 앱을 코드에 넣지 않습니다.</li>
+<li>TOOL step에서 실패시키려면 <code>실패:</code>로 시작하는 글이나 <code>{"success":false,"message":…}</code>를 돌려줍니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java:58">ToolStepExecutor.run() :58</a>). TOOL step의 <code>routes</code>를 쓰려면 <code>route</code> 필드나 값 하나를 돌려줍니다.</li>
+<li><code>@ReplaySafe</code>를 붙이지 않으면 재현테스트에서 막힙니다.</li>
+<li>LLM에게 줄 Tool은 인자 경로를 제한하는지 스스로 점검하십시오. 기존 파일 Tool 중 일부는 절대경로를 그대로 받습니다(<a href="11-code-complexity-report.html#c-file">11</a>).</li>
+<li>Java 코드에 람다와 메소드 참조를 쓰지 않고 Lombok도 쓰지 않습니다(저장소 규칙).</li>
+</ul>
+
+<h2 id="mcp">4. MCP 서버 연결</h2>
+<p><code>conf/definitions/mcp/&lt;폴더&gt;/&lt;id&gt;.yml</code>에 적으면 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java:70">ConfigMcp.connect() :70</a>가 연결하고 그 Tool이 일반 Tool처럼 보입니다. 작성법은 <code>conf/definitions/mcp/mcp-yml-guide.md</code>. 값의 <code>${대문자}</code>가 채워지지 않는 서버는 연결하지 않고 건너뛰는 처리가 있습니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java:94">ConfigMcp.unresolvedOf() :94</a>). Windows에서 STDIO 명령은 <code>MCP_STDIO_COMMAND_PREFIX</code>가 필요합니다.</p>
+
+<h2 id="provider">5. LLM provider 추가</h2>
+<table>
+<tr><th>고칠 곳</th><th>내용</th></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/pom.xml">pom.xml</a></td><td>Spring AI model starter 의존성</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigProviders.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigProviders.java:176">ConfigProviders.createModel() :176</a></td><td><code>SUPPORTED</code> 목록과 모델 생성 분기</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigChatClient.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigChatClient.java:186">ConfigChatClient.requestOptions() :186</a></td><td>timeout, reasoning 옵션. 빠뜨리면 timeout이 기본 60초가 될 수 있음</td></tr>
+<tr><td><code>application.yml</code></td><td><code>spring.ai.&lt;provider&gt;.*</code>, <code>dstone.ai.llm.gate.providers</code></td></tr>
+<tr><td>테스트</td><td><a class="src" href="../../dstone-ai-engine/src/test/java/net/dstone/ai/support/TestChatProviders.java">TestChatProviders.java</a></td></tr>
+</table>
+<p>OpenAI 호환 API는 코드 수정 없이 <code>spring.ai.openai.base-url</code>만 바꾸면 됩니다(현재 설정이 그 방식).</p>
+
+<h2 id="steptype">6. step 종류 추가 (가장 큰 작업)</h2>
+<table>
+<tr><th>고칠 곳</th><th>내용</th></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/definition/workflow/step/StepDefinition.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/definition/workflow/step/StepDefinition.java">StepDefinition</a></td><td><code>permits</code>, <code>@JsonSubTypes</code>, 공통 정적 메소드의 <code>switch</code></td></tr>
+<tr><td>새 record, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/consts/StepType.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/consts/StepType.java">StepType</a></td><td>정의 필드</td></tr>
+<tr><td><code>runtime.step</code></td><td>새 StepExecutor</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor</a></td><td><code>resolveInput</code>, <code>runStep</code>, <code>noteDecision</code></td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java">WorkFlowRegistry</a></td><td>검증 규칙</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/replay/ReplayService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/replay/ReplayService.java">ReplayService</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/ApprovalOutlookService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/ApprovalOutlookService.java">ApprovalOutlookService</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowDeliverableService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowDeliverableService.java">WorkFlowDeliverableService</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/definition/workflow/WorkFlowDefinition.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/definition/workflow/WorkFlowDefinition.java">WorkFlowDefinition</a></td><td>종류를 보는 분기</td></tr>
+<tr><td>화면</td><td>디자이너(<code>static/ai</code>)</td></tr>
+</table>
+<p>record를 sealed에 더하면 <code>switch</code> 문은 컴파일 오류로 알려 주지만 <code>instanceof</code> 분기는 알려 주지 않습니다. 위 목록을 직접 확인하십시오.</p>
+
+<h2 id="hook">7. 가로채기 지점</h2>
+<table>
+<tr><th>하고 싶은 일</th><th>방법</th></tr>
+<tr><td>Tool 실행 전에 검사</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallCheck.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallCheck.java">ToolCallCheck</a> bean 추가</td></tr>
+<tr><td>step·실행이 끝날 때 정리</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java">StepEndListener</a> bean 추가</td></tr>
+<tr><td>업무별 실행 권한</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccessPolicy.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccessPolicy.java">ExecutionAccessPolicy</a> 구현(예: <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/security/SmAccessPolicy.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/security/SmAccessPolicy.java">SmAccessPolicy</a>)</td></tr>
+<tr><td>실행 목록에 참여자 표시</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionParticipants.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionParticipants.java">ExecutionParticipants</a> 구현</td></tr>
+<tr><td>LLM 호출 앞뒤 처리</td><td><code>CallAdvisor</code>를 만들고 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:662">AgentExecutor.buildSpec() :662</a>에서 <code>new</code>로 붙임. bean 금지</td></tr>
+<tr><td>비밀값 출처</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/SecretSource.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/SecretSource.java">SecretSource</a> 구현</td></tr>
+</table>
+
+<h2 id="api">8. API·화면·DB 추가</h2>
+<ul>
+<li>REST: <code>api.controller</code>에 Controller, <code>api.dto</code>에 record. 사용자 구분은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RequesterContext.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RequesterContext.java">RequesterContext</a>, 실행 접근은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccess.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccess.java">ExecutionAccess</a>를 쓰십시오. 관리 기능이면 <code>RequesterContext.isAdmin</code> 확인을 꼭 넣으십시오(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/controller/ProjectController.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/controller/ProjectController.java">ProjectController</a> 참고).</li>
+<li>DB: <code>resources/sqlmap/&lt;분야&gt;/*Dao.xml</code> + <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/biz/BaseDao.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/biz/BaseDao.java">BaseDao</a> 상속 + <code>resources/schema/</code>에 변경 SQL. <code>ddl</code>은 자동 실행되지 않습니다.</li>
+<li>화면: <code>resources/static/ai/</code>. 공용 스크립트·CSS는 <code>dstone-knowledge</code>에도 복사본이 있어 함께 고칩니다.</li>
+<li>SM 업무 화면은 <code>net.dstone.ai.sm</code>에만 코드를 두고 엔진이 SM을 알게 하지 않습니다.</li>
+</ul>
+
+<h2 id="test">9. 테스트</h2>
+<p><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor</a>까지 서버 없이 돌리는 <a class="src" href="../../dstone-ai-engine/src/test/java/net/dstone/ai/support/WorkflowTestBase.java">WorkflowTestBase.java</a>를 상속합니다. LLM 답은 <code>this.chatModel.answer(…)</code>로 미리 넣습니다.</p>
+<pre><code class="language-bash">cd dstone-common &amp;&amp; mvn clean install
+cd ../dstone-ai-engine &amp;&amp; mvn test -DskipTests=false</code></pre>
+<div class="warn"><code>conf/application.yml</code>의 <code>dstone.ai.test.llmcall</code>이 <code>true</code>이면 테스트가 <b>실제 LLM을 호출해 비용이 듭니다</b>. 작성 시점 값은 <code>true</code>입니다. 비용 없이 돌리려면 <code>-Ddstone.ai.test.llmcall=false</code>를 붙이고, 이 값이 적용되는지 첫 실행 로그로 확인하십시오(시스템 프로퍼티가 yml을 덮는 것이 Spring의 기본 우선순위입니다).</div>
+
+<div class="pager"><a href="07.design-decisions.html">← 07 설계 결정</a><a href="09-troubleshooting.html">09 장애 분석 가이드 →</a></div>
+</main>
+</div>
+<script src="assets/class-index.js"></script>
+<script src="assets/highlight.min.js"></script>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/doc.js"></script>
+</body>
+</html>

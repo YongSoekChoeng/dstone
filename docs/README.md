@@ -103,7 +103,7 @@ docs/
 ├── 02.dstone-boot/               (+ SAGA 샘플 문서와 그림)
 ├── 03.dstone-batch/              (+ Postman 컬렉션)
 ├── 04.dstone-batchadmin/
-├── 05.dstone-ai-engine/          (+ sm-workflow 해설, Postman 컬렉션)
+├── 05.dstone-ai-engine/          (이해 가이드 HTML 00~17, Postman 컬렉션)
 ├── 06.dstone-knowledge/          (+ RAG, 규칙 길잡이, 시드 데이터)
 └── temp/                         작업 중 자료 (git 관리, 언제든 지워질 수 있음)
 ```
@@ -125,11 +125,13 @@ docs/
 | [02.dstone-boot/dstone-saga.md](02.dstone-boot/dstone-saga.md) | boot의 SAGA + Outbox 샘플 기능 전체 실행 흐름(기동 초기화 → 사가 시작 → Outbox 릴레이 → Kafka 컨슈머 → 종결/보상) |
 | [03.dstone-batch/dstone-batch.md](03.dstone-batch/dstone-batch.md) | Spring Batch 기반 배치 잡 개발 프레임워크 |
 | [04.dstone-batchadmin/dstone-batchadmin.md](04.dstone-batchadmin/dstone-batchadmin.md) | 배치 잡 관리(모니터링·스케줄링·원격제어) 웹 애플리케이션 |
-| [05.dstone-ai-engine/dstone-ai-engine.md](05.dstone-ai-engine/dstone-ai-engine.md) | Spring AI 기반 provider-agnostic AI/MLOps 엔진 — Workflow→Step→Agent→Tool, 휴먼 승인(HITL)/PostgreSQL 영속화 실행, MCP 클라이언트, API Key 인증·Rate Limit(옵트인) |
-| [05.dstone-ai-engine/dstone-ai-engine-workflow.md](05.dstone-ai-engine/dstone-ai-engine-workflow.md) | Workflow 한 번이 지나가는 길 — [실행]부터 종료까지 요청이 지나는 클래스와 순서 |
-| [05.dstone-ai-engine/dstone-ai-engine-sm-workflow.md](05.dstone-ai-engine/dstone-ai-engine-sm-workflow.md) | `sm-workflow`(운영 요청 처리) 노드별 해설 — 구간별 흐름 그림, 승인 선택지, 자동 수정 한도, state 사전 |
-| [05.dstone-ai-engine/dstone-ai-engine-sm-workflow.html](05.dstone-ai-engine/dstone-ai-engine-sm-workflow.html) | `sm-workflow` 개발자 가이드(HTML) — 구간별 step 지도와 카드, step마다 지나가는 서버 클래스·메소드, 가상 요청 하나의 진행 시나리오 |
-| [05.dstone-ai-engine/dstone-ai-engine.html](05.dstone-ai-engine/dstone-ai-engine.html) | `dstone-ai-engine` 개발자 가이드(HTML) |
+| [05.dstone-ai-engine/00.index.html](05.dstone-ai-engine/00.index.html) | `dstone-ai-engine` 이해 가이드의 첫 화면. 01~11은 시스템 개요, 아키텍처·패키지 맵, 실행·데이터 흐름, 설계 결정, 확장·장애 분석·변경 영향도 |
+| [05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html](05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html) | `sm-workflow`(운영 요청 처리) 개발자 가이드 — 구간별 step 지도와 카드, 서버 코드 경로, 진행 시나리오 |
+| [05.dstone-ai-engine/13.sm-workflow-node-guide.html](05.dstone-ai-engine/13.sm-workflow-node-guide.html) | `sm-workflow` 노드별 해설 — 승인 선택지, 자동 수정 한도, state 사전 |
+| [05.dstone-ai-engine/14.definition-api-operations.html](05.dstone-ai-engine/14.definition-api-operations.html) | 엔진 레퍼런스 — Workflow→Step→Agent→Tool, 정의 파일 키와 템플릿, API, `application.yml`, 운영 |
+| [05.dstone-ai-engine/15.workflow-run-path.html](05.dstone-ai-engine/15.workflow-run-path.html) | Workflow 한 번이 지나가는 길 — [실행]부터 종료까지 요청이 지나는 클래스와 순서 |
+| [05.dstone-ai-engine/16.engine-improve.html](05.dstone-ai-engine/16.engine-improve.html) | 엔진개선(반복 평가·학습·진화) 설명 |
+| [05.dstone-ai-engine/17.class-method-reference.html](05.dstone-ai-engine/17.class-method-reference.html) | 클래스·메소드 사전과 업무·기능 설명서 |
 | [06.dstone-knowledge/dstone-knowledge.md](06.dstone-knowledge/dstone-knowledge.md) | Java 애플리케이션 정적 분석 · Knowledge Graph · RAG 데이터 생성 모듈 (0절에 그림으로 보는 안내) |
 | [06.dstone-knowledge/dstone-knowledge-rag.md](06.dstone-knowledge/dstone-knowledge-rag.md) | RAG: 문서 업로드·소스 분석 → 청킹 → 임베딩 → 검색 한 바퀴, 검색 화면 |
 | [06.dstone-knowledge/dstone-knowledge-rules.md](06.dstone-knowledge/dstone-knowledge-rules.md) | 규칙(conf/rules): 규칙마다 소스 → 처리기 → 테이블 → 조회 → 화면 루트, 규칙 추가 작업 길잡이 |
@@ -214,7 +216,7 @@ spring.datasource.<name>.hikari:
 
 각 모듈의 실제 테이블 생성 스크립트는 `src/main/resources/schema/*.sql`(dstone-boot/dstone-batch/dstone-batchadmin 각각에 있음)에 있다 — Spring Batch/Boot이 자동으로 스키마를 만들지 않으므로(`initialize-schema: NEVER`) 최초 1회 수동 실행해야 한다.
 
-> `dstone-ai-engine`은 예외다: datasource가 하나뿐이라(`spring.datasource.*`, PostgreSQL+pgvector) `<name>` 세그먼트 없이 표준 Spring Boot 단일 datasource 자동설정을 그대로 쓴다. 벡터 테이블(`vector_store`)은 `spring.ai.vectorstore.pgvector.initialize-schema: true`로 앱이 직접 생성하지만, Workflow 실행 영속화 테이블(`AI_WORKFLOW_EXECUTION*`)은 다른 dstone 모듈과 동일하게 수동 스키마 SQL(`schema/01-create-table-postgresql-ai-workflow-execution.sql`)을 배포 전에 한 번 실행해야 한다. 상세: [dstone-ai-engine.md 11절](dstone-ai-engine.md#13-applicationyml-항목-설명).
+> `dstone-ai-engine`은 예외다: datasource가 하나뿐이라(`spring.datasource.*`, PostgreSQL+pgvector) `<name>` 세그먼트 없이 표준 Spring Boot 단일 datasource 자동설정을 그대로 쓴다. 벡터 테이블(`vector_store`)은 `spring.ai.vectorstore.pgvector.initialize-schema: true`로 앱이 직접 생성하지만, Workflow 실행 영속화 테이블(`AI_WORKFLOW_EXECUTION*`)은 다른 dstone 모듈과 동일하게 수동 스키마 SQL(`schema/01-create-table-postgresql-ai-workflow-execution.sql`)을 배포 전에 한 번 실행해야 한다. 상세: [14.definition-api-operations.html 11절](05.dstone-ai-engine/14.definition-api-operations.html#13-applicationyml-항목-설명).
 
 ### 3.4 Spring Security 설정 방식
 
@@ -246,7 +248,7 @@ spring.autoconfigure.exclude:
 | Ollama (또는 OpenAI) | 청크 임베딩 모델 추론 | dstone-knowledge |
 | dstone-knowledge | 코드 분석 결과와 올린 문서 찾기(`KnowledgeTool`) | dstone-ai-engine (그 Tool을 쓸 때) |
 
-WSL 환경 설치 방법은 [01.environment.md](00.project/01.environment.md)와 [software/](00.project/software/) 참고. `dstone-ai-engine`의 상세 아키텍처/설정/API는 [dstone-ai-engine.md](05.dstone-ai-engine/dstone-ai-engine.md) 참고.
+WSL 환경 설치 방법은 [01.environment.md](00.project/01.environment.md)와 [software/](00.project/software/) 참고. `dstone-ai-engine`의 상세 아키텍처/설정/API는 [14.definition-api-operations.html](05.dstone-ai-engine/14.definition-api-operations.html) 참고.
 
 ## 5. 클라우드 아키텍처 시뮬레이션
 

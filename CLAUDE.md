@@ -205,7 +205,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 | `ai-engine-history.md` | 형식 변경 이력과 과거 검증 기록 |
 | `ai-engine-improve.md` | 반복 평가·학습·진화(관리자 > 엔진개선) 설계. 진행 상태는 `ai-engine-improve-progress.md`. 이어서 할 때는 진행 기록부터 읽는다 |
 
-현재 상태의 전체 설명은 `docs/05.dstone-ai-engine/dstone-ai-engine.md` (1부 개념·API 흐름, 2부 서브 모듈, 3부 정의 파일 레퍼런스·템플릿 10.4절, 4부 API·`application.yml`·운영).
+현재 상태의 전체 설명은 `docs/05.dstone-ai-engine/14.definition-api-operations.html` (1부 개념·API 흐름, 2부 서브 모듈, 3부 정의 파일 레퍼런스·템플릿 10.4절, 4부 API·`application.yml`·운영). 구조를 처음 볼 때는 같은 폴더의 `00.index.html`(이해 가이드 00~17)부터.
 
 ### dstone-knowledge: Java Analysis → Knowledge Graph → RAG
 
