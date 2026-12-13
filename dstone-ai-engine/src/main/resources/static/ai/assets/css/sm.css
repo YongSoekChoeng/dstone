@@ -216,6 +216,9 @@
 .sm-decision-no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--cs-warning); color: #fff; font-size: 12px; font-weight: 700; line-height: 24px; text-align: center; }
 .sm-answered .sm-decision-no { background: var(--cs-success); }
 .sm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+/* 현업이 전산팀 질문에 답하는 칸(sm-list.js answerForm). 질문이 여럿이면 질문마다 하나 */
+.sm-ask { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--cs-faint); }
+.sm-ask:first-child { border-top: 0; padding-top: 0; }
 .ai-body .sm-quick button { height: auto; min-height: 28px; padding: 2px 12px; border-radius: 999px; font-size: 12px; }
 
 .sm-comment { margin-top: 18px; }

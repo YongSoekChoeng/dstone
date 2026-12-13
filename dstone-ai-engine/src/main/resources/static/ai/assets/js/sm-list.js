@@ -24,6 +24,99 @@
 		history.replaceState(null, "", location.pathname);
 	});
 
+	/* ============================== 전산팀 질문에 답하기 ============================== */
+
+	/**
+	 * 질문 번호 표시([Q-01]). 분석이 현업의 답을 요구 명세의 질문에 잇는 데 쓰고 현업에게는 보이지 않는다(sm-work.js의 SPEC_QUESTION_TAGS).
+	 * [쉬운 말로 바꾸기]가 굵게(**) 감싸기도 해서 함께 지운다
+	 */
+	var QUESTION_TAG = /(\*\*|__)?\[(Q-\d+)\](\*\*|__)?[ \t]*/g;
+
+	function hideTags(text) {
+		return String(text || "").replace(QUESTION_TAG, "");
+	}
+
+	/**
+	 * 질문 글을 질문 하나씩 나눈다. 번호 표시가 둘 이상일 때만 빈 줄로 나누고, 아니면 통째로 질문 하나다.
+	 * 질문마다 {tag, text, examples, fallback}. examples는 "예: A / B / C"의 고를 것(둘 이상일 때만),
+	 * fallback은 "정하지 않으시면 …로 진행합니다"의 제안이다. 둘 다 화면이 단추로 바꾼다
+	 */
+	function splitQuestion(question) {
+		var text = String(question || "");
+		var pieces = (text.match(/\[Q-\d+\]/g) || []).length > 1 ? text.split(/\n\s*\n/) : [text];
+		return pieces.map(function (piece) { return piece.trim(); }).filter(function (piece) { return piece; }).map(function (piece) {
+			var tag = piece.match(/\[Q-\d+\]/);
+			var body = hideTags(piece).trim();
+			// "예:"가 한 줄로 따로 있으면 줄 끝까지, 문장 안의 "(예: …)"면 닫는 괄호까지 읽는다. 고를 것 안에 괄호가 있어도 된다
+			var example = body.match(/^\s*예\s*[:：]\s*(.+)$/m) || body.match(/예\s*[:：]\s*([^)\n]+)/);
+			var examples = example ? example[1].split(/\s+\/\s+/).map(function (choice) { return choice.replace(/^["'“‘]|["'”’]$/g, "").trim(); })
+				.filter(function (choice) { return choice && choice.length <= 40; }) : [];
+			// 제안은 "정하지 않으시면" 뒤로 그 줄 끝까지다. 끝의 "'…'(으)로 진행합니다." 같은 끝맺음과 따옴표는 뗀다
+			var line = body.match(/정하지 않으시면\s*([^\n]+)/);
+			var fallback = line ? line[1].replace(/\s*[.。]\s*$/, "").replace(/['’"”]?\s*(?:\(으\)|으)?로\s*(?:진행|만들|하겠)[^'’"”]*$/, "")
+				.replace(/^['‘"“]|['’"”]$/g, "").trim() : "";
+			return { tag: tag ? tag[0] : "", text: body, examples: examples.length > 1 ? examples : [], fallback: fallback };
+		});
+	}
+
+	/**
+	 * 질문마다 답 칸과 고르는 단추를 둔다. 단추를 누르면 그 질문의 답 칸이 채워지고, 고쳐 쓸 수도 있다.
+	 * 답하지 않은 질문은 한 번 확인받고 제안대로(제안이 없으면 '잘 모르겠습니다') 보낸다.
+	 * 답에는 질문 번호를 붙여, 다음 분석이 어느 질문의 답인지 알게 한다
+	 */
+	function answerForm(asks, submit) {
+		var many = asks.length > 1;
+		var areas = [];
+		var box = el("div", {});
+		asks.forEach(function (ask, i) {
+			var area = el("textarea", { rows: 2, maxlength: 2000, placeholder: "답을 적거나 위의 단추를 눌러 주세요", "aria-label": (many ? "질문 " + (i + 1) + " " : "") + "답변" });
+			areas.push(area);
+			function fill(value) {
+				area.value = value;
+				area.focus();
+			}
+			var quick = ask.examples.map(function (choice) { return button(choice, function () { fill(choice); }, "plain"); });
+			if (ask.fallback) {
+				quick.push(button("제안대로", function () { fill("제안대로 해 주세요: " + ask.fallback); }, "plain"));
+			} else if (!ask.examples.length && ask.text.indexOf("아니면") < 0) {
+				quick.push(button("네", function () { fill("네"); }, "plain"));
+				quick.push(button("아니요", function () { fill("아니요"); }, "plain"));
+			}
+			quick.push(button("잘 모르겠습니다", function () { fill("잘 모르겠습니다."); }, "plain"));
+			box.appendChild(el("div", { "class": "sm-ask" }, [
+				many ? el("b", { text: "질문 " + (i + 1) }) : null,
+				el("div", { "class": "sm-pre", text: ask.text }),
+				el("div", { "class": "sm-quick" }, quick),
+				area]));
+		});
+		var send = button("답변 보내기", function () {
+			var empty = 0;
+			var answers = asks.map(function (ask, i) {
+				var value = areas[i].value.trim();
+				if (!value) {
+					empty++;
+					value = "(답하지 않음) " + (ask.fallback ? "제안대로 해 주세요: " + ask.fallback : "잘 모르겠습니다.");
+				}
+				return (ask.tag ? ask.tag + " " : many ? "질문 " + (i + 1) + ": " : "") + value;
+			});
+			if (empty === asks.length) {
+				Sm.toast("답을 적거나 단추를 눌러 주세요.");
+				return;
+			}
+			if (!empty) {
+				submit(answers.join("\n\n"));
+				return;
+			}
+			Sm.confirmBox("답변 보내기", ["답하지 않은 질문이 " + empty + "개 있습니다.", "그 질문은 제안대로(제안이 없으면 '잘 모르겠습니다'로) 보냅니다."], "보내기").then(function (ok) {
+				if (ok) {
+					submit(answers.join("\n\n"));
+				}
+			});
+		});
+		box.appendChild(el("div", { "class": "sm-actions" }, [send]));
+		return box;
+	}
+
 	function load() {
 		return Sm.api("GET", "requests?scope=mine&page=" + page).then(render).catch(function (error) {
 			Sm.fill(app, el("div", { "class": "ai-panel", text: error.message }));
@@ -125,24 +218,21 @@
 		}
 
 		view.feedback.forEach(function (one) {
+			var asks = splitQuestion(one.question);
 			var node = el("div", { "class": one.answer ? "sm-field" : "sm-warn" }, [
-				el("div", { "class": "sm-muted", text: (one.itemId ? one.itemId + " 항목 · " : "") + (one.askedByName || one.askedBy) + "의 질문 · " + Sm.time(one.askedAt) }),
-				// [Q-01]은 분석이 답을 질문에 잇는 표시라 현업에게는 보이지 않는다(sm-work.js의 SPEC_QUESTION_TAGS)
-				el("div", { "class": "sm-pre", text: String(one.question || "").replace(/\[Q-\d+\][ \t]*/g, "") })]);
-			if (one.answer) {
-				node.appendChild(el("div", { "class": "sm-pre sm-note", text: "답변: " + one.answer }));
-			} else if (view.editable) {
-				var input = el("textarea", { rows: 3, maxlength: 4000, placeholder: "답변을 적어 주십시오", "aria-label": "답변" });
-				node.appendChild(input);
-				node.appendChild(el("div", { "class": "sm-actions" }, [
-					button("잘 모르겠습니다", function () { act("/feedback/" + one.feedbackId + "/answer", { answer: "잘 모르겠습니다" }, "답변을 보냈습니다."); }, "plain"),
-					button("답변 보내기", function () {
-						if (!input.value.trim()) {
-							Sm.toast("답변을 입력해 주십시오.");
-							return;
-						}
-						act("/feedback/" + one.feedbackId + "/answer", { answer: input.value }, "답변을 보내고 요청서에 반영했습니다.");
-					})]));
+				el("div", { "class": "sm-muted", text: (one.itemId ? one.itemId + " 항목 · " : "") + (one.askedByName || one.askedBy) + "의 질문 · " + Sm.time(one.askedAt)
+					+ (asks.length > 1 ? " · 질문 " + asks.length + "개" : "") })]);
+			if (!one.answer && view.editable) {
+				node.appendChild(answerForm(asks, function (answer) {
+					act("/feedback/" + one.feedbackId + "/answer", { answer: answer }, "답변을 보내고 요청서에 반영했습니다.");
+				}));
+			} else {
+				node.appendChild(el("div", { "class": "sm-pre", text: asks.map(function (ask, i) {
+					return (asks.length > 1 ? "질문 " + (i + 1) + ". " : "") + ask.text;
+				}).join("\n\n") }));
+				if (one.answer) {
+					node.appendChild(el("div", { "class": "sm-pre sm-note", text: "답변: " + hideTags(one.answer) }));
+				}
 			}
 			parts.push(node);
 		});
