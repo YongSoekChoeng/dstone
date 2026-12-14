@@ -84,7 +84,14 @@ BEGIN
     -- 현업요청 검토 화면의 도우미 대화는 실행 ID가 ''로 저장된다.
     -- 검토용 분석 문서를 두고 나눈 대화라, 실행을 지운 뒤 남으면 없는 문서를 이야기하게 된다.
     IF v_request_id IS NOT NULL THEN
-        DELETE FROM AI_SM_ASSIST_MESSAGE WHERE REQUEST_ID = v_request_id AND EXECUTION_ID = '';
+		DELETE FROM AI_SM_HISTORY WHERE REQUEST_ID = v_request_id;
+        DELETE FROM AI_SM_ASSIST_MESSAGE WHERE REQUEST_ID = v_request_id;
+		DELETE FROM AI_SM_ATTACHMENT WHERE REQUEST_ID = v_request_id;
+		DELETE FROM AI_SM_FEEDBACK WHERE REQUEST_ID = v_request_id;
+        DELETE FROM AI_SM_MESSAGE WHERE REQUEST_ID = v_request_id;
+		DELETE FROM AI_SM_RUN WHERE REQUEST_ID = v_request_id;
+		DELETE FROM AI_SM_PLAN WHERE REQUEST_ID = v_request_id;
+		DELETE FROM AI_SM_REQUEST WHERE REQUEST_ID = v_request_id;
         GET DIAGNOSTICS v_count = ROW_COUNT;
         RAISE NOTICE 'AI_SM_ASSIST_MESSAGE (검토 화면)   : %', v_count;
     END IF;
