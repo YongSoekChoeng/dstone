@@ -65,6 +65,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	var deletions = [];            // 지금 승인의 개발 결과가 지우겠다는 파일 경로
 	var decisionDocuments = {};    // 승인 step id → 이번에 확인할 문서 이름
 	var adminOnlyDecisions = {};   // 승인 step id → 이 사람에게는 보이지 않는 결정(관리자에게는 비어 있다)
+	var fixGuide = {};             // 고치는 결정 안내 {chain, ends, decisions}
+	var advice = null;             // 의견을 읽고 추천한 결정 {text, decision, reason}
 	var timer = null;
 	var input = { choice: null, comment: "", answers: {} };
 
@@ -91,7 +93,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		var deliverable = document.getElementById("wa-deliverable");
 		var guide = Sm.guide("run", ["① 확인하기: 무엇을 결정하는지와 경고를 읽고, 문서를 열어 봅니다.",
 				"② 답하기: 문서가 묻는 '결정 필요 사항'에 답합니다.",
-				"③ 결정하기: 카드마다 보내면 어디로 가는지 나옵니다. 하나 고르고 의견을 적어 [결정 보내기]를 누릅니다.",
+				"③ 결정하기: 고칠 것이 있으면 먼저 적어 주세요. 어디부터 고칠지 알려 드립니다. 하나 골라 [결정 보내기]를 누릅니다.",
 				"모르는 것은 오른쪽 도우미에게 물어보세요. 보내기 전에 [점검 요청]을 해 두면 빠진 곳을 짚어 줍니다."], "도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
 			Sm.fill(app, [headBox, guide, tipBox, splitBox, docsBox, deliverable, historyBox]);
 		return load();
@@ -132,6 +134,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			request = results[1].request;
 			decisionDocuments = results[1].decisionDocuments || {};
 			adminOnlyDecisions = results[1].adminOnlyDecisions || {};
+			fixGuide = results[1].fixGuide || {};
+			advice = null;
 			run = (results[1].runs || []).filter(function (one) { return one.executionId === executionId; })[0] || run;
 			var names = stepNames[detail.workflowId] ? Promise.resolve() : Sm.api("GET", "/api/ai/workflow/" + encodeURIComponent(detail.workflowId) + "/steps")
 				.then(function (overview) {
@@ -455,6 +459,11 @@ document.addEventListener("DOMContentLoaded", function () {
 			check.push(el("div", { "class": "sm-warn" }, [el("strong", { text: "개발 결과를 반영하면 지워지는 파일 " + deletions.length + "개 (지우면 안 되는 파일이면 의견에 적어 재개발을 보내 주세요)" }),
 				el("ul", {}, deletions.map(function (path) { return el("li", { text: path }); }))]));
 		}
+		var missed = notAppliedItems();
+		if (missed.length) {
+			check.unshift(el("div", { "class": "sm-warn", role: "alert" }, [el("strong", { text: "지난번 요청 가운데 반영하지 못한 것이 있습니다" }),
+				el("ul", {}, missed.map(function (line) { return el("li", { "class": "sm-pre", text: line }); }))]));
+		}
 		var referred = referredOpinions(pending);
 		if (referred.length) {
 			check.push(el("section", { "class": "sm-referred", "aria-label": "다른 단계에서 온 의견" }, [el("h4", { text: "다른 단계에서 이 결정으로 보낸 의견" })]
@@ -473,7 +482,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		panel.appendChild(stepBlock(2, "답하기", "문서가 묻는 '결정 필요 사항'에 답합니다. 답은 결정과 함께 전달됩니다.", [decisionSection(editable)]));
 		// ③ 결정하기
 		if (!blocked) {
-			panel.appendChild(stepBlock(3, "결정하기", "카드를 고르면 보낸 뒤 어디로 가는지 보입니다.", [choiceSection(pending, review, editable)]));
+			panel.appendChild(stepBlock(3, "결정하기", "고칠 것이 있으면 적고, 하나를 골라 보냅니다.", [choiceSection(pending, review, editable)]));
 			// 보내기 줄은 결정 상자 전체에서 화면 아래에 붙어, 확인하기·답하기를 보는 중에도 보인다
 			var bar = panel.querySelector(".sm-send-bar");
 			if (bar) {
@@ -481,6 +490,46 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		}
 		return panel;
+	}
+
+	/** 마지막 결정 뒤에 돈 Agent가 '반영하지 않았다'고 답한 것. 문서 수정 답의 '반영하지 않은 지시' 절과 요구 명세의 notApplied를 봅니다 */
+	function notAppliedItems() {
+		var rows = detail.history || [];
+		var from = -1;
+		for (var i = 0; i < rows.length; i++) {
+			if (rows[i].stepType === "APPROVAL") {
+				from = i;
+			}
+		}
+		var found = [];
+		function add(text) {
+			var line = String(text || "").replace(/^[\s\-*:]+/, "").trim();
+			if (line && line.indexOf("없음") !== 0 && found.indexOf(line) < 0) {
+				found.push(line);
+			}
+		}
+		if (from < 0) {
+			return found;
+		}
+		rows.slice(from + 1).forEach(function (row) {
+			if (row.stepType !== "AGENT") {
+				return;
+			}
+			var output = String(row.outputSummary || "");
+			var section = /반영하지 않은 지시\**[ \t]*:?([\s\S]*?)(?=\n[ \t]*(?:#{1,6}[ \t]|-[ \t]*(?:결정 필요 사항|고친 파일)|\*\*)|$)/.exec(output);
+			if (section) {
+				add(section[1]);
+			}
+			var listed = /"notApplied"\s*:\s*(\[[^\]]*\])/.exec(output);
+			if (listed) {
+				try {
+					JSON.parse(listed[1]).forEach(function (one) { add(typeof one === "string" ? one : JSON.stringify(one)); });
+				} catch (ignore) {
+					// 잘린 답이면 건너뜁니다
+				}
+			}
+		});
+		return found;
 	}
 
 	/**
@@ -730,7 +779,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	/* ---------- 의견 ---------- */
 
 	/** 결정 카드 아래에 둔다. 다시 작업시키는 결정이면 무엇을 고칠지 적도록 눈에 띄게 한다 */
-	function commentSection(outcome, receiver) {
+	function commentSection(outcome, receiver, label) {
 		var rework = outcome && (outcome.kind === "LOOP" || outcome.kind === "BACK");
 		var comment = el("textarea", { rows: 4, id: "sm-comment", value: input.comment,
 			placeholder: rework ? "무엇을 고칠지 적어 주세요. " + (receiver ? receiver + "이(가) " : "") + "이 의견을 그대로 받아 다시 작업합니다."
@@ -741,7 +790,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				updateSendBar();
 			} });
 		return el("section", { "class": "sm-comment" + (rework && !composeComment() ? " sm-comment-need" : "") }, [
-			el("label", { "for": "sm-comment", text: rework ? "의견 (다시 작업할 내용을 적어 주세요)" : "의견 (선택)" }), comment]);
+			el("label", { "for": "sm-comment", text: label || (rework ? "의견 (다시 작업할 내용을 적어 주세요)" : "의견 (선택)") }), comment]);
 	}
 
 	/* ---------- 결정 ---------- */
@@ -815,34 +864,144 @@ document.addEventListener("DOMContentLoaded", function () {
 			return !review || route === run.stopDecision || (run.reviseDecisions || []).indexOf(route) >= 0
 				|| (run.proceedDecisions || []).indexOf(route) >= 0;
 		});
-		var send = button("결정 보내기", submit, null, routes.indexOf(input.choice) < 0);
+		var send = button("결정 보내기", function () { guardThenSubmit(); }, null, routes.indexOf(input.choice) < 0);
 		var summary = el("span", { "class": "sm-send-summary" });
 		var commentBox = el("div", {});
+		var fixes = fixGuide.decisions || {};
+		var chain = fixGuide.chain || [];
+		var end = chain.indexOf((fixGuide.ends || {})[String(pending.stepId).replace(/\[.*$/, "")]);
+		var startOf = function (route) { return fixes[route] ? chain.indexOf(fixes[route].start) : -1; };
+		/** 이 결정이 바꾸는 문서를 칸으로 보입니다. 예) 요구 명세 → 영향도 → 설계 */
+		function chips(route) {
+			var from = startOf(route);
+			if (from < 0) {
+				return null;
+			}
+			var names = chain.slice(from, Math.max(from, end) + 1);
+			var row = [el("span", { "class": "sm-muted", text: "바뀌는 것" })];
+			names.forEach(function (name, index) {
+				if (index) {
+					row.push(el("span", { "class": "sm-muted", text: "→" }));
+				}
+				row.push(el("span", { "class": "sm-chip", text: name }));
+			});
+			return el("span", { "class": "sm-chips" }, row);
+		}
 		function card(route) {
 			var outcome = outcomeOf(pending, route);
 			var stop = outcome.kind === "FAIL";
+			var fix = fixes[route];
+			var recommended = advice && advice.decision === route;
 			var radio = el("input", { type: "radio", name: "sm-choice", checked: input.choice === route, onchange: function () {
 				input.choice = route;
 				keepInput();
 				drawComment();
 				updateSendBar();
 			} });
-			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") }, [radio,
-				el("span", { "class": "sm-choice-body" }, [el("b", { text: route }),
+			var body;
+			if (fix) {
+				// 고치는 결정은 사용자 말 제목과 바뀌는 문서만 보입니다. 긴 설명은 마우스를 올리면 나옵니다
+				body = [el("b", {}, [fix.title + " ", recommended ? el("span", { "class": "sm-tag sm-tag-warn", text: "추천" }) : null]),
+					el("span", { "class": "sm-muted", text: route + (outcome.typicalMinutes ? " · 보통 약 " + outcome.typicalMinutes + "분" : "") }),
+					chips(route),
+					recommended && advice.reason ? el("span", { "class": "sm-advice", text: advice.reason }) : null];
+			} else {
+				body = [el("b", { text: route }),
 					el("span", { "class": "sm-muted", text: hints[route] || (stop ? "작업을 여기서 끝냅니다." : outcome.kind === "END" ? "작업을 마칩니다." : "") }),
-					stop ? null : el("span", { "class": "sm-path" }, outcomeLines(outcome))])]);
+					stop ? null : el("span", { "class": "sm-path" }, outcomeLines(outcome))];
+			}
+			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") + (recommended ? " sm-choice-rec" : ""),
+				title: fix && hints[route] ? hints[route] : null }, [radio, el("span", { "class": "sm-choice-body" }, body)]);
 		}
-		var main = routes.filter(function (route) { return outcomeOf(pending, route).kind !== "FAIL"; });
 		var stops = routes.filter(function (route) { return outcomeOf(pending, route).kind === "FAIL"; });
-		var list = el("div", { "class": "sm-choice-list", role: "radiogroup", "aria-label": "결정" }, main.map(card).concat(stops.length
-			? [el("div", { "class": "sm-choice-stops" }, [el("span", { "class": "sm-muted", text: "작업을 그만두려면" })].concat(stops.map(card)))] : []));
+		var fixRoutes = routes.filter(function (route) { return stops.indexOf(route) < 0 && startOf(route) >= 0; });
+		// 앞 문서부터 고치는 결정을 위에 둡니다
+		fixRoutes.sort(function (a, b) { return startOf(a) - startOf(b); });
+		var proceeds = routes.filter(function (route) { return stops.indexOf(route) < 0 && fixRoutes.indexOf(route) < 0; });
+		var list = el("div", { "class": "sm-choice-list", role: "radiogroup", "aria-label": "결정" });
+		function group(title, members) {
+			return members.length ? [el("div", { "class": "sm-choice-group", text: title })].concat(members.map(card)) : [];
+		}
+		function drawCards() {
+			Sm.fill(list, (fixRoutes.length ? group("이대로 진행", proceeds).concat(group("고칠 것이 있음", fixRoutes)) : proceeds.map(card))
+				.concat(stops.length ? [el("div", { "class": "sm-choice-stops" }, [el("span", { "class": "sm-muted", text: "작업을 그만두려면" })].concat(stops.map(card)))] : []));
+		}
 		function drawComment() {
 			var chosen = routes.indexOf(input.choice) >= 0 ? outcomeOf(pending, input.choice) : null;
 			var receiver = chosen ? String(receivers[input.choice] || "").replace(/^step\d+\s*/, "").replace(/\s*·.*$/, "") : "";
-			Sm.fill(commentBox, editable ? commentSection(chosen, receiver.replace(/^\d+-/, "")) : []);
+			Sm.fill(commentBox, editable ? [commentSection(chosen, receiver.replace(/^\d+-/, ""), fixRoutes.length ? "고치거나 전할 내용이 있으면 먼저 적어 주세요" : null),
+				fixRoutes.length > 1 ? el("div", { "class": "sm-actions" }, [askButton]) : null] : []);
 		}
+		/** 적은 글을 읽고 추천을 받습니다. 받지 못하면 null(화면은 그대로 씁니다) */
+		function askAdvice(text) {
+			if (advice && advice.text === text) {
+				return Promise.resolve(advice);
+			}
+			return Sm.api("POST", Sm.requestPath(requestId) + "/runs/" + encodeURIComponent(executionId) + "/route-advice", { opinion: text })
+				.then(function (result) {
+					advice = { text: text, decision: result.decision || "", reason: result.reason || "" };
+					return advice;
+				}).catch(function () { return null; });
+		}
+		var askButton = button("어디를 고칠지 알려 줘", function () {
+			var text = input.comment.trim();
+			if (!text) {
+				Sm.toast("고치거나 전할 내용을 먼저 적어 주세요.");
+				return;
+			}
+			askButton.disabled = true;
+			askButton.textContent = "읽는 중…";
+			askAdvice(text).then(function (result) {
+				askButton.disabled = false;
+				askButton.textContent = "어디를 고칠지 알려 줘";
+				if (!result) {
+					Sm.toast("지금은 추천할 수 없습니다. 아래에서 직접 골라 주세요.");
+					return;
+				}
+				if (routes.indexOf(result.decision) >= 0) {
+					input.choice = result.decision;
+					keepInput();
+				} else {
+					Sm.toast("고쳐 달라는 내용으로 보이지 않습니다. 아래에서 골라 주세요.");
+				}
+				drawCards();
+				updateSendBar();
+			});
+		}, "plain");
+		drawCards();
 		drawComment();
 		sendBar = { summary: summary, send: send, routes: routes };
+
+		/** 적은 내용보다 뒤 문서부터 고치거나 그냥 진행하려고 하면 보내기 전에 되묻습니다 */
+		function guardThenSubmit() {
+			var text = input.comment.trim();
+			var choice = input.choice;
+			if (!text || !fixRoutes.length || stops.indexOf(choice) >= 0) {
+				submit();
+				return;
+			}
+			send.disabled = true;
+			askAdvice(text).then(function (result) {
+				send.disabled = false;
+				var better = result && routes.indexOf(result.decision) >= 0 ? result.decision : "";
+				if (!better || better === choice || (startOf(choice) >= 0 && startOf(better) >= startOf(choice))) {
+					submit();
+					return;
+				}
+				Sm.confirmBox("다른 곳부터 고쳐야 할 것 같습니다", [el("p", {}, [el("b", { text: fixes[better].title })]), el("p", { text: result.reason }),
+					chips(better), el("p", { "class": "sm-muted", text: "닫으면 고른 '" + choice + "' 그대로 보낼지 다시 묻습니다." })], "[" + better + "](으)로 바꾸기")
+					.then(function (ok) {
+						if (ok) {
+							input.choice = better;
+							keepInput();
+							drawCards();
+							drawComment();
+							updateSendBar();
+						}
+						submit();
+					});
+			});
+		}
 
 		function submit() {
 			var choice = input.choice;
@@ -929,7 +1088,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		}, "link");
 		setTimeout(updateSendBar, 0);
-		return el("div", { "class": "sm-choose" }, [list, note, commentBox,
+		return el("div", { "class": "sm-choose" }, fixRoutes.length ? [commentBox, list, note,
+			el("div", { "class": "sm-actions sm-send-bar" }, [summary, el("span", { "class": "sm-send-right" }, [editable ? nudge : null, send])])] : [list, note, commentBox,
 			el("div", { "class": "sm-actions sm-send-bar" }, [summary, el("span", { "class": "sm-send-right" }, [editable ? nudge : null, send])])]);
 	}
 

@@ -402,3 +402,8 @@
 @media (max-width: 1100px) {
 	.sm-review-split { grid-template-columns: minmax(0, 1fr); }
 }
+.sm-choice-group { margin-top: 6px; font-weight: 700; font-size: 13px; color: var(--cs-muted); }
+.sm-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; }
+.sm-chip { padding: 1px 9px; border: 1px solid var(--cs-border-strong); border-radius: 999px; background: var(--cs-surface); }
+.sm-choice-rec { border-color: var(--cs-primary); }
+.sm-advice { font-size: 13px; color: var(--cs-primary); }

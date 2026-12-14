@@ -316,6 +316,58 @@ public class SmAssistService extends BaseObject {
 		this.fileService.save(scene.executionId, path, changed, content.hash());
 	}
 
+	/**
+	 * <pre>
+	 * 승인 화면에 적은 의견을 읽고 어느 '고치는 결정'으로 보낼지 추천합니다. 결정은 사람이 보냅니다.
+	 * 범위가 바뀌는 의견을 뒤 문서만 고치는 결정으로 보내 앞 문서가 빠지는 일을 막으려는 것입니다.
+	 * 돌려주는 값: {decision: 추천 결정(고칠 요청이 아니면 빈 글), reason: 이유 한 문장}
+	 * </pre>
+	 */
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> adviseRoute(String requestId, String executionId, SmUser user, String opinion) {
+		if (StringUtil.isEmpty(opinion) || opinion.trim().isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "의견을 먼저 적어 주십시오.");
+		}
+		Scene scene = this.requireTalk(requestId, executionId, user);
+		Map<String, Map<String, String>> fixes = (Map<String, Map<String, String>>) this.settings.fixGuide().get("decisions");
+		List<String> candidates = new ArrayList<String>();
+		StringBuilder choices = new StringBuilder();
+		for (String route : this.routesOf(scene)) {
+			Map<String, String> fix = fixes.get(route);
+			if (fix != null) {
+				candidates.add(route);
+				choices.append("- ").append(route).append(" (고치기 시작하는 문서: ").append(fix.get("start")).append("): ").append(fix.get("title")).append("\n");
+			}
+		}
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("decision", "");
+		result.put("reason", "");
+		if (candidates.isEmpty()) {
+			return result;
+		}
+		Map<String, Object> input = new LinkedHashMap<String, Object>();
+		input.put("opinion", SmContent.cut(opinion.trim(), MAX_MESSAGE));
+		input.put("choices", choices.toString());
+		input.put("chain", String.join(" → ", (List<String>) this.settings.fixGuide().get("chain")));
+		Object answered = this.agentExecutor.callWithMedia(this.agentRegistry.resolve(this.settings.routeAdvisorAgent(), ApiKeyAuthFilter.CONSOLE_CALLER),
+			ApiKeyAuthFilter.CONSOLE_CALLER, input, null);
+		if (answered instanceof Map<?, ?> answer) {
+			String decision = SmContent.text(answer.get("decision")).trim();
+			// 모델이 이름 뒤에 설명까지 붙여 답하기도 해서, 그 이름으로 시작하는 후보 가운데 가장 긴 것을 고릅니다
+			String matched = "";
+			for (String candidate : candidates) {
+				if (decision.startsWith(candidate) && candidate.length() > matched.length()) {
+					matched = candidate;
+				}
+			}
+			if (!matched.isEmpty()) {
+				result.put("decision", matched);
+				result.put("reason", SmContent.cut(SmContent.text(answer.get("reason")).trim(), 300));
+			}
+		}
+		return result;
+	}
+
 	/* ============================== Agent 부르기 ============================== */
 
 	/** Agent를 부르고 답을 남깁니다. 실패해도 예외를 올리지 않고 실패했다는 말을 남깁니다(뒤에서 돌기 때문입니다). */

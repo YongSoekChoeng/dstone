@@ -376,6 +376,7 @@ myApp
     step13 --&gt;|"승인 2종"| step14
     step13 --&gt;|설계 수정| step25
     step13 --&gt;|설계 다시 작성| step12
+    step13 --&gt;|요구사항 수정| step27
     step13 --&gt;|영향도 수정| step26
     step13 --&gt;|중지| FAIL
     %% F
@@ -915,6 +916,7 @@ LLM이 아니라 기계가 보므로 리뷰(step05)는 뜻만 본다.</p>
     step13 --&gt;|"승인(개발진행, 서버 검증)&lt;br/&gt;승인(개발진행, 기본 검증)"| DEV(["→ step14 개발"])
     step13 --&gt;|설계 수정| step25
     step13 --&gt;|설계 다시 작성| step12
+    step13 --&gt;|요구사항 수정| step27
     step13 --&gt;|영향도 수정| IMP(["→ step26"])
     step13 --&gt;|중지| FAIL((FAIL)):::bad
     FROM(["step19의 [설계 수정]"]) --&gt; step25
@@ -1015,6 +1017,7 @@ LLM이 아니라 기계가 보므로 리뷰(step05)는 뜻만 본다.</p>
 <tr><td><strong>승인(개발진행, 기본 검증)</strong></td><td>step14</td><td>개발 후 <strong>서버를 띄우지 않음</strong>(컴파일·형식 확인만)</td></tr>
 <tr><td>설계 수정</td><td>step25</td><td>의견에 적은 곳만 고침</td></tr>
 <tr><td>설계 다시 작성</td><td>step12</td><td>처음부터 다시 (고친 내용이 사라질 수 있음)</td></tr>
+<tr><td>요구사항 수정</td><td>step27</td><td>대상·해야 할 일이 바뀜. 요구 명세를 고친 뒤 영향도·설계를 맞춤</td></tr>
 <tr><td>영향도 수정</td><td>step26</td><td>영향도를 고치고 다시 승인 → 설계 맞춤</td></tr>
 <tr><td>중지</td><td>FAIL</td><td></td></tr>
 </table></div>

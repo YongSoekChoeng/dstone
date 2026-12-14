@@ -12,13 +12,16 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
 import net.dstone.ai.common.definition.workflow.step.AgentStepDefinition;
+import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowContext;
+import net.dstone.ai.sm.common.SmSettings;
 import net.dstone.ai.support.ScriptedChatModel;
 import net.dstone.ai.support.WorkflowStepper;
 import net.dstone.ai.support.WorkflowTestBase;
@@ -53,6 +56,9 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 
 	@TempDir
 	Path workDir;
+
+	@Autowired
+	private SmSettings smSettings;
 
 	@Test
 	void 승인하고_진행하면_TOOL_step을_건너뛰어_다음_Agent가_의견을_받는다() throws IOException {
@@ -317,6 +323,34 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
 		assertThat(flow.currentStepId()).isEqualTo("step17");
+	}
+
+	@Test
+	void 설계와_개발완료_승인에서도_요구_명세부터_고칠_수_있다() throws IOException {
+		this.folder();
+		for (String stepId : List.of("step13", "step19")) {
+			WorkflowStepper flow = this.atStep(stepId);
+			flow.step(stepId);
+			assertThat(this.pendingApproval(flow.execution()).receivers().get("요구사항 수정")).as(stepId).matches("step27 \\d+-요구 명세 수정 · sm-requirement-analyze-agent");
+			flow.decide("요구사항 수정", "해지관리도 페이징을 넣어 주세요");
+			assertThat(flow.currentStepId()).as(stepId).isEqualTo("step27");
+		}
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void 문서를_고치러_가는_결정은_모두_화면의_고치기_안내에_있다() {
+		Map<String, Object> fixes = (Map<String, Object>) this.smSettings.fixGuide().get("decisions");
+		for (StepDefinition step : this.workFlowRegistry.resolve(WORKFLOW_ID, null).steps()) {
+			if (!(step instanceof ApprovalStepDefinition approval)) {
+				continue;
+			}
+			for (String route : approval.decisionRoutes().keySet()) {
+				if (route.endsWith("수정") || route.endsWith("재분석") || route.endsWith("다시 작성") || route.startsWith("재개발")) {
+					assertThat(fixes).as(step.id() + " " + route).containsKey(route);
+				}
+			}
+		}
 	}
 
 	/** 작업 폴더(입력 폴더/실행 시각)를 만듭니다. */
