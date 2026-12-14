@@ -153,3 +153,40 @@ customer1이 08:16:45에 답을 보내서 요청 상태가 다시 `REVIEW`로 �
   - Q-01~Q-03 답을 반영한다. 특히 Q-03의 권한 범위입니다.
 
 감시는 계속 걸려 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[08:17:25] REVIEW step06 APPROVAL  OK 0.0s
+[08:17:25] REVIEW step01 TOOL readFile OK 0.0s
+[08:17:25] REVIEW step02 TOOL readMarkdownSection OK 0.0s
+[08:17:25] REVIEW step120 TOOL readMarkdownSection OK 0.0s
+[08:17:26] REVIEW step59 TOOL resolveProjectRevision OK 0.9s
+[08:17:26] REVIEW step80 TOOL copyFiles OK 0.0s
+[08:17:26] REVIEW step85 TOOL isFileExist OK 0.0s
+[08:17:26] REVIEW step95 TOOL readJson OK 0.0s
+실행상태: REVIEW:cccbf579:FAILED err=step[step06]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, REVIEW:eaf86b7d:RUNNING</event>
+</task-notification>
+
+---
+
+## 답변
+
+pm1이 08:17:25에 첫 번째 검토용 분석을 **중지**로 끝냈고("검토용 실행 종료"), 같은 시각에 검토용 분석을 새로 시작했습니다.
+
+- 첫 번째 실행 `cccbf579`: `FAILED`입니다. 오류가 나서 실패한 게 아니라, 89-리뷰 불통과 처리 결정에서 '중지'를 고르면 `FAIL`로 끝나는 구조라서 이렇게 남았습니다.
+- 두 번째 실행 `eaf86b7d`: `RUNNING`입니다. 요청 내용은 같은 리비전 4입니다.
+  - 앞 실행이 만든 `01.customer_requirement.json`을 찾아서 이어받았습니다(07-이어받은 요구 명세 읽기).
+  - 그래서 요구사항을 처음부터 다시 분석하지 않고, **08-이어받은 요구 명세 맞춤**(`sm-requirement-analyze-agent`)으로 갑니다. 이 단계의 지시는 이렇습니다.
+    - 질문에 답이 있으면 반영합니다. 이번에는 Q-01~Q-03 답이 해당합니다.
+    - 그 밖의 내용은 그대로 둡니다.
+
+**이번 실행에서 지켜볼 점**
+1. **Q-03 "로그인한 사람 누구나"가 반영되는가.** 요청서 규칙에는 "담당자가 변경한다"가 그대로 남아 있습니다. Agent가 B-01을 어떻게 다루는지, 그리고 둘이 부딪히는 것을 질문으로 다시 올리는지 봐야 합니다.
+2. **B-06 근거가 여전히 `명시`인가.** 앞 리뷰의 불통과 의견은 중지와 함께 끝났습니다. 이번 맞춤 단계에 전달되는 결정은 "중지"뿐이라, B-06 근거는 그대로 `명시`로 남을 가능성이 큽니다. 그러면 리뷰에서 같은 이유로 다시 불통과가 날 수 있습니다.
+
+결과가 나오면 B-01·B-06과 Q-03이 어떻게 바뀌었는지 확인해서 알려 드리겠습니다.
