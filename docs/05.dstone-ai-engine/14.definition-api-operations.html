@@ -1663,7 +1663,7 @@ cd dstone-ai-engine &amp;&amp; mvn clean package            # target/dstone-ai-e
 <tr><td>CI</td><td><code>dstone-ai-engine/Jenkinsfile</code>: 리액터 빌드 → 이미지 빌드·푸시 → kind에 배포</td></tr>
 <tr><td>IDE에서</td><td>Eclipse(STS)의 Spring Boot 실행은 Eclipse가 끝날 때 JMX로 앱도 끈다(lifecycle 관리). 오래 도는 Workflow를 돌릴 때는 <code>bin/startApp.*</code>으로 띄운다</td></tr>
 </table></div>
-<p><strong>처음 설치할 때 DB</strong>: <code>src/main/resources/schema/01-init-postgresql-dstone-ai.sql</code>(DB·계정), <code>02-create-table-postgresql-dstone-ai.sql</code>(테이블), <code>03-create-data-postgresql-dstone-ai.sql</code>(기본 데이터)을 차례로 실행한다. 실행 기록을 지울 때는 <code>99-delete-ai-execution.sql</code>에 실행 ID나 요청 ID를 넣고 실행한다.</p>
+<p><strong>처음 설치할 때 DB</strong>: <code>src/main/resources/schema/01-init-postgresql-dstone-ai.sql</code>(DB·계정), <code>02-create-table-postgresql-dstone-ai.sql</code>(테이블), <code>03-create-data-postgresql-dstone-ai.sql</code>(기본 데이터)을 차례로 실행한다. 실행 기록을 지울 때는 <code>99-delete-ai-execution.sql</code>에 실행 ID나 요청 ID를 넣고 실행한다. 본 실행이 모두 지워진 업무 요청은 상태가 확정(<code>CONFIRMED</code>)으로 되돌아간다.</p>
 <p><strong>로그</strong></p>
 <div class="wrap"><table>
 <tr><th>위치</th><th>내용</th></tr>

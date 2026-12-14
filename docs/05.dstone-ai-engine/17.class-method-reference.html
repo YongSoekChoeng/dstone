@@ -11222,7 +11222,7 @@ cd dstone-ai-engine &amp;&amp; mvn clean package            # target/dstone-ai-e
 </tr>
 </tbody>
 </table>
-<p><strong>처음 설치할 때 DB</strong>: <code>src/main/resources/schema/01-init-postgresql-dstone-ai.sql</code>(DB·계정), <code>02-create-table-postgresql-dstone-ai.sql</code>(테이블), <code>03-create-data-postgresql-dstone-ai.sql</code>(기본 데이터)을 차례로 실행한다. 실행 기록을 지울 때는 <code>99-delete-ai-execution.sql</code>에 실행 ID나 요청 ID를 넣고 실행한다.</p>
+<p><strong>처음 설치할 때 DB</strong>: <code>src/main/resources/schema/01-init-postgresql-dstone-ai.sql</code>(DB·계정), <code>02-create-table-postgresql-dstone-ai.sql</code>(테이블), <code>03-create-data-postgresql-dstone-ai.sql</code>(기본 데이터)을 차례로 실행한다. 실행 기록을 지울 때는 <code>99-delete-ai-execution.sql</code>에 실행 ID나 요청 ID를 넣고 실행한다. 본 실행이 모두 지워진 업무 요청은 상태가 확정(<code>CONFIRMED</code>)으로 되돌아간다.</p>
 <p><strong>로그</strong></p>
 <table>
 <thead>
