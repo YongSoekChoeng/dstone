@@ -407,3 +407,10 @@
 .sm-chip { padding: 1px 9px; border: 1px solid var(--cs-border-strong); border-radius: 999px; background: var(--cs-surface); }
 .sm-choice-rec { border-color: var(--cs-primary); }
 .sm-advice { font-size: 13px; color: var(--cs-primary); }
+/* 결정 카드의 ? 풍선도움말. 마우스를 올리거나 눌러서 초점이 가면 보입니다 */
+.sm-tip { position: relative; display: inline-block; vertical-align: middle; }
+.ai-body .sm-tip button.sm-tip-mark { width: 19px; height: 19px; min-height: 0; padding: 0; border: 1px solid var(--cs-border-strong); border-radius: 999px; background: var(--cs-surface); color: var(--cs-muted); font-size: 11px; font-weight: 700; line-height: 1; cursor: help; }
+.sm-tip-body { display: none; position: absolute; left: -10px; top: calc(100% + 6px); z-index: 20; width: min(360px, 70vw); padding: 10px 14px; border: 1px solid var(--cs-border-strong); border-radius: var(--cs-radius); background: var(--cs-surface); box-shadow: 0 8px 24px rgba(15, 23, 42, .18); font-size: 13px; font-weight: 400; line-height: 1.55; color: var(--cs-text); text-align: left; cursor: default; }
+.sm-tip-body > * { display: block; }
+.sm-tip-body > * + * { margin-top: 6px; }
+.sm-tip:hover .sm-tip-body, .sm-tip:focus-within .sm-tip-body { display: block; }

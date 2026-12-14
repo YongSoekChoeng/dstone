@@ -887,6 +887,44 @@ document.addEventListener("DOMContentLoaded", function () {
 			});
 			return el("span", { "class": "sm-chips" }, row);
 		}
+		/** 끝나면 어디서 다시 확인하는지. 엔진이 계산한 다음 승인을 씁니다 */
+		function returnLine(outcome) {
+			var next = String(outcome.nextApprovalName || "").replace(/^\d+-/, "");
+			if (outcome.kind === "LOOP") {
+				return "끝나면 이 승인으로 다시 옵니다";
+			}
+			return next ? "끝나면 먼저 '" + next + "'에서 확인합니다" : "";
+		}
+		/** 결정 카드의 ? 풍선도움말에 담을 진행 과정 */
+		function processLines(route, outcome) {
+			var fix = fixes[route];
+			if (outcome.kind === "FAIL") {
+				return ["작업을 여기서 끝냅니다.", "만든 문서는 남습니다."];
+			}
+			if (!fix) {
+				var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+-/, ""); });
+				var next = String(outcome.nextApprovalName || "").replace(/^\d+-/, "");
+				return [hints[route] || "",
+					ai.length ? "AI가 할 일: " + ai.join(" → ") : "",
+					next ? "다음 확인: " + next : outcome.kind === "END" ? "작업을 마칩니다." : ""];
+			}
+			var from = startOf(route);
+			var rest = chain.slice(from + 1, Math.max(from, end) + 1);
+			var back = returnLine(outcome);
+			return [fix.how || hints[route] || "",
+				rest.length ? "뒤 문서(" + rest.join(" → ") + ")는 바뀐 부분만 맞춥니다. 처음부터 다시 만들지 않습니다." : "",
+				back ? back + (outcome.kind === "LOOP" ? "." : ". 그 뒤 이어서 진행해 이 단계로 다시 옵니다.") : ""];
+		}
+		function tip(route, outcome) {
+			var lines = processLines(route, outcome).filter(function (line) { return line; });
+			if (outcome.typicalMinutes) {
+				lines.push("보통 약 " + outcome.typicalMinutes + "분 걸렸습니다.");
+			}
+			return el("span", { "class": "sm-tip" }, [
+				el("button", { type: "button", "class": "sm-tip-mark", text: "?", "aria-label": route + " 진행 과정" }),
+				el("span", { "class": "sm-tip-body", role: "tooltip" }, [el("b", { text: "'" + route + "'을(를) 보내면" })]
+					.concat(lines.map(function (line) { return el("span", { text: line }); })))]);
+		}
 		function card(route) {
 			var outcome = outcomeOf(pending, route);
 			var stop = outcome.kind === "FAIL";
@@ -900,19 +938,17 @@ document.addEventListener("DOMContentLoaded", function () {
 			} });
 			var body;
 			if (fix) {
-				// 고치는 결정은 결정 이름, 사용자 말 설명, 바뀌는 문서를 차례로 보입니다. 긴 설명은 마우스를 올리면 나옵니다
-				body = [el("b", {}, [route + " ", recommended ? el("span", { "class": "sm-tag sm-tag-warn", text: "추천" }) : null]),
+				// 고치는 결정은 결정 이름, 사용자 말 설명, 바뀌는 문서를 차례로 보입니다. 긴 설명은 ? 풍선도움말에 둡니다
+				body = [el("b", {}, [route + " ", recommended ? el("span", { "class": "sm-tag sm-tag-warn", text: "추천" }) : null, tip(route, outcome)]),
 					el("span", { text: fix.title }),
 					chips(route),
-					outcome.typicalMinutes ? el("span", { "class": "sm-muted", text: "보통 약 " + outcome.typicalMinutes + "분 걸렸습니다" }) : null,
 					recommended && advice.reason ? el("span", { "class": "sm-advice", text: advice.reason }) : null];
 			} else {
-				body = [el("b", { text: route }),
+				body = [el("b", {}, [route + " ", tip(route, outcome)]),
 					el("span", { "class": "sm-muted", text: hints[route] || (stop ? "작업을 여기서 끝냅니다." : outcome.kind === "END" ? "작업을 마칩니다." : "") }),
 					stop ? null : el("span", { "class": "sm-path" }, outcomeLines(outcome))];
 			}
-			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") + (recommended ? " sm-choice-rec" : ""),
-				title: fix && hints[route] ? hints[route] : null }, [radio, el("span", { "class": "sm-choice-body" }, body)]);
+			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") + (recommended ? " sm-choice-rec" : "") }, [radio, el("span", { "class": "sm-choice-body" }, body)]);
 		}
 		var stops = routes.filter(function (route) { return outcomeOf(pending, route).kind === "FAIL"; });
 		var fixRoutes = routes.filter(function (route) { return stops.indexOf(route) < 0 && startOf(route) >= 0; });

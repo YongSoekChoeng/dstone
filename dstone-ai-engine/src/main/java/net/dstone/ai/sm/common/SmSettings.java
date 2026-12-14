@@ -142,7 +142,7 @@ public class SmSettings {
 
 	/**
 	 * <pre>
-	 * 결정 카드의 '고칠 것이 있음' 묶음에 쓰는 안내입니다. 모양: {chain: [문서…], ends: {승인 step id: 문서}, decisions: {결정: {start, title}}}
+	 * 결정 카드의 '고칠 것이 있음' 묶음에 쓰는 안내입니다. 모양: {chain: [문서…], ends: {승인 step id: 문서}, decisions: {결정: {start, title, how}}}
 	 * chain은 만드는 순서(fix-chain), ends는 그 승인까지 만들어진 마지막 문서(fix-end-{단계}),
 	 * decisions는 어느 문서부터 고치는 결정인지(fix-decisions, "결정=문서=제목"을 ;로 여럿)입니다.
 	 * </pre>
@@ -157,13 +157,14 @@ public class SmSettings {
 		}
 		Map<String, Map<String, String>> decisions = new LinkedHashMap<String, Map<String, String>>();
 		for (String entry : this.get("fix-decisions", "").split(";")) {
-			String[] parts = entry.split("=", 3);
+			String[] parts = entry.split("=", 4);
 			if (parts.length < 3) {
 				continue;
 			}
 			Map<String, String> one = new LinkedHashMap<String, String>();
 			one.put("start", parts[1].trim());
 			one.put("title", parts[2].trim());
+			one.put("how", parts.length > 3 ? parts[3].trim() : "");
 			decisions.put(parts[0].trim(), one);
 		}
 		Map<String, Object> guide = new LinkedHashMap<String, Object>();
