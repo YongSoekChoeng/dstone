@@ -900,10 +900,11 @@ document.addEventListener("DOMContentLoaded", function () {
 			} });
 			var body;
 			if (fix) {
-				// 고치는 결정은 사용자 말 제목과 바뀌는 문서만 보입니다. 긴 설명은 마우스를 올리면 나옵니다
-				body = [el("b", {}, [fix.title + " ", recommended ? el("span", { "class": "sm-tag sm-tag-warn", text: "추천" }) : null]),
-					el("span", { "class": "sm-muted", text: route + (outcome.typicalMinutes ? " · 보통 약 " + outcome.typicalMinutes + "분" : "") }),
+				// 고치는 결정은 결정 이름, 사용자 말 설명, 바뀌는 문서를 차례로 보입니다. 긴 설명은 마우스를 올리면 나옵니다
+				body = [el("b", {}, [route + " ", recommended ? el("span", { "class": "sm-tag sm-tag-warn", text: "추천" }) : null]),
+					el("span", { text: fix.title }),
 					chips(route),
+					outcome.typicalMinutes ? el("span", { "class": "sm-muted", text: "보통 약 " + outcome.typicalMinutes + "분 걸렸습니다" }) : null,
 					recommended && advice.reason ? el("span", { "class": "sm-advice", text: advice.reason }) : null];
 			} else {
 				body = [el("b", { text: route }),
@@ -988,7 +989,7 @@ document.addEventListener("DOMContentLoaded", function () {
 					submit();
 					return;
 				}
-				Sm.confirmBox("다른 곳부터 고쳐야 할 것 같습니다", [el("p", {}, [el("b", { text: fixes[better].title })]), el("p", { text: result.reason }),
+				Sm.confirmBox("다른 곳부터 고쳐야 할 것 같습니다", [el("p", {}, [el("b", { text: better })]), el("p", { text: fixes[better].title }), el("p", { "class": "sm-muted", text: result.reason }),
 					chips(better), el("p", { "class": "sm-muted", text: "닫으면 고른 '" + choice + "' 그대로 보낼지 다시 묻습니다." })], "[" + better + "](으)로 바꾸기")
 					.then(function (ok) {
 						if (ok) {
