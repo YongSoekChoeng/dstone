@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <!-- 반복 평가 실행 기록(AI_BENCH_RUN, AI_BENCH_RUN_TASK).
-     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 07-upgrade-bench-postgresql-dstone-ai.sql)
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql
      improve.bench.BenchRunStore 가 쓴다 -->
 <mapper namespace="net.dstone.ai.improve.bench.BenchRunStore">
 

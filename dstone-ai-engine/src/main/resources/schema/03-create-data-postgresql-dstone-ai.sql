@@ -74,7 +74,7 @@ INSERT INTO ai_management_group_user (GROUP_ID, USER_ID) VALUES
     ('ADMIN', 'admin')
 ON CONFLICT DO NOTHING;
 
--- 엔진개선: 실패 분류 코드
+-- 엔진개선: 실패 분류 코드(FIX_KIND는 이 분류가 기본으로 가는 길)
 INSERT INTO AI_IMPROVE_CATEGORY (CATEGORY_CD, NAME, FIX_KIND, DESCRIPTION) VALUES
     ('ENGINE',        '엔진이 보장해야 할 것',       'ENGINE_REPORT', '저장, 횟수, 재시도, 값 전달처럼 코드로 보장할 수 있는 것이 빠짐'),
     ('CHECK',         '확인 항목·채점의 결함',       'ENGINE_REPORT', '개발 결과가 아니라 확인 항목이나 채점이 틀림'),

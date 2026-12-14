@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <!-- 엔진개선의 실패 분석 기록(AI_IMPROVE_CATEGORY, AI_IMPROVE_FAILURE).
-     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 10-upgrade-improve-failure-postgresql-dstone-ai.sql)
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql
      improve.analysis.FailureStore 가 쓴다 -->
 <mapper namespace="net.dstone.ai.improve.analysis.FailureStore">
 

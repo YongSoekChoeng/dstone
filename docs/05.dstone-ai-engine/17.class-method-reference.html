@@ -8872,7 +8872,7 @@ String result = ExternalProcessRunner.run(command, this.timeout(), this.maxOutpu
 <li><code>ConsoleController</code>: <code>POST /console/login</code>, <code>POST /console/logout</code>, <code>GET /console/session</code>(사용자와 볼 수 있는 메뉴), <code>POST /console/password</code>, <code>/console/management/{users,groups,auths,menus}</code>(목록 GET, 저장 POST, 지우기 DELETE, 비밀번호 초기화 <code>POST /users/{id}/password</code>).</li>
 <li><code>ConsoleManagementService</code>: 비밀번호는 8자 이상, 영문과 숫자. 5번 연달아 틀리면 잠기고 관리자가 초기화하면 풀린다. 관리자가 만들거나 초기화한 비밀번호는 첫 로그인 때 바꿔야 한다. 자기 계정은 지우거나 멈출 수 없다. 메뉴는 "모두에게 보임"이거나 사용자의 그룹이 가진 권한에 연결되어 있으면 보이고, 묶음(주소 없는 메뉴)은 아래에 보이는 메뉴가 있을 때만 보인다. "관리자 권한"(<code>ADMIN_YN</code>)을 가진 사람은 관리자다(관리 화면, 남이 시작한 실행 조작).</li>
 <li>SQL은 한 벌(<code>dstone-common</code> <code>sqlmap/console/ConsoleManagementDao.xml</code>)이고 테이블 이름 앞부분만 앱이 넘긴다(<code>common.config.ConfigConsole</code>, <code>ConfigMapper</code>가 이 매퍼도 읽음). 비밀번호는 <code>EncUtil.encrypt</code>로 암호화해 <code>PASSWORD_ENC</code>에 저장하고, 로그인할 때 <code>EncUtil.decrypt</code>로 풀어 비교한다(dstone 모든 모듈 공통).</li>
-<li><strong>기본 데이터(<code>schema/03-create-data-postgresql-dstone-ai.sql</code>)</strong>: 관리자 <code>admin</code> / <code>admin1234</code>(첫 로그인 때 바꿈). 그룹 <code>ADMIN</code>(관리자 메뉴 전부), <code>BIZ</code>(SM &gt; 현업요청), <code>ITOPS</code>(SM &gt; 전산관리), <code>DEV</code>(SM &gt; 개발관리). 개요와 채팅은 <code>BIZ</code>를 뺀 그룹에게 보인다. 2026-11-30 전에 만든 DB는 <code>04-upgrade-sm-menu-…</code>를 한 번 실행한 뒤 03을 다시 실행한다(02의 <code>AI_SM_*</code> 테이블도 만든다).</li>
+<li><strong>기본 데이터(<code>schema/03-create-data-postgresql-dstone-ai.sql</code>)</strong>: 관리자 <code>admin</code> / <code>admin1234</code>(첫 로그인 때 바꿈). 그룹 <code>ADMIN</code>(관리자 메뉴 전부), <code>BIZ</code>(SM &gt; 현업요청), <code>ITOPS</code>(SM &gt; 전산관리), <code>DEV</code>(SM &gt; 개발관리). 개요와 채팅은 <code>BIZ</code>를 뺀 그룹에게 보인다.</li>
 <li><strong>왼쪽 메뉴</strong>는 <code>/console/session</code>이 돌려준 메뉴로 그린다(<code>console.js</code>). <code>ai-menu.js</code>에는 상단 표시만 있다. 메뉴는 <code>parentId</code>를 따라 트리로 보인다. 주소 없는 묶음을 누르면 접히고 펴지며, 접은 묶음은 브라우저(<code>localStorage</code>)에 기억한다. 지금 화면이 들어 있는 묶음은 접어 두었어도 펼쳐서 연다. 화면 폭이 1024px 이하면 가로 막대로 바뀌고 묶음 없이 화면 메뉴만 늘어놓는다.</li>
 <li><strong>세션</strong>: 쿠키 이름 <code>DSTONE_AI_SESSION</code>(쿠키는 포트를 가리지 않아 같은 호스트의 다른 앱과 이름이 같으면 서로 덮어쓴다), 만료는 <code>server.servlet.session.timeout</code>.</li>
 </ul>
@@ -11222,7 +11222,7 @@ cd dstone-ai-engine &amp;&amp; mvn clean package            # target/dstone-ai-e
 </tr>
 </tbody>
 </table>
-<p><strong>처음 설치할 때 DB</strong>: <code>src/main/resources/schema/01-init-postgresql-dstone-ai.sql</code>(DB·계정), <code>02-create-table-postgresql-dstone-ai.sql</code>(테이블 3개)을 실행한다.</p>
+<p><strong>처음 설치할 때 DB</strong>: <code>src/main/resources/schema/01-init-postgresql-dstone-ai.sql</code>(DB·계정), <code>02-create-table-postgresql-dstone-ai.sql</code>(테이블), <code>03-create-data-postgresql-dstone-ai.sql</code>(기본 데이터)을 차례로 실행한다. 실행 기록을 지울 때는 <code>99-delete-ai-execution.sql</code>에 실행 ID나 요청 ID를 넣고 실행한다.</p>
 <p><strong>로그</strong></p>
 <table>
 <thead>

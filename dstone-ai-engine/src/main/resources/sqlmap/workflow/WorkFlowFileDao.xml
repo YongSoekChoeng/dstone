@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <!-- Workflow 실행 중에 step이 읽고 쓴 파일(AI_WORKFLOW_EXECUTION_FILE).
-     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 04-alter-table-execution-file.sql)
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql
      runtime.workflow.file.WorkFlowFileStore 가 쓴다 -->
 <mapper namespace="net.dstone.ai.runtime.workflow.file.WorkFlowFileStore">
 

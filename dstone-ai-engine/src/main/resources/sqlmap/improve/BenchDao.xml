@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <!-- 반복 평가(AI_BENCH_*)의 설정(프로젝트·과제·확인 묶음·승인 정책)과 확인 결과.
-     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 07-upgrade-bench-postgresql-dstone-ai.sql)
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql
      improve.bench.BenchStore 가 쓴다. 결과는 camelCase 별칭의 LinkedHashMap으로 돌려준다 -->
 <mapper namespace="net.dstone.ai.improve.bench.BenchStore">
 

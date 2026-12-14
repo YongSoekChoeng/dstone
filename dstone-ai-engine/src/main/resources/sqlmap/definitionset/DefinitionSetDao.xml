@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <!-- 정의 묶음(AI_DEFINITION_SET, AI_DEFINITION_SET_FILE, AI_DEFINITION_TEXT).
-     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql (기존 DB는 05-upgrade-definition-set-postgresql-dstone-ai.sql)
+     테이블 정의: schema/02-create-table-postgresql-dstone-ai.sql
      runtime.definitionset.DefinitionSetStore 가 쓴다 -->
 <mapper namespace="net.dstone.ai.runtime.definitionset.DefinitionSetStore">
 
