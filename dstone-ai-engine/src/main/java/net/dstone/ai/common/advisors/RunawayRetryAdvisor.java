@@ -49,6 +49,9 @@ import org.springframework.ai.chat.prompt.Prompt;
  * 맴돌면 6만 토큰을 다 쓸 때까지 3분 넘게 기다렸습니다(2026-12-10 하루 6만 토큰 라운드 20번, 58분).
  *
  * 버린 라운드는 LLM 로그 폴더에 "-RUNAWAY.log"로 남깁니다(추론 글의 앞과 끝, 출력 토큰).
+ * 빈 답으로 끝나 버린 라운드는 "-SILENT.log"로 남기고, 추론 글 안에 Tool 호출 모양(<tool_call>, "name"/"arguments")이 몇 곳 있는지 적습니다.
+ * 생각 칸에 Tool 호출을 적고 끝냈는지, 결론만 적고 끝냈는지 가리려는 것입니다(2026-12-14 영향도 분석에서 138초짜리 라운드를 버렸지만
+ * 어느 쪽인지 알 수 없었습니다. 실행 f4945b4e).
  * LlmLoggerAdvisor는 Tool 고리 바깥에 있어서 버린 응답을 보지 못합니다. 남기지 않으면 맴돈 이유를 나중에 볼 길이 없습니다
  * (2026-12-03 실행 b48716d5: 아키텍처 설계가 네 번 맴돌았지만 무엇을 되풀이했는지 알 수 없었습니다).
  *
@@ -148,6 +151,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 			this.silentRetries++;
 			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 생각만 하고 빈 답으로 끝난 라운드를 버리고 다시 부릅니다("
 				+ this.silentRetries + "/" + MAX_SILENT_RETRIES + ")");
+			LlmLoggerAdvisor.writeExtra("SILENT", discardedLog(this.agentId, response.chatResponse(), "STOP"));
 			response = callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, SILENT_NOTE, "버린 생각의 끝부분(참고)", reasoningTail(response.chatResponse())));
 		}
 		if (!this.proseRetried && isProseInsteadOfJson(chatClientRequest, response == null ? null : response.chatResponse())) {
@@ -305,8 +309,17 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	 * @param response 버린 응답
 	 */
 	static String discardedLog(String agentId, ChatResponse response) {
+		return discardedLog(agentId, response, "LENGTH");
+	}
+
+	/**
+	 * <pre>
+	 * 버린 라운드의 기록 글입니다. finishReason은 기록에 적을 끝난 까닭(LENGTH: 출력 한도, STOP: 빈 답)입니다.
+	 * </pre>
+	 */
+	static String discardedLog(String agentId, ChatResponse response, String finishReason) {
 		StringBuilder log = new StringBuilder();
-		log.append("[버린 라운드] agent=").append(agentId).append(" finishReason=LENGTH, 답 글과 Tool 호출 없음\n");
+		log.append("[버린 라운드] agent=").append(agentId).append(" finishReason=").append(finishReason).append(", 답 글과 Tool 호출 없음\n");
 		if (response != null && response.getMetadata() != null && response.getMetadata().getUsage() != null) {
 			log.append("출력 토큰=").append(response.getMetadata().getUsage().getCompletionTokens())
 				.append(", 입력 토큰=").append(response.getMetadata().getUsage().getPromptTokens()).append("\n");
@@ -317,7 +330,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 			reasoning = response.getResult().getOutput().getMetadata().get(ReasoningStripAdvisor.REASONING_CONTENT);
 		}
 		String text = reasoning == null ? "" : String.valueOf(reasoning);
-		log.append("추론 글 길이=").append(text.length()).append("자\n\n");
+		log.append("추론 글 길이=").append(text.length()).append("자, 추론 글 안의 Tool 호출 모양=").append(toolCallMarks(text)).append("곳\n\n");
 		if (text.length() <= LOG_HEAD_CHARS + LOG_TAIL_CHARS) {
 			log.append(text);
 		} else {
@@ -326,6 +339,28 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 				.append("----- 끝부분 -----\n").append(text.substring(text.length() - LOG_TAIL_CHARS));
 		}
 		return log.toString();
+	}
+
+	/**
+	 * <pre>
+	 * 추론 글 안에 Tool 호출처럼 생긴 곳이 몇 곳인지 셉니다. Qwen 계열은 Tool 호출을 <tool_call> 태그 안의 JSON으로 적고,
+	 * 그 JSON에는 "name"과 "arguments"가 함께 있습니다. 둘 중 많은 쪽을 돌려줍니다.
+	 * </pre>
+	 */
+	static int toolCallMarks(String text) {
+		int tags = count(text, "<tool_call>");
+		int calls = count(text.replace(" ", ""), "\"arguments\":");
+		return Math.max(tags, calls);
+	}
+
+	private static int count(String text, String part) {
+		int found = 0;
+		int at = text.indexOf(part);
+		while (at >= 0) {
+			found++;
+			at = text.indexOf(part, at + part.length());
+		}
+		return found;
 	}
 
 	/** 요청 대화 끝에 엔진 안내를 붙인 사본을 만듭니다. 받은 요청은 바꾸지 않습니다. */

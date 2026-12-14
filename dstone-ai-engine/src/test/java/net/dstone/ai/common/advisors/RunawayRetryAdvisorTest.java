@@ -224,6 +224,15 @@ public class RunawayRetryAdvisorTest {
 	}
 
 	@Test
+	void 빈_답_라운드의_기록에는_끝난_까닭과_생각_속_Tool_호출_수가_남는다() {
+		assertThat(RunawayRetryAdvisor.discardedLog("a", silent(), "STOP")).contains("finishReason=STOP").contains("Tool 호출 모양=0곳")
+			.contains("이제 최종 답을 쓰자");
+		assertThat(RunawayRetryAdvisor.toolCallMarks("저장하자.\n<tool_call>\n{\"name\": \"writeFile\", \"arguments\": {\"filePath\": \"a.md\"}}\n</tool_call>"))
+			.isEqualTo(1);
+		assertThat(RunawayRetryAdvisor.toolCallMarks("{\"name\":\"readFileLines\",\"arguments\":{}} {\"name\":\"readFileLines\", \"arguments\" : {}}")).isEqualTo(2);
+	}
+
+	@Test
 	void 작은_상한에_걸린_뒤_빈_답이_와도_다시_부른다() {
 		FakeChain chain = new FakeChain(List.of(runaway(), silent(), answer("끝")));
 		ChatClientResponse response = new RunawayRetryAdvisor("a", Integer.valueOf(30000)).adviseCall(requestWithOptions(), chain);
