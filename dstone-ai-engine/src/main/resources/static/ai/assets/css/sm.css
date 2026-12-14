@@ -92,7 +92,7 @@
 
 /* ---------- 작성 ---------- */
 .sm-cols { display: grid; grid-template-columns: minmax(0, 1fr) var(--sm-helper-width); gap: 18px; align-items: stretch; }
-.sm-cols > .ai-panel { display: flex; flex-direction: column; height: max(560px, calc(100vh - 320px)); margin: 0; }
+.sm-cols > .ai-panel { display: flex; flex-direction: column; height: max(640px, calc(100vh - 320px)); margin: 0; }
 .sm-log, .sm-fields { flex: 1; min-height: 0; overflow: auto; position: relative; }
 .sm-msg { width: fit-content; max-width: 85%; margin: 0 0 10px; padding: 9px 14px; border-radius: 14px; white-space: pre-wrap; background: var(--cs-surface-3); }
 .sm-msg.sm-me { margin-left: auto; background: var(--cs-primary); color: #fff; border-bottom-right-radius: 4px; }
@@ -101,7 +101,7 @@
 .ai-body .sm-choices button { height: auto; min-height: 32px; padding: 5px 14px; border-radius: 999px; white-space: normal; text-align: left; }
 .sm-composer { border-top: 1px solid var(--cs-border); padding-top: 10px; margin-top: 8px; }
 .sm-composer.sm-drag { background: var(--cs-primary-soft); }
-.ai-body .sm-composer textarea { margin-top: 8px; min-height: 104px; resize: vertical; }
+.ai-body .sm-composer textarea { margin-top: 8px; min-height: clamp(150px, 22vh, 240px); border: 2px solid var(--cs-primary); resize: vertical; }
 .sm-composer-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .sm-files { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 13px; }
 .sm-files span { display: inline-flex; align-items: center; gap: 2px; }
@@ -257,6 +257,10 @@
 /* ---------- 도우미 공통(sm-helper.js) ---------- */
 .sm-helper-head h3 { display: inline-block; margin: 0 8px 0 0; font-size: 18px; }
 .sm-helper-head p { margin: 4px 0 10px; }
+.ai-body .sm-helper-head button.sm-help { width: 22px; height: 22px; min-height: 0; margin-left: 6px; padding: 0; border: 1px solid var(--cs-border-strong); border-radius: 999px; background: var(--cs-surface); color: var(--cs-muted); font-size: 12px; font-weight: 700; line-height: 1; vertical-align: middle; }
+.ai-body .sm-helper-head button.sm-help[aria-expanded="true"] { border-color: var(--cs-primary); background: var(--cs-primary); color: #fff; }
+.sm-helper-head { margin-bottom: 8px; }
+.sm-help-body { margin-top: 4px; }
 .sm-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .ai-body .sm-examples button { height: auto; min-height: 28px; padding: 3px 12px; border-radius: 999px; font-size: 12.5px; white-space: normal; text-align: left; }
 .ai-body .sm-picks button[aria-pressed="true"] { background: var(--cs-primary); border-color: var(--cs-primary); color: #fff; }
@@ -280,12 +284,24 @@
 .sm-assist-log { max-height: 480px; }
 .sm-run-split .sm-assist-log { max-height: none; }
 /* 도우미가 답을 만드는 동안: 입력창을 회색으로 막고, 대기 말에 도는 표시를 붙인다(크기가 고정이라 화면이 움직이지 않는다) */
-.ai-body .sm-composer-wait textarea:disabled { background: var(--cs-surface-3); color: var(--cs-muted); border-style: dashed; cursor: not-allowed; }
+.ai-body .sm-composer-wait textarea:disabled { background: var(--cs-surface-3); color: var(--cs-muted); border-color: var(--cs-border-strong); border-style: dashed; cursor: not-allowed; }
 .ai-body .sm-composer-wait button:disabled { cursor: not-allowed; opacity: 0.6; }
 .sm-spinner { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid var(--cs-border-strong); border-top-color: var(--cs-primary); border-radius: 50%; animation: sm-spin 0.9s linear infinite; }
 @keyframes sm-spin { to { transform: rotate(360deg); } }
 .sm-assist-log { flex: 1; min-height: 0; overflow: auto; padding-right: 4px; }
 .sm-assist-log-past { max-height: 560px; margin-top: 10px; }
+/* 입력칸이 커도 대화가 납작해지지 않게 자리를 남기고, 낮은 화면에서는 도우미 칸 전체를 굴린다 */
+.sm-assist > .sm-assist-log { min-height: 200px; }
+.sm-run-split .sm-assist, .sm-review-side .sm-assist { overflow: auto; }
+/* 지난 대화: 한 줄로 접고 눌러서 연다 */
+.sm-turn { margin: 0 0 6px; border: 1px solid var(--cs-border); border-radius: var(--cs-radius); }
+.sm-turn > summary { display: flex; align-items: center; gap: 8px; padding: 5px 10px; cursor: pointer; font-size: 13px; font-weight: 400; color: var(--cs-muted); list-style: none; }
+.sm-turn > summary::-webkit-details-marker { display: none; }
+.sm-turn > summary::before { content: "▸"; }
+.sm-turn[open] > summary::before { content: "▾"; }
+.sm-turn[open] { padding: 0 8px; }
+.sm-turn[open] > summary { padding-left: 2px; margin-bottom: 6px; }
+.sm-turn-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sm-assist-past > summary { cursor: pointer; font-weight: 700; }
 .sm-assist-earlier { margin-bottom: 12px; }
 .sm-assist-earlier > summary { cursor: pointer; margin-bottom: 8px; color: var(--cs-muted); font-size: 13px; }

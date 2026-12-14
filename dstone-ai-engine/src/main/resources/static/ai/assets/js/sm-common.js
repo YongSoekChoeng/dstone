@@ -303,34 +303,42 @@ var DstoneSm = (function () {
 		});
 	}
 
+	var guideOpen = {};     // 이 화면을 연 동안의 안내 펼침 상태
+	var guideChosen = {};   // 사용자가 직접 펼치거나 접은 안내
+
 	/**
-	 * 화면 맨 위의 안내 상자 "이 화면에서 하실 일". steps는 순서대로 할 일입니다.
-	 * 처음 한 번은 펼쳐 보이고, 그 뒤로는 사용자가 펼치거나 접은 대로 key마다 이 브라우저에 기억합니다.
+	 * 화면 위의 "이 화면에서 하실 일". 처음 온 화면에서만 펼쳐 보이고, 다음부터는 접어 둔다(직접 펼치면 기억한다).
+	 * fold가 true면(일을 이미 시작한 뒤) 직접 펼치지 않은 한 접는다.
 	 */
-	function guide(key, steps, tip) {
-		var stored = "sm-guide-v3|" + key;
-		var opened = true;
-		try {
-			var seen = localStorage.getItem(stored);
-			opened = seen !== "closed";
-			if (seen === null) {
-				// 처음 한 번만 펼쳐 보이고, 다음부터는 접어 둔다(펼치면 그 뒤로 기억한다)
-				localStorage.setItem(stored, "closed");
-			}
-		} catch (e) {
-			opened = true;
-		}
-		var node = el("details", { "class": "sm-guide", open: opened }, [
-			el("summary", { text: "이 화면에서 하실 일" }),
-			el("ol", {}, steps.map(function (step) { return el("li", { text: step }); })),
-			tip ? el("p", { "class": "sm-muted", text: tip }) : null]);
-		node.ontoggle = function () {
+	function guide(key, steps, tip, fold) {
+		var stored = "sm-guide-v4|" + key;
+		if (!(key in guideOpen)) {
+			guideOpen[key] = true;
 			try {
-				localStorage.setItem(stored, node.open ? "open" : "closed");
+				var seen = localStorage.getItem(stored);
+				guideOpen[key] = seen !== "closed";
+				if (seen === null) {
+					localStorage.setItem(stored, "closed");
+				}
+			} catch (e) {
+				// 기억하지 못하면 펼쳐 보인다
+			}
+		}
+		var node = null;
+		// toggle 이벤트는 펼친 채로 그리기만 해도 나므로, 사용자가 누른 것만 기억한다
+		var summary = el("summary", { text: "이 화면에서 하실 일", onclick: function () {
+			guideOpen[key] = !node.open;
+			guideChosen[key] = true;
+			try {
+				localStorage.setItem(stored, node.open ? "closed" : "open");
 			} catch (e) {
 				// 기억하지 못해도 화면은 그대로 쓴다
 			}
-		};
+		} });
+		node = el("details", { "class": "sm-guide", open: guideOpen[key] && !(fold && !guideChosen[key]) }, [
+			summary,
+			el("ol", {}, steps.map(function (step) { return el("li", { text: step }); })),
+			tip ? el("p", { "class": "sm-muted", text: tip }) : null]);
 		return node;
 	}
 

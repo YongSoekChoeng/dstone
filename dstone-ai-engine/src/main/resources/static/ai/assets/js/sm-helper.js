@@ -4,6 +4,7 @@
  *
  * 공통 규칙: 도우미는 사람이 부탁할 때만 일한다. Enter는 보내기, Shift+Enter는 줄바꿈. 답을 만드는 동안에는 입력을 막는다.
  * 예시 단추는 바로 보내지 않고 입력칸에 채워, 고쳐서 보낼 수 있게 한다.
+ * 대화는 지금 주고받는 것만 펼치고, 지난 것은 한 줄로 접어 눌러야 열린다.
  */
 var DstoneSmHelper = (function () {
 
@@ -11,14 +12,27 @@ var DstoneSmHelper = (function () {
 	var el = Sm.el;
 	var button = Sm.button;
 
-	/** 머리말: 이름, 지금 단계, 도와줄 수 있는 일 한 줄. action은 오른쪽 위 단추(없으면 null) */
+	var helpOpen = false;   // [?]로 펼친 설명. 다시 그려도 그대로 둔다
+
+	/**
+	 * 머리말: 이름, 지금 단계, [?]. 할 수 있는 일(intro)과 언제 쓰는지(when)는 [?]를 눌러야 보여
+	 * 대화 자리를 넓게 쓴다. action은 오른쪽 위 단추(없으면 null)
+	 */
 	function head(subtitle, intro, action, when) {
-		return el("div", { "class": "sm-helper-head" }, [
-			el("div", { "class": "sm-between" }, [
-				el("div", {}, [el("h3", { text: "도우미" }), subtitle ? el("span", { "class": "sm-tag sm-tag-info", text: subtitle }) : null]),
-				action]),
+		var about = el("div", { "class": "sm-help-body", hidden: !helpOpen }, [
 			el("p", { "class": "sm-muted", text: intro }),
 			when ? el("p", { "class": "sm-when", text: when }) : null]);
+		var help = el("button", { type: "button", "class": "sm-help", text: "?", title: "도우미 설명", "aria-label": "도우미 설명",
+			"aria-expanded": helpOpen ? "true" : "false", onclick: function () {
+				helpOpen = !helpOpen;
+				about.hidden = !helpOpen;
+				help.setAttribute("aria-expanded", helpOpen ? "true" : "false");
+			} });
+		return el("div", { "class": "sm-helper-head" }, [
+			el("div", { "class": "sm-between" }, [
+				el("div", {}, [el("h3", { text: "도우미" }), subtitle ? el("span", { "class": "sm-tag sm-tag-info", text: subtitle }) : null, help]),
+				action]),
+			about]);
 	}
 
 	/** 눌러서 쓰는 예시 말. onPick(글)이 입력칸에 채운다. 없으면 null */
@@ -138,6 +152,83 @@ var DstoneSmHelper = (function () {
 		}, "link");
 	}
 
+	/** 접은 줄에 보일 글. 마크다운 기호와 줄바꿈을 걷어 낸다 */
+	function oneLine(text) {
+		return String(text || "").replace(/[#*`>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+	}
+
+	/** 대화를 주고받은 단위로 묶는다. 내 말이나 점검 결과에서 새 묶음이 시작한다 */
+	function turns(messages) {
+		var list = [];
+		messages.forEach(function (message, index) {
+			if (!list.length || message.role === "user" || message.kind === "briefing") {
+				list.push({ key: String(message.messageId || "i" + index), start: index, messages: [] });
+			}
+			list[list.length - 1].messages.push(message);
+		});
+		return list;
+	}
+
+	/** 접은 대화 한 줄: 물은 말 — 답의 첫머리 */
+	function summaryText(turn) {
+		var first = turn.messages[0];
+		var answer = null;
+		turn.messages.forEach(function (message) {
+			if (!answer && message.role !== "user") {
+				answer = message;
+			}
+		});
+		var asked = first.role === "user" ? oneLine(first.body) : first.kind === "briefing" ? "점검 결과" : "";
+		var replied = answer ? oneLine(answer.body) : "";
+		return asked && replied ? asked + " — " + replied : asked || replied;
+	}
+
+	/**
+	 * 대화 목록. 마지막 주고받음만 펼치고 앞의 것은 접는다.
+	 *
+	 * @param settings {open(펼쳐 둔 것을 기억할 객체), node(message, index, all), foldAll(지금 대화도 지난 것이면 true),
+	 *                  divider(이 묶음의 첫 말, 앞 묶음의 첫 말) 묶음 앞 구분선(없으면 null), badge(묶음) 접은 줄 오른쪽 표시(없으면 null)}
+	 */
+	function conversation(messages, settings) {
+		var list = turns(messages);
+		var nodes = [];
+		list.forEach(function (turn, at) {
+			var divider = settings.divider ? settings.divider(turn.messages[0], at ? list[at - 1].messages[0] : null) : null;
+			if (divider) {
+				nodes.push(divider);
+			}
+			var body = turn.messages.map(function (message, i) { return settings.node(message, turn.start + i, messages); });
+			if (at === list.length - 1 && !settings.foldAll) {
+				nodes.push(el("div", { "class": "sm-turn-now" }, body));
+				return;
+			}
+			var fold = el("details", { "class": "sm-turn", open: !!settings.open[turn.key] }, [
+				el("summary", {}, [el("span", { "class": "sm-turn-text", text: summaryText(turn) }), settings.badge ? settings.badge(turn) : null])
+			].concat(body));
+			fold.ontoggle = function () { settings.open[turn.key] = fold.open; };
+			nodes.push(fold);
+		});
+		return nodes;
+	}
+
+	/**
+	 * 지금 대화가 보이게 대화 창을 옮긴다. 보통은 맨 아래로 가고,
+	 * 지금 대화가 창보다 길면 답을 처음부터 읽을 수 있게 그 시작에 맞춘다.
+	 */
+	function follow(log) {
+		function place() {
+			var bottom = log.scrollHeight - log.clientHeight;
+			var now = log.querySelector(".sm-turn-now");
+			var start = now ? log.scrollTop + now.getBoundingClientRect().top - log.getBoundingClientRect().top : bottom;
+			log.scrollTop = Math.max(0, Math.min(bottom, start));
+		}
+		place();
+		// 처음 연 화면은 글꼴이 늦게 적용돼 줄 높이가 달라지므로 다 읽은 뒤에 한 번 더 맞춘다
+		if (document.fonts && document.fonts.status === "loading") {
+			document.fonts.ready.then(place);
+		}
+	}
+
 	/**
 	 * 입력칸과 [보내기].
 	 *
@@ -165,5 +256,5 @@ var DstoneSmHelper = (function () {
 		return { node: node, area: area };
 	}
 
-	return { head: head, examples: examples, picks: picks, waiting: waiting, mine: mine, copyButton: copyButton, composer: composer };
+	return { conversation: conversation, follow: follow, head: head, examples: examples, picks: picks, waiting: waiting, mine: mine, copyButton: copyButton, composer: composer };
 })();

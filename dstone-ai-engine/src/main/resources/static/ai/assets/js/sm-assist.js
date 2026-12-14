@@ -9,6 +9,7 @@
  * - 이번 단계(검토 화면은 검토 대화, 실행 화면은 지금 승인)의 대화만 펼치고, 그 앞의 대화는 "이전 대화 N건"으로 접는다.
  *   재개발 뒤 같은 승인에 다시 오면, 이번에 도착하기 전의 말도 이전 대화다(arrivedAt).
  *   다른 사람·단계의 대화도 인수인계에 쓰도록 지우지 않는다.
+ *   이번 단계 안에서도 마지막 주고받음만 펼치고 앞의 것은 한 줄로 접는다(sm-helper.js conversation).
  * - 도우미는 사람이 부를 때만 일한다. 점검 요청 단추는 지금 단계를 통째로 살피고, [보내기]는 물은 것에 답한다.
  *   저절로 점검하지 않는 이유: 한 번에 1~5분이 걸려, 화면에 올 때마다 하면 읽지 않는 점검에 시간과 비용을 쓴다.
  *   답은 서버가 뒤에서 만들어 busy가 풀릴 때까지 다시 읽는다.
@@ -51,6 +52,8 @@ var DstoneSmAssist = (function () {
 	var input = null;   // 지금 그려 둔 입력칸
 	var pastOpen = false;   // 이전 대화를 펼쳐 둔 상태
 	var arrived = null;     // 실행이 지금 승인에 도착한 때. 그 전의 말은 같은 승인이어도 지난 것이다
+	var openTurns = {};     // 눌러서 펼쳐 둔 지난 대화
+	var seen = null;        // 마지막으로 보여 준 대화의 끝. 달라지면 새 말로 옮긴다
 	var wasBusy = false;    // 바로 전에 읽었을 때 답을 만드는 중이었는지(끝나면 알림을 띄운다)
 
 	/**
@@ -70,6 +73,8 @@ var DstoneSmAssist = (function () {
 			draft = "";
 			sending = false;
 			pastOpen = false;
+			openTurns = {};
+			seen = null;
 			arrived = null;
 			Sm.fill(box, []);   // 다른 요청의 대화가 잠깐 보이지 않게
 		}
@@ -134,16 +139,22 @@ var DstoneSmAssist = (function () {
 		}
 	}
 
-	/** 대화 목록이 맨 아래였으면 새 말이 보이게 맨 아래로, 아니면 보던 자리를 그대로 둔다 */
+	/** 새 말이 생겼으면 지금 대화로 옮기고, 그대로면(제안 반영 등) 보던 자리를 둔다 */
 	function redraw() {
 		var before = box.querySelector(".sm-assist-log");
-		var atBottom = !before || before.scrollTop + before.clientHeight >= before.scrollHeight - 30;
 		var top = before ? before.scrollTop : 0;
 		render();
 		var log = box.querySelector(".sm-assist-log");
+		var messages = view.messages || [];
+		var end = [view.stage, messages.length, messages.length ? messages[messages.length - 1].messageId : "", view.busy || sending].join("|");
 		if (log) {
-			log.scrollTop = atBottom ? log.scrollHeight : top;
+			if (end !== seen || !top) {
+				Helper.follow(log);
+			} else {
+				log.scrollTop = top;
+			}
 		}
+		seen = end;
 	}
 
 	function stageName(stage) {
@@ -161,7 +172,7 @@ var DstoneSmAssist = (function () {
 			var reason = options.closedReason ? options.closedReason() : null;
 			var past = messages.length ? el("details", { "class": "sm-assist-past" }, [
 				el("summary", { text: "도우미와 나눈 지난 대화 " + messages.length + "건" }),
-				el("div", { "class": "sm-assist-log sm-assist-log-past" }, messages.map(messageNode))]) : null;
+				el("div", { "class": "sm-assist-log sm-assist-log-past" }, talkNodes(messages, false))]) : null;
 			Sm.fill(box, el("div", { "class": "ai-panel sm-assist sm-assist-closed" }, [
 				Helper.head(null, "담당자의 결정을 기다리는 단계에서 문서를 점검하고 궁금한 것에 답해 드립니다.", null, null),
 				el("div", { "class": "sm-note", text: "지금은 물어볼 수 없습니다. " + (reason || "이 단계에서는 도우미를 쓰지 않습니다.") }),
@@ -172,7 +183,9 @@ var DstoneSmAssist = (function () {
 		var waiting = view.busy || sending;
 		var earlier = messages.filter(function (message) { return !isNow(message); });
 		var now = messages.filter(isNow);
-		var log = el("div", { "class": "sm-assist-log", "aria-live": "polite" }, [pastNode(earlier)].concat(now.map(messageNode)));
+		// 점검처럼 내 말 없이 답을 기다릴 때는 앞의 답도 지난 것이라 접는다
+		var answered = now.length > 0 && now[now.length - 1].role !== "user";
+		var log = el("div", { "class": "sm-assist-log", "aria-live": "polite" }, [pastNode(earlier)].concat(talkNodes(now, waiting && answered)));
 		if (waiting) {
 			log.appendChild(Helper.waiting("문서와 시스템을 확인하고 있습니다. 몇십 초에서 몇 분 걸립니다."));
 		} else if (!now.length) {
@@ -180,7 +193,10 @@ var DstoneSmAssist = (function () {
 				? "부탁하실 때만 움직입니다. 아래에 궁금한 것을 물어보시거나, 전체를 한 번에 살펴보려면 위의 [" + stage[2] + "] 단추를 눌러 주세요."
 				: "아직 나눈 대화가 없습니다." }));
 		}
-		var parts = [Helper.head(stage[0], stage[1], null, stage[4] ? stage[4] + (options.note ? " " + options.note : "") : null)];
+		var parts = [Helper.head(stage[0], stage[1], null, stage[4])];
+		if (options.note) {
+			parts.push(el("p", { "class": "sm-when", text: options.note }));
+		}
 		if (view.canTalk) {
 			// 점검 요청은 도우미를 가장 잘 쓰는 방법이라 크게 둔다.
 			// 다만 화면이 먼저 할 일을 알려 주면(options.first) 그 일을 마친 뒤에 점검하도록 작게 두고 이유를 붙인다
@@ -229,6 +245,9 @@ var DstoneSmAssist = (function () {
 				}
 			});
 		});
+		if (!proposed) {
+			return null;
+		}
 		return el("div", { "class": "sm-assist-stats" }, [
 			el("span", { text: "이 단계에서 도우미가 짚은 것 " }), el("b", { text: String(proposed) }), el("span", { text: "건 · 반영 " }),
 			el("b", { text: String(applied) }), el("span", { text: "건" })]);
@@ -272,7 +291,7 @@ var DstoneSmAssist = (function () {
 			return null;
 		}
 		var node = el("details", { "class": "sm-assist-earlier", open: pastOpen },
-			[el("summary", { text: "이전 대화 " + messages.length + "건" })].concat(messages.map(messageNode)));
+			[el("summary", { text: "이전 대화 " + messages.length + "건" })].concat(talkNodes(messages, true)));
 		node.ontoggle = function () { pastOpen = node.open; };
 		return node;
 	}
@@ -321,14 +340,34 @@ var DstoneSmAssist = (function () {
 		});
 	}
 
+	/* ============================== 대화 목록 ============================== */
+
+	function talkNodes(messages, foldAll) {
+		return Helper.conversation(messages, { open: openTurns, node: messageNode, foldAll: foldAll, divider: stageDivider, badge: openBadge });
+	}
+
+	/** 단계가 바뀌는 자리에 단계 이름을 둔다 */
+	function stageDivider(first, previous) {
+		return !previous || previous.stage !== first.stage ? el("div", { "class": "sm-assist-stage", text: stageName(first.stage) }) : null;
+	}
+
+	/** 접힌 답에 아직 반영하지 않은 수정 제안이 있으면 접은 줄에 알린다 */
+	function openBadge(turn) {
+		var count = 0;
+		turn.messages.forEach(function (message) {
+			((message.detail || {}).proposals || []).forEach(function (proposal) {
+				if (proposal.state === "open" && current(message)) {
+					count++;
+				}
+			});
+		});
+		return count ? el("span", { "class": "sm-tag sm-tag-warn", text: "반영 대기 " + count }) : null;
+	}
+
 	/* ============================== 말 하나 ============================== */
 
-	function messageNode(message, index, all) {
+	function messageNode(message) {
 		var nodes = [];
-		var previous = index > 0 ? all[index - 1] : null;
-		if (!previous || previous.stage !== message.stage) {
-			nodes.push(el("div", { "class": "sm-assist-stage", text: stageName(message.stage) }));
-		}
 		if (message.role === "user") {
 			nodes.push(Helper.mine(message.body, (message.authorName || message.authorId || "") + " · " + Sm.time(message.createdAt)));
 			return el("div", {}, nodes);

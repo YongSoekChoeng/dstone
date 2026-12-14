@@ -14,6 +14,7 @@
 	var EXAMPLES = ["화면에 항목을 하나 더 보여 주면 좋겠습니다.", "무엇을 써야 할지 모르겠습니다.", "오류가 나서 신고하고 싶습니다."];
 
 	var app, options, view, requestId, messageInput;
+	var openTurns = {};   // 눌러서 펼쳐 둔 지난 대화
 	// findings: undefined=아직 점검을 부탁하지 않음, null=살펴보는 중, 목록=결과, Error=실패. 다시 점검하기 전까지 남긴다
 	// checked: 점검을 부탁할 때의 요청서. 지금과 다르면 결과가 낡았다고 알린다. prefill: 지적을 입력칸에 채워 둔 글
 	var state = { step: 1, current: 0, tab: "chat", busy: null, changed: [], undo: [], pending: [], typed: "", findings: undefined, checked: null, prefill: null };
@@ -455,10 +456,10 @@
 		var guide = Sm.guide("write", ["오른쪽 도우미에게 하고 싶은 일을 말하듯 적어 주세요. 왼쪽 요청서가 채워집니다.",
 			"화면 캡처나 파일이 있으면 [파일 첨부]로 함께 보내 주세요.",
 			"요청서의 '확인 필요' 표시는 맞으면 [맞습니다], 틀리면 [직접 수정]을 눌러 주세요.",
-			"다 되었으면 [전체 확인]을 눌러 보내기로 넘어갑니다."], "내용은 자동으로 저장됩니다. 나중에 이어서 쓰셔도 됩니다.");
+			"다 되었으면 [전체 확인]을 눌러 보내기로 넘어갑니다."], "내용은 자동으로 저장됩니다. 나중에 이어서 쓰셔도 됩니다.",
+			view.messages.some(function (message) { return message.role === "user"; }));
 		Sm.fill(app, [head(), guide, questions, tabs, el("div", { "class": "sm-cols", "data-tab": state.tab }, [draftPanel(), chatPanel()])]);
-		var log = app.querySelector(".sm-log");
-		log.scrollTop = log.scrollHeight;
+		Helper.follow(app.querySelector(".sm-log"));
 		var changed = app.querySelector(".sm-flash");
 		var fields = app.querySelector(".sm-fields");
 		// 바뀐 칸이 보이지 않을 때만 그 칸으로 옮긴다.
@@ -468,9 +469,9 @@
 	}
 
 	function chatPanel() {
-		var log = el("div", { "class": "sm-log", "aria-live": "polite" }, view.messages.map(function (message) {
+		var log = el("div", { "class": "sm-log", "aria-live": "polite" }, Helper.conversation(view.messages, { open: openTurns, node: function (message) {
 			return message.role === "user" ? Helper.mine(message.body) : el("div", { "class": "sm-msg", text: message.body });
-		}));
+		} }));
 		var last = view.messages[view.messages.length - 1];
 		var waiting = !!state.busy;
 		var picker = null;
