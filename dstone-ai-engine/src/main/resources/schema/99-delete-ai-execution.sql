@@ -10,6 +10,7 @@ Workflow 실행 데이터 삭제 (dstone_ai 데이터베이스에서 실행)
 지우는 것
   AI_WORKFLOW_EXECUTION과 step 기록·파일 목록·지표, AI_SM_RUN, AI_SM_ASSIST_MESSAGE(그 실행에서 오간 대화),
   AI_IMPROVE_FAILURE, AI_BENCH_RUN_TASK와 그 채점 결과
+  v_request_id로 지울 때는 현업요청 검토 화면의 도우미 대화(AI_SM_ASSIST_MESSAGE 중 EXECUTION_ID가 '')도 지운다
 되돌리는 것
   본 실행(설계·개발)이 하나도 남지 않은 업무 요청은 상태를 확정(CONFIRMED)으로 되돌리고 이력을 남긴다.
   그래야 설계·개발 목록에서 빠지고 전산관리 화면에서 설계를 다시 시작할 수 있다.
@@ -79,6 +80,14 @@ BEGIN
     DELETE FROM AI_SM_ASSIST_MESSAGE WHERE EXECUTION_ID = ANY (v_ids);
     GET DIAGNOSTICS v_count = ROW_COUNT;
     RAISE NOTICE 'AI_SM_ASSIST_MESSAGE               : %', v_count;
+
+    -- 현업요청 검토 화면의 도우미 대화는 실행 ID가 ''로 저장된다.
+    -- 검토용 분석 문서를 두고 나눈 대화라, 실행을 지운 뒤 남으면 없는 문서를 이야기하게 된다.
+    IF v_request_id IS NOT NULL THEN
+        DELETE FROM AI_SM_ASSIST_MESSAGE WHERE REQUEST_ID = v_request_id AND EXECUTION_ID = '';
+        GET DIAGNOSTICS v_count = ROW_COUNT;
+        RAISE NOTICE 'AI_SM_ASSIST_MESSAGE (검토 화면)   : %', v_count;
+    END IF;
 
     DELETE FROM AI_SM_RUN WHERE EXECUTION_ID = ANY (v_ids);
     GET DIAGNOSTICS v_count = ROW_COUNT;
