@@ -4,7 +4,7 @@ dstone_ai 기본 데이터(사용자 관리). 02-create-table-postgresql-dstone-
 
 초기 관리자: admin / admin1234 (첫 로그인 때 비밀번호를 바꿔야 한다, PW_CHANGE_YN='Y')
 그룹과 권한
-  ADMIN(관리자)  → 권한 ADMIN(관리자 표시)   → 관리자 메뉴 전부
+  ADMIN(관리자)  → 권한 ADMIN(관리자 표시)   → 모든 메뉴
   BIZ(현업)      → 권한 SM_REQUEST           → SM > 현업요청(고객요청서 작성·목록)
   ITOPS(전산관리) → 권한 SM_OPS               → SM > 전산관리(검토·설계)
   DEV(개발)      → 권한 SM_DEV               → SM > 개발관리
@@ -16,14 +16,14 @@ INSERT INTO ai_management_user (USER_ID, USER_NAME, PASSWORD_ENC, USE_YN, PW_CHA
 ON CONFLICT (USER_ID) DO NOTHING;
 
 INSERT INTO ai_management_group (GROUP_ID, GROUP_NAME, DESCRIPTION, SORT_ORDER) VALUES
-    ('ADMIN', '관리자', '관리자 메뉴 전부', 10),
+    ('ADMIN', '관리자', '모든 메뉴', 10),
     ('BIZ',   '현업', '업무 요청을 올리는 사람', 20),
     ('ITOPS', '전산관리', '요청을 검토·승인하는 전산 담당', 30),
     ('DEV',   '개발', '개발과 개발 승인 담당', 40)
 ON CONFLICT (GROUP_ID) DO NOTHING;
 
 INSERT INTO ai_management_auth (AUTH_ID, AUTH_NAME, DESCRIPTION, ADMIN_YN, SORT_ORDER) VALUES
-    ('ADMIN',      '관리자', '관리자 메뉴, 남의 Workflow 실행 조작', 'Y', 10),
+    ('ADMIN',      '관리자', '모든 메뉴, 남의 Workflow 실행 조작', 'Y', 10),
     ('SM_REQUEST', 'SM 현업요청', 'SM > 현업요청', 'N', 20),
     ('SM_OPS',     'SM 전산관리', 'SM > 전산관리', 'N', 30),
     ('SM_DEV',     'SM 개발관리', 'SM > 개발관리', 'N', 40)
@@ -55,15 +55,11 @@ INSERT INTO ai_management_menu (MENU_ID, PARENT_ID, MENU_NAME, URL, ICON, SORT_O
     ('MG_PROJECT',  'ADMIN', '프로젝트관리',        '/ai/admin/management/project.html',   'folder',    99, 'Y', 'N')
 ON CONFLICT (MENU_ID) DO NOTHING;
 
+-- 관리자 권한(ADMIN_YN=Y)은 연결이 없어도 모든 메뉴를 보므로 여기에 적지 않는다
 INSERT INTO ai_management_auth_menu (AUTH_ID, MENU_ID) VALUES
-    ('ADMIN', 'WF_TEST'), ('ADMIN', 'WF_EXEC'), ('ADMIN', 'WF_DESIGNER'),
-    ('ADMIN', 'IM_TASK'),
-    ('ADMIN', 'IM_BENCH'),
-    ('ADMIN', 'MG_USER'), ('ADMIN', 'MG_GROUP'), ('ADMIN', 'MG_MENU'), ('ADMIN', 'MG_AUTH'), ('ADMIN', 'MG_PROJECT'),
     ('SM_REQUEST', 'SM_REQ_WRITE'), ('SM_REQUEST', 'SM_REQ_LIST'),
     ('SM_OPS', 'HOME'), ('SM_OPS', 'CHAT'), ('SM_OPS', 'SM_OPS_REVIEW'), ('SM_OPS', 'SM_OPS_DESIGN'),
-    ('SM_DEV', 'HOME'), ('SM_DEV', 'CHAT'), ('SM_DEV', 'SM_DEV_WORK'),
-    ('ADMIN', 'HOME'), ('ADMIN', 'CHAT')
+    ('SM_DEV', 'HOME'), ('SM_DEV', 'CHAT'), ('SM_DEV', 'SM_DEV_WORK')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO ai_management_group_auth (GROUP_ID, AUTH_ID) VALUES

@@ -44,7 +44,7 @@
          WHERE GU.USER_ID = #{userId}
     </select>
 
-    <!-- 사용자가 볼 수 있는 메뉴(모두에게 보이는 메뉴 + 권한으로 받은 메뉴). 묶음(부모)은 서비스가 붙인다 -->
+    <!-- 사용자가 볼 수 있는 메뉴(모두에게 보이는 메뉴 + 권한으로 받은 메뉴, 관리자 권한이 있으면 전부). 묶음(부모)은 서비스가 붙인다 -->
     <select id="selectUserMenuIds" parameterType="java.util.Map" resultType="string">
         SELECT M.MENU_ID
           FROM ${tp}menu M
@@ -54,7 +54,12 @@
                                    FROM ${tp}auth_menu AM
                                    JOIN ${tp}group_auth GA ON GA.AUTH_ID = AM.AUTH_ID
                                    JOIN ${tp}group_user GU ON GU.GROUP_ID = GA.GROUP_ID
-                                  WHERE GU.USER_ID = #{userId}))
+                                  WHERE GU.USER_ID = #{userId})
+                OR EXISTS (SELECT 1
+                             FROM ${tp}auth A
+                             JOIN ${tp}group_auth GA ON GA.AUTH_ID = A.AUTH_ID
+                             JOIN ${tp}group_user GU ON GU.GROUP_ID = GA.GROUP_ID
+                            WHERE GU.USER_ID = #{userId} AND A.ADMIN_YN = 'Y'))
     </select>
 
     <!-- ===================== 사용자 ===================== -->

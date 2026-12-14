@@ -162,7 +162,7 @@
 			key: "authId",
 			head: ["권한 ID", "이름", "설명", "관리자", "순서", "메뉴"],
 			cells: function (r) {
-				return [r.authId, r.authName, r.description || "", yn(r.adminYn), r.sortOrder, split(r.menuIds).join(", ") || "-"];
+				return [r.authId, r.authName, r.description || "", yn(r.adminYn), r.sortOrder, r.adminYn === "Y" ? "전체" : split(r.menuIds).join(", ") || "-"];
 			},
 			form: function (r) {
 				var isNew = !r;
@@ -170,7 +170,7 @@
 				return field("권한 ID", input("f-authId", r.authId, isNew ? "" : "readonly"))
 					+ field("이름", input("f-authName", r.authName))
 					+ field("설명", input("f-description", r.description))
-					+ field("관리자 권한", select("f-adminYn", [["N", "아니오"], ["Y", "예(관리 화면, 남의 실행 조작)"]], r.adminYn))
+					+ field("관리자 권한", select("f-adminYn", [["N", "아니오"], ["Y", "예(모든 메뉴, 관리 화면, 남의 실행 조작)"]], r.adminYn))
 					+ field("순서", input("f-sortOrder", r.sortOrder))
 					+ field("메뉴", checks("menuIds", menuTree(lookups.menus).map(function (t) {
 						return { value: t.menu.menuId, depth: t.depth, label: t.menu.menuName + (t.menu.url ? "" : " (묶음)") + (t.menu.allUsersYn === "Y" ? " · 모두에게 보임" : "") };
@@ -249,11 +249,23 @@
 		renderForm();
 	}
 
+	/** 관리자 권한은 모든 메뉴를 보므로 고를 것이 없다. 메뉴 칸을 감춘다 */
+	function toggleMenus() {
+		var admin = document.getElementById("f-adminYn");
+		var menu = form.querySelector("input[name=menuIds]");
+		if (admin && menu) {
+			menu.closest("tr").hidden = admin.value === "Y";
+		}
+	}
+
+	form.addEventListener("change", toggleMenus);
+
 	function renderForm() {
 		document.getElementById("mg-form-title").textContent = editing ? "고치기: " + editing[def.key] : "새로 만들기";
 		form.querySelector("tbody").innerHTML = def.form(editing);
 		document.getElementById("mg-extra").innerHTML = def.extra ? def.extra(editing) : "";
 		document.getElementById("mg-delete").hidden = !editing;
+		toggleMenus();
 	}
 
 	function pick(key) {
