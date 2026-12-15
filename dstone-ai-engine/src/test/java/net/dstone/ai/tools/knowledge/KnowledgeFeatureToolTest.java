@@ -51,6 +51,25 @@ public class KnowledgeFeatureToolTest {
 	}
 
 	@Test
+	void 경로_뒤_괄호_설명_안의_쉼표에서_줄이_갈리지_않는다() {
+		List<String> entries = KnowledgeFeatureTool.splitEntries("## 참고 기능\n\n- `C:\\src\\views\\ContractList.vue` (계약 목록, `/ctr/contracts`)\n- `C:\\src\\views\\ContractDetail.vue` (계약 상세, `/ctr/contracts/:ctrId`)\n- src/app/(group)/page.tsx\n");
+		assertThat(entries).containsExactly("C:\\src\\views\\ContractList.vue", "C:\\src\\views\\ContractDetail.vue", "src/app/(group)/page.tsx");
+	}
+
+	@Test
+	void 소스_루트_아래_절대경로는_상대경로로_바꾼다() {
+		List<String> entries = new ArrayList<String>();
+		entries.add("C:\\Users\\me\\rev\\ab12\\src\\frontend\\views\\A.vue");
+		entries.add("c:/users/me/rev/ab12/src/frontend/views/B.vue");
+		entries.add("/ctr/contracts");
+		entries.add("D:\\other\\C.vue");
+		entries.add("frontend/views/A.vue");
+		assertThat(KnowledgeFeatureTool.relativeToRoot(entries, "C:\\Users\\me\\rev\\ab12\\src\\"))
+			.containsExactly("frontend/views/A.vue", "frontend/views/B.vue", "/ctr/contracts", "D:/other/C.vue");
+		assertThat(KnowledgeFeatureTool.relativeToRoot(entries, null)).isSameAs(entries);
+	}
+
+	@Test
 	void 원본에서_줄_범위대로_옮기고_한도를_넘으면_위치만_적는다() throws Exception {
 		this.write("web/views/board/list.jsp", "<html>\n" + "<div>list</div>\n".repeat(300) + "</html>\n");
 		this.write("src/BoardController.java", "class C {\n  Object list(Vo vo) {\n    return dao.select(vo);\n  }\n}\n");

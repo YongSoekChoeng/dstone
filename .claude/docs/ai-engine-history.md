@@ -139,3 +139,10 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - `deleteWorkFile` 추가(작업 폴더 안의 파일만). sm 개발·자동 수정 Agent가 받는다.
 - sm 설계 Agent: 데이터 INSERT/UPDATE도 03-3에 적는다.
 - 남은 것: 데이터만 바꾼 작업의 테스트 DB 반영·검증, Agent 변경의 실제 실행 3회 확인.
+
+## 2026-12-15 knowledgeFeatureCode 시작점 읽기 (REQ-20261215-001)
+
+- 증상: 설계 실행의 "33-참고 기능 코드 모으기"가 "시작점에 맞는 화면이나 주소를 분석 결과에서 찾지 못했습니다"로 실패하고 참고 코드 없이 설계로 넘어갔다.
+- 원인 둘: 영향도분석서 줄이 "`절대경로` (계약 목록, `/ctr/contracts`)"라서 괄호 설명 안의 쉼표에서 줄이 갈려 `/ctr/contracts`)` 같은 조각이 시작점이 됐고, 절대경로는 분석 결과(상대경로만 있음)에서 찾지 못했다.
+- 고침: `KnowledgeFeatureTool.splitEntries`가 공백 뒤 괄호 설명을 먼저 뺀다(`(group)/page.tsx` 같은 경로는 그대로). `relativeToRoot`가 sourceRoot 아래 절대경로를 상대경로로 바꾼다(`\`·`/`와 대소문자 무시). 단위 테스트 2건 추가(8건 통과).
+- 확인: 실행 중인 엔진은 Windows 쪽이라 새 코드가 반영되려면 재시작해야 한다. 같은 요청을 다시 돌려 "33-참고 기능 코드 모으기"가 통과하는지 확인할 것.

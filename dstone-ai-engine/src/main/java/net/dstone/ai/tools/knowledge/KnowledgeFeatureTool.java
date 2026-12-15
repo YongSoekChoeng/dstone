@@ -97,7 +97,7 @@ public class KnowledgeFeatureTool extends BaseObject {
 	@ReplaySafe(read = { "sourceRoot" }, write = { "outputFile" })
 	@Tool(description = "본뜰 기존 기능 하나를 dstone-knowledge의 분석 결과로 화면부터 SQL까지(팝업 화면 포함) 모아 원본 코드 그대로 outputFile에 Markdown으로 쓴다. "
 		+ "sourceRoot를 주면 그 폴더에서 코드를 읽고, 비우면 dstone-knowledge가 분석한 원문을 받아 쓴다(다른 프로젝트를 참고할 때). "
-		+ "entries에는 그 기능의 화면 파일 경로나 주소(/로 시작)를 한 줄에 하나씩 준다. 결과로 저장한 파일, 넣은 것의 수, 찾지 못한 시작점을 돌려준다. "
+		+ "entries에는 그 기능의 화면 파일 경로나 주소(/로 시작)를 한 줄에 하나씩 준다(sourceRoot 아래의 절대경로는 상대경로로 바꿔 찾고, 공백 뒤 괄호 설명은 무시한다). 결과로 저장한 파일, 넣은 것의 수, 찾지 못한 시작점을 돌려준다. "
 		+ "optional이 true면 본뜰 기능이 없어도 실패가 아니며 파일을 만들지 않는다.")
 	public Map<String, Object> knowledgeFeatureCode(
 			@ToolParam(description = "프로젝트 ID(dstone-knowledge에 분석해 둔 것)") String projectId,
@@ -121,7 +121,7 @@ public class KnowledgeFeatureTool extends BaseObject {
 			sourceRoot = null;
 			sourceRevision = null;
 		}
-		List<String> entryList = splitEntries(entries);
+		List<String> entryList = relativeToRoot(splitEntries(entries), sourceRoot);
 		if (entryList.isEmpty()) {
 			return Boolean.TRUE.equals(optional) ? nothing(result, "본뜰 기능의 시작점이 없어 문서를 만들지 않았습니다.")
 				: fail(result, "본뜰 기능의 시작점(entries)이 비어 있습니다.");
@@ -590,13 +590,19 @@ public class KnowledgeFeatureTool extends BaseObject {
 		return ids;
 	}
 
-	/** 한 줄에 하나(쉼표로 이어도 됨). 목록 기호, 백틱, 따옴표, 빈 줄과 제목 줄은 뺀다 */
+	/**
+	 * <pre>
+	 * 한 줄에 하나(쉼표로 이어도 됨). 목록 기호, 백틱, 따옴표, 빈 줄과 제목 줄은 뺀다.
+	 * 공백 뒤에 붙은 "(계약 목록, /ctr/contracts)" 같은 괄호 설명은 쉼표째로 먼저 뺀다.
+	 * 안 그러면 설명 안의 쉼표에서 줄이 갈려 설명 조각이 시작점으로 들어간다. 경로 안의 "(group)/page.tsx"는 공백 뒤가 아니라서 남는다.
+	 * </pre>
+	 */
 	static List<String> splitEntries(String entries) {
 		List<String> list = new ArrayList<String>();
 		if (entries == null) {
 			return list;
 		}
-		String[] lines = entries.replace("\r\n", "\n").split("[\n,]");
+		String[] lines = entries.replace("\r\n", "\n").replaceAll("\\s\\([^()\\n]*\\)", " ").split("[\n,]");
 		for (int i = 0; i < lines.length; i++) {
 			String value = lines[i].trim();
 			if (value.startsWith("#")) {
@@ -617,6 +623,35 @@ public class KnowledgeFeatureTool extends BaseObject {
 			boolean pathLike = value.contains("/") || value.matches("[^\\s()]+\\.[A-Za-z0-9]+");
 			if (!value.isEmpty() && pathLike && !value.startsWith("(") && !list.contains(value)) {
 				list.add(value);
+			}
+		}
+		return list;
+	}
+
+	/**
+	 * <pre>
+	 * 시작점이 sourceRoot 아래의 절대경로면 sourceRoot를 뗀 상대경로로 바꾼다.
+	 * 분석 결과에는 상대경로만 있어서 절대경로로는 찾지 못한다. 구분자(\\ /)와 드라이브 글자의 대소문자는 가리지 않는다.
+	 * sourceRoot 밖의 경로와 주소(/로 시작하되 sourceRoot로 시작하지 않는 것)는 그대로 둔다.
+	 * </pre>
+	 */
+	static List<String> relativeToRoot(List<String> entryList, String sourceRoot) {
+		if (StringUtil.isEmpty(sourceRoot)) {
+			return entryList;
+		}
+		String root = sourceRoot.trim().replace('\\', '/');
+		while (root.endsWith("/")) {
+			root = root.substring(0, root.length() - 1);
+		}
+		List<String> list = new ArrayList<String>();
+		for (int i = 0; i < entryList.size(); i++) {
+			String entry = entryList.get(i);
+			String slashed = entry.replace('\\', '/');
+			if (!root.isEmpty() && slashed.length() > root.length() + 1 && slashed.regionMatches(true, 0, root, 0, root.length()) && slashed.charAt(root.length()) == '/') {
+				slashed = slashed.substring(root.length() + 1);
+			}
+			if (!list.contains(slashed)) {
+				list.add(slashed);
 			}
 		}
 		return list;
