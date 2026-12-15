@@ -616,3 +616,26 @@ step 10950 REVIEW step104 success=true 0s</event>
 **남은 지적: T-05는 이번에도 종류가 `STATEMENT`입니다.** **22-변경 대상 검사**가 똑같이 "새로 만드는 SQL이면 FILE로 적으라"고 걸렸습니다. 이어지는 단계가 이번에는 고치는지 보겠습니다. 이 항목은 이번 분석에서도 고쳐지지 않으면 승인 때 [영향도 수정]에 적는 것이 좋겠습니다.
 
 **"담당자 판정 기준"**은 영향도에 결정 사항으로도 남지 않았습니다. 앞 실행에는 있었는데 이번 문서에서 사라졌습니다. T-03은 "권한 제한을 추가한다"만 적혀 있어서, 기준이 정해지지 않은 채 설계로 넘어갈 수 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10951 REVIEW step104.fix success=true 14s
+step 10952 REVIEW step98 success=true 0s
+step 10953 REVIEW step104 success=true 0s
+step 10954 REVIEW step121 success=true 0s
+step 10955 REVIEW step123 success=true 0s
+step 10956 REVIEW step99 success=true 3s</event>
+</task-notification>
+
+---
+
+## 답변
+
+이번에는 **T-05**가 고쳐졌습니다. **28-변경 대상 고치기**가 종류를 `STATEMENT`에서 `FILE`로, 대상을 `ContractMapper.xml`로 바꿨고, 재검사는 문제 없이 통과했습니다. 변경 대상 6줄이 모두 정상으로 읽혀서 **23-영향 후보 모으기**도 이전처럼 실패 없이 끝났습니다. 후보는 4건이고 모두 판정 대상입니다.
+
+지금은 **24-영향 후보 판정** 중입니다. 판정이 끝나면 영향도 승인 대기에 들어가는데, 그때 이번 문서의 전체 내용을 정리하겠습니다.
