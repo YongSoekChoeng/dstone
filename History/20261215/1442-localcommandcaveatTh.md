@@ -165,3 +165,38 @@ step 10902 REVIEW step104 success=true 1s</event>
 **제가 본 빈틈:** 문서에 "이력 테이블 없음"이라고 적었지만, **신규** 절에는 새 이력 테이블(DDL)이 빠져 있습니다. 설계에서 챙겨졌는지 확인할 항목입니다.
 
 **22-변경 대상 검사**는 T-01을 테이블이 아니라 칸(COLUMN) 단위로 적으라고 지적했고, 지금 문서에는 반영돼 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>run REVIEW sm-workflow FAILED step[step122] 실행 중 예외가 발생했습니다 - step122[0] - 402: This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits. (원인: Un
+step 10903 REVIEW step104.fix success=true 8s
+step 10904 REVIEW step98 success=true 0s
+step 10905 REVIEW step104 success=true 0s
+step 10906 REVIEW step121 success=true 0s
+step 10907 REVIEW step122[0] success=false 0s 402: This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.</event>
+</task-notification>
+
+---
+
+## 답변
+
+실패 원인을 확인했고 재개 방법까지 찾아 정리합니다.
+
+**검토용 분석이 14:41:55에 실패했습니다.** **바꾸지 않는 행동이 기존 코드로 되는지 확인** 단계에서 OpenRouter가 `402`(크레딧 부족)를 돌려줬습니다.
+
+> This request would exceed your available credits given your current in-flight requests.
+
+- **원인:** 이 단계는 4건을 동시에 호출했고, 같은 시간에 돌던 다른 실행은 없었습니다. OpenRouter가 진행 중인 요청의 예상 비용까지 잡으면서 잔액을 넘긴 것으로 보입니다. 모델 설정의 `max-tokens`가 60000이라 건당 예약액이 커졌을 가능성이 있습니다(추정). 잔액은 확인하지 않았습니다.
+- **재시도되지 않은 이유:** 이 단계에 `onFailure`가 있지만, 엔진은 외부 연결 같은 시스템 오류는 그리로 보내지 않고 바로 실패 처리합니다.
+- **남은 것:** 앞 단계 결과와 `02.impact.md`는 그대로 있습니다. T-01 칸 지적도 수정이 끝났습니다.
+
+**재개 방법**
+1. OpenRouter에 크레딧을 충전합니다.
+2. `pm1` 실행 화면에서 **[이 단계부터 이어서 실행]**을 누릅니다. 처음부터 다시 돌릴 필요는 없습니다.
+
+잔액이 조금 남아 있다면 충전 없이 다시 눌러도 통과할 수 있지만, 뒤 단계에서 또 멈출 수 있습니다. 동시 호출 수(`llm.gate`의 `openai.max-concurrent`, 지금 10)나 `max-tokens`를 낮추는 방법도 있습니다. 설정은 바꾸지 않았고 재개도 직접 하지 않았으니, 원하시면 말씀해 주세요.
