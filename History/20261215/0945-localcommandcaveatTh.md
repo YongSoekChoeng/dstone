@@ -826,3 +826,26 @@ customer1이 확정해서 요청 상태가 `CONFIRMED`가 됐습니다. 이제 �
 - 다음은 이 표를 고치는 Agent(`document-revise-agent`)가 맡을 것으로 보입니다.
 
 검토 화면의 도우미가 제안한 형식이 이 검사 규칙과 맞지 않았던 셈입니다. 도우미는 변경 대상 표의 모양(신규 테이블은 FILE(DDL))을 모르고 제안했습니다. 나중에 도우미 쪽에서 함께 다룰 거리로 적어 두겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[09:45:30] MAIN step106 AGENT document-revise-agent OK 11.1s
+[09:45:30] MAIN step98 TOOL readMarkdownTable OK 0.0s
+[09:45:30] MAIN step104 TOOL knowledgeCheckTargets OK 0.4s</event>
+</task-notification>
+
+---
+
+## 답변
+
+`document-revise-agent`가 11초 만에 T-08을 고쳤고, 다시 검사해서 통과했습니다.
+
+- T-08을 `TABLE`에서 **`FILE(DDL)`**로 바꾸고, 고칠 파일로 `db/03-biz-schema.sql`을 적었습니다.
+- T-08을 가리키던 T-05·T-06의 표현도 "T-08 DDL 신규 테이블"로 맞췄습니다.
+
+다음은 영향 후보를 모아 판정하고, 30-영향도 분석 승인에서 설계자(arch1)를 기다릴 차례입니다. 승인에 오면 B-03(기간 겹침·빔)과 지급주기 코드 문제를 바로잡을 [영향도 수정] 의견 초안을 드리겠습니다.
