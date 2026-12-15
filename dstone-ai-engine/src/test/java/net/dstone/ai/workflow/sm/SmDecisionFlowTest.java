@@ -43,6 +43,10 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	private static final String NOW = "20261120-0951";
 
 	/** 요구 명세 Agent(sm-requirement-analyze-agent)의 답 예입니다. */
+	/** 데이터 범위 Agent(step125)의 답: 컬럼 하나와 모르는 값의 질문 하나 */
+	private static final String DATA_SCOPE = "{\"columns\": [{\"behavior\": \"B-01\", \"column\": \"TB_BOARD.BOARD_TYPE\", \"values\": \"01 이미지(120) 대상, 빈 값(3) 모름\"}],"
+		+ " \"questions\": [{\"id\": \"Q-D1\", \"about\": \"B-01 TB_BOARD.BOARD_TYPE\", \"text\": \"유형이 빈 글 3건도 보일까요?\", \"default\": \"보이지 않는다\"}]}";
+
 	private static final String SPEC = "{\"projectId\": \"myApp\", \"summary\": \"이미지 게시판\","
 		+ " \"requests\": [{\"id\": \"R-01\", \"title\": \"게시판\", \"text\": \"이미지 게시판\", \"types\": [\"목록·등록형\"]}],"
 		+ " \"screens\": [{\"id\": \"S-01\", \"name\": \"목록\", \"entries\": [\"메뉴 게시판\"],"
@@ -101,6 +105,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		Path folder = this.folder();
 		this.chatModel.answer(SPEC.replace("목록이 보인다", "목록에 10건씩 보인다"));
+		this.chatModel.answer(DATA_SCOPE);
 
 		WorkflowStepper flow = this.atStep("step06");
 		flow.put("spec", this.json(SPEC));
@@ -116,18 +121,23 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 			.contains("목록이 보인다").contains("[Skill: spec-checklist]");
 
 		// 원본 JSON을 저장하고, ID 연결을 검사하고(문제 없음), 사람이 읽을 문서를 그린다.
-		for (String stepId : List.of("step88", "step89", "step92", "step93", "step94")) {
+		for (String stepId : List.of("step88", "step89", "step125", "step92", "step93", "step94")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
 		assertThat(flow.currentStepId()).isEqualTo("step04");
+		// 데이터 범위 Agent는 규칙 행동과 결정을 받는다
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("B-01").contains("B-01 확인 기준을 10건씩으로");
 		assertThat(Files.readString(folder.resolve("01.customer_requirement.json"), StandardCharsets.UTF_8)).contains("목록에 10건씩 보인다");
 		String doc = Files.readString(folder.resolve("01.customer_requirement.md"), StandardCharsets.UTF_8);
 		assertThat(doc).contains("- 프로젝트ID: myApp").contains("| B-01 | R-01 | S-01 | 동작 | 메뉴로 들어옴 | 목록을 조회한다 |  | 명시 | 목록에 10건씩 보인다 |")
-			.contains("| B-02 | R-01 | S-01 | 동작 | 빈 줄 클릭 |").contains("| Q-01 | B-02 | 빈 줄 클릭을 막을까요? | 막지 않는다 |");
+			.contains("| B-02 | R-01 | S-01 | 동작 | 빈 줄 클릭 |").contains("| Q-01 | B-02 | 빈 줄 클릭을 막을까요? | 막지 않는다 |")
+			.contains("| B-01 | TB_BOARD.BOARD_TYPE | 01 이미지(120) 대상, 빈 값(3) 모름 |")
+			.contains("| Q-D1 | B-01 TB_BOARD.BOARD_TYPE | 유형이 빈 글 3건도 보일까요? | 보이지 않는다 |");
 		// 승인 화면에는 요청서에 없던 행동(함축·추정)과 질문만 간다.
 		String digest = String.valueOf(flow.state("specDigest"));
-		assertThat(digest).contains("B-02(함축) 빈 줄 클릭 → 등록 팝업을 연다").contains("질문 Q-01").doesNotContain("B-01");
+		assertThat(digest).contains("B-02(함축) 빈 줄 클릭 → 등록 팝업을 연다").contains("질문 Q-01").contains("질문 Q-D1: 유형이 빈 글 3건도 보일까요? → 답이 없으면 보이지 않는다")
+			.doesNotContain("B-01");
 	}
 
 	@Test
@@ -151,7 +161,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
-		assertThat(flow.currentStepId()).isEqualTo("step92");
+		assertThat(flow.currentStepId()).isEqualTo("step125");
 		assertThat(this.chatModel.prompts()).hasSize(1);
 	}
 
@@ -167,6 +177,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 			.replace("\"quote\": \"이미지 게시판\"", "\"quote\": \"사진 게시판\"");
 		String fixed = SPEC.replace("\"check\": \"팝업이 열린다\"}],", "\"check\": \"팝업이 열린다\"}" + rule.replace("EXAMPLES", examples));
 		this.chatModel.answer(fixed);
+		this.chatModel.answer("{\"columns\": [], \"questions\": [], \"note\": \"등록된 개발 DB가 없음\"}");
 
 		WorkflowStepper flow = this.atStep("step88");
 		flow.put("spec", this.json(broken));
@@ -179,10 +190,12 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 			.contains("인용(quote)이 요청서와 사람의 결정에 그대로 없습니다").contains("B-01 \\\"사진 게시판\\\"");
 		flow.step("step88");
 		flow.step("step89");
-		assertThat(flow.currentStepId()).isEqualTo("step92");
+		assertThat(flow.currentStepId()).isEqualTo("step125");
+		flow.step("step125");
 		flow.step("step92");
 		String doc = Files.readString(folder.resolve("01.customer_requirement.md"), StandardCharsets.UTF_8);
-		assertThat(doc).contains("| B-03-예1 | 경계 | 제목 한 글자 | 저장 | 저장된다 |").contains("B-01(명시): 이미지 게시판 — 인용: \"이미지 게시판\"");
+		assertThat(doc).contains("| B-03-예1 | 경계 | 제목 한 글자 | 저장 | 저장된다 |").contains("B-01(명시): 이미지 게시판 — 인용: \"이미지 게시판\"")
+			.contains("| - | - | 없음 등록된 개발 DB가 없음 |");
 	}
 
 	@Test
@@ -261,13 +274,14 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		this.folder();
 		// 인용(quote)은 요청서의 말이어야 기계 검사를 지나므로 그대로 둔다
 		this.chatModel.answer(SPEC.replace("이미지 게시판", "외부 고객 회원가입").replace("\"quote\": \"외부 고객 회원가입\"", "\"quote\": \"이미지 게시판\""));
+		this.chatModel.answer(DATA_SCOPE);
 		this.chatModel.answer("{\"pass\": true, \"reason\": \"문제 없음\"}");
 
 		WorkflowStepper flow = this.atStep("step06");
 		flow.put("spec", this.json(SPEC));
 		flow.step("step06");
 		flow.decide("요구사항분석서 수정", "회원은 외부 고객입니다");
-		for (String stepId : List.of("step39", "step88", "step89", "step92", "step93", "step94", "step04", "step05")) {
+		for (String stepId : List.of("step39", "step88", "step89", "step125", "step92", "step93", "step94", "step04", "step05")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}

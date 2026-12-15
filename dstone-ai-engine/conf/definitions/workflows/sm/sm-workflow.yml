@@ -5,7 +5,8 @@
 # [흐름 한눈에 보기] name 앞 번호가 흐름 순서입니다(괄호는 step id). 디자이너가 [검사]·[저장] 때 다시 매깁니다.
 #   01~04  준비         요청서, 프로젝트ID, 요청서의 리비전(없으면 빈 값), 프로젝트 리비전(step01, 02, 120, 59). 작업 시각은 settings.startTime이 넣습니다
 #   05~08  이어받기     앞선 실행의 문서가 있으면 가져와(step80) 요구 명세를 요청서에 맞춤(step85, 95, 84)
-#   09~16  요구 명세     분석(이어받았으면 건너뜀, step03) → JSON 저장(step88) → ID 연결 검사(step89, 걸리면 같은 step의 fix로 고침) → 문서 그리기(step92)
+#   09~16  요구 명세     분석(이어받았으면 건너뜀, step03) → JSON 저장(step88) → ID 연결 검사(step89, 걸리면 같은 step의 fix로 고침)
+#                → 규칙 행동이 거르는 컬럼의 실제 값 분포(step125, 모르는 값은 질문) → 문서 그리기(step92)
 #                → 승인에 보일 함축·추정과 질문 요약(step93, 94) → 문서 읽기(step04) → 리뷰(step05)
 #   17~20  영향도        분석서가 있으면 기준 사본과 비교해 명세가 바뀐 곳만 맞추고(step111, 38) 없으면 새로 씀(step08). 기준 사본 남기기(step108).
 #                승인하는 사람이 볼 수 있게 참고 기능 코드를 한 번 모음(step78, 79)
@@ -377,8 +378,8 @@ steps:
           label: id
           message: 인용(quote)이 요청서와 사람의 결정에 그대로 없습니다. 원문을 고치지 말고 옮기거나, 원문에 없으면 근거를 함축이나 추정으로 바꾸세요
     save: specCheck
-    next: step92
-    onFailure: step92
+    next: step125
+    onFailure: step125
     fix:
       name: 91-요구 명세 연결 고치기
       agent: sm-requirement-analyze-agent
@@ -394,14 +395,31 @@ steps:
       saveError: specFixError
       recheck: step88
 
+
+  - id: step125
+    name: 규칙 행동의 데이터 범위 확인
+    type: AGENT
+    agent: sm-data-scope-agent
+    with:
+      project_id: ${state.projectId}
+      source_dir: ${state.projectRevision.sourceRoot:}
+      behaviors: ${state.spec.behaviors}
+      history: ${decisions:}
+    save: dataScope
+    saveError: dataScopeError
+    next: step92
+    onFailure: step92
   - id: step92
     name: 12-요구 명세 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
-      data: ${state.spec}
+      data:
+        spec: ${state.spec}
+        dataScope: ${state.dataScope:}
       outputFile: ${input}/${state.now}/01.customer_requirement.md
       template: |
+        {{#spec}}
         # 요구 명세(고객요구사항분석서)
 
         - 프로젝트ID: {{projectId}}
@@ -461,6 +479,18 @@ steps:
         {{/examples}}
         {{/behaviors}}
 
+        ### 규칙 행동의 데이터 범위
+        규칙이 거르는 컬럼에 개발 DB에서 실제로 있는 값과 건수입니다. 설계와 동작 검증은 대상 밖 값과 빈 값도 다룹니다.
+
+        | 행동 | 컬럼 | 값(건수)과 대상 여부 |
+        |---|---|---|
+        {{#dataScope.columns}}
+        | {{behavior}} | {{column}} | {{values}} |
+        {{/dataScope.columns}}
+        {{^dataScope.columns}}
+        | - | - | 없음 {{dataScope.note}} |
+        {{/dataScope.columns}}
+
         ## 질문(결정 필요 사항)
         답하지 않으면 기본안대로 진행합니다.
 
@@ -469,8 +499,13 @@ steps:
         {{#questions}}
         | {{id}} | {{about}} | {{text}} | {{default}} |
         {{/questions}}
+        {{#dataScope.questions}}
+        | {{id}} | {{about}} | {{text}} | {{default}} |
+        {{/dataScope.questions}}
         {{^questions}}
+        {{^dataScope.questions}}
         | - | - | 없음 | - |
+        {{/dataScope.questions}}
         {{/questions}}
 
         ## 범위 밖
@@ -488,6 +523,7 @@ steps:
         {{^changes}}
         없음
         {{/changes}}
+        {{/spec}}
     next: step93
     onFailure: FAIL
 
@@ -511,6 +547,7 @@ steps:
       data:
         items: ${state.specGuess}
         questions: ${state.spec.questions:}
+        dataQuestions: ${state.dataScope.questions:}
       template: |
         {{#items}}
         {{id}}({{basis}}) {{{when}}} → {{{then}}}
@@ -518,6 +555,9 @@ steps:
         {{#questions}}
         질문 {{id}}: {{{text}}} → 답이 없으면 {{{default}}}
         {{/questions}}
+        {{#dataQuestions}}
+        질문 {{id}}: {{{text}}} → 답이 없으면 {{{default}}}
+        {{/dataQuestions}}
     save: specDigest
     next: step04
     onFailure: step04
@@ -1911,6 +1951,8 @@ state:
   claimChecks: 그 행동마다 기존 코드로 되는지 확인한 기록(step122 forEach, 항목마다 {item, result{id, verdict, evidence, line}, success, error})
   claimCheck: 확인 결과 정리(step123, checkData. problems = 기존 코드로 되지 않는 것, notices = 확인하지 못한 것). 승인 화면에 보인다
   claimFixError: 변경 대상 표에 빠진 행동을 더하는 Agent(step123의 fix)가 실패한 사유
+  dataScope: 규칙 행동이 거르는 컬럼의 실제 값 분포와 대상 여부(step125, sm-data-scope-agent의 답 {columns, questions, note}). 명세 문서의 데이터 범위 절과 영향도 승인의 질문에 보인다
+  dataScopeError: 데이터 범위 확인 Agent(step125)가 실패한 사유. 실패해도 명세 문서는 데이터 범위 없이 그린다
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)
   impactCandidatesError: 변경 대상 표를 읽거나 영향 후보를 모으지 못한 이유(step98, 99)

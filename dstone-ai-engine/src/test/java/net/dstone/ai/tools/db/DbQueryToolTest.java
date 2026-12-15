@@ -51,6 +51,7 @@ class DbQueryToolTest {
 
 	@AfterEach
 	void tearDown() throws Exception {
+		this.keeper.createStatement().execute("DROP TABLE IF EXISTS TB_PRD");
 		this.tool.destroy();
 		this.keeper.close();
 	}
@@ -106,6 +107,38 @@ class DbQueryToolTest {
 	@Test
 	void SQL_오류는_실패_문구로_돌려준다() {
 		assertThat(this.tool.dbQuery("test-db", "SELECT NO_SUCH_COLUMN FROM TB_USER", null)).startsWith("실패: 쿼리 실행 오류");
+	}
+
+	@Test
+	void 컬럼마다_값_분포를_주고_비밀번호_컬럼은_건수만_준다() throws Exception {
+		Statement st = this.keeper.createStatement();
+		st.execute("DROP TABLE IF EXISTS TB_CTR");
+		st.execute("CREATE TABLE TB_CTR (CTR_NO INT PRIMARY KEY, PAY_CYCLE VARCHAR(2), STATUS VARCHAR(2) NOT NULL)");
+		st.execute("COMMENT ON COLUMN TB_CTR.PAY_CYCLE IS '납입주기'");
+		st.execute("DROP TABLE IF EXISTS TB_PRD");
+		st.execute("CREATE TABLE TB_PRD (PRD_NO INT PRIMARY KEY, STATUS VARCHAR(2))");
+		st.execute("COMMENT ON COLUMN TB_PRD.STATUS IS '상태 30 정상, 90 해지'");
+		st.execute("INSERT INTO TB_CTR VALUES (1, '01', '30'), (2, '01', '30'), (3, '12', '30'), (4, NULL, '90'), (5, '00', '30')");
+		st.close();
+
+		String result = this.tool.dbProfileColumns("test-db", "tb_ctr", "pay_cycle, STATUS, NO_SUCH", null, null);
+		assertThat(result).contains("컬럼 PAY_CYCLE (CHARACTER VARYING(2), NULL 허용, 납입주기)");
+		assertThat(result).contains("1) 5 | 4");
+		assertThat(result).contains("1) 01 | 2");
+		assertThat(result).contains("컬럼 STATUS").contains("1) 30 | 4").contains("2) 90 | 1");
+		// 코멘트가 없는 컬럼은 같은 이름 컬럼의 코멘트를 함께 준다
+		assertThat(result).contains("코멘트 없음. 같은 이름 컬럼의 코멘트: TB_PRD \"상태 30 정상, 90 해지\"");
+		assertThat(result).doesNotContain("TB_PRD \"납입주기");
+		assertThat(result).contains("컬럼 NO_SUCH: 없음");
+		// 값 수는 dbQuery 상한(3)을 넘지 않는다
+		assertThat(result).contains("3행까지만 보였습니다");
+
+		String masked = this.tool.dbProfileColumns("test-db", "TB_USER", "PASSWORD", null, null);
+		assertThat(masked).contains("1) 5 | 5").contains("가리는 컬럼이라").doesNotContain("secret");
+
+		// 이름은 메타데이터에서 찾은 것만 쓴다
+		assertThat(this.tool.dbProfileColumns("test-db", "TB_USER; DROP TABLE TB_USER", "USER_ID", null, null)).startsWith("실패: 테이블이 없습니다");
+		assertThat(this.tool.dbProfileColumns("test-db", "TB_USER", "a,b,c,d,e,f,g,h,i,j,k", null, null)).startsWith("실패: 컬럼은 한 번에 10개까지");
 	}
 
 }

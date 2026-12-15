@@ -34,7 +34,7 @@ public class TestServerRegistry implements ToolCallCheck {
 	/** 테스트 DB 별칭의 앞부분 */
 	public static final String ALIAS_PREFIX = "test-";
 
-	private static final Set<String> DB_TOOLS = Set.of("dbQuery", "dbListTables", "dbDescribeTable");
+	private static final Set<String> DB_TOOLS = Set.of("dbQuery", "dbListTables", "dbDescribeTable", "dbProfileColumns");
 	private static final String BROWSER = "browser_";
 	private static final String NAVIGATE = "browser_navigate";
 	private static final ObjectMapper JSON = new ObjectMapper();

@@ -50,6 +50,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   dbListTables        테이블 / 뷰 목록
  *   dbDescribeTable     테이블 하나의 컬럼, 타입, PK, 코멘트
  *   dbQuery             조회(SELECT) 문장 하나 실행
+ *   dbProfileColumns    컬럼마다 값 분포(값별 건수 상위 몇 개, 빈 값 수). 규칙이 어느 데이터에 걸리는지 볼 때
  *
  * 테스트 서버가 떠 있는 동안에는 테스트 DB도 별칭 "test-…"로 조회합니다(tools.build.testserver.TestServerRegistry).
  * 그 별칭의 dbQuery는 테스트 서버 안의 같은 연결에서 실행해 커밋하지 않은 테스트 데이터가 보입니다. 테이블·구조 조회는 개발 DB로 합니다.
@@ -85,6 +86,13 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 
 	/** 설정(mask-columns)이 없을 때 값을 가리는 컬럼 이름 */
 	private static final String DEFAULT_MASK_COLUMNS = "(?i)(password|passwd|pwd|secret|token|api_?key|ssn|jumin|resident_?no|card_?no)";
+
+	/** dbProfileColumns가 한 번에 보는 최대 컬럼 수 */
+	private static final int MAX_PROFILE_COLUMNS = 10;
+
+	/** dbProfileColumns가 컬럼마다 돌려주는 값 수(기본, 상한) */
+	private static final int DEFAULT_PROFILE_VALUES = 20;
+	private static final int MAX_PROFILE_VALUES = 50;
 
 	/** 테이블 목록 / 컬럼 목록에서 돌려주는 최대 줄 수 */
 	private static final int MAX_LINES = 200;
@@ -294,6 +302,199 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 			}
 			this.close(connection);
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 컬럼마다 값 분포를 돌려줍니다. 규칙(코드값, 구분, 상태)이 실제 데이터의 어느 값에 걸리는지 볼 때 씁니다.
+	 * 예: 납입 주기 컬럼에 '일시납'이나 빈 값이 몇 건 있는지 보고 규칙의 대상 밖 사례를 놓치지 않는다.
+	 *
+	 * 컬럼마다 두 번 조회합니다. 둘 다 dbQuery를 거치므로 조회 문장 확인, 읽기 전용 연결, 테스트 DB 별칭이 같게 적용됩니다.
+	 *   SELECT COUNT(*), COUNT(컬럼) FROM 테이블                                   전체 행 수, 값이 있는 행 수
+	 *   SELECT 컬럼, COUNT(*) FROM 테이블 GROUP BY 컬럼 ORDER BY COUNT(*) DESC     값별 건수(많은 것부터 정해진 수까지)
+	 * 테이블과 컬럼 이름은 DB 메타데이터에 있는 것만 받아 따옴표로 감쌉니다. LLM이 준 글자를 SQL에 그대로 넣지 않습니다.
+	 * 비밀번호처럼 가리는 이름의 컬럼은 값을 보이지 않고 건수만 돌려줍니다.
+	 * 큰 테이블에서는 전체를 훑으므로 쿼리 대기 시간(query-timeout-seconds)에 걸릴 수 있습니다. 그때는 실패 문구가 그 컬럼 자리에 들어갑니다.
+	 * </pre>
+	 */
+	@ReplaySafe
+	@Tool(description = "테이블의 컬럼마다 값 분포(전체 행 수, 빈 값 수, 값별 건수 상위 몇 개)와 타입·NULL 허용·코멘트를 돌려준다. "
+		+ "규칙이 걸리는 코드값·구분·상태 컬럼에 실제로 어떤 값이 얼마나 있는지(대상 밖 값, 빈 값 포함) 볼 때 쓴다. 한 번에 컬럼 10개까지.")
+	public String dbProfileColumns(@ToolParam(description = "DB 별칭(dbListConnections 결과)") String alias,
+		@ToolParam(description = "테이블 이름(정확히). SCHEMA.TABLE로 써도 된다") String table,
+		@ToolParam(description = "컬럼 이름들, 쉼표로 구분(최대 10개)") String columns,
+		@ToolParam(description = "스키마(MySQL은 데이터베이스 이름). 생략하면 등록한 기본 스키마", required = false) String schema,
+		@ToolParam(description = "컬럼마다 돌려받을 값 수. 생략하면 20, 최대 50", required = false) Integer topValues) {
+		DbConnectionSetting setting = this.connections().get(nvl(alias).trim());
+		if (setting == null) {
+			return this.unknownAlias(alias);
+		}
+		if (StringUtil.isEmpty(table) || StringUtil.isEmpty(columns)) {
+			return "실패: table과 columns를 적으세요.";
+		}
+		List<String> wanted = new ArrayList<String>();
+		for (String one : columns.split(",")) {
+			if (!one.isBlank() && !wanted.contains(one.trim())) {
+				wanted.add(one.trim());
+			}
+		}
+		if (wanted.size() > MAX_PROFILE_COLUMNS) {
+			return "실패: 컬럼은 한 번에 " + MAX_PROFILE_COLUMNS + "개까지입니다. 나눠서 부르세요.";
+		}
+		int top = DEFAULT_PROFILE_VALUES;
+		if (topValues != null && topValues.intValue() > 0) {
+			top = Math.min(topValues.intValue(), MAX_PROFILE_VALUES);
+		}
+		String tableName = table.trim();
+		String schemaName = StringUtil.isEmpty(schema) ? setting.getSchema() : schema;
+		int dot = tableName.lastIndexOf('.');
+		if (dot > 0) {
+			schemaName = tableName.substring(0, dot);
+			tableName = tableName.substring(dot + 1);
+		}
+		// 1. 메타데이터에서 테이블과 컬럼의 실제 이름을 찾는다
+		ProfileTarget target;
+		Connection connection = null;
+		try {
+			connection = this.open(alias.trim(), setting);
+			DatabaseMetaData meta = connection.getMetaData();
+			Scope scope = this.scope(connection, meta, schemaName);
+			target = null;
+			List<String> names = casesOf(tableName);
+			for (int n = 0; n < names.size() && target == null; n++) {
+				target = this.profileTarget(meta, scope, names.get(n));
+			}
+		} catch (Exception e) {
+			this.audit(alias, "profileColumns " + tableName, "실패 " + e.getMessage());
+			return "실패: 테이블 구조를 읽지 못했습니다 - " + oneLine(e.getMessage());
+		} finally {
+			this.close(connection);
+		}
+		if (target == null) {
+			this.audit(alias, "profileColumns " + tableName, "없음");
+			return "실패: 테이블이 없습니다: " + tableName + ". dbListTables로 이름을 확인하세요.";
+		}
+		// 2. 컬럼마다 두 번 조회한다
+		Pattern mask = this.maskPattern();
+		StringBuilder sb = new StringBuilder();
+		sb.append("테이블: ").append(target.label).append('\n');
+		for (int i = 0; i < wanted.size(); i++) {
+			String column = target.columnOf(wanted.get(i));
+			sb.append('\n');
+			if (column == null) {
+				sb.append("컬럼 ").append(wanted.get(i)).append(": 없음(dbDescribeTable로 이름을 확인하세요)\n");
+				continue;
+			}
+			String quoted = target.quote(column);
+			sb.append("컬럼 ").append(column).append(" (").append(target.info.get(column)).append(")\n");
+			if (!target.commented.contains(column)) {
+				sb.append(this.sameNameComments(alias, setting, schemaName, target.label, column));
+			}
+			sb.append("행 수: ").append(this.dbQuery(alias, "SELECT COUNT(*) AS ALL_ROWS, COUNT(" + quoted + ") AS VALUE_ROWS FROM " + target.qualified, Integer.valueOf(1)));
+			if (mask.matcher(column).find()) {
+				sb.append("값: 가리는 컬럼이라 보이지 않습니다\n");
+				continue;
+			}
+			sb.append("값별 건수(많은 것부터, NULL은 빈 값):\n");
+			sb.append(this.dbQuery(alias, "SELECT " + quoted + " AS COL_VALUE, COUNT(*) AS ROW_COUNT FROM " + target.qualified + " GROUP BY " + quoted + " ORDER BY COUNT(*) DESC",
+				Integer.valueOf(top)));
+		}
+		return sb.toString();
+	}
+
+	/** dbProfileColumns가 조회할 테이블: 따옴표로 감싼 전체 이름과, 실제 컬럼 이름 → 설명 */
+	private static class ProfileTarget {
+		String label;
+		String qualified;
+		String quoteMark;
+		final Map<String, String> info = new LinkedHashMap<String, String>();
+		/** 코멘트가 있는 컬럼 */
+		final Set<String> commented = new LinkedHashSet<String>();
+
+		/** 적은 이름과 대소문자만 다른 실제 컬럼 이름. 없으면 null */
+		String columnOf(String name) {
+			for (String real : this.info.keySet()) {
+				if (real.equalsIgnoreCase(name)) {
+					return real;
+				}
+			}
+			return null;
+		}
+
+		String quote(String name) {
+			return this.quoteMark + name.replace(this.quoteMark, "") + this.quoteMark;
+		}
+	}
+
+	/**
+	 * <pre>
+	 * 코멘트가 없는 컬럼이면, 같은 이름의 컬럼이 있는 다른 테이블의 코멘트를 세 개까지 한 줄로 돌려줍니다.
+	 * 코드값의 뜻이 거래 테이블에는 없고 마스터·코드 테이블의 같은 이름 컬럼에만 적혀 있는 일이 흔해서입니다.
+	 * 찾지 못하면 빈 글자입니다.
+	 * </pre>
+	 */
+	private String sameNameComments(String alias, DbConnectionSetting setting, String schemaName, String self, String column) {
+		Connection connection = null;
+		try {
+			connection = this.open(alias.trim(), setting);
+			DatabaseMetaData meta = connection.getMetaData();
+			Scope scope = this.scope(connection, meta, schemaName);
+			List<String> found = new ArrayList<String>();
+			ResultSet columns = meta.getColumns(scope.catalog, scope.schema, "%", column);
+			try {
+				while (columns.next() && found.size() < 3) {
+					String remarks = oneLine(columns.getString("REMARKS"));
+					String table = columns.getString("TABLE_NAME");
+					if (remarks.length() > 0 && !self.substring(self.lastIndexOf('.') + 1).equals(table)) {
+						found.add(table + " \"" + remarks + "\"");
+					}
+				}
+			} finally {
+				columns.close();
+			}
+			return found.isEmpty() ? "" : "코멘트 없음. 같은 이름 컬럼의 코멘트: " + String.join(", ", found) + "\n";
+		} catch (Exception e) {
+			return "";
+		} finally {
+			this.close(connection);
+		}
+	}
+
+	/** 그 이름의 테이블이 있으면 ProfileTarget을, 없으면 null을 돌려준다 */
+	private ProfileTarget profileTarget(DatabaseMetaData meta, Scope scope, String table) throws Exception {
+		ProfileTarget target = null;
+		ResultSet tables = meta.getTables(scope.catalog, scope.schema, table, null);
+		try {
+			if (tables.next()) {
+				target = new ProfileTarget();
+				String mark = nvl(meta.getIdentifierQuoteString()).trim();
+				target.quoteMark = mark;
+				String owner = nvl(tables.getString("TABLE_SCHEM")).length() > 0 ? tables.getString("TABLE_SCHEM") : nvl(tables.getString("TABLE_CAT"));
+				String realTable = tables.getString("TABLE_NAME");
+				target.label = (owner.length() > 0 ? owner + "." : "") + realTable;
+				target.qualified = (owner.length() > 0 ? target.quote(owner) + "." : "") + target.quote(realTable);
+			}
+		} finally {
+			tables.close();
+		}
+		if (target == null) {
+			return null;
+		}
+		ResultSet columns = meta.getColumns(scope.catalog, scope.schema, table, "%");
+		try {
+			while (columns.next()) {
+				String remarks = oneLine(columns.getString("REMARKS"));
+				String info = columns.getString("TYPE_NAME") + typeSize(columns.getInt("DATA_TYPE"), columns.getInt("COLUMN_SIZE"), 0)
+					+ ", " + ("NO".equals(columns.getString("IS_NULLABLE")) ? "NOT NULL" : "NULL 허용") + (remarks.length() > 0 ? ", " + remarks : "");
+				target.info.put(columns.getString("COLUMN_NAME"), info);
+				if (remarks.length() > 0) {
+					target.commented.add(columns.getString("COLUMN_NAME"));
+				}
+			}
+		} finally {
+			columns.close();
+		}
+		return target;
 	}
 
 	/* ============================== 결과 만들기 ============================== */
