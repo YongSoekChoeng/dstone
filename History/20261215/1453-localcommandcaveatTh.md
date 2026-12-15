@@ -298,3 +298,43 @@ step 10912 REVIEW step123 success=true 0s</event>
 | B-06 | 변경 이력을 보여 주는 표가 없음 (`ContractDetail.vue`) |
 
 앞서 지적한 **이력 테이블 누락**이 B-05로 확인됐습니다. 이어지는 **변경 대상 표에 빠진 행동 더하기**에서 이 4건이 표에 들어가는지 지켜보겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10913 REVIEW step123.fix success=true 28s
+step 10914 REVIEW step98 success=true 0s
+step 10915 REVIEW step104 success=true 1s
+step 10916 REVIEW step121 success=true 0s
+step 10917 REVIEW step123 success=true 0s
+step 10918 REVIEW step99 success=true 3s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**23-영향 후보 모으기**까지 끝났습니다.
+
+**변경 대상이 6줄로 늘었습니다.** 앞 단계의 판정이 반영됐고, 고친 쪽은 이렇습니다.
+- T-03 `router/index.js`: 담당자 권한 제한 (B-01)
+- T-04 `ContractList.vue`: "전체" 옵션을 제거하고 진행 중 계약만 조회 (B-02)
+- T-05 `ContractMapper.xml`: 변경 이력 INSERT 신규 (B-05)
+- T-06 `ContractDetail.vue`: 변경 이력 표 (B-06)
+
+**T-05는 잘못 적혀 있습니다.** 아직 없는 SQL인데 종류를 `STATEMENT`로 적었습니다.
+- **검사 결과:** **22-변경 대상 검사**가 "새로 만드는 SQL이면 FILE로 적으라"고 지적했습니다.
+- **영향:** 이번에는 다시 고치지 않고 다음으로 넘어갔고, 그 결과 T-05의 영향 추적이 "실패"로 나왔습니다. T-05는 새로 만드는 쓰기이므로 영향 후보에는 안 잡힙니다.
+- **미확인:** 검사 지적이 남은 채 진행된 이유는 확인하지 못했습니다. 이전 고침이 이미 한 번 쓰였기 때문일 수 있습니다.
+
+**영향 후보는 4건**입니다.
+- C-01 `ContractMapper`(공통 메소드)
+- C-02 `IncomeController`
+- C-04 `ContractController`
+- 나머지 1건
+
+T-03은 담당자 권한 기준이 아직 정해지지 않아 내용이 확정된 것이 아닙니다.
