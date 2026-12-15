@@ -607,3 +607,73 @@ Now the helper component (`sm-assist.js`):
 ## 답변
 
 재현 테스트가 아직 돌고 있습니다(Agent 3번 호출, 15분쯤 걸림). 끝나면 결과를 확인하고 커밋하겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b5vuene7v</task-id>
+<tool-use-id>toolu_01Ta3iWKiQwjjg57WYiYkbJ8</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/d82c7e7d-b590-46c5-9ca3-78e58d604752/tasks/b5vuene7v.output</output-file>
+<status>completed</status>
+<summary>Background command "cd /app/dstone/dstone-ai-engine; sed -e 's/TmpAssistRequestReplayTest/TmpAssistReviewImpactReplayTest/' -e 's|/\*\* 임시 재현(커밋하지 않음): REQ-20261215-001 현업요청 검토 화면의 점검 요청 \*/|/** 임시 재현(커밋하지 않음): 검토용 실행 영향도 단계 점검 */|' /dev/null; cat &gt; src/test/java/net/dstone/ai/sm/TmpAssistReviewImpactReplayTest.java &lt;&lt;'EOF'
+package net.dstone.ai.sm;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+im
+
+... [4618 characters truncated] ...
+
+Tests=false -Ddstone.ai.test.llmcall=true -Dtest=TmpAssistReviewImpactReplayTest -Dsurefire.failIfNoSpecifiedTests=false &gt; /tmp/claude-1000/s/867317688694/scratchpad/replay3.log 2&gt;&amp;1; grep -E "Tests run:|BUILD" /tmp/claude-1000/s/867317688694/scratchpad/replay3.log | tail -2" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+현업요청 검토 화면의 도우미를 하나로 합쳤고, 커밋 `ab570e0a`로 푸시했습니다. 다만 바뀐 화면을 브라우저로 직접 돌려 보지는 못했습니다. 지금 쓰시는 엔진은 Windows 쪽(8081)이고, 이 요청의 분석 문서도 `C:\` 경로에 있어서 WSL에서는 화면 흐름을 재현할 수 없었습니다. Windows 쪽에서 pull하고 다시 빌드한 뒤 재시작하면, REQ-20261215-001 화면에서 바로 확인하실 수 있습니다.
+
+**바뀐 모습**
+| | 전 | 후 |
+|---|---|---|
+| 요청 화면의 도우미 | 늘 '현업요청 검토' (문서를 고칠 수 없음) | 분석 전에는 요청서를 점검하고, 분석이 끝나면 같은 자리에서 **분석 문서 점검**으로 바뀜 |
+| 문서 수정 제안 | 실행 화면에 가야 [반영] | 요청 화면에서 바로 **[반영]** |
+| 현업 질문 초안 | 실행 화면에서는 [복사]만 가능 | 요청 화면에서 **[질문 칸에 넣기]** |
+| 의견 초안 | — | [의견에 넣기]를 누르면 실행 화면의 의견 칸에 넣어 두고 그 화면으로 이동 |
+| 대화 | 두 화면에 따로 있는 것처럼 보임 | 같은 대화 (실행 화면에서도 이어짐) |
+| 실행 표시 | "검토용 분석 승인 대기" | "검토용 분석 끝남 · 문서 고칠 수 있음" |
+| 단추 | [의견 주고 문서 고치기] | [분석 문서 고치기] |
+
+이제 검토 단계는 요청 화면 한 곳에서 끝납니다. 순서는 요청서 읽기, 검토용 분석, 도우미 점검이고, 점검에서 나온 것은 [반영]하거나 질문으로 보냅니다. 그다음 [현업에 확정 요청]을 누르면 됩니다. 실행 화면으로 가는 것은 의견을 적어 문서를 다시 만들게 할 때뿐입니다.
+
+**고친 곳**
+- `sm-work.js`
+  - `startHelper()`: 검토용 실행이 승인에서 기다리면 도우미를 그 실행에 붙입니다.
+  - `handOpinion()`: 의견 초안을 실행 화면으로 넘깁니다.
+  - `isFixable()`: 실행 표시 문구를 바꾸는 데 씁니다.
+- `sm-assist.js`: 검토용 분석일 때의 단계 이름과 안내(`REVIEW_STAGES`)를 추가했습니다. 의견 초안 안내 문구는 화면마다 정할 수 있게 했습니다. 지난 대화 접기에는 서버가 보내는 `arrivedAt`을 씁니다.
+- `sm-run.js`: 검토용 실행이면 `reviewRun`을 넘깁니다.
+- `SmAssistService.java`: 검토용 실행의 결정 목록 뒤에 결정 말고 할 수 있는 일을 붙입니다. 화면 API가 승인에 도착한 시각(`arrivedAt`)도 돌려줍니다.
+- `application.yml`: `assist-actions-review`를 추가하고 단추 이름을 바꿨습니다.
+- `sm-design-assist-agent.md` 1.5.0: 검토용 실행에서는 "승인하라"고 하지 않고, 현업 확정 전에 빈틈을 없애는 것이 목적이라고 적었습니다.
+- 문서: `docs/05…/14.definition-api-operations.html`, `.claude/docs/ai-engine-features.md`
+
+**확인한 것**
+- 컴파일, JS 문법, 정의 파일 기동 검증(`DefinitionBootTest`)이 모두 통과했습니다.
+- 실제 LLM으로 검토용 실행의 분석 문서 점검을 3번 돌렸습니다. 재현용 임시 테스트는 지웠습니다.
+  - 3번 모두 "승인하라"는 안내가 없었습니다.
+  - 3번 모두 이력 테이블 누락을 짚었습니다. 1·2번은 [반영]할 수정 제안을, 3번은 [영향도 수정] 의견 초안을 냈습니다.
+  - "지금 하실 일"에는 이번 단계에 실제로 있는 단추만 나왔습니다: [반영], [현업에 확정 요청], [의견에 넣기] → [영향도 수정].
+
+**아직 남은 문제**
+도우미의 점검 내용 자체가 여전히 두 군데 틀립니다.
+- "B-03은 UPDATE만으로 자동 적용"이라고 합니다. 실제로는 기지급 기간이 겹치거나 빕니다.
+- 지급주기 코드를 "null/기타=매월"이라고 합니다. 실제로는 `04`가 매월입니다.
+
+도우미가 영향도분석서의 설명을 믿고 코드표와 지급 이력까지는 대조하지 않은 탓입니다. 이번 수정과는 별개 문제라 따로 분류해서 다루겠습니다.
+
+REQ-20261215-001 감시는 계속 걸려 있습니다. 검토용 실행은 아직 영향도 분석 승인에서 기다리고 있고, 그 뒤로 바뀐 것은 없습니다.
