@@ -1,0 +1,167 @@
+# localcommandcaveatTh
+
+> 생성일시: 2026-12-15 14:42
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/clear</command-name>
+            <command-message>clear</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+dstone-ai-engine 를 진행하고 있어.
+REQ-20261215-001 요청진행을 추적해줘.
+중간중간에 내가 물어볼 내용이 있을 것 같아.
+
+---
+
+## 답변
+
+지금까지의 이력을 확인했고, 다음 진행이 생기면 알 수 있도록 DB 감시를 걸겠습니다.
+
+---
+
+## 답변
+
+**REQ-20261215-001 「수익금 지급주기 변경」**(testVueApp)은 지금 **전산팀 검토(REVIEW)** 상태입니다. 고객 작성은 끝났고, AI 분석 실행은 아직 한 건도 없습니다.
+
+| 시각 (12-15) | 진행 |
+|---|---|
+| 14:29:42 | `customer1`이 작성 시작 |
+| 14:30~14:35 | 대화로 요청 정리 (지급주기 매월/분기/매년, 완료 확인 기준) |
+| 14:36~14:38 | 점검에서 짚은 모순 2건에 답변 |
+| 14:38:51 | 전산팀에 보냄 (담당자 `pm1`, revision 6) |
+
+**확정된 요청 내용 (R-01)**
+- **현재:** 진행 중인 계약의 수익금 지급주기를 바꿀 수 없음
+- **바뀔 모습:** 고객이 요청하면 담당자가 로그인해 주기를 바꾸고, 다음 지급분부터 적용하며 변경 이력을 남김
+- **업무 규칙:** 담당자만 변경 가능
+- **완료 기준:** 다음 지급일에 새 주기로 계산됨
+
+**검토 단계에서 살펴볼 점** (DB 기록을 보고 제가 판단한 것입니다)
+- "담당자"가 어느 권한이나 역할인지 정해지지 않았습니다. 처음 답은 "모든 로그인 사용자"였고 나중에 "담당자만"으로 바뀌었습니다.
+- 변경 이력을 남긴다고 했지만, 이력을 어디서 확인하는지는 완료 기준에 없습니다.
+
+**다음 단계**는 `pm1`이 검토용 분석을 실행하는 것입니다. 상태 변화, 실행 시작, step 완료나 실패가 생기면 알림을 받도록 DB 감시를 걸어 두었습니다. 감시는 30분 뒤 끝나니 그 뒤에도 필요하면 다시 걸겠습니다.
+
+궁금한 점은 언제든 물어보세요.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10887 REVIEW step03 success=true 12s
+step 10888 REVIEW step88 success=true 0s
+step 10889 REVIEW step89 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+`pm1`이 14:39:56에 **검토용 분석**(`sm-workflow`)을 시작했고, 지금 실행 중입니다.
+
+- **01~06:** 요청서를 읽고 testVueApp 리비전을 `c3ab222cdcc0`로 정했습니다. 이미 빌드한 리비전이라 다시 빌드하지 않았고, 이어받을 앞선 문서는 없습니다.
+- **09-고객요청사항 분석:** 12초 만에 끝났습니다. 요청 1건(R-01)을 화면 상호작용·업무 규칙·인증·권한 유형으로 분류했습니다.
+- **10-요구 명세 저장, 11-요구 명세 연결 검사:** 문제 없이 통과했습니다.
+
+이어지는 step이 끝나는 대로 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10890 REVIEW step125 success=true 31s
+step 10891 REVIEW step92 success=true 0s
+step 10892 REVIEW step93 success=true 0s
+step 10893 REVIEW step94 success=true 0s
+step 10894 REVIEW step04 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**데이터 범위 확인**(31초)까지 끝났고, 지금은 **16-고객요청사항 분석 리뷰** 차례입니다.
+
+개발 DB를 조회한 결과는 이렇습니다.
+- **계약 상태:** 정상(192건)만 대상이고, 만기종료(28건)와 중도해지(3건)는 대상 밖으로 봤습니다.
+- **지급주기 값:** 매월(79)·분기(15)·매년(16)은 대상입니다. 만기(21건)와 빈 값(92건)은 대상인지 판단하지 못했습니다.
+
+AI가 남긴 질문은 7개이고, 답이 없으면 괄호 안의 기본값으로 진행합니다.
+
+| 질문 | 내용 |
+|---|---|
+| Q-01 | 화면 진입 경로 (별도 메뉴) |
+| Q-02 | "다음 지급분"의 기준 (기존 주기의 다음 지급일부터) |
+| Q-03 | 같은 주기로 저장 (허용, 이력은 안 남김) |
+| Q-04 | 변경 이력 위치 (변경 화면 하단 표) |
+| Q-05 | 저장 완료 문구 ("지급주기가 변경되었습니다") |
+| Q-D1 | 만기 지급 21건 (대상 밖) |
+| Q-D2 | 지급주기 빈 값 92건 (대상 밖) |
+
+제가 보기에는 **Q-02와 Q-D2**를 먼저 확인하는 것이 좋겠습니다. Q-02는 지급액과 지급일 계산이 달라지고, Q-D2는 전체의 상당 부분이 빠지기 때문입니다. 앞서 말씀드린 "담당자가 누구인지"는 이번 질문에도 없습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10895 REVIEW step05 success=true 12s
+step 10896 REVIEW step07 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**16-분석 리뷰**를 통과했습니다. 요청서의 요구가 행동 B-01~B-06에 모두 반영됐고 어긋나는 것이 없다는 판정입니다. 기존 영향도분석서는 없어서, 이제 **87-영향도 분석**을 새로 씁니다. 시간이 조금 걸릴 수 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10897 REVIEW step08 success=true 46s
+step 10898 REVIEW step108 success=true 0s
+step 10899 REVIEW step78 success=true 0s
+step 10900 REVIEW step79 success=true 1s
+step 10901 REVIEW step98 success=true 0s
+step 10902 REVIEW step104 success=true 1s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**87-영향도 분석**(46초)이 끝나고 **02.impact.md**가 생겼습니다.
+
+- **신규:** 주기 변경 화면, API, 변경 이력, 메뉴 (B-01, 02, 05, 06)
+- **변경:** `ContractMapper.xml`에 지급주기 UPDATE 추가, `IncomeCalculator`의 계산 시작일 처리 (B-03, 04)
+
+**설계 전에 정해야 할 것**
+1. **중복 지급 위험:** 매월을 분기로 바꾸면, 4월분을 이미 지급했는데 5월 계산이 4월 1일부터 다시 잡힐 수 있습니다. 앞서 말씀드린 Q-02와 이어지는 문제입니다.
+2. **"담당자" 판정 기준:** 로그인 정보에 권한·역할 필드가 없어 지금 소스로는 담당자를 가릴 수 없습니다.
+
+**제가 본 빈틈:** 문서에 "이력 테이블 없음"이라고 적었지만, **신규** 절에는 새 이력 테이블(DDL)이 빠져 있습니다. 설계에서 챙겨졌는지 확인할 항목입니다.
+
+**22-변경 대상 검사**는 T-01을 테이블이 아니라 칸(COLUMN) 단위로 적으라고 지적했고, 지금 문서에는 반영돼 있습니다.
