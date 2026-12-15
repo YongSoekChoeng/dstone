@@ -977,3 +977,20 @@ step 11301 MAIN step99 success=true 4s</event>
 ## 답변
 
 영향 후보 판정의 첫 건이 9초에 끝났습니다. 나머지가 끝나면 영향도 승인 대기에 들어갑니다. 그때 정리해 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>br0db2nzj</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 11312 MAIN step100[1] success=true 28s
+step 11313 MAIN step100[2] success=true 11s</event>
+</task-notification>
+
+---
+
+## 답변
+
+판정이 3건째까지 끝났고(`step100[1]` 28초, `step100[2]` 11초), 1건이 남았습니다. 끝나면 승인 대기에 들어갑니다.
