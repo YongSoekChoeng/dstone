@@ -6081,6 +6081,7 @@ if (pool == null || !pool.signature.equals(setting.signature())) {</pre></div></
   dbListTables        테이블 / 뷰 목록
   dbDescribeTable     테이블 하나의 컬럼, 타입, PK, 코멘트
   dbQuery             조회(SELECT) 문장 하나 실행
+  dbProfileColumns    컬럼마다 값 분포(값별 건수 상위 몇 개, 빈 값 수). 규칙이 어느 데이터에 걸리는지 볼 때
 
 테스트 서버가 떠 있는 동안에는 테스트 DB도 별칭 &quot;test-…&quot;로 조회합니다(tools.build.testserver.TestServerRegistry).
 그 별칭의 dbQuery는 테스트 서버 안의 같은 연결에서 실행해 커밋하지 않은 테스트 데이터가 보입니다. 테이블·구조 조회는 개발 DB로 합니다.
@@ -8631,7 +8632,7 @@ String result = ExternalProcessRunner.run(command, this.timeout(), this.maxOutpu
 </tr>
 <tr>
 <td><code>DbQueryTool</code></td>
-<td><code>dbListConnections</code>, <code>dbListTables</code>, <code>dbDescribeTable</code>, <code>dbQuery</code></td>
+<td><code>dbListConnections</code>, <code>dbListTables</code>, <code>dbDescribeTable</code>, <code>dbQuery</code>, <code>dbProfileColumns</code></td>
 <td>등록한 DB를 별칭으로 조회. SELECT 한 문장만(<code>DbSqlGuard</code>), 읽기 전용 연결, 항상 롤백, 민감 컬럼 가림</td>
 <td><code>dstone.ai.tool.db.connections</code>에 별칭을 등록해야 켜진다</td>
 </tr>

@@ -567,7 +567,7 @@
 <tr><td><code>AgentStepExecutor</code></td><td><code>AgentExecutor.call()</code>로 Agent를 부른다</td><td>Agent <code>output</code> 모양(비우면 글자)</td></tr>
 <tr><td><code>SupervisorStepExecutor</code></td><td><code>callForSchema()</code>로 <code>{pass, reason}</code>을 받는다. 불통과면 step 실패</td><td><code>{pass, reason}</code></td></tr>
 <tr><td><code>RouterStepExecutor</code></td><td><code>{route, reason}</code>을 받는다. 엔진 규칙에 고를 수 있는 이름을 넣는다</td><td><code>{route, reason}</code></td></tr>
-<tr><td><code>ToolStepExecutor</code></td><td><code>ToolExecutor</code>로 Tool 하나를 직접 부른다. 결과가 <code>실패:</code>로 시작하면 step 실패</td><td>Tool 응답(JSON이면 값, 아니면 글자)</td></tr>
+<tr><td><code>ToolStepExecutor</code></td><td><code>ToolExecutor</code>로 Tool 하나를 직접 부른다. 결과가 <code>실패:</code>로 시작하면 step 실패</td><td>Tool 응답(JSON이면 값, 아니면 글자. 숫자로 읽혀도 원래 글자로 되돌아오지 않으면 글자 - 리비전 <code>3813184e7834</code>, 버전 <code>3.10</code>)</td></tr>
 <tr><td><code>ApprovalStepExecutor</code></td><td>수신함에 결정이 없으면 대기, 있으면 꺼내서 route로 돌려준다(쓴 결정은 지운다)</td><td><code>{decision, approver, comment}</code></td></tr>
 </table></div>
 <h4 id="agent--agent-한-번-호출">agent — Agent 한 번 호출</h4>
@@ -916,7 +916,7 @@ steps:
 <tr><td>AGENT</td><td>Agent <code>output</code> 모양(비우면 글자)</td><td>입력·답이 계약과 다름, <code>requiredTools</code>를 못 함</td></tr>
 <tr><td>SUPERVISOR</td><td><code>{pass, reason}</code></td><td><code>pass: false</code>(불통과), 답 모양이 틀림</td></tr>
 <tr><td>ROUTER</td><td><code>{route, reason}</code></td><td><code>routes</code>에 없는 이름</td></tr>
-<tr><td>TOOL</td><td>Tool 응답(JSON이면 값, 아니면 글자)</td><td>응답이 <code>실패:</code>로 시작, <code>routes</code>를 적었는데 값이 그 이름에 없음</td></tr>
+<tr><td>TOOL</td><td>Tool 응답(JSON이면 값, 아니면 글자. 숫자로 읽혀도 원래 글자로 되돌아오지 않으면 글자)</td><td>응답이 <code>실패:</code>로 시작, <code>routes</code>를 적었는데 값이 그 이름에 없음</td></tr>
 <tr><td>APPROVAL</td><td><code>{decision, approver, comment}</code></td><td>없음</td></tr>
 <tr><td>forEach step</td><td>위 값의 리스트</td><td>반복 하나라도 실패</td></tr>
 </table></div>
@@ -1260,7 +1260,7 @@ step 91개를 구간별로 그림과 표로 풀어 쓴 해설은 <a href="13.sm-
 <li><strong>[~ 수정]과 [~ 다시 작성]</strong> — 수정은 범용 <code>document-revise-agent</code>가 지시받은 곳만 고치고 주 문서 끝 <code>## 수정 이력</code>에 한 줄 남긴다. 다시 작성은 그 문서를 만든 Agent가 처음부터 쓰며, 사람이 고를 때만 한다. 고친 내용이 사라질 수 있다.</li>
 <li><strong>앞 문서가 바뀌어도 뒤 문서는 새로 쓰지 않는다</strong> — 요구사항이나 영향도를 고친 뒤 진행하면 step07·11이 뒤 문서가 있는지 본다. 있으면 step38·37이 바뀐 내용에 맞춰 고치고, 없을 때만 step08·12가 새로 쓴다. 문서가 있는지는 <code>isFileExist</code>(true/false)와 TOOL step의 <code>routes</code>로 나누므로, 처음 실행 때 문서가 없어도 이력에 실패로 남지 않는다(2.4.1부터).</li>
 <li><strong>리뷰 불통과</strong> — [요구사항분석서 수정]은 사람의 의견과 리뷰어의 지적을 함께 넘긴다(step39). [고객요청사항 재분석]은 분석서를 처음부터 다시 쓴다. 리뷰 Agent는 판정만 돌려주고 분석서를 고치지 않는다(2.6.0). 예전처럼 분석서에 판정을 적으면 다시 리뷰할 때 고칠 자리를 못 찾고, 판정 기록이 다음 단계 입력에 섞였다.</li>
-<li><strong>규칙 행동의 예시와 명시 행동의 인용(3.11.0, <code>sm-requirement-analyze-agent</code> 3.1.0)</strong> — 규칙 행동(<code>kind: 규칙</code>)은 결과가 갈리는 사례를 <code>examples</code>(예시 ID <code>B-05-예2</code>, 사례·주어진 데이터·할 때·기대 결과)로 2~4줄 적는다. 경계, 기간 도중에 바뀜, 대상 밖(값이 비었거나 다른 구분) 사례를 빼먹지 않게 하려는 것이다. 근거가 명시인 행동은 요청서나 사람의 결정에서 한 구절을 <code>quote</code>에 그대로 옮긴다. step89가 <code>checkData</code>(<code>notEmpty</code>·<code>containedIn</code>)로 둘 다 보고, 걸리면 같은 step의 <code>fix</code>가 명세 Agent에게 한 번 고치게 한다. 설계 Agent는 예시마다 확인 방법을 두고, 검증 Agent는 예시 ID마다 따로 판정한다. 실제 LLM으로 같은 요청(납입 주기가 기간 중에 바뀜, 일시납은 제외)을 3번 돌려 3번 모두 예시와 인용이 고치기 없이 검사를 지났다.</li>
+<li><strong>규칙 행동의 예시와 명시 행동의 인용(3.11.0, <code>sm-requirement-analyze-agent</code> 3.1.0)</strong> — 규칙 행동(<code>kind: 규칙</code>)은 결과가 갈리는 사례를 <code>examples</code>(예시 ID <code>B-05-예2</code>, 사례·주어진 데이터·할 때·기대 결과)로 2~4줄 적는다. 경계, 기간 도중에 바뀜, 대상 밖(값이 비었거나 다른 구분) 사례를 빼먹지 않게 하려는 것이다. 근거가 명시인 행동은 요청서나 사람의 결정에서 한 구절을 <code>quote</code>에 그대로 옮긴다. 질문의 기본안을 따르는 행동은 <code>fromQuestions</code>에 그 질문 ID를 적는다(3.2.0, 사람이 질문에 답하지 않고 승인하면 이 행동만 만들어지므로). step89가 <code>checkData</code>(<code>notEmpty</code>·<code>containedIn</code>, 질문마다 따르는 행동이 있는지는 <code>allIn</code>)로 모두 보고, 걸리면 같은 step의 <code>fix</code>가 명세 Agent에게 한 번 고치게 한다. 설계 Agent는 예시마다 확인 방법을 두고, 검증 Agent는 예시 ID마다 따로 판정한다. 실제 LLM으로 같은 요청(납입 주기가 기간 중에 바뀜, 일시납은 제외)을 3번 돌려 3번 모두 예시와 인용이 고치기 없이 검사를 지났다.</li>
 <li><strong>규칙 행동의 데이터 범위(3.12.0, <code>sm-data-scope-agent</code> 1.0.0)</strong> — 명세 검사(step89) 다음 step125가 규칙 행동이 거르는 컬럼(코드, 구분, 상태)의 실제 값 분포를 개발 DB에서 <code>dbProfileColumns</code>로 보고, 값마다 대상 / 대상 밖 / 모름을 표시한다. 명세 문서(step92)에 "규칙 행동의 데이터 범위" 절로 그리고, 모르는 값은 질문(<code>Q-D1</code>…)으로 문서의 질문 표와 영향도 승인 요약(step94)에 보인다. 규칙 행동이 없거나 개발 DB가 등록되지 않았으면 빈 절로 지나간다.</li>
 <li><strong>바꾸지 않는 행동 확인(3.12.0, <code>sm-claim-check-agent</code> 1.0.0)</strong> — 요구 명세의 행동 가운데 영향도분석서 '## 변경 대상' 표(행동 ID 칸)에 한 번도 나오지 않은 것은 "기존 코드가 이미 한다"고 본 것이다. step121(<code>filterList</code>의 <code>notIn</code>)이 그런 행동을 고르고, step122가 행동마다 <code>sm-claim-check-agent</code>에게 코드를 읽어 반례를 찾게 한다(기존 코드로 됨 / 안 됨 / 확인 못 함, Tool 10번까지). step123(<code>checkData</code>의 <code>none</code>)은 "안 됨"을 문제로 보고 같은 step의 <code>fix</code>로 문서 수정 Agent가 변경 대상 표에 줄을 한 번 더하게 한 뒤 표 읽기(step98)부터 다시 간다. "확인 못 함"과 Agent 실패는 알림으로 영향도 승인 화면에 보인다.</li>
 <li><strong>확인 근거의 종류(3.12.0, <code>sm-verifier-agent</code> 3.4.0)</strong> — 검증 Agent는 기준마다 무엇을 보고 판정했는지 <code>observed</code>(화면 / 응답·DB 조회 / 코드만)를 적는다. 코드만 읽은 것은 PASS가 아니라 BLOCKED다. step124(<code>checkData</code>의 알림 규칙)가 누적 결과에서 코드만으로 낸 PASS와 BLOCKED 기준을 모아 개발완료 승인 화면 맨 위 "확인 안 된 것"에 보인다.</li>

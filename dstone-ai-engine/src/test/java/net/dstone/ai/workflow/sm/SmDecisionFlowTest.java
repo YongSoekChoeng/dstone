@@ -54,7 +54,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		+ " \"behaviors\": [{\"id\": \"B-01\", \"req\": \"R-01\", \"screen\": \"S-01\", \"kind\": \"동작\", \"when\": \"메뉴로 들어옴\","
 		+ " \"then\": \"목록을 조회한다\", \"message\": \"\", \"basis\": \"명시\", \"why\": \"이미지 게시판\", \"quote\": \"이미지 게시판\", \"check\": \"목록이 보인다\"},"
 		+ " {\"id\": \"B-02\", \"req\": \"R-01\", \"screen\": \"S-01\", \"kind\": \"동작\", \"when\": \"빈 줄 클릭\","
-		+ " \"then\": \"등록 팝업을 연다\", \"message\": \"\", \"basis\": \"함축\", \"why\": \"등록 기능\", \"check\": \"팝업이 열린다\"}],"
+		+ " \"then\": \"등록 팝업을 연다\", \"message\": \"\", \"basis\": \"함축\", \"why\": \"등록 기능\", \"check\": \"팝업이 열린다\", \"fromQuestions\": [\"Q-01\"]}],"
 		+ " \"questions\": [{\"id\": \"Q-01\", \"about\": \"B-02\", \"text\": \"빈 줄 클릭을 막을까요?\", \"default\": \"막지 않는다\"}],"
 		+ " \"outOfScope\": [], \"changes\": [], \"notApplied\": []}";
 
@@ -173,9 +173,9 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 			+ " \"then\": \"저장을 막는다\", \"message\": \"제목을 넣으세요\", \"basis\": \"함축\", \"why\": \"등록 기능\", \"check\": \"문구가 보인다\"EXAMPLES}],";
 		String examples = ", \"examples\": [{\"id\": \"B-03-예1\", \"case\": \"경계\", \"given\": \"제목 한 글자\", \"when\": \"저장\", \"expect\": \"저장된다\"}]";
 		// 규칙 행동에 예시가 없고, 명시 행동의 인용이 요청서에 없는 말이다
-		String broken = SPEC.replace("\"check\": \"팝업이 열린다\"}],", "\"check\": \"팝업이 열린다\"}" + rule.replace("EXAMPLES", ""))
+		String broken = SPEC.replace("[\"Q-01\"]}],", "[\"Q-01\"]}" + rule.replace("EXAMPLES", ""))
 			.replace("\"quote\": \"이미지 게시판\"", "\"quote\": \"사진 게시판\"");
-		String fixed = SPEC.replace("\"check\": \"팝업이 열린다\"}],", "\"check\": \"팝업이 열린다\"}" + rule.replace("EXAMPLES", examples));
+		String fixed = SPEC.replace("[\"Q-01\"]}],", "[\"Q-01\"]}" + rule.replace("EXAMPLES", examples));
 		this.chatModel.answer(fixed);
 		this.chatModel.answer("{\"columns\": [], \"questions\": [], \"note\": \"등록된 개발 DB가 없음\"}");
 
@@ -196,6 +196,34 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		String doc = Files.readString(folder.resolve("01.customer_requirement.md"), StandardCharsets.UTF_8);
 		assertThat(doc).contains("| B-03-예1 | 경계 | 제목 한 글자 | 저장 | 저장된다 |").contains("B-01(명시): 이미지 게시판 — 인용: \"이미지 게시판\"")
 			.contains("| - | - | 없음 등록된 개발 DB가 없음 |");
+	}
+
+	/**
+	 * <pre>
+	 * 질문의 기본안을 따르는 행동이 없으면 명세 검사(step89)가 걸고, 같은 step의 고치기가 명세 Agent에게 한 번 고치게 합니다.
+	 * 사람이 질문에 답하지 않고 승인하면 기본안대로 만드는데, 행동이 없으면 아무도 만들지 않기 때문입니다(2026-12-15 교차 확인).
+	 * </pre>
+	 */
+	@Test
+	void 기본안을_따르는_행동이_없는_질문은_한_번_고치게_한다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
+		Path folder = this.folder();
+		String broken = SPEC.replace(", \"fromQuestions\": [\"Q-01\"]", "");
+		this.chatModel.answer(SPEC);
+		this.chatModel.answer(DATA_SCOPE);
+
+		WorkflowStepper flow = this.atStep("step88");
+		flow.put("spec", this.json(broken));
+		flow.step("step88");
+		flow.step("step89");
+		assertThat(flow.currentStepId()).isEqualTo("step88");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("기본안을 따르는 행동이 없는 질문입니다").contains("Q-01");
+		flow.step("step88");
+		flow.step("step89");
+		assertThat(flow.currentStepId()).isEqualTo("step125");
+		flow.step("step125");
+		flow.step("step92");
+		assertThat(Files.readString(folder.resolve("01.customer_requirement.md"), StandardCharsets.UTF_8)).contains("B-02(함축): 등록 기능 — 질문 Q-01의 기본안");
 	}
 
 	@Test
