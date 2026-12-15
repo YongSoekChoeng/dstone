@@ -16,6 +16,12 @@
         toc.appendChild(l);
       });
       li.appendChild(toc);
+      // 보고 있는 페이지의 메뉴를 다시 누르면 새로 읽지 않고 서브메뉴만 접거나 편다
+      a.addEventListener('click', function (e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+        e.preventDefault();
+        toc.style.display = toc.style.display === 'none' ? '' : 'none';
+      });
     }
   });
   if (location.hash) {
