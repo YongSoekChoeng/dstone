@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 핵심 기능 실행 흐름 · dstone-knowledge</title>
+<link rel="stylesheet" href="assets/highlight-github.min.css">
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+<h2><a href="00.index.html">dstone-knowledge 이해 가이드</a></h2>
+<input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
+<div id="hits"></div>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li></ol>
+</nav>
+<main>
+<h1>04 핵심 기능 실행 흐름</h1>
+<p class="lead">핵심 기능 다섯 개를 시작점부터 결과까지 따라갑니다. 이 묶음에서 가장 중요한 문서입니다.</p>
+
+<h2 id="list">다루는 기능</h2>
+<table>
+<tr><th>기능</th><th>시작점</th><th>결과</th></tr>
+<tr><td><a href="#f1">F1 전체 분석</a></td><td><code>POST /api/projects/{projectId}/analyses</code></td><td><code>READY</code> 리비전 한 벌</td></tr>
+<tr><td><a href="#f2">F2 증분 분석</a></td><td>같은 API에 <code>incremental</code></td><td>같은 결과를 더 적은 파싱으로</td></tr>
+<tr><td><a href="#f3">F3 영향도 조회</a></td><td><code>GET /api/revisions/{id}/impact</code></td><td>영향받는 메소드·진입점·화면</td></tr>
+<tr><td><a href="#f4">F4 하이브리드 검색</a></td><td><code>POST /api/search</code></td><td>순위가 매겨진 청크</td></tr>
+<tr><td><a href="#f5">F5 문서 업로드와 임베딩</a></td><td><code>POST /api/documents</code></td><td>검색되는 문서 청크</td></tr>
+</table>
+
+<h2 id="f1">F1. 전체 분석</h2>
+<h3 id="f1-why">목적과 시작점</h3>
+<p>소스 폴더 하나를 읽어 그 시점의 분석 결과 한 벌(<b>리비전</b>)을 만듭니다. <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ProjectController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ProjectController.java">ProjectController</a>가 요청을 받아 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java:71">AnalysisService.startAnalysis() :71</a>를 부르는 것이 시작입니다.</p>
+<h3 id="f1-flow">전체 흐름</h3>
+<div class="diagram"><pre class="mermaid">flowchart TD
+  A["startAnalysis"] --&gt; B{"소스 폴더 있음?"}
+  B -- "아니오" --&gt; E400["400"]
+  B -- "예" --&gt; C{"이 프로젝트에&lt;br/&gt;READY/RUNNING Job?"}
+  C -- "있음" --&gt; E409["409"]
+  C -- "없음" --&gt; D["리비전·Job 행 생성&lt;br/&gt;AnalysisJobRunner.submit"]
+  D --&gt; R["응답: analysisId (바로 돌아감)"]
+  D -.-&gt; S["SCAN 100&lt;br/&gt;파일 목록"]
+  S --&gt; CA["CARRY 150&lt;br/&gt;(증분일 때만)"]
+  CA --&gt; DE["DECLARE 200&lt;br/&gt;선언 + 참조"]
+  DE --&gt; RS["RESOURCE 250&lt;br/&gt;매퍼·설정·DDL"]
+  RS --&gt; CR["CARRY_RESOLVE 290&lt;br/&gt;(증분일 때만)"]
+  CR --&gt; RE["RESOLVE 300&lt;br/&gt;참조 → 관계"]
+  RE --&gt; LI["LINK 400&lt;br/&gt;오버라이드·구현 후보"]
+  LI --&gt; SE["SEMANTIC 500&lt;br/&gt;진입점·SQL·화면"]
+  SE --&gt; DO["DOCUMENT 600&lt;br/&gt;RAG 문서·청크"]
+  DO --&gt; F{"analysis_error 있음?"}
+  F -- "없음" --&gt; OK["Job DONE, 리비전 READY"]
+  F -- "있음" --&gt; WA["Job DONE_WITH_WARNING, 리비전 READY"]
+  OK --&gt; RT["RetentionService.applyQuietly"]
+  WA --&gt; RT</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<h3 id="f1-seq">클래스 간 호출 순서</h3>
+<div class="diagram"><pre class="mermaid">sequenceDiagram
+  participant C as ProjectController
+  participant S as AnalysisService
+  participant R as AnalysisJobRunner
+  participant P as AnalysisPass 구현
+  participant F as FilePassRunner
+  participant W as FileWatchdog
+  participant H as FileHandler
+  participant DB as PostgreSQL
+  C-&gt;&gt;S: startAnalysis(projectId, label, rerunFrom, incremental, base)
+  S-&gt;&gt;DB: analysis_revision, analysis_job insert
+  S-&gt;&gt;R: submit(AnalysisJobContext)
+  S--&gt;&gt;C: {analysisId, revisionId, status}
+  Note over R: 여기부터 analysis-job-* 스레드
+  loop order() 순서로 Pass 9개
+    R-&gt;&gt;DB: selectRevisionPassStatus (DONE이면 건너뜀)
+    R-&gt;&gt;P: run(context)
+    P-&gt;&gt;F: run(context, pass, language, handler)
+    loop PENDING 파일 100개씩
+      F-&gt;&gt;W: call(handler.prepare)
+      W-&gt;&gt;H: prepare(file) 파싱·계산, DB 쓰기 없음
+      F-&gt;&gt;H: write(file, prepared) 파일 하나 = 트랜잭션 하나
+      H-&gt;&gt;DB: 행 저장 + analysis_file_pass 갱신
+    end
+    R-&gt;&gt;DB: endRevisionPass(DONE)
+  end
+  R-&gt;&gt;DB: Job DONE, 리비전 READY</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<h3 id="f1-steps">단계별 상세</h3>
+<div class="wrap"><table>
+<tr><th>단계</th><th>하는 일</th><th>입력</th><th>출력</th><th>위치</th></tr>
+<tr><td>접수</td><td>중복 실행 검사, 리비전 결정, Job 등록</td><td>projectId, 옵션</td><td><code>analysis_revision</code>, <code>analysis_job</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java:71">AnalysisService.startAnalysis() :71</a></td></tr>
+<tr><td>SCAN</td><td>폴더를 훑어 종류·인코딩·SHA-256을 기록</td><td><code>localPath</code></td><td><code>analysis_file</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass01/scan/ScanPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass01/scan/ScanPass.java:106">ScanPass.run() :106</a></td></tr>
+<tr><td>DECLARE</td><td>Java·JSP를 파싱해 선언과 참조를 저장. 참조는 아직 이름뿐</td><td>파일</td><td><code>analysis_symbol</code> <code>analysis_method</code> <code>analysis_field</code> <code>analysis_annotation</code> <code>analysis_reference</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarePass.java:84">DeclarePass.run() :84</a></td></tr>
+<tr><td>RESOURCE</td><td>매퍼 SQL, 설정 키, 의존성, Spring XML</td><td>XML·properties·yml 등</td><td><code>analysis_mapper</code> <code>analysis_config</code> <code>analysis_resource</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass04/resource/ResourcePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass04/resource/ResourcePass.java:106">ResourcePass.run() :106</a></td></tr>
+<tr><td>RESOLVE</td><td>파일을 다시 파싱해 참조를 푼다. 타입은 DB 색인과 jar에서 찾는다</td><td><code>analysis_reference</code> + 소스 + jar</td><td><code>analysis_relation</code> (CALLS 등, 신뢰도 포함)</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ResolvePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ResolvePass.java:103">ResolvePass.run() :103</a> → <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ReferenceResolver.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ReferenceResolver.java">ReferenceResolver</a></td></tr>
+<tr><td>LINK</td><td>파일을 읽지 않고 SQL만으로 관계 세 종류를 추가</td><td>기존 관계</td><td><code>OVERRIDES</code> <code>CALLS_POSSIBLE_IMPLEMENTATION</code> <code>ENCLOSES_ANONYMOUS</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass07/link/LinkPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass07/link/LinkPass.java:64">LinkPass.run() :64</a></td></tr>
+<tr><td>SEMANTIC</td><td>처리기 20개를 순서대로. 전체가 한 트랜잭션</td><td>위 결과 + <code>conf/rules</code></td><td><code>analysis_endpoint</code>, 계층, <code>EXECUTES_SQL</code> <code>READS_TABLE</code> <code>WRITES_TABLE</code> <code>REQUESTS</code> <code>RENDERS</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/SemanticPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/SemanticPass.java:464">SemanticPass.runSteps() :464</a></td></tr>
+<tr><td>DOCUMENT</td><td>사실 + 소스를 글로 엮어 청크로 저장하고 대기열에 올림</td><td>위 결과 + 소스</td><td><code>rag_document</code> <code>rag_chunk</code> <code>rag_embedding</code>(PENDING)</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/DocumentPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/DocumentPass.java:91">DocumentPass.run() :91</a></td></tr>
+</table></div>
+<h3 id="f1-semantic">SEMANTIC 안의 처리기 순서</h3>
+<p>배열은 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/SemanticPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/SemanticPass.java:106">SemanticPass.steps() :106</a>에 있습니다. 뒤의 처리기가 앞의 결과를 읽습니다.</p>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  subgraph g1["들어오는 곳과 계층"]
+    a1["ServletEntries"] --&gt; a2["StrutsEntries"] --&gt; a3["LayerResolver"] --&gt; a4["EntryFinder"] --&gt; a5["WiringMarker"]
+  end
+  subgraph g2["SQL과 테이블"]
+    b1["DbCatalogStep"] --&gt; b2["JpaQueryReader"] --&gt; b3["MapperLinker"] --&gt; b4["SqlLinker"] --&gt; b5["JavaSqlLinker"]
+  end
+  subgraph g3["화면"]
+    c1["ViewLinker"] --&gt; c2["JspLinker"] --&gt; c3["ScreenLinker"] --&gt; c4["SpaLinker"] --&gt; c5["ScreenMenuReader"]
+  end
+  subgraph g4["이름 붙이기"]
+    d1["SourceNamePlugin"] --&gt; d2["MethodTitlePlugin"] --&gt; d3["ScreenDictionaryPlugin"] --&gt; d4["TableDictionaryPlugin"]
+  end
+  g1 --&gt; g2 --&gt; g3 --&gt; g4</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<h3 id="f1-branch">조건 분기와 오류 처리</h3>
+<table>
+<tr><th>상황</th><th>처리</th><th>위치</th></tr>
+<tr><td>파일 하나가 600초 안에 안 끝남</td><td>그 파일만 <code>FAILED</code>(HUNG). 이런 파일이 3개를 넘으면 Job 실패</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java:118">FilePassRunner.handleFile() :118</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FileWatchdog.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FileWatchdog.java">FileWatchdog</a></td></tr>
+<tr><td>식이 너무 깊어 StackOverflowError</td><td>그 파일만 <code>FAILED</code>(TOO_DEEP)</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java:118">FilePassRunner.handleFile() :118</a></td></tr>
+<tr><td>파일 하나에서 예외</td><td>그 파일만 <code>FAILED</code>(INTERNAL), 다음 파일 계속</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java:187">FilePassRunner.fail() :187</a></td></tr>
+<tr><td>Pass 자체가 예외</td><td>Job <code>FAILED</code>, 리비전 <code>FAILED</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java:112">AnalysisJobRunner.runJob() :112</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java:246">AnalysisJobRunner.endQuietly() :246</a></td></tr>
+<tr><td>사용자 취소</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/JobCancelledException.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/JobCancelledException.java">JobCancelledException</a>으로 빠져나와 Job <code>CANCELLED</code>, 리비전 <code>CREATED</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java:92">AnalysisJobRunner.requestCancel() :92</a></td></tr>
+<tr><td>같은 라벨로 다시 시작</td><td><code>DONE</code>인 Pass와 끝난 파일은 건너뛰고 이어서</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java:112">AnalysisJobRunner.runJob() :112</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java:74">FilePassRunner.run() :74</a></td></tr>
+<tr><td><code>rerunFrom=SEMANTIC</code></td><td>그 Pass부터 뒤를 미완료로 되돌린 뒤 실행</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java:71">AnalysisService.startAnalysis() :71</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java:265">AnalysisJobRunner.passNamesFrom() :265</a></td></tr>
+</table>
+<h3 id="f1-scenario">시나리오: legacy-app을 분석하면</h3>
+<div class="scn">개발자 A가 오래된 주문 앱을 받았습니다. 프로젝트 경로를 등록하고 [분석 시작]을 누릅니다.</div>
+<ol>
+<li>SCAN이 <code>OrderServlet.java</code>, <code>OrderDAO.java</code>, <code>web.xml</code>, <code>list.jsp</code> 등을 <code>analysis_file</code>에 넣습니다. 소스가 EUC-KR이어도 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/common/EncodingDetector.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/common/EncodingDetector.java">EncodingDetector</a>가 파일별로 판별합니다.</li>
+<li>DECLARE가 <code>OrderServiceImpl.java</code>를 읽습니다. 이 파일은 <code>enum</code>을 변수 이름으로 쓰는 Java 1.4 코드라서 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/JavaSourceParser.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/JavaSourceParser.java">JavaSourceParser</a>가 낮은 문법 수준으로 다시 파싱합니다. <code>cancelOrder</code> 메소드 행과 "<code>orderDAO.delete</code>를 부른다"는 참조 행이 생깁니다.</li>
+<li>DECLARE는 <code>OrderDAO.delete</code> 안에서 <code>"DELETE FROM TB_ORDER" + " WHERE ORDER_ID = ?"</code>라는 문자열 SQL도 찾습니다(<a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/JavaSqlCollector.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/JavaSqlCollector.java">JavaSqlCollector</a>).</li>
+<li>RESOLVE가 <code>orderService.cancelOrder(...)</code>를 <code>OrderService#cancelOrder</code>에 잇습니다. LINK가 인터페이스 메소드에서 <code>OrderServiceImpl#cancelOrder</code>로 <code>CALLS_POSSIBLE_IMPLEMENTATION</code>을 더합니다.</li>
+<li>SEMANTIC의 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/entry/ServletEntries.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/entry/ServletEntries.java">ServletEntries</a>가 <code>web.xml</code>을 읽어 <code>/order.do</code> → <code>OrderServlet#doPost</code> 진입점을 만들고, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/sql/JavaSqlLinker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/sql/JavaSqlLinker.java">JavaSqlLinker</a>가 <code>delete</code> → SQL → <code>WRITES_TABLE TB_ORDER</code>를 잇습니다.</li>
+<li>DOCUMENT가 <code>OrderDAO#delete</code> 메소드 문서를 만들고 청크를 <code>PENDING</code>으로 올립니다.</li>
+</ol>
+
+<h2 id="f2">F2. 증분 분석</h2>
+<p>결과는 전체 분석과 같아야 하고, 안 바뀐 파일의 파싱만 아낍니다. 핵심은 <b>복사를 두 번에 나눠 한다</b>는 점입니다.</p>
+<div class="diagram"><pre class="mermaid">sequenceDiagram
+  participant S as AnalysisService
+  participant C as CarryPass (150)
+  participant D as DECLARE / RESOURCE
+  participant CR as CarryResolvePass (290)
+  participant R as ResolvePass (300)
+  participant DB as PostgreSQL
+  S-&gt;&gt;DB: 기준 리비전 결정 (READY + 같은 analyzer-version)
+  C-&gt;&gt;DB: 체크섬이 같은 파일 표시
+  C-&gt;&gt;DB: 그 파일의 선언·리소스 행 복사, 파일 단계를 DONE으로
+  D-&gt;&gt;DB: 남은 PENDING(바뀐 파일)만 파싱
+  CR-&gt;&gt;DB: 다른 파일 변경에 영향받지 않는 파일의 관계만 복사
+  CR-&gt;&gt;DB: 나머지 파일의 참조는 다시 풀 대상으로 되돌림
+  R-&gt;&gt;DB: PENDING 파일만 다시 푼다</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<table>
+<tr><th>질문</th><th>답</th></tr>
+<tr><td>선언은 왜 바로 복사해도 되나</td><td>파일 내용이 같으면 그 파일에 선언된 것도 같습니다. <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass02/carry/CarryPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass02/carry/CarryPass.java:85">CarryPass.run() :85</a></td></tr>
+<tr><td>호출 관계는 왜 늦게 복사하나</td><td><code>A.java</code>가 그대로여도 A가 부르는 <code>B.java</code>가 바뀌면 A의 호출 대상이 달라집니다. 그래서 새 선언이 다 나온 뒤에 판단합니다. <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass05/carryresolve/CarryResolvePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass05/carryresolve/CarryResolvePass.java:71">CarryResolvePass.run() :71</a></td></tr>
+<tr><td>기준 리비전이 없으면</td><td>전체 분석으로 돌리고 응답 <code>note</code>에 이유를 적습니다. 분석기 버전이 달라도 같습니다. <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java:71">AnalysisService.startAnalysis() :71</a></td></tr>
+</table>
+<div class="scn"><b>시나리오.</b> A가 <code>OrderDAO.delete</code>의 SQL 한 줄을 고치고 증분 분석을 겁니다. <code>OrderDAO.java</code>만 다시 파싱되고, SEMANTIC은 리비전 전체에 대해 다시 돌아 <code>TB_ORDER</code> 연결을 새로 만듭니다.</div>
+
+<h2 id="f3">F3. 영향도 조회</h2>
+<p>대상(테이블, 컬럼, 메소드, 타입, 또는 두 리비전 사이의 변경)을 직접 건드리는 노드에서 출발해 <b>부르는 쪽으로</b> 끝까지 올라갑니다.</p>
+<div class="diagram"><pre class="mermaid">sequenceDiagram
+  participant C as RevisionController
+  participant S as ImpactService
+  participant D as RelationDao
+  participant W as ImpactWalker
+  C-&gt;&gt;S: getImpact(revisionId, "TABLE", "TB_ORDER", access, depth, includePossible)
+  S-&gt;&gt;S: 대상 이름 정규화 (TableName.bare)
+  S-&gt;&gt;D: selectImpactStart (대상을 직접 건드리는 노드)
+  alt 출발점이 없음
+    S--&gt;&gt;C: 404
+  end
+  S-&gt;&gt;D: selectImpactEdges (CALLS, REQUESTS, ENCLOSES_ANONYMOUS 등)
+  S-&gt;&gt;W: walk(starts, edges, depthLimit)
+  W-&gt;&gt;W: 신뢰도 HIGH 경로부터 BFS, 그다음 MEDIUM, LOW
+  W--&gt;&gt;S: 노드별 깊이, 신뢰도, 부모 관계
+  S-&gt;&gt;D: 메소드·화면·진입점 상세, 놓쳤을 수 있는 호출
+  S--&gt;&gt;C: {summary, endpoints, screens, methods, touches, gaps}</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<div class="wrap"><table>
+<tr><th>단계</th><th>입력 → 출력</th><th>위치</th></tr>
+<tr><td>대상 해석</td><td><code>"DPHJSDBA.tb_order"</code> → <code>"TB_ORDER"</code>. 컬럼은 <code>테이블.컬럼</code> 형식 검사</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java:97">ImpactService.getImpact() :97</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/common/util/TableName.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/common/util/TableName.java:29">TableName.bare() :29</a></td></tr>
+<tr><td>출발점</td><td><code>TB_ORDER</code> → 그 테이블을 읽고 쓰는 SQL을 실행하는 메소드</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RelationDao.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RelationDao.java:177">RelationDao.selectImpactStart() :177</a></td></tr>
+<tr><td>순회</td><td>출발점 + 관계 목록 → 닿는 노드. 한 노드는 "가장 믿을 만한 경로"의 신뢰도를 받는다</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactWalker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactWalker.java:110">ImpactWalker.walk() :110</a></td></tr>
+<tr><td>결과 조립</td><td>닿은 노드 → 진입점, 화면, 메소드 목록과 근거 경로</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java:401">ImpactService.endpointsOf() :401</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java:301">ImpactService.screensOf() :301</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java:265">ImpactService.methodsOf() :265</a></td></tr>
+<tr><td>빈틈 표시</td><td>못 푼 참조 중 이 대상을 부를 수도 있는 것 → <code>gaps</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RelationDao.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RelationDao.java:287">RelationDao.selectImpactMissedCallers() :287</a></td></tr>
+</table></div>
+<div class="scn"><b>시나리오.</b> A가 <code>TB_ORDER</code>에 컬럼을 추가하기 전에 <code>GET /api/revisions/1/impact</code>로 묻습니다. 출발점은 <code>OrderDAO#delete</code>와 <code>OrderDAO#findByCustomer</code>, 올라가면 <code>OrderServiceImpl</code>의 두 메소드, <code>includePossible</code>이면 인터페이스를 거쳐 <code>OrderServlet</code>, 끝에 진입점 <code>/order.do</code>가 나옵니다. <code>includePossible</code>을 끄면 <code>CALLS_POSSIBLE_IMPLEMENTATION</code>을 건너지 않아 인터페이스 너머가 빠질 수 있습니다.</div>
+
+<h2 id="f4">F4. 하이브리드 검색</h2>
+<p>"주문 취소는 어디서 처리하나"처럼 <b>뜻</b>으로 묻는 것과 <code>OrderDAO.delete</code>처럼 <b>이름</b>으로 묻는 것을 한 API가 받습니다.</p>
+<div class="diagram"><pre class="mermaid">flowchart TD
+  A["SearchService.search"] --&gt; B{"projectId 또는&lt;br/&gt;revisionId 있음?"}
+  B -- "예" --&gt; C["코드 검색"]
+  B -- "아니오" --&gt; D["올린 문서 검색&lt;br/&gt;tenant로 거름"]
+  C --&gt; E["SearchKeywords.extract&lt;br/&gt;이름처럼 생긴 토큰"]
+  D --&gt; E
+  E --&gt; F{"mode = KEYWORD?"}
+  F -- "아니오" --&gt; G["EmbeddingGate.searchStarted&lt;br/&gt;embeddingModel.embed(query)"]
+  G --&gt; H{"성공?"}
+  H -- "예" --&gt; I["RagDao.searchChunks&lt;br/&gt;pgvector 유사도"]
+  H -- "실패 + 이름 있음" --&gt; J["warning 달고 KEYWORD로"]
+  H -- "실패 + 이름 없음" --&gt; X["503"]
+  I --&gt; K["minScore 미만 버림&lt;br/&gt;코드 0.5, 문서 0.35"]
+  K --&gt; L["RagDao.searchChunksByKeyword"]
+  F -- "예" --&gt; L
+  J --&gt; L
+  L --&gt; M["HybridRanker.fuse&lt;br/&gt;순위의 역수 합 (RRF)"]
+  M --&gt; N["hits topK건"]</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<div class="wrap"><table>
+<tr><th>단계</th><th>예시 데이터</th><th>위치</th></tr>
+<tr><td>요청</td><td><code>{"query":"OrderDAO.delete 가 지우는 테이블","projectId":"legacy","topK":5}</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/SearchController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/SearchController.java">SearchController</a></td></tr>
+<tr><td>이름 추출</td><td>질문에서 <code>OrderDAO</code>, <code>delete</code> 같은 토큰</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/SearchKeywords.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/SearchKeywords.java:42">SearchKeywords.extract() :42</a></td></tr>
+<tr><td>질문 임베딩</td><td>문자열 → <code>float[1024]</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/SearchService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/SearchService.java:94">SearchService.search() :94</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingGate.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingGate.java:34">EmbeddingGate.searchStarted() :34</a></td></tr>
+<tr><td>두 갈래 검색</td><td>벡터 후보(유사도) + 이름 후보(이름 점수)</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RagDao.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RagDao.java:282">RagDao.searchChunks() :282</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RagDao.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RagDao.java:294">RagDao.searchChunksByKeyword() :294</a></td></tr>
+<tr><td>합치기</td><td>각 목록의 n번째에 <code>1/(60+n)</code>점, 합산 정렬</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/HybridRanker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/HybridRanker.java:59">HybridRanker.fuse() :59</a></td></tr>
+<tr><td>응답</td><td><code>hits</code>와 함께 <code>belowMinScore</code>(버린 수), 임베딩 진행률</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/SearchService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/SearchService.java:94">SearchService.search() :94</a></td></tr>
+</table></div>
+<div class="scn"><b>시나리오.</b> Ollama가 내려간 상태에서 위 질문을 던지면 질문에 이름이 있으므로 200과 <code>warning</code>이 옵니다. 같은 상태에서 <code>"주문 취소는 어디서 해?"</code>는 이름이 없어 503입니다. 규칙은 코드의 <code>keywords.isEmpty()</code> 분기 하나입니다.</div>
+
+<h2 id="f5">F5. 문서 업로드와 임베딩</h2>
+<p>업로드 요청은 <b>청크 저장까지만</b> 하고 돌아옵니다. 벡터는 백그라운드 스레드가 만듭니다. 코드 분석의 DOCUMENT 단계가 만든 청크도 같은 대기열을 지납니다.</p>
+<div class="diagram"><pre class="mermaid">sequenceDiagram
+  participant C as DocumentController
+  participant U as UploadDocumentService
+  participant X as DocumentTextExtractor
+  participant K as DocumentChunker
+  participant DB as PostgreSQL
+  participant W as EmbeddingWorker
+  participant G as EmbeddingGate
+  participant O as Ollama
+  C-&gt;&gt;U: upload(input, fileName, sourceId, title, collection, tenant)
+  U-&gt;&gt;X: extract (Tika)
+  U-&gt;&gt;K: chunk(blocks, bookmarks, 1000, 200)
+  U-&gt;&gt;DB: 한 트랜잭션: 같은 이름 문서 삭제 + 문서·청크·PENDING insert
+  U--&gt;&gt;C: {chunks, replaced, truncated}
+  loop 서버가 떠 있는 동안
+    W-&gt;&gt;DB: selectPendingEmbeddings (priority DESC)
+    W-&gt;&gt;G: awaitOpen (검색 중이면 대기)
+    W-&gt;&gt;O: embed(contents)
+    alt 성공
+      W-&gt;&gt;DB: updateEmbeddingDone
+    else 실패
+      W-&gt;&gt;W: 30초 쉬고 재시도, 연속 3번 뒤에는 한 건씩
+      W-&gt;&gt;DB: 한 건 모드 실패는 attempts+1, 3이면 FAILED
+    end
+  end</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<div class="diagram"><pre class="mermaid">stateDiagram-v2
+  [*] --&gt; PENDING: 청크 insert
+  PENDING --&gt; DONE: 임베딩 성공
+  PENDING --&gt; PENDING: 실패, attempts &lt; 3
+  PENDING --&gt; FAILED: 한 건 모드에서 세 번째 실패
+  DONE --&gt; [*]: 참조 청크 없음 + 30일 경과 시 삭제
+  FAILED --&gt; [*]: 참조 청크 없음 + 30일 경과 시 삭제</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<div class="bad"><code>FAILED</code>에서 <code>PENDING</code>으로 돌아오는 화살표는 없습니다. 코드에 되돌리는 경로가 없기 때문입니다. 운영상 의미는 <a href="09-troubleshooting.html#embedding">09</a>, 개선안은 <a href="11-code-complexity-report.html#embed-failed">11</a>을 보세요.</div>
+<table>
+<tr><th>분기</th><th>처리</th><th>위치</th></tr>
+<tr><td>스캔 PDF처럼 글이 없음</td><td>400. 이미 올린 문서는 그대로 둔다</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/UploadDocumentService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/UploadDocumentService.java:92">UploadDocumentService.upload() :92</a></td></tr>
+<tr><td>확장자 <code>.jsonl</code></td><td>한 줄 = 한 청크</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/TextChunker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/TextChunker.java:67">TextChunker.lines() :67</a></td></tr>
+<tr><td>같은 호출자가 같은 이름으로 재업로드</td><td>삭제와 insert를 한 트랜잭션으로 교체</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/UploadDocumentService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/UploadDocumentService.java:92">UploadDocumentService.upload() :92</a></td></tr>
+<tr><td>대기 행의 청크가 이미 지워짐</td><td>임베딩 행 삭제 후 계속</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java:127">EmbeddingWorker.loop() :127</a></td></tr>
+</table>
+
+<div class="pager"><span><a href="03.package-class-map.html">← 03 패키지·클래스 맵</a></span><span><a href="05.data-flow.html">05 데이터 흐름 →</a></span></div>
+</main>
+</div>
+<script src="assets/class-index.js"></script>
+<script src="assets/highlight.min.js"></script>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/doc.js"></script>
+</body>
+</html>

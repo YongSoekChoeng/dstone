@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 시스템 개요 · dstone-knowledge</title>
+<link rel="stylesheet" href="assets/highlight-github.min.css">
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+<h2><a href="00.index.html">dstone-knowledge 이해 가이드</a></h2>
+<input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
+<div id="hits"></div>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li></ol>
+</nav>
+<main>
+<h1>01 시스템 개요</h1>
+<p class="lead">모듈의 구성, 기술, 설정, 들어오는 곳을 한눈에 봅니다.</p>
+
+<h2 id="what">무엇을 하는 시스템인가</h2>
+<p>새 프로젝트에 투입된 개발자는 보통 며칠 동안 "이 화면은 어느 Controller로 가지?", "이 테이블을 누가 지우지?"를 grep으로 찾습니다. 이 모듈은 그 일을 한 번 해서 DB에 적어 두는 <b>현장 조사원</b>입니다.</p>
+<ul>
+<li><b>정적 분석</b>(코드를 실행하지 않고 읽어서 알아내는 일)으로 클래스·메소드·호출·SQL·화면 연결을 뽑습니다.</li>
+<li>뽑은 것을 <b>Knowledge Graph</b>(노드와 선으로 된 관계 데이터)로 조회하게 해 줍니다.</li>
+<li>같은 결과를 설명 문서로 만들어 <b>임베딩</b>(글을 뜻이 담긴 숫자 배열로 바꾸는 일)하고, 질문으로 찾게 해 줍니다. 이 용도를 <b>RAG</b>(검색해서 LLM에 근거로 넘기는 방식)라고 부릅니다.</li>
+</ul>
+<h2 id="arch">전체 구조</h2>
+<div class="diagram"><pre class="mermaid">flowchart TB
+  subgraph client["부르는 쪽"]
+    UI["콘솔 화면&lt;br/&gt;static/knowledge/**"]
+    AI["dstone-ai-engine :8081&lt;br/&gt;KnowledgeTool"]
+  end
+  subgraph app["dstone-knowledge :4081"]
+    FIL["ConsoleLoginFilter · ApiKeyAuthFilter"]
+    API["api.controller&lt;br/&gt;컨트롤러 10개"]
+    subgraph read["조회 · 요청 처리"]
+      SVC["api.service&lt;br/&gt;영향도 · 그래프 · 비교 · 진단 · 미사용"]
+      SR["SearchService"]
+      UP["UploadDocumentService"]
+    end
+    subgraph write["분석 (백그라운드)"]
+      RUN["analysis.job&lt;br/&gt;AnalysisJobRunner"]
+      P["analysis.pass01 ~ pass09&lt;br/&gt;SCAN → … → DOCUMENT"]
+      RULE["규칙 처리기&lt;br/&gt;pass08.semantic"]
+    end
+    EW["rag.EmbeddingWorker&lt;br/&gt;대기열을 비우는 스레드"]
+    DAO["api.dao + sqlmap/*.xml"]
+  end
+  SRC[("분석할 소스 폴더&lt;br/&gt;localPath")]
+  RF[("conf/rules/**/*.yml")]
+  PG[("PostgreSQL + pgvector&lt;br/&gt;analysis_* · kg_* · rag_*")]
+  OL["Ollama bge-m3&lt;br/&gt;임베딩 1024차원"]
+  UI --&gt; FIL
+  AI --&gt; FIL
+  FIL --&gt; API
+  API --&gt; SVC
+  API --&gt; SR
+  API --&gt; UP
+  API --&gt;|"분석 시작"| RUN
+  RUN --&gt; P
+  P --&gt; RULE
+  SRC --&gt; P
+  RF --&gt; RULE
+  P --&gt; DAO
+  SVC --&gt; DAO
+  SR --&gt; DAO
+  UP --&gt; DAO
+  DAO --&gt; PG
+  EW --&gt; DAO
+  EW --&gt; OL
+  SR --&gt;|"질문 한 줄"| OL</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<p>크게 두 개의 삶이 있습니다. <b>쓰는 쪽</b>(분석 Job, 몇 분에서 몇 시간)과 <b>읽는 쪽</b>(API 조회, 밀리초에서 초)입니다. 둘은 메모리를 공유하지 않고 DB로만 만납니다.</p>
+<h2 id="pkg">패키지별 책임</h2>
+<table>
+<tr><th>패키지</th><th>책임</th><th>먼저 볼 클래스</th></tr>
+<tr><td><code>analysis.job</code></td><td>분석을 돌리는 틀. 순서, 이어하기, 취소, 파일별 타임아웃</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java">AnalysisJobRunner</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java">FilePassRunner</a></td></tr>
+<tr><td><code>analysis.pass01.scan</code></td><td>분석할 파일 목록, 종류, 인코딩, 해시</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass01/scan/ScanPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass01/scan/ScanPass.java">ScanPass</a></td></tr>
+<tr><td><code>analysis.pass02.carry</code></td><td>증분 분석: 안 바뀐 파일의 선언을 앞 리비전에서 복사</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass02/carry/CarryPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass02/carry/CarryPass.java">CarryPass</a></td></tr>
+<tr><td><code>analysis.pass03.declare</code></td><td>Java·JSP 파싱. 선언과 "이름만 아는" 참조를 저장</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarePass.java">DeclarePass</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarationCollector.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarationCollector.java">DeclarationCollector</a></td></tr>
+<tr><td><code>analysis.pass04.resource</code></td><td>Java가 아닌 파일: SQL 매퍼, 설정, 빌드 파일, DDL</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass04/resource/ResourcePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass04/resource/ResourcePass.java">ResourcePass</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass04/resource/MapperXmlReader.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass04/resource/MapperXmlReader.java">MapperXmlReader</a></td></tr>
+<tr><td><code>analysis.pass05.carryresolve</code></td><td>증분 분석: 옮겨도 되는 호출 관계만 복사</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass05/carryresolve/CarryResolvePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass05/carryresolve/CarryResolvePass.java">CarryResolvePass</a></td></tr>
+<tr><td><code>analysis.pass06.resolve</code></td><td>참조가 누구를 가리키는지 풀어 관계로 저장</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ResolvePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ResolvePass.java">ResolvePass</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ReferenceResolver.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ReferenceResolver.java">ReferenceResolver</a></td></tr>
+<tr><td><code>analysis.pass07.link</code></td><td>파일 하나로는 모르는 관계(오버라이드, 구현 후보)를 SQL로 도출</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass07/link/LinkPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass07/link/LinkPass.java">LinkPass</a></td></tr>
+<tr><td><code>analysis.pass08.semantic</code></td><td>"이것이 무엇인가". 계층, 진입점, SQL 연결, 화면 연결, 한글명</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/SemanticPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/SemanticPass.java">SemanticPass</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/RuleFiles.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/RuleFiles.java">RuleFiles</a></td></tr>
+<tr><td><code>analysis.pass09.document</code></td><td>분석 결과를 RAG 문서와 청크로 만들고 임베딩 대기열에 등록</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/DocumentPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/DocumentPass.java">DocumentPass</a></td></tr>
+<tr><td><code>analysis.common</code></td><td>여러 Pass가 같이 쓰는 도구: 인코딩 판별, SQL에서 테이블 추출</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/common/SqlTableExtractor.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/common/SqlTableExtractor.java">SqlTableExtractor</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/common/EncodingDetector.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/common/EncodingDetector.java">EncodingDetector</a></td></tr>
+<tr><td><code>rag</code></td><td>문서 글 추출, 청킹, 임베딩 워커, 하이브리드 순위</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java">EmbeddingWorker</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/HybridRanker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/HybridRanker.java">HybridRanker</a></td></tr>
+<tr><td><code>api.controller</code></td><td>REST로 들어오는 곳</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ProjectController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ProjectController.java">ProjectController</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/RevisionController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/RevisionController.java">RevisionController</a></td></tr>
+<tr><td><code>api.service</code></td><td>분석 시작과, 저장된 결과로 답을 만드는 업무 로직</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java">AnalysisService</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java">ImpactService</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/SearchService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/SearchService.java">SearchService</a></td></tr>
+<tr><td><code>api.dao</code></td><td>MyBatis Dao 24개. SQL은 <code>resources/sqlmap/</code>의 XML</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RelationDao.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RelationDao.java">RelationDao</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RagDao.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/dao/RagDao.java">RagDao</a></td></tr>
+<tr><td><code>common.*</code></td><td>설정, 예외 응답, API 키, 콘솔 로그인, 작은 유틸</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/common/exception/ApiExceptionHandler.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/common/exception/ApiExceptionHandler.java">ApiExceptionHandler</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/common/security/ApiKeyAuthFilter.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/common/security/ApiKeyAuthFilter.java">ApiKeyAuthFilter</a></td></tr>
+</table>
+<h2 id="entry">들어오는 곳</h2>
+<table>
+<tr><th>종류</th><th>시작점</th><th>설명</th></tr>
+<tr><td>프로세스</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/DstoneKnowledgeApplication.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/DstoneKnowledgeApplication.java:38">DstoneKnowledgeApplication.main() :38</a></td><td><code>env.properties</code> → <code>application.yml</code> → <code>log4j2.xml</code></td></tr>
+<tr><td>기동 직후</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRecovery.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRecovery.java">AnalysisJobRecovery</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java:76">EmbeddingWorker.onReady() :76</a></td><td>끊긴 Job 정리, 임베딩 스레드 시작</td></tr>
+<tr><td><code>/api/projects</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ProjectController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ProjectController.java">ProjectController</a></td><td>프로젝트 등록, 분석 시작, 보관 정책</td></tr>
+<tr><td><code>/api/analyses</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/AnalysisController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/AnalysisController.java">AnalysisController</a></td><td>Job 상태, 취소</td></tr>
+<tr><td><code>/api/revisions</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/RevisionController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/RevisionController.java">RevisionController</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/GraphController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/GraphController.java">GraphController</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ResourceController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ResourceController.java">ResourceController</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/RuleController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/RuleController.java">RuleController</a></td><td>구조, 호출 그래프, 영향도, 비교, 미사용, 진단, 규칙 시험</td></tr>
+<tr><td><code>/api/search</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/SearchController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/SearchController.java">SearchController</a></td><td>코드 검색 또는 올린 문서 검색</td></tr>
+<tr><td><code>/api/documents</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/DocumentController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/DocumentController.java">DocumentController</a></td><td>PDF·Word 등 일반 문서 업로드</td></tr>
+<tr><td><code>/api/system</code>, <code>/api/dashboard</code></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/SystemController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/SystemController.java">SystemController</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/DashboardController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/DashboardController.java">DashboardController</a></td><td>상태 확인, 첫 화면 숫자</td></tr>
+<tr><td>화면</td><td><code>http://localhost:4081/</code></td><td>정적 HTML. 로그인은 dstone-common의 콘솔 필터(연결은 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/common/web/ConfigConsole.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/common/web/ConfigConsole.java">ConfigConsole</a>)</td></tr>
+</table>
+<h2 id="stack">기술 스택</h2>
+<table>
+<tr><th>영역</th><th>쓰는 것</th></tr>
+<tr><td>런타임</td><td>Java 21, Spring Boot 4.1, 공용 라이브러리 <code>dstone-common</code></td></tr>
+<tr><td>Java 파싱·타입 해석</td><td>JavaParser, JavaSymbolSolver</td></tr>
+<tr><td>SQL 파싱</td><td>JSQLParser, 실패하면 Druid, 그래도 안 되면 정규식</td></tr>
+<tr><td>일반 문서 글 추출</td><td>Apache Tika (<code>spring-ai-tika-document-reader</code>)</td></tr>
+<tr><td>임베딩</td><td>Spring AI + Ollama <code>bge-m3</code> (1024차원)</td></tr>
+<tr><td>저장</td><td>PostgreSQL + pgvector, HikariCP, MyBatis, log4jdbc</td></tr>
+</table>
+<h2 id="conf">설정 파일</h2>
+<table>
+<tr><th>파일</th><th>내용</th><th>바꾼 뒤</th></tr>
+<tr><td><code>conf/env*.properties</code></td><td>DB 호스트, 공개 URL 등 환경값</td><td>재기동</td></tr>
+<tr><td><code>conf/application.yml</code></td><td><code>dstone.knowledge.*</code>: Job 동시 실행 수, 타임아웃, 스캔 제외 폴더, 청크 크기, 검색 최소 점수, 보관 개수, API 키</td><td>재기동</td></tr>
+<tr><td><code>conf/rules/**/*.yml</code></td><td>프레임워크 관례 규칙</td><td>재기동 없음. <code>rerunFrom=SEMANTIC</code>으로 다시 분석</td></tr>
+<tr><td><code>conf/log4j2.xml</code></td><td>로그 위치와 레벨. 로그는 <code>${APP_HOME}/LOGS</code> 아래</td><td>재기동</td></tr>
+<tr><td><code>resources/schema/*.sql</code></td><td>테이블, <code>kg_*</code> 뷰, 콘솔 사용자·메뉴</td><td>DB에 직접 반영</td></tr>
+</table>
+<h2 id="core">먼저 알아 둘 핵심 클래스 10개</h2>
+<table>
+<tr><th>클래스</th><th>한 줄</th></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java">AnalysisService</a></td><td>리비전과 Job을 만들고 실행을 맡긴다</td></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobRunner.java">AnalysisJobRunner</a></td><td>Pass 9개를 순서대로 돌리고 상태를 기록한다</td></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/FilePassRunner.java">FilePassRunner</a></td><td>파일 단위 Pass의 공통 루프. 타임아웃, 트랜잭션, 실패 격리</td></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarePass.java">DeclarePass</a></td><td>소스를 심볼과 참조 행으로 바꾼다</td></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ResolvePass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ResolvePass.java">ResolvePass</a></td><td>참조를 관계(그래프의 선)로 바꾼다</td></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/SemanticPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/SemanticPass.java">SemanticPass</a></td><td>처리기 20개로 진입점·SQL·화면을 잇는다</td></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/DocumentPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/DocumentPass.java">DocumentPass</a></td><td>RAG 문서와 청크를 만든다</td></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java">EmbeddingWorker</a></td><td>청크를 벡터로 바꾼다</td></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/SearchService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/SearchService.java">SearchService</a></td><td>벡터 검색과 이름 검색을 합친다</td></tr>
+<tr><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ImpactService.java">ImpactService</a></td><td>"고치면 어디까지 닿는가"에 답한다</td></tr>
+</table>
+<div class="note">다음: <a href="06.core-concepts.html">핵심 개념</a>으로 용어를 잡거나, 바로 <a href="04.execution-flow.html">실행 흐름</a>을 따라가세요.</div>
+
+<div class="pager"><span><a href="00.index.html">← 00 시작하기</a></span><span><a href="02.architecture-map.html">02 아키텍처 맵 →</a></span></div>
+</main>
+</div>
+<script src="assets/class-index.js"></script>
+<script src="assets/highlight.min.js"></script>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/doc.js"></script>
+</body>
+</html>

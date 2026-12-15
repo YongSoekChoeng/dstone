@@ -104,7 +104,7 @@ docs/
 ├── 03.dstone-batch/              (+ Postman 컬렉션)
 ├── 04.dstone-batchadmin/
 ├── 05.dstone-ai-engine/          (이해 가이드 HTML 00~17, Postman 컬렉션)
-├── 06.dstone-knowledge/          (+ RAG, 규칙 길잡이, 시드 데이터)
+├── 06.dstone-knowledge/          (이해 가이드 HTML + RAG, 규칙 길잡이, 시드 데이터)
 └── temp/                         작업 중 자료 (git 관리, 언제든 지워질 수 있음)
 ```
 
@@ -132,6 +132,7 @@ docs/
 | [05.dstone-ai-engine/15.workflow-run-path.html](05.dstone-ai-engine/15.workflow-run-path.html) | Workflow 한 번이 지나가는 길 — [실행]부터 종료까지 요청이 지나는 클래스와 순서 |
 | [05.dstone-ai-engine/16.engine-improve.html](05.dstone-ai-engine/16.engine-improve.html) | 엔진개선(반복 평가·학습·진화) 설명 |
 | [05.dstone-ai-engine/17.class-method-reference.html](05.dstone-ai-engine/17.class-method-reference.html) | 클래스·메소드 사전과 업무·기능 설명서 |
+| [06.dstone-knowledge/00.index.html](06.dstone-knowledge/00.index.html) | 이해 가이드 00~11 (HTML, 오프라인). 구조, 실행 흐름, 데이터 흐름, 확장·장애·변경 영향도, 복잡도 진단 |
 | [06.dstone-knowledge/dstone-knowledge.md](06.dstone-knowledge/dstone-knowledge.md) | Java 애플리케이션 정적 분석 · Knowledge Graph · RAG 데이터 생성 모듈 (0절에 그림으로 보는 안내) |
 | [06.dstone-knowledge/dstone-knowledge-rag.md](06.dstone-knowledge/dstone-knowledge-rag.md) | RAG: 문서 업로드·소스 분석 → 청킹 → 임베딩 → 검색 한 바퀴, 검색 화면 |
 | [06.dstone-knowledge/dstone-knowledge-rules.md](06.dstone-knowledge/dstone-knowledge-rules.md) | 규칙(conf/rules): 규칙마다 소스 → 처리기 → 테이블 → 조회 → 화면 루트, 규칙 추가 작업 길잡이 |

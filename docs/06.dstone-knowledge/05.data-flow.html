@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 데이터 흐름 · dstone-knowledge</title>
+<link rel="stylesheet" href="assets/highlight-github.min.css">
+<link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+<h2><a href="00.index.html">dstone-knowledge 이해 가이드</a></h2>
+<input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
+<div id="hits"></div>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li></ol>
+</nav>
+<main>
+<h1>05 데이터 흐름</h1>
+<p class="lead">주요 데이터가 어디서 생기고, 어떻게 변하고, 어디에 남고, 언제 사라지는지 따라갑니다.</p>
+
+<h2 id="big">한 장 요약</h2>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  SRC["소스 파일"] --&gt;|SCAN| F["analysis_file"]
+  F --&gt;|DECLARE| S["symbol · method · field&lt;br/&gt;annotation"]
+  F --&gt;|DECLARE| REF["analysis_reference&lt;br/&gt;이름만 아는 참조"]
+  F --&gt;|RESOURCE| M["mapper · config · resource"]
+  REF --&gt;|RESOLVE| REL["analysis_relation"]
+  REL --&gt;|LINK| REL
+  S --&gt; SEM["SEMANTIC"]
+  M --&gt; SEM
+  REL --&gt; SEM
+  SEM --&gt; EP["analysis_endpoint&lt;br/&gt;+ layer&lt;br/&gt;+ SQL·화면 관계"]
+  S --&gt; DOC["DOCUMENT"]
+  EP --&gt; DOC
+  DOC --&gt; RD["rag_document"]
+  RD --&gt; CH["rag_chunk"]
+  CH --&gt;|"content_hash"| EM["rag_embedding"]
+  S -.-&gt;|VIEW| KN["kg_node"]
+  REL -.-&gt;|VIEW| KE["kg_edge"]</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<p>세 종류로 기억하면 됩니다. <code>analysis_*</code>는 <b>원본</b>, <code>kg_*</code>는 원본을 그래프 모양으로 보여 주는 <b>VIEW</b>(저장하지 않음), <code>rag_*</code>는 언제든 다시 만들 수 있는 <b>파생물</b>입니다.</p>
+<h2 id="er">테이블 관계</h2>
+<div class="diagram"><pre class="mermaid">erDiagram
+  analysis_project ||--o{ analysis_revision : "분석한 시점들"
+  analysis_project ||--o{ analysis_project_db : "접속 정보"
+  analysis_revision ||--o{ analysis_job : "실행 기록"
+  analysis_revision ||--o{ analysis_revision_pass : "Pass 진행"
+  analysis_revision ||--o{ analysis_file : "파일"
+  analysis_file ||--o{ analysis_file_pass : "파일별 진행"
+  analysis_file ||--o{ analysis_symbol : "타입"
+  analysis_symbol ||--o{ analysis_method : "메소드"
+  analysis_symbol ||--o{ analysis_field : "필드"
+  analysis_file ||--o{ analysis_reference : "참조"
+  analysis_revision ||--o{ analysis_relation : "그래프의 선"
+  analysis_revision ||--o{ analysis_endpoint : "진입점"
+  analysis_revision ||--o{ analysis_mapper : "SQL"
+  analysis_revision ||--o{ rag_document : "코드 문서"
+  rag_document ||--o{ rag_chunk : "조각"
+  rag_chunk }o--o| rag_embedding : "content_hash"</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<h2 id="objects">주요 데이터의 생애</h2>
+<div class="wrap"><table>
+<tr><th>데이터</th><th>생성</th><th>전달 형태</th><th>변환</th><th>저장</th><th>소멸</th></tr>
+<tr><td>요청 옵션</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ProjectController.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/controller/ProjectController.java">ProjectController</a></td><td>요청 본문 → 메소드 인자</td><td>라벨이 없으면 시각으로 채움</td><td><code>analysis_revision</code></td><td>리비전 삭제 시</td></tr>
+<tr><td>실행 문맥</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/AnalysisService.java:71">AnalysisService.startAnalysis() :71</a></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobContext.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/job/AnalysisJobContext.java">AnalysisJobContext</a></td><td>SEMANTIC 시작 때 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/ProjectRules.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/ProjectRules.java">ProjectRules</a>가 실림</td><td>메모리만. 진행 상태는 <code>analysis_*_pass</code></td><td>Job 종료 시</td></tr>
+<tr><td>스캔 파일</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass01/scan/ScanPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass01/scan/ScanPass.java">ScanPass</a></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass01/scan/ScannedFile.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass01/scan/ScannedFile.java">ScannedFile</a></td><td>경로 → 종류·인코딩·해시</td><td><code>analysis_file</code></td><td>리비전 삭제 시</td></tr>
+<tr><td>AST</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/JavaSourceParser.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/JavaSourceParser.java">JavaSourceParser</a></td><td>파일 하나 동안만</td><td>→ <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/FileDeclarations.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/FileDeclarations.java">FileDeclarations</a></td><td>저장하지 않음</td><td>파일 처리 직후. RESOLVE는 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/DbTypeSolver.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/DbTypeSolver.java">DbTypeSolver</a>의 LRU에 최대 100개</td></tr>
+<tr><td>선언</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarationCollector.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarationCollector.java">DeclarationCollector</a></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/TypeRow.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/TypeRow.java">TypeRow</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/MethodRow.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/MethodRow.java">MethodRow</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/FieldRow.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/FieldRow.java">FieldRow</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/AnnotationRow.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/AnnotationRow.java">AnnotationRow</a></td><td>AST 노드 → 행</td><td><code>analysis_symbol</code> 등</td><td>리비전 삭제 시</td></tr>
+<tr><td>참조</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarationCollector.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/DeclarationCollector.java">DeclarationCollector</a></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/ReferenceRow.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass03/declare/model/ReferenceRow.java">ReferenceRow</a></td><td>RESOLVE에서 관계로 변환되고 <code>status</code>가 바뀜</td><td><code>analysis_reference</code></td><td>리비전 삭제 시</td></tr>
+<tr><td>관계</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ReferenceResolver.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/ReferenceResolver.java">ReferenceResolver</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass07/link/LinkPass.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass07/link/LinkPass.java">LinkPass</a>, SEMANTIC 처리기</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/model/RelationRow.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass06/resolve/model/RelationRow.java">RelationRow</a></td><td>LINK와 SEMANTIC이 종류를 더함</td><td><code>analysis_relation</code></td><td>리비전 삭제 시. SEMANTIC 몫은 재실행 때 지우고 다시 만듦</td></tr>
+<tr><td>규칙</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/RuleFiles.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/RuleFiles.java:159">RuleFiles.rulesFor() :159</a></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/ProjectRules.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/ProjectRules.java">ProjectRules</a></td><td>YAML 한 줄 → <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/Rule.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass08/semantic/rule/Rule.java">Rule</a></td><td>파일 해시만 <code>analysis_resource</code>(RULE_SET)</td><td>분석마다 다시 읽음</td></tr>
+<tr><td>RAG 문서·청크</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/CodeDocumentBuilder.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/CodeDocumentBuilder.java">CodeDocumentBuilder</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/ResourceDocumentBuilder.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/analysis/pass09/document/ResourceDocumentBuilder.java">ResourceDocumentBuilder</a>, <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/UploadDocumentService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/UploadDocumentService.java">UploadDocumentService</a></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/model/DocumentRow.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/model/DocumentRow.java">DocumentRow</a> <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/model/ChunkRow.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/model/ChunkRow.java">ChunkRow</a></td><td>사실 + 소스 → 글 → 조각</td><td><code>rag_document</code> <code>rag_chunk</code></td><td>리비전 삭제, 문서 삭제·재업로드 시</td></tr>
+<tr><td>벡터</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/EmbeddingWorker.java">EmbeddingWorker</a></td><td><code>float[]</code></td><td>청크 글 → 1024차원</td><td><code>rag_embedding</code></td><td>가리키는 청크가 없고 30일이 지나면 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/RetentionService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/RetentionService.java">RetentionService</a>가 삭제</td></tr>
+<tr><td>호출자(tenant)</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/common/security/ApiKeyAuthFilter.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/common/security/ApiKeyAuthFilter.java">ApiKeyAuthFilter</a></td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/common/security/CallerContext.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/common/security/CallerContext.java">CallerContext</a> (요청 속성)</td><td>API 키 → 호출자 이름</td><td>올린 문서의 <code>rag_document.tenant</code></td><td>요청 종료 시</td></tr>
+<tr><td>콘솔 세션</td><td>dstone-common 콘솔 로그인</td><td>쿠키 <code>DSTONE_KNOWLEDGE_SESSION</code></td><td>-</td><td>서버 세션</td><td>120분</td></tr>
+<tr><td>DB 접속 비밀번호</td><td><a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ProjectDbService.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/api/service/ProjectDbService.java">ProjectDbService</a></td><td>평문 → 암호문</td><td><code>EncUtil</code> 암호화. 응답에는 <code>****</code></td><td><code>analysis_project_db.password_enc</code></td><td>접속 삭제 시</td></tr>
+</table></div>
+<h2 id="trace">한 줄의 코드가 변해 가는 모습</h2>
+<p><code>legacy-app</code>의 <code>OrderDAO.java</code> 51~53행을 따라갑니다. 값은 이해를 위해 줄여 적었습니다.</p>
+<pre><code class="language-java">String sql = "DELETE FROM TB_ORDER";
+sql = sql + " WHERE ORDER_ID = ?";
+pstmt = con.prepareStatement(sql);</code></pre>
+<table>
+<tr><th>시점</th><th>모습</th></tr>
+<tr><td>SCAN 뒤</td><td><code>analysis_file</code>: path=<code>WEB-INF/src/com/legacy/order/dao/OrderDAO.java</code>, language=JAVA, parse_status=PENDING</td></tr>
+<tr><td>DECLARE 뒤</td><td><code>analysis_method</code>: name=delete / <code>analysis_mapper</code>: mapper_type=JAVA, sql_body=<code>DELETE FROM TB_ORDER WHERE ORDER_ID = ?</code></td></tr>
+<tr><td>SEMANTIC 뒤</td><td><code>analysis_relation</code>: delete ─<code>EXECUTES_SQL</code>→ S(mapper_id), S ─<code>WRITES_TABLE</code>→ <code>TB_ORDER</code></td></tr>
+<tr><td>DOCUMENT 뒤</td><td><code>rag_chunk</code>: "OrderDAO#delete … TB_ORDER 를 쓴다 … (소스)" / <code>rag_embedding</code>: status=PENDING</td></tr>
+<tr><td>임베딩 뒤</td><td><code>rag_embedding</code>: status=DONE, embedding=<code>vector(1024)</code></td></tr>
+<tr><td>조회</td><td><code>impact</code>(TABLE, TB_ORDER)의 출발점이 되고, <code>search</code>의 hit이 된다</td></tr>
+</table>
+<h2 id="conf">설정값이 흐르는 길</h2>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  E["conf/env.properties&lt;br/&gt;System property"] --&gt; Y["conf/application.yml&lt;br/&gt;${DB_HOST} 치환, ENC(...) 복호화"]
+  Y --&gt; CP["ConfigProperty"]
+  Y --&gt; RS["RagSettings&lt;br/&gt;모델명, 차원, 청크 크기, 최소 점수"]
+  CP --&gt; J["ConfigJob, FilePassRunner, ResolvePass,&lt;br/&gt;ScanPass, RetentionService"]
+  RS --&gt; D["DocumentPass · EmbeddingWorker · SearchService"]
+  R["conf/rules/**/*.yml"] --&gt;|"분석마다"| RF["RuleFiles"]</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+<div class="note">임베딩 모델 이름과 차원은 반드시 <a class="src" href="../../dstone-knowledge/src/main/java/net/dstone/knowledge/rag/RagSettings.java" title="dstone-knowledge/src/main/java/net/dstone/knowledge/rag/RagSettings.java">RagSettings</a>로 읽습니다. 임베딩의 키가 <code>(content_hash, model)</code>이라 만드는 쪽과 찾는 쪽이 다른 이름을 쓰면 검색 결과가 0건이 됩니다.</div>
+
+<div class="pager"><span><a href="04.execution-flow.html">← 04 핵심 기능 실행 흐름</a></span><span><a href="06.core-concepts.html">06 핵심 개념 →</a></span></div>
+</main>
+</div>
+<script src="assets/class-index.js"></script>
+<script src="assets/highlight.min.js"></script>
+<script src="assets/mermaid.min.js"></script>
+<script src="assets/doc.js"></script>
+</body>
+</html>
