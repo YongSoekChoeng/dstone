@@ -1,0 +1,395 @@
+# localcommandcaveatTh
+
+> 생성일시: 2026-12-15 14:54
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/clear</command-name>
+            <command-message>clear</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+dstone-ai-engine 를 진행하고 있어.
+REQ-20261215-001 요청진행을 추적해줘.
+중간중간에 내가 물어볼 내용이 있을 것 같아.
+
+---
+
+## 답변
+
+지금까지의 이력을 확인했고, 다음 진행이 생기면 알 수 있도록 DB 감시를 걸겠습니다.
+
+---
+
+## 답변
+
+**REQ-20261215-001 「수익금 지급주기 변경」**(testVueApp)은 지금 **전산팀 검토(REVIEW)** 상태입니다. 고객 작성은 끝났고, AI 분석 실행은 아직 한 건도 없습니다.
+
+| 시각 (12-15) | 진행 |
+|---|---|
+| 14:29:42 | `customer1`이 작성 시작 |
+| 14:30~14:35 | 대화로 요청 정리 (지급주기 매월/분기/매년, 완료 확인 기준) |
+| 14:36~14:38 | 점검에서 짚은 모순 2건에 답변 |
+| 14:38:51 | 전산팀에 보냄 (담당자 `pm1`, revision 6) |
+
+**확정된 요청 내용 (R-01)**
+- **현재:** 진행 중인 계약의 수익금 지급주기를 바꿀 수 없음
+- **바뀔 모습:** 고객이 요청하면 담당자가 로그인해 주기를 바꾸고, 다음 지급분부터 적용하며 변경 이력을 남김
+- **업무 규칙:** 담당자만 변경 가능
+- **완료 기준:** 다음 지급일에 새 주기로 계산됨
+
+**검토 단계에서 살펴볼 점** (DB 기록을 보고 제가 판단한 것입니다)
+- "담당자"가 어느 권한이나 역할인지 정해지지 않았습니다. 처음 답은 "모든 로그인 사용자"였고 나중에 "담당자만"으로 바뀌었습니다.
+- 변경 이력을 남긴다고 했지만, 이력을 어디서 확인하는지는 완료 기준에 없습니다.
+
+**다음 단계**는 `pm1`이 검토용 분석을 실행하는 것입니다. 상태 변화, 실행 시작, step 완료나 실패가 생기면 알림을 받도록 DB 감시를 걸어 두었습니다. 감시는 30분 뒤 끝나니 그 뒤에도 필요하면 다시 걸겠습니다.
+
+궁금한 점은 언제든 물어보세요.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10887 REVIEW step03 success=true 12s
+step 10888 REVIEW step88 success=true 0s
+step 10889 REVIEW step89 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+`pm1`이 14:39:56에 **검토용 분석**(`sm-workflow`)을 시작했고, 지금 실행 중입니다.
+
+- **01~06:** 요청서를 읽고 testVueApp 리비전을 `c3ab222cdcc0`로 정했습니다. 이미 빌드한 리비전이라 다시 빌드하지 않았고, 이어받을 앞선 문서는 없습니다.
+- **09-고객요청사항 분석:** 12초 만에 끝났습니다. 요청 1건(R-01)을 화면 상호작용·업무 규칙·인증·권한 유형으로 분류했습니다.
+- **10-요구 명세 저장, 11-요구 명세 연결 검사:** 문제 없이 통과했습니다.
+
+이어지는 step이 끝나는 대로 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10890 REVIEW step125 success=true 31s
+step 10891 REVIEW step92 success=true 0s
+step 10892 REVIEW step93 success=true 0s
+step 10893 REVIEW step94 success=true 0s
+step 10894 REVIEW step04 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**데이터 범위 확인**(31초)까지 끝났고, 지금은 **16-고객요청사항 분석 리뷰** 차례입니다.
+
+개발 DB를 조회한 결과는 이렇습니다.
+- **계약 상태:** 정상(192건)만 대상이고, 만기종료(28건)와 중도해지(3건)는 대상 밖으로 봤습니다.
+- **지급주기 값:** 매월(79)·분기(15)·매년(16)은 대상입니다. 만기(21건)와 빈 값(92건)은 대상인지 판단하지 못했습니다.
+
+AI가 남긴 질문은 7개이고, 답이 없으면 괄호 안의 기본값으로 진행합니다.
+
+| 질문 | 내용 |
+|---|---|
+| Q-01 | 화면 진입 경로 (별도 메뉴) |
+| Q-02 | "다음 지급분"의 기준 (기존 주기의 다음 지급일부터) |
+| Q-03 | 같은 주기로 저장 (허용, 이력은 안 남김) |
+| Q-04 | 변경 이력 위치 (변경 화면 하단 표) |
+| Q-05 | 저장 완료 문구 ("지급주기가 변경되었습니다") |
+| Q-D1 | 만기 지급 21건 (대상 밖) |
+| Q-D2 | 지급주기 빈 값 92건 (대상 밖) |
+
+제가 보기에는 **Q-02와 Q-D2**를 먼저 확인하는 것이 좋겠습니다. Q-02는 지급액과 지급일 계산이 달라지고, Q-D2는 전체의 상당 부분이 빠지기 때문입니다. 앞서 말씀드린 "담당자가 누구인지"는 이번 질문에도 없습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10895 REVIEW step05 success=true 12s
+step 10896 REVIEW step07 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**16-분석 리뷰**를 통과했습니다. 요청서의 요구가 행동 B-01~B-06에 모두 반영됐고 어긋나는 것이 없다는 판정입니다. 기존 영향도분석서는 없어서, 이제 **87-영향도 분석**을 새로 씁니다. 시간이 조금 걸릴 수 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10897 REVIEW step08 success=true 46s
+step 10898 REVIEW step108 success=true 0s
+step 10899 REVIEW step78 success=true 0s
+step 10900 REVIEW step79 success=true 1s
+step 10901 REVIEW step98 success=true 0s
+step 10902 REVIEW step104 success=true 1s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**87-영향도 분석**(46초)이 끝나고 **02.impact.md**가 생겼습니다.
+
+- **신규:** 주기 변경 화면, API, 변경 이력, 메뉴 (B-01, 02, 05, 06)
+- **변경:** `ContractMapper.xml`에 지급주기 UPDATE 추가, `IncomeCalculator`의 계산 시작일 처리 (B-03, 04)
+
+**설계 전에 정해야 할 것**
+1. **중복 지급 위험:** 매월을 분기로 바꾸면, 4월분을 이미 지급했는데 5월 계산이 4월 1일부터 다시 잡힐 수 있습니다. 앞서 말씀드린 Q-02와 이어지는 문제입니다.
+2. **"담당자" 판정 기준:** 로그인 정보에 권한·역할 필드가 없어 지금 소스로는 담당자를 가릴 수 없습니다.
+
+**제가 본 빈틈:** 문서에 "이력 테이블 없음"이라고 적었지만, **신규** 절에는 새 이력 테이블(DDL)이 빠져 있습니다. 설계에서 챙겨졌는지 확인할 항목입니다.
+
+**22-변경 대상 검사**는 T-01을 테이블이 아니라 칸(COLUMN) 단위로 적으라고 지적했고, 지금 문서에는 반영돼 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>run REVIEW sm-workflow FAILED step[step122] 실행 중 예외가 발생했습니다 - step122[0] - 402: This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits. (원인: Un
+step 10903 REVIEW step104.fix success=true 8s
+step 10904 REVIEW step98 success=true 0s
+step 10905 REVIEW step104 success=true 0s
+step 10906 REVIEW step121 success=true 0s
+step 10907 REVIEW step122[0] success=false 0s 402: This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.</event>
+</task-notification>
+
+---
+
+## 답변
+
+실패 원인을 확인했고 재개 방법까지 찾아 정리합니다.
+
+**검토용 분석이 14:41:55에 실패했습니다.** **바꾸지 않는 행동이 기존 코드로 되는지 확인** 단계에서 OpenRouter가 `402`(크레딧 부족)를 돌려줬습니다.
+
+> This request would exceed your available credits given your current in-flight requests.
+
+- **원인:** 이 단계는 4건을 동시에 호출했고, 같은 시간에 돌던 다른 실행은 없었습니다. OpenRouter가 진행 중인 요청의 예상 비용까지 잡으면서 잔액을 넘긴 것으로 보입니다. 모델 설정의 `max-tokens`가 60000이라 건당 예약액이 커졌을 가능성이 있습니다(추정). 잔액은 확인하지 않았습니다.
+- **재시도되지 않은 이유:** 이 단계에 `onFailure`가 있지만, 엔진은 외부 연결 같은 시스템 오류는 그리로 보내지 않고 바로 실패 처리합니다.
+- **남은 것:** 앞 단계 결과와 `02.impact.md`는 그대로 있습니다. T-01 칸 지적도 수정이 끝났습니다.
+
+**재개 방법**
+1. OpenRouter에 크레딧을 충전합니다.
+2. `pm1` 실행 화면에서 **[이 단계부터 이어서 실행]**을 누릅니다. 처음부터 다시 돌릴 필요는 없습니다.
+
+잔액이 조금 남아 있다면 충전 없이 다시 눌러도 통과할 수 있지만, 뒤 단계에서 또 멈출 수 있습니다. 동시 호출 수(`llm.gate`의 `openai.max-concurrent`, 지금 10)나 `max-tokens`를 낮추는 방법도 있습니다. 설정은 바꾸지 않았고 재개도 직접 하지 않았으니, 원하시면 말씀해 주세요.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>run REVIEW sm-workflow RUNNING</event>
+</task-notification>
+
+---
+
+## 답변
+
+검토용 분석이 **다시 실행 중**입니다. 실패했던 **바꾸지 않는 행동이 기존 코드로 되는지 확인** 단계부터 이어지는지는 step 결과가 나오면 확인해 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>run REVIEW sm-workflow FAILED 실행을 맡은 엔진이 멈춰(재시작·재배포 등) 실행이 중단되었습니다. 이 step부터 다시 실행할 수 있습니다.</event>
+</task-notification>
+
+---
+
+## 답변
+
+재개한 실행이 14:46:39 이후 신호 없이 멈췄고, 14:51에 **실패**로 정리됐습니다.
+
+- **원인:** 실행을 맡은 엔진(`DESKTOP-DVQ9FB6`, Windows 쪽)이 멈췄습니다. 엔진 재시작이나 종료로 보입니다. 멈춘 시각은 마지막 신호 시각으로 짐작한 것이고, 엔진 로그는 보지 않았습니다.
+- **진행 상태:** 재개 뒤 step 기록이 한 줄도 늘지 않았습니다. **바꾸지 않는 행동이 기존 코드로 되는지 확인** 단계 도중에 멈춘 것으로 보입니다.
+- **다음 단계:** 직전 실패와 같은 방식으로, 엔진이 떠 있는지 확인한 뒤 `pm1` 화면에서 **[이 단계부터 이어서 실행]**을 다시 누르면 됩니다.
+
+엔진을 일부러 재시작하셨다면 그 이유를 알려 주세요. 코드나 설정을 바꾸신 거라면 이번 실행에 영향이 있는지 함께 보겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>run REVIEW sm-workflow RUNNING</event>
+</task-notification>
+
+---
+
+## 답변
+
+검토용 분석이 **다시 실행 중**입니다. 이번에는 엔진이 계속 떠 있는지와 첫 step 결과를 지켜보고, 결과가 나오면 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10908 REVIEW step122[0] success=true 26s</event>
+</task-notification>
+
+---
+
+## 답변
+
+이어서 실행한 뒤 **바꾸지 않는 행동이 기존 코드로 되는지 확인**의 첫 건(`step122[0]`)이 26초 만에 성공했습니다. 크레딧 오류는 이번에 나지 않았습니다. 나머지 건과 이어지는 step이 끝나는 대로 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10909 REVIEW step122[1] success=true 44s
+step 10910 REVIEW step122[2] success=true 24s
+step 10911 REVIEW step122[3] success=true 24s
+step 10912 REVIEW step123 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**바꾸지 않는 행동 확인**에서 4건 모두 "기존 코드로 안 됨" 판정이 나왔고, **확인 결과** 단계가 문제로 잡았습니다. 변경 대상 표에 없는데 실제로는 코드를 만들거나 고쳐야 하는 행동이라는 뜻입니다.
+
+| 행동 | 판정 근거 |
+|---|---|
+| B-01 | 변경 화면(S-01)이 없고, 로그인 확인만 있을 뿐 담당자 권한 검사 코드가 없음 |
+| B-02 | 계약 목록에 "전체" 옵션이 있어 만기종료(60)·중도해지(50) 계약도 보임 (`ContractList.vue` 5-8줄, `ContractMapper.xml` 101-103줄) |
+| B-05 | 지급주기 변경 이력을 기록하는 코드와 테이블이 없음 |
+| B-06 | 변경 이력을 보여 주는 표가 없음 (`ContractDetail.vue`) |
+
+앞서 지적한 **이력 테이블 누락**이 B-05로 확인됐습니다. 이어지는 **변경 대상 표에 빠진 행동 더하기**에서 이 4건이 표에 들어가는지 지켜보겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10913 REVIEW step123.fix success=true 28s
+step 10914 REVIEW step98 success=true 0s
+step 10915 REVIEW step104 success=true 1s
+step 10916 REVIEW step121 success=true 0s
+step 10917 REVIEW step123 success=true 0s
+step 10918 REVIEW step99 success=true 3s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**23-영향 후보 모으기**까지 끝났습니다.
+
+**변경 대상이 6줄로 늘었습니다.** 앞 단계의 판정이 반영됐고, 고친 쪽은 이렇습니다.
+- T-03 `router/index.js`: 담당자 권한 제한 (B-01)
+- T-04 `ContractList.vue`: "전체" 옵션을 제거하고 진행 중 계약만 조회 (B-02)
+- T-05 `ContractMapper.xml`: 변경 이력 INSERT 신규 (B-05)
+- T-06 `ContractDetail.vue`: 변경 이력 표 (B-06)
+
+**T-05는 잘못 적혀 있습니다.** 아직 없는 SQL인데 종류를 `STATEMENT`로 적었습니다.
+- **검사 결과:** **22-변경 대상 검사**가 "새로 만드는 SQL이면 FILE로 적으라"고 지적했습니다.
+- **영향:** 이번에는 다시 고치지 않고 다음으로 넘어갔고, 그 결과 T-05의 영향 추적이 "실패"로 나왔습니다. T-05는 새로 만드는 쓰기이므로 영향 후보에는 안 잡힙니다.
+- **미확인:** 검사 지적이 남은 채 진행된 이유는 확인하지 못했습니다. 이전 고침이 이미 한 번 쓰였기 때문일 수 있습니다.
+
+**영향 후보는 4건**입니다.
+- C-01 `ContractMapper`(공통 메소드)
+- C-02 `IncomeController`
+- C-04 `ContractController`
+- 나머지 1건
+
+T-03은 담당자 권한 기준이 아직 정해지지 않아 내용이 확정된 것이 아닙니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10919 REVIEW step100[0] success=true 14s</event>
+</task-notification>
+
+---
+
+## 답변
+
+**24-영향 후보 판정**의 첫 후보(`step100[0]`)가 14초 만에 끝났습니다. 나머지 후보도 같은 방식으로 이어지고 있어서, 판정이 모두 끝난 뒤에 한꺼번에 정리해 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>run REVIEW sm-workflow WAITING_APPROVAL
+step 10920 REVIEW step100[1] success=true 43s
+step 10921 REVIEW step100[2] success=true 11s
+step 10922 REVIEW step100[3] success=true 11s
+step 10923 REVIEW step101 success=true 1s
+step 10924 REVIEW step102 success=true 0s
+step 10925 REVIEW step103 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+검토용 분석이 **30-영향도 분석 승인**에서 멈췄습니다(`WAITING_APPROVAL`). 이제 `pm1`의 결정을 기다립니다.
+
+영향 후보 4건은 모두 **회귀만**으로 판정됐고, "수정 필요"는 0건입니다. 코드는 그대로 두고 변경 뒤 동작만 확인하면 된다는 뜻입니다.
+
+| 후보 | 판정 이유 |
+|---|---|
+| C-01 `ContractMapper` | 지급주기 값을 읽어 그대로 돌려주기만 해서, 값이 바뀌어도 새 값이 자동 반영됨 |
+| C-02 `IncomeController` | 계산은 `calculateContract`(T-02)에 맡기므로 자체 변경은 없음. 확인할 것은 변경 뒤 다음 지급분이 새 주기로 계산되고, 이미 지급한 기간을 다시 계산하지 않는지 |
+| C-03 `PersonController` | 지급주기 칸을 읽지 않음 |
+| C-04 `ContractController` | 기존 읽기와 쓰기가 깨지지 않음 |
+
+**승인 전에 확인하실 것**
+
+1. **T-05 종류 오류:** 아직 없는 SQL인데 `STATEMENT`로 적혀 있습니다. 승인하면 설계 단계가 이 표를 이어받습니다. 의미는 통하지만, 승인 화면의 [영향도 수정]에 "T-05 종류를 FILE로"라고 적을 수도 있습니다.
+2. **T-03 권한 제한:** "담당자"를 어떻게 가릴지 정해지지 않은 채 문서에 들어갔습니다. 설계 단계에서 다시 걸릴 수 있으니, 지금 결정해 [영향도 수정]에 적어 두면 편합니다.
+3. **C-02 주의점:** 영향도 문서가 "이미 지급한 기간을 다시 계산하지 않기"를 이미 지적했습니다. 앞서 말씀드린 Q-02(다음 지급분의 기준)와 같은 문제라서, 이 기준도 정해 두면 좋습니다.
+
+승인이나 수정 요청은 `pm1` 화면에서 하시면 됩니다. 제가 대신 누르지는 않았습니다.
