@@ -1272,3 +1272,37 @@ step 11516 MAIN step54 success=true 0s</event>
 `IncomeCalculator.java`도 바뀌었습니다. 설계 요구인 "변경 뒤 이미 지급한 기간을 다시 계산하지 않기"가 들어갔는지는 아직 읽어 보지 않았습니다.
 
 이어서 **53-컴파일 확인**과 형식 확인, **DDL 반영 확인**으로 갑니다. 컴파일 결과가 나오면 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>beqzb3ai9</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>run 0b54b5af MAIN WAITING_APPROVAL
+step 11517 MAIN step18 success=true 6s
+step 11518 MAIN step53 success=true 1s
+step 11519 MAIN step86 success=true 0s
+step 11520 MAIN step28 success=true 0s
+step 11521 MAIN step60 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+컴파일은 통과했고, 지금은 **76-DDL 반영 승인**에서 사람의 반영을 기다립니다(`WAITING_APPROVAL`).
+
+**컴파일 확인(6초)**
+- **Java:** 통과했습니다. 바뀐 파일 5개와 원본 2개를 함께 봤고, 기준은 Java 21입니다.
+- **화면 빌드:** 통과했습니다. 바뀐 파일 4개입니다.
+- **JSP:** 변경이 없습니다.
+
+**DDL 반영 확인**은 개발 DB에서 다음 2가지가 없다고 알렸습니다.
+1. 테이블 `TB_CT_CPRT_PAY_CYCLE_CHG_I` (변경 이력)
+2. 채번 데이터 `TB_CM_SEQ_M`의 행 `SEQ_NM=PCC` (INSERT)
+
+**사람이 할 일:** `03-3.ddl(데이터베이스).md`의 DDL과 INSERT를 개발 DB에 반영한 뒤 승인해야 다음 단계(동작 검증)로 갑니다. 프로젝트 규칙상 테스트 중 DDL은 막혀 있어서 사람이 반영해야 하고, 제가 대신 실행하지 않았습니다.
+
+반영하기 전에 DDL 내용을 읽어서 문제가 없는지 봐 드릴까요?
