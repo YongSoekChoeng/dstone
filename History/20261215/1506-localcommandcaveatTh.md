@@ -707,3 +707,22 @@ step 10959 REVIEW step100[2] success=true 23s</event>
 3. **T-06의 "(신규 파일)" 표기**가 `((신규 파일))`로 겹쳐 보이는 정도의 사소한 문제입니다.
 
 1번과 2번은 승인 화면의 [영향도 수정]에 적어 두는 것이 좋겠습니다. 이번에는 `pm1`이 승인할지 지켜보겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>run REVIEW sm-workflow WAITING_APPROVAL
+step 10961 REVIEW step101 success=true 0s
+step 10962 REVIEW step102 success=true 0s
+step 10963 REVIEW step103 success=true 0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+`pm1`의 승인 대기 상태가 이어지고 있습니다. 새 결정이 들어오면 알려 드리겠습니다. 감시는 곧 만료되니(약 15:12) 그때 다시 걸겠습니다.
