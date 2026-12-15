@@ -1,0 +1,930 @@
+# localcommandcaveatTh
+
+> 생성일시: 2026-12-15 09:51
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/clear</command-name>
+            <command-message>clear</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+dstone-ai-engine 를 진행하고 있어.
+REQ-20261215-001 요청진행을 추적해줘.
+중간중간에 내가 물어볼 내용이 있을 것 같아.
+
+---
+
+## 답변
+
+요청 REQ-20261215-001의 검토용 분석 실행 상태를 DB에서 조회하는 중입니다.
+
+---
+
+## 답변
+
+REQ-20261215-001 추적을 시작했고, 지금은 검토용 분석의 요구사항 분석까지 끝난 상태입니다.
+
+**요청**
+- 제목은 "수익금 지급주기 변경"이고 프로젝트는 testVueApp입니다.
+- customer1이 08:07에 요청했고, 요청 상태는 `REVIEW`입니다.
+- 요구 항목은 R-01 하나입니다. 담당자가 진행 중인 계약의 지급주기(매월/분기/매년)를 바꾸면 다음 지급분부터 새 주기가 적용되고, 변경 이력이 남아야 합니다.
+
+**실행**
+- 08:13:02에 pm1이 검토용 분석을 시작했습니다. 실행 ID는 `cccbf579`이고 상태는 `RUNNING`입니다.
+- 이 실행은 Windows 쪽 엔진(`DESKTOP-DVQ9FB6`)이 돌리고 있습니다. 결과 파일은 `C:/Users/jysn007/.dstone-ai-engine/sm-requests/testVueApp/REQ-20261215-001/20261215-0813/`에 쌓입니다.
+
+**지금까지 지난 단계 (13개 모두 성공)**
+- 프로젝트 리비전 확인: `c3ab222cdcc0`
+- 이전 결과 복사: 첫 실행이라 복사할 파일이 없습니다.
+- `sm-requirement-analyze-agent`: 29초 걸렸습니다. `01.customer_requirement.json`을 저장했고, 형식 검사에서 문제가 나오지 않았습니다.
+- 요구 명세 문서도 만들었습니다. 동작 B-01("계약 상세의 [지급주기 변경] 버튼 → 팝업")과 질문 Q-01이 들어 있습니다.
+
+이제 영향도 분석 쪽으로 넘어갈 차례입니다. 진행 감시를 걸어 두었으니 새 단계, 실패, 실행·요청 상태 변화, 새 질문이 생기면 그때마다 알려 드리겠습니다. 감시는 30분마다 다시 겁니다. 궁금한 점은 언제든 물어보세요.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>실행상태: REVIEW:cccbf579:WAITING_APPROVAL
+요청상태: REVIEW
+질문(전체/미답): 0/0</event>
+</task-notification>
+
+---
+
+## 답변
+
+리뷰에서 문제로 지적한 B-06의 원래 내용을 확인하는 중입니다.
+
+---
+
+## 답변
+
+검토용 분석이 **승인 대기**에서 멈췄습니다. 담당 역할은 ARCHITECT이고, 08:13:51부터 기다리고 있습니다.
+
+**무슨 일이 있었나**
+- 16-고객요청사항 분석 리뷰(`sm-requirement-analyze-reviewer-agent`)가 **불통과**를 냈습니다. 그래서 89-리뷰 불통과 처리 결정 승인 단계로 넘어왔습니다.
+- 리뷰가 지적한 것은 B-06 하나입니다.
+  - B-06의 원래 내용: 지급주기 변경 팝업이 열리면 변경 이력 표에 변경 시점·변경 전 주기·변경 후 주기를 **최신순**으로 보여 준다. 근거는 `명시`로 되어 있습니다.
+  - 리뷰 의견: 요청서에는 "이력에 언제, 무엇에서 무엇으로 바꿨는지 남아야 한다"는 말만 있습니다. 팝업 안의 표나 최신순 정렬은 적혀 있지 않으니 `함축`으로 바꿔야 합니다.
+
+리뷰 지적이 맞습니다. 요청서에 있는 것은 이력을 "남긴다"는 내용뿐이고, 이력을 "보여 준다"는 말은 없습니다. 이력을 남긴다는 근거로는 B-05가 이미 `명시`로 잡혀 있습니다.
+
+**고를 수 있는 길**
+| 선택 | 다음 단계 | 판단 |
+|---|---|---|
+| **요구사항분석서 수정** | 수정 단계로 이동 | **권장합니다.** 지시를 "B-06 근거를 함축으로 바꾼다" 한 줄로 주면 됩니다. 나머지 분석은 멀쩡합니다 |
+| 고객요청사항 재분석 | 요구사항 분석 Agent부터 다시 실행 | 고칠 곳이 하나뿐이라 과합니다. 결과가 달라질 위험도 있습니다 |
+| 그대로 진행 | 영향도 분석으로 이동 | 근거 표시 하나가 틀린 채 남습니다 |
+| 중지 | 실행 실패로 끝남 | — |
+
+참고로 B-04("진행 중이 아니면 버튼 비활성화")의 근거도 `명시`입니다. 하지만 요청서에는 대상이 진행 중인 계약이라는 말만 있고, 비활성화라는 UI 처리는 해석이 들어간 것입니다. 수정 지시를 줄 때 이것도 `함축`으로 같이 바꾸라고 넣으면 다음 리뷰에서 같은 이유로 다시 걸리는 일을 막을 수 있습니다.
+
+질문 3건(Q-01 같은 지급주기를 고를 때 처리, Q-02 완료 메시지 문구, Q-03 권한 역할)은 아직 고객에게 보낸 질문 목록에 올라가지 않았습니다. 진행 감시는 계속 걸어 두었습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>요청상태: FEEDBACK
+질문(전체/미답): 1/1</event>
+</task-notification>
+
+---
+
+## 답변
+
+pm1이 08:16에 질문 Q-01~Q-03을 한 건으로 묶어 고객에게 보냈습니다. 그래서 요청 상태가 `REVIEW`에서 `FEEDBACK`으로 바뀌었고, 답을 기다리는 질문은 1건입니다.
+
+| 질문 | 답이 없을 때 쓰는 기본값 |
+|---|---|
+| Q-01 지금과 같은 지급주기를 고르면 어떻게 하나 | 변경 불가: "현재와 동일한 지급주기입니다"를 보여 주고 저장하지 않음 |
+| Q-02 변경을 마쳤을 때 보여 줄 메시지 | "지급주기가 변경되었습니다." |
+| Q-03 지급주기를 바꿀 수 있는 역할 | 계약 담당자(계약 관리 권한) |
+
+검토용 분석 실행(`cccbf579`)은 아직 B-06 리뷰 불통과 결정을 기다리고 있고, 바뀐 것은 없습니다. 감시는 계속 걸려 있으니 customer1이 답하거나 ARCHITECT가 결정을 내리면 바로 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>요청상태: REVIEW
+질문(전체/미답): 1/0</event>
+</task-notification>
+
+---
+
+## 답변
+
+customer1이 08:16:45에 답을 보내서 요청 상태가 다시 `REVIEW`로 돌아왔습니다.
+
+| 질문 | 답 |
+|---|---|
+| Q-01 지금과 같은 지급주기를 골랐을 때 | 제안대로: 변경하지 않고 "현재와 동일한 지급주기입니다"를 보여 줌 |
+| Q-02 변경을 마쳤을 때 메시지 | 제안대로: "지급주기가 변경되었습니다." |
+| Q-03 지급주기를 바꿀 수 있는 사람 | **로그인한 사람 누구나** (기본값 "계약 담당자"와 다름) |
+
+**짚어 둘 점**
+- **Q-03 답이 요청서 규칙과 부딪힙니다.** R-01 규칙에는 "고객이 요청하면 **담당자가** 변경한다"고 적혀 있고, B-01도 "담당자가 … 버튼을 누를 때"로 되어 있습니다. 그런데 답은 권한 제한을 두지 않는 쪽입니다. 명세를 고칠 때 이 답이 반영되는지 봐야 합니다. 반영하는 방법은 둘 중 하나입니다.
+  - 규칙을 "누구나 변경 가능"으로 바꾼다.
+  - "담당자"를 업무상 주체로만 보고, 시스템 권한 검사는 두지 않는다고 적는다.
+- Q-02 답의 문구 끝에 닫는 따옴표(`"`)가 빠져 있습니다. 화면에서 그대로 저장된 것으로 보이며, 의미에는 영향이 없습니다.
+- 검토용 분석 실행은 아직 B-06 리뷰 불통과 결정(`WAITING_APPROVAL`)에서 기다리고 있습니다. 결정할 때 **요구사항분석서 수정**을 고른다면 아래 셋을 한 번에 지시하는 게 좋겠습니다.
+  - B-06의 근거를 `함축`으로 바꾼다 (B-04도 같이 바꾸면 좋습니다).
+  - Q-01~Q-03 답을 반영한다. 특히 Q-03의 권한 범위입니다.
+
+감시는 계속 걸려 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[08:17:25] REVIEW step06 APPROVAL  OK 0.0s
+[08:17:25] REVIEW step01 TOOL readFile OK 0.0s
+[08:17:25] REVIEW step02 TOOL readMarkdownSection OK 0.0s
+[08:17:25] REVIEW step120 TOOL readMarkdownSection OK 0.0s
+[08:17:26] REVIEW step59 TOOL resolveProjectRevision OK 0.9s
+[08:17:26] REVIEW step80 TOOL copyFiles OK 0.0s
+[08:17:26] REVIEW step85 TOOL isFileExist OK 0.0s
+[08:17:26] REVIEW step95 TOOL readJson OK 0.0s
+실행상태: REVIEW:cccbf579:FAILED err=step[step06]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, REVIEW:eaf86b7d:RUNNING</event>
+</task-notification>
+
+---
+
+## 답변
+
+pm1이 08:17:25에 첫 번째 검토용 분석을 **중지**로 끝냈고("검토용 실행 종료"), 같은 시각에 검토용 분석을 새로 시작했습니다.
+
+- 첫 번째 실행 `cccbf579`: `FAILED`입니다. 오류가 나서 실패한 게 아니라, 89-리뷰 불통과 처리 결정에서 '중지'를 고르면 `FAIL`로 끝나는 구조라서 이렇게 남았습니다.
+- 두 번째 실행 `eaf86b7d`: `RUNNING`입니다. 요청 내용은 같은 리비전 4입니다.
+  - 앞 실행이 만든 `01.customer_requirement.json`을 찾아서 이어받았습니다(07-이어받은 요구 명세 읽기).
+  - 그래서 요구사항을 처음부터 다시 분석하지 않고, **08-이어받은 요구 명세 맞춤**(`sm-requirement-analyze-agent`)으로 갑니다. 이 단계의 지시는 이렇습니다.
+    - 질문에 답이 있으면 반영합니다. 이번에는 Q-01~Q-03 답이 해당합니다.
+    - 그 밖의 내용은 그대로 둡니다.
+
+**이번 실행에서 지켜볼 점**
+1. **Q-03 "로그인한 사람 누구나"가 반영되는가.** 요청서 규칙에는 "담당자가 변경한다"가 그대로 남아 있습니다. Agent가 B-01을 어떻게 다루는지, 그리고 둘이 부딪히는 것을 질문으로 다시 올리는지 봐야 합니다.
+2. **B-06 근거가 여전히 `명시`인가.** 앞 리뷰의 불통과 의견은 중지와 함께 끝났습니다. 이번 맞춤 단계에 전달되는 결정은 "중지"뿐이라, B-06 근거는 그대로 `명시`로 남을 가능성이 큽니다. 그러면 리뷰에서 같은 이유로 다시 불통과가 날 수 있습니다.
+
+결과가 나오면 B-01·B-06과 Q-03이 어떻게 바뀌었는지 확인해서 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[08:17:33] REVIEW step84 AGENT sm-requirement-analyze-agent OK 7.4s
+[08:17:33] REVIEW step88 TOOL writeJson OK 0.0s
+[08:17:33] REVIEW step89 TOOL checkData OK 0.0s
+[08:17:33] REVIEW step92 TOOL renderTemplate OK 0.0s
+[08:17:33] REVIEW step93 TOOL filterList OK 0.0s
+[08:17:33] REVIEW step94 TOOL renderTemplate OK 0.0s
+[08:17:33] REVIEW step04 TOOL readFile OK 0.0s</event>
+</task-notification>
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[08:17:39] REVIEW step05 SUPERVISOR sm-requirement-analyze-reviewer-agent OK 5.5s
+[08:17:39] REVIEW step07 TOOL isFileExist OK 0.0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+두 번째 검토용 분석에서는 요구 명세 맞춤과 리뷰를 모두 통과했습니다. 지금은 영향도 분석 쪽(17-기존 영향도분석서 확인)으로 넘어갔습니다.
+
+**08-이어받은 요구 명세 맞춤에서 바뀐 것** (`sm-requirement-analyze-agent`, 7.4초)
+- Q-01 답은 동작 **B-07로 새로 추가**됐습니다. 지금과 같은 주기를 고르면 저장하지 않고 "현재와 동일한 지급주기입니다"를 보여 줍니다. 근거는 `명시`입니다.
+- Q-02 답에 따라 완료 메시지가 "지급주기가 변경되었습니다."로 확정됐습니다.
+- Q-03 답에 따라 B-01의 주체가 "담당자가"에서 "**로그인한 사용자가**"로 바뀌었습니다.
+- 질문 목록은 이제 비었습니다. 수정 이력에는 Q-01~Q-03을 반영했다는 기록이 3줄 남았습니다.
+
+**짚어 둘 점**
+1. **리뷰 판정이 일관되지 않습니다.** B-06은 첫 번째 실행 때와 똑같이 근거가 `명시`입니다. 첫 번째 리뷰(`sm-requirement-analyze-reviewer-agent`)는 이것 하나를 이유로 불통과를 냈는데, 이번 리뷰는 5.5초 만에 통과시켰습니다. 같은 입력에서 판정이 갈렸습니다. 분류하자면 모델이나 프롬프트 쪽 문제로 보이며, 이번 요청이 끝난 뒤 따로 볼 만합니다. B-04(비활성화)도 그대로 `명시`입니다.
+2. **요청서에는 "담당자가 변경한다"가 그대로 남아 있습니다.** 명세는 Q-03 답을 따라 "로그인한 사용자"로 바뀌었습니다. 하지만 요청서 R-01의 업무 규칙(`00.request.md` 14번째 줄)은 고쳐지지 않았으니, 나중에 요청서와 명세가 다르다는 지적이 나올 수 있습니다. 수정 이력에 Q-03 반영 기록이 있으니 근거는 남아 있습니다.
+
+다음으로 영향도 분석 단계들이 이어집니다. 감시는 계속 걸려 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[08:18:33] REVIEW step08 AGENT sm-analyze-impact-agent OK 54.1s
+[08:18:33] REVIEW step108 TOOL writeFile OK 0.0s
+[08:18:33] REVIEW step78 TOOL readMarkdownSection OK 0.0s
+[08:18:34] REVIEW step79 TOOL knowledgeFeatureCode OK 1.0s
+[08:18:34] REVIEW step98 TOOL readMarkdownTable OK 0.0s
+[08:18:36] REVIEW step104 TOOL knowledgeCheckTargets OK 1.8s</event>
+</task-notification>
+
+---
+
+## 답변
+
+영향도 분석이 끝났고 형식 검사도 통과했습니다. 그런데 **변경 이력을 어디에 저장할지가 빠져 있습니다.**
+
+**흐름**
+- `sm-analyze-impact-agent`가 54초 걸려 `02.impact.md`를 만들었습니다. 분류는 "신규"이고, 변경 대상은 T-01~T-07입니다.
+- 검사 도구(`knowledgeCheckTargets`)가 알림 1건을 냈습니다. T-01은 테이블이 아니라 칸 하나만 바뀌니 `COLUMN`으로 적으라는 내용이었습니다.
+- `document-revise-agent`가 8초 만에 T-01을 `COLUMN TB_CT_CPRT_MEM_CTR_D.INCOME_AMT_PAY_CYCLE_CD`로 고쳤고, 다시 검사해서 통과했습니다.
+
+**영향도 분석 요약**
+- 화면: `ContractDetail.vue`에 [지급주기 변경] 버튼을 추가합니다. 계약 상태 코드가 `'30'`일 때만 누를 수 있고, 팝업은 새로 만듭니다.
+- API: `ctr.js`에 함수를 추가합니다.
+- 서버: `ContractController` → `Service` → `Mapper`(java·xml)에 다음을 추가합니다.
+  - 지급주기 UPDATE
+  - 이력 INSERT·SELECT
+  - 같은 주기를 고르면 막는 처리(B-07)
+- B-03(다음 지급분부터 적용)은 `IncomeCalculator`가 현재 값을 읽어 지급 시점을 정하는 구조입니다. 그래서 값만 UPDATE하면 따로 고칠 코드가 없다고 판단했습니다. 지급주기 코드는 null/기타가 매월, `"03"`이 매년, `"05"`가 분기입니다.
+
+**짚어 둘 점: 이력 테이블이 없습니다**
+- T-04~T-06에는 "이력 INSERT/SELECT SQL 추가"가 적혀 있습니다.
+- 그런데 변경 대상 표에는 이력을 저장할 **테이블이 한 줄도 없습니다.** 바뀌는 테이블은 T-01의 계약 테이블 칸 하나뿐입니다.
+- 결정 필요 사항도 "없음"입니다. 기존 이력 테이블이 있는지, 새로 만들어야 하는지(DDL) 판단하지 않은 채 넘어갔습니다.
+- B-05와 B-06이 바로 이 테이블에 기대고 있습니다. 이대로 개발 단계로 가면 Agent가 테이블 이름을 지어내거나 DDL 없이 SQL만 쓸 위험이 큽니다.
+- 다음 영향도 리뷰에서 이 점이 걸리는지 지켜보겠습니다. 걸리지 않고 승인 화면까지 오면 그때 수정 지시로 넣는 게 좋겠습니다. 지시 예시는 "이력 저장 테이블을 결정 필요 사항으로 올리거나, 신규 테이블을 변경 대상 TABLE로 추가"입니다.
+
+감시는 계속 걸려 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[08:18:48] REVIEW step99 TOOL knowledgeImpactAll OK 3.6s</event>
+</task-notification>
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b86sopf98</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[08:19:02] REVIEW step100[0] AGENT sm-impact-judge-agent OK 13.9s
+[08:19:02] REVIEW step100[1] AGENT sm-impact-judge-agent OK 13.0s
+[08:19:02] REVIEW step100[2] AGENT sm-impact-judge-agent OK 9.9s
+[08:19:03] REVIEW step101 TOOL filterList OK 0.8s
+[08:19:03] REVIEW step102 TOOL renderTemplate OK 0.0s
+실행상태: REVIEW:cccbf579:FAILED err=step[step06]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, REVIEW:eaf86b7d:WAITING_APPROVAL</event>
+</task-notification>
+
+---
+
+## 답변
+
+이력 테이블이 실제로 있는지, 그리고 지급주기를 바꿀 때 계산이 맞는지 소스에서 확인하는 중입니다.
+
+---
+
+## 답변
+
+검토용 분석이 다시 **승인 대기**에 들어갔습니다. 이번에는 30-영향도 분석 승인 단계이고 담당 역할은 ARCHITECT입니다. 그런데 소스를 확인해 보니 영향도분석서를 이대로 승인하면 안 되는 문제가 2건 있습니다.
+
+**영향 후보 판정** (`sm-impact-judge-agent` 3건 병렬)
+| 후보 | 판정 |
+|---|---|
+| C-02 산출·해지·지급 경로 (`IncomeCalculator`) | 회귀만 |
+| C-03 회원 조회 (`PersonMapper.selectPersons`) | 회귀만 (이 칸을 안 읽음) |
+| C-04 계약 조회·생성 (`ContractMapper`) | 회귀만 |
+
+**문제 1: C-02는 "회귀만"이 아니라 "수정 필요"입니다**
+- `IncomeCalculator.java` 100번째 줄을 보면 정기 지급(`ocrnDvCd=01`)의 계산 시작일을 지금 주기만 보고 정합니다(`periodStart`). 이미 어디까지 지급했는지(`paidEnd`)로 시작일을 당기는 처리는 101~104번째 줄에 있는데, **해지일 때만** 적용됩니다.
+- 그래서 지급 도중에 주기를 바꾸면 기간이 겹치거나 빕니다.
+  - 매월 → 분기 (2월에 변경): 3월 지급의 시작일이 1월 1일이 됩니다. 이미 지급한 1~2월이 **두 번 지급**됩니다.
+  - 분기 → 매월 (5월에 변경, 3월까지 지급): 5월 지급이 5월 1일부터라서 **4월분이 빠집니다**.
+- 판정 Agent는 "새 값을 그대로 읽어 다음 지급분부터 적용한다"고만 보고, 지급이 끝난 기간과 이어지는지는 따지지 않았습니다. 그러니 B-03("다음 지급분부터 적용")을 지키려면 `IncomeCalculator`도 변경 대상에 들어가야 합니다.
+
+**문제 2: 이력을 저장할 테이블이 없습니다** (앞에서 말씀드린 것)
+- `db/*.sql`에서 확인했는데, 지급주기 변경 이력 테이블은 없습니다. 비슷한 `TB_CT_CPRT_MEM_CTR_DEAL_I`(계약 거래이력)는 거래 구분이 신규·해지·만기상환뿐이고, 변경 전·후 주기를 담을 칸이 없습니다.
+- 따라서 신규 테이블(DDL)이 필요합니다. 그런데 변경 대상 표에 없고, 결정 필요 사항도 "없음"입니다.
+
+**그 밖에 볼 것**
+- 지급주기 코드에는 `01 만기`도 있습니다. 요청은 매월/분기/매년만 다룹니다. 만기 지급 계약도 주기를 바꿀 수 있는지, 반대로 만기로 바꿀 수 있는지는 명세에 정해져 있지 않습니다.
+- 영향도분석서의 참고 파일 설명에 "null/기타=매월"이라고 적혀 있습니다. 실제 코드는 `04`가 매월입니다. 이 설명대로 구현하면 화면 선택지 코드가 틀릴 수 있습니다.
+
+**승인 화면에서 권하는 선택**
+**[영향도 수정]**에 아래처럼 적으시면 됩니다. 소스를 다시 분석하지 않고 문서만 고칩니다.
+> C-02는 수정 필요: 정기 지급(ocrnDvCd=01)도 기지급 종료일(selectPaidCalcEndDd) 다음 날부터 계산하도록 IncomeCalculator를 변경 대상에 추가. 지급주기 변경 이력용 신규 테이블을 변경 대상 TABLE로 추가(DDL 필요). 지급주기 코드는 01 만기, 03 매년, 04 매월, 05 분기이고, 화면 선택지는 03/04/05로.
+
+만기(`01`) 계약을 어떻게 다룰지는 명세 쪽 일입니다. 정하시려면 **[요구사항 수정]**으로 가야 합니다. 어떻게 하실지 알려 주세요.
+
+---
+
+## 질문
+
+http://localhost:8081/ai/sm/ops-review.html?id=REQ-20261215-001 화면에서 [현업요청검토] 도우미를 클릭했어. 그런데 "지금 하실 일
+영향도분석서에 지급주기 변경 이력용 신규 테이블(DDL 포함)을 추가한 뒤, [영향도 재분석]을 다시 돌려 주세요. 그 외 요청서·요구 명세는 그대로 넘어가도 됩니다"  이런 대답이 나왔어. 그런데 아직 [의견주고 문서고치기] 화면에 들어가지도 않았고  영향도 점검 들어가기 전이 거든. 메세지가 어울리지 않은 것 같은데?
+
+---
+
+## 답변
+
+도우미가 어떤 정보를 받고 "지금 하실 일"을 쓰는지, 서비스 코드와 Agent 정의를 보는 중입니다.
+
+---
+
+## 답변
+
+맞습니다. 그 "지금 하실 일"은 현업요청 검토 화면에 어울리지 않는 안내입니다. 원인은 도우미가 이 화면에서 누를 수 있는 단추 목록을 받지 못하는 데 있습니다.
+
+**무엇이 어긋났나**
+1. **이 화면에 없는 단추를 안내했습니다.** [영향도 재분석]은 실행 화면의 30-영향도 분석 승인에만 있는 단추입니다. 현업요청 검토 화면에서는 현업 질문을 만들고 보내는 일만 할 수 있습니다.
+2. **이 화면에서 할 수 없는 일을 시켰습니다.** "영향도분석서에 테이블을 추가하라"고 했지만, 이 화면에서는 문서를 고칠 수 없습니다. Agent 프롬프트에도 request 단계는 "문서는 고치지 않는다"고 적혀 있습니다.
+3. **안내 자체가 앞뒤가 맞지 않습니다.** 문서에 추가한 뒤 [영향도 재분석]을 하라고 했는데, 재분석은 소스를 처음부터 다시 분석해 문서를 새로 만듭니다. 손으로 추가한 내용이 사라집니다. 순서를 맞게 하려면 승인 화면의 **[영향도 수정]**이어야 합니다.
+
+**원인 분류: 엔진 입력 쪽이 주원인이고, 모델이 규칙을 어긴 것이 겹쳤습니다**
+- `SmAssistService.java` `sceneOfRequest()`(719줄 근처)를 보면, 현업요청 검토 화면에서는 승인 대기 정보(`scene.pending`)가 없습니다.
+  - 그래서 `decisionsText()`(593줄)가 **빈 글**을 넘깁니다.
+  - 도우미는 이 화면에 어떤 단추가 있는지도, 검토용 실행이 지금 영향도 분석 승인에서 기다리고 있다는 사실도 모릅니다.
+- `sm-design-assist-agent.md` 131줄은 "마지막에 지금 하실 일(어느 단추를 누를지)을 알려 준다"고 시킵니다. 118줄의 "단추 이름은 decisions에 있는 것만"은 decisions가 비어 있을 때 무엇을 하라는지 말해 주지 않습니다.
+  - 결국 모델이 영향도 문서를 본 김에 승인 단계의 단추 이름을 지어낸 것입니다.
+
+**점검 내용에도 틀린 곳이 있습니다**
+- "B-03은 컬럼 UPDATE만으로 자동 적용된다"고 했는데, 앞서 말씀드렸듯 정기 지급은 기지급 기간을 고려하지 않습니다. 주기를 바꾸면 기간이 겹치거나 빕니다.
+- "null/기타 = 매월"이라고 했지만, 코드표에는 `04`가 매월로 등록되어 있습니다. 이력 테이블이 없다는 지적은 맞습니다.
+
+**고치는 방법 제안 (범용, 특정 요청이나 Workflow와 무관)**
+1. **엔진 입력**: `SmAssistService`에서 request 단계일 때 decisions 자리에 이 화면에서 할 수 있는 일을 넘깁니다(예: [질문 칸에 넣기], [다음: 보내기]). 최근 검토용 실행이 승인에서 기다리면 그 승인 이름도 함께 넘깁니다. 이렇게 하면 "분석 문서 수정은 실행 화면의 '30-영향도 분석 승인'에서 하세요"처럼 맞는 곳으로 안내할 수 있습니다. 목록은 `application.yml`의 `assist-*` 설정으로 둘 수 있습니다.
+2. **프롬프트 한 줄**: `sm-design-assist-agent.md` 118줄 옆에 다음 규칙을 추가합니다. "decisions에 없는 단추 이름은 쓰지 않는다. 이 화면에서 할 수 없는 일이면 어느 화면에서 하는지만 말한다." 프롬프트만 고치는 것보다 1번과 같이 가야 효과가 있습니다.
+
+지금 고칠지, 이 요청 추적이 끝난 뒤에 할지 정해 주세요. 고친 뒤에는 같은 화면에서 [점검 요청]을 3번 이상 다시 눌러 확인하겠습니다.
+
+검토용 실행은 지금도 30-영향도 분석 승인에서 기다리고 있습니다. 결정은 실행 화면에서 [영향도 수정]으로 하시면 됩니다. 적을 의견은 앞서 드린 초안을 쓰시면 됩니다.
+
+---
+
+## 질문
+
+지금 수정하고 커밋 푸시 해줘
+
+---
+
+## 답변
+
+요청 화면에 있는 단추를 확인했습니다. 이제 도우미 입력과 프롬프트를 고치겠습니다.
+
+---
+
+## 답변
+
+Now the edits. First SmSettings:
+
+---
+
+## 답변
+
+Now SmAssistService: request scene picks up a waiting approval of the latest run, and inputs.
+
+---
+
+## 답변
+
+Now the config text and the Agent prompt.
+
+---
+
+## 답변
+
+Agent 정의를 고칩니다.
+
+---
+
+## 답변
+
+빌드해서 컴파일과 정의 파일 검증을 확인합니다.
+
+---
+
+## 답변
+
+컴파일과 정의 검증 테스트는 통과했습니다. 이제 같은 입력으로 Agent를 실제로 불러 확인할 방법을 찾고 있습니다.
+
+---
+
+## 답변
+
+재현 테스트가 도는 동안 함께 고쳐야 할 문서가 있는지 찾아보겠습니다.
+
+---
+
+## 답변
+
+문서는 고쳤습니다. 재현 테스트가 끝나기를 기다립니다.
+
+---
+
+## 답변
+
+첫 번째 답에서는 "지금 하실 일"이 **[의견 주고 문서 고치기] → '영향도 수정'**으로 맞게 나왔습니다. 남은 2번을 기다립니다.
+
+---
+
+## 답변
+
+재현 테스트를 3번 더 돌리고 있습니다. 한 번에 4분쯤 걸립니다. 끝나면 결과를 확인한 뒤 커밋하고 푸시하겠습니다. REQ-20261215-001 감시도 계속 걸려 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b98h3ezao</task-id>
+<tool-use-id>toolu_01PLnCJhn7XWUDHGhcAQoBgE</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/d82c7e7d-b590-46c5-9ca3-78e58d604752/tasks/b98h3ezao.output</output-file>
+<status>completed</status>
+<summary>Background command "cd /app/dstone/dstone-ai-engine; python3 - &lt;&lt;'EOF'
+p='src/main/java/net/dstone/ai/sm/assist/SmAssistService.java'; s=open(p,encoding='utf-8').read()
+a='''			+ " 분석 문서를 고치거나 다시 분석하는 일은 이 화면이 아니라 그 승인에서 합니다. 그 승인에서 고를 수 있는 결정:\\n" + this.decisionsText(waiting);'''
+b='''			+ " 분석 문서를 고치거나 다시 분석하는 일은 이 화면이 아니라 그 승인에서 합니다. 그 승인에서 고를 수 있는 결정(이것 말고는 고를 수 없습니다):\\n"
+			+ this.decisionsText(waiting);'''
+assert s.count(a)==1; s=s.replace(a,b); open(p,'w',encoding='utf-8').write(s)
+p='c
+
+... [490 characters truncated] ...
+
+SpecifiedTests=false &gt; /tmp/claude-1000/s/867317688694/scratchpad/replay2.log 2&gt;&amp;1; grep -E "Tests run:|BUILD" /tmp/claude-1000/s/867317688694/scratchpad/replay2.log | tail -2; for i in 1 2 3; do echo "=== $i"; grep -n "지금 하실 일" -A3 /app/dstone/temp/assist-replay-$i.md; done" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+현업요청 검토 화면의 도우미가 화면에 없는 단추를 안내하던 문제를 고쳤고, 커밋 `350f1665`로 `main`에 푸시했습니다. 다만 지금 쓰시는 Windows 쪽 엔진(8081)은 아직 예전 코드로 돌고 있습니다. Windows 클론에서 pull하고 다시 빌드한 뒤 재시작해야 화면에 반영됩니다.
+
+**고친 곳**
+- `SmAssistService.java`
+  - 현업요청 검토 화면에는 승인이 없어서, 도우미가 받는 결정 목록(`decisions`)이 비어 있었습니다. 이제 그 자리에 이 화면에서 할 수 있는 일을 넘깁니다(`decisionsText()`).
+  - 이 요청의 가장 최근 실행이 승인에서 기다리면, 어느 승인인지와 거기서 고를 수 있는 결정을 `waiting`으로 따로 넘깁니다(`waitingOf()`, `waitingText()`). 결정 목록은 검토용 실행에서 실제로 고를 수 있는 것만 추립니다. 이번 요청에서는 영향도 수정, 요구사항 수정, 중지였습니다.
+- `SmSettings.java`: `assistActions(stage)` 설정 읽기를 추가했습니다.
+- `conf/application.yml`: `assist-actions-request` 항목을 추가했습니다. 이 화면의 단추를 설명합니다. [질문 칸에 넣기] → [질문 보내기], [검토용 분석 시작], [현업에 확정 요청], [의견 주고 문서 고치기]이고, 이 화면에서는 문서를 직접 고칠 수 없다는 점도 적었습니다.
+- `sm-design-assist-agent.md` 1.4.0: 분석 문서를 고쳐야 할 때의 규칙을 넣었습니다. 이 화면에서 고치라고 하지 말고, 승인 화면으로 들어가는 단추와 거기서 고를 결정, 적을 의견을 안내하라는 내용입니다.
+- 문서: `docs/05…/14.definition-api-operations.html`(검토 화면 입력과 설정 표), `.claude/docs/ai-engine-features.md`.
+
+**확인**
+- 컴파일, 정의 파일 기동 검증(`DefinitionBootTest`), `SmAccessPolicyTest`가 모두 통과했습니다.
+- 실제 LLM으로 이번 요청과 같은 입력을 넣어 3번씩 두 차례 돌렸습니다. 재현용 임시 테스트는 지웠고 커밋하지 않았습니다.
+  - 1차: 3번 모두 "[의견 주고 문서 고치기] → '영향도 수정'"으로 안내했습니다. 그런데 1번은 "그 승인에서 승인하시면 됩니다"라고 했는데, 검토용 실행의 승인에는 이 결정이 없습니다.
+  - 그래서 "목록에 없는 결정은 고를 수 없다"는 문구와 [현업에 확정 요청] 설명을 보강했습니다.
+  - 2차: 화면에 없는 단추를 안내한 답은 하나도 없었습니다. 2번은 [의견 주고 문서 고치기]로 들어가 '영향도 수정'을 고르라고 했고, 의견 초안도 맞았습니다. 3번은 [현업에 확정 요청]을 권했습니다. 1번은 "검토용 분석을 진행해도 됩니다"라고만 하고 단추 이름을 대지 않았습니다.
+
+**이번 수정 범위 밖의 문제: 점검 내용이 틀립니다**
+6번 모두 다음 두 가지를 틀리게 말했습니다.
+- "B-03은 데이터만 UPDATE하면 자동 적용"이라고 했지만, 실제로는 지급 기간이 겹치거나 빕니다.
+- 지급주기 코드를 "01=매월"이라고 했지만, 코드표에서 `01`은 만기이고 매월은 `04`입니다.
+
+도우미가 영향도분석서의 틀린 설명을 그대로 믿고 소스와 대조하지 않은 탓입니다. 단추 안내와는 다른 문제라서 이번에는 손대지 않았습니다. 이 요청 추적이 끝난 뒤 실패를 분류해서 따로 다루면 좋겠습니다.
+
+REQ-20261215-001 감시는 계속 걸려 있습니다. 검토용 실행은 아직 영향도 분석 승인에서 기다리고 있습니다.
+
+---
+
+## 질문
+
+[현업요청 검토]도우미는 정확하게 용도가 뭔가? [의견주고 문서고치기]로 들어가서 [영향도점검요청]도우미와의 차이는? 이 두가지 도우미가 별도의 화면에 있기 때문에 다른 용도로 보이는데  둘 다 현업으로부터의 "확정"을 받는 것이 목적인 것 같은데... 두 도우미의 목적이 궁금하고 배치가 효율적으로 된건지 묻고 싶어.
+
+---
+
+## 답변
+
+두 도우미는 설계상 목적이 다릅니다. 그런데 검토용 실행에서는 둘이 사실상 같은 일을 하게 되어 있어서, 지금 배치는 효율적이지 않습니다.
+
+## 설계상의 목적
+
+| | [현업요청 검토] 도우미 | [영향도 점검 요청] 도우미 |
+|---|---|---|
+| 붙는 곳 | 요청 화면(`ops-review.html`) | 실행 화면의 영향도 분석 승인 |
+| 상대 | 전산 담당자 | 설계자나 전산 담당자 |
+| 묻는 것 | 요청서가 설계를 시작할 만큼 명확한가 | 영향도분석서가 소스와 맞는가 |
+| 만드는 것 | **현업에게 보낼 질문** ([질문 칸에 넣기]) | **문서 수정 제안** ([반영]), **승인 의견** ([의견에 넣기]) |
+| 문서 수정 | 할 수 없음 | `02.impact.md`를 바로 고침 |
+
+정리하면 현업요청 검토 도우미는 현업과의 대화를, 영향도 점검 도우미는 분석 문서를 맡도록 나눈 것입니다.
+
+## 말씀하신 대로 실제로는 겹칩니다
+
+**1. 목표가 같습니다.** 검토용 실행은 영향도 분석 승인에서 끝납니다. 그다음 길은 요청 화면의 [현업에 확정 요청]입니다. 그래서 검토 단계에서는 두 도우미 모두 "현업 확정 전에 빈틈을 없앤다"는 같은 목표를 향합니다.
+
+**2. 보는 문서가 같습니다.** `assist-documents-request`와 `assist-documents-impact`는 둘 다 `00.request.md, 01.customer_requirement.md, 02.impact.md`입니다. 오늘 두 점검이 똑같이 "이력 테이블이 없다"를 짚은 것도 이 때문입니다. 한 번에 1~5분 걸리는 LLM 점검을 같은 내용으로 두 번 돌린 셈입니다.
+
+**3. 찾은 것을 그 자리에서 처리하지 못합니다.**
+- 요청 화면 도우미가 문서 문제를 찾으면 고칠 수 없어서 실행 화면으로 보내야 합니다. 오늘 생긴 혼란이 이것입니다.
+- 영향도 점검 도우미가 업무 판단이 필요한 것을 찾으면, 질문 초안은 만들지만 [질문 칸에 넣기]가 요청 화면에만 있습니다. 그래서 [복사]해서 화면을 옮겨 가야 합니다.
+
+사람은 화면 두 곳을 오가고, 도우미는 같은 일을 두 번 합니다.
+
+## 제안: 화면이 아니라 "실행 종류"로 나누기
+
+| 단계 | 상대와 목적 | 도우미 자리 |
+|---|---|---|
+| 검토용 실행 (REVIEW) | 전산 담당자 → **현업 확정** | **요청 화면 하나로 합침** |
+| 본 실행 (MAIN) | 설계자 → **설계 시작** | 실행 화면의 영향도·설계 승인 (지금 그대로) |
+
+합칠 때 할 일은 다음과 같습니다.
+- 검토용 실행이 영향도 분석 승인에서 기다리면, 요청 화면 도우미가 그 승인의 기능을 함께 가집니다. `02.impact.md` 수정 제안을 [반영]하고, 의견을 [영향도 수정]이나 [요구사항 수정]으로 보낼 수 있게 합니다.
+- 질문은 원래대로 [질문 칸에 넣기]로 보냅니다.
+- 결과적으로 한 화면에서 문서 고치기, 현업에 질문하기, [현업에 확정 요청]까지 끝납니다.
+- 검토용 실행의 승인에서는 실행 화면 도우미를 감추거나 "요청 화면에서 이어서"로 안내합니다. 대화 기록은 이미 요청 하나에 한 줄기라 이어집니다.
+
+이렇게 하면 오늘 고친 `waiting` 안내도 "화면을 옮기라"는 말 대신 그 자리에서 [반영]하는 쪽으로 바뀝니다.
+
+이 방향으로 설계를 정리해 볼까요? 손댈 곳은 `SmAssistService`의 request 장면에 편집 가능 문서와 승인 결정을 붙이는 부분, 그리고 요청 화면(`sm-work.js`)의 승인 카드나 결정 단추입니다. 화면 동작이 바뀌는 일이라 구현 전에 방향부터 확인받고 싶습니다.
+
+---
+
+## 질문
+
+음... 잘 수정해봐. sm 전체를 통털어서 이 화면이 제일 헷갈려.
+
+---
+
+## 답변
+
+먼저 요청 화면, 실행 화면의 승인 카드, 도우미 부품이 지금 어떻게 짜여 있는지 읽겠습니다.
+
+---
+
+## 답변
+
+이제 요청 화면(`sm-work.js`)을 고칩니다.
+
+---
+
+## 답변
+
+Now the helper component (`sm-assist.js`):
+
+---
+
+## 답변
+
+컴파일은 통과했습니다. 이어서 도우미 Agent 프롬프트에 검토용 분석일 때의 목적을 적습니다.
+
+---
+
+## 답변
+
+재현 테스트가 도는 동안 문서를 고칩니다.
+
+---
+
+## 답변
+
+재현 테스트가 아직 돌고 있습니다(Agent 3번 호출, 15분쯤 걸림). 끝나면 결과를 확인하고 커밋하겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b5vuene7v</task-id>
+<tool-use-id>toolu_01Ta3iWKiQwjjg57WYiYkbJ8</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/d82c7e7d-b590-46c5-9ca3-78e58d604752/tasks/b5vuene7v.output</output-file>
+<status>completed</status>
+<summary>Background command "cd /app/dstone/dstone-ai-engine; sed -e 's/TmpAssistRequestReplayTest/TmpAssistReviewImpactReplayTest/' -e 's|/\*\* 임시 재현(커밋하지 않음): REQ-20261215-001 현업요청 검토 화면의 점검 요청 \*/|/** 임시 재현(커밋하지 않음): 검토용 실행 영향도 단계 점검 */|' /dev/null; cat &gt; src/test/java/net/dstone/ai/sm/TmpAssistReviewImpactReplayTest.java &lt;&lt;'EOF'
+package net.dstone.ai.sm;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+im
+
+... [4618 characters truncated] ...
+
+Tests=false -Ddstone.ai.test.llmcall=true -Dtest=TmpAssistReviewImpactReplayTest -Dsurefire.failIfNoSpecifiedTests=false &gt; /tmp/claude-1000/s/867317688694/scratchpad/replay3.log 2&gt;&amp;1; grep -E "Tests run:|BUILD" /tmp/claude-1000/s/867317688694/scratchpad/replay3.log | tail -2" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+현업요청 검토 화면의 도우미를 하나로 합쳤고, 커밋 `ab570e0a`로 푸시했습니다. 다만 바뀐 화면을 브라우저로 직접 돌려 보지는 못했습니다. 지금 쓰시는 엔진은 Windows 쪽(8081)이고, 이 요청의 분석 문서도 `C:\` 경로에 있어서 WSL에서는 화면 흐름을 재현할 수 없었습니다. Windows 쪽에서 pull하고 다시 빌드한 뒤 재시작하면, REQ-20261215-001 화면에서 바로 확인하실 수 있습니다.
+
+**바뀐 모습**
+| | 전 | 후 |
+|---|---|---|
+| 요청 화면의 도우미 | 늘 '현업요청 검토' (문서를 고칠 수 없음) | 분석 전에는 요청서를 점검하고, 분석이 끝나면 같은 자리에서 **분석 문서 점검**으로 바뀜 |
+| 문서 수정 제안 | 실행 화면에 가야 [반영] | 요청 화면에서 바로 **[반영]** |
+| 현업 질문 초안 | 실행 화면에서는 [복사]만 가능 | 요청 화면에서 **[질문 칸에 넣기]** |
+| 의견 초안 | — | [의견에 넣기]를 누르면 실행 화면의 의견 칸에 넣어 두고 그 화면으로 이동 |
+| 대화 | 두 화면에 따로 있는 것처럼 보임 | 같은 대화 (실행 화면에서도 이어짐) |
+| 실행 표시 | "검토용 분석 승인 대기" | "검토용 분석 끝남 · 문서 고칠 수 있음" |
+| 단추 | [의견 주고 문서 고치기] | [분석 문서 고치기] |
+
+이제 검토 단계는 요청 화면 한 곳에서 끝납니다. 순서는 요청서 읽기, 검토용 분석, 도우미 점검이고, 점검에서 나온 것은 [반영]하거나 질문으로 보냅니다. 그다음 [현업에 확정 요청]을 누르면 됩니다. 실행 화면으로 가는 것은 의견을 적어 문서를 다시 만들게 할 때뿐입니다.
+
+**고친 곳**
+- `sm-work.js`
+  - `startHelper()`: 검토용 실행이 승인에서 기다리면 도우미를 그 실행에 붙입니다.
+  - `handOpinion()`: 의견 초안을 실행 화면으로 넘깁니다.
+  - `isFixable()`: 실행 표시 문구를 바꾸는 데 씁니다.
+- `sm-assist.js`: 검토용 분석일 때의 단계 이름과 안내(`REVIEW_STAGES`)를 추가했습니다. 의견 초안 안내 문구는 화면마다 정할 수 있게 했습니다. 지난 대화 접기에는 서버가 보내는 `arrivedAt`을 씁니다.
+- `sm-run.js`: 검토용 실행이면 `reviewRun`을 넘깁니다.
+- `SmAssistService.java`: 검토용 실행의 결정 목록 뒤에 결정 말고 할 수 있는 일을 붙입니다. 화면 API가 승인에 도착한 시각(`arrivedAt`)도 돌려줍니다.
+- `application.yml`: `assist-actions-review`를 추가하고 단추 이름을 바꿨습니다.
+- `sm-design-assist-agent.md` 1.5.0: 검토용 실행에서는 "승인하라"고 하지 않고, 현업 확정 전에 빈틈을 없애는 것이 목적이라고 적었습니다.
+- 문서: `docs/05…/14.definition-api-operations.html`, `.claude/docs/ai-engine-features.md`
+
+**확인한 것**
+- 컴파일, JS 문법, 정의 파일 기동 검증(`DefinitionBootTest`)이 모두 통과했습니다.
+- 실제 LLM으로 검토용 실행의 분석 문서 점검을 3번 돌렸습니다. 재현용 임시 테스트는 지웠습니다.
+  - 3번 모두 "승인하라"는 안내가 없었습니다.
+  - 3번 모두 이력 테이블 누락을 짚었습니다. 1·2번은 [반영]할 수정 제안을, 3번은 [영향도 수정] 의견 초안을 냈습니다.
+  - "지금 하실 일"에는 이번 단계에 실제로 있는 단추만 나왔습니다: [반영], [현업에 확정 요청], [의견에 넣기] → [영향도 수정].
+
+**아직 남은 문제**
+도우미의 점검 내용 자체가 여전히 두 군데 틀립니다.
+- "B-03은 UPDATE만으로 자동 적용"이라고 합니다. 실제로는 기지급 기간이 겹치거나 빕니다.
+- 지급주기 코드를 "null/기타=매월"이라고 합니다. 실제로는 `04`가 매월입니다.
+
+도우미가 영향도분석서의 설명을 믿고 코드표와 지급 이력까지는 대조하지 않은 탓입니다. 이번 수정과는 별개 문제라 따로 분류해서 다루겠습니다.
+
+REQ-20261215-001 감시는 계속 걸려 있습니다. 검토용 실행은 아직 영향도 분석 승인에서 기다리고 있고, 그 뒤로 바뀐 것은 없습니다.
+
+---
+
+## 질문
+
+커밋 푸시 된건가?
+
+---
+
+## 답변
+
+네, 커밋도 푸시도 됐습니다. 오늘 두 건 모두 `origin/main`에 올라가 있고, 로컬 `main`도 원격과 같습니다.
+
+- `ab570e0a` 현업요청 검토 화면의 도우미를 하나로 합침
+- `350f1665` 현업요청 검토 화면 도우미가 화면에 없는 단추를 안내하지 않게 함
+
+그 위에 있는 `963ba035`는 대화 이력을 자동으로 올리는 커밋(history)입니다.
+
+Windows 쪽 엔진에 반영하려면 그쪽 클론에서 pull한 뒤 다시 빌드하고 재시작하시면 됩니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>요청상태: CONFIRM_WAIT</event>
+</task-notification>
+
+---
+
+## 답변
+
+pm1이 09:40에 **현업에 확정 요청**을 보냈습니다. 요청 상태는 `CONFIRM_WAIT`이고, 이제 customer1이 확정하기를 기다립니다.
+
+**확정 요청 직전에 바뀐 것**
+- 09:38에 영향도분석서(`02.impact.md`)가 고쳐졌습니다.
+  - 지급주기 변경 이력 테이블이 **T-08 신규 TABLE**로 들어갔습니다. 이름과 DDL은 설계에서 정합니다.
+  - 이력 SQL을 다루는 T-05·T-06에 T-08을 쓴다고 적혔습니다.
+- 이것으로 이력 테이블 누락은 해결됐습니다.
+
+**설계로 넘어가는 문제**
+아래 두 가지는 영향도분석서에 그대로 남아 있습니다. 현업이 확정하고 [설계 시작]을 하면 이 내용이 설계로 들어갑니다.
+1. **B-03(다음 지급분부터 적용)**: `IncomeCalculator`는 변경 대상에 없고, "UPDATE만으로 자동 적용"이라는 설명도 그대로입니다. 실제로는 정기 지급의 계산 시작일이 기지급 기간을 고려하지 않습니다. 그래서 주기를 바꾸면 이미 지급한 기간이 다시 지급되거나, 지급되지 않는 기간이 생깁니다.
+2. **지급주기 코드**: 34번째 줄에 "null/기타=매월"이라고 적혀 있습니다. 코드표에는 `01` 만기, `03` 매년, `04` 매월, `05` 분기로 되어 있습니다. 이대로 가면 화면 선택지의 코드가 틀릴 수 있습니다.
+
+본 실행의 영향도 분석 승인이나 설계 승인에서 **[영향도 수정]**이나 **[설계 수정]** 의견으로 두 가지를 바로잡는 게 좋겠습니다. 그 승인에 오면 의견 초안을 드리겠습니다.
+
+참고로 검토용 실행 `eaf86b7d`는 확정 요청 뒤에도 아직 `WAITING_APPROVAL`로 남아 있습니다. 설계를 시작할 때 정리되는지 지켜보겠습니다. 감시는 계속 걸려 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>요청상태: CONFIRMED</event>
+</task-notification>
+
+---
+
+## 답변
+
+customer1이 확정해서 요청 상태가 `CONFIRMED`가 됐습니다. 이제 전산 담당자가 설계자와 개발자를 고르고 **[설계 시작]**을 누를 차례입니다.
+
+본 실행이 시작되면 새 실행이 생기는 것까지 감시에 잡힙니다. 설계로 넘어가는 문제는 두 가지(B-03 기간 겹침·빔, 지급주기 코드)입니다. 본 실행이 영향도 분석 승인이나 설계 승인에서 멈추면, 이 두 가지를 바로잡을 의견 초안을 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[09:44:41] REVIEW step09 APPROVAL  OK 0.0s
+[09:44:41] MAIN step01 TOOL readFile OK 0.0s
+[09:44:41] MAIN step02 TOOL readMarkdownSection OK 0.0s
+[09:44:41] MAIN step120 TOOL readMarkdownSection OK 0.0s
+[09:44:42] MAIN step59 TOOL resolveProjectRevision OK 1.0s
+[09:44:42] MAIN step80 TOOL copyFiles OK 0.0s
+[09:44:42] MAIN step85 TOOL isFileExist OK 0.0s
+[09:44:42] MAIN step95 TOOL readJson OK 0.0s
+실행상태: REVIEW:cccbf579:FAILED err=step[step06]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, REVIEW:eaf86b7d:FAILED err=step[step09]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, MAIN:51a11d6c:RUNNING
+요청상태: DESIGN</event>
+</task-notification>
+
+---
+
+## 답변
+
+09:44에 **[설계 시작]**으로 본 실행 `51a11d6c`가 시작됐습니다. 요청 상태는 `DESIGN`입니다.
+
+- 실행을 시작한 사람은 arch1이고, 요청 내용은 리비전 4입니다.
+- 검토용 실행 `eaf86b7d`는 설계를 시작할 때 자동으로 '중지' 처리되어 정리됐습니다. 앞서 남아 있던 것은 정상 흐름이었습니다.
+- 검토 단계 문서 3개(요구 명세 JSON, T-08이 들어간 `02.impact.md`, 근거 파일)를 이어받았습니다. 그래서 요구 명세를 처음부터 다시 쓰지 않고 **08-이어받은 요구 명세 맞춤**으로 갑니다.
+
+영향도분석서도 이어받으므로, B-03(기간 겹침·빔)과 지급주기 코드 문제는 그대로 설계로 들어갈 가능성이 큽니다. 본 실행이 영향도 분석 승인에 오면 둘을 바로잡을 [영향도 수정] 의견 초안을 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[09:44:54] MAIN step84 AGENT sm-requirement-analyze-agent OK 12.3s
+[09:44:54] MAIN step88 TOOL writeJson OK 0.0s
+[09:44:54] MAIN step89 TOOL checkData OK 0.0s
+[09:44:54] MAIN step92 TOOL renderTemplate OK 0.0s
+[09:44:54] MAIN step93 TOOL filterList OK 0.0s
+[09:44:54] MAIN step94 TOOL renderTemplate OK 0.0s
+[09:44:54] MAIN step04 TOOL readFile OK 0.0s</event>
+</task-notification>
+
+---
+
+## 답변
+
+08-이어받은 요구 명세 맞춤(`sm-requirement-analyze-agent`, 12초)이 끝났고, 요구 명세 문서도 다시 만들어졌습니다. 다음은 16-고객요청사항 분석 리뷰입니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[09:45:16] MAIN step05 SUPERVISOR sm-requirement-analyze-reviewer-agent OK 21.2s
+[09:45:16] MAIN step07 TOOL isFileExist OK 0.0s
+[09:45:16] MAIN step111 TOOL diffFiles OK 0.0s
+[09:45:16] MAIN step78 TOOL readMarkdownSection OK 0.0s
+[09:45:17] MAIN step79 TOOL knowledgeFeatureCode OK 1.6s
+[09:45:17] MAIN step98 TOOL readMarkdownTable OK 0.0s
+[09:45:18] MAIN step104 TOOL knowledgeCheckTargets OK 1.1s</event>
+</task-notification>
+
+---
+
+## 답변
+
+요구 명세 리뷰는 한 번에 통과했습니다. 영향도분석서는 검토 때 것을 이어받아서, 영향도를 처음부터 다시 분석하지 않았습니다. 요구 명세도 검토 때와 내용이 같아 영향도분석서를 다시 맞출 필요가 없었습니다.
+
+변경 대상 검사(`knowledgeCheckTargets`)에서 **문제 1건**이 나왔습니다.
+- 대상은 검토 때 [반영]으로 넣은 **T-08**(신규 이력 테이블)입니다. 분석 결과에 이 이름의 테이블을 쓰는 SQL이 없다는 지적입니다. 신규 테이블이면 `TABLE`이 아니라 `FILE(DDL)`로 적어야 합니다.
+- 다음은 이 표를 고치는 Agent(`document-revise-agent`)가 맡을 것으로 보입니다.
+
+검토 화면의 도우미가 제안한 형식이 이 검사 규칙과 맞지 않았던 셈입니다. 도우미는 변경 대상 표의 모양(신규 테이블은 FILE(DDL))을 모르고 제안했습니다. 나중에 도우미 쪽에서 함께 다룰 거리로 적어 두겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[09:45:30] MAIN step106 AGENT document-revise-agent OK 11.1s
+[09:45:30] MAIN step98 TOOL readMarkdownTable OK 0.0s
+[09:45:30] MAIN step104 TOOL knowledgeCheckTargets OK 0.4s</event>
+</task-notification>
+
+---
+
+## 답변
+
+`document-revise-agent`가 11초 만에 T-08을 고쳤고, 다시 검사해서 통과했습니다.
+
+- T-08을 `TABLE`에서 **`FILE(DDL)`**로 바꾸고, 고칠 파일로 `db/03-biz-schema.sql`을 적었습니다.
+- T-08을 가리키던 T-05·T-06의 표현도 "T-08 DDL 신규 테이블"로 맞췄습니다.
+
+다음은 영향 후보를 모아 판정하고, 30-영향도 분석 승인에서 설계자(arch1)를 기다릴 차례입니다. 승인에 오면 B-03(기간 겹침·빔)과 지급주기 코드 문제를 바로잡을 [영향도 수정] 의견 초안을 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[09:45:33] MAIN step99 TOOL knowledgeImpactAll OK 3.3s</event>
+</task-notification>
+
+---
+
+## 답변
+
+영향 후보 모으기(`knowledgeImpactAll`, 3.3초)가 끝났습니다. 다음은 후보마다 판정하는 `sm-impact-judge-agent` 차례입니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[09:45:53] MAIN step100[0] AGENT sm-impact-judge-agent OK 19.5s
+[09:45:53] MAIN step100[1] AGENT sm-impact-judge-agent OK 6.4s
+[09:45:53] MAIN step100[2] AGENT sm-impact-judge-agent OK 15.2s
+[09:45:54] MAIN step101 TOOL filterList OK 1.0s
+[09:45:54] MAIN step102 TOOL renderTemplate OK 0.0s
+[09:45:54] MAIN step103 TOOL renderTemplate OK 0.0s
+실행상태: REVIEW:cccbf579:FAILED err=step[step06]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, REVIEW:eaf86b7d:FAILED err=step[step09]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, MAIN:51a11d6c:WAITING_APPROVAL</event>
+</task-notification>
+
+---
+
+## 답변
+
+본 실행이 **30-영향도 분석 승인**에서 설계자 arch1의 결정을 기다립니다(09:45:54). 영향 후보 판정은 검토 때와 같습니다: C-02(지급 계산), C-03(회원 조회), C-04(계약 조회) 모두 **회귀만**입니다.
+
+앞서 말씀드린 두 문제가 그대로 남아 있습니다. 이번이 설계 전에 고칠 마지막 자리입니다. 실행 화면에서 **[영향도 수정]**을 고르고 아래 의견을 넣으시면 됩니다. 문서만 고치는 결정이라 소스를 다시 분석하지 않습니다.
+
+> C-02(지급 계산)는 '회귀만'이 아니라 '수정 필요'입니다. 정기 지급의 계산 시작일을 지금 주기만 보고 정하고, 이미 지급한 기간은 해지할 때만 빼고 있습니다. 그래서 주기를 바꾸면 기간이 맞지 않습니다. 예를 들어 2월에 매월에서 분기로 바꾸면 3월 지급이 1월부터 계산되어 1~2월분이 두 번 지급됩니다. 5월에 분기에서 매월로 바꾸면(3월까지 지급) 4월분이 빠집니다. B-03(다음 지급분부터 적용)을 지키려면 IncomeCalculator를 변경 대상에 추가해야 합니다. 정기 지급도 이미 지급한 기간이 끝난 다음 날부터 계산하도록 고칩니다.
+> 지급주기 코드는 01 만기, 03 매년, 04 매월, 05 분기입니다(공통코드 PAY_CYCLE). 참고 파일 설명의 'null/기타=매월'을 고치고, 화면 선택지는 03/04/05로 적어 주세요. 만기(01) 계약을 주기 변경 대상에서 뺄지도 결정 필요 사항으로 올려 주세요.
+
+이 자리에서 실행 화면의 도우미에게 [영향도 점검 요청]을 해도 됩니다. 다만 오늘 돌린 점검들은 모두 B-03을 "자동 적용"이라고 잘못 판단했습니다. 위 의견을 직접 넣으시는 편이 확실합니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bfaybekiq</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>[Monitor expired after 30m with 9 events delivered. Re-arm it if you still need the watch.]</event>
+</task-notification>
+
+---
+
+## 답변
+
+감시 시간이 끝나서 다시 걸었습니다. 본 실행은 아직 30-영향도 분석 승인에서 설계자 arch1의 결정을 기다리고 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b35wx64jk</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>실행상태: REVIEW:cccbf579:FAILED err=step[step06]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, REVIEW:eaf86b7d:FAILED err=step[step09]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, MAIN:51a11d6c:WAITING_APPROVAL
+요청상태: DESIGN
+질문(전체/미답): 1/0</event>
+</task-notification>
+
+---
+
+## 답변
+
+감시를 다시 걸면서 현재 상태가 한 번 더 찍힌 것이고, 새로 바뀐 것은 없습니다. 본 실행 `51a11d6c`는 여전히 30-영향도 분석 승인에서 arch1을 기다립니다.
