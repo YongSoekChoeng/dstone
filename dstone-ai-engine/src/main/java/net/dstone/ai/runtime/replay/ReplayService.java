@@ -288,11 +288,8 @@ public class ReplayService extends BaseObject {
 
 		try {
 			WorkFlowDefinition workflow = this.definitionSets.current().resolveWorkflow(target.execution.workflowId(), target.execution.caller());
-			for (StepDefinition step : workflow.steps()) {
-				if (step.id().equals(target.stepId)) {
-					target.step = step;
-				}
-			}
+			// "step id.fix"(검사 step의 고치기)와 "step id.read"(문서 묶음 읽기)도 그 정의를 찾습니다.
+			target.step = workflow.stepOf(target.stepId);
 			String agentId = agentIdOf(target.step);
 			if (agentId != null) {
 				target.agent = this.definitionSets.current().resolveAgent(agentId, target.execution.caller());

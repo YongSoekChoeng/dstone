@@ -1,6 +1,7 @@
 package net.dstone.ai.common.definition.workflow.step;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
@@ -116,6 +117,7 @@ public sealed interface StepDefinition
 				put(mapping, Output.ERROR, agent.saveError());
 				put(mapping, Output.INPUT, agent.saveInput());
 				put(mapping, Output.ITEMS, agent.saveEach());
+				put(mapping, Output.NOTICE, agent.saveNotice());
 				break;
 			case SupervisorStepDefinition supervisor:
 				put(mapping, Output.RESULT, supervisor.save());
@@ -235,6 +237,39 @@ public sealed interface StepDefinition
 			return tool.limit();
 		}
 		return null;
+	}
+
+	/**
+	 * <pre>
+	 * step 직전에 새로 읽을 문서 묶음 이름(read)을 돌려줍니다. 적지 않았거나 쓸 수 없는 종류면 null입니다.
+	 * 묶음은 Workflow 맨 위 files:에 이름으로 적고, 읽은 값은 같은 이름의 state에 둡니다(readFiles Tool의 결과 모양).
+	 * </pre>
+	 *
+	 * @param step read를 꺼낼 step
+	 */
+	static String readOf(StepDefinition step) {
+		String read = null;
+		if (step instanceof AgentStepDefinition agent) {
+			read = agent.read();
+		} else if (step instanceof ToolStepDefinition tool) {
+			read = tool.read();
+		}
+		return StringUtil.isEmpty(read) ? null : read.strip();
+	}
+
+	/**
+	 * step 직전에 비울 state 이름들(clear)을 돌려줍니다. 적지 않았거나 쓸 수 없는 종류면 빈 목록입니다.
+	 *
+	 * @param step clear를 꺼낼 step
+	 */
+	static List<String> clearOf(StepDefinition step) {
+		List<String> clear = null;
+		if (step instanceof AgentStepDefinition agent) {
+			clear = agent.clear();
+		} else if (step instanceof ToolStepDefinition tool) {
+			clear = tool.clear();
+		}
+		return clear == null ? List.of() : clear;
 	}
 
 	/**

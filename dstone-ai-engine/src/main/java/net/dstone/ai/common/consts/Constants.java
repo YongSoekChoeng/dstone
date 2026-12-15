@@ -258,6 +258,8 @@ public final class Constants {
 			 * [{item: forEach 목록의 그 항목, input: 실제로 받은 입력, result: 돌려준 값, error: 실패 사유, success: 성공 여부}]
 			 */
 			public final static String ITEMS = "items";
+			/** Agent가 Tool 호출 한도를 다 쓰고 마무리했을 때의 알림입니다(아니면 null). AGENT step의 saveNotice로 저장합니다. */
+			public final static String NOTICE = "notice";
 		}
 	}
 

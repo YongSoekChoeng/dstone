@@ -9,6 +9,7 @@ import net.dstone.ai.common.definition.workflow.step.AgentStepDefinition;
 import net.dstone.ai.common.exception.AgentContractException;
 import net.dstone.ai.common.registry.AgentRegistry;
 import net.dstone.ai.runtime.agent.AgentExecutor;
+import net.dstone.ai.runtime.agent.ToolBudget;
 import net.dstone.ai.runtime.tool.StepRef;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 
@@ -48,21 +49,35 @@ public class AgentStepExecutor {
 	 * @param input           표현식을 계산해 채운 input입니다(Agent input 모양).
 	 */
 	public StepOutcome run(WorkFlowExecution execution, AgentStepDefinition step, Object input) {
+		// 표현식 없이 숫자로 적은 한도만 여기서 씁니다(재현 테스트처럼 forEach 변수가 없는 곳). 표현식은 WorkFlowExecutor가 계산해 넘깁니다.
+		Integer toolLimit = step.maxToolCalls() instanceof Number number ? Integer.valueOf(number.intValue()) : null;
+		return this.run(execution, step, input, toolLimit);
+	}
+
+	/**
+	 * <pre>
+	 * run()과 같되, step이 정한 Tool 호출 한도(maxToolCalls를 계산한 값)를 씁니다.
+	 * Agent가 그 한도를 다 쓰고 마무리했으면 결과에 알림(notice)을 붙입니다. step의 saveNotice로 저장할 수 있습니다.
+	 * </pre>
+	 *
+	 * @param execution 지금 진행 중인 Workflow 실행 상태입니다.
+	 * @param step      실행할 step의 정의입니다.
+	 * @param input     표현식을 계산해 채운 input입니다(Agent input 모양).
+	 * @param toolLimit step이 정한 Tool 호출 한도입니다. null이면 Agent 정의를 따릅니다.
+	 */
+	public StepOutcome run(WorkFlowExecution execution, AgentStepDefinition step, Object input, Integer toolLimit) {
 		AgentDefinition agent = this.definitionSets.of(execution).resolveAgent(step.agent(), execution.caller());
+		ToolBudget budget = new ToolBudget(toolLimit);
 		try {
-			
-			return StepOutcome.success(
-				this.agentExecutor.call(
-					agent								// agent. 호출할 Agent의 정의(프롬프트, 입출력 계약, 쓸 Tool 등)
-					, execution.conversationIdOf(step)	// conversationId. 대화방 id. 이 대화방의 이전 대화를 기억해서 이어 갑니다. null이면 대화 기억 없이 부릅니다
-					, execution.caller()				// caller. 이 호출을 보낸 앱/서비스의 식별자(tenant를 구분하는 값)
-					, input								// input. Agent에게 넣을 값(Agent input 모양)
-					, null								// extraTools 이번 호출에서만 더 붙일 Tool 이름(null이면 Agent의 tools 목록 그대로)
-					, null								// modelOverride 이번 호출에서만 쓸 모델명을 강제로 지정하고 싶을 때 씀(null이면 Agent의 model을 쓰고, 그것도 없으면 provider 공통 기본 모델을 씀)
-					, null								// engineRule 엔진 규칙에 덧붙일 문구. AGENT step은 공통 규칙만 씁니다
-					, StepRef.of(execution.executionId(), step.id())	// stepRef. 이 step이 읽고 쓴 파일을 기록하는 데 씁니다
-				)
+			Object answer = this.agentExecutor.call(
+				agent								// agent. 호출할 Agent의 정의(프롬프트, 입출력 계약, 쓸 Tool 등)
+				, execution.conversationIdOf(step)	// conversationId. 대화방 id. null이면 대화 기억 없이 부릅니다
+				, execution.caller()				// caller. 이 호출을 보낸 앱/서비스의 식별자(tenant를 구분하는 값)
+				, input								// input. Agent에게 넣을 값(Agent input 모양)
+				, StepRef.of(execution.executionId(), step.id())	// stepRef. 이 step이 읽고 쓴 파일을 기록하는 데 씁니다
+				, budget							// budget. step이 정한 Tool 호출 한도와, 그 한도를 다 썼는지
 			);
+			return StepOutcome.success(answer).withNotice(budget.notice());
 		} catch (AgentContractException e) {
 			return StepOutcome.failure(null, e.getMessage());
 		}

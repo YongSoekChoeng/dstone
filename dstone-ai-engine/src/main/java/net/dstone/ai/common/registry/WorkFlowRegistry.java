@@ -126,11 +126,12 @@ public class WorkFlowRegistry extends BaseObject {
 	 * step 하나가 state의 한 이름에 값을 저장한다는 사실입니다(step의 save / saveError / saveInput / saveEach 한 줄).
 	 * </pre>
 	 *
-	 * @param step   저장하는 step
-	 * @param source 무엇을 저장하는지(result, error, input, items)
+	 * @param step   저장하는 step(TOOL step의 fix나 read면 그것을 step 모양으로 만든 것)
+	 * @param source 무엇을 저장하는지(result, error, input, items, notice)
 	 * @param target 저장하는 state 이름
+	 * @param flowId 흐름에서 이 저장이 일어나는 step의 id(fix와 read는 그것을 적은 step의 id)
 	 */
-	private record StateWrite(StepDefinition step, String source, String target) {
+	private record StateWrite(StepDefinition step, String source, String target, String flowId) {
 	}
 
 	/**
@@ -279,6 +280,18 @@ public class WorkFlowRegistry extends BaseObject {
 			if (limit != null && limit.scope() != null) {
 				this.validateTemplate(definition, nextSteps, writes, step, "limit.scope", limit.scope(), List.of());
 			}
+			if (step instanceof ToolStepDefinition tool && tool.fix() != null) {
+				this.validateTemplate(definition, nextSteps, writes, step, "fix.with", tool.fix().input(), List.of());
+				if (tool.fix().scope() != null) {
+					this.validateTemplate(definition, nextSteps, writes, step, "fix.scope", tool.fix().scope(), List.of());
+				}
+			}
+			if (step instanceof AgentStepDefinition agentStep && agentStep.maxToolCalls() != null && !(agentStep.maxToolCalls() instanceof Number)) {
+				this.validateTemplate(definition, nextSteps, writes, step, "maxToolCalls", agentStep.maxToolCalls(), itemVariables);
+			}
+		}
+		if (!definition.fileSets().isEmpty()) {
+			this.validateTemplate(definition, nextSteps, writes, null, "files", definition.fileSets(), List.of());
 		}
 		if (definition.returnValue() != null) {
 			this.validateTemplate(definition, nextSteps, writes, null, "return", definition.returnValue(), List.of());
@@ -391,6 +404,10 @@ public class WorkFlowRegistry extends BaseObject {
 			if (step.onFailure() != null) {
 				targets.add(step.onFailure());
 			}
+			// fix: 고친 뒤 다른 step에서 다시 검사하면(recheck) 그쪽으로도 갑니다.
+			if (step instanceof ToolStepDefinition fixOwner && fixOwner.fix() != null && fixOwner.fix().recheck() != null) {
+				targets.add(fixOwner.fix().recheck().strip());
+			}
 			StepLimit limit = StepDefinition.limitOf(step);
 			if (limit != null) {
 				if (limit.max() == null || limit.max().intValue() < 1) {
@@ -408,14 +425,14 @@ public class WorkFlowRegistry extends BaseObject {
 			List<String> stepTargets = new ArrayList<>();
 			for (String target : targets) {
 				if (StringUtil.isEmpty(target)) {
-					throw this.error(definition, step, "next/onFailure/routes/limit.over에 빈 값이 있습니다.");
+					throw this.error(definition, step, "next/onFailure/routes/limit.over/fix.recheck에 빈 값이 있습니다.");
 				}
 				if (this.isSentinel(target)) {
 					continue;
 				}
 				if (!stepsById.containsKey(target)) {
 					String hint = "SUCCESS".equals(target) ? " 성공으로 끝내는 예약어는 SUCCESS가 아니라 END입니다." : "";
-					throw this.error(definition, step, "next/onFailure/routes/limit.over의 '" + target + "'는 없는 step입니다(쓸 수 있는 값 = " + stepsById.keySet() + ", END, FAIL)." + hint);
+					throw this.error(definition, step, "next/onFailure/routes/limit.over/fix.recheck의 '" + target + "'는 없는 step입니다(쓸 수 있는 값 = " + stepsById.keySet() + ", END, FAIL)." + hint);
 				}
 				stepTargets.add(target);
 			}
@@ -462,6 +479,7 @@ public class WorkFlowRegistry extends BaseObject {
 		if (!(step instanceof ApprovalStepDefinition) && StringUtil.isEmpty(StepDefinition.refOf(step))) {
 			throw this.error(definition, step, step.type() + " step은 " + (step instanceof ToolStepDefinition ? "tool(Tool 이름)" : "agent(Agent id)") + "가 있어야 합니다.");
 		}
+		this.checkReadAndClear(definition, step);
 		String forEach = StepDefinition.forEachOf(step);
 		if (forEach != null) {
 			if (!ContextResolver.isWholeExpression(forEach)) {
@@ -480,6 +498,13 @@ public class WorkFlowRegistry extends BaseObject {
 		switch (step) {
 			case AgentStepDefinition agentStep:
 				this.checkAgentCall(definition, step, agentStep.agent(), agentStep.input(), false);
+				if (agentStep.maxToolCalls() instanceof Number number && number.intValue() < 1) {
+					throw this.error(definition, step, "maxToolCalls는 1 이상이어야 합니다(Tool을 쓰지 않게 하려면 Agent의 tools를 적지 않습니다).");
+				}
+				if (agentStep.maxToolCalls() != null && !(agentStep.maxToolCalls() instanceof Number)
+						&& !ContextResolver.isWholeExpression(String.valueOf(agentStep.maxToolCalls()))) {
+					throw this.error(definition, step, "maxToolCalls는 숫자나 표현식 하나로 적습니다. 예: maxToolCalls: 30 또는 maxToolCalls: ${item.budget}");
+				}
 				break;
 			case SupervisorStepDefinition supervisor:
 				this.checkAgentCall(definition, step, supervisor.agent(), supervisor.input(), true);
@@ -493,6 +518,7 @@ public class WorkFlowRegistry extends BaseObject {
 				break;
 			case ToolStepDefinition tool:
 				this.checkToolRoutes(definition, step, tool);
+				this.checkFix(definition, step, tool);
 				Map<String, Object> toolSchema = this.toolInputSchema(tool.tool());
 				if (toolSchema == null) {
 					this.warn(definition, step, "부르는 Tool '" + tool.tool()
@@ -520,6 +546,75 @@ public class WorkFlowRegistry extends BaseObject {
 				}
 				break;
 		}
+	}
+
+	/**
+	 * <pre>
+	 * step의 read(문서 묶음)와 clear(비울 state)를 검사합니다.
+	 * - read는 Workflow files:에 있는 묶음 이름이고 state:에도 선언되어 있어야 합니다. 묶음의 paths는 readFiles Tool의 인자 모양이어야 합니다.
+	 * - clear는 state:에 선언한 이름이어야 합니다.
+	 * </pre>
+	 *
+	 * @param definition 검사 중인 Workflow 정의
+	 * @param step       검사할 step
+	 */
+	private void checkReadAndClear(WorkFlowDefinition definition, StepDefinition step) {
+		String set = StepDefinition.readOf(step);
+		if (set != null) {
+			if (!definition.fileSets().containsKey(set)) {
+				throw this.error(definition, step, "read: " + set + " - Workflow files:에 없는 묶음입니다(있는 묶음 = " + definition.fileSets().keySet() + ").");
+			}
+			if (!definition.stateNames().containsKey(set)) {
+				throw this.error(definition, step, "read: " + set + " - 읽은 값을 둘 state 이름이라 state:에도 선언해야 합니다.");
+			}
+			Map<String, Object> readSchema = this.toolInputSchema(WorkFlowDefinition.READ_TOOL);
+			if (readSchema != null) {
+				Map<String, Object> arguments = new LinkedHashMap<>();
+				arguments.put("paths", definition.fileSets().get(set));
+				this.checkInputShape(definition, step, "files." + set + "(Tool[" + WorkFlowDefinition.READ_TOOL + "]의 paths)", readSchema, arguments);
+			}
+		}
+		for (String name : StepDefinition.clearOf(step)) {
+			if (!definition.stateNames().containsKey(name)) {
+				throw this.error(definition, step, "clear: " + name + " - state:에 선언하지 않은 이름입니다.");
+			}
+		}
+	}
+
+	/**
+	 * <pre>
+	 * TOOL step의 fix를 검사합니다(StepFix).
+	 * - forEach step에는 쓸 수 없습니다(검사 결과가 반복마다 하나씩이라 하나로 판단할 수 없습니다).
+	 * - agent와 with는 AGENT step과 같은 규칙으로 봅니다(그 Agent의 input 계약).
+	 * - max는 1 이상, when은 빈 값이 없어야 합니다.
+	 * </pre>
+	 *
+	 * @param definition 검사 중인 Workflow 정의
+	 * @param step       검사할 step
+	 * @param tool       TOOL step 정의
+	 */
+	private void checkFix(WorkFlowDefinition definition, StepDefinition step, ToolStepDefinition tool) {
+		if (tool.fix() == null) {
+			return;
+		}
+		if (StepDefinition.forEachOf(step) != null) {
+			throw this.error(definition, step, "forEach step에는 fix를 적을 수 없습니다(검사 결과가 반복마다 하나씩이라 고칠지 하나로 정할 수 없습니다).");
+		}
+		if (StringUtil.isEmpty(tool.fix().agent())) {
+			throw this.error(definition, step, "fix에는 agent(고칠 Agent의 id)가 있어야 합니다.");
+		}
+		if (tool.fix().maxValue() < 1) {
+			throw this.error(definition, step, "fix.max는 1 이상이어야 합니다.");
+		}
+		for (String when : tool.fix().whenValues()) {
+			if (StringUtil.isEmpty(when)) {
+				throw this.error(definition, step, "fix.when에 빈 값이 있습니다. failure(Tool이 실패함)나 Tool이 돌려주는 값(예: problem)을 적습니다.");
+			}
+		}
+		if (tool.fix().recheck() != null && tool.fix().recheck().strip().equals(step.id()) ) {
+			throw this.error(definition, step, "fix.recheck가 자기 자신이면 비워 두십시오(비우면 그 자리에서 다시 검사합니다).");
+		}
+		this.checkAgentCall(definition, tool.fixStep(), tool.fix().agent(), tool.fix().input(), false);
 	}
 
 	/**
@@ -712,6 +807,27 @@ public class WorkFlowRegistry extends BaseObject {
 	 */
 	private List<StateWrite> validateOutput(WorkFlowDefinition definition, StepDefinition step) {
 		List<StateWrite> writes = new ArrayList<>();
+		writes.addAll(this.validateOutputOf(definition, step, step.id()));
+		// fix(고치기 Agent의 save/saveError)와 read(묶음 이름)도 이 step에서 저장하는 것으로 셉니다.
+		if (step instanceof ToolStepDefinition tool && tool.fix() != null) {
+			writes.addAll(this.validateOutputOf(definition, tool.fixStep(), step.id()));
+		}
+		String set = StepDefinition.readOf(step);
+		if (set != null) {
+			writes.addAll(this.validateOutputOf(definition, definition.readStep(step.id(), set), step.id()));
+		}
+		return writes;
+	}
+
+	/**
+	 * step 하나(또는 fix·read를 step 모양으로 만든 것)의 저장을 검사하고 목록으로 돌려줍니다.
+	 *
+	 * @param definition 검사 중인 Workflow 정의
+	 * @param step       검사할 step
+	 * @param flowId     흐름에서 이 저장이 일어나는 step의 id
+	 */
+	private List<StateWrite> validateOutputOf(WorkFlowDefinition definition, StepDefinition step, String flowId) {
+		List<StateWrite> writes = new ArrayList<>();
 		for (Map.Entry<String, String> entry : step.output().entrySet()) {
 			String key = this.saveKeyOf(entry.getKey());
 			String name = entry.getValue();
@@ -728,7 +844,7 @@ public class WorkFlowRegistry extends BaseObject {
 			if (Output.ITEMS.equals(entry.getKey()) && StepDefinition.forEachOf(step) == null) {
 				throw this.error(definition, step, "saveEach는 forEach가 있는 step에서만 씁니다(반복마다 {item, input, result, error, success}가 한 건씩 담깁니다).");
 			}
-			writes.add(new StateWrite(step, entry.getKey(), name));
+			writes.add(new StateWrite(step, entry.getKey(), name, flowId));
 		}
 		return writes;
 	}
@@ -770,6 +886,8 @@ public class WorkFlowRegistry extends BaseObject {
 				return "saveInput";
 			case Output.ITEMS:
 				return "saveEach";
+			case Output.NOTICE:
+				return "saveNotice";
 			default:
 				return "save";
 		}
@@ -858,8 +976,12 @@ public class WorkFlowRegistry extends BaseObject {
 			boolean reachable = false;
 			List<String> writerIds = new ArrayList<>();
 			for (StateWrite write : writers) {
-				writerIds.add(write.step().id());
-				if (this.canReach(nextSteps, write.step().id(), owner.id())) {
+				writerIds.add(write.flowId());
+				if (this.canReach(nextSteps, write.flowId(), owner.id())) {
+					reachable = true;
+				}
+				// 같은 step 안에서 먼저 저장한 값: read로 읽은 묶음을 with가 읽거나, 검사 결과를 fix.with가 읽는 경우입니다.
+				if (write.flowId().equals(owner.id()) && (write.step() != owner || where.startsWith("fix."))) {
 					reachable = true;
 				}
 			}

@@ -1,6 +1,7 @@
 package net.dstone.ai.workflow.sm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,15 +13,16 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import net.dstone.ai.support.ScriptedChatModel;
 import net.dstone.ai.support.WorkflowStepper;
 import net.dstone.ai.support.WorkflowTestBase;
 
 /**
  * <pre>
  * sm-workflow가 사람에게 보내기 전에 기계로 잡을 수 있는 것을 먼저 잡는지 봅니다(LLM 없음, 2.8.0).
- * - 설계 문서의 형식 오류(닫히지 않은 코드 블록 등)는 문서 수정 Agent가 한 번 고친 뒤 설계 승인으로 간다.
+ * - 설계 문서의 형식 오류(닫히지 않은 코드 블록 등)는 문서 수정 Agent가 한 번 고친 뒤 설계 승인으로 간다(step50의 fix, 3.11.0).
  * - 개발 Agent가 손대지 못한 보류를 남기면 한 번 더 부른다(사람이 할 보류만 남으면 부르지 않는다).
- * - 개발 결과의 형식 오류(XML 등)는 개발 Agent가 한 번 고친 뒤 자동 검증으로 간다.
+ * - 개발 결과의 형식 오류(XML 등)는 개발 Agent가 한 번 고친 뒤 컴파일부터 다시 본다(step53의 fix, 3.11.0).
  * - 한도를 다 쓰면 멈추지 않고 다음으로 간다.
  * - 본뜰 기능의 코드는 '참고 기능' 절과 프로젝트ID가 있을 때만 모으고, 모으지 못해도 설계로 간다.
  * </pre>
@@ -38,17 +40,24 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 	void 설계_문서의_형식_오류는_한_번_고치고_사람에게_간다() throws IOException {
 		this.write("03-1.design.md", "# 설계\n\n```java\nclass A {}\n");
 		this.write("03-2.taskitems.md", "| TASK | 상태 |\n|---|---|\n| 1 | 대기 |\n");
+		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		WorkflowStepper flow = this.atStep("step50");
+		flow.put("projectId", "myApp");
+		// 걸리면 step50 안의 fix(문서 수정 Agent)가 고친다. 문서를 고치지 않는 답(계약 위반)만 넣어 고치기가 실패하게 하고,
+		// 실패해도 설계 승인으로 가는지 본다
+		this.answerWithoutFix();
 		flow.step("step50");
-		assertThat(flow.currentStepId()).isEqualTo("step52");
+		assertThat(flow.currentStepId()).isEqualTo("step13");
 		assertThat(String.valueOf(flow.stateMap("docCheck").get("message"))).contains("03-1.design.md:3").contains("닫히지 않음");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("03-1.design.md:3");
+		assertThat((String) flow.state("designFixError")).isNotBlank();
 
-		// 한 번 고친 뒤(step52의 limit이 1번을 셈) 다시 걸리면 한도를 다 써서 고치지 않고 설계 승인으로 간다
-		this.countOnce(flow, "step52");
+		// 같은 결정 안에서 다시 걸리면 한도(fix.max 1번)를 다 써서 고치지 않고 설계 승인으로 간다
+		int asked = this.chatModel.prompts().size();
 		flow.jumpTo("step50");
 		flow.step("step50");
-		flow.step("step52");
 		assertThat(flow.currentStepId()).isEqualTo("step13");
+		assertThat(this.chatModel.prompts()).hasSize(asked);
 	}
 
 	@Test
@@ -95,15 +104,24 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 	@Test
 	void 개발_결과의_형식_오류는_개발_Agent가_한_번_고친다() throws IOException {
 		this.write("dev-resources/src/main/resources/sqlmap/a-mapper.xml", "<mapper namespace=\"A\">\n<select id=\"x\">SELECT 1 WHERE a < 2</select>\n</mapper>\n");
+		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		WorkflowStepper flow = this.atStep("step53");
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", this.workDir.toString().replace("\\", "/")))
+			.put("docs", Map.of("design", "# 설계", "taskitems", "# 목록"));
+		// 걸리면 step53 안의 fix(개발 Agent)가 고친다. 계약에 맞지 않는 답만 넣어 고치기가 실패하면 recheck 없이 설계서 크기 확인으로 간다
+		this.answerWithoutFix();
 		flow.step("step53");
-		assertThat(flow.currentStepId()).isEqualTo("step58");
+		assertThat(flow.currentStepId()).isEqualTo("step86");
 		assertThat(String.valueOf(flow.stateMap("sourceCheck").get("message"))).contains("a-mapper.xml:2").contains("XML 형식 오류");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("a-mapper.xml:2");
+		assertThat((String) flow.state("devFixError")).isNotBlank();
 
-		this.countOnce(flow, "step58");
-		flow.jumpTo("step58");
-		flow.step("step58");
-		assertThat(flow.currentStepId()).isEqualTo("step28");
+		// 같은 결정 안에서 다시 걸리면 고치지 않고 넘어간다
+		int asked = this.chatModel.prompts().size();
+		flow.jumpTo("step53");
+		flow.step("step53");
+		assertThat(flow.currentStepId()).isEqualTo("step86");
+		assertThat(this.chatModel.prompts()).hasSize(asked);
 	}
 
 	@Test
@@ -118,6 +136,13 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		flow.step("step48");
 		assertThat(flow.currentStepId()).isEqualTo("step11");
 		assertThat(String.valueOf(flow.state("referenceError"))).contains("projectId");
+	}
+
+	/** 고치기 Agent가 아무것도 고치지 않고 글로만 답하게 합니다(계약 위반이라 다시 해 보다가 실패합니다). */
+	private void answerWithoutFix() {
+		for (int i = 0; i < 10; i++) {
+			this.chatModel.answer("고칠 수 있는 곳이 없습니다.");
+		}
 	}
 
 	/**

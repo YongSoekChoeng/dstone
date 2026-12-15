@@ -20,6 +20,7 @@ import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.RouterStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.tools.data.DataLogic;
+import net.dstone.ai.common.definition.workflow.step.StepFix;
 import net.dstone.ai.common.definition.workflow.step.StepLimit;
 import net.dstone.ai.common.definition.workflow.step.SupervisorStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.ToolStepDefinition;
@@ -43,6 +44,7 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
 import net.dstone.common.core.BaseObject;
+import net.dstone.common.utils.StringUtil;
 
 /**
  * Workflow를 실제로 진행시키는 핵심 클래스입니다. 
@@ -257,11 +259,23 @@ public class WorkFlowExecutor extends BaseObject {
 					3) 실제로 이 step을 실행합니다. forEach가 없으면 한 번만 실행하는 runOne()을,
 					   있으면 여러 번 동시에 실행하는 runForEach()를 씁니다.
 					****************************************************************************************/
+					String recheck = null;
 					try {
-						if (StepDefinition.forEachOf(step) != null) {
-							outcome = this.runForEach(step, currentExecution);
-						} else {
-							outcome = this.runOne(step, currentExecution, inputOverride);
+						// 3-0) step 직전에 비울 state(clear)를 지우고, 새로 읽을 문서 묶음(read)을 읽습니다. 읽지 못하면 step을 실행하지 않고 실패로 봅니다.
+						WorkFlowContext.removeState(currentExecution.context(), StepDefinition.clearOf(step));
+						outcome = this.readFileSet(workflow, currentExecution, step);
+						if (outcome == null) {
+							if (StepDefinition.forEachOf(step) != null) {
+								outcome = this.runForEach(step, currentExecution);
+							} else {
+								outcome = this.runOne(step, currentExecution, inputOverride);
+							}
+							// 3-1) 검사 TOOL step에 fix가 있으면, 문제를 찾았을 때 Agent에게 고치게 하고 다시 검사합니다.
+							if (!outcome.pending() && step instanceof ToolStepDefinition tool && tool.fix() != null) {
+								Object[] fixed = this.fixIfNeeded(currentExecution, tool, outcome);
+								outcome = (StepOutcome) fixed[0];
+								recheck = (String) fixed[1];
+							}
 						}
 						inputOverride = NO_INPUT; // 받은 입력은 첫 step에만 씁니다.
 					} catch (Exception e) {
@@ -289,14 +303,15 @@ public class WorkFlowExecutor extends BaseObject {
 					5) 이번 step의 결과를 그 step의 save에 적힌 이름으로 state에 저장해서,
 					   다음 step들이 "${state.이름}"으로 가져다 쓸 수 있게 합니다(성공이든 실패든 저장합니다).
 					****************************************************************************************/
-					WorkFlowContext.saveOutput(currentExecution.context(), step.output(), outcome.input(), outcome.output(), outcome.error(), outcome.items());
+					WorkFlowContext.saveOutput(currentExecution.context(), step.output(), outcome.input(), outcome.output(), outcome.error(), outcome.items(), outcome.notice());
 
 					/****************************************************************************************
 					6) nextStepId()로 다음에 갈 곳을 정합니다(step id, 또는 END/FAIL 예약어).
 					   ROUTER가 routes에 없는 경로를 고르면 예외를 던지는데, 여기서 잡아서 FAILED로 남깁니다.
 					****************************************************************************************/
 					try {
-						nextId = this.nextStepId(workflow, step, outcome);
+						// 고친 뒤 다른 step에서 다시 검사하는 fix(recheck)면 그리로 갑니다.
+						nextId = recheck != null ? recheck : this.nextStepId(workflow, step, outcome);
 					} catch (Exception e) {
 						return this.persistFailed(currentExecution, "step[" + step.id() + "]의 다음 step을 정하는 중 예외가 발생했습니다 - " + e.getMessage());
 					}
@@ -310,7 +325,7 @@ public class WorkFlowExecutor extends BaseObject {
 					/****************************************************************************************
 					6-2) 다음 step에 "어디서 어떤 길로 왔는지"를 적어 둡니다. 다음 step의 실행 이력에 함께 남습니다.
 					****************************************************************************************/
-					WorkFlowContext.setArrivedFrom(currentExecution.context(), step.id(), this.viaOf(step, outcome));
+					WorkFlowContext.setArrivedFrom(currentExecution.context(), step.id(), recheck != null ? "fix" : this.viaOf(step, outcome));
 				}
 
 				/****************************************************************************************
@@ -545,7 +560,7 @@ public class WorkFlowExecutor extends BaseObject {
 		StepOutcome outcome;
 		try {
 			resolvedInput = inputOverride != NO_INPUT ? inputOverride : this.resolveInput(step, execution.context(), variables);
-			outcome = this.runSnapshotted(execution, step, resolvedInput);
+			outcome = this.runSnapshotted(execution, step, resolvedInput, this.toolLimitOf(step, execution.context(), variables));
 		} catch (ExpressionException e) {
 			outcome = StepOutcome.failure(null, "input을 채우지 못했습니다 - " + e.getMessage());
 		}
@@ -558,16 +573,16 @@ public class WorkFlowExecutor extends BaseObject {
 	 * StepExecutor가 예외를 던져도 스냅숏은 실패로 닫고 예외는 그대로 올려보냅니다.
 	 * </pre>
 	 */
-	private StepOutcome runSnapshotted(WorkFlowExecution execution, StepDefinition step, Object resolvedInput) {
+	private StepOutcome runSnapshotted(WorkFlowExecution execution, StepDefinition step, Object resolvedInput, Integer toolLimit) {
 		if (step instanceof ApprovalStepDefinition) {
-			return this.runStep(execution, step, resolvedInput);
+			return this.runStep(execution, step, resolvedInput, toolLimit);
 		}
 		StepRef stepRef = StepRef.of(execution.executionId(), step.id());
 		this.snapshotRecorder.beginStep(stepRef, execution.workflowId(), step.type().name(), StepDefinition.refOf(step), resolvedInput);
 		StepOutcome outcome = null;
 		String thrown = null;
 		try {
-			outcome = this.runStep(execution, step, resolvedInput);
+			outcome = this.runStep(execution, step, resolvedInput, toolLimit);
 			return outcome;
 		} catch (RuntimeException e) {
 			thrown = ProviderErrorMessage.of(e);
@@ -618,15 +633,16 @@ public class WorkFlowExecutor extends BaseObject {
 	 * @param execution     지금 진행 중인 실행입니다.
 	 * @param step          실행할 step의 정의입니다.
 	 * @param resolvedInput resolveInput()이 계산한 입력입니다(TOOL은 맵, AGENT류는 Agent input 모양, APPROVAL은 null).
+	 * @param toolLimit     AGENT step의 maxToolCalls를 계산한 값입니다. 없으면 null(Agent 정의를 따름)
 	 */
 	@SuppressWarnings("unchecked")
-	private StepOutcome runStep(WorkFlowExecution execution, StepDefinition step, Object resolvedInput) {
+	private StepOutcome runStep(WorkFlowExecution execution, StepDefinition step, Object resolvedInput, Integer toolLimit) {
 
 		ExecContext.getInstance().put("StepDefinition", step);
 
 		switch (step) {
 			case AgentStepDefinition agent:
-				return this.agentStepExecutor.run(execution, agent, resolvedInput);
+				return this.agentStepExecutor.run(execution, agent, resolvedInput, toolLimit);
 			case SupervisorStepDefinition supervisor:
 				return this.supervisorStepExecutor.run(execution, supervisor, resolvedInput);
 			case RouterStepDefinition router:
@@ -699,6 +715,130 @@ public class WorkFlowExecutor extends BaseObject {
 
 	/**
 	 * <pre>
+	 * step의 read:에 적은 문서 묶음을 새로 읽어 같은 이름의 state에 둡니다(Workflow files:, 범용 Tool readFiles).
+	 * 읽기는 "step id.read"라는 TOOL step처럼 실행되어 실행 이력과 step 기록에 남습니다.
+	 * 읽지 못했으면 step을 실행하지 않고 그 사유로 실패한 결과를 돌려줍니다(step의 onFailure를 따릅니다). read가 없거나 읽었으면 null입니다.
+	 * </pre>
+	 *
+	 * @param workflow  실행 중인 Workflow의 정의입니다.
+	 * @param execution 지금 진행 중인 실행입니다.
+	 * @param step      read:를 적었을 수 있는 step입니다.
+	 */
+	private StepOutcome readFileSet(WorkFlowDefinition workflow, WorkFlowExecution execution, StepDefinition step) {
+		String set = StepDefinition.readOf(step);
+		if (set == null) {
+			return null;
+		}
+		ToolStepDefinition readStep = workflow.readStep(step.id(), set);
+		StepOutcome read = this.runOne(readStep, execution, NO_INPUT);
+		WorkFlowContext.saveOutput(execution.context(), readStep.output(), read.input(), read.output(), read.error(), read.items());
+		if (read.success()) {
+			return null;
+		}
+		return StepOutcome.failure(null, "문서 묶음 '" + set + "'을 읽지 못해 실행하지 않았습니다 - " + read.error());
+	}
+
+	/**
+	 * <pre>
+	 * 검사 TOOL step의 fix를 처리합니다(StepFix).
+	 * 검사 결과가 fix.when에 들면 결과를 먼저 저장하고(고치기 Agent가 ${state.…}로 읽도록) 고치기 Agent를 부릅니다.
+	 * 고치기가 성공하면 recheck가 있으면 그 step으로 가고, 없으면 그 자리에서 다시 검사합니다. 다시 검사한 결과도 when에 들면 되풀이합니다.
+	 * fix.max(scope 안에서)를 다 썼거나 고치기가 실패하면 고치지 않고, 마지막 검사 결과로 원래 흐름(next/routes/onFailure)을 따릅니다.
+	 * 고치기는 "step id.fix"라는 AGENT step처럼 실행되어 실행 이력과 step 기록에 남습니다.
+	 * </pre>
+	 *
+	 * @param execution 지금 진행 중인 실행입니다.
+	 * @param step      fix가 있는 TOOL step입니다.
+	 * @param first     첫 검사 결과입니다.
+	 * @return [마지막 검사 결과(StepOutcome), 고친 뒤 갈 step id(없으면 null)]
+	 */
+	private Object[] fixIfNeeded(WorkFlowExecution execution, ToolStepDefinition step, StepOutcome first) {
+		StepFix fix = step.fix();
+		AgentStepDefinition fixStep = step.fixStep();
+		StepOutcome outcome = first;
+		while (this.needsFix(fix, outcome)) {
+			String over = this.countUp(execution, step.id(), fixStep.id(), fix.maxValue(), fix.scope());
+			if (over != null) {
+				this.info("step[" + step.id() + "]의 fix 횟수(max " + fix.maxValue() + "번)를 다 써서 고치지 않고 이어 갑니다.");
+				break;
+			}
+			WorkFlowContext.saveOutput(execution.context(), step.output(), outcome.input(), outcome.output(), outcome.error(), outcome.items());
+			StepOutcome fixed = this.runOne(fixStep, execution, NO_INPUT);
+			WorkFlowContext.saveOutput(execution.context(), fixStep.output(), fixed.input(), fixed.output(), fixed.error(), fixed.items(), fixed.notice());
+			if (!fixed.success()) {
+				break;
+			}
+			if (!StringUtil.isEmpty(fix.recheck())) {
+				return new Object[] { outcome, fix.recheck().strip() };
+			}
+			outcome = this.runOne(step, execution, NO_INPUT);
+		}
+		return new Object[] { outcome, null };
+	}
+
+	/**
+	 * <pre>
+	 * 검사 결과가 fix.when에 드는지 봅니다. failure는 Tool이 실패했을 때이고, 그 밖의 값은 Tool이 돌려준 값
+	 * (맵이면 route 값, 글자·숫자·true/false면 그 값)과 같을 때입니다.
+	 * </pre>
+	 *
+	 * @param fix     검사 step의 fix
+	 * @param outcome 검사 결과
+	 */
+	@SuppressWarnings("unchecked")
+	private boolean needsFix(StepFix fix, StepOutcome outcome) {
+		List<String> when = fix.whenValues();
+		if (!outcome.success()) {
+			return when.contains(StepFix.WHEN_FAILURE);
+		}
+		Object value = outcome.output() instanceof Map ? ((Map<String, Object>) outcome.output()).get("route") : outcome.output();
+		if (!(value instanceof String || value instanceof Number || value instanceof Boolean)) {
+			return false;
+		}
+		String text = value.toString().strip();
+		return !StepFix.WHEN_FAILURE.equals(text) && when.contains(text);
+	}
+
+	/**
+	 * <pre>
+	 * AGENT step의 maxToolCalls를 계산합니다. 숫자면 그대로, 표현식(${item.budget})이면 계산한 값을 숫자로 바꿉니다.
+	 * 적지 않았거나 숫자가 아니거나 1보다 작으면 null이라 Agent 정의의 한도를 씁니다(값이 이상해도 step을 멈추지 않습니다).
+	 * </pre>
+	 *
+	 * @param step      실행할 step
+	 * @param context   실행 컨텍스트
+	 * @param variables forEach 변수(아니면 null)
+	 */
+	private Integer toolLimitOf(StepDefinition step, Map<String, Object> context, Map<String, Object> variables) {
+		if (!(step instanceof AgentStepDefinition agent) || agent.maxToolCalls() == null) {
+			return null;
+		}
+		Object value;
+		try {
+			value = ContextResolver.resolve(agent.maxToolCalls(), context, variables);
+		} catch (ExpressionException e) {
+			this.warn("step[" + step.id() + "]의 maxToolCalls를 계산하지 못해 Agent 정의의 한도를 씁니다 - " + e.getMessage());
+			return null;
+		}
+		Integer limit = null;
+		if (value instanceof Number number) {
+			limit = Integer.valueOf(number.intValue());
+		} else if (value != null) {
+			try {
+				limit = Integer.valueOf(Integer.parseInt(value.toString().strip()));
+			} catch (NumberFormatException e) {
+				limit = null;
+			}
+		}
+		if (limit == null || limit.intValue() < 1) {
+			this.warn("step[" + step.id() + "]의 maxToolCalls 값(" + value + ")이 1 이상의 숫자가 아니라 Agent 정의의 한도를 씁니다.");
+			return null;
+		}
+		return limit;
+	}
+
+	/**
+	 * <pre>
 	 * 횟수 한도(limit)가 있는 step이면 이번 실행을 셉니다. 세는 규칙은 범용 Tool countUp과 같습니다
 	 * (같은 scope 안에서 max번까지, scope 값이 바뀌면 처음부터). 센 값은 컨텍스트의 limits에 둡니다.
 	 * scope 표현식을 계산하지 못하면 비운 것으로 봅니다(실행 전체에서 셈). 한도 때문에 흐름이 멈추지 않게 하려는 것입니다.
@@ -713,17 +853,35 @@ public class WorkFlowExecutor extends BaseObject {
 		if (limit == null) {
 			return null;
 		}
+		String over = this.countUp(execution, step.id(), step.id(), limit.max().intValue(), limit.scope());
+		return over == null ? null : "횟수 한도(limit.max " + limit.max() + "번)를 다 써서 실행하지 않고 " + limit.over() + "(으)로 갑니다.";
+	}
+
+	/**
+	 * <pre>
+	 * 횟수를 하나 올립니다(limit, fix가 함께 씁니다). 세는 규칙은 범용 Tool countUp과 같고, 센 값은 컨텍스트의 limits에 key로 둡니다.
+	 * scope 표현식을 계산하지 못하면 비운 것으로 봅니다(실행 전체에서 셈).
+	 * </pre>
+	 *
+	 * @param execution 지금 진행 중인 실행
+	 * @param stepId    로그에 쓸 step id
+	 * @param key       센 값을 둘 이름(limit은 step id, fix는 "step id.fix")
+	 * @param max       최대 횟수
+	 * @param scopeExpr scope 표현식(없으면 null)
+	 * @return 한도를 넘었으면 "over", 안이면 null
+	 */
+	private String countUp(WorkFlowExecution execution, String stepId, String key, int max, String scopeExpr) {
 		String scope = null;
-		if (limit.scope() != null) {
+		if (scopeExpr != null) {
 			try {
-				scope = JsonSchemaUtil.toText(ContextResolver.resolve(limit.scope(), execution.context(), null));
+				scope = JsonSchemaUtil.toText(ContextResolver.resolve(scopeExpr, execution.context(), null));
 			} catch (ExpressionException e) {
-				this.warn("step[" + step.id() + "]의 limit.scope를 계산하지 못해 실행 전체에서 셉니다 - " + e.getMessage());
+				this.warn("step[" + stepId + "]의 scope를 계산하지 못해 실행 전체에서 셉니다 - " + e.getMessage());
 			}
 		}
-		Map<String, Object> count = DataLogic.countUp(WorkFlowContext.limitCount(execution.context(), step.id()), limit.max(), scope);
-		WorkFlowContext.setLimitCount(execution.context(), step.id(), count);
-		return DataLogic.COUNT_OVER.equals(count.get("route")) ? "횟수 한도(limit.max " + limit.max() + "번)를 다 써서 실행하지 않고 " + limit.over() + "(으)로 갑니다." : null;
+		Map<String, Object> count = DataLogic.countUp(WorkFlowContext.limitCount(execution.context(), key), Integer.valueOf(max), scope);
+		WorkFlowContext.setLimitCount(execution.context(), key, count);
+		return DataLogic.COUNT_OVER.equals(count.get("route")) ? DataLogic.COUNT_OVER : null;
 	}
 
 	/** 횟수 한도로 건너뛴 step을 실행 이력에 한 줄 남깁니다(성공, 0ms, 사유는 결과 요약). 진행 기록에서 왜 건너뛰었는지 보이게 하려는 것입니다. */

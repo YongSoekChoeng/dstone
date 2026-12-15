@@ -32,6 +32,9 @@ import net.dstone.ai.common.definition.workflow.step.ToolStepDefinition;
  *   state:                                       # step이 저장하는 이름 전부(이름: 설명)
  *     request: 요청서 내용
  *     analysis: 분석 결과
+ *   files:                                       # (옵셔널) step이 read:로 새로 읽는 문서 묶음(이름: readFiles의 paths)
+ *     docs:
+ *       - { path: "${input}/design.md", name: design, maxChars: 100000, required: true }
  *   return: ${state.analysis}                    # (옵셔널) 최종 결과. 비워두면 state 전체
  *   steps:
  *     - id: step01
@@ -57,6 +60,12 @@ import net.dstone.ai.common.definition.workflow.step.ToolStepDefinition;
  *   작업 폴더 이름처럼 실행마다 정해지는 값을 시각만 구하는 TOOL step 없이 쓰려는 것입니다. 첫 step 전에 한 번만 넣고,
  *   이미 값이 있으면(재개, 되감기) 바꾸지 않습니다. 이 이름은 어느 step에서나 읽을 수 있습니다.
  *
+ * ## 문서 묶음(files)
+ * 여러 Agent step이 같은 문서들을 읽어야 하고, 그 문서가 중간에 고쳐질 수 있을 때 씁니다. step에 read: [docs]를 적으면 엔진이 그 step 직전에
+ * 범용 Tool readFiles로 묶음을 새로 읽어 같은 이름의 state(${state.docs.design})에 둡니다(read에는 묶음 이름 하나를 적습니다). 읽기만 하는 TOOL step을 흐름마다 따로 두지 않으려는 것입니다.
+ * 묶음 이름은 state:에도 선언합니다. 읽기에 실패하면(필수 파일이 없거나 상한을 넘음) 그 step이 실패한 것으로 보고 onFailure로 갑니다.
+ * 실행 이력과 step 기록에는 "step id.read"로 남습니다.
+ *
  * ## 최종 결과(return)
  * Workflow가 성공으로 끝났을 때 돌려줄 값입니다. step의 with와 같은 표현식이고, 맵/리스트로 여러 값을 모아도 됩니다.
  * 값 전체가 표현식 하나면 읽어 온 값을 타입 그대로(객체, 리스트 등) 돌려줍니다. 비워두면 state 전체를 돌려줍니다.
@@ -72,6 +81,7 @@ import net.dstone.ai.common.definition.workflow.step.ToolStepDefinition;
  * @param input          (옵셔널)실행 요청의 input 모양입니다. 비워두면 string입니다.
  * @param settings       (옵셔널)실행 설정입니다.
  * @param state          (필수)step이 저장하는 state 이름 → 설명입니다(저장하는 step이 없는 Workflow면 비워둡니다).
+ * @param files          (옵셔널)step이 read:로 새로 읽는 문서 묶음입니다(이름 → readFiles Tool의 paths 목록).
  * @param returnValue    (옵셔널)Workflow가 성공했을 때 돌려줄 최종 결과입니다. YAML 키는 return입니다. 비워두면 state 전체입니다.
  * @param steps          (필수)Workflow가 실행할 step들의 목록입니다. 각 항목은 type 값에 따라
  *                       common.definition.workflow.step 패키지의 record 하나로 읽힙니다.
@@ -84,6 +94,7 @@ public record WorkFlowDefinition(
 	, SchemaDefinition input
 	, Settings settings
 	, Map<String, String> state
+	, Map<String, List<Object>> files
 	, @JsonProperty("return") Object returnValue
 	, List<StepDefinition> steps
 	) {
@@ -177,6 +188,10 @@ public record WorkFlowDefinition(
 			receivers.add(step);
 			return;
 		}
+		// 고친 뒤 다른 step에서 다시 검사하는 fix면 그쪽도 따라갑니다.
+		if (((ToolStepDefinition) step).fix() != null && ((ToolStepDefinition) step).fix().recheck() != null) {
+			this.collectReceivers(((ToolStepDefinition) step).fix().recheck(), visited, receivers);
+		}
 		// routes를 적은 TOOL step은 Tool이 돌려준 값에 따라 어느 쪽으로든 갈 수 있으므로 모두 따라갑니다.
 		Map<String, String> routes = StepDefinition.routesOf(step);
 		if (routes != null) {
@@ -191,6 +206,67 @@ public record WorkFlowDefinition(
 			this.collectReceivers(next, visited, receivers);
 		}
 		this.collectReceivers(step.onFailure(), visited, receivers);
+	}
+
+	/** 문서 묶음을 읽을 때 부르는 범용 Tool입니다. */
+	public static final String READ_TOOL = "readFiles";
+
+	/** 실행 이력과 step 기록에서 문서 묶음 읽기를 가리키는 id의 끝말입니다(step17.read). */
+	public static final String READ_ID_SUFFIX = ".read";
+
+	/** files:에 적은 묶음 이름 → paths입니다. 비워뒀으면 빈 맵입니다. */
+	public Map<String, List<Object>> fileSets() {
+		return this.files == null ? Map.of() : this.files;
+	}
+
+	/**
+	 * <pre>
+	 * step의 read:를 TOOL step 모양으로 돌려줍니다. 엔진은 이것을 보통 TOOL step처럼 실행하고(readFiles 호출, step 기록),
+	 * 결과는 묶음 이름의 state에 저장합니다. id는 "step id.read"입니다.
+	 * </pre>
+	 *
+	 * @param stepId  read:를 적은 step의 id
+	 * @param setName 읽을 묶음 이름(files:의 이름)
+	 */
+	public ToolStepDefinition readStep(String stepId, String setName) {
+		Map<String, Object> input = new java.util.LinkedHashMap<String, Object>();
+		input.put("paths", this.fileSets().get(setName));
+		return new ToolStepDefinition(stepId + READ_ID_SUFFIX, setName + " 읽기", READ_TOOL, input, setName, null, null, null
+			, null, null, null, null, null, null, null, null, null);
+	}
+
+	/**
+	 * <pre>
+	 * id로 step을 찾습니다. 실행 이력에 남는 "step id.fix"(TOOL step의 fix)와 "step id.read"(read:로 묶음 읽기)도 찾습니다.
+	 * 재현 테스트처럼 이력의 줄에서 정의를 되찾을 때 씁니다. 없으면 null입니다.
+	 * </pre>
+	 *
+	 * @param stepId 찾을 id
+	 */
+	public StepDefinition stepOf(String stepId) {
+		if (stepId == null) {
+			return null;
+		}
+		int index = this.indexOf(stepId);
+		if (index >= 0) {
+			return this.steps.get(index);
+		}
+		if (stepId.endsWith(net.dstone.ai.common.definition.workflow.step.StepFix.ID_SUFFIX)) {
+			int parent = this.indexOf(stepId.substring(0, stepId.length() - net.dstone.ai.common.definition.workflow.step.StepFix.ID_SUFFIX.length()));
+			if (parent >= 0 && this.steps.get(parent) instanceof ToolStepDefinition tool) {
+				return tool.fixStep();
+			}
+		}
+		if (stepId.endsWith(READ_ID_SUFFIX)) {
+			int parent = this.indexOf(stepId.substring(0, stepId.length() - READ_ID_SUFFIX.length()));
+			if (parent >= 0) {
+				String set = StepDefinition.readOf(this.steps.get(parent));
+				if (set != null) {
+					return this.readStep(this.steps.get(parent).id(), set);
+				}
+			}
+		}
+		return null;
 	}
 
 	/** step id가 목록의 몇 번째인지 돌려줍니다. 없으면(END, FAIL, null 포함) -1입니다. */

@@ -119,6 +119,21 @@ public final class WorkFlowContext {
 	 * @param items   forEach step의 반복별 묶음 목록(forEach가 아니면 null)
 	 */
 	public static void saveOutput(Map<String, Object> context, Map<String, String> mapping, Object input, Object result, String error, List<Object> items) {
+		saveOutput(context, mapping, input, result, error, items, null);
+	}
+
+	/**
+	 * saveOutput()과 같되, 알림(notice. 예: Agent가 Tool 호출 한도를 다 쓰고 마무리함)도 저장합니다(AGENT step의 saveNotice).
+	 *
+	 * @param context 실행 컨텍스트
+	 * @param mapping 무엇(result, error, input, items, notice) → state 이름
+	 * @param input   step이 받은 입력
+	 * @param result  step이 돌려준 값
+	 * @param error   실패 사유(성공이면 null)
+	 * @param items   forEach 반복별 묶음(아니면 null)
+	 * @param notice  알림(없으면 null)
+	 */
+	public static void saveOutput(Map<String, Object> context, Map<String, String> mapping, Object input, Object result, String error, List<Object> items, String notice) {
 		if (mapping == null || mapping.isEmpty()) {
 			return;
 		}
@@ -127,6 +142,7 @@ public final class WorkFlowContext {
 		record.put(Output.RESULT, result);
 		record.put(Output.ERROR, error);
 		record.put(Output.ITEMS, items);
+		record.put(Output.NOTICE, notice);
 		Map<String, Object> state = state(context);
 		for (Map.Entry<String, String> entry : mapping.entrySet()) {
 			state.put(entry.getValue(), record.get(entry.getKey()));

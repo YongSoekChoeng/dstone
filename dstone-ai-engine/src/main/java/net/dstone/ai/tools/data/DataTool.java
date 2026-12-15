@@ -50,7 +50,7 @@ public class DataTool {
 	@Tool(description = "목록에서 조건에 맞는 항목만 골라 돌려준다. where(필드: 값 - 같아야 함), notEmpty(모두 비어 있지 않아야 하는 필드들), empty(모두 비어 있어야 하는 필드들), "
 		+ "anyNotEmpty(하나라도 비어 있지 않아야 하는 필드들)를 함께 적으면 모두 맞아야 한다. pick을 적으면 항목의 그 필드 값만 돌려준다. 필드는 a.b처럼 안쪽을 가리킬 수 있다.")
 	public List<Object> filterList(
-			@ToolParam(description = "거를 목록") List<Object> list,
+			@ToolParam(required = false, description = "거를 목록. 비었으면(없음) 빈 목록으로 봅니다") List<Object> list,
 			@ToolParam(required = false, description = "필드 → 값. 그 필드의 값이 적은 값과 같은 항목만") Map<String, Object> where,
 			@ToolParam(required = false, description = "이 필드들이 모두 비어 있지 않은 항목만") List<String> notEmpty,
 			@ToolParam(required = false, description = "이 필드들이 모두 비어 있는 항목만") List<String> empty,
@@ -90,8 +90,8 @@ public class DataTool {
 	 * YAML 예: 설계 승인에서 고른 검증 수준으로 갈 곳을 나눈다
 	 *   tool: routeValue
 	 *   with: { value: "${state.designApproval.decision:}" }
-	 *   routes: { "승인(개발진행, 서버 검증)": step41, "승인(개발진행, 기본 검증)": step19 }
-	 *   onFailure: step41
+	 *   routes: { "승인(개발진행, 서버 검증)": step40, "승인(개발진행, 기본 검증)": step19 }
+	 *   onFailure: step40
 	 * </pre>
 	 */
 	@ReplaySafe

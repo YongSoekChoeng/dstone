@@ -19,6 +19,8 @@ import java.util.List;
  * @param error      실패 사유입니다. 성공이면 null입니다.
  * @param route      ROUTER step에서 LLM이, APPROVAL step에서 사람이 고른 경로 이름입니다. 그 밖에는 null입니다(다음 step을 정할 때 씁니다).
  * @param durationMs 이 step을 처리하는 데 걸린 시간(밀리초)입니다. 실행 이력에 남깁니다.
+ * @param items      forEach step의 반복별 묶음입니다(saveEach). 그 밖에는 null입니다.
+ * @param notice     성공했지만 알려 둘 것입니다(예: Agent가 Tool 호출 한도를 다 쓰고 마무리함). 없으면 null입니다. AGENT step의 saveNotice로 저장합니다.
  */
 public record StepOutcome(
 	boolean success
@@ -29,6 +31,7 @@ public record StepOutcome(
 	, String route
 	, long durationMs
 	, List<Object> items
+	, String notice
 	) {
 
 	/**
@@ -37,7 +40,7 @@ public record StepOutcome(
 	 * @param output 이 step이 돌려준 값입니다.
 	 */
 	public static StepOutcome success(Object output) {
-		return new StepOutcome(true, false, null, output, null, null, 0L, null);
+		return new StepOutcome(true, false, null, output, null, null, 0L, null, null);
 	}
 
 	/**
@@ -48,7 +51,7 @@ public record StepOutcome(
 	 * @param route  고른 경로 이름입니다.
 	 */
 	public static StepOutcome routed(Object output, String route) {
-		return new StepOutcome(true, false, null, output, null, route, 0L, null);
+		return new StepOutcome(true, false, null, output, null, route, 0L, null, null);
 	}
 
 	/**
@@ -58,12 +61,12 @@ public record StepOutcome(
 	 * @param error  왜 실패했는지에 대한 설명입니다.
 	 */
 	public static StepOutcome failure(Object output, String error) {
-		return new StepOutcome(false, false, null, output, error, null, 0L, null);
+		return new StepOutcome(false, false, null, output, error, null, 0L, null, null);
 	}
 
 	/** 사람의 결정을 기다리는 중일 때 씁니다(ApprovalStepExecutor 전용). */
 	public static StepOutcome waitingApproval() {
-		return new StepOutcome(false, true, null, null, null, null, 0L, null);
+		return new StepOutcome(false, true, null, null, null, null, 0L, null, null);
 	}
 
 	/**
@@ -78,7 +81,7 @@ public record StepOutcome(
 	 * @param items      반복마다 "무엇으로 돌았고 어떻게 됐는지"를 한 건으로 묶은 목록입니다({item, input, result, error, success}).
 	 */
 	public static StepOutcome forEach(boolean success, List<Object> inputs, List<Object> outputs, String error, long durationMs, List<Object> items) {
-		return new StepOutcome(success, false, inputs, outputs, error, null, durationMs, items);
+		return new StepOutcome(success, false, inputs, outputs, error, null, durationMs, items, null);
 	}
 
 	/**
@@ -88,7 +91,16 @@ public record StepOutcome(
 	 * @param durationMs 걸린 시간(밀리초)입니다.
 	 */
 	public StepOutcome withCall(Object input, long durationMs) {
-		return new StepOutcome(this.success, this.pending, input, this.output, this.error, this.route, durationMs, this.items);
+		return new StepOutcome(this.success, this.pending, input, this.output, this.error, this.route, durationMs, this.items, this.notice);
+	}
+
+	/**
+	 * 알림(notice)을 붙인 복사본을 돌려줍니다.
+	 *
+	 * @param notice 알려 둘 것(없으면 null)
+	 */
+	public StepOutcome withNotice(String notice) {
+		return new StepOutcome(this.success, this.pending, this.input, this.output, this.error, this.route, this.durationMs, this.items, notice);
 	}
 
 }

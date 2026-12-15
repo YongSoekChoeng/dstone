@@ -33,7 +33,7 @@ import net.dstone.ai.support.WorkflowTestBase;
  * - 승인하고 앞으로 진행하면(step09 → TOOL step10 → step12) TOOL step을 건너뛰어 다음 Agent가 받는다.
  * - 승인 화면은 결정마다 그 의견을 받을 step(Agent)을 보여 준다.
  * - [~ 수정]을 고르면 문서 수정 Agent가 그 의견을 지시로 받는다.
- * - [재개발]을 고르면 설계서와 목록을 다시 읽고(step20~21) 개발 폴더는 그대로 둔 채 개발로 간다(sm-workflow 2.1.0).
+ * - [재개발]을 고르면 개발 폴더는 그대로 둔 채 개발로 가고, 개발 step이 설계서와 목록을 실행 직전에 다시 읽는다(read: docs, sm-workflow 3.11.0).
  * </pre>
  */
 public class SmDecisionFlowTest extends WorkflowTestBase {
@@ -139,15 +139,15 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 
 		WorkflowStepper flow = this.atStep("step88");
 		flow.put("spec", this.json(broken));
+		// step89가 끊긴 것을 찾으면 같은 step 안의 fix가 한 번 고치고, recheck(step88)로 돌아가 다시 본다(sm-workflow 3.11.0)
 		for (String stepId : List.of("step88", "step89")) {
 			flow.step(stepId);
 		}
-		assertThat(flow.currentStepId()).isEqualTo("step91");
-		flow.step("step91");
+		assertThat(flow.currentStepId()).isEqualTo("step88");
 		String prompt = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
 		assertThat(prompt).contains("행동의 req가 요청 항목에 없습니다: R-09");
 		// 고친 답도 그대로 끊겨 있으면, 같은 결정 안에서는 다시 부르지 않고 문서를 그리러 간다.
-		for (String stepId : List.of("step88", "step89", "step91")) {
+		for (String stepId : List.of("step88", "step89")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -177,20 +177,23 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assertThat(pending.notes()).containsEntry("개발할 때 확인하지 못한 것(뒤의 검증 전에 적은 글)", List.of("삭제 버튼 → 원인 추정 → 눌러서 확인"));
 
 		flow.decide("재개발(서버 검증)", "업로드한 파일이 저장되지 않음");
-		assertThat(flow.currentStepId()).isEqualTo("step20");
-		flow.step("step20");
+		assertThat(flow.currentStepId()).isEqualTo("step65");
 		flow.step("step65"); // 개발에 넘길 검증 결과(PASS 제외)
-		flow.step("step71");
-		flow.step("step72");
 		flow.step("step70"); // 개발 전 개발 폴더 상태
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
 		assertThat(flow.currentStepId()).isEqualTo("step17");
-		assertThat(flow.stateMap("docs").get("design")).isEqualTo("# 설계 (재개발 반영)");
-		assertThat(flow.stateMap("docs").get("taskitems")).isEqualTo("# 목록 (재개발 반영)");
+		assertThat(this.chatModel.prompts()).isEmpty();
 		// 재개발은 개발 폴더를 비우지 않습니다(비우는 step16는 설계 승인 뒤에만 지납니다).
 		assertThat(folder.resolve("dev-resources/A.java")).exists();
-		assertThat(this.chatModel.prompts()).isEmpty();
+
+		// 개발 step은 실행 직전에 설계서와 목록을 다시 읽어(read: docs) 고친 내용을 Agent에 넘긴다
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		flow.step("step17");
+		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).isNotEmpty();
+		assertThat(flow.stateMap("docs").get("design")).isEqualTo("# 설계 (재개발 반영)");
+		assertThat(flow.stateMap("docs").get("taskitems")).isEqualTo("# 목록 (재개발 반영)");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("# 설계 (재개발 반영)").contains("# 목록 (재개발 반영)");
 	}
 
 	@Test
@@ -254,7 +257,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	@Test
 	void Agent_step은_모두_결정_기록을_읽는다() {
 		Map<String, Object> context = WorkFlowContext.create(this.workDir.toString(), WORKFLOW_ID, "test");
-		for (String stepId : List.of("step03", "step08", "step12", "step17", "step25", "step26", "step27", "step39", "step84", "step91")) {
+		for (String stepId : List.of("step03", "step08", "step12", "step17", "step25", "step26", "step27", "step39", "step84", "step89.fix")) {
 			String with = String.valueOf(this.withOf(stepId));
 			assertThat(with).as(stepId).contains("${arrival").contains("history=${decisions");
 		}
@@ -272,8 +275,6 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.put("verificationAll", List.of(Map.of("id", "T1", "result", "PASS"), Map.of("id", "T2", "result", "FAIL"), Map.of("id", "T3", "result", "BLOCKED")));
 		flow.step("step65");
 		assertThat(String.valueOf(flow.state("verificationOpen"))).contains("T2").contains("T3").doesNotContain("T1");
-		flow.step("step71");
-		flow.step("step72");
 		flow.step("step70");
 		// 개발이 아무것도 바꾸지 않고 끝난 것처럼 바로 비교합니다.
 		flow.jumpTo("step66");
@@ -316,9 +317,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	void 검증한_적이_없어도_재개발_준비는_그대로_넘어간다() throws IOException {
 		this.folder();
 		WorkflowStepper flow = this.atStep("step65");
-		flow.step("step65");
-		flow.step("step71"); // 지난 검토 의견과 보완 결과를 비운다
-		flow.step("step72");
+		flow.step("step65"); // 지난 검토 의견과 보완 결과도 이 step의 clear가 비운다
 		flow.step("step70"); // 개발 폴더가 없으면 실패 갈래로 개발에 간다
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
@@ -367,12 +366,11 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		return flow.jumpTo(stepId);
 	}
 
-	/** step 정의의 with를 돌려줍니다(계산하지 않은 원래 글자). */
+	/** step 정의의 with를 돌려줍니다(계산하지 않은 원래 글자). 검사 step의 fix는 "검사 step id.fix"로 찾습니다. */
 	private Object withOf(String stepId) {
-		for (StepDefinition step : this.workFlowRegistry.resolve(WORKFLOW_ID, null).steps()) {
-			if (step.id().equals(stepId) && step instanceof AgentStepDefinition agent) {
-				return agent.input();
-			}
+		StepDefinition step = this.workFlowRegistry.resolve(WORKFLOW_ID, null).stepOf(stepId);
+		if (step instanceof AgentStepDefinition agent) {
+			return agent.input();
 		}
 		throw new AssertionError("Agent step이 아닙니다: " + stepId);
 	}

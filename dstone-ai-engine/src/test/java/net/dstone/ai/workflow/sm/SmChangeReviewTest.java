@@ -91,11 +91,11 @@ public class SmChangeReviewTest extends WorkflowTestBase {
 		flow.put("verificationAll", List.of());
 		flow.put("changeReview", Map.of("report", List.of("OLD"), "howToCheck", List.of("OLD"), "notFixed", 1));
 		flow.put("reviewFix", Map.of("reportedFixes", List.of("OLD"), "unresolved", List.of("OLD")));
+		// step65의 clear가 실행 전에 지난 검토와 보완 결과를 비운다(sm-workflow 3.11.0)
 		flow.step("step65");
-		assertThat(flow.currentStepId()).isEqualTo("step71");
-		flow.step("step71");
-		flow.step("step72");
 		assertThat(flow.currentStepId()).isEqualTo("step70");
+		assertThat(flow.state("changeReview")).isNull();
+		assertThat(flow.state("reviewFix")).isNull();
 
 		flow.jumpTo("step19");
 		flow.step("step19");

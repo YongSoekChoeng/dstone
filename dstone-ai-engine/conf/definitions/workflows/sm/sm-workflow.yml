@@ -5,34 +5,34 @@
 # [흐름 한눈에 보기] name 앞 번호가 흐름 순서입니다(괄호는 step id). 디자이너가 [검사]·[저장] 때 다시 매깁니다.
 #   01~04  준비         요청서, 프로젝트ID, 요청서의 리비전(없으면 빈 값), 프로젝트 리비전(step01, 02, 120, 59). 작업 시각은 settings.startTime이 넣습니다
 #   05~08  이어받기     앞선 실행의 문서가 있으면 가져와(step80) 요구 명세를 요청서에 맞춤(step85, 95, 84)
-#   09~16  요구 명세     분석(이어받았으면 건너뜀, step03) → JSON 저장(step88) → ID 연결 검사(step89, 걸리면 고치기 step91) → 문서 그리기(step92)
+#   09~16  요구 명세     분석(이어받았으면 건너뜀, step03) → JSON 저장(step88) → ID 연결 검사(step89, 걸리면 같은 step의 fix로 고침) → 문서 그리기(step92)
 #                → 승인에 보일 함축·추정과 질문 요약(step93, 94) → 문서 읽기(step04) → 리뷰(step05)
 #   17~20  영향도        분석서가 있으면 기준 사본과 비교해 명세가 바뀐 곳만 맞추고(step111, 38) 없으면 새로 씀(step08). 기준 사본 남기기(step108).
 #                승인하는 사람이 볼 수 있게 참고 기능 코드를 한 번 모음(step78, 79)
-#   21~29  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 다시 쓰기 step107) → 검사(step104), 걸리면 표 고치기(step106) → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
+#   21~29  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 fix로 다시 씀) → 검사(step104, 걸리면 fix로 표 고침) → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103)
 #   30~31  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
 #   32~34  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
 #   35~42  설계          설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step115, 117, 37) 없으면 새로 씀(step12) → 기준 사본 남기기(step113)
-#                → 형식·수정 필요 후보 확인(step50) → 승인(step13)
-#   43~57  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86)
+#                → 형식·수정 필요 후보 확인(step50, 걸리면 fix로 고침) → 승인(step13)
+#   43~57  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86). 형식과 크기는 걸리면 같은 step의 fix로 고칩니다
 #   58~66  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → FAIL 확인(step36)
-#   67~69  자동 수정      기동 실패 원인 확인(step30), 자동 수정 전 다시 읽기(step32), 자동 수정(step34)
+#   67~69  자동 수정      기동 실패 원인 확인(step30), 자동 수정(step34)
 #   70~74  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #   77     개발 승인(step19). [승인]이면 끝
-#   곁가지  75 설계 승인의 검증 수준, 76 DDL 반영 승인, 78 보류 이어서 개발, 79~80 수정 없는 개발 다시 시키기와 승인, 81 재개발 전 다시 읽기,
-#          82~83 설계서 수정과 형식 고치기, 84 영향도분석서 수정, 85 요구 명세 수정, 86~88 영향도분석서 맞춤·새로 씀·기준 사본,
-#          89~90 리뷰 불통과 처리, 91 요구 명세 연결 고치기
+#   곁가지  75 설계 승인의 검증 수준, 76 DDL 반영 승인, 78 보류 이어서 개발, 79~80 수정 없는 개발 다시 시키기와 승인,
+#          82 설계서 수정, 84 영향도분석서 수정, 85 요구 명세 수정, 86~88 영향도분석서 맞춤·새로 씀·기준 사본, 89~90 리뷰 불통과 처리
+#   검사 step의 fix(고치기)는 따로 step이 없고 그 검사 step 안에서 돕니다. 진행 기록에는 "검사 step id.fix"로 남습니다(3.11.0).
 # 화면(디자이너)에는 같은 묶음이 구간 상자로 보입니다(sm-workflow.layout.json의 groups).
 # 한 실행이 실제로 지나온 길은 실행 관리 > 진행 기록에서 줄마다 "← 앞 step · 고른 길"로 보입니다.
 #
 # [요구 명세] 요청서를 요청 항목(R)·화면(S)과 컨트롤·행동(B)·질문(Q)으로 펼친 것입니다. 뒤 단계는 모두 행동 ID(B-..)로 따라갑니다.
 #   sm-requirement-analyze-agent가 JSON(output 스키마)으로 답하고, 원본은 01.customer_requirement.json입니다(step88, writeJson).
 #   사람과 뒤 Agent가 읽는 01.customer_requirement.md는 step92(renderTemplate)가 원본에서 그립니다. 그래서 명세는 늘 이 Agent가 고칩니다.
-#     처음(step03), ID 연결 고치기(step91), 요구사항 수정(step27), 리뷰 지적 반영(step39), 이어받은 명세 맞춤(step84)이 모두
+#     처음(step03), ID 연결 고치기(step89의 fix), 요구사항 수정(step27), 리뷰 지적 반영(step39), 이어받은 명세 맞춤(step84)이 모두
 #     같은 Agent에 지난 명세(previous)를 넘겨 전체를 다시 받습니다. document-revise-agent는 문서 끝에 수정 이력을 덧붙여 JSON을 깨뜨리므로 쓰지 않습니다.
 #   step89(checkData)가 ID 연결을 기계로 봅니다: ID 중복, 행동의 req·screen이 목록에 있는지, 요청 항목·화면마다 행동이 있는지.
-#     걸리면 사람의 결정마다 한 번 고치게 하고(step91의 limit), 그래도 남으면 영향도 승인 화면에 보입니다.
+#     걸리면 사람의 결정마다 한 번 고치게 하고(step89의 fix, max 1), 그래도 남으면 영향도 승인 화면에 보입니다.
 #   명세 승인은 따로 두지 않고 영향도 승인(step09)이 겸합니다. 승인 화면에는 요청서에 없던 행동(함축·추정)과 질문만 추려 보입니다(step93, 94).
 #     질문에 답하지 않고 승인하면 기본안대로 갑니다. 다르게 정하려면 [요구사항 수정]을 고릅니다.
 #
@@ -49,10 +49,10 @@
 #   maxChars보다 큰 문서는 잘라 넘기지 않고 실패합니다. readFiles의 maxChars는 max-result-chars에 묶이지 않고,
 #   readFile step(step04, 10, 49)은 둘 중 작은 값까지입니다. 요구 명세 원본(JSON)은 state.spec에 값으로 있어 읽지 않습니다.
 #   상한: 설계서 100000, 나머지 60000. 설계서는 개발·자동 수정·검증 Agent의 입력에 통째로 들어가므로 모델의 컨텍스트에 맞춰 둔 값입니다.
-#   설계 뒤(step50)에 넘은 것을 먼저 잡고(step52가 한 번 줄임), 그래도 넘으면 읽는 step이 실패합니다(step14는 설계 승인, step32·41은 개발 승인으로. 재개발 step20은 실행 실패).
-#   재개발로 설계서가 커져도 읽는 step이 실패하지 않게, 개발 뒤(step86)에 크기를 보고 넘으면 한 번 줄입니다(step87, 결정마다 1번).
-#   설계서와 태스크아이템 목록은 범용 Tool readFiles가 한 step에서 함께 읽어 state.docs({design, taskitems})에 둡니다.
-#   Agent가 문서를 고칠 수 있는 고리(재개발 step20, 자동 수정 step32, 검증 전 step41)에서는 다시 읽어 최신 내용을 넘깁니다.
+#   설계 뒤(step50)에 넘은 것을 먼저 잡고(fix가 한 번 줄임), 그래도 넘으면 읽기가 실패합니다(step14는 설계 승인으로, 자동 수정·검증은 개발 승인으로, 개발 step17은 실행 실패).
+#   재개발로 설계서가 커져도 읽기가 실패하지 않게, 개발 뒤(step86)에 크기를 보고 넘으면 한 번 줄입니다(step86의 fix, 결정마다 1번).
+#   설계서와 태스크아이템 목록은 files:의 묶음 docs입니다. 설계 승인 뒤 step14가 읽고, Agent가 문서를 고칠 수 있는 고리의 Agent step
+#   (개발 step17, 자동 수정 step34, 검증 step35)은 read: docs로 실행 직전에 다시 읽어 최신 내용을 받습니다(진행 기록의 "step id.read").
 #
 # [사람의 결정] 승인 의견과 리뷰 판정은 엔진이 전달합니다. 읽는 법은 Skill handling-instructions에 있습니다.
 #   instruction: ${arrival:}    이 step으로 오게 만든 마지막 결정(승인 결정과 의견, 또는 리뷰 판정과 사유)
@@ -104,13 +104,13 @@
 #   JSP는 compileJava가 보지 않으므로 범용 Tool compileJsp(Jasper)로 따로 확인합니다. step18(보완 뒤는 step77)의 범용 Tool checkBuild가 Java → JSP → 화면 빌드를 차례로 부릅니다. 서버를 띄우지 않고 바뀐 .jsp만 컴파일합니다.
 #     원본 전체를 빌드하지 않고 리비전의 클래스 폴더와 의존성을 참조해 바뀐 파일(과 그것을 쓰는 원본 파일)만 컴파일합니다.
 #     실패해도 다음으로 가고, 실패 내용(state.compileError)은 다음 개발·설계 수정에 전달됩니다.
-#   설계 뒤(step50): checkDocuments가 닫히지 않은 코드 블록, 칸이 어긋난 표, DDL을 봅니다. 걸리면 형식만 고칩니다(step52, 결정마다 1번).
+#   설계 뒤(step50): checkDocuments가 닫히지 않은 코드 블록, 칸이 어긋난 표, DDL을 봅니다. 걸리면 형식만 고칩니다(step50의 fix, 결정마다 1번).
 #   개발 뒤(step54): 개발 Agent가 손대지 못한 보류(unfinished)가 있으면 한 번 더 부릅니다(step57, 결정마다 1번).
 #     사람의 결정이나 DB 반영이 필요한 보류는 다시 불러도 할 일이 없어서 세지 않습니다. 답에 unfinished가 없으면 0으로 봅니다.
-#   컴파일 뒤(step53): checkSources가 XML, JSP의 <% %>와 태그 짝, JavaScript 구문을 봅니다. 걸리면 개발 Agent가 고칩니다(step58, 결정마다 1번).
+#   컴파일 뒤(step53): checkSources가 XML, JSP의 <% %>와 태그 짝, JavaScript 구문을 봅니다. 걸리면 개발 Agent가 고치고 컴파일부터 다시 봅니다(step53의 fix, recheck step18, 결정마다 1번).
 #     프로젝트 Skill 폴더에 screen-check.yml이 있으면 화면 관례도 봅니다. 수준이 error인 것만 고치는 쪽으로 가고, warn은 결과(sourceCheck)에 남깁니다.
-#   "몇 번까지"는 그 step의 limit(max, scope: ${decisions:}, over)이 셉니다. 엔진이 실행 전에 세고, 넘으면 실행하지 않고 over로 갑니다.
-#   다시 부를 때는 step17이 아니라 step57·58을 씁니다. 지난 지적을 그 경로에서만 넘겨, 새 개발에 묵은 지적이 따라가지 않게 합니다.
+#   "몇 번까지"는 그 step의 limit(max, scope: ${decisions:}, over)이나 fix.max가 셉니다. 엔진이 실행 전에 세고, 넘으면 실행하지 않고 넘어갑니다.
+#   다시 부를 때는 step17이 아니라 step57과 step53의 fix를 씁니다. 지난 지적을 그 경로에서만 넘겨, 새 개발에 묵은 지적이 따라가지 않게 합니다.
 #
 # [동작 검증] 컴파일이 통과하면 사람에게 묻기 전에 실제로 돌려 봅니다.
 #   검증 수준은 설계 승인(step13)에서 사람이 고릅니다. 설계서의 '검증 방법 제안'(sm-architect-agent)이 어느 쪽인지와 이유를 적습니다.
@@ -128,8 +128,8 @@
 #     step73(fileChanges)이 이번 재개발에서 바뀐 줄(개발 전 step70과 비교)을 뽑고, 바뀐 것이 없으면 검토하지 않습니다.
 #     step74(sm-change-reviewer-agent)가 사람의 의견 항목마다 해결로 보임 / 근거 부족 / 안 고쳐짐과 직접 확인할 순서를 냅니다.
 #     '안 고쳐짐'이 있으면 step76이 한 번만 보완하고 step77이 컴파일합니다. 보완한 결과는 다시 검토하지 않습니다.
-#     step43을 다시 지나지 않게 해야 합니다. 이 결정의 한도(1번)를 이미 써서 서버 검증(step41)으로 넘어가기 때문입니다.
-#     검토 의견은 개발 승인 화면에 보이고, 지난 검토가 남지 않게 개발에 앞서 비웁니다(step71, 72).
+#     step43을 다시 지나지 않게 해야 합니다. 이 결정의 한도(1번)를 이미 써서 서버 검증(step40)으로 넘어가기 때문입니다.
+#     검토 의견은 개발 승인 화면에 보이고, 지난 검토가 남지 않게 개발에 앞서 비웁니다(step65의 clear).
 #     컴파일에 실패하면 지금처럼 검토 없이 개발 승인으로 갑니다. 검토를 끝내지 못해도 개발 승인으로 갑니다.
 #   DDL: 테스트 서버는 DDL을 실행하지 않습니다. step60이 DDL 문서의 테이블·컬럼과 INSERT(초기 데이터) 행이 개발 DB에 있는지 보고,
 #     없으면 step61에서 사람이 개발 DB에 반영한 뒤 승인합니다. 데이터가 없으면 화면 목록이 비어 검증이 아무것도 볼 수 없습니다.
@@ -143,8 +143,8 @@
 #     결과 누적(step62): 검증 Agent는 이번에 확인한 기준만 답하고, mergeByKey가 기준 id로 state.verificationAll에 겹쳐 쌓습니다.
 #     자동 수정과 다음 검증은 이 누적 결과를 받습니다. 회차마다 덮어쓰면 한 번 짧게 답했을 때 지난 PASS가 사라져 전부 다시 확인하게 됩니다.
 #     테스트 환경 탓인 실패는 BLOCKED로 내고 고치지 않습니다(Skill test-environment).
-#   자동 수정(step34): FAIL이 있으면 고칩니다. 사람의 결정 하나마다 최대 2번이고, 사람이 새로 시키면 다시 2번입니다(step32의 limit).
-#   개발(step17, 57, 58, 68)은 누적 결과 가운데 PASS가 아닌 것만 받습니다(step65의 filterList). 재개발이 검증이 이미 찾은 원인을 보고 고치게 하되,
+#   자동 수정(step34): FAIL이 있으면 고칩니다. 사람의 결정 하나마다 최대 2번이고, 사람이 새로 시키면 다시 2번입니다(step34의 limit).
+#   개발(step17, 57, 68, step53의 fix)은 누적 결과 가운데 PASS가 아닌 것만 받습니다(step65의 filterList). 재개발이 검증이 이미 찾은 원인을 보고 고치게 하되,
 #     지난 PASS를 보고 "이미 처리됐다"고 판단하지 않게 하려는 것입니다.
 #   수정 없는 재개발(step66, 67): 개발 전(step70)과 뒤의 dev-resources를 fileChanges로 비교합니다. 바뀐 파일이 없으면 사람의 결정 하나마다 한 번
 #     다시 개발시키고(step68), 그래도 없으면 승인(step69)에서 사람이 재개발, 그대로 검증, 실패 가운데 고릅니다. 설계서와 태스크아이템 기록은 세지 않습니다.
@@ -155,10 +155,10 @@
 #   판정 step(step30, 36 등)의 "FAIL 없음"은 실패가 아니라 정상 결과라서 containsValue(true/false)의 값을 routes로 받아 나눕니다.
 #     한도를 다 쓴 것도 엔진의 limit이 건너뛴 정상 결과입니다. onFailure는 Tool이 정말 실패했을 때만 씁니다.
 #
-# [영향 후보] 바뀌는 기존 코드·데이터 때문에 함께 고쳐야 할 기존 프로그램을 빠짐없이 찾아 판정합니다(step98~106).
+# [영향 후보] 바뀌는 기존 코드·데이터 때문에 함께 고쳐야 할 기존 프로그램을 빠짐없이 찾아 판정합니다(step98~103).
 #   영향도 분석 Agent가 '## 변경 대상' 표(T-ID: METHOD / TABLE / COLUMN / STATEMENT / TYPE / FILE)를 적고, step98(readMarkdownTable)이 읽습니다.
 #   step104(knowledgeCheckTargets)가 표를 분석 결과에 비추어 검사합니다. 이름이 분석 결과에 없으면 문제, TABLE인데 '바뀌는 것'에
-#     그 테이블의 칸 이름이 있으면 알림입니다(COLUMN으로 좁히라는 것. 고칠지는 Agent가 정함). 걸리면 document-revise-agent가 표만 고치고(step106,
+#     그 테이블의 칸 이름이 있으면 알림입니다(COLUMN으로 좁히라는 것. 고칠지는 Agent가 정함). 걸리면 document-revise-agent가 표만 고치고(step104의 fix,
 #     사람의 결정마다 한 번) 다시 읽어 검사합니다. 그래도 남으면 그대로 후보를 모으고 영향도 승인 화면에 보입니다.
 #     10줄(maxRows)을 넘는 것은 Agent에게 보내지 않고 승인 화면에만 알립니다(notice). 모든 줄이 실제로 바뀌는 곳이면 뺄 줄이 없는데,
 #     "줄이세요"를 받은 Agent가 빠져나갈 길이 없어 출력 한도까지 맴돌았습니다(3.6.0).
@@ -169,10 +169,10 @@
 #   판정을 끝내지 못한 후보는 '판정 못 함'으로 문서와 승인 화면에 남깁니다(step102, 103). 찾는 일을 Agent의 재량에 두지 않으려는 구조입니다.
 #   [영향도 수정]·[요구사항 수정] 뒤에도 step78 → step98로 와서 다시 모으고 판정합니다. 사람의 말은 history로 판정 Agent에 갑니다.
 #   설계(step12)는 판정 문서를 impact_judgement로 받아 '수정 필요' 후보를 설계하고 C-ID를 남깁니다. step50이 빠진 C-ID를 찾아
-#   형식 고치기(step52)로 보냅니다. '회귀만' 후보는 설계서의 회귀 테스트 대상으로 갑니다.
+#   형식 고치기(step50의 fix)로 보냅니다. '회귀만' 후보는 설계서의 회귀 테스트 대상으로 갑니다.
 #   후보를 모으지 못하면(분석 서버, 프로젝트 미분석) 이유를 state.impactCandidatesError에 두고 판정 없이 승인으로 갑니다.
 #   '## 변경 대상' 표는 칸 순서가 아니라 머리줄 이름으로 읽습니다(step98의 columns). 모델마다 표를 꾸미는 버릇이 달라도 값이 엉뚱한 칸에 들어가지 않습니다.
-#     제목·표·칸이 없으면 빈 목록으로 넘기지 않고, 이유를 붙여 결정마다 한 번 다시 쓰게 합니다(step107). 그래도 못 읽으면 승인 화면에 이유가 보입니다.
+#     제목·표·칸이 없으면 빈 목록으로 넘기지 않고, 이유를 붙여 결정마다 한 번 다시 쓰게 합니다(step98의 fix). 그래도 못 읽으면 승인 화면에 이유가 보입니다.
 #
 # [참고 기능] 영향도분석서의 '## 참고 기능'(본뜰 기존 기능의 화면 경로나 주소)을 step46이 읽고, step48의 knowledgeFeatureCode가
 #   dstone-knowledge의 관계(화면 → 주소 → 메소드 → SQL, 메소드 → 팝업 화면)를 따라 원본 코드를 02-1.reference-code.md에 모읍니다.
@@ -189,7 +189,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.10.0
+version: 3.11.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -205,6 +205,17 @@ settings:
   maxIterations: 100
   onError: STOP
 input: string, 요청서(00.request.md)가 들어 있는 폴더의 절대경로
+files:
+  # 설계서와 태스크아이템 목록. step14가 읽고, 문서가 고쳐질 수 있는 고리의 Agent step(step17, 34, 35)은 read: docs로 직전에 다시 읽습니다.
+  docs:
+    - path: ${input}/${state.now}/03-1.design.md
+      name: design
+      maxChars: 100000
+      required: true
+    - path: ${input}/${state.now}/03-2.taskitems.md
+      name: taskitems
+      maxChars: 60000
+      required: true
 steps:
 
   - id: step01
@@ -343,29 +354,22 @@ steps:
           inField: screen
           message: 행동이 하나도 없는 화면입니다
     save: specCheck
-    routes:
-      ok: step92
-      problem: step91
+    next: step92
     onFailure: step92
-
-  - id: step91
-    name: 91-요구 명세 연결 고치기
-    type: AGENT
-    agent: sm-requirement-analyze-agent
-    with:
-      request: ${state.request}
-      previous: ${state.spec}
-      check_problems: ${state.specCheck.feedback}
-      instruction: ${arrival:}
-      history: ${decisions:}
-    limit:
+    fix:
+      name: 91-요구 명세 연결 고치기
+      agent: sm-requirement-analyze-agent
+      with:
+        request: ${state.request}
+        previous: ${state.spec}
+        check_problems: ${state.specCheck.feedback}
+        instruction: ${arrival:}
+        history: ${decisions:}
       max: 1
       scope: ${decisions:}
-      over: step92
-    save: spec
-    next: step88
-    onFailure: step92
-    saveError: specFixError
+      save: spec
+      saveError: specFixError
+      recheck: step88
 
   - id: step92
     name: 12-요구 명세 문서 그리기
@@ -636,32 +640,27 @@ steps:
     save: impactTargets
     saveError: impactCandidatesError
     next: step104
-    onFailure: step107
-
-  - id: step107
-    name: 29-변경 대상 표 다시 쓰기
-    type: AGENT
-    agent: document-revise-agent
-    with:
-      project_id: ${state.projectId}
-      documents:
-        - ${input}/${state.now}/02.impact.md
-      request: ${state.request}
-      source_dir: ${state.projectRevision.sourceRoot}
-      instruction: |
-        영향도분석서에서 '## 변경 대상' 표를 읽지 못했습니다. 이유: ${state.impactCandidatesError:}
-        제목은 '## 변경 대상' 그대로 두고, 바로 아래에 머리줄이 "| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |"인 표를 두세요.
-        이미 다른 제목이나 다른 칸 이름으로 적어 둔 내용이 있으면 그것을 이 모양으로 옮기고, 같은 내용을 두 번 적지 않습니다.
-        코드를 처음부터 다시 분석하지 않습니다. 이름은 knowledge Tool로 확인한 것만 적습니다. 바뀌는 기존 것이 없으면 "| - | - | - | - | - | 없음 |" 한 줄을 적습니다.
-      history: ${decisions:}
-    limit:
+    onFailure: step09
+    fix:
+      name: 29-변경 대상 표 다시 쓰기
+      when: [failure]
+      agent: document-revise-agent
+      with:
+        project_id: ${state.projectId}
+        documents:
+          - ${input}/${state.now}/02.impact.md
+        request: ${state.request}
+        source_dir: ${state.projectRevision.sourceRoot}
+        instruction: |
+          영향도분석서에서 '## 변경 대상' 표를 읽지 못했습니다. 이유: ${state.impactCandidatesError:}
+          제목은 '## 변경 대상' 그대로 두고, 바로 아래에 머리줄이 "| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |"인 표를 두세요.
+          이미 다른 제목이나 다른 칸 이름으로 적어 둔 내용이 있으면 그것을 이 모양으로 옮기고, 같은 내용을 두 번 적지 않습니다.
+          코드를 처음부터 다시 분석하지 않습니다. 이름은 knowledge Tool로 확인한 것만 적습니다. 바뀌는 기존 것이 없으면 "| - | - | - | - | - | 없음 |" 한 줄을 적습니다.
+        history: ${decisions:}
       max: 1
       scope: ${decisions:}
-      over: step09
-    save: revision
-    next: step98
-    onFailure: step09
-    saveError: impactFixError
+      save: revision
+      saveError: impactFixError
 
   - id: step104
     name: 22-변경 대상 검사
@@ -673,34 +672,27 @@ steps:
       maxRows: 10
     save: impactTargetCheck
     saveError: impactCandidatesError
-    routes:
-      ok: step99
-      problem: step106
+    next: step99
     onFailure: step99
-
-  - id: step106
-    name: 28-변경 대상 고치기
-    type: AGENT
-    agent: document-revise-agent
-    with:
-      project_id: ${state.projectId}
-      documents:
-        - ${input}/${state.now}/02.impact.md
-      request: ${state.request}
-      source_dir: ${state.projectRevision.sourceRoot}
-      instruction: |
-        영향도분석서의 '## 변경 대상' 표를 분석 결과에 비추어 기계로 검사했더니 아래가 걸렸습니다. 표의 그 줄을 고치고, 그 줄의 ID를 가리키는 다른 표의 칸도 맞추세요.
-        코드를 처음부터 다시 분석하지 않습니다. 이름은 knowledge Tool로 확인한 것만 적습니다.
-        ${state.impactTargetCheck.feedback}
-      history: ${decisions:}
-    limit:
+    fix:
+      name: 28-변경 대상 고치기
+      agent: document-revise-agent
+      with:
+        project_id: ${state.projectId}
+        documents:
+          - ${input}/${state.now}/02.impact.md
+        request: ${state.request}
+        source_dir: ${state.projectRevision.sourceRoot}
+        instruction: |
+          영향도분석서의 '## 변경 대상' 표를 분석 결과에 비추어 기계로 검사했더니 아래가 걸렸습니다. 표의 그 줄을 고치고, 그 줄의 ID를 가리키는 다른 표의 칸도 맞추세요.
+          코드를 처음부터 다시 분석하지 않습니다. 이름은 knowledge Tool로 확인한 것만 적습니다.
+          ${state.impactTargetCheck.feedback}
+        history: ${decisions:}
       max: 1
       scope: ${decisions:}
-      over: step99
-    save: revision
-    next: step98
-    onFailure: step99
-    saveError: impactFixError
+      save: revision
+      saveError: impactFixError
+      recheck: step98
 
   - id: step99
     name: 23-영향 후보 모으기
@@ -983,21 +975,14 @@ steps:
     with:
       fileFullPath: ${input}/${state.now}/dev-resources
     saveError: compileError
-    next: step63
-
-  - id: step63
-    name: 45-검증 누적 결과 비우기
-    type: TOOL
-    tool: mergeByKey
-    with:
-      key: id
-    save: verificationAll
+    clear: [verificationAll]
     next: step65
 
   - id: step17
     name: 50-개발
     type: AGENT
     agent: sm-developer-agent
+    read: docs
     with:
       project_id: ${state.projectId}
       base_dir: ${input}/${state.now}
@@ -1063,29 +1048,11 @@ steps:
     save: developApproval
     routes:
       승인(완료): END
-      재개발(서버 검증): step20
-      재개발(기본 검증): step20
+      재개발(서버 검증): step65
+      재개발(기본 검증): step65
       설계 수정: step25
       요구사항 수정: step27
       실패: FAIL
-
-  - id: step20
-    name: 81-재개발 전 설계서와 태스크아이템 목록 다시 읽기
-    type: TOOL
-    tool: readFiles
-    with:
-      paths:
-        - path: ${input}/${state.now}/03-1.design.md
-          name: design
-          maxChars: 100000
-          required: true
-        - path: ${input}/${state.now}/03-2.taskitems.md
-          name: taskitems
-          maxChars: 60000
-          required: true
-    save: docs
-    next: step65
-    onFailure: FAIL
 
   - id: step25
     name: 82-설계서 수정
@@ -1181,26 +1148,7 @@ steps:
       whereNot:
         result: PASS
     save: verificationOpen
-    next: step71
-    onFailure: step71
-
-  - id: step71
-    name: 47-지난 변경 검토 의견 비우기
-    type: TOOL
-    tool: mergeByKey
-    with:
-      key: id
-    save: changeReview
-    next: step72
-    onFailure: step72
-
-  - id: step72
-    name: 48-지난 검토 보완 결과 비우기
-    type: TOOL
-    tool: mergeByKey
-    with:
-      key: id
-    save: reviewFix
+    clear: [changeReview, reviewFix]
     next: step70
     onFailure: step70
 
@@ -1270,7 +1218,7 @@ steps:
         개발이 확인하지 못한 것: ${state.develop.unresolved:}
     save: noChangeApproval
     routes:
-      재개발: step20
+      재개발: step65
       그대로 검증: step54
       실패: FAIL
 
@@ -1284,13 +1232,13 @@ steps:
     limit:
       max: 1
       scope: ${decisions:}
-      over: step41
+      over: step40
     routes:
-      재개발(서버 검증): step41
+      재개발(서버 검증): step40
       재개발(기본 검증): step73
       설계 승인: step64
       설계 수정: step64
-    onFailure: step41
+    onFailure: step40
 
   - id: step64
     name: 75-설계 승인에서 고른 검증 수준
@@ -1299,9 +1247,9 @@ steps:
     with:
       value: ${state.designApproval.decision:}
     routes:
-      승인(개발진행, 서버 검증): step41
+      승인(개발진행, 서버 검증): step40
       승인(개발진행, 기본 검증): step19
-    onFailure: step41
+    onFailure: step40
 
   - id: step29
     name: 63-테스트 서버 기동 확인
@@ -1325,36 +1273,19 @@ steps:
       value: ${state.serverCheck.cause:}
       expected: code
     routes:
-      "true": step32
+      "true": step34
       "false": step19
-    onFailure: step19
-
-  - id: step32
-    name: 68-자동 수정 전 설계서와 태스크아이템 목록 다시 읽기
-    type: TOOL
-    tool: readFiles
-    with:
-      paths:
-        - path: ${input}/${state.now}/03-1.design.md
-          name: design
-          maxChars: 100000
-          required: true
-        - path: ${input}/${state.now}/03-2.taskitems.md
-          name: taskitems
-          maxChars: 60000
-          required: true
-    save: docs
-    limit:
-      max: 2
-      scope: ${decisions:}
-      over: step19
-    next: step34
     onFailure: step19
 
   - id: step34
     name: 69-자동 수정
     type: AGENT
     agent: sm-auto-fix-agent
+    read: docs
+    limit:
+      max: 2
+      scope: ${decisions:}
+      over: step19
     with:
       base_dir: ${input}/${state.now}
       source_dir: ${state.projectRevision.sourceRoot}
@@ -1375,6 +1306,7 @@ steps:
     name: 64-동작 검증
     type: AGENT
     agent: sm-verifier-agent
+    read: docs
     with:
       base_dir: ${input}/${state.now}
       source_dir: ${state.projectRevision.sourceRoot}
@@ -1413,7 +1345,7 @@ steps:
       field: result
       expected: FAIL
     routes:
-      "true": step32
+      "true": step34
       "false": step19
     onFailure: step19
 
@@ -1517,23 +1449,6 @@ steps:
     next: step29
     onFailure: step29
 
-  - id: step41
-    name: 61-검증 전 설계서와 태스크아이템 목록 다시 읽기
-    type: TOOL
-    tool: readFiles
-    with:
-      paths:
-        - path: ${input}/${state.now}/03-1.design.md
-          name: design
-          maxChars: 100000
-          required: true
-        - path: ${input}/${state.now}/03-2.taskitems.md
-          name: taskitems
-          maxChars: 60000
-    save: docs
-    next: step40
-    onFailure: step19
-
   - id: step46
     name: 32-참고 기능 시작점 읽기
     type: TOOL
@@ -1594,40 +1509,32 @@ steps:
           field: item.id
           message: 수정 필요로 판정한 영향 후보(02-4.impact-judgement.md)가 설계서에 없음
     save: docCheck
-    routes:
-      ok: step13
-      problem: step52
+    next: step13
     onFailure: step13
-
-  - id: step52
-    name: 83-설계 문서 형식 고치기
-    type: AGENT
-    agent: document-revise-agent
-    with:
-      project_id: ${state.projectId}
-      documents:
-        - ${input}/${state.now}/03-1.design.md
-        - ${input}/${state.now}/03-2.taskitems.md
-        - ${input}/${state.now}/03-3.ddl(데이터베이스).md
-      request: ${state.request}
-      instruction: |-
-        기계 검사가 찾은 것만 고친다. 형식 오류를 고칠 때는 내용(코드, 표의 값, SQL 문장)을 바꾸지 않는다.
-        '크기 초과'인 문서는 같은 내용을 되풀이한 설명과 코드를 한 번만 남겨 줄인다. 구현에 필요한 코드, 이름, 값은 빼거나 요약하지 않는다.
-        그렇게 해도 상한을 넘으면 더 줄이지 않고, 요청을 나눠야 한다고 답에 적는다.
-        닫히지 않은 코드 블록은 그 블록이 끝나는 곳에 닫는 줄을 넣거나, 내용 없는 여는 줄을 지운다.
-        표의 칸이 어긋난 줄은 칸 안의 |를 \|로 쓰거나 `코드`로 감싸서 머리줄과 칸 수를 맞춘다.
-        '수정 필요로 판정한 영향 후보가 설계서에 없음'이면 ${input}/${state.now}/02-4.impact-judgement.md에서 그 후보(C-ID)의 판정을 읽고,
-        설계서 '결정 필요 사항'에 C-ID, 판정의 고칠 것, "설계에 넣을지 사람이 정한다"를 적는다. 설계를 새로 만들지는 않는다.
-        ${state.docCheck.message}
-      history: ${decisions:}
-    save: revision
-    limit:
+    fix:
+      name: 83-설계 문서 형식 고치기
+      agent: document-revise-agent
+      with:
+        project_id: ${state.projectId}
+        documents:
+          - ${input}/${state.now}/03-1.design.md
+          - ${input}/${state.now}/03-2.taskitems.md
+          - ${input}/${state.now}/03-3.ddl(데이터베이스).md
+        request: ${state.request}
+        instruction: |-
+          기계 검사가 찾은 것만 고친다. 형식 오류를 고칠 때는 내용(코드, 표의 값, SQL 문장)을 바꾸지 않는다.
+          '크기 초과'인 문서는 같은 내용을 되풀이한 설명과 코드를 한 번만 남겨 줄인다. 구현에 필요한 코드, 이름, 값은 빼거나 요약하지 않는다.
+          그렇게 해도 상한을 넘으면 더 줄이지 않고, 요청을 나눠야 한다고 답에 적는다.
+          닫히지 않은 코드 블록은 그 블록이 끝나는 곳에 닫는 줄을 넣거나, 내용 없는 여는 줄을 지운다.
+          표의 칸이 어긋난 줄은 칸 안의 |를 \|로 쓰거나 `코드`로 감싸서 머리줄과 칸 수를 맞춘다.
+          '수정 필요로 판정한 영향 후보가 설계서에 없음'이면 ${input}/${state.now}/02-4.impact-judgement.md에서 그 후보(C-ID)의 판정을 읽고,
+          설계서 '결정 필요 사항'에 C-ID, 판정의 고칠 것, "설계에 넣을지 사람이 정한다"를 적는다. 설계를 새로 만들지는 않는다.
+          ${state.docCheck.message}
+        history: ${decisions:}
       max: 1
       scope: ${decisions:}
-      over: step13
-    next: step50
-    onFailure: step13
-    saveError: designFixError
+      save: revision
+      saveError: designFixError
 
   - id: step53
     name: 54-개발 결과 형식 확인
@@ -1638,10 +1545,28 @@ steps:
       sourceDir: ${state.projectRevision.sourceRoot}
       ruleSkills: projects/${state.projectId}
     save: sourceCheck
-    routes:
-      ok: step86
-      problem: step58
+    next: step86
     onFailure: step86
+    fix:
+      name: 57-형식 오류 고치기
+      agent: sm-developer-agent
+      with:
+        project_id: ${state.projectId}
+        base_dir: ${input}/${state.now}
+        source_dir: ${state.projectRevision.sourceRoot}
+        request: ${state.request}
+        design: ${state.docs.design}
+        taskitems: ${state.docs.taskitems}
+        instruction: ${arrival:}
+        history: ${decisions:}
+        verification: ${state.verificationOpen:}
+        compile_error: ${state.compileError:}
+        check_result: ${state.sourceCheck.message}
+      max: 1
+      scope: ${decisions:}
+      save: develop
+      saveError: devFixError
+      recheck: step18
 
   - id: step86
     name: 55-설계서 크기 확인
@@ -1654,35 +1579,27 @@ steps:
         - path: ${input}/${state.now}/03-1.design.md
           maxChars: 100000
     save: docCheck
-    routes:
-      ok: step28
-      problem: step87
+    next: step28
     onFailure: step28
-
-  - id: step87
-    name: 56-설계서 크기 줄이기
-    type: AGENT
-    agent: document-revise-agent
-    with:
-      project_id: ${state.projectId}
-      documents:
-        - ${input}/${state.now}/03-1.design.md
-      request: ${state.request}
-      instruction: |-
-        재개발로 설계서가 상한보다 커졌다. 읽는 step은 상한을 넘으면 실행을 실패시키므로 지금 줄인다.
-        같은 내용을 되풀이한 설명, 이미 dev-resources에 반영된 '변경 전' 코드, 길게 쌓인 '## 수정 이력'을 줄인다. 이력은 한 건당 한 줄만 남긴다.
-        새 파일의 '신규 파일 내용'과 아직 반영되지 않은 '변경 후' 코드, 파일 경로, 이름, 값은 빼거나 요약하지 않는다.
-        그렇게 해도 상한을 넘으면 더 줄이지 않고, 요청을 나눠야 한다고 답에 적는다.
-        ${state.docCheck.message}
-      history: ${decisions:}
-    save: revision
-    limit:
+    fix:
+      name: 56-설계서 크기 줄이기
+      agent: document-revise-agent
+      with:
+        project_id: ${state.projectId}
+        documents:
+          - ${input}/${state.now}/03-1.design.md
+        request: ${state.request}
+        instruction: |-
+          재개발로 설계서가 상한보다 커졌다. 읽는 step은 상한을 넘으면 실행을 실패시키므로 지금 줄인다.
+          같은 내용을 되풀이한 설명, 이미 dev-resources에 반영된 '변경 전' 코드, 길게 쌓인 '## 수정 이력'을 줄인다. 이력은 한 건당 한 줄만 남긴다.
+          새 파일의 '신규 파일 내용'과 아직 반영되지 않은 '변경 후' 코드, 파일 경로, 이름, 값은 빼거나 요약하지 않는다.
+          그렇게 해도 상한을 넘으면 더 줄이지 않고, 요청을 나눠야 한다고 답에 적는다.
+          ${state.docCheck.message}
+        history: ${decisions:}
       max: 1
       scope: ${decisions:}
-      over: step28
-    next: step86
-    onFailure: step28
-    saveError: devFixError
+      save: revision
+      saveError: devFixError
 
   - id: step54
     name: 52-손대지 못한 보류가 없는지
@@ -1722,31 +1639,6 @@ steps:
       over: step18
     next: step18
     onFailure: step18
-
-  - id: step58
-    name: 57-형식 오류 고치기
-    type: AGENT
-    agent: sm-developer-agent
-    with:
-      project_id: ${state.projectId}
-      base_dir: ${input}/${state.now}
-      source_dir: ${state.projectRevision.sourceRoot}
-      request: ${state.request}
-      design: ${state.docs.design}
-      taskitems: ${state.docs.taskitems}
-      instruction: ${arrival:}
-      history: ${decisions:}
-      verification: ${state.verificationOpen:}
-      compile_error: ${state.compileError:}
-      check_result: ${state.sourceCheck.message}
-    save: develop
-    limit:
-      max: 1
-      scope: ${decisions:}
-      over: step28
-    next: step18
-    onFailure: step28
-    saveError: devFixError
 
   - id: step73
     name: 70-검토할 바뀐 줄 확인
@@ -1832,8 +1724,8 @@ steps:
 
 state:
   reviewChanges: 재개발(기본 검증)에서 이번에 바뀐 파일과 줄(step73, fileChanges 결과)
-  changeReview: 변경 검토(step74)의 답({report, howToCheck, notFixed}. 개발에 앞서 step71이 비움)
-  reviewFix: 검토 지적 보완(step76)의 답(개발에 앞서 step72가 비움)
+  changeReview: 변경 검토(step74)의 답({report, howToCheck, notFixed}. 개발에 앞서 step65의 clear가 비움)
+  reviewFix: 검토 지적 보완(step76)의 답(개발에 앞서 step65의 clear가 비움)
   projectId: 요청서의 프로젝트ID(step02)
   requestedRevision: 요청서의 '## 프로젝트리비전'(step120. 없으면 빈 값. 값이 있으면 step59는 새로 받지 않고 그 리비전을 쓴다)
   serverCheck: 테스트 서버 기동 확인(step29) 결과({success, cause, message, url, dbAliases})
@@ -1846,7 +1738,7 @@ state:
   devBefore: 개발 전 dev-resources의 파일 상태(step70, fileChanges 결과)
   devChanges: 개발이 바꾼 dev-resources 파일(step66, fileChanges 결과. route는 first, changed, unchanged)
   noChangeApproval: 코드 수정 없음 승인(step69)의 결정
-  verificationAll: 기준마다 마지막 판정을 모은 동작 검증 결과(step62. carried가 true면 마지막 회차에 다시 보지 않은 것. step63이 개발 폴더를 새로 만들 때 비움)
+  verificationAll: 기준마다 마지막 판정을 모은 동작 검증 결과(step62. carried가 true면 마지막 회차에 다시 보지 않은 것. 개발 폴더를 새로 만들 때 step16의 clear가 비움)
   verificationError: 동작 검증 Agent가 끝내지 못한 이유
   autoFix: 자동 수정(step34)이 돌려준 답
   workChanges: 지난 동작 검증 뒤로 작업 폴더에서 바뀐 파일(step40, {first, changed, snapshot, summary, diff})
@@ -1861,21 +1753,21 @@ state:
   impactApproval: 영향도 분석 승인 결과
   impact: 영향도분석서 내용
   designApproval: 설계 승인 결과
-  docs: 설계서와 태스크아이템 목록({design, taskitems}, step14·20·32·41이 readFiles로 읽음. 재개발·자동 수정·검증 전에 다시 읽어 최신 내용)
+  docs: 설계서와 태스크아이템 목록({design, taskitems}, files:의 묶음. step14가 읽고 step17·34·35가 read로 직전에 다시 읽음)
   now: 작업을 시작한 시각(yyyyMMdd-HHmm, settings.startTime이 넣음). 작업 폴더 이름으로 쓴다
   developApproval: 개발 승인(step19) 결과
   impactPath: 영향도 분석(step08)이 돌려준 답(저장 파일과 결정 필요 사항)
   architectPath: 아키텍처 설계(step12)가 돌려준 답(저장 파일과 결정 필요 사항)
-  revision: 문서 수정(step25, 26, 37, 38, 106, 107)이 돌려준 답(고친 파일, 반영한 지시, 반영하지 않은 지시)
+  revision: 문서 수정(step25, 26, 37, 38, step98·104·50·86의 fix)이 돌려준 답(고친 파일, 반영한 지시, 반영하지 않은 지시)
   buildResult: 컴파일 확인(step18, 77, checkBuild) 결과({success, message, java, jsp, front}. 각 확인의 메시지이고 하지 않은 확인은 빈 글자)
   compileError: 컴파일 확인(step18, 77)이 실패했을 때의 오류(Java·JSP·화면 빌드 가운데 처음 실패한 것)(통과하거나 step16가 개발 폴더를 비우면 비어 있다)
   previewEntries: 승인 전에 읽은 영향도분석서의 '## 참고 기능'(step78)
   previewReference: 승인 전 참고 기능 코드 모으기(step79) 결과
   previewError: 승인 전에 참고 기능 코드를 모으지 못한 이유(step78, 79)
-  specFixError: 요구 명세 연결 고치기(step91)가 실패한 사유. 실패하면 고치기 전 명세로 이어 가고 리뷰 불통과·영향도 승인 화면에 보인다
-  impactFixError: 변경 대상 표 고치기·다시 쓰기(step106, 107)가 실패한 사유. 실패하면 고치기 전 표로 이어 가고 영향도 승인 화면에 보인다
-  designFixError: 설계 문서 형식 고치기(step52)가 실패한 사유. 실패하면 설계 승인으로 가서 화면에 보인다
-  devFixError: 개발 결과 형식 오류 고치기·설계서 크기 줄이기(step58, 87)가 실패한 사유. 개발완료 승인 화면에 보인다
+  specFixError: 요구 명세 연결 고치기(step89의 fix)가 실패한 사유. 실패하면 고치기 전 명세로 이어 가고 리뷰 불통과·영향도 승인 화면에 보인다
+  impactFixError: 변경 대상 표 고치기·다시 쓰기(step104·98의 fix)가 실패한 사유. 실패하면 고치기 전 표로 이어 가고 영향도 승인 화면에 보인다
+  designFixError: 설계 문서 형식 고치기(step50의 fix)가 실패한 사유. 실패하면 설계 승인으로 가서 화면에 보인다
+  devFixError: 개발 결과 형식 오류 고치기·설계서 크기 줄이기(step53·86의 fix)가 실패한 사유. 개발완료 승인 화면에 보인다
   impactSpecDiff: 기존 영향도분석서의 기준 사본(02.impact.basis/)과 지금 요구 명세의 차이(step111, diffFiles의 답 {route, text, warning …}). route가 changed일 때만 step38이 맞춘다
   designBasisDiff: 기존 설계서의 기준 사본(03-1.design.basis/)과 지금 요구사항분석서·영향도분석서의 차이(step115, diffFiles의 답). route가 changed일 때만 step37이 맞춘다
   impactTargets: 영향도분석서 '## 변경 대상' 표의 줄들(step98, readMarkdownTable)

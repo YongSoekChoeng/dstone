@@ -1,5 +1,7 @@
 package net.dstone.ai.common.definition.workflow.step;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import net.dstone.ai.common.consts.StepType;
@@ -38,6 +40,10 @@ import net.dstone.ai.common.consts.StepType;
  * @param itemVariable (옵셔널)forEach 반복 중 항목을 담을 변수 이름입니다. 비워두면 "item"이고 표현식에서 ${item}으로 씁니다.
  * @param memory       (옵셔널)true면 이 step이 자기 대화방에서 이전에 나눈 대화를 기억합니다(재작성 루프 등).
  * @param limit        (옵셔널)이 step을 몇 번까지 실행할지(StepLimit). 넘으면 실행하지 않고 limit.over로 갑니다.
+ * @param read         (옵셔널)이 step 직전에 새로 읽을 문서 묶음의 이름입니다(Workflow files:의 이름. 읽은 값은 같은 이름의 state에 둡니다).
+ * @param clear        (옵셔널)이 step 직전에 비울 state 이름들입니다(지난 회차의 결과를 지울 때).
+ * @param maxToolCalls (옵셔널)이 step에서 Agent가 Tool을 부를 수 있는 횟수입니다. 숫자나 표현식(${item.budget})이고, 비우면 Agent의 execution.maxToolCalls입니다.
+ * @param saveNotice   (옵셔널)Agent가 Tool 호출 한도를 다 쓰고 마무리했을 때의 알림을 저장할 state 이름입니다(아니면 null).
  */
 public record AgentStepDefinition(
 	String id
@@ -54,6 +60,10 @@ public record AgentStepDefinition(
 	, String itemVariable
 	, Boolean memory
 	, StepLimit limit
+	, String read
+	, List<String> clear
+	, Object maxToolCalls
+	, String saveNotice
 	) implements StepDefinition {
 
 	@Override

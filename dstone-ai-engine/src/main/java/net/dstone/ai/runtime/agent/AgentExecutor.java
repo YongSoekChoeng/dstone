@@ -184,10 +184,26 @@ public class AgentExecutor extends BaseObject {
 	 * @throws AgentContractException input이나 LLM의 답이 Agent 계약과 맞지 않을 때
 	 */
 	public Object call(AgentDefinition agent, String conversationId, String caller, Object input, List<String> extraTools, String modelOverride, String engineRule, StepRef stepRef) {
-		return this.call(agent, conversationId, caller, input, extraTools, modelOverride, engineRule, stepRef, List.<Media>of());
+		return this.call(agent, conversationId, caller, input, extraTools, modelOverride, engineRule, stepRef, List.<Media>of(), null);
 	}
 
-	private Object call(AgentDefinition agent, String conversationId, String caller, Object input, List<String> extraTools, String modelOverride, String engineRule, StepRef stepRef, List<Media> media) {
+	/**
+	 * <pre>
+	 * call()과 같되, Tool 호출 한도를 step이 정하고 한도를 다 썼는지 돌려받습니다(ToolBudget). AGENT step이 씁니다.
+	 * </pre>
+	 *
+	 * @param agent          호출할 Agent의 정의
+	 * @param conversationId 대화방 id. null이면 대화 기억 없이 부릅니다
+	 * @param caller         이 호출을 보낸 앱/서비스의 식별자
+	 * @param input          Agent에게 넣을 값(Agent input 모양)
+	 * @param stepRef        이 호출을 보낸 Workflow 실행과 step
+	 * @param budget         한도와 사용 결과를 담을 그릇. null이면 call()과 같습니다
+	 */
+	public Object call(AgentDefinition agent, String conversationId, String caller, Object input, StepRef stepRef, ToolBudget budget) {
+		return this.call(agent, conversationId, caller, input, null, null, null, stepRef, List.<Media>of(), budget);
+	}
+
+	private Object call(AgentDefinition agent, String conversationId, String caller, Object input, List<String> extraTools, String modelOverride, String engineRule, StepRef stepRef, List<Media> media, ToolBudget budget) {
 		String userMessage = this.toUserMessage(agent, input);
 		// 답이 계약(output 모양 등)을 지키지 않았을 때만 다시 부릅니다(execution.onInvalidOutput: RETRY, maxAttempts).
 		// 넣는 값이 틀린 것은 다시 불러도 같으므로 위에서 바로 실패하고, 외부 연결 오류 같은 예외는 잡지 않고 그대로 올려보냅니다.
@@ -201,7 +217,7 @@ public class AgentExecutor extends BaseObject {
 			Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
 			ToolCallLog callLog = new ToolCallLog();
 			try {
-				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths, callLog);
+				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths, callLog, budget);
 				// 다시 부를 때는 지난 시도가 왜 실패했고 무엇을 답했는지 함께 보냅니다. 지난 시도가 조사해 둔 내용을 처음부터 다시 조사하지 않게 하려는 것입니다.
 				String message = last == null ? userMessage : userMessage + this.retryNote(last);
 				this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(message, agent.outputSchema()));
@@ -246,7 +262,7 @@ public class AgentExecutor extends BaseObject {
 	 * @param media  함께 보낼 파일. null이나 빈 목록이면 글자만 보냅니다
 	 */
 	public Object callWithMedia(AgentDefinition agent, String caller, Object input, List<Media> media) {
-		return this.call(agent, null, caller, input, null, null, null, null, media == null ? List.<Media>of() : media);
+		return this.call(agent, null, caller, input, null, null, null, null, media == null ? List.<Media>of() : media, null);
 	}
 
 	/** 다시 부를 때 붙이는 지난 답의 최대 글자 수입니다. 넘으면 앞부분만 붙입니다. */
@@ -301,7 +317,7 @@ public class AgentExecutor extends BaseObject {
 		Set<String> succeededTools = ConcurrentHashMap.newKeySet();
 		Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
 		try {
-			ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, null, null, engineRule, tasks, stepRef, succeededTools, writtenPaths, null);
+			ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, null, null, engineRule, tasks, stepRef, succeededTools, writtenPaths, null, null);
 			this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(userMessage, schema));
 			Object answer = this.ask(spec, userMessage, schema, agent, null, List.<Media>of());
 			this.checkRequiredTools(agent, succeededTools, answer);
@@ -337,7 +353,7 @@ public class AgentExecutor extends BaseObject {
 		}
 		String userMessage = this.toUserMessage(agent, input);
 		SubAgentTasks tasks = this.newTasks(agent);
-		Flux<String> answer = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, null, tasks, null, null, null, null).user(userMessage).stream().content();
+		Flux<String> answer = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, null, tasks, null, null, null, null, null).user(userMessage).stream().content();
 		if (tasks == null) {
 			return answer;
 		}
@@ -658,8 +674,9 @@ public class AgentExecutor extends BaseObject {
 	 * @param succeededTools 성공한 Tool 이름을 적어 둘 곳(execution.requiredTools 확인용). 확인하지 않으면 null
 	 * @param writtenPaths  성공한 Tool이 쓴 파일 경로를 적어 둘 곳(execution.requiredWrites 확인용). 확인하지 않으면 null
 	 * @param callLog       부른 Tool과 결과를 적어 둘 곳(execution.salvage용). 남기지 않으면 null
+	 * @param budget        step이 정한 Tool 호출 한도와 사용 결과를 담을 곳. 없으면 null(Agent 정의의 한도)
 	 */
-	private ChatClient.ChatClientRequestSpec buildSpec(String conversationId, String caller, AgentDefinition agent, Object input, List<String> extraTools, String modelOverride, String engineRule, SubAgentTasks tasks, StepRef stepRef, Set<String> succeededTools, Set<String> writtenPaths, ToolCallLog callLog) {
+	private ChatClient.ChatClientRequestSpec buildSpec(String conversationId, String caller, AgentDefinition agent, Object input, List<String> extraTools, String modelOverride, String engineRule, SubAgentTasks tasks, StepRef stepRef, Set<String> succeededTools, Set<String> writtenPaths, ToolCallLog callLog, ToolBudget budget) {
 
 		String model = !StringUtil.isEmpty(modelOverride) ? modelOverride : this.agentRegistry.modelOf(agent);
 		
@@ -759,8 +776,12 @@ public class AgentExecutor extends BaseObject {
 		// 같은 Tool을 같은 인자로 연달아 불러 결과까지 같은지 세는 장부입니다(RepeatCallGuardCallback). Tool과 Sub Agent가 함께 씁니다.
 		RepeatCallGuardCallback.Tracker repeatTracker = new RepeatCallGuardCallback.Tracker(callLog);
 		// Tool 호출 횟수 장부입니다. 횟수를 세는 Tool들(ToolCallBudgetCallback)과, 한도를 다 쓴 뒤의 응답을 끝내는 RedundantToolCallAdvisor가 함께 봅니다.
-		int maxCalls = this.maxToolCalls(agent);
+		// step이 한도를 정했으면(AGENT step의 maxToolCalls) 그 값을 씁니다. 이번 시도의 장부는 ToolBudget에 적어 두어 한도를 다 썼는지 돌려줍니다.
+		int maxCalls = budget != null && budget.limit() != null && budget.limit().intValue() > 0 ? budget.limit().intValue() : this.maxToolCalls(agent);
 		AtomicInteger usedCalls = new AtomicInteger();
+		if (budget != null) {
+			budget.track(usedCalls, maxCalls);
+		}
 		GuardCounter guardCounter = new GuardCounter(this.executionMetrics, stepRef, agent.id());
 		List<ToolCallback> budgetedTools = this.budgeted(agent, tools, succeededTools, writtenPaths, readHistory, repeatTracker, usedCalls, maxCalls, guardCounter);
 		Set<String> budgetedNames = new HashSet<String>();

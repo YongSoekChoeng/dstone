@@ -1,0 +1,74 @@
+# common.registry.WorkFlowRegistry가 기동할 때 이 파일을 읽어서 id로 등록해 둡니다.
+#
+# 이 Workflow는 "검사 → 고치기 → 다시 검사"를 step 하나로 적는 엔진 기능과, Agent step에 붙이는 키 몇 가지를
+# 확인해보기 위한 예시입니다(sm-workflow 3.11.0에서 쓰기 시작한 것들).
+#   - fix: 검사 TOOL step이 걸리면 같은 step 안에서 Agent를 불러 고치고 다시 검사합니다. 고치기 step을 따로 두지 않습니다.
+#          when(failure: 검사 Tool이 실패하면 / problem: route가 problem이면), max(몇 번까지), save·saveError(고치기의 답).
+#          recheck를 적으면 고친 뒤 그 step으로 가고, 없으면 같은 검사를 그 자리에서 다시 합니다.
+#   - files + read: 문서 묶음을 이름으로 적어 두고, Agent step이 read로 실행 직전에 다시 읽습니다(읽기 step을 따로 두지 않음).
+#   - clear: step을 실행하기 전에 state 값을 비웁니다(비우기 step을 따로 두지 않음).
+#   - maxToolCalls + saveNotice: 이 step의 Tool 호출 한도와, 한도를 다 써서 마무리했을 때의 알림을 저장할 이름입니다.
+#
+# 동작 흐름
+# 1) validate: SQL 문법을 검사합니다. 틀리면 fix가 sample-fix-agent로 한 번 고치고 그 자리에서 다시 검사합니다.
+#    그래도 틀리면 고치지 않고 onFailure로 갑니다.
+# 2) ask: 지난 검사 오류를 비우고(clear), 메모(note.md)를 다시 읽어(read) sample-tool-demo-agent에게 넘깁니다.
+#    Tool은 한 번만 부를 수 있고, 더 부르려 했으면 그 알림이 answerNotice에 남습니다.
+id: sample-step-fix
+version: 1.0.0
+description: 검사 step의 fix(고치기), 문서 묶음(files·read), clear, maxToolCalls·saveNotice 확인용 Workflow.
+input:
+  sql: string, 검사할 SQL
+  folder: string, 메모(note.md)가 있는 폴더의 절대경로
+settings:
+  maxIterations: 10
+files:
+  note:
+    - path: ${input.folder}/note.md
+      name: memo
+      maxChars: 10000
+      required: true
+state:
+  checkedInput:  validate step이 받은 입력
+  validateError: validate step의 실패 사유(ask 앞에서 clear가 비움)
+  fixed:         validate의 fix(SQL 고치기)가 낸 답
+  fixError:      SQL 고치기가 실패한 사유
+  note:          문서 묶음 note를 읽은 것({memo})
+  answer:        ask step의 답
+  answerNotice:  ask step이 Tool 호출 한도를 다 썼을 때의 알림
+return:
+  sql: ${state.checkedInput.sql}
+  answer: ${state.answer:}
+  notice: ${state.answerNotice:}
+steps:
+
+  - id: validate
+    type: TOOL
+    tool: validateSqlSyntax
+    with:
+      sql: ${state.fixed.sql:${input.sql}}
+    saveInput: checkedInput
+    saveError: validateError
+    next: ask
+    onFailure: ask
+    fix:
+      name: SQL 고치기
+      when: [failure]
+      agent: sample-fix-agent
+      with:
+        sql: ${state.checkedInput.sql}
+        error: ${state.validateError}
+      max: 1
+      save: fixed
+      saveError: fixError
+
+  - id: ask
+    type: AGENT
+    agent: sample-tool-demo-agent
+    clear: [validateError]
+    read: note
+    maxToolCalls: 1
+    with: ${state.note.memo}
+    save: answer
+    saveNotice: answerNotice
+    next: END

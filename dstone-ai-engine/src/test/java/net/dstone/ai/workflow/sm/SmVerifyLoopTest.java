@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
 import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
+import net.dstone.ai.support.ScriptedChatModel;
 import net.dstone.ai.support.WorkflowStepper;
 import net.dstone.ai.support.WorkflowTestBase;
 
@@ -45,7 +46,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 리비전이_있고_DDL이_없으면_설계서를_다시_읽으러_간다() throws Exception {
+	void 리비전이_있고_DDL이_없으면_서버_검증으로_간다() throws Exception {
 		WorkflowStepper flow = this.atStep("step28");
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("route", "ok", "revision", "r1"));
 		flow.put("designApproval", Map.of("decision", "승인(개발진행, 서버 검증)"));
@@ -56,7 +57,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step43");
 		flow.step("step64");
 
-		assertThat(flow.currentStepId()).isEqualTo("step41");
+		assertThat(flow.currentStepId()).isEqualTo("step40");
 	}
 
 	/**
@@ -89,14 +90,14 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		// 사람의 새 결정 없이 자동 수정을 거쳐 다시 컴파일 확인 뒤로 온 경우: 한도(1번)를 다 써서 step43을 건너뛰고 화면 검증으로 간다
 		flow.jumpTo("step43");
 		flow.step("step43");
-		assertThat(flow.currentStepId()).isEqualTo("step41");
+		assertThat(flow.currentStepId()).isEqualTo("step40");
 		assertThat(this.lastHistory(flow, "step43").success()).isTrue();
 		assertThat(this.lastHistory(flow, "step43").outputSummary()).contains("횟수 한도");
 	}
 
 	@Test
 	void 재개발할_때_고른_검증_수준이_설계_승인의_선택보다_앞선다() {
-		String[][] cases = { { "재개발(서버 검증)", "step41" }, { "재개발(기본 검증)", "step73" } };
+		String[][] cases = { { "재개발(서버 검증)", "step40" }, { "재개발(기본 검증)", "step73" } };
 		for (String[] one : cases) {
 			WorkflowStepper flow = this.atStep("step43");
 			flow.put("designApproval", Map.of("decision", "승인(개발진행, 기본 검증)"));
@@ -136,20 +137,24 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 	/**
 	 * <pre>
 	 * 자동 수정은 설계서도 고칩니다. 검증 Agent가 고치기 전 설계서를 받지 않도록
-	 * 서버 기동 앞에서 설계서를 다시 읽는지 봅니다(2.6.0).
+	 * 검증 step이 실행 직전에 설계서를 다시 읽는지 봅니다(2.6.0, 3.11.0부터 step35의 read: docs).
 	 * </pre>
 	 */
 	@Test
 	void 검증_전에_고친_설계서를_다시_읽는다() throws Exception {
 		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
+		assumeFalse(this.chatModel.isLlmCall());
 		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서\n## 수정 이력\n자동 수정: 고침", StandardCharsets.UTF_8);
-		WorkflowStepper flow = this.atStep("step41");
-		flow.put("docs", Map.of("design", "# 설계서(고치기 전)"));
-		flow.step("step41");
+		Files.writeString(runDir.resolve("03-2.taskitems.md"), "# 목록", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step35");
+		flow.put("docs", Map.of("design", "# 설계서(OLD_DESIGN)")).put("requirement", "# 요구사항")
+			.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		// 답을 넣지 않아 검증 Agent는 실패하지만, 그 전에 읽은 설계서가 state와 프롬프트에 들어간다
+		flow.step("step35");
+		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).isNotEmpty();
 
-		// 태스크아이템 목록이 없어도 예전처럼 설계서만 읽고 넘어간다(step41은 목록을 required로 두지 않음)
-		assertThat(flow.currentStepId()).isEqualTo("step40");
 		assertThat(String.valueOf(flow.stateMap("docs").get("design"))).contains("자동 수정: 고침");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("자동 수정: 고침").doesNotContain("OLD_DESIGN");
 	}
 
 	@Test
@@ -158,7 +163,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.put("serverCheck", Map.of("success", Boolean.FALSE, "cause", "code", "message", "컴파일 오류"));
 		flow.step("step30");
 
-		assertThat(flow.currentStepId()).isEqualTo("step32");
+		assertThat(flow.currentStepId()).isEqualTo("step34");
 	}
 
 	@Test
@@ -167,7 +172,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.put("verificationAll", List.of(Map.of("id", "T1", "result", "PASS"), Map.of("id", "T2", "result", "FAIL")));
 		flow.step("step36");
 
-		assertThat(flow.currentStepId()).isEqualTo("step32");
+		assertThat(flow.currentStepId()).isEqualTo("step34");
 	}
 
 	@Test
@@ -184,7 +189,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 	/**
 	 * <pre>
 	 * 검증 Agent가 일부 기준만 답해도 지난 결과가 남는지 봅니다(2.14.0).
-	 * 남은 항목은 carried로 표시하고, 개발 폴더를 새로 만들 때(step63)는 비웁니다.
+	 * 남은 항목은 carried로 표시하고, 개발 폴더를 새로 만들 때(step16의 clear)는 비웁니다.
 	 * </pre>
 	 */
 	@Test
@@ -200,36 +205,43 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step36");
 		assertThat(flow.currentStepId()).isEqualTo("step19");
 
-		flow.jumpTo("step63");
-		flow.step("step63");
+		flow.jumpTo("step16");
+		flow.step("step16");
 		assertThat(flow.currentStepId()).isEqualTo("step65");
-		assertThat(flow.state("verificationAll")).isEqualTo(List.of());
+		assertThat(flow.state("verificationAll")).isNull();
 	}
 
 	@Test
 	void 자동_수정은_두_번까지고_사람이_새로_시키면_다시_센다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
-		// 2.11.0부터 자동 수정 횟수는 step32의 limit(max 2, scope 결정 기록)이 센다
+		// 자동 수정 횟수는 step34의 limit(max 2, scope 결정 기록)이 센다(3.11.0 전에는 앞의 다시 읽기 step32에 있었다).
+		// 답을 넣지 않아 Agent는 매번 실패하지만, 한도는 실행 전에 세므로 Agent를 부른 횟수로 확인한다.
 		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
 		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서", StandardCharsets.UTF_8);
 		Files.writeString(runDir.resolve("03-2.taskitems.md"), "# 목록", StandardCharsets.UTF_8);
-		WorkflowStepper flow = this.atStep("step32");
-		flow.step("step32");
-		assertThat(flow.currentStepId()).isEqualTo("step34");
-		flow.jumpTo("step32");
-		flow.step("step32");
-		assertThat(flow.currentStepId()).isEqualTo("step34");
-		flow.jumpTo("step32");
-		flow.step("step32");
+		WorkflowStepper flow = this.atStep("step34");
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp")).put("verificationAll", List.of());
+		for (int i = 0; i < 40; i++) {
+			this.chatModel.answer("고칠 것을 찾지 못했습니다.");
+		}
+		flow.step("step34");
+		int once = this.chatModel.prompts().size();
+		assertThat(once).isPositive();
+		flow.jumpTo("step34");
+		flow.step("step34");
+		assertThat(this.chatModel.prompts()).hasSize(once * 2);
+		flow.jumpTo("step34");
+		flow.step("step34");
+		assertThat(this.chatModel.prompts()).hasSize(once * 2);
 		assertThat(flow.currentStepId()).isEqualTo("step19");
 		// 한도를 다 쓴 것도 정상 판정이라 이력에 실패로 남지 않는다(2.6.1)
-		assertThat(this.lastHistory(flow, "step32").success()).isTrue();
+		assertThat(this.lastHistory(flow, "step34").success()).isTrue();
 
 		flow.step("step19");
 		flow.decide("재개발(서버 검증)", "다시 해 주세요");
-		flow.jumpTo("step32");
-		flow.step("step32");
-		assertThat(flow.currentStepId()).isEqualTo("step34");
+		flow.jumpTo("step34");
+		flow.step("step34");
+		assertThat(this.chatModel.prompts()).hasSize(once * 3);
 	}
 
 	@Test
