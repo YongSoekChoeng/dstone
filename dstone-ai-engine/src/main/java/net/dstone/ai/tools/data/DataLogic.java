@@ -132,10 +132,14 @@ public final class DataLogic {
 	 *             allIn        값이 모두 inList의 값 안에 있어야 한다(없는 값이 걸립니다)
 	 *             filesExist   값(파일 경로)마다 파일이 있어야 한다
 	 *             filesAbsent  값(파일 경로)마다 파일이 없어야 한다
+	 *             notEmpty     목록의 항목마다 field가 비어 있지 않아야 한다(빈 항목이 걸립니다)
+	 *             containedIn  항목마다 field 값이 inText 글 안에 그대로 들어 있어야 한다(빈칸은 빼고 견줍니다. 빈 값은 보지 않습니다)
 	 *   list      볼 목록
 	 *   where     목록에서 이 조건(필드 → 값)에 맞는 항목만 봅니다(없어도 됩니다)
 	 *   field     항목의 어느 필드를 값으로 볼지. 그 필드가 목록이면 안의 값을 하나씩 봅니다. 빼면 항목 자체가 값입니다.
 	 *   inList / inField   allIn에서 견줄 쪽의 목록과 필드
+	 *   inText    containedIn에서 찾을 글. 글 하나나 글 목록(목록이면 이어 붙여 봅니다)
+	 *   label     notEmpty·containedIn에서 걸린 항목을 무엇으로 보일지(필드 이름, 예: id). 빼면 몇 번째 항목인지
 	 *   message   걸렸을 때 보여 줄 말
 	 * 비어 있는 값은 보지 않습니다(예: 본뜰 파일이 없는 항목의 빈 경로).
 	 * 모르는 rule이면 IllegalArgumentException을 던집니다.
@@ -172,8 +176,30 @@ public final class DataLogic {
 						caught.add(value);
 					}
 				}
+			} else if ("notEmpty".equals(name)) {
+				if (isEmpty(rule.get("field"))) {
+					throw new IllegalArgumentException("notEmpty 규칙에는 field를 적습니다.");
+				}
+				List<Object> items = items(rule.get("list"), rule.get("where"));
+				for (int i = 0; i < items.size(); i++) {
+					if (isEmpty(get(items.get(i), text(rule.get("field"))))) {
+						caught.add(labelOf(items.get(i), rule.get("label"), i));
+					}
+				}
+			} else if ("containedIn".equals(name)) {
+				if (isEmpty(rule.get("field"))) {
+					throw new IllegalArgumentException("containedIn 규칙에는 field를 적습니다.");
+				}
+				String text = squeeze(joinText(rule.get("inText")));
+				List<Object> items = items(rule.get("list"), rule.get("where"));
+				for (int i = 0; i < items.size(); i++) {
+					Object value = get(items.get(i), text(rule.get("field")));
+					if (!isEmpty(value) && !text.contains(squeeze(text(value)))) {
+						caught.add(labelOf(items.get(i), rule.get("label"), i) + " \"" + text(value) + "\"");
+					}
+				}
 			} else {
-				throw new IllegalArgumentException("모르는 rule입니다: " + name + " (unique, allIn, filesExist, filesAbsent 중에서 적습니다)");
+				throw new IllegalArgumentException("모르는 rule입니다: " + name + " (unique, allIn, filesExist, filesAbsent, notEmpty, containedIn 중에서 적습니다)");
 			}
 			for (String value : caught) {
 				problems.add(message + ": " + value);
@@ -357,6 +383,44 @@ public final class DataLogic {
 			}
 		}
 		return result;
+	}
+
+	/** 목록에서 where에 맞는 항목만 돌려줍니다(null 항목은 뺍니다). */
+	@SuppressWarnings("unchecked")
+	static List<Object> items(Object list, Object where) {
+		List<Object> result = new ArrayList<>();
+		Map<String, Object> condition = where instanceof Map ? (Map<String, Object>) where : null;
+		for (Object item : list instanceof List ? (List<Object>) list : List.of()) {
+			if (item != null && matches(item, condition, null, null, null)) {
+				result.add(item);
+			}
+		}
+		return result;
+	}
+
+	/** 걸린 항목을 보일 이름입니다. label 필드 값이 있으면 그것, 없으면 "몇 번째 항목"입니다. */
+	private static String labelOf(Object item, Object label, int index) {
+		Object value = isEmpty(label) ? null : get(item, text(label));
+		return isEmpty(value) ? (index + 1) + "번째 항목" : text(value);
+	}
+
+	/** 글 하나나 글 목록을 줄바꿈으로 이어 붙입니다. 빈 값은 빈 글자입니다. */
+	private static String joinText(Object value) {
+		if (value instanceof List<?> list) {
+			StringBuilder joined = new StringBuilder();
+			for (Object one : list) {
+				if (!isEmpty(one)) {
+					joined.append(text(one)).append('\n');
+				}
+			}
+			return joined.toString();
+		}
+		return isEmpty(value) ? "" : text(value);
+	}
+
+	/** 빈칸(띄어쓰기, 줄바꿈)을 모두 뺍니다. 옮겨 적을 때 줄이 바뀌거나 띄어쓰기가 달라져도 같은 말로 보려는 것입니다. */
+	private static String squeeze(String value) {
+		return value == null ? "" : value.replaceAll("\\s+", "");
 	}
 
 	// =====================================================================================

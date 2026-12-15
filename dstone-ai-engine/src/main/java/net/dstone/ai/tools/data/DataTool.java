@@ -170,7 +170,8 @@ public class DataTool {
 	 */
 	@ReplaySafe(read = { "rules" })
 	@Tool(description = "규칙들로 값을 맞춰 보고 {ok, route(ok|problem), problems, text, feedback}을 돌려준다. 규칙마다 rule(unique: 값이 서로 달라야 함, allIn: 값이 모두 inList 안에 있어야 함, "
-		+ "filesExist: 그 경로에 파일이 있어야 함, filesAbsent: 없어야 함), list(볼 목록), where(볼 항목의 조건), field(값으로 볼 필드), inList/inField(allIn에서 견줄 쪽), message(걸렸을 때 보여 줄 말)를 적는다.")
+		+ "filesExist: 그 경로에 파일이 있어야 함, filesAbsent: 없어야 함, notEmpty: 항목마다 field가 비어 있지 않아야 함, containedIn: 항목마다 field 값이 inText 글 안에 그대로 있어야 함), "
+		+ "list(볼 목록), where(볼 항목의 조건), field(값으로 볼 필드), inList/inField(allIn에서 견줄 쪽), inText(containedIn에서 찾을 글이나 글 목록), label(걸린 항목을 보일 필드), message(걸렸을 때 보여 줄 말)를 적는다.")
 	public Map<String, Object> checkData(@ToolParam(description = "규칙 목록") List<Map<String, Object>> rules) {
 		try {
 			return DataLogic.checkResult(DataLogic.check(rules, new DataLogic.FileCheck() {

@@ -48,7 +48,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		+ " \"screens\": [{\"id\": \"S-01\", \"name\": \"목록\", \"entries\": [\"메뉴 게시판\"],"
 		+ " \"controls\": [{\"id\": \"S-01-C01\", \"label\": \"제목\", \"kind\": \"글\", \"rule\": \"필수\", \"basis\": \"명시\"}]}],"
 		+ " \"behaviors\": [{\"id\": \"B-01\", \"req\": \"R-01\", \"screen\": \"S-01\", \"kind\": \"동작\", \"when\": \"메뉴로 들어옴\","
-		+ " \"then\": \"목록을 조회한다\", \"message\": \"\", \"basis\": \"명시\", \"why\": \"이미지 게시판\", \"check\": \"목록이 보인다\"},"
+		+ " \"then\": \"목록을 조회한다\", \"message\": \"\", \"basis\": \"명시\", \"why\": \"이미지 게시판\", \"quote\": \"이미지 게시판\", \"check\": \"목록이 보인다\"},"
 		+ " {\"id\": \"B-02\", \"req\": \"R-01\", \"screen\": \"S-01\", \"kind\": \"동작\", \"when\": \"빈 줄 클릭\","
 		+ " \"then\": \"등록 팝업을 연다\", \"message\": \"\", \"basis\": \"함축\", \"why\": \"등록 기능\", \"check\": \"팝업이 열린다\"}],"
 		+ " \"questions\": [{\"id\": \"Q-01\", \"about\": \"B-02\", \"text\": \"빈 줄 클릭을 막을까요?\", \"default\": \"막지 않는다\"}],"
@@ -156,6 +156,36 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 규칙_행동의_예시와_명시_행동의_인용을_기계로_보고_한_번_고치게_한다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
+		Path folder = this.folder();
+		String rule = ", {\"id\": \"B-03\", \"req\": \"R-01\", \"screen\": \"S-01\", \"kind\": \"규칙\", \"when\": \"제목이 비었을 때\","
+			+ " \"then\": \"저장을 막는다\", \"message\": \"제목을 넣으세요\", \"basis\": \"함축\", \"why\": \"등록 기능\", \"check\": \"문구가 보인다\"EXAMPLES}],";
+		String examples = ", \"examples\": [{\"id\": \"B-03-예1\", \"case\": \"경계\", \"given\": \"제목 한 글자\", \"when\": \"저장\", \"expect\": \"저장된다\"}]";
+		// 규칙 행동에 예시가 없고, 명시 행동의 인용이 요청서에 없는 말이다
+		String broken = SPEC.replace("\"check\": \"팝업이 열린다\"}],", "\"check\": \"팝업이 열린다\"}" + rule.replace("EXAMPLES", ""))
+			.replace("\"quote\": \"이미지 게시판\"", "\"quote\": \"사진 게시판\"");
+		String fixed = SPEC.replace("\"check\": \"팝업이 열린다\"}],", "\"check\": \"팝업이 열린다\"}" + rule.replace("EXAMPLES", examples));
+		this.chatModel.answer(fixed);
+
+		WorkflowStepper flow = this.atStep("step88");
+		flow.put("spec", this.json(broken));
+		flow.step("step88");
+		flow.step("step89");
+		// step89의 fix가 걸린 것을 받아 한 번 고치고, 저장(step88)부터 다시 본다
+		assertThat(flow.currentStepId()).isEqualTo("step88");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0)))
+			.contains("예시(examples)가 없는 규칙 행동입니다").contains("B-03")
+			.contains("인용(quote)이 요청서와 사람의 결정에 그대로 없습니다").contains("B-01 \\\"사진 게시판\\\"");
+		flow.step("step88");
+		flow.step("step89");
+		assertThat(flow.currentStepId()).isEqualTo("step92");
+		flow.step("step92");
+		String doc = Files.readString(folder.resolve("01.customer_requirement.md"), StandardCharsets.UTF_8);
+		assertThat(doc).contains("| B-03-예1 | 경계 | 제목 한 글자 | 저장 | 저장된다 |").contains("B-01(명시): 이미지 게시판 — 인용: \"이미지 게시판\"");
+	}
+
+	@Test
 	void 재개발을_고르면_설계서와_목록을_다시_읽고_개발로_간다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		// 지난 재개발이 설계서와 목록을 고쳐 둔 상태입니다. state에는 고치기 전 내용이 남아 있습니다.
@@ -229,7 +259,8 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	void 리뷰_Agent는_사람의_결정을_근거로_받는다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		this.folder();
-		this.chatModel.answer(SPEC.replace("이미지 게시판", "외부 고객 회원가입"));
+		// 인용(quote)은 요청서의 말이어야 기계 검사를 지나므로 그대로 둔다
+		this.chatModel.answer(SPEC.replace("이미지 게시판", "외부 고객 회원가입").replace("\"quote\": \"외부 고객 회원가입\"", "\"quote\": \"이미지 게시판\""));
 		this.chatModel.answer("{\"pass\": true, \"reason\": \"문제 없음\"}");
 
 		WorkflowStepper flow = this.atStep("step06");

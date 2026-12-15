@@ -353,6 +353,28 @@ steps:
           inList: ${state.spec.behaviors}
           inField: screen
           message: 행동이 하나도 없는 화면입니다
+        - rule: notEmpty
+          list: ${state.spec.behaviors}
+          where: { kind: 규칙 }
+          field: examples
+          label: id
+          message: 예시(examples)가 없는 규칙 행동입니다. 경계, 도중에 바뀜, 대상 밖 사례를 2~4줄로 적으세요
+        - rule: notEmpty
+          list: ${state.spec.behaviors}
+          where: { basis: 명시 }
+          field: quote
+          label: id
+          message: 근거가 명시인데 인용(quote)이 없습니다
+        - rule: containedIn
+          list: ${state.spec.behaviors}
+          where: { basis: 명시 }
+          field: quote
+          inText:
+            - ${state.request}
+            - ${decisions:}
+            - ${state.spec.changes:}
+          label: id
+          message: 인용(quote)이 요청서와 사람의 결정에 그대로 없습니다. 원문을 고치지 말고 옮기거나, 원문에 없으면 근거를 함축이나 추정으로 바꾸세요
     save: specCheck
     next: step92
     onFailure: step92
@@ -424,7 +446,18 @@ steps:
 
         ### 행동의 근거
         {{#behaviors}}
-        - {{id}}({{basis}}): {{{why}}}
+        - {{id}}({{basis}}): {{{why}}}{{#quote}} — 인용: "{{{quote}}}"{{/quote}}
+        {{/behaviors}}
+
+        ### 규칙 행동의 예시
+        설계는 예시마다 확인 방법을 두고, 동작 검증은 예시 ID(B-05-예2)마다 따로 판정합니다.
+
+        | 예시 ID | 사례 | 주어진 데이터·상태 | 할 때 | 기대 결과 |
+        |---|---|---|---|---|
+        {{#behaviors}}
+        {{#examples}}
+        | {{id}} | {{case}} | {{given}} | {{when}} | {{expect}} |
+        {{/examples}}
         {{/behaviors}}
 
         ## 질문(결정 필요 사항)
