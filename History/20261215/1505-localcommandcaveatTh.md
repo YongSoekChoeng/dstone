@@ -655,3 +655,20 @@ step 10956 REVIEW step99 success=true 3s</event>
 ## 답변
 
 영향 후보 판정의 첫 건(`step100[0]`)이 6초 만에 끝났습니다. 나머지가 끝나고 승인 대기에 들어가면 정리해 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bzj7ulfku</task-id>
+<summary>Monitor event: "REQ-20261215-001 status, run and step changes"</summary>
+<event>step 10958 REVIEW step100[1] success=true 23s
+step 10959 REVIEW step100[2] success=true 23s</event>
+</task-notification>
+
+---
+
+## 답변
+
+판정이 3건째까지 끝났습니다(`step100[1]` 23초, `step100[2]` 23초). 마지막 1건이 남았고, 끝나면 승인 대기에 들어갑니다.
