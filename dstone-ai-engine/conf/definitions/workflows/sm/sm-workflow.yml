@@ -9,14 +9,15 @@
 #                → 승인에 보일 함축·추정과 질문 요약(step93, 94) → 문서 읽기(step04) → 리뷰(step05)
 #   17~20  영향도        분석서가 있으면 기준 사본과 비교해 명세가 바뀐 곳만 맞추고(step111, 38) 없으면 새로 씀(step08). 기준 사본 남기기(step108).
 #                승인하는 사람이 볼 수 있게 참고 기능 코드를 한 번 모음(step78, 79)
-#   21~29  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 fix로 다시 씀) → 검사(step104, 걸리면 fix로 표 고침) → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
+#   21~29  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 fix로 다시 씀) → 검사(step104, 걸리면 fix로 표 고침)
+#                → 표에 없는 행동이 기존 코드로 되는지 확인(step121, 122 forEach, 123: 안 되면 fix로 표에 더함) → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103)
 #   30~31  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
 #   32~34  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
 #   35~42  설계          설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step115, 117, 37) 없으면 새로 씀(step12) → 기준 사본 남기기(step113)
 #                → 형식·수정 필요 후보 확인(step50, 걸리면 fix로 고침) → 승인(step13)
 #   43~57  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86). 형식과 크기는 걸리면 같은 step의 fix로 고칩니다
-#   58~66  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → FAIL 확인(step36)
+#   58~66  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
 #   67~69  자동 수정      기동 실패 원인 확인(step30), 자동 수정(step34)
 #   70~74  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #   77     개발 승인(step19). [승인]이면 끝
@@ -189,7 +190,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.11.0
+version: 3.12.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -705,8 +706,8 @@ steps:
       maxRows: 10
     save: impactTargetCheck
     saveError: impactCandidatesError
-    next: step99
-    onFailure: step99
+    next: step121
+    onFailure: step121
     fix:
       name: 28-변경 대상 고치기
       agent: document-revise-agent
@@ -727,6 +728,81 @@ steps:
       saveError: impactFixError
       recheck: step98
 
+
+  - id: step121
+    name: 변경 대상에 없는 행동 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.spec.behaviors:}
+      notIn:
+        id: ${state.impactTargets:}
+      notInField: behavior
+    save: unchangedBehaviors
+    next: step122
+    onFailure: step99
+
+  - id: step122
+    name: 바꾸지 않는 행동이 기존 코드로 되는지 확인
+    type: AGENT
+    agent: sm-claim-check-agent
+    forEach: ${state.unchangedBehaviors}
+    with:
+      project_id: ${state.projectId}
+      source_dir: ${state.projectRevision.sourceRoot}
+      behavior: ${item}
+      changes: ${state.impactTargets:}
+      history: ${decisions:}
+    saveEach: claimChecks
+    next: step123
+    onFailure: step123
+
+  - id: step123
+    name: 바꾸지 않는 행동 확인 결과
+    type: TOOL
+    tool: checkData
+    with:
+      rules:
+        - rule: none
+          list: ${state.claimChecks:}
+          where: { result.verdict: 안 됨 }
+          label: result.line
+          message: 변경 대상에 없는데 기존 코드로 되지 않는 행동
+        - rule: none
+          list: ${state.claimChecks:}
+          where: { result.verdict: 확인 못 함 }
+          label: result.line
+          message: 기존 코드로 되는지 확인하지 못한 행동
+          notice: true
+        - rule: none
+          list: ${state.claimChecks:}
+          where: { success: false }
+          label: item.id
+          message: 확인하는 Agent가 실패한 행동
+          notice: true
+    save: claimCheck
+    next: step99
+    onFailure: step99
+    fix:
+      name: 변경 대상 표에 빠진 행동 더하기
+      agent: document-revise-agent
+      with:
+        project_id: ${state.projectId}
+        documents:
+          - ${input}/${state.now}/02.impact.md
+        request: ${state.request}
+        source_dir: ${state.projectRevision.sourceRoot}
+        instruction: |
+          아래 행동은 영향도분석서 '## 변경 대상' 표에 없어서 기존 코드가 이미 한다고 본 것인데, 코드를 읽어 보니 기존 코드로는 되지 않습니다.
+          줄마다 적힌 근거(파일:줄)를 보고, 그 행동을 만들려면 바꿔야 할 곳을 '## 변경 대상' 표에 한 줄씩 더하세요. 행동 ID 칸에 그 행동 ID를 적습니다.
+          이미 있는 줄은 고치지 않습니다. 코드를 처음부터 다시 분석하지 않습니다. 이름은 knowledge Tool로 확인한 것만 적습니다.
+          ${state.claimCheck.feedback}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: revision
+      saveError: claimFixError
+      recheck: step98
   - id: step99
     name: 23-영향 후보 모으기
     type: TOOL
@@ -864,6 +940,9 @@ steps:
         영향도분석서 '## 변경 대상' 표가 상한보다 깁니다(어느 줄을 뺄지는 사람이 정합니다) - 값을 읽기만 하는 줄이 있으면 [영향도 수정]에 적으세요: ${state.impactTargetCheck.notice:}
         영향 후보 판정(02-4.impact-judgement.md) - 수정 필요 후보는 설계에 들어갑니다. 판정이 다르면 [영향도 수정]에 후보 ID와 함께 적으세요: ${state.impactDigest:}
         영향 후보를 모으지 못했습니다(변경 대상 표나 분석 서버를 확인하세요): ${state.impactCandidatesError:}
+        변경 대상에 없는데 기존 코드로 되지 않는 행동(한 번 고친 뒤에도 남음) - 만들어야 하면 [영향도 수정]에 적으세요: ${state.claimCheck.problems:}
+        변경 대상에 없는 행동 가운데 기존 코드로 되는지 확인하지 못한 것 - 직접 확인하거나 [영향도 수정]에 적으세요: ${state.claimCheck.notices:}
+        변경 대상 표에 빠진 행동을 더하는 Agent가 실패했습니다(사유) - 표가 다르면 [영향도 수정]에 적으세요: ${state.claimFixError:}
     save: impactApproval
     routes:
       승인(설계진행): step10
@@ -1008,7 +1087,7 @@ steps:
     with:
       fileFullPath: ${input}/${state.now}/dev-resources
     saveError: compileError
-    clear: [verificationAll]
+    clear: [verificationAll, verifyGaps]
     next: step65
 
   - id: step17
@@ -1058,6 +1137,7 @@ steps:
       links:
         테스트 서버(마지막으로 반영한 코드): ${state.serverCheck.url:}
       notes:
+        확인 안 된 것(마지막 서버 검증 기준. 승인하기 전에 직접 확인하세요): ${state.verifyGaps.notices:}
         동작 검증을 끝내지 못함(이번 개발 결과를 확인한 것이 없습니다): ${state.verificationError:}
         환경 때문에 확인하지 못함(마지막 서버 검증): ${state.verification.environmentProblem:}
         테스트 서버 기동 실패(마지막 시도): ${state.serverError:}
@@ -1366,9 +1446,31 @@ steps:
       key: id
       mark: carried
     save: verificationAll
-    next: step36
+    next: step124
     onFailure: step19
 
+
+  - id: step124
+    name: 동작 검증에서 확인 안 된 것 모으기
+    type: TOOL
+    tool: checkData
+    with:
+      rules:
+        - rule: none
+          list: ${state.verificationAll:}
+          where: { result: PASS, observed: 코드만 }
+          label: id
+          message: 코드만 읽고 PASS로 낸 기준(실행해서 보지 않음)
+          notice: true
+        - rule: none
+          list: ${state.verificationAll:}
+          where: { result: BLOCKED }
+          label: id
+          message: 확인하지 못한 기준(BLOCKED, 이유는 검증 결과에)
+          notice: true
+    save: verifyGaps
+    next: step36
+    onFailure: step36
   - id: step36
     name: 66-실패한 완료 기준이 있는지
     type: TOOL
@@ -1805,6 +1907,11 @@ state:
   designBasisDiff: 기존 설계서의 기준 사본(03-1.design.basis/)과 지금 요구사항분석서·영향도분석서의 차이(step115, diffFiles의 답). route가 changed일 때만 step37이 맞춘다
   impactTargets: 영향도분석서 '## 변경 대상' 표의 줄들(step98, readMarkdownTable)
   impactTargetCheck: 변경 대상을 분석 결과에 비춘 검사(step104, knowledgeCheckTargets의 답 {ok, problems, hints, feedback})
+  unchangedBehaviors: 요구 명세의 행동 가운데 '## 변경 대상' 표(행동 ID 칸)에 한 번도 나오지 않은 것(step121). 기존 코드가 이미 한다고 본 행동
+  claimChecks: 그 행동마다 기존 코드로 되는지 확인한 기록(step122 forEach, 항목마다 {item, result{id, verdict, evidence, line}, success, error})
+  claimCheck: 확인 결과 정리(step123, checkData. problems = 기존 코드로 되지 않는 것, notices = 확인하지 못한 것). 승인 화면에 보인다
+  claimFixError: 변경 대상 표에 빠진 행동을 더하는 Agent(step123의 fix)가 실패한 사유
+  verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)
   impactCandidatesError: 변경 대상 표를 읽거나 영향 후보를 모으지 못한 이유(step98, 99)
   impactJudgeRecords: 영향 후보 판정의 반복마다 {item(후보), result(판정), error, success}(step100의 saveEach)

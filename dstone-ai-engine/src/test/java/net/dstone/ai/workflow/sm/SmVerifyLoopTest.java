@@ -199,9 +199,10 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.put("verification", Map.of("scenarios", List.of(Map.of("id", "TASK-02①", "result", "PASS"))));
 		flow.step("step62");
 
-		assertThat(flow.currentStepId()).isEqualTo("step36");
+		assertThat(flow.currentStepId()).isEqualTo("step124");
 		assertThat(flow.state("verificationAll")).isEqualTo(List.of(Map.of("id", "TASK-01 ①", "result", "PASS", "carried", true),
 			Map.of("id", "TASK-02①", "result", "PASS", "carried", false)));
+		flow.step("step124");
 		flow.step("step36");
 		assertThat(flow.currentStepId()).isEqualTo("step19");
 
@@ -209,6 +210,30 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step16");
 		assertThat(flow.currentStepId()).isEqualTo("step65");
 		assertThat(flow.state("verificationAll")).isNull();
+	}
+
+	/**
+	 * <pre>
+	 * 코드만 읽고 낸 PASS와 BLOCKED 기준을 개발완료 승인 화면 맨 위에 모으는지 봅니다(방법 4, 2026-12-15).
+	 * 검증 Agent는 기준마다 observed(화면 / 응답·DB 조회 / 코드만)를 적고, step124(checkData의 notice 규칙)가 모읍니다.
+	 * </pre>
+	 */
+	@Test
+	void 코드만_보고_낸_PASS와_BLOCKED는_승인_화면_맨_위에_보인다() {
+		WorkflowStepper flow = this.atStep("step124");
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "PASS", "observed", "화면"),
+			Map.of("id", "B-02", "result", "PASS", "observed", "코드만"),
+			Map.of("id", "B-03", "result", "BLOCKED", "observed", "화면")));
+		flow.step("step124");
+		assertThat(flow.currentStepId()).isEqualTo("step36");
+		assertThat(this.lastHistory(flow, "step124").success()).isTrue();
+		flow.step("step36");
+		flow.step("step19");
+
+		Map<String, List<String>> notes = this.pendingApproval(flow.execution()).notes();
+		String first = notes.keySet().iterator().next();
+		assertThat(first).startsWith("확인 안 된 것");
+		assertThat(notes.get(first)).containsExactly("코드만 읽고 PASS로 낸 기준(실행해서 보지 않음): B-02", "확인하지 못한 기준(BLOCKED, 이유는 검증 결과에): B-03");
 	}
 
 	@Test

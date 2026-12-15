@@ -175,4 +175,56 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat((String) flow.state("impactCandidatesError")).contains("변경 대상");
 		assertThat(this.chatModel.prompts()).hasSize(2);
 	}
+
+	/** 바꾸지 않는 행동 확인(방법 3)을 시작할 장면입니다. 변경 대상 표에는 B-01만 있습니다. */
+	private WorkflowStepper claimFlow() throws IOException {
+		Files.createDirectories(this.workDir.resolve(NOW));
+		WorkflowStepper flow = this.flow();
+		List<Object> behaviors = List.<Object>of(Map.of("id", "B-01", "kind", "동작", "when", "저장", "then", "금액을 나눈다", "check", "두 칸에 보인다"),
+			Map.of("id", "B-02", "kind", "규칙", "when", "주기가 바뀜", "then", "새 주기로 계산", "check", "금액이 맞다"));
+		flow.put("spec", Map.of("behaviors", behaviors)).put("request", "## 현업요청");
+		flow.put("impactTargets", List.of(Map.of("id", "T-01", "kind", "TABLE", "target", "TB_ORDER", "behavior", "B-01", "change", "나눈다")));
+		return flow.jumpTo("step121");
+	}
+
+	@Test
+	void 변경_대상에_없는_행동만_기존_코드로_되는지_확인하고_확인_못_한_것은_승인_화면에_보인다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		WorkflowStepper flow = this.claimFlow();
+		flow.step("step121");
+		assertThat((List<?>) flow.state("unchangedBehaviors")).hasSize(1);
+		assertThat(((Map<?, ?>) ((List<?>) flow.state("unchangedBehaviors")).get(0)).get("id")).isEqualTo("B-02");
+
+		this.chatModel.answer("{\"id\": \"B-02\", \"verdict\": \"확인 못 함\", \"evidence\": \"찾지 못함\", \"line\": \"B-02 확인 못 함 - 계산하는 곳을 찾지 못함\"}");
+		flow.step("step122");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("B-02").contains("새 주기로 계산");
+		flow.step("step123");
+
+		// 확인 못 함은 알림이라 고치지 않고 후보 모으기로 간다
+		assertThat(flow.currentStepId()).isEqualTo("step99");
+		assertThat(this.chatModel.prompts()).hasSize(1);
+		assertThat(String.valueOf(flow.stateMap("claimCheck").get("notices"))).isEqualTo("[" + "기존 코드로 되는지 확인하지 못한 행동: B-02 확인 못 함 - 계산하는 곳을 찾지 못함"+ "]");
+	}
+
+	@Test
+	void 기존_코드로_되지_않는_행동은_변경_대상_표에_더하게_하고_표부터_다시_읽는다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		WorkflowStepper flow = this.claimFlow();
+		Path impact = this.workDir.resolve(NOW).resolve("02.impact.md");
+		Files.writeString(impact, "# 영향도분석서\n\n## 변경 대상\n| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|\n"
+			+ "| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\n", StandardCharsets.UTF_8);
+		flow.step("step121");
+		this.chatModel.answer("{\"id\": \"B-02\", \"verdict\": \"안 됨\", \"evidence\": \"Calc.java:10\", \"line\": \"B-02 안 됨 - 현재 주기로만 계산, Calc.java 10줄\"}");
+		flow.step("step122");
+
+		// 문서 수정 Agent가 표에 줄을 더한다
+		this.chatModel.answerToolCalls("editFileTexts", "{\"filePath\": \"" + impact.toString().replace("\\", "/")
+			+ "\", \"edits\": [{\"before\": \"| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\", \"after\": \"| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\\n| T-02 | METHOD | a.Calc#run | /src/a/Calc.java | B-02 | 주기 이력으로 나눠 계산 |\"}]}");
+		this.chatModel.answer("T-02를 더했습니다.");
+		flow.step("step123");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("변경 대상에 없는데 기존 코드로 되지 않는 행동: B-02 안 됨 - 현재 주기로만 계산");
+		assertThat(flow.currentStepId()).isEqualTo("step98");
+		flow.step("step98");
+		assertThat((List<?>) flow.state("impactTargets")).hasSize(2);
+	}
 }

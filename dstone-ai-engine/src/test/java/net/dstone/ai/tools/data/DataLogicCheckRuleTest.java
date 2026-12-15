@@ -80,4 +80,46 @@ public class DataLogicCheckRuleTest {
 		assertThat(DataLogic.check(List.of(rule), NO_FILES)).containsExactly("notEmpty: 2번째 항목");
 	}
 
+	@Test
+	void none은_조건에_맞는_항목이_있으면_걸리고_notice면_알림으로만_둔다() {
+		List<Object> checks = List.<Object>of(Map.of("id", "B-01", "verdict", "안 됨", "line", "B-01 안 됨: 주기 칸을 읽지 않음"),
+			Map.of("id", "B-02", "verdict", "확인 못 함", "line", "B-02 확인 못 함: 코드를 찾지 못함"),
+			Map.of("id", "B-03", "verdict", "기존 코드로 됨", "line", "B-03 됨"));
+		Map<String, Object> broken = new LinkedHashMap<String, Object>();
+		broken.put("rule", "none");
+		broken.put("list", checks);
+		broken.put("where", Map.of("verdict", "안 됨"));
+		broken.put("label", "line");
+		broken.put("message", "기존 코드로 되지 않음");
+		Map<String, Object> unknown = new LinkedHashMap<String, Object>(broken);
+		unknown.put("where", Map.of("verdict", "확인 못 함"));
+		unknown.put("message", "확인하지 못함");
+		unknown.put("notice", Boolean.TRUE);
+
+		java.util.ArrayList<String> problems = new java.util.ArrayList<String>();
+		java.util.ArrayList<String> notices = new java.util.ArrayList<String>();
+		DataLogic.checkAll(List.of(broken, unknown), NO_FILES, problems, notices);
+		assertThat(problems).containsExactly("기존 코드로 되지 않음: B-01 안 됨: 주기 칸을 읽지 않음");
+		assertThat(notices).containsExactly("확인하지 못함: B-02 확인 못 함: 코드를 찾지 못함");
+
+		// 알림만 걸리면 route는 ok다
+		Map<String, Object> result = DataLogic.checkResult(List.of(), notices);
+		assertThat(result.get("route")).isEqualTo("ok");
+		assertThat(result.get("notices")).isEqualTo(notices);
+	}
+
+	@Test
+	void filterList의_notIn은_다른_목록의_필드에_나온_값을_쉼표로_나눠_뺀다() {
+		List<Object> behaviors = List.<Object>of(Map.of("id", "B-01"), Map.of("id", "B-02"), Map.of("id", "B-03"), Map.of("id", "B-04"));
+		List<Object> targets = List.<Object>of(Map.of("id", "T-01", "behavior", "B-01, B-03"), Map.of("id", "T-02", "behavior", " B-04 "), Map.of("id", "T-03"));
+		Map<String, Object> notIn = new LinkedHashMap<String, Object>();
+		notIn.put("id", targets);
+
+		List<Object> left = DataLogic.filter(behaviors, null, null, null, null, "id", null, notIn, "behavior");
+		assertThat(left).containsExactly("B-02");
+		// 다른 목록이 비었으면 아무것도 빼지 않는다
+		notIn.put("id", null);
+		assertThat(DataLogic.filter(behaviors, null, null, null, null, "id", null, notIn, "behavior")).hasSize(4);
+	}
+
 }

@@ -1,5 +1,6 @@
 package net.dstone.ai.tools.data;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,7 +49,7 @@ public class DataTool {
 	 */
 	@ReplaySafe
 	@Tool(description = "목록에서 조건에 맞는 항목만 골라 돌려준다. where(필드: 값 - 같아야 함), notEmpty(모두 비어 있지 않아야 하는 필드들), empty(모두 비어 있어야 하는 필드들), "
-		+ "anyNotEmpty(하나라도 비어 있지 않아야 하는 필드들)를 함께 적으면 모두 맞아야 한다. pick을 적으면 항목의 그 필드 값만 돌려준다. 필드는 a.b처럼 안쪽을 가리킬 수 있다.")
+		+ "anyNotEmpty(하나라도 비어 있지 않아야 하는 필드들), whereNot(필드: 값 - 같으면 뺌), notIn(필드: 다른 목록 - 거기 있으면 뺌, notInField로 다른 목록 항목의 필드를 고름, 쉼표로 이은 값은 나눔)를 함께 적으면 모두 맞아야 한다. pick을 적으면 항목의 그 필드 값만 돌려준다. 필드는 a.b처럼 안쪽을 가리킬 수 있다.")
 	public List<Object> filterList(
 			@ToolParam(required = false, description = "거를 목록. 비었으면(없음) 빈 목록으로 봅니다") List<Object> list,
 			@ToolParam(required = false, description = "필드 → 값. 그 필드의 값이 적은 값과 같은 항목만") Map<String, Object> where,
@@ -56,8 +57,10 @@ public class DataTool {
 			@ToolParam(required = false, description = "이 필드들이 모두 비어 있는 항목만") List<String> empty,
 			@ToolParam(required = false, description = "이 필드들 가운데 하나라도 비어 있지 않은 항목만") List<String> anyNotEmpty,
 			@ToolParam(required = false, description = "고른 항목에서 이 필드의 값만 돌려준다") String pick,
-			@ToolParam(required = false, description = "필드 → 값. 그 필드의 값이 적은 값과 같은 항목은 뺀다") Map<String, Object> whereNot) {
-		return DataLogic.filter(list, where, notEmpty, empty, anyNotEmpty, pick, whereNot);
+			@ToolParam(required = false, description = "필드 → 값. 그 필드의 값이 적은 값과 같은 항목은 뺀다") Map<String, Object> whereNot,
+			@ToolParam(required = false, description = "필드 → 다른 목록. 그 필드의 값이 다른 목록에 있으면 뺀다(쉼표로 이은 값은 나눠 본다)") Map<String, Object> notIn,
+			@ToolParam(required = false, description = "notIn의 다른 목록 항목이 맵일 때 볼 필드") String notInField) {
+		return DataLogic.filter(list, where, notEmpty, empty, anyNotEmpty, pick, whereNot, notIn, notInField);
 	}
 
 	/**
@@ -169,17 +172,20 @@ public class DataTool {
 	 * </pre>
 	 */
 	@ReplaySafe(read = { "rules" })
-	@Tool(description = "규칙들로 값을 맞춰 보고 {ok, route(ok|problem), problems, text, feedback}을 돌려준다. 규칙마다 rule(unique: 값이 서로 달라야 함, allIn: 값이 모두 inList 안에 있어야 함, "
-		+ "filesExist: 그 경로에 파일이 있어야 함, filesAbsent: 없어야 함, notEmpty: 항목마다 field가 비어 있지 않아야 함, containedIn: 항목마다 field 값이 inText 글 안에 그대로 있어야 함), "
+	@Tool(description = "규칙들로 값을 맞춰 보고 {ok, route(ok|problem), problems, text, feedback, notices}를 돌려준다. 규칙마다 rule(unique: 값이 서로 달라야 함, allIn: 값이 모두 inList 안에 있어야 함, "
+		+ "filesExist: 그 경로에 파일이 있어야 함, filesAbsent: 없어야 함, notEmpty: 항목마다 field가 비어 있지 않아야 함, containedIn: 항목마다 field 값이 inText 글 안에 그대로 있어야 함, none: where에 맞는 항목이 없어야 함), notice(true면 걸려도 문제가 아니라 notices에만 담음), "
 		+ "list(볼 목록), where(볼 항목의 조건), field(값으로 볼 필드), inList/inField(allIn에서 견줄 쪽), inText(containedIn에서 찾을 글이나 글 목록), label(걸린 항목을 보일 필드), message(걸렸을 때 보여 줄 말)를 적는다.")
 	public Map<String, Object> checkData(@ToolParam(description = "규칙 목록") List<Map<String, Object>> rules) {
 		try {
-			return DataLogic.checkResult(DataLogic.check(rules, new DataLogic.FileCheck() {
+			List<String> problems = new ArrayList<>();
+			List<String> notices = new ArrayList<>();
+			DataLogic.checkAll(rules, new DataLogic.FileCheck() {
 				@Override
 				public boolean exists(String path) {
 					return DataTool.this.fileTool.isFileExist(path);
 				}
-			}));
+			}, problems, notices);
+			return DataLogic.checkResult(problems, notices);
 		} catch (IllegalArgumentException e) {
 			Map<String, Object> result = new LinkedHashMap<>();
 			result.put("success", false);

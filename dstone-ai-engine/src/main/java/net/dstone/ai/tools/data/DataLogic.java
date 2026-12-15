@@ -64,14 +64,69 @@ public final class DataLogic {
 	 */
 	public static List<Object> filter(List<Object> list, Map<String, Object> where, List<String> notEmpty, List<String> empty, List<String> anyNotEmpty, String pick,
 		Map<String, Object> whereNot) {
+		return filter(list, where, notEmpty, empty, anyNotEmpty, pick, whereNot, null, null);
+	}
+
+	/**
+	 * <pre>
+	 * filter에 notIn을 더한 것입니다. notIn은 필드 → 다른 목록이고, 항목의 그 필드 값이 다른 목록에 있으면 뺍니다.
+	 * 다른 목록의 항목이 맵이면 notInField 필드의 값을 씁니다. 값이 "B-01, B-02"처럼 쉼표로 이어져 있으면 나눠서 봅니다.
+	 * 예: 요구 명세의 행동 가운데 변경 대상 표(행동 ID 칸)에 한 번도 나오지 않은 것만 고를 때.
+	 * </pre>
+	 *
+	 * @param notIn      필드 → 다른 목록
+	 * @param notInField 다른 목록의 항목이 맵일 때 볼 필드(a.b처럼 안쪽도 됨)
+	 */
+	public static List<Object> filter(List<Object> list, Map<String, Object> where, List<String> notEmpty, List<String> empty, List<String> anyNotEmpty, String pick,
+		Map<String, Object> whereNot, Map<String, Object> notIn, String notInField) {
+		Map<String, Set<String>> excluded = excludedValues(notIn, notInField);
 		List<Object> result = new ArrayList<>();
 		for (Object item : list == null ? List.of() : list) {
-			if (item == null || !matches(item, where, notEmpty, empty, anyNotEmpty) || sameAsAny(item, whereNot)) {
+			if (item == null || !matches(item, where, notEmpty, empty, anyNotEmpty) || sameAsAny(item, whereNot) || inExcluded(item, excluded)) {
 				continue;
 			}
 			result.add(pick == null || pick.isBlank() ? item : get(item, pick));
 		}
 		return result;
+	}
+
+	/** notIn의 다른 목록들을 "필드 → 뺄 값들"로 펼칩니다. 쉼표로 이은 값은 나누고 앞뒤 빈칸을 뺍니다. */
+	@SuppressWarnings("unchecked")
+	private static Map<String, Set<String>> excludedValues(Map<String, Object> notIn, String notInField) {
+		Map<String, Set<String>> excluded = new LinkedHashMap<>();
+		if (notIn == null) {
+			return excluded;
+		}
+		for (Map.Entry<String, Object> entry : notIn.entrySet()) {
+			Set<String> values = new LinkedHashSet<>();
+			Object others = entry.getValue();
+			for (Object other : others instanceof List ? (List<Object>) others : java.util.Collections.singletonList(others)) {
+				Object value = other instanceof Map && notInField != null && !notInField.isBlank() ? get(other, notInField) : other;
+				for (Object one : value instanceof List ? (List<Object>) value : java.util.Collections.singletonList(value)) {
+					if (isEmpty(one)) {
+						continue;
+					}
+					for (String part : text(one).split(",")) {
+						if (!part.isBlank()) {
+							values.add(part.strip());
+						}
+					}
+				}
+			}
+			excluded.put(entry.getKey(), values);
+		}
+		return excluded;
+	}
+
+	/** 항목의 필드 값이 뺄 값에 있는지 봅니다. */
+	private static boolean inExcluded(Object item, Map<String, Set<String>> excluded) {
+		for (Map.Entry<String, Set<String>> entry : excluded.entrySet()) {
+			Object value = get(item, entry.getKey());
+			if (value != null && entry.getValue().contains(text(value).strip())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** 항목의 필드 값이 적은 값과 같은 것이 하나라도 있는지 봅니다. */
@@ -134,6 +189,7 @@ public final class DataLogic {
 	 *             filesAbsent  값(파일 경로)마다 파일이 없어야 한다
 	 *             notEmpty     목록의 항목마다 field가 비어 있지 않아야 한다(빈 항목이 걸립니다)
 	 *             containedIn  항목마다 field 값이 inText 글 안에 그대로 들어 있어야 한다(빈칸은 빼고 견줍니다. 빈 값은 보지 않습니다)
+	 *             none         목록에 (where에 맞는) 항목이 하나도 없어야 한다(있는 항목마다 걸립니다)
 	 *   list      볼 목록
 	 *   where     목록에서 이 조건(필드 → 값)에 맞는 항목만 봅니다(없어도 됩니다)
 	 *   field     항목의 어느 필드를 값으로 볼지. 그 필드가 목록이면 안의 값을 하나씩 봅니다. 빼면 항목 자체가 값입니다.
@@ -141,6 +197,7 @@ public final class DataLogic {
 	 *   inText    containedIn에서 찾을 글. 글 하나나 글 목록(목록이면 이어 붙여 봅니다)
 	 *   label     notEmpty·containedIn에서 걸린 항목을 무엇으로 보일지(필드 이름, 예: id). 빼면 몇 번째 항목인지
 	 *   message   걸렸을 때 보여 줄 말
+	 *   notice    true면 이 규칙에 걸린 것은 문제로 치지 않고 알림으로만 둡니다(checkAll의 notices. route를 problem으로 만들지 않음)
 	 * 비어 있는 값은 보지 않습니다(예: 본뜰 파일이 없는 항목의 빈 경로).
 	 * 모르는 rule이면 IllegalArgumentException을 던집니다.
 	 * </pre>
@@ -150,6 +207,23 @@ public final class DataLogic {
 	 */
 	public static List<String> check(List<Map<String, Object>> rules, FileCheck fileCheck) {
 		List<String> problems = new ArrayList<>();
+		List<String> notices = new ArrayList<>();
+		checkAll(rules, fileCheck, problems, notices);
+		problems.addAll(notices);
+		return problems;
+	}
+
+	/**
+	 * <pre>
+	 * check와 같지만, notice: true인 규칙에 걸린 문장은 notices에 따로 담습니다.
+	 * </pre>
+	 *
+	 * @param rules     규칙 목록
+	 * @param fileCheck 파일이 있는지 알려 주는 것
+	 * @param problems  문제로 걸린 문장을 담을 곳
+	 * @param notices   알림으로만 둘 문장을 담을 곳
+	 */
+	public static void checkAll(List<Map<String, Object>> rules, FileCheck fileCheck, List<String> problems, List<String> notices) {
 		for (Map<String, Object> rule : rules == null ? List.<Map<String, Object>>of() : rules) {
 			String name = text(rule.get("rule"));
 			String message = isEmpty(rule.get("message")) ? name : text(rule.get("message"));
@@ -198,14 +272,19 @@ public final class DataLogic {
 						caught.add(labelOf(items.get(i), rule.get("label"), i) + " \"" + text(value) + "\"");
 					}
 				}
+			} else if ("none".equals(name)) {
+				List<Object> items = items(rule.get("list"), rule.get("where"));
+				for (int i = 0; i < items.size(); i++) {
+					caught.add(labelOf(items.get(i), rule.get("label"), i));
+				}
 			} else {
-				throw new IllegalArgumentException("모르는 rule입니다: " + name + " (unique, allIn, filesExist, filesAbsent, notEmpty, containedIn 중에서 적습니다)");
+				throw new IllegalArgumentException("모르는 rule입니다: " + name + " (unique, allIn, filesExist, filesAbsent, notEmpty, containedIn, none 중에서 적습니다)");
 			}
+			boolean notice = "true".equals(text(rule.get("notice")).strip());
 			for (String value : caught) {
-				problems.add(message + ": " + value);
+				(notice ? notices : problems).add(message + ": " + value);
 			}
 		}
-		return problems;
 	}
 
 	/**
@@ -347,7 +426,20 @@ public final class DataLogic {
 	 *   problems  걸린 문장 목록
 	 *   text      문서에 넣을 글자("문제 없음" 또는 "- 문장" 줄들)
 	 *   feedback  Agent에게 다시 시킬 때 넘길 글자(걸린 것이 없으면 빈 글자. "문제 없음"을 지적 사항으로 넘기지 않으려고 따로 둡니다)
+	 *   notices   알림으로만 둔 문장 목록(notice: true인 규칙. 없으면 빈 목록)
 	 * </pre>
+	 *
+	 * @param problems 걸린 문장 목록
+	 * @param notices  알림으로만 둔 문장 목록(null이면 빈 목록)
+	 */
+	public static Map<String, Object> checkResult(List<String> problems, List<String> notices) {
+		Map<String, Object> result = checkResult(problems);
+		result.put("notices", notices == null ? new ArrayList<String>() : notices);
+		return result;
+	}
+
+	/**
+	 * 걸린 문장 목록을 Workflow가 쓸 값으로 만듭니다(알림 없음). 모양은 checkResult(problems, notices)와 같습니다.
 	 *
 	 * @param problems 걸린 문장 목록
 	 */
