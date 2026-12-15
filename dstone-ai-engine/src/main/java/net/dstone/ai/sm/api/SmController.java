@@ -46,6 +46,7 @@ import net.dstone.ai.sm.request.SmStatus;
 import net.dstone.ai.sm.run.SmRunService;
 import net.dstone.ai.sm.security.SmUser;
 import net.dstone.ai.sm.split.SmSplitService;
+import net.dstone.common.annotation.NoAspectLog;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.web.console.ConsoleLoginFilter;
 import net.dstone.common.web.console.SessionUser;
@@ -60,6 +61,7 @@ import net.dstone.common.web.console.management.ConsoleManagementService;
  */
 @RestController
 @RequestMapping("/console/sm")
+@NoAspectLog
 public class SmController extends BaseObject {
 
 	@Autowired

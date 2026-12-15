@@ -21,27 +21,27 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
-
-import net.dstone.ai.runtime.metrics.ExecutionMetricStore;
-import net.dstone.ai.api.dto.WorkFlowFileContent;
+import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.api.dto.RewindPoint;
 import net.dstone.ai.api.dto.WorkFlowDecisionRequest;
-import net.dstone.ai.api.dto.WorkFlowRewindRequest;
 import net.dstone.ai.api.dto.WorkFlowExecutionDetail;
 import net.dstone.ai.api.dto.WorkFlowExecutionPage;
 import net.dstone.ai.api.dto.WorkFlowExecutionSummary;
+import net.dstone.ai.api.dto.WorkFlowFileContent;
 import net.dstone.ai.api.dto.WorkFlowFileSaveRequest;
+import net.dstone.ai.api.dto.WorkFlowRewindRequest;
 import net.dstone.ai.api.service.WorkFlowDeliverableService;
 import net.dstone.ai.api.service.WorkFlowExecutionService;
 import net.dstone.ai.api.service.WorkFlowFileService;
 import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.security.ExecutionAccess;
-import net.dstone.common.utils.StringUtil;
-import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.common.security.RequesterContext;
+import net.dstone.ai.runtime.metrics.ExecutionMetricStore;
 import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
+import net.dstone.common.annotation.NoAspectLog;
 import net.dstone.common.biz.BaseController;
+import net.dstone.common.utils.StringUtil;
 
 /**
  * Workflow 실행이 지금 어떤 상태인지, 지금까지 어떻게 진행되었는지 조회하고, 사람의 승인이 필요한
@@ -56,6 +56,7 @@ import net.dstone.common.biz.BaseController;
  */
 @RestController
 @RequestMapping("/api/ai/workflow/executions")
+@NoAspectLog
 public class WorkFlowExecutionController extends BaseController {
 	@Autowired
 	private ExecutionMetricStore metricStore;

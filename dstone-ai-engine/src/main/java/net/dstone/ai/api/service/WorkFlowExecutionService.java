@@ -41,6 +41,7 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
 import net.dstone.ai.runtime.workflow.file.FileAccessRule;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileEntry;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileStore;
+import net.dstone.common.annotation.NoAspectLog;
 import net.dstone.common.biz.BaseService;
 import net.dstone.common.utils.StringUtil;
 
@@ -61,6 +62,7 @@ import net.dstone.common.utils.StringUtil;
  * 같은 실행에 버튼을 두 번 누르거나 두 사람이 동시에 눌러도 한 번만 성공하고, 나머지는 409로 거절됩니다.
  */
 @Service
+@NoAspectLog
 public class WorkFlowExecutionService extends BaseService {
 
 	@Autowired

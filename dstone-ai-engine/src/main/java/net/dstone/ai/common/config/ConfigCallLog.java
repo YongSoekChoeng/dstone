@@ -1,27 +1,16 @@
 package net.dstone.ai.common.config;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Function;
 
 import org.apache.logging.log4j.ThreadContext;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
-import org.jspecify.annotations.Nullable;
-import org.springframework.ai.chat.client.ChatClientMessageAggregator;
-import org.springframework.ai.chat.client.ChatClientRequest;
-import org.springframework.ai.chat.client.ChatClientResponse;
-import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
-import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
-import org.springframework.ai.chat.client.advisor.api.StreamAdvisor;
-import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
-import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
-import org.springframework.ai.util.JacksonUtils;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.stereotype.Component;
 
@@ -29,16 +18,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import net.dstone.ai.common.definition.agent.AgentDefinition;
 import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
-import net.dstone.ai.common.exec.ExecContext;
-import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
-import net.dstone.common.config.ConfigProperty;
 import net.dstone.common.core.BaseObject;
-import net.dstone.common.utils.ConvertUtil;
-import net.dstone.common.utils.DateUtil;
-import net.dstone.common.utils.FileUtil;
-import net.dstone.common.utils.SpringUtil;
 import net.dstone.common.utils.StringUtil;
-import reactor.core.publisher.Flux;
 
 /**
  * <pre>
@@ -80,6 +61,20 @@ public class ConfigCallLog extends BaseObject {
 		String line = "\n" + StringUtil.ifEmpty(space, "") + SAPERATE_LINE + "\n";
 		return line;
 	}
+	
+	private boolean isNoLogClass(ProceedingJoinPoint joinPoint) {
+		boolean isNoLogClass = false;
+		try {
+			Class<?> targetClass = joinPoint.getTarget().getClass();
+			Annotation noAspectLog = targetClass.getAnnotation(net.dstone.common.annotation.NoAspectLog.class);
+			if( noAspectLog != null ) {
+				isNoLogClass = true;
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		return isNoLogClass;
+	}
 
 	/**
 	 * <pre>
@@ -96,9 +91,10 @@ public class ConfigCallLog extends BaseObject {
 	 */
 	@Around("execution(* net.dstone.ai.*..*Controller.*(..))" + " && !" + NO_LOG_REGEX)
 	public Object doControllerProfiling(ProceedingJoinPoint joinPoint) throws Throwable {
-		this.sysout("\n\n||===================================== [" + joinPoint.getTarget().getClass().getName() + "] START ======================================||");
-		this.info("+->[CONTROLLER] {" + this.trimParams( signatureLog(joinPoint)) + "}");
-
+		if(!isNoLogClass(joinPoint)) {
+			this.sysout("\n\n||===================================== [" + joinPoint.getTarget().getClass().getName() + "] START ======================================||");
+			this.info("+->[CONTROLLER] {" + this.trimParams( signatureLog(joinPoint)) + "}");
+		}
 		/*****************************************************************************************************
 		 * 컨트롤러가 호출되면 먼저 응답 헤더 successYn 값을 "Y"(성공)로 미리 세팅해 둡니다.
 		 * 만약 컨트롤러 로직 안에서 오류가 생겨 setErrCd()가 호출되면 이 값이 "N"으로 바뀌고,
@@ -118,7 +114,9 @@ public class ConfigCallLog extends BaseObject {
 		 * 이제 원래 컨트롤러 메소드를 실제로 실행합니다.
 		 *****************************************************************************************************/
 		Object retObj = joinPoint.proceed();
-		this.sysout("||===================================== [" + joinPoint.getTarget().getClass().getName() + "] END ======================================||\n");
+		if(!isNoLogClass(joinPoint)) {
+			this.sysout("||===================================== [" + joinPoint.getTarget().getClass().getName() + "] END ======================================||\n");
+		}
 		return retObj;
 	}
 
@@ -137,7 +135,9 @@ public class ConfigCallLog extends BaseObject {
 	 */
 	@Around("execution(* net.dstone.ai.api.*..*Service*.*(..))" + " && !" + NO_LOG_REGEX)
 	public Object doServiceProfiling(ProceedingJoinPoint joinPoint) throws Throwable {
-		this.info("+--->[SERVICE ] {" + this.trimParams( signatureLog(joinPoint)) + "}");
+		if(!isNoLogClass(joinPoint)) {
+			this.info("+--->[SERVICE ] {" + this.trimParams( signatureLog(joinPoint)) + "}");
+		}
 		return joinPoint.proceed();
 	}
 
@@ -157,6 +157,9 @@ public class ConfigCallLog extends BaseObject {
 	public Object doDaoProfiling(ProceedingJoinPoint joinPoint) throws Throwable {
 		Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
 		boolean noLog = method.getAnnotation(net.dstone.common.annotation.NoAspectLog.class) != null;
+		if(!noLog) {
+			noLog = isNoLogClass(joinPoint);
+		}
 		try {
 			if (noLog) {
 				ThreadContext.put("SUPPRESS_SQL_LOG", "Y");
@@ -195,34 +198,38 @@ public class ConfigCallLog extends BaseObject {
 		String stopWatchId = net.dstone.common.utils.DateUtil.getToDate("yyyyMMddHHmmssSSS");
 		net.dstone.common.utils.DateUtil.stopWatchStartStr(stopWatchId);
 
-		log.append("\n");
-		log.append(getSaperateLine(""));
-		log.append("[WorkFlowExecutor - "+identity+"]"+calleeInfo+" Start !!!" );
-		log.append("\n");
-		log.append("<input>");
-		log.append("\n");
-		log.append(this.trimParams(this.buildParamInfo(joinPoint)));
-		log.append("\n");
-		log.append("</input>");
-		log.append(getSaperateLine(""));
-		this.info(log.toString());
+		if(!isNoLogClass(joinPoint)) {
+			log.append("\n");
+			log.append(getSaperateLine(""));
+			log.append("[WorkFlowExecutor - "+identity+"]"+calleeInfo+" Start !!!" );
+			log.append("\n");
+			log.append("<input>");
+			log.append("\n");
+			log.append(this.trimParams(this.buildParamInfo(joinPoint)));
+			log.append("\n");
+			log.append("</input>");
+			log.append(getSaperateLine(""));
+			this.info(log.toString());
+		}
 		
 		output = joinPoint.proceed();
 
 		Map<String, String> stopWatchMap = net.dstone.common.utils.DateUtil.stopWatchEndMap(stopWatchId);
 		
-		log.setLength(0);
-		log.append("\n");
-		log.append(getSaperateLine(""));
-		log.append("[WorkFlowExecutor - "+identity+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]" );
-		log.append("\n");
-		log.append("<output>");
-		log.append("\n");
-		log.append(this.trimParams(output.toString()));
-		log.append("\n");
-		log.append("</output>");
-		log.append(getSaperateLine(""));
-		this.info(log.toString());
+		if(!isNoLogClass(joinPoint)) {
+			log.setLength(0);
+			log.append("\n");
+			log.append(getSaperateLine(""));
+			log.append("[WorkFlowExecutor - "+identity+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]" );
+			log.append("\n");
+			log.append("<output>");
+			log.append("\n");
+			log.append(this.trimParams(output.toString()));
+			log.append("\n");
+			log.append("</output>");
+			log.append(getSaperateLine(""));
+			this.info(log.toString());
+		}
 		
 		return output;
 	}
@@ -264,33 +271,37 @@ public class ConfigCallLog extends BaseObject {
 		String stopWatchId = net.dstone.common.utils.DateUtil.getToDate("yyyyMMddHHmmssSSS");
 		net.dstone.common.utils.DateUtil.stopWatchStartStr(stopWatchId);
 
-		log.append(T).append("\n");
-		log.append(T).append(getSaperateLine(T));
-		log.append(T).append("[StepExecutor - "+identity+"]"+calleeInfo+" Start !!!" );
-		log.append(T).append("\n");
-		log.append(T).append("<input>");
-		log.append(T).append("\n");
-		log.append(T).append(this.trimParams(this.buildParamInfo(joinPoint)));
-		log.append(T).append("\n");
-		log.append(T).append("</input>");
-		this.info(log.toString());
+		if(!isNoLogClass(joinPoint)) {
+			log.append(T).append("\n");
+			log.append(T).append(getSaperateLine(T));
+			log.append(T).append("[StepExecutor - "+identity+"]"+calleeInfo+" Start !!!" );
+			log.append(T).append("\n");
+			log.append(T).append("<input>");
+			log.append(T).append("\n");
+			log.append(T).append(this.trimParams(this.buildParamInfo(joinPoint)));
+			log.append(T).append("\n");
+			log.append(T).append("</input>");
+			this.info(log.toString());
+		}
 		
 		output = joinPoint.proceed();
 
 		Map<String, String> stopWatchMap = net.dstone.common.utils.DateUtil.stopWatchEndMap(stopWatchId);
 		
-		log.append(T).setLength(0);
-		log.append(T).append("\n");
-		log.append(T).append("<output>");
-		log.append(T).append("\n");		
-		log.append(T).append(this.trimParams(output.toString()));
-		log.append(T).append("\n");
-		log.append(T).append("</output>");
-		log.append(T).append("\n");
-		log.append(T).append("[StepExecutor - "+identity+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]" );
-		log.append(T).append(getSaperateLine(T));
-		log.append(T).append("\n");
-		this.info(log.toString());
+		if(!isNoLogClass(joinPoint)) {
+			log.append(T).setLength(0);
+			log.append(T).append("\n");
+			log.append(T).append("<output>");
+			log.append(T).append("\n");		
+			log.append(T).append(this.trimParams(output.toString()));
+			log.append(T).append("\n");
+			log.append(T).append("</output>");
+			log.append(T).append("\n");
+			log.append(T).append("[StepExecutor - "+identity+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]" );
+			log.append(T).append(getSaperateLine(T));
+			log.append(T).append("\n");
+			this.info(log.toString());
+		}
 		
 		return output;
 	}
@@ -317,34 +328,38 @@ public class ConfigCallLog extends BaseObject {
 		String stopWatchId = net.dstone.common.utils.DateUtil.getToDate("yyyyMMddHHmmssSSS");
 		net.dstone.common.utils.DateUtil.stopWatchStartStr(stopWatchId);
 
-		log.append(TT).append("\n");
-		log.append(TT).append(getSaperateLine(TT));
-		log.append(TT).append("[AgentExecutor - "+identity+"]"+calleeInfo+" Start !!!" );
-		log.append(TT).append("\n");
-		log.append(TT).append("<input>");
-		log.append(TT).append("\n");
-		log.append(TT).append(this.trimParams(this.buildParamInfo(joinPoint)));
-		log.append(TT).append("\n");
-		log.append(TT).append("</input>");
-		log.append(TT).append(getSaperateLine(TT));
-		this.info(log.toString());
+		if(!isNoLogClass(joinPoint)) {
+			log.append(TT).append("\n");
+			log.append(TT).append(getSaperateLine(TT));
+			log.append(TT).append("[AgentExecutor - "+identity+"]"+calleeInfo+" Start !!!" );
+			log.append(TT).append("\n");
+			log.append(TT).append("<input>");
+			log.append(TT).append("\n");
+			log.append(TT).append(this.trimParams(this.buildParamInfo(joinPoint)));
+			log.append(TT).append("\n");
+			log.append(TT).append("</input>");
+			log.append(TT).append(getSaperateLine(TT));
+			this.info(log.toString());
+		}
 		
 		output = joinPoint.proceed();
 		
 		Map<String, String> stopWatchMap = net.dstone.common.utils.DateUtil.stopWatchEndMap(stopWatchId);
 		
-		log.append(TT).setLength(0);
-		log.append(TT).append("\n");
-		log.append(TT).append(getSaperateLine(TT));
-		log.append(TT).append("<output>");
-		log.append(TT).append("\n");	
-		log.append(TT).append(this.trimParams(output.toString()));
-		log.append(TT).append("\n");
-		log.append(TT).append("</output>");
-		log.append(TT).append("\n");
-		log.append(TT).append("[AgentExecutor - "+identity+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]" );
-		log.append(TT).append(getSaperateLine(TT));
-		this.info(log.toString());
+		if(!isNoLogClass(joinPoint)) {
+			log.append(TT).setLength(0);
+			log.append(TT).append("\n");
+			log.append(TT).append(getSaperateLine(TT));
+			log.append(TT).append("<output>");
+			log.append(TT).append("\n");	
+			log.append(TT).append(this.trimParams(output.toString()));
+			log.append(TT).append("\n");
+			log.append(TT).append("</output>");
+			log.append(TT).append("\n");
+			log.append(TT).append("[AgentExecutor - "+identity+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]" );
+			log.append(TT).append(getSaperateLine(TT));
+			this.info(log.toString());
+		}
 
 		return output;
 	}
@@ -392,32 +407,36 @@ public class ConfigCallLog extends BaseObject {
 		String stopWatchId = net.dstone.common.utils.DateUtil.getToDate("yyyyMMddHHmmssSSS");
 		net.dstone.common.utils.DateUtil.stopWatchStartStr(stopWatchId);
 
-		log.append(TTT).append("\n");
-		log.append(TTT).append(getSaperateLine(TTT));
-		log.append(TTT).append("[Tools - "+toolName+"]"+calleeInfo+" Start !!!" );
-		log.append(TTT).append("\n");
-		log.append(TTT).append("<input>");
-		log.append(TTT).append("\n");
-		log.append(TTT).append(this.trimParams(this.buildParamInfo(joinPoint)));
-		log.append(TTT).append("\n");
-		log.append(TTT).append("</input>");
-		this.info(log.append(TTT).toString());
+		if(!isNoLogClass(joinPoint)) {
+			log.append(TTT).append("\n");
+			log.append(TTT).append(getSaperateLine(TTT));
+			log.append(TTT).append("[Tools - "+toolName+"]"+calleeInfo+" Start !!!" );
+			log.append(TTT).append("\n");
+			log.append(TTT).append("<input>");
+			log.append(TTT).append("\n");
+			log.append(TTT).append(this.trimParams(this.buildParamInfo(joinPoint)));
+			log.append(TTT).append("\n");
+			log.append(TTT).append("</input>");
+			this.info(log.append(TTT).toString());
+		}
 		
 		Object output = joinPoint.proceed();
 
 		Map<String, String> stopWatchMap = net.dstone.common.utils.DateUtil.stopWatchEndMap(stopWatchId);
 		
-		log.append(TTT).setLength(0);
-		log.append(TTT).append("\n");
-		log.append(TTT).append("<output>");
-		log.append(TTT).append("\n");	
-		log.append(TTT).append(this.trimParams(output.toString()));
-		log.append(TTT).append("\n");
-		log.append(TTT).append("</output>");
-		log.append(TTT).append("\n");
-		log.append(TTT).append("[Tools - "+toolName+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]"  );
-		log.append(TTT).append(getSaperateLine(TTT));
-		this.info(log.append(TTT).toString());
+		if(!isNoLogClass(joinPoint)) {
+			log.append(TTT).setLength(0);
+			log.append(TTT).append("\n");
+			log.append(TTT).append("<output>");
+			log.append(TTT).append("\n");	
+			log.append(TTT).append(this.trimParams(output.toString()));
+			log.append(TTT).append("\n");
+			log.append(TTT).append("</output>");
+			log.append(TTT).append("\n");
+			log.append(TTT).append("[Tools - "+toolName+"]"+calleeInfo+" End !!!" + " 소요시간["+ stopWatchMap.get("elapsedTime") +"]"  );
+			log.append(TTT).append(getSaperateLine(TTT));
+			this.info(log.append(TTT).toString());
+		}
 		
 		return output;
 	}
