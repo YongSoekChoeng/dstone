@@ -1398,3 +1398,21 @@ B-03을 이번에 고치지 않으면 운영에서 지급 금액이 틀어집니
 감시 시간이 끝나서 다시 걸었습니다. 처음에 현재 상태가 한 줄 더 찍힐 수 있는데, 새로 바뀐 것은 아닙니다.
 
 본 실행은 아직 **개발완료 승인**에서 dev1을 기다리고 있습니다. 앞에서 드린 엔진 개선안(1번 변경 없는 행동 판정, 2번 Skill 항목 추가)을 진행할지는 알려 주시면 그때 시작하겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bcft0oab4</task-id>
+<summary>Monitor event: "REQ-20261215-001 진행 (step·상태·질문)"</summary>
+<event>실행상태: REVIEW:cccbf579:FAILED err=step[step06]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, REVIEW:eaf86b7d:FAILED err=step[step09]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"}, MAIN:51a11d6c:WAITING_APPROVAL
+요청상태: DEVELOP
+질문(전체/미답): 1/0</event>
+</task-notification>
+
+---
+
+## 답변
+
+감시를 다시 걸면서 현재 상태가 한 번 더 찍힌 것이고, 새로 바뀐 것은 없습니다. 본 실행은 여전히 개발완료 승인에서 dev1을 기다립니다.
