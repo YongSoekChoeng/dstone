@@ -387,6 +387,7 @@ public class SmAssistService extends BaseObject {
 		input.put("results", this.resultsText(scene));
 		input.put("decisions", this.decisionsText(scene));
 		input.put("notes", this.notesText(scene.pending));
+		input.put("waiting", this.waitingText(scene));
 		input.put("history", this.historyText(history, briefing ? null : message));
 		if (briefing) {
 			input.put("changed", this.changedText(scene, history));
@@ -590,7 +591,11 @@ public class SmAssistService extends BaseObject {
 		return routes;
 	}
 
+	/** 승인의 결정. 승인이 아닌 화면(request)이면 설정에 적은, 그 화면에서 할 수 있는 일 */
 	private String decisionsText(Scene scene) {
+		if (scene.pending == null) {
+			return this.settings.assistActions(scene.stage);
+		}
 		StringBuilder text = new StringBuilder();
 		Map<String, String> hints = scene.pending == null || scene.pending.hints() == null ? Collections.<String, String>emptyMap() : scene.pending.hints();
 		for (String route : this.routesOf(scene)) {
@@ -601,6 +606,24 @@ public class SmAssistService extends BaseObject {
 			text.append("\n");
 		}
 		return text.toString();
+	}
+
+	/**
+	 * <pre>
+	 * 현업요청 검토 화면에서, 이 요청의 가장 최근 실행이 승인에서 기다리면 그 승인과 고를 수 있는 결정을 알려 줍니다.
+	 * 도우미가 이 화면에 없는 승인 단추를 이 화면의 일처럼 안내하지 않고, 어느 승인에서 무엇을 고르면 되는지 말하게 하려는 것입니다.
+	 * 기다리는 실행이 없으면 빈 글입니다.
+	 * </pre>
+	 */
+	private String waitingText(Scene scene) {
+		Scene waiting = scene.waiting;
+		if (waiting == null) {
+			return "";
+		}
+		String place = STAGE_NAMES.getOrDefault(StringUtil.nullCheck(waiting.stage, ""), waiting.stepId);
+		return (SmRunService.REVIEW.equals(waiting.runType) ? "검토용 실행" : "본 실행") + "이 '" + place + "' 승인에서 결정을 기다립니다."
+			+ " 분석 문서를 고치거나 다시 분석하는 일은 이 화면이 아니라 그 승인에서 합니다. 그 승인에서 고를 수 있는 결정(이것 말고는 고를 수 없습니다):\n"
+			+ this.decisionsText(waiting);
 	}
 
 	private String notesText(PendingApproval pending) {
@@ -730,6 +753,9 @@ public class SmAssistService extends BaseObject {
 		scene.docs.add(request);
 		List<Map<String, Object>> runs = this.store.list("selectRunList", SmStore.params("requestId", requestId));
 		File workFolder = runs.isEmpty() ? null : this.runService.workFolderOf(SmContent.text(runs.get(0).get("executionId")));
+		if (!runs.isEmpty()) {
+			scene.waiting = this.waitingOf(runs.get(0));
+		}
 		for (String name : this.settings.assistDocuments(STAGE_REQUEST)) {
 			if (workFolder == null || request.name.equals(name)) {
 				continue;
@@ -741,6 +767,21 @@ public class SmAssistService extends BaseObject {
 		}
 		scene.hash = hashOf(scene);
 		return scene;
+	}
+
+	/** 실행이 승인에서 기다리면 그 승인만 담은 장면(문서는 읽지 않습니다), 아니면 null */
+	private Scene waitingOf(Map<String, Object> run) {
+		WorkFlowExecution execution = this.executionService.find(SmContent.text(run.get("executionId")));
+		PendingApproval pending = execution == null ? null : this.executionService.pendingApproval(execution);
+		if (pending == null) {
+			return null;
+		}
+		Scene waiting = new Scene();
+		waiting.runType = SmContent.text(run.get("runType"));
+		waiting.stepId = pending.stepId();
+		waiting.stage = this.settings.assistStages().get(pending.stepId());
+		waiting.pending = pending;
+		return waiting;
 	}
 
 	/** 일을 시작하는 때의 장면을 다시 읽습니다(그사이 문서나 단계가 바뀌었을 수 있습니다) */
@@ -890,6 +931,8 @@ public class SmAssistService extends BaseObject {
 		String stage;
 		WorkFlowExecution execution;
 		PendingApproval pending;
+		/** 현업요청 검토 화면에서, 이 요청의 가장 최근 실행이 기다리는 승인. 없으면 null */
+		Scene waiting;
 		File workFolder;
 		Map<String, Object> request;
 		List<Doc> docs = new ArrayList<Doc>();

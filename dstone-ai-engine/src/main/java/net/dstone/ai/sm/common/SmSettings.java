@@ -98,6 +98,16 @@ public class SmSettings {
 
 	/**
 	 * <pre>
+	 * 승인이 아닌 화면(지금은 request)에서 도우미에게 알려 줄, 그 화면에서 할 수 있는 일입니다(assist-actions-{단계}).
+	 * 승인 단계는 승인의 결정이 이 자리를 채우므로 두지 않습니다. 비우면 빈 글입니다.
+	 * </pre>
+	 */
+	public String assistActions(String stage) {
+		return this.get("assist-actions-" + stage, "");
+	}
+
+	/**
+	 * <pre>
 	 * 도우미가 붙는 승인 step과 그 단계 이름(spec, impact, design, develop). "step id: 단계"를 쉼표로 잇습니다.
 	 * 단계 이름마다 assist-documents-{단계}, assist-editable-{단계}, assist-folders-{단계}, assist-state-{단계}를 둡니다.
 	 * </pre>

@@ -534,6 +534,14 @@ dstone:
             decision-documents-impact: "01.customer_requirement.md, 02.impact.md"
             decision-documents-design: "03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md"
             assist-documents-request: "00.request.md, 01.customer_requirement.md, 02.impact.md"
+            # 현업요청 검토 화면에서 할 수 있는 일. 승인이 없는 화면이라 도우미는 이 글을 결정(decisions) 자리에서 받는다.
+            # 이 화면에 없는 승인 단추를 안내하지 않게 하려는 것이다(2026-12-15). 줄바꿈을 그대로 넘긴다
+            assist-actions-request: |-
+              - [질문 칸에 넣기] → [질문 보내기]: 현업에게 물을 것을 보낸다. 답이 오면 요청서에 반영된다.
+              - [검토용 분석 시작]: 지금 요청 내용으로 영향도 분석까지 돌린다. 앞선 분석 문서는 이어받아 달라진 곳만 맞춘다.
+              - [현업에 확정 요청]: 물을 것이 없을 때 현업에게 지금 내용으로 확정해 달라고 한다. 검토용 분석은 설계로 넘어가지 않으므로 문서를 더 고칠 것이 없으면 이 단추로 넘어간다.
+              - [의견 주고 문서 고치기]: 검토용 실행이 승인에서 기다릴 때만 보인다. 그 승인 화면으로 들어가 요구 명세나 영향도분석서를 의견대로 고치게 한다.
+              - 이 화면에서는 요구 명세와 영향도분석서를 직접 고칠 수 없다.
             assist-documents-spec: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-documents-impact: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-editable-impact: "02.impact.md"
