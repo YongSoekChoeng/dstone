@@ -151,7 +151,7 @@ public class SmAssistService extends BaseObject {
 	 * </pre>
 	 *
 	 * @param executionId 실행 화면이면 실행ID, 현업요청 검토 화면이면 null
-	 * @return {active, stage, stepId, canTalk, busy, editable, messages}
+	 * @return {active, stage, stepId, arrivedAt, canTalk, busy, editable, messages}
 	 */
 	public Map<String, Object> view(String requestId, String executionId, SmUser user) {
 		Scene scene;
@@ -169,11 +169,27 @@ public class SmAssistService extends BaseObject {
 		view.put("active", Boolean.valueOf(scene != null));
 		view.put("stage", scene == null ? null : scene.stage);
 		view.put("stepId", scene == null ? null : scene.stepId);
+		view.put("arrivedAt", this.arrivedAt(scene));
 		view.put("canTalk", Boolean.valueOf(canTalk));
 		view.put("busy", Boolean.valueOf(this.busy.contains(requestId)));
 		view.put("editable", scene == null ? Collections.emptyList() : this.settings.assistEditable(scene.stage));
 		view.put("messages", this.messages(requestId));
 		return view;
+	}
+
+	/**
+	 * <pre>
+	 * 실행이 지금 승인에 도착한 때입니다. 그 전의 말은 같은 승인이어도 지난 대화로 접습니다.
+	 * 실행 화면은 실행 이력으로 따로 알지만, 현업요청 검토 화면은 이 값을 씁니다. 모르면 null입니다.
+	 * </pre>
+	 */
+	private String arrivedAt(Scene scene) {
+		if (scene == null || scene.execution == null) {
+			return null;
+		}
+		String to = SmContent.text(ContextResolver.resolve("${arrival.to:}", scene.execution.context(), null));
+		String at = SmContent.text(ContextResolver.resolve("${arrival.at:}", scene.execution.context(), null));
+		return scene.stepId.equals(to) && !StringUtil.isEmpty(at) ? at : null;
 	}
 
 	/** 사람의 말을 남기고 답은 뒤에서 만듭니다. */
@@ -604,6 +620,11 @@ public class SmAssistService extends BaseObject {
 				text.append(": ").append(hints.get(route));
 			}
 			text.append("\n");
+		}
+		// 검토용 실행은 승인하지 않고 문서만 고친다. 현업 질문과 확정 요청은 요청 화면의 단추라 따로 알린다
+		String extra = SmRunService.REVIEW.equals(scene.runType) ? this.settings.assistActions("review") : "";
+		if (!StringUtil.isEmpty(extra)) {
+			text.append("이 결정 말고 할 수 있는 일:\n").append(extra).append("\n");
 		}
 		return text.toString();
 	}

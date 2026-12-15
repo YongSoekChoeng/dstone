@@ -4,7 +4,8 @@
  * 붙는 자리는 두 곳입니다. init()으로 자리를 주고 refresh()로 다시 읽습니다.
  * - 실행 화면(sm-run.js, executionId 있음): 승인에서 기다릴 때만 말할 수 있다(어느 승인인지는 서버 설정 dstone.ai.sm.assist-stages).
  *   그 밖의 때에는 지난 대화를 접어서 보여 준다.
- * - 현업요청 검토 화면(sm-work.js, executionId 없음): 요청서와 분석 문서를 두고 묻는다. 문서는 고치지 않는다.
+ * - 현업요청 검토 화면(sm-work.js): 도우미는 하나다. 분석 전에는 요청서를 점검하고(executionId 없음, 문서는 고치지 않는다),
+ *   검토용 분석이 끝나 문서를 고칠 수 있으면 그 실행의 도우미로 붙는다(executionId 있음, reviewRun). 실행 화면과 같은 대화다.
  *
  * - 이번 단계(검토 화면은 검토 대화, 실행 화면은 지금 승인)의 대화만 펼치고, 그 앞의 대화는 "이전 대화 N건"으로 접는다.
  *   재개발 뒤 같은 승인에 다시 오면, 이번에 도착하기 전의 말도 이전 대화다(arrivedAt).
@@ -31,7 +32,7 @@ var DstoneSmAssist = (function () {
 	var STAGES = {
 		request: ["현업요청 검토", "요청서의 모호하거나 빠진 곳을 지금 시스템과 대조해 짚고, 현업에게 보낼 질문을 만들어 드립니다.", "요청서 점검 요청",
 			["이 요청으로 설계를 시작해도 될까요?", "현업에게 무엇을 물어봐야 하나요?", "이 요청이 바꾸게 될 화면과 데이터는 무엇인가요?"],
-			"언제 쓰나요: 현업에게 질문하기 전에 요청서의 모호한 곳을 찾을 때. 승인하거나 문서를 고치지는 않습니다."],
+			"언제 쓰나요: 현업에게 질문하기 전에 요청서의 모호한 곳을 찾을 때. 검토용 분석이 끝나면 이 자리의 도우미가 분석 문서 점검으로 바뀝니다."],
 		spec: ["리뷰 불통과 처리", "리뷰가 왜 통과하지 못했는지 쉽게 풀어 드리고, 어떤 결정을 할지와 의견 초안을 만들어 드립니다.", "불통과 이유 점검 요청",
 			["왜 불통과인지 쉽게 설명해 주세요.", "어떤 결정을 고르는 게 좋을까요?", "고칠 내용을 의견 초안으로 써 주세요."],
 			"언제 쓰나요: 리뷰가 통과하지 못해 어떤 결정을 해야 할지 모를 때."],
@@ -44,6 +45,15 @@ var DstoneSmAssist = (function () {
 		develop: ["개발 승인", "개발 결과가 설계대로인지 살피고, 직접 확인할 순서와 재개발 의견 초안을 만들어 드립니다.", "개발 결과 점검 요청",
 			["승인하기 전에 직접 무엇을 눌러 봐야 하나요?", "검증에서 실패했거나 확인하지 못한 것을 알려 주세요.", "재개발 의견을 써 주세요."],
 			"언제 쓰나요: 개발 결과를 승인하기 전에 무엇을 확인할지 모를 때."]
+	};
+	/** 검토용 분석에서의 이름. 검토용 분석은 승인하지 않고 문서만 고치며, 끝나면 현업에 확정을 요청한다 */
+	var REVIEW_STAGES = {
+		spec: ["분석 문서 점검 · 리뷰 불통과", "리뷰가 왜 통과하지 못했는지 쉽게 풀어 드리고, 요구 명세를 어떻게 고칠지 의견 초안을 만들어 드립니다.", "불통과 이유 점검 요청",
+			["왜 불통과인지 쉽게 설명해 주세요.", "어떻게 고치면 될까요?", "고칠 내용을 의견 초안으로 써 주세요."],
+			"언제 쓰나요: 검토용 분석의 요구 명세 리뷰가 통과하지 못했을 때."],
+		impact: ["분석 문서 점검", "요구 명세와 영향도분석서를 지금 시스템과 대조해 틀린 곳은 고칠 곳을 제안하고, 현업이 정할 것은 질문으로 만들어 드립니다.", "분석 문서 점검 요청",
+			["현업에 확정을 요청해도 될까요?", "빠뜨린 화면이나 테이블이 있나요?", "현업에게 무엇을 물어봐야 하나요?"],
+			"언제 쓰나요: 현업에 확정을 요청하기 전에 분석 문서와 요청서의 빈틈을 한 번에 찾을 때."]
 	};
 	var OTHER = ["", "문서와 시스템을 확인해 근거와 함께 답해 드립니다.", "점검 요청", []];
 
@@ -59,7 +69,8 @@ var DstoneSmAssist = (function () {
 	/**
 	 * @param target  대화 창을 그릴 자리
 	 * @param settings {requestId, executionId(실행 화면만), onLayout(active), onStage(단계), onApplied(): 문서가 바뀐 뒤,
-	 *                  onOpinion(decision, text): 의견 칸에 붙이기, onQuestion(글): 질문 칸에 넣기,
+	 *                  onOpinion(decision, text, stepId): 의견 칸에 붙이기(false를 돌려주면 알림을 화면이 한다), opinionHelp: 의견 초안 아래 안내,
+ *                  onQuestion(글): 질문 칸에 넣기, reviewRun: 검토용 분석의 도우미(이름과 안내가 다르다),
 	 *                  closedReason(): 물어볼 수 없을 때 보일 이유(없으면 기본 문구)}
 	 */
 	function init(target, settings) {
@@ -82,6 +93,7 @@ var DstoneSmAssist = (function () {
 
 	/** 실행 화면이 refresh() 앞에 알려 준다. time: 지금 승인에 도착한 때(없으면 null) */
 	function arrivedAt(time) {
+		options.arrivalKnown = true;
 		if (time !== arrived) {
 			arrived = time;
 			shown = null;
@@ -123,6 +135,10 @@ var DstoneSmAssist = (function () {
 				Sm.toast("도우미가 답을 마쳤습니다. 오른쪽 도우미 칸에서 확인해 주세요.");
 			}
 			view = next;
+			// 실행 화면이 도착 시각을 알려 주지 않으면(현업요청 검토 화면) 서버가 아는 값을 쓴다
+			if (!options.arrivalKnown && next.arrivedAt !== undefined) {
+				arrived = next.arrivedAt || null;
+			}
 			redraw();
 		}
 		wasBusy = !!next.busy;
@@ -157,8 +173,13 @@ var DstoneSmAssist = (function () {
 		seen = end;
 	}
 
+	/** 단계의 이름과 안내. 검토용 분석이면 그에 맞는 이름을 쓴다 */
+	function stageOf(stage) {
+		return (options && options.reviewRun && REVIEW_STAGES[stage]) || STAGES[stage];
+	}
+
 	function stageName(stage) {
-		return (STAGES[stage] || [stage])[0];
+		return (stageOf(stage) || [stage])[0];
 	}
 
 	function render() {
@@ -179,7 +200,7 @@ var DstoneSmAssist = (function () {
 				past]));
 			return;
 		}
-		var stage = STAGES[view.stage] || OTHER;
+		var stage = stageOf(view.stage) || OTHER;
 		var waiting = view.busy || sending;
 		var earlier = messages.filter(function (message) { return !isNow(message); });
 		var now = messages.filter(isNow);
@@ -459,11 +480,13 @@ var DstoneSmAssist = (function () {
 	function opinionNode(opinion, now) {
 		var usable = now && view.active && view.canTalk && options.onOpinion;
 		var action = usable ? button("의견에 넣기", function () {
-			options.onOpinion(opinion.decision, opinion.text);
-			Sm.toast("의견 칸에 넣었습니다. 내용을 확인하고 [결정 보내기]를 눌러 주세요.");
+			// 화면이 직접 알릴 때(다른 화면으로 옮겨 가는 등)는 false를 돌려준다
+			if (options.onOpinion(opinion.decision, opinion.text, view.stepId) !== false) {
+				Sm.toast("의견 칸에 넣었습니다. 내용을 확인하고 [결정 보내기]를 눌러 주세요.");
+			}
 		}) : Helper.copyButton(opinion.text);
 		return draftBox("의견 초안" + (opinion.decision ? " · 권하는 결정: " + opinion.decision : ""), action,
-			usable ? "[의견에 넣기]를 누르면 승인 의견 칸에 옮겨집니다. 고쳐서 보낼 수 있습니다." : null, opinion.text);
+			usable ? options.opinionHelp || "[의견에 넣기]를 누르면 승인 의견 칸에 옮겨집니다. 고쳐서 보낼 수 있습니다." : null, opinion.text);
 	}
 
 	function questionNode(question) {

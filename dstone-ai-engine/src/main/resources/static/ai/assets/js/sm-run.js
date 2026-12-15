@@ -84,6 +84,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		DstoneSmAssist.init(assistBox, {
 			requestId: requestId,
 			executionId: executionId,
+			reviewRun: run.runType === "REVIEW",
 			closedReason: closedReason,
 			note: run.runType === "REVIEW" ? "이 검토용 분석에서는 승인하지 않고 문서만 고칩니다. 고친 내용은 설계에 이어집니다." : "",
 			onStage: showTip,
