@@ -96,14 +96,24 @@ public class ToolStepExecutor {
 	}
 
 	/**
+	 * <pre>
 	 * Tool 응답을 output 값으로 바꿉니다. JSON으로 읽히면 그 값을, 아니면(또는 JSON null이면) 응답 글자를 그대로 돌려줍니다.
+	 * 숫자로 읽혀도 원래 글자와 똑같이 되돌아오지 않으면 글자 그대로 둡니다.
+	 * 예: git 리비전 "3813184e7834"는 지수 표기로 읽혀 Infinity가 되고, 버전 "3.10"은 3.1이 됩니다.
+	 * </pre>
 	 *
 	 * @param toolResult Tool 응답 원문입니다.
 	 */
 	private Object parse(String toolResult) {
 		try {
 			Object parsed = this.objectMapper.readValue(toolResult, Object.class);
-			return parsed == null ? toolResult : parsed;
+			if (parsed == null) {
+				return toolResult;
+			}
+			if (parsed instanceof Number && !parsed.toString().equals(toolResult.strip())) {
+				return toolResult;
+			}
+			return parsed;
 		} catch (JsonProcessingException e) {
 			return toolResult;
 		}
