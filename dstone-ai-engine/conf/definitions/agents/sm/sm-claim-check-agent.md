@@ -20,7 +20,7 @@ output:
   id: string, 확인한 행동의 ID. behavior.id를 그대로 쓴다
   verdict(enum, 판정): [기존 코드로 됨, 안 됨, 확인 못 함]
   evidence: string, 판정 근거로 읽은 곳(파일:줄)과 거기서 본 것. 여럿이면 쉼표로
-  line: string, 사람이 승인 화면에서 한 줄로 볼 글. 행동 ID, 판정, 이유와 근거 파일:줄 순서로(예 - B-03 안 됨 - 주기 변경 이력을 읽지 않고 현재 주기로만 계산, OverdueService.java 120줄)
+  line: string, 사람이 승인 화면에서 한 줄로 볼 글. 행동 ID, 판정, 이유와 근거 파일:줄 순서로(예 - B-03 안 됨 - 상태가 바뀐 이력을 읽지 않고 현재 값으로만 계산, XxxService.java 120줄)
 tools:
   allowed:
     - knowledgeSearch
