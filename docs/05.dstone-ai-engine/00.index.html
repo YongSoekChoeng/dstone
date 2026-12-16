@@ -19,7 +19,7 @@
 <h1>dstone-ai-engine 이해 가이드</h1>
 <p class="lead">이 엔진을 처음 맡는 개발자가 구조를 파악하고, 흐름을 따라가고, 고치고 넓힐 수 있게 만든 문서 묶음입니다. 소스를 읽어 확인한 내용을 바탕으로 2026-12-13에 작성했습니다.</p>
 <div class="ok"><b>한 문장 요약</b>: <code>conf/definitions</code>에 적은 <b>Workflow → Step → Agent → Tool</b> 정의를 Java가 순서대로 돌리고, 각 step 안의 판단만 LLM에게 맡기는 Spring AI 기반 서버(포트 8081)입니다.</div>
-<table><tr><th>main 패키지</th><th>main 클래스 파일</th><th>main 줄 수</th><th>테스트 파일</th><th>CORE / IMPORTANT / INFRA / SUPPORT</th></tr><tr><td>64</td><td>258</td><td>56,593</td><td>112</td><td>21 / 45 / 30 / 162</td></tr></table>
+<table><tr><th>main 패키지</th><th>main 클래스 파일</th><th>테스트 파일</th><th>CORE / IMPORTANT / INFRA / SUPPORT</th></tr><tr><td>64</td><td>258</td><td>112</td><td>21 / 45 / 30 / 162</td></tr></table>
 <h2 id="path">처음이라면 이 순서로</h2>
 <table>
 <tr><th>순서</th><th>문서</th><th>읽고 나면 답할 수 있는 것</th><th>예상 시간</th></tr>
@@ -51,7 +51,7 @@
 </table>
 <h2 id="rule">이 문서를 읽는 법</h2>
 <ul>
-<li><a class="src" href="#rule">AgentExecutor.call() :186</a> 모양은 소스 링크이고 숫자는 줄 번호입니다. 줄 번호는 작성 시점 기준이라 코드가 바뀌면 어긋납니다. 메소드 이름으로 찾으십시오.</li>
+<li><a class="src" href="#rule">AgentExecutor.call()</a> 모양은 소스 파일 링크입니다. 줄 수와 줄 번호는 자주 바뀌어 적지 않습니다. 메소드 이름으로 찾으십시오.</li>
 <li>왼쪽 검색창에 클래스나 메소드 이름을 2자 이상 적으면 위치가 나옵니다.</li>
 <li>그림은 두 번 누르면 크게 봅니다. 모든 파일은 인터넷 없이 열립니다.</li>
 <li>중요도: <span class="tag CORE">CORE</span> 이해하지 못하면 엔진을 고칠 수 없음 · <span class="tag IMPORTANT">IMPORTANT</span> 주요 기능 · <span class="tag INFRASTRUCTURE">INFRASTRUCTURE</span> 설정·저장·연결 · <span class="tag SUPPORT">SUPPORT</span> 보조. 이 구분은 작성자의 판단입니다.</li>

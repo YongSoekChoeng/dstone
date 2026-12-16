@@ -46,7 +46,7 @@
 <tr><th>우선순위</th><td><span class="tag Critical">Critical</span> (외부에서 접근 가능한 배포일 때)</td></tr>
 </table>
 <h3 id="c-rate">2. 호출 한도를 켜면 대부분의 요청이 거절됨</h3>
-<div class="codecap"><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java">common/security/RateLimitFilter.java</a> 104~114행 (발췌)</div><pre><code class="language-java">caller = CallerContext.get(request);
+<div class="codecap"><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java">common/security/RateLimitFilter.java</a> (발췌)</div><pre><code class="language-java">caller = CallerContext.get(request);
 int limit = 0;
 String rateLimitKey = (caller != null ? caller : "anon:") + request.getRemoteAddr();
 if (resolved.containsKey(caller)) {
@@ -58,7 +58,7 @@ if (count &gt; limit) {
     return;
 }</code></pre>
 <table>
-<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java:66">RateLimitFilter.doFilterInternal() :66</a></td></tr>
+<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java">RateLimitFilter.doFilterInternal()</a></td></tr>
 <tr><th>문제점</th><td><code>default-limit</code>을 읽어 검증까지 하지만 <code>limit</code>에 넣지 않습니다. <code>overrides</code>에 없는 caller는 <code>limit = 0</code>이라 첫 요청부터 <code>count &gt; 0</code>이 되어 429를 받습니다.</td></tr>
 <tr><th>발생 원인</th><td><b>확인</b>: <code>int limit = 0;</code> 뒤에 <code>defaultLimit</code>을 쓰는 곳이 없음.</td></tr>
 <tr><th>영향</th><td><code>ratelimit.enabled=true</code>로 바꾸는 순간 서비스가 대부분 막힙니다. 지금은 false라 드러나지 않습니다.</td></tr>
@@ -67,8 +67,8 @@ if (count &gt; limit) {
 </table>
 <h3 id="c-file">3. 파일 Tool의 경로 제한 없음</h3>
 <table>
-<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java:704">FileTool.writeFile() :704</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java:679">FileTool.deleteFile() :679</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java:685">FileTool.deleteDir() :685</a></td></tr>
-<tr><th>문제점</th><td>절대경로를 그대로 받아 쓰고 지웁니다. 작업 폴더로 제한하는 것은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java:652">FileTool.deleteWorkFile() :652</a>뿐입니다.</td></tr>
+<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java">FileTool.writeFile()</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java">FileTool.deleteFile()</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java">FileTool.deleteDir()</a></td></tr>
+<tr><th>문제점</th><td>절대경로를 그대로 받아 쓰고 지웁니다. 작업 폴더로 제한하는 것은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java">FileTool.deleteWorkFile()</a>뿐입니다.</td></tr>
 <tr><th>발생 원인</th><td><b>확인</b>: 메소드 안에 허용 경로 검사가 없음. <b>추정</b>: 대상 프로젝트 폴더가 배포마다 달라 열어 둠.</td></tr>
 <tr><th>영향</th><td>모델이 경로를 잘못 만들거나, 읽은 문서 속 지시(prompt injection)를 따르면 작업 밖의 파일이 바뀔 수 있습니다. 프로세스 계정의 권한이 곧 한계입니다.</td></tr>
 <tr><th>개선 방향</th><td>실행마다 허용 루트를 두고 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallCheck.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallCheck.java">ToolCallCheck</a> 구현으로 관문에서 검사. 서비스 계정 권한 최소화.</td></tr>
@@ -76,7 +76,7 @@ if (count &gt; limit) {
 </table>
 <h3 id="c-log">4. 환경 값 노출</h3>
 <table>
-<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java:66">DstoneAiEngineApplication.setSysProperties() :66</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/system/SystemTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/system/SystemTool.java">SystemTool</a></td></tr>
+<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java">DstoneAiEngineApplication.setSysProperties()</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/system/SystemTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/system/SystemTool.java">SystemTool</a></td></tr>
 <tr><th>문제점</th><td>환경 파일의 모든 키와 값을 로그에 남깁니다. <code>getSystemProperty</code> Tool은 모델이 아무 시스템 프로퍼티나 읽게 합니다(현재 test Agent가 사용, <code>"*"</code> Agent에도 노출).</td></tr>
 <tr><th>발생 원인</th><td><b>확인</b></td></tr>
 <tr><th>영향</th><td>환경 파일에 비밀값을 넣는 순간 로그에 남습니다. 작성 시점의 키 이름에는 비밀번호가 없었습니다.</td></tr>
@@ -87,7 +87,7 @@ if (count &gt; limit) {
 <h2 id="struct">구조와 이해도</h2>
 <h3 id="c-agent">5. AgentExecutor에 책임이 몰림</h3>
 <table>
-<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor</a> (1,248줄), <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:679">AgentExecutor.buildSpec() :679</a> (약 190줄, 인자 13개), <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:186">AgentExecutor.call() :186</a> (인자 9개), <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:537">AgentExecutor.salvage() :537</a> (인자 9개)</td></tr>
+<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.buildSpec()</a> (인자 13개), <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.call()</a> (인자 9개), <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.salvage()</a> (인자 9개)</td></tr>
 <tr><th>문제점</th><td>프롬프트 조립, Tool 가드, Advisor, 재시도 4종, 출력 검사, Sub Agent 풀까지 한 클래스에 있습니다. 호출마다 만드는 값(성공한 Tool, 쓴 파일, 호출 기록)을 인자로 넘겨 다닙니다.</td></tr>
 <tr><th>발생 원인</th><td><b>추정</b>: 실패 유형을 만날 때마다 장치를 더해 온 결과.</td></tr>
 <tr><th>영향</th><td>한 장치를 고칠 때 전체를 읽어야 합니다. 시도 사이에 남겨야 할 값과 버릴 값을 놓치기 쉽습니다.</td></tr>
@@ -106,21 +106,21 @@ if (count &gt; limit) {
 <p><b>원인</b>(추정): 편의상 상수나 작은 기능을 가진 클래스를 직접 참조. <b>영향</b>: 패키지를 따로 떼거나 단위 테스트하기 어렵고, 읽는 순서를 정하기 힘듭니다. <b>개선 방향</b>: <code>common.config → runtime</code>은 인터페이스를 <code>common</code>에 두어 뒤집고, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor</a> → <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataLogic.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataLogic.java">DataLogic</a>처럼 순수 계산은 <code>common</code>으로 옮기기. 순환 목록은 참조 분석 스크립트 결과라 일부는 타입 이름만 참조한 것일 수 있습니다(<b>확인 필요</b>). <span class="tag Medium">Medium</span></p>
 <h3 id="c-big">7. 큰 클래스와 긴 메소드</h3>
 <table>
-<tr><th>대상</th><th>크기</th><th>나눌 방향</th></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java">FileTool</a></td><td>1,962줄</td><td>읽기 / 검색 / 편집 / 삭제 Tool로</td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectBuildService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectBuildService.java">ProjectBuildService</a></td><td>1,313줄</td><td>체크아웃 / 빌드 / 리비전 조회</td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java">TestServerService</a></td><td>1,301줄</td><td>프로세스 수명 / 레이어 구성 / 계정·DB</td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java">WorkFlowRegistry</a></td><td>1,198줄</td><td>검증 규칙별 검사기</td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService</a></td><td>946줄</td><td>실행 제어 / 되감기 / 화면용 표시 만들기</td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/JavaCompileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/JavaCompileTool.java:98">JavaCompileTool.compile() :98</a></td><td>메소드 약 250줄</td><td>classpath 구성과 컴파일, 결과 정리 분리</td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java:131">WorkFlowExecutor.run() :131</a></td><td>메소드 약 180줄</td><td>반복 한 번을 메소드로</td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectStore.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectStore.java:95">ProjectStore.save() :95</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java:365">TestServerService.launch() :365</a></td><td>약 150줄</td><td>단계별 메소드</td></tr>
+<tr><th>대상</th><th>나눌 방향</th></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java">FileTool</a></td><td>읽기 / 검색 / 편집 / 삭제 Tool로</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectBuildService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectBuildService.java">ProjectBuildService</a></td><td>체크아웃 / 빌드 / 리비전 조회</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java">TestServerService</a></td><td>프로세스 수명 / 레이어 구성 / 계정·DB</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java">WorkFlowRegistry</a></td><td>검증 규칙별 검사기</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService</a></td><td>실행 제어 / 되감기 / 화면용 표시 만들기</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/JavaCompileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/JavaCompileTool.java">JavaCompileTool.compile()</a></td><td>classpath 구성과 컴파일, 결과 정리 분리</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.run()</a></td><td>반복 한 번을 메소드로</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectStore.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectStore.java">ProjectStore.save()</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java">TestServerService.launch()</a></td><td>단계별 메소드</td></tr>
 </table>
 <p>원인(추정): 기능을 한 자리에 쌓아 옴. 영향: 변경 충돌과 누락. <span class="tag Medium">Medium</span></p>
 <h3 id="c-ctx">8. ExecContext</h3>
 <table>
 <tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/exec/ExecContext.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/exec/ExecContext.java">ExecContext</a></td></tr>
-<tr><th>문제점</th><td>동기화되지 않은 <code>HashMap</code>을 여러 실행 스레드가 함께 쓰고, 키가 스레드 <b>이름</b>입니다. 지연 초기화도 동기화가 없습니다. 지우는 곳은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java:131">WorkFlowExecutor.run() :131</a>의 finally라, Chat이나 forEach 스레드에 넣은 값은 남을 수 있습니다.</td></tr>
+<tr><th>문제점</th><td>동기화되지 않은 <code>HashMap</code>을 여러 실행 스레드가 함께 쓰고, 키가 스레드 <b>이름</b>입니다. 지연 초기화도 동기화가 없습니다. 지우는 곳은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.run()</a>의 finally라, Chat이나 forEach 스레드에 넣은 값은 남을 수 있습니다.</td></tr>
 <tr><th>발생 원인</th><td><b>확인</b>: 소스. 로그 파일 이름을 만들려고 문맥을 전달.</td></tr>
 <tr><th>영향</th><td>동시 실행 때 드물게 Map이 깨지거나, 로그가 다른 실행의 폴더에 쓰일 수 있습니다(<b>잠재</b>, 재현하지 않음).</td></tr>
 <tr><th>개선 방향</th><td><code>ThreadLocal</code>로 바꾸거나 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/StepRef.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/StepRef.java">StepRef</a>처럼 호출 인자(toolContext, advisor param)로 넘기기.</td></tr>
@@ -129,7 +129,7 @@ if (count &gt; limit) {
 <h3 id="c-state">9. 복잡한 상태</h3>
 <table>
 <tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowContext.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowContext.java">WorkFlowContext</a>의 <code>Map&lt;String,Object&gt;</code> context</td></tr>
-<tr><th>문제점</th><td>record인 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecution.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecution.java">WorkFlowExecution</a> 안에서 Map이 제자리에서 바뀝니다. 키 9개의 생성·삭제 규칙이 여러 클래스에 있습니다. 실행 스레드와 응답 직렬화가 같은 객체를 읽어 문제가 난 적이 있어 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java:292">WorkFlowExecutionService.afterEnqueue() :292</a>는 다시 조회합니다.</td></tr>
+<tr><th>문제점</th><td>record인 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecution.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecution.java">WorkFlowExecution</a> 안에서 Map이 제자리에서 바뀝니다. 키 9개의 생성·삭제 규칙이 여러 클래스에 있습니다. 실행 스레드와 응답 직렬화가 같은 객체를 읽어 문제가 난 적이 있어 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService.afterEnqueue()</a>는 다시 조회합니다.</td></tr>
 <tr><th>원인</th><td><b>추정</b>: JSON으로 그대로 저장하려는 단순화.</td></tr>
 <tr><th>영향</th><td>형 검사가 없어 키 오타와 동시 접근이 실행 때 드러남.</td></tr>
 <tr><th>개선 방향</th><td>context를 감싼 클래스로만 접근하게 하고, 밖으로 줄 때는 복사.</td></tr>
@@ -140,8 +140,8 @@ if (count &gt; limit) {
 <h3 id="c-misc">11. 작은 것들</h3>
 <table>
 <tr><th>대상</th><th>문제점</th><th>개선 방향</th><th>우선순위</th></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:679">AgentExecutor.buildSpec() :679</a> 끝부분</td><td><code>caller</code>가 있으면 Advisor 설정 블록을 더하는 코드가 있는데 안이 비어 있어 효과가 없습니다(주석 처리된 코드만 남음).</td><td>삭제</td><td><span class="tag Low">Low</span></td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java:131">WorkFlowExecutor.run() :131</a></td><td><code>catch (Exception e) { throw e; }</code>는 아무 일도 하지 않습니다.</td><td>삭제</td><td><span class="tag Low">Low</span></td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.buildSpec()</a> 끝부분</td><td><code>caller</code>가 있으면 Advisor 설정 블록을 더하는 코드가 있는데 안이 비어 있어 효과가 없습니다(주석 처리된 코드만 남음).</td><td>삭제</td><td><span class="tag Low">Low</span></td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.run()</a></td><td><code>catch (Exception e) { throw e; }</code>는 아무 일도 하지 않습니다.</td><td>삭제</td><td><span class="tag Low">Low</span></td></tr>
 <tr><td><code>settings.checkpoint</code>, <code>settings.onError</code></td><td>정의에 적을 수 있지만 값이 하나(true, STOP)뿐이라 동작을 바꾸지 않습니다. <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java">WorkFlowRegistry</a>가 다른 값을 거절합니다.</td><td>키를 없애거나 문서에 "호환용"으로 명시</td><td><span class="tag Low">Low</span></td></tr>
 <tr><td>sm-workflow</td><td>step 94개, id 번호가 흐름 순서와 달라 읽기 어렵습니다.</td><td>하위 Workflow 기능이 없으므로 name 접두 번호와 지도 문서를 유지</td><td><span class="tag Low">Low</span></td></tr>
 <tr><td>이름</td><td><code>ToolExecutor</code>·<code>ToolStepExecutor</code>·<code>ToolCallGate</code>, <code>DefinitionSet</code>·<code>DefinitionSets</code>·<code>DefinitionSetStore</code>처럼 비슷한 이름이 많습니다.</td><td><a href="06.core-concepts.html">06</a>의 구분을 Javadoc 첫 줄에</td><td><span class="tag Low">Low</span></td></tr>
@@ -154,7 +154,7 @@ if (count &gt; limit) {
 <li>Tool 가드 4종: 겹겹이지만 각 클래스가 작고 책임이 나뉩니다.</li>
 </ul>
 <h2 id="method">진단 방법과 한계</h2>
-<p>main 소스의 줄 수·메소드 길이·인자 수·타입 참조를 스크립트로 모은 뒤, 핵심 경로는 직접 읽어 확인했습니다. 모든 클래스의 모든 메소드를 정독하지는 않았고, 성능 측정과 침투 시험은 하지 않았습니다.</p>
+<p>main 소스의 크기·인자 수·타입 참조를 스크립트로 모은 뒤, 핵심 경로는 직접 읽어 확인했습니다. 모든 클래스의 모든 메소드를 정독하지는 않았고, 성능 측정과 침투 시험은 하지 않았습니다.</p>
 
 <div class="pager"><a href="10-change-impact.html">← 10 변경 영향도</a><span></span></div>
 </main>

@@ -40,7 +40,7 @@
 <tr><th>Java 수정</th><td>없음</td></tr>
 <tr><th>반영</th><td>재기동 또는 <code>/api/ai/definitions/reload</code>, 화면 편집</td></tr>
 </table>
-<div class="codecap"><a class="src" href="../../dstone-ai-engine/conf/definitions/workflows/sample/sample-supervisor-verdict-gate.yml">sample-supervisor-verdict-gate.yml</a> 1~40행</div><pre><code class="language-yaml"># common.registry.WorkFlowRegistry가 기동할 때 이 파일을 읽어서 id로 등록해 둡니다.
+<div class="codecap"><a class="src" href="../../dstone-ai-engine/conf/definitions/workflows/sample/sample-supervisor-verdict-gate.yml">sample-supervisor-verdict-gate.yml</a></div><pre><code class="language-yaml"># common.registry.WorkFlowRegistry가 기동할 때 이 파일을 읽어서 id로 등록해 둡니다.
 #
 # 이 Workflow는 AGENT step 다음에 SUPERVISOR step이 이어지면서, 구조화된 판정({pass, reason})이
 # 실제로 성공/실패를 잘 가르는지 확인해보기 위한 테스트 전용 Workflow입니다(자세한 내용은
@@ -102,7 +102,7 @@ steps:
 <tr><th>Java 수정</th><td>없음</td></tr>
 <tr><th>참고 문서</th><td>저장소 <code>.claude/docs/ai-engine-agent-principles.md</code></td></tr>
 </table>
-<div class="codecap"><a class="src" href="../../dstone-ai-engine/conf/definitions/agents/sample/sample-fix-agent.md">sample-fix-agent.md</a> 12~23행</div><pre><code class="language-markdown">#   ${ 가 없는 중괄호 { } 는 글자 그대로 갑니다. JSON 예시를 적어도 됩니다.)
+<div class="codecap"><a class="src" href="../../dstone-ai-engine/conf/definitions/agents/sample/sample-fix-agent.md">sample-fix-agent.md</a></div><pre><code class="language-markdown">#   ${ 가 없는 중괄호 { } 는 글자 그대로 갑니다. JSON 예시를 적어도 됩니다.)
 # - output: {sql}. LLM은 이 모양의 JSON으로만 답해야 하고, 고친 SQL은 fix step이 save: fixed로 저장하고 ${state.fixed.sql}로 꺼냅니다.
 #   LLM이 설명이나 코드펜스를 덧붙여도 sql 값만 깔끔하게 다음 step으로 넘어갑니다.
 # 고친 SQL은 다시 validate로 돌아가 검사를 받고, 이 루프가 끝없이 돌지 않도록 Workflow의 maxIterations가 막아줍니다.
@@ -126,7 +126,7 @@ output:
 <tr><th>위치</th><td><code>net.dstone.ai.tools.&lt;분야&gt;</code>에 <code>@AiTool</code> 클래스</td></tr>
 <tr><th>예시</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/sample/DateTimeTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/sample/DateTimeTool.java">DateTimeTool</a></td></tr>
 <tr><th>설정</th><td>필요하면 <code>dstone.ai.tool.&lt;이름&gt;.*</code>, caller 제한은 <code>dstone.ai.tool.allowed-by-caller</code></td></tr>
-<tr><th>자동 등록</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java:99">ConfigTool.discover() :99</a>가 bean을 찾음. 등록 코드 불필요</td></tr>
+<tr><th>자동 등록</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java">ConfigTool.discover()</a>가 bean을 찾음. 등록 코드 불필요</td></tr>
 </table>
 <pre><code class="language-java">@AiTool                       // TOOL step 전용이면 @AiTool(stepOnly = true)
 public class MyTool {
@@ -139,21 +139,21 @@ public class MyTool {
 }</code></pre>
 <ul>
 <li>값은 모두 인자로 받습니다. Workflow id, 업무 이름, 대상 앱을 코드에 넣지 않습니다.</li>
-<li>TOOL step에서 실패시키려면 <code>실패:</code>로 시작하는 글이나 <code>{"success":false,"message":…}</code>를 돌려줍니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java:58">ToolStepExecutor.run() :58</a>). TOOL step의 <code>routes</code>를 쓰려면 <code>route</code> 필드나 값 하나를 돌려줍니다.</li>
+<li>TOOL step에서 실패시키려면 <code>실패:</code>로 시작하는 글이나 <code>{"success":false,"message":…}</code>를 돌려줍니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java">ToolStepExecutor.run()</a>). TOOL step의 <code>routes</code>를 쓰려면 <code>route</code> 필드나 값 하나를 돌려줍니다.</li>
 <li><code>@ReplaySafe</code>를 붙이지 않으면 재현테스트에서 막힙니다.</li>
 <li>LLM에게 줄 Tool은 인자 경로를 제한하는지 스스로 점검하십시오. 기존 파일 Tool 중 일부는 절대경로를 그대로 받습니다(<a href="11-code-complexity-report.html#c-file">11</a>).</li>
 <li>Java 코드에 람다와 메소드 참조를 쓰지 않고 Lombok도 쓰지 않습니다(저장소 규칙).</li>
 </ul>
 
 <h2 id="mcp">4. MCP 서버 연결</h2>
-<p><code>conf/definitions/mcp/&lt;폴더&gt;/&lt;id&gt;.yml</code>에 적으면 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java:70">ConfigMcp.connect() :70</a>가 연결하고 그 Tool이 일반 Tool처럼 보입니다. 작성법은 <code>conf/definitions/mcp/mcp-yml-guide.md</code>. 값의 <code>${대문자}</code>가 채워지지 않는 서버는 연결하지 않고 건너뛰는 처리가 있습니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java:94">ConfigMcp.unresolvedOf() :94</a>). Windows에서 STDIO 명령은 <code>MCP_STDIO_COMMAND_PREFIX</code>가 필요합니다.</p>
+<p><code>conf/definitions/mcp/&lt;폴더&gt;/&lt;id&gt;.yml</code>에 적으면 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java">ConfigMcp.connect()</a>가 연결하고 그 Tool이 일반 Tool처럼 보입니다. 작성법은 <code>conf/definitions/mcp/mcp-yml-guide.md</code>. 값의 <code>${대문자}</code>가 채워지지 않는 서버는 연결하지 않고 건너뛰는 처리가 있습니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigMcp.java">ConfigMcp.unresolvedOf()</a>). Windows에서 STDIO 명령은 <code>MCP_STDIO_COMMAND_PREFIX</code>가 필요합니다.</p>
 
 <h2 id="provider">5. LLM provider 추가</h2>
 <table>
 <tr><th>고칠 곳</th><th>내용</th></tr>
 <tr><td><a class="src" href="../../dstone-ai-engine/pom.xml">pom.xml</a></td><td>Spring AI model starter 의존성</td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigProviders.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigProviders.java:176">ConfigProviders.createModel() :176</a></td><td><code>SUPPORTED</code> 목록과 모델 생성 분기</td></tr>
-<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigChatClient.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigChatClient.java:186">ConfigChatClient.requestOptions() :186</a></td><td>timeout, reasoning 옵션. 빠뜨리면 timeout이 기본 60초가 될 수 있음</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigProviders.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigProviders.java">ConfigProviders.createModel()</a></td><td><code>SUPPORTED</code> 목록과 모델 생성 분기</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigChatClient.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigChatClient.java">ConfigChatClient.requestOptions()</a></td><td>timeout, reasoning 옵션. 빠뜨리면 timeout이 기본 60초가 될 수 있음</td></tr>
 <tr><td><code>application.yml</code></td><td><code>spring.ai.&lt;provider&gt;.*</code>, <code>dstone.ai.llm.gate.providers</code></td></tr>
 <tr><td>테스트</td><td><a class="src" href="../../dstone-ai-engine/src/test/java/net/dstone/ai/support/TestChatProviders.java">TestChatProviders.java</a></td></tr>
 </table>
@@ -179,7 +179,7 @@ public class MyTool {
 <tr><td>step·실행이 끝날 때 정리</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java">StepEndListener</a> bean 추가</td></tr>
 <tr><td>업무별 실행 권한</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccessPolicy.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccessPolicy.java">ExecutionAccessPolicy</a> 구현(예: <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/security/SmAccessPolicy.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/security/SmAccessPolicy.java">SmAccessPolicy</a>)</td></tr>
 <tr><td>실행 목록에 참여자 표시</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionParticipants.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionParticipants.java">ExecutionParticipants</a> 구현</td></tr>
-<tr><td>LLM 호출 앞뒤 처리</td><td><code>CallAdvisor</code>를 만들고 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:679">AgentExecutor.buildSpec() :679</a>에서 <code>new</code>로 붙임. bean 금지</td></tr>
+<tr><td>LLM 호출 앞뒤 처리</td><td><code>CallAdvisor</code>를 만들고 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.buildSpec()</a>에서 <code>new</code>로 붙임. bean 금지</td></tr>
 <tr><td>비밀값 출처</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/SecretSource.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/SecretSource.java">SecretSource</a> 구현</td></tr>
 </table>
 

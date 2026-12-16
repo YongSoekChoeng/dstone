@@ -34,7 +34,7 @@
     hits.textContent = '';
     if (v.length < 2) { return; }
     var found = (window.CLASS_INDEX || []).filter(function (c) {
-      return c.n.toLowerCase().indexOf(v) >= 0 || c.m.some(function (m) { return m[0].toLowerCase().indexOf(v) >= 0; });
+      return c.n.toLowerCase().indexOf(v) >= 0 || c.m.some(function (m) { return m.toLowerCase().indexOf(v) >= 0; });
     });
     found.sort(function (a, b) { return (b.n.toLowerCase().indexOf(v) === 0) - (a.n.toLowerCase().indexOf(v) === 0); });
     found.slice(0, 15).forEach(function (c) {
@@ -48,10 +48,10 @@
       s.href = c.f;
       s.textContent = '소스';
       box.appendChild(s);
-      c.m.filter(function (m) { return m[0].toLowerCase().indexOf(v) >= 0; }).slice(0, 4).forEach(function (m) {
+      c.m.filter(function (m) { return m.toLowerCase().indexOf(v) >= 0; }).slice(0, 4).forEach(function (m) {
         var line = document.createElement('div');
         line.style.cssText = 'border:0;padding:0;margin:0';
-        line.textContent = m[0] + '() : ' + m[1] + '행';
+        line.textContent = m + '()';
         box.appendChild(line);
       });
       hits.appendChild(box);
