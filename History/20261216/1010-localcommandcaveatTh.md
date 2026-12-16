@@ -190,3 +190,67 @@ MYSQL_PWD='Tvueapp1234!' mysql -h127.0.0.1 -utvueapp testVue < /app/testVue-back
 초기화 없이 시험할 수도 있지만 권하지 않습니다. 11월분과 12월 당월분이 이미 송금승인까지 끝나서 A~D를 그대로 못 돌리고, 계약 번호와 기대 금액을 새로 뽑아야 합니다.
 
 질문에 답만 드린 것이라 백업도 초기화도 아직 실행하지 않았습니다.
+
+---
+
+## 질문
+
+DB를 초기화하지 않고 진행할 방법이 없나?
+
+---
+
+## 답변
+
+"원본은 그대로 두고 DB를 하나 더 만드는" 방법이 될 것 같은데, SQL 파일에 DB 이름이 박혀 있으면 원본을 건드릴 수 있어서 먼저 확인하겠습니다.
+
+---
+
+## 답변
+
+네, 있습니다. **시험용 DB를 하나 더 만들고 앱만 그쪽을 보게 하면 됩니다.** 지금 DB는 한 줄도 안 바뀌고, 앞에서 드린 시나리오 A~G와 계약 번호, 금액도 그대로 쓸 수 있습니다.
+
+SQL 파일에 DB 이름이 박혀 있지 않고, 접속 주소는 환경변수로 바뀌기 때문에 소스나 설정을 고칠 것도 없습니다.
+
+### 1. 시험용 DB 만들기 (한 번만)
+
+```bash
+sudo mysql -e "CREATE DATABASE testVue_poc DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+GRANT ALL PRIVILEGES ON testVue_poc.* TO 'tvueapp'@'localhost';
+GRANT ALL PRIVILEGES ON testVue_poc.* TO 'tvueapp'@'127.0.0.1';"
+```
+
+### 2. 처음 상태 데이터 넣기 (다시 하고 싶을 때마다)
+
+```bash
+cd /app/testVueApp/db
+for f in 01-schema.sql 02-seed.sql 03-biz-schema.sql 04-biz-master.sql 05-history.sql; do
+  MYSQL_PWD='Tvueapp1234!' mysql -h127.0.0.1 -utvueapp testVue_poc < $f
+done
+```
+
+**`reset.sh`는 쓰지 마세요.** 그 스크립트는 `testVue`가 박혀 있어서 원본이 초기화됩니다.
+
+### 3. 앱을 시험용 DB로 띄우기
+
+```bash
+cd /app/testVueApp
+bin/stopApp.sh
+SPRING_DATASOURCE_URL='jdbc:mysql://127.0.0.1:3306/testVue_poc?serverTimezone=Asia/Seoul&characterEncoding=UTF-8' bin/startApp.sh
+```
+
+`http://localhost:7100`에서 A~G를 진행하면 됩니다. AI가 새 테이블이나 컬럼을 만들었는데 `03-biz-schema.sql`에는 안 넣었다면, 그 DDL을 `testVue_poc`에도 반영해야 합니다.
+
+### 4. 끝나면
+
+```bash
+bin/stopApp.sh
+bin/startApp.sh -n                               # 다시 원래 DB로
+sudo mysql -e "DROP DATABASE testVue_poc;"       # 시험 DB가 필요 없으면
+```
+
+### 참고
+
+- 이 방법은 **사람이 결과를 확인하는 단계**에 쓰는 것입니다. AI 엔진이 개발 중에 스스로 돌리는 테스트는 엔진의 testVueApp 프로젝트에 등록된 DB를 씁니다.
+- G(누진) 하나만 먼저 보고 싶다면 DB를 새로 만들 필요도 없습니다. 지금 DB의 202612 익월 산출이 아직 확정 전이라, CT00068을 정지하고 재산출해서 CT00117이 391,500원 그대로인지 보면 됩니다. 다만 그 달 산출 내역은 새 값으로 덮어써집니다.
+
+원하시면 1~3번은 제가 해 드릴 수 있습니다.
