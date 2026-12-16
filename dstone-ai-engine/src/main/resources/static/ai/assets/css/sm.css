@@ -422,3 +422,27 @@
 .sm-fit-note { display: none; font-size: 13px; font-weight: 700; color: var(--cs-primary); }
 .sm-choice.sm-choice-fit { border-color: var(--cs-primary); box-shadow: 0 0 0 2px var(--cs-primary-soft); }
 .sm-choice.sm-choice-fit .sm-fit-note { display: block; }
+
+/* 승인 화면의 '다음 할 일'. 누를 것이 하나로 보이게 파란 단추는 한 번에 하나만 둔다 */
+.sm-next { margin-top: 14px; padding: 16px 18px; border: 2px solid var(--cs-primary); border-radius: var(--cs-radius); background: var(--cs-primary-soft); }
+.sm-next-ok { border-color: #15803d; background: #f0fdf4; }
+.sm-next-label { font-size: 12px; font-weight: 700; color: var(--cs-muted); }
+.sm-next h4 { margin: 4px 0 6px; font-size: 17px; }
+.sm-next p { margin: 0 0 8px; }
+.sm-next textarea { width: 100%; margin-top: 4px; background: var(--cs-surface); }
+.sm-next-issues { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.sm-next-issues li { padding: 0; }
+.sm-next-issues label { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--cs-border); border-radius: var(--cs-radius); background: var(--cs-surface); cursor: pointer; }
+.sm-next-issues input { margin-top: 5px; }
+.sm-next-issues label > span { display: flex; flex-direction: column; gap: 2px; }
+.sm-next-issues label > span span { font-size: 13px; }
+.sm-next-proceeds { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
+.sm-next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 12px; }
+.sm-next-actions [hidden] { display: none !important; }
+.sm-other-ways { margin-top: 14px; }
+.sm-other-ways > summary { cursor: pointer; font-size: 13px; color: var(--cs-muted); }
+.sm-other-ways[open] { padding: 10px 12px; border-radius: var(--cs-radius); background: var(--cs-surface); }
+.sm-other-ways .sm-send-bar { position: static; }
+.ai-body section.sm-next { display: block; }
+.ai-body .sm-next h4 { display: block; float: none; text-align: left; }
+.ai-body .sm-next-issues li { list-style: none; margin: 0; }

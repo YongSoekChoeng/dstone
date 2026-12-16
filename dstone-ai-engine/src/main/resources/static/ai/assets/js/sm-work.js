@@ -120,10 +120,11 @@
 			var mine = SCOPES[scope].mine;
 			rows.sort(function (a, b) { return (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0); });
 			// 실행 중인 것은 지금 처리할 수 없으므로 따로 센다
-			var count = rows.filter(function (row) { return mine(row) && !isActive(row.run); }).length;
+			var count = rows.filter(function (row) { return mine(row) && !isActive(row.run) && !row.assistBusy; }).length;
+			var checking = rows.filter(function (row) { return row.assistBusy; }).length;
 			var running = rows.filter(function (row) { return isActive(row.run); }).length;
 			clearTimeout(listTimer);
-			if (running) {
+			if (running || checking) {
 				listTimer = setTimeout(function () { loadList().catch(function () {}); }, 7000);
 			}
 			var table = el("table", { "class": "document-list-table sm-work-table" }, [
@@ -132,7 +133,7 @@
 				}))),
 				el("tbody", {}, rows.map(function (row) {
 					var busy = isActive(row.run);
-					var todo = mine(row) && !busy;
+					var todo = mine(row) && !busy && !row.assistBusy;
 					var marks = [row.requestId === selected ? "wa-selected" : "", busy ? "sm-row-running" : "", todo ? "sm-row-todo" : ""].join(" ").trim();
 					return el("tr", { "class": marks || null, onclick: function (event) {
 						if (!event.target.closest("button, a")) {
@@ -140,6 +141,7 @@
 						}
 					} }, [
 						el("td", {}, [el("div", { "class": "sm-work-title" }, [el("b", { text: row.title }), busy ? el("span", { "class": "sm-tag sm-tag-running", text: RUN_STATUS[row.run.status] })
+							: row.assistBusy ? el("span", { "class": "sm-tag sm-tag-running", text: "AI 점검 중" })
 							: todo ? el("span", { "class": "sm-tag sm-tag-warn", text: "처리 필요" }) : null]),
 							button(row.requestId, function () { open(row.requestId); }, "link")]),
 						el("td", { text: (row.projectName || row.projectId) + "  ·  " + (row.requesterName || row.requesterId) }),
@@ -148,7 +150,7 @@
 						el("td", {}, [el("span", { text: Sm.time(row.updatedAt) }),
 							todo ? button("처리하기", function () { open(row.requestId); }, null) : null])]);
 				}))]);
-			var first = rows.filter(function (row) { return mine(row) && !isActive(row.run); })[0];
+			var first = rows.filter(function (row) { return mine(row) && !isActive(row.run) && !row.assistBusy; })[0];
 			var banner = count && first
 				? Sm.nextUp("warn", "처리할 요청이 " + count + "건 있습니다", "'처리 필요' 표시가 있는 요청입니다. 맨 위 요청부터 열어 주세요.",
 					{ text: first.requestId + " 열기", onclick: function () { open(first.requestId); } })

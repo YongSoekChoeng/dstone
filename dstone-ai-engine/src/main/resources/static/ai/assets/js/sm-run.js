@@ -69,6 +69,14 @@ document.addEventListener("DOMContentLoaded", function () {
 	var advice = null;             // 의견을 읽고 추천한 결정 {text, decision, reason}
 	var timer = null;
 	var input = { choice: null, comment: "", answers: {} };
+	var assistView = null;         // 도우미의 지금 상태 {active, stage, canTalk, busy, messages: 이번 승인의 대화}
+	var choiceApi = null;          // 그려 둔 결정 영역의 손잡이 {routes, proceeds, fixRoutes, send, advise}
+	var otherOpen = false;         // [다른 방법]을 펼쳐 둔 상태
+	var nextSync = null;           // '다음 할 일'의 단추를 지금 입력에 맞춘다(답을 적는 동안)
+	/** 고치기와 승인을 '다음 할 일' 하나로 안내하는 단계 */
+	var GUIDED_STAGES = { impact: true, design: true, develop: true };
+	/** 결정 필요 사항의 답 가운데 문서를 고칠 일이 없는 것(빠른 답 단추의 글) */
+	var KEEP_ANSWER = /^(문서에 적힌 기본안\(임시안\)대로 합니다\.|이번에는 정하지 않습니다\.)/;
 
 	// 왼쪽 메뉴에서 온 화면을 고른 것으로 보이게 한다
 	document.body.setAttribute("data-menu", page);
@@ -89,13 +97,20 @@ document.addEventListener("DOMContentLoaded", function () {
 			note: run.runType === "REVIEW" ? "이 검토용 분석에서는 승인하지 않고 문서만 고칩니다. 고친 내용은 설계에 이어집니다." : "",
 			onStage: showTip,
 			onApplied: function () { loadFiles(); },
-			onOpinion: useOpinion
+			onOpinion: useOpinion,
+			chatOnly: function (stage) { return run.runType !== "REVIEW" && !!GUIDED_STAGES[stage]; },
+			onView: function (view) {
+				assistView = view;
+				recheckAfterFix();
+				if (detail && detail.status === "WAITING_APPROVAL") {
+					renderTodo();
+				}
+			}
 		});
 		var deliverable = document.getElementById("wa-deliverable");
-		var guide = Sm.guide("run", ["① 확인하기: 무엇을 결정하는지와 경고를 읽고, 문서를 열어 봅니다.",
-				"② 답하기: 문서가 묻는 '결정 필요 사항'에 답합니다.",
-				"③ 결정하기: 고칠 것이 있으면 먼저 적어 주세요. 어디부터 고칠지 알려 드립니다. 하나 골라 [결정 보내기]를 누릅니다.",
-				"모르는 것은 오른쪽 도우미에게 물어보세요. 보내기 전에 [점검 요청]을 해 두면 빠진 곳을 짚어 줍니다."], "도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
+		var guide = Sm.guide("run", ["'다음 할 일'에 있는 파란 단추를 따라가면 됩니다. 점검하고, 걸리는 것을 고치고, 없으면 승인합니다.",
+				"고칠 곳과 고치는 방법은 시스템이 고릅니다. 직접 고르고 싶으면 [다른 방법]을 펼치세요.",
+				"모르는 것은 오른쪽 도우미에게 물어보세요."], "도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
 			Sm.fill(app, [headBox, guide, tipBox, splitBox, docsBox, deliverable, historyBox]);
 		return load();
 	}).catch(function (error) {
@@ -451,7 +466,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			check.push(el("div", { "class": "sm-warn" }, notes.map(function (name) {
 				return el("div", {}, [el("strong", { text: name }), el("ul", { "class": "sm-check-list" }, pending.notes[name].map(function (line) {
 					return el("li", {}, [el("span", { "class": "sm-pre", text: line }), editable ? el("span", { "class": "sm-check-actions" }, [
-						button("의견에 넣기", function () { addToComment(line); }, "link"),
+						guided(blocked, review) ? button("고칠 것에 넣기", function () { addToExtra(line); }, "link")
+							: button("의견에 넣기", function () { addToComment(line); }, "link"),
 						button("도우미에게 묻기", function () { DstoneSmAssist.ask("다음 내용이 무슨 뜻인지, 결정할 때 무엇을 보면 되는지 알려 주세요.\n" + line); }, "link")]) : null]);
 				}))]);
 			})));
@@ -482,7 +498,12 @@ document.addEventListener("DOMContentLoaded", function () {
 		// ② 답하기
 		panel.appendChild(stepBlock(2, "답하기", "문서가 묻는 '결정 필요 사항'에 답합니다. 답은 결정과 함께 전달됩니다.", [decisionSection(editable)]));
 		// ③ 결정하기
-		if (!blocked) {
+		if (guided(blocked, review)) {
+			var choose = choiceSection(pending, review, editable);
+			var other = el("details", { "class": "sm-other-ways", open: otherOpen }, [el("summary", { text: "다른 방법 (결정을 직접 골라 보내기)" }), choose]);
+			other.ontoggle = function () { otherOpen = other.open; };
+			panel.insertBefore(nextSection(pending, other), panel.querySelector(".sm-step-block"));
+		} else if (!blocked) {
 			panel.appendChild(stepBlock(3, "결정하기", "고칠 것이 있으면 적고, 하나를 골라 보냅니다.", [choiceSection(pending, review, editable)]));
 			// 보내기 줄은 결정 상자 전체에서 화면 아래에 붙어, 확인하기·답하기를 보는 중에도 보인다
 			var bar = panel.querySelector(".sm-send-bar");
@@ -491,6 +512,317 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		}
 		return panel;
+	}
+
+	/* ---------- 다음 할 일 ---------- */
+
+	function guided(blocked, review) {
+		return !blocked && !review && !!assistView && assistView.active && assistView.canTalk && !!GUIDED_STAGES[assistView.stage];
+	}
+
+	/**
+	 * <pre>
+	 * 이번 승인에서 도우미가 짚은 것입니다. 마지막 점검부터 봅니다(그 앞의 것은 새 점검이 대신합니다).
+	 * 점검의 issues에, 점검 뒤에 물어보다 나온 수정 제안과 의견 초안을 더합니다.
+	 * 돌려주는 값: {checked: 점검한 적이 있는지, issues: 남은 것 [{key, title, fix, messageId, proposals}], fixed: 문서에 반영한 것 수}
+	 * </pre>
+	 */
+	function findings() {
+		var messages = assistView.messages || [];
+		var from = -1;
+		messages.forEach(function (message, at) {
+			if (message.kind === "briefing" && (message.detail || {}).issues) {
+				from = at;
+			}
+		});
+		var result = { checked: from >= 0, issues: [], fixed: 0, failure: null };
+		// 마지막 점검 뒤에 실패한 점검이 있으면 그 사유. 실패한 점검에는 문서 지문(docHashes)이 남는다(실패한 대화와 구분)
+		messages.slice(from + 1).forEach(function (message) {
+			if (message.kind === "failed" && (message.detail || {}).docHashes) {
+				result.failure = message.body;
+			}
+		});
+		messages.slice(Math.max(from, 0)).forEach(function (message) {
+			if (message.role === "user") {
+				return;
+			}
+			var detail = message.detail || {};
+			var proposals = detail.proposals || [];
+			var covered = {};
+			function add(title, fix, indexes) {
+				var open = indexes.filter(function (index) { return proposals[index] && proposals[index].state === "open"; });
+				if (indexes.length && !open.length) {
+					result.fixed++;
+					return;
+				}
+				result.issues.push({ key: message.messageId + "|" + title, title: title, fix: fix, messageId: message.messageId, proposals: open });
+			}
+			(detail.issues || []).forEach(function (issue) {
+				(issue.proposals || []).forEach(function (index) { covered[index] = true; });
+				add(issue.title, issue.fix, issue.proposals || []);
+			});
+			proposals.forEach(function (proposal, index) {
+				if (!covered[index] && proposal.state !== "ignored") {
+					add(proposal.reason || proposal.document + " 수정", "", [index]);
+				}
+			});
+			if (detail.opinion && detail.opinion.text && !(detail.issues || []).length) {
+				add(detail.opinion.text, "", []);
+			}
+		});
+		return result;
+	}
+
+	function answersNeedFix() {
+		var answers = answeredBefore();
+		return arranged().open.some(function (entry) {
+			var text = (input.answers[answerKey(entry.one, entry.item)] || "").trim();
+			return !answers[itemTitle(entry.item)] && text && !KEEP_ANSWER.test(text);
+		});
+	}
+
+	function addToExtra(line) {
+		input.extra = (input.extra || "").trim() ? input.extra.trim() + "\n- " + line : "- " + line;
+		keepInput();
+		renderTodo();
+		Sm.toast("'다음 할 일'의 고칠 것에 넣었습니다.");
+	}
+
+	function nextSection(pending, other) {
+		var box = el("section", { "class": "sm-next", "aria-label": "다음 할 일" }, [el("div", { "class": "sm-next-label", text: "다음 할 일" })]);
+		if (assistView.busy) {
+			box.appendChild(el("h4", { text: "AI가 점검하고 있습니다" }));
+			box.appendChild(el("p", { "class": "sm-muted", text: "보통 1~5분 걸립니다. 끝나면 이 자리에 고칠 것이 있는지 나옵니다." }));
+			box.appendChild(other);
+			return box;
+		}
+		var found = findings();
+		var skip = input.skip || (input.skip = {});
+		var actions = el("div", { "class": "sm-next-actions" });
+		var proceed = choiceApi.proceeds.indexOf(input.proceed) >= 0 ? input.proceed : choiceApi.proceeds[choiceApi.proceeds.length - 1];
+		function approve() {
+			input.choice = proceed;
+			keepInput();
+			choiceApi.submit();
+		}
+		var fixButton = button("", function () { fixNow(found.issues.filter(function (issue) { return !skip[issue.key]; })); });
+		var extra = el("textarea", { rows: 2, value: input.extra || "", "aria-label": "고칠 것 직접 적기",
+			placeholder: found.issues.length ? "더 고칠 것이 있으면 적어 주세요 (선택)" : "그래도 고칠 것이 있으면 적어 주세요",
+			oninput: function () {
+				input.extra = extra.value;
+				keepInput();
+				sync();
+			} });
+		var proceedRow = choiceApi.proceeds.length > 1 ? el("div", { "class": "sm-next-proceeds" }, choiceApi.proceeds.map(function (route) {
+			return el("label", {}, [el("input", { type: "radio", name: "sm-next-proceed", checked: route === proceed, onchange: function () {
+				proceed = route;
+				input.proceed = route;
+				keepInput();
+			} }), " " + route]);
+		})) : null;
+		var approveMain = proceed ? button("승인하고 다음 단계로", approve) : null;
+		var approveLink = proceed ? button("고치지 않고 승인하기", approve, "link") : null;
+		function sync() {
+			var count = found.issues.filter(function (issue) { return !skip[issue.key]; }).length + ((input.extra || "").trim() ? 1 : 0);
+			var fixing = count > 0 || answersNeedFix();
+			fixButton.textContent = count ? count + "건 고치기" : "적은 답대로 고치기";
+			fixButton.hidden = !fixing;
+			if (!found.checked && !found.issues.length) {
+				return;
+			}
+			if (approveMain) {
+				approveMain.hidden = fixing;
+				approveLink.hidden = !fixing;
+			}
+		}
+		if (found.failure) {
+			var reason = /\(원인: ([\s\S]*)\)\s*$/.exec(found.failure);
+			box.appendChild(el("div", { "class": "sm-warn", role: "alert" }, [
+				el("strong", { text: "방금 점검을 끝내지 못했습니다. 다시 점검해 주세요." }),
+				el("details", {}, [el("summary", { text: "원인" }), el("div", { "class": "sm-pre", text: reason ? reason[1] : found.failure })])]));
+		}
+		if (found.issues.length) {
+			box.appendChild(el("h4", { text: "승인하기 전에 고칠 것이 " + found.issues.length + "건 있습니다" }));
+			box.appendChild(el("p", { "class": "sm-muted", text: "고치지 않을 것은 체크를 풀어 주세요. 고치는 방법은 시스템이 정하고, 고친 뒤 다시 점검합니다." }));
+			box.appendChild(el("ul", { "class": "sm-next-issues" }, found.issues.map(function (issue) {
+				var check = el("input", { type: "checkbox", checked: !skip[issue.key], onchange: function () {
+					if (check.checked) {
+						delete skip[issue.key];
+					} else {
+						skip[issue.key] = true;
+					}
+					keepInput();
+					sync();
+				} });
+				return el("li", {}, [el("label", {}, [check, el("span", {}, [el("b", { text: issue.title }),
+					issue.fix ? el("span", { "class": "sm-muted", text: issue.fix }) : null])])]);
+			})));
+		} else if (found.checked) {
+			box.classList.add("sm-next-ok");
+			box.appendChild(el("h4", { text: found.fixed ? "✓ 짚은 것을 모두 고쳤습니다" : "✓ 점검에서 걸리는 것이 없습니다" }));
+			box.appendChild(el("p", { "class": "sm-muted", text: found.fixed ? "고친 문서를 한 번 더 점검하거나, 그대로 승인할 수 있습니다." : "문서를 확인했다면 승인해 주세요." }));
+		} else if (!found.failure) {
+			box.appendChild(el("h4", { text: "승인하기 전에 AI 점검을 받아 보세요" }));
+			box.appendChild(el("p", { "class": "sm-muted", text: "문서를 지금 시스템과 대조해 고칠 것이 있는지 찾아 줍니다. 1~5분 걸립니다." }));
+		}
+		var left = unanswered();
+		if (left) {
+			box.appendChild(el("p", { "class": "sm-muted", text: "답하지 않은 질문 " + left + "건은 문서의 기본안대로 갑니다. 다르게 정하려면 아래 '답하기'에 적어 주세요." }));
+		}
+		box.appendChild(extra);
+		if (!found.checked && !found.issues.length) {
+			actions.appendChild(button(found.failure ? "다시 점검하기" : "점검하기", function () { DstoneSmAssist.check(); }));
+			actions.appendChild(fixButton);
+			if (proceed) {
+				actions.appendChild(button("점검 없이 승인하기", approve, "link"));
+			}
+		} else {
+			actions.appendChild(fixButton);
+			if (proceed) {
+				actions.appendChild(approveMain);
+				actions.appendChild(approveLink);
+			}
+			if (found.failure || (!found.issues.length && found.fixed)) {
+				actions.appendChild(button("다시 점검하기", function () { DstoneSmAssist.check(); }, "link"));
+			}
+		}
+		if (proceedRow) {
+			box.appendChild(proceedRow);
+		}
+		box.appendChild(actions);
+		box.appendChild(other);
+		sync();
+		nextSync = sync;
+		return box;
+	}
+
+	/**
+	 * <pre>
+	 * [N건 고치기]. 문서 몇 줄로 끝나는 것은 바로 반영하고, 나머지는 어느 문서부터 고칠지 추천을 받아 AI에게 보냅니다.
+	 * 보낼 때의 확인 창과 답·의견 처리는 [다른 방법]의 결정 보내기와 같은 길(choiceApi.submit)을 씁니다.
+	 * </pre>
+	 */
+	function fixNow(picked) {
+		var direct = picked.filter(function (issue) { return issue.proposals.length; });
+		var rework = picked.filter(function (issue) { return !issue.proposals.length; });
+		var extra = (input.extra || "").trim();
+		function lineOf(issue) {
+			return "- " + issue.title + (issue.fix ? "\n  고치는 방법: " + issue.fix : "");
+		}
+		function applyAll() {
+			var chain = Promise.resolve();
+			var done = {};
+			var failed = [];
+			direct.forEach(function (issue) {
+				issue.proposals.forEach(function (index) {
+					var key = issue.messageId + "|" + index;
+					chain = chain.then(function () {
+						if (done[key]) {
+							return null;
+						}
+						done[key] = true;
+						return Sm.api("POST", Sm.requestPath(requestId) + "/runs/" + encodeURIComponent(executionId) + "/assist/proposal",
+							{ messageId: issue.messageId, index: index, action: "apply" }).catch(function () {
+							if (failed.indexOf(issue) < 0) {
+								failed.push(issue);
+							}
+						});
+					});
+				});
+			});
+			return chain.then(function () { return failed; });
+		}
+		function send(issues) {
+			var parts = issues.map(lineOf);
+			var text = (parts.length ? "[고칠 것]\n" + parts.join("\n") : "") + (extra ? (parts.length ? "\n\n" : "") + extra : "");
+			var asked = text || composeComment();
+			Sm.toast("어디부터 고칠지 정하고 있습니다…");
+			choiceApi.advise(asked).then(function (result) {
+				var route = result && choiceApi.fixRoutes.indexOf(result.decision) >= 0 ? result.decision : fittingRoute();
+				if (choiceApi.fixRoutes.indexOf(route) < 0) {
+					// 추천을 받지 못하면 가장 뒤 문서부터 고치는 결정(다시 쓰는 범위가 가장 작다)
+					route = choiceApi.fixRoutes.filter(function (one) { return !/다시 작성|재분석/.test(one); }).pop();
+				}
+				if (!route) {
+					Sm.toast("이 단계에는 AI에게 고치게 하는 결정이 없습니다. [다른 방법]을 확인해 주세요.");
+					return;
+				}
+				var before = { choice: input.choice, comment: input.comment };
+				input.choice = route;
+				input.comment = text;
+				choiceApi.submit({
+					onCancel: function () {
+						input.choice = before.choice;
+						input.comment = before.comment;
+						keepInput();
+					},
+					onSent: markFixSent
+				});
+			});
+		}
+		function start() {
+			applyAll().then(function (failed) {
+				if (direct.length > failed.length) {
+					loadFiles();
+				}
+				var rest = rework.concat(failed);
+				if (rest.length || extra || answersNeedFix()) {
+					DstoneSmAssist.refresh();
+					send(rest);
+				} else {
+					Sm.toast("문서를 고쳤습니다. 다시 점검합니다.");
+					DstoneSmAssist.check();
+				}
+			});
+		}
+		var lines = [];
+		if (direct.length) {
+			lines.push(el("p", { text: "바로 고치는 것 " + direct.length + "건 (문서의 해당 줄만 바꿉니다)" }));
+			lines.push(el("ul", {}, direct.map(function (issue) { return el("li", { text: issue.title }); })));
+		}
+		if (rework.length || extra) {
+			lines.push(el("p", { text: "AI가 다시 작업해 고치는 것 " + (rework.length + (extra ? 1 : 0)) + "건 (보내기 전에 어떻게 진행되는지 한 번 더 보여 드립니다)" }));
+		}
+		if (!direct.length) {
+			start();
+			return;
+		}
+		Sm.confirmBox("고치기", lines, "고치기").then(function (ok) {
+			if (ok) {
+				start();
+			}
+		});
+	}
+
+	/** AI에게 고치라고 보낸 것을 적어 둡니다. 고쳐서 승인으로 돌아오면 사람이 누르지 않아도 한 번 점검합니다 */
+	function markFixSent() {
+		try {
+			localStorage.setItem("sm-recheck|" + executionId, String((detail.history || []).length));
+		} catch (e) {
+			// 적어 두지 못하면 돌아왔을 때 [점검하기]를 누르면 된다
+		}
+	}
+
+	function recheckAfterFix() {
+		var view = assistView;
+		if (!view || !view.active || !view.canTalk || view.busy || run.runType === "REVIEW" || !GUIDED_STAGES[view.stage]
+			|| !detail || detail.status !== "WAITING_APPROVAL") {
+			return;
+		}
+		try {
+			var key = "sm-recheck|" + executionId;
+			var sentAt = localStorage.getItem(key);
+			if (sentAt === null || (detail.history || []).length <= Number(sentAt)) {
+				return;
+			}
+			localStorage.removeItem(key);
+		} catch (e) {
+			return;
+		}
+		if (!view.messages.some(function (message) { return message.kind === "briefing"; })) {
+			Sm.toast("고친 결과를 다시 점검합니다.");
+			DstoneSmAssist.check();
+		}
 	}
 
 	/** 마지막 결정 뒤에 돈 Agent가 '반영하지 않았다'고 답한 것. 문서 수정 답의 '반영하지 않은 지시' 절과 요구 명세의 notApplied를 봅니다 */
@@ -838,6 +1170,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	function updateAnswerCount() {
 		updateSendBar();
+		if (nextSync) {
+			nextSync();
+		}
 		var node = document.getElementById("sm-answer-count");
 		if (node) {
 			var left = unanswered();
@@ -1126,13 +1461,17 @@ document.addEventListener("DOMContentLoaded", function () {
 			});
 		}
 
-		function submit() {
+		function submit(hooks) {
+			hooks = hooks || {};
 			var choice = input.choice;
 			var receiver = String(receivers[choice] || "");
 			var outcome = outcomeOf(pending, choice);
 			var stop = outcome.kind === "FAIL";
 			if (!decisions) {
 				Sm.toast("결정 필요 사항을 확인하는 중입니다. 잠시만 기다려 주십시오.");
+				if (hooks.onCancel) {
+					hooks.onCancel();
+				}
 				return;
 			}
 			var leftItems = stop ? [] : unansweredItems();
@@ -1168,6 +1507,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 			Sm.confirmBox("결정 보내기", lines, "보내기", stop).then(function (ok) {
 				if (!ok) {
+					if (hooks.onCancel) {
+						hooks.onCancel();
+					}
 					var first = todoBox.querySelector(".sm-decision:not(.sm-answered) textarea");
 					if (left && first) {
 						first.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1185,6 +1527,9 @@ document.addEventListener("DOMContentLoaded", function () {
 				summary.textContent = "'" + choice + "'(으)로 보내고 있습니다. 창을 닫거나 다시 누르지 마십시오.";
 				Array.prototype.forEach.call(list.querySelectorAll("input"), function (radio) { radio.disabled = true; });
 				Sm.api("POST", executionUrl + "/decision", { decision: choice, approver: session.userId, comment: body || null }).then(function () {
+					if (hooks.onSent) {
+						hooks.onSent();
+					}
 					sessionStorage.removeItem(storageKey());
 					location.href = listUrl + "&decided=1";
 				}).catch(function (error) {
@@ -1198,6 +1543,11 @@ document.addEventListener("DOMContentLoaded", function () {
 				});
 			});
 		}
+
+		// '다음 할 일'의 승인 단추가 쓸 결정. 엔진이 결과를 알려 주지 못해도 중지가 승인 자리에 오지 않게 한 번 더 뺍니다
+		var approvals = proceeds.filter(function (route) { return route !== run.stopDecision; });
+		choiceApi = { routes: routes, proceeds: approvals, fixRoutes: fixRoutes, fixes: fixes, startOf: startOf,
+			advise: askAdvice, submit: submit };
 
 		var note = hidden.length ? el("p", { "class": "sm-muted", text: "[" + hidden.join("], [") + "]은 관리자만 보낼 수 있습니다. 필요하면 관리자에게 요청해 주세요." }) : null;
 		var nudge = button("보내기 전에 도우미 점검을 받아 보세요", function () {
