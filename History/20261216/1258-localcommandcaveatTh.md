@@ -1965,3 +1965,27 @@ About the update above only: other background work is still running. If this upd
 3. 같은 질문이 또 뜨지 않는지
 
 2번이 핵심입니다. 명세에는 들어가고 영향도는 그대로일 수 있습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bmn4vwoxi</task-id>
+<summary>Monitor event: "REQ-20261216-001 요청·실행 상태 변화"</summary>
+<event>12:58:44 request=REVIEW|REVIEW 12:58 RUNNING|feedback=2 답변=2</event>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
+
+---
+
+## 답변
+
+No response requested.
