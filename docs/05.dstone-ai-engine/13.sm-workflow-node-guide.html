@@ -259,22 +259,18 @@ step78[&quot;step78 · 19&lt;br/&gt;승인 전 참고 기능 시작점 읽기&lt
 step79[&quot;step79 · 20&lt;br/&gt;승인 전 참고 기능 코드 모으기&lt;br/&gt;knowledgeFeatureCode&quot;]:::tool
 step98[&quot;step98 · 21&lt;br/&gt;변경 대상 표 읽기&lt;br/&gt;readMarkdownTable&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
 step104[&quot;step104 · 22&lt;br/&gt;변경 대상 검사&lt;br/&gt;knowledgeCheckTargets&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
-step121[&quot;step121&lt;br/&gt;변경 대상에 없는 행동 고르기&lt;br/&gt;filterList&quot;]:::tool
-step122(&quot;step122&lt;br/&gt;바꾸지 않는 행동이 기존 코드로 되는지 확인&lt;br/&gt;sm-claim-check-agent&quot;):::agent
-step123[&quot;step123&lt;br/&gt;바꾸지 않는 행동 확인 결과&lt;br/&gt;checkData&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
+step133[&quot;step133 · 이미 올라온 결정 필요 사항 읽기&lt;br/&gt;readMarkdownSection&quot;]:::tool
+step140[&quot;step140 · 따라가 볼 시나리오 만들기&lt;br/&gt;joinLists&quot;]:::tool
+step141(&quot;step141 · 시나리오 따라가 보기&lt;br/&gt;sm-scenario-walk-agent&quot;):::agent
+step142[&quot;step142 · 따라가 본 결과 펼치기&lt;br/&gt;joinLists&quot;]:::tool
+step143[&quot;step143 · 사람이 정할 것 고르기&lt;br/&gt;filterList&quot;]:::tool
+step144[&quot;step144 · 사람이 정할 것을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
+step145[&quot;step145 · 계획에 빠진 것 확인&lt;br/&gt;checkData&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
 step99[&quot;step99 · 23&lt;br/&gt;영향 후보 모으기&lt;br/&gt;knowledgeImpactAll&quot;]:::tool
 step100(&quot;step100 · 24&lt;br/&gt;영향 후보 판정&lt;br/&gt;sm-impact-judge-agent&quot;):::agent
 step101[&quot;step101 · 25&lt;br/&gt;수정 필요 후보 고르기&lt;br/&gt;filterList&quot;]:::tool
 step102[&quot;step102 · 26&lt;br/&gt;영향 판정 문서 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
 step103[&quot;step103 · 27&lt;br/&gt;승인에 보일 영향 판정 요약 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
-step132[&quot;step132 · 아직 묻지 않은 막는 규칙 행동 고르기&lt;br/&gt;filterList&quot;]:::tool
-step133[&quot;step133 · 이미 올라온 결정 필요 사항 읽기&lt;br/&gt;readMarkdownSection&quot;]:::tool
-step137[&quot;step137 · 완료 조건 따라가 보기&lt;br/&gt;sm-done-check-agent&quot;]:::agent
-step138[&quot;step138 · 되지 않는 완료 조건 고르기&lt;br/&gt;filterList&quot;]:::tool
-step139[&quot;step139 · 되지 않는 완료 조건을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
-step134[&quot;step134 · 막힐 때 같이 멈추는 처리 확인&lt;br/&gt;sm-blast-radius-agent&quot;]:::agent
-step135[&quot;step135 · 사람이 정할 파급 고르기&lt;br/&gt;filterList&quot;]:::tool
-step136[&quot;step136 · 파급을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
 end
 subgraph D[&quot;D. 본뜰 기능 코드&quot;]
 step10[&quot;step10 · 31&lt;br/&gt;영향도분석서 읽기&lt;br/&gt;readFile&quot;]:::tool
@@ -376,27 +372,21 @@ step78 -.-&gt;|&quot;실패&quot;| step09
 step79 --&gt; step98
 step98 --&gt; step104
 step98 -.-&gt;|&quot;실패&quot;| step09
-step104 --&gt; step121
+step104 --&gt; step133
+step133 --&gt; step140
+step140 --&gt; step141
+step141 --&gt; step142
+step142 --&gt; step143
+step143 --&gt; step144
+step144 --&gt; step145
+step145 --&gt; step99
+step145 -.-&gt;|&quot;고친 뒤&quot;| step98
+step103 --&gt; step09
 step104 -.-&gt;|&quot;고친 뒤&quot;| step98
-step121 --&gt; step122
-step121 -.-&gt;|&quot;실패&quot;| step99
-step122 --&gt; step123
-step123 --&gt; step99
-step123 -.-&gt;|&quot;고친 뒤&quot;| step98
 step99 --&gt; step100
 step100 --&gt; step101
 step101 --&gt; step102
 step102 --&gt; step103
-step103 --&gt; step133
-step137 --&gt; step138
-step138 --&gt; step139
-step138 -.-&gt; step09
-step139 --&gt; step09
-step133 --&gt; step132
-step132 --&gt; step134
-step134 --&gt; step135
-step135 --&gt; step136
-step136 --&gt; step137
 step09 --&gt;|&quot;승인(설계진행)&quot;| step10
 step09 --&gt;|&quot;영향도 수정&quot;| step26
 step09 --&gt;|&quot;영향도 재분석&quot;| step08
@@ -924,48 +914,38 @@ step78[&quot;step78 · 19&lt;br/&gt;승인 전 참고 기능 시작점 읽기&lt
 step79[&quot;step79 · 20&lt;br/&gt;승인 전 참고 기능 코드 모으기&lt;br/&gt;knowledgeFeatureCode&quot;]:::tool
 step98[&quot;step98 · 21&lt;br/&gt;변경 대상 표 읽기&lt;br/&gt;readMarkdownTable&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
 step104[&quot;step104 · 22&lt;br/&gt;변경 대상 검사&lt;br/&gt;knowledgeCheckTargets&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
-step121[&quot;step121&lt;br/&gt;변경 대상에 없는 행동 고르기&lt;br/&gt;filterList&quot;]:::tool
-step122(&quot;step122&lt;br/&gt;바꾸지 않는 행동이 기존 코드로 되는지 확인&lt;br/&gt;sm-claim-check-agent&quot;):::agent
-step123[&quot;step123&lt;br/&gt;바꾸지 않는 행동 확인 결과&lt;br/&gt;checkData&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
+step133[&quot;step133 · 이미 올라온 결정 필요 사항 읽기&lt;br/&gt;readMarkdownSection&quot;]:::tool
+step140[&quot;step140 · 따라가 볼 시나리오 만들기&lt;br/&gt;joinLists&quot;]:::tool
+step141(&quot;step141 · 시나리오 따라가 보기&lt;br/&gt;sm-scenario-walk-agent&quot;):::agent
+step142[&quot;step142 · 따라가 본 결과 펼치기&lt;br/&gt;joinLists&quot;]:::tool
+step143[&quot;step143 · 사람이 정할 것 고르기&lt;br/&gt;filterList&quot;]:::tool
+step144[&quot;step144 · 사람이 정할 것을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
+step145[&quot;step145 · 계획에 빠진 것 확인&lt;br/&gt;checkData&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
 step99[&quot;step99 · 23&lt;br/&gt;영향 후보 모으기&lt;br/&gt;knowledgeImpactAll&quot;]:::tool
 step100(&quot;step100 · 24&lt;br/&gt;영향 후보 판정&lt;br/&gt;sm-impact-judge-agent&quot;):::agent
 step101[&quot;step101 · 25&lt;br/&gt;수정 필요 후보 고르기&lt;br/&gt;filterList&quot;]:::tool
 step102[&quot;step102 · 26&lt;br/&gt;영향 판정 문서 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
 step103[&quot;step103 · 27&lt;br/&gt;승인에 보일 영향 판정 요약 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
-step132[&quot;step132 · 아직 묻지 않은 막는 규칙 행동 고르기&lt;br/&gt;filterList&quot;]:::tool
-step133[&quot;step133 · 이미 올라온 결정 필요 사항 읽기&lt;br/&gt;readMarkdownSection&quot;]:::tool
-step137[&quot;step137 · 완료 조건 따라가 보기&lt;br/&gt;sm-done-check-agent&quot;]:::agent
-step138[&quot;step138 · 되지 않는 완료 조건 고르기&lt;br/&gt;filterList&quot;]:::tool
-step139[&quot;step139 · 되지 않는 완료 조건을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
-step134[&quot;step134 · 막힐 때 같이 멈추는 처리 확인&lt;br/&gt;sm-blast-radius-agent&quot;]:::agent
-step135[&quot;step135 · 사람이 정할 파급 고르기&lt;br/&gt;filterList&quot;]:::tool
-step136[&quot;step136 · 파급을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
 step78 --&gt; step79
 step78 -.-&gt;|&quot;실패&quot;| x_step09
 step79 --&gt; step98
 step98 --&gt; step104
 step98 -.-&gt;|&quot;실패&quot;| x_step09
-step104 --&gt; step121
+step104 --&gt; step133
+step133 --&gt; step140
+step140 --&gt; step141
+step141 --&gt; step142
+step142 --&gt; step143
+step143 --&gt; step144
+step144 --&gt; step145
+step145 --&gt; step99
+step145 -.-&gt;|&quot;고친 뒤&quot;| step98
+step103 --&gt; step09
 step104 -.-&gt;|&quot;고친 뒤&quot;| step98
-step121 --&gt; step122
-step121 -.-&gt;|&quot;실패&quot;| step99
-step122 --&gt; step123
-step123 --&gt; step99
-step123 -.-&gt;|&quot;고친 뒤&quot;| step98
 step99 --&gt; step100
 step100 --&gt; step101
 step101 --&gt; step102
 step102 --&gt; step103
-step103 --&gt; step133
-step137 --&gt; step138
-step138 --&gt; step139
-step138 -.-&gt; step09
-step139 --&gt; step09
-step133 --&gt; step132
-step132 --&gt; step134
-step134 --&gt; step135
-step135 --&gt; step136
-step136 --&gt; x_step137
 x_step09([&quot;→ step09 영향도 분석 승인&quot;]):::ext
 classDef tool fill:#eef2f7,stroke:#5b6b82,color:#1f2937
 classDef route fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
@@ -979,7 +959,7 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <li><strong>step98 <code>26-변경 대상 표 읽기</code></strong> — 영향도 Agent가 <code>02.impact.md</code>에 쓴 <code>## 변경 대상</code> 표(<code>ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것</code>)를 행 목록으로 읽는다(<code>state.impactTargets</code>). 칸은 순서가 아니라 머리줄 이름으로 찾으므로(<code>columns</code>), 모델이 칸 순서를 바꾸거나 칸을 더해도 값이 제 칸에 들어간다. 제목은 번호·강조·끝 괄호를 붙여도 찾는다. 바뀌는 것이 없으면 <code>| - | … | 없음 |</code> 한 줄이라 빈 목록이다.</li>
 <li><strong>step98의 고치기(<code>fix</code>)</strong> — 제목·표·약속한 칸이 없어 step98이 실패하면, 그 이유(<code>state.impactCandidatesError</code>)와 약속한 머리줄을 <code>document-revise-agent</code>에 주어 표를 그 모양으로 옮기게 하고 다시 읽는다. 결정마다 한 번이고, 그래도 못 읽으면 영향도 승인으로 가서 이유를 보인다.</li>
 <li><strong>step104 <code>22-변경 대상 검사</code></strong> — <code>knowledgeCheckTargets</code>가 표의 줄마다 이름이 분석 결과에 있는지 본다. 없으면 <strong>문제</strong>이고, 같은 step의 <code>fix</code>에서 <code>document-revise-agent</code>가 표(와 그 ID를 가리키는 칸)만 고친 뒤 step98부터 다시 본다. 결정마다 한 번이다. 10줄을 넘는 것은 문제로 세지 않고 <code>notice</code>로 영향도 승인 화면에만 보인다. TABLE인데 &#39;바뀌는 것&#39;에 그 테이블의 칸 이름이 있으면 COLUMN으로 좁히라는 알림이다.</li>
-<li><strong>step121~123 변경 대상에 없는 행동 확인</strong> — 표에 한 줄도 없는 행동은 &quot;기존 코드가 이미 한다&quot;고 본 것이다. step121이 그런 행동을 고르고, step122(<code>sm-claim-check-agent</code>, 행동마다 <code>forEach</code>)가 기존 코드로 되는지 읽어 본다. step123이 결과를 세어 <strong>안 됨</strong>이 있으면 같은 step의 <code>fix</code>에서 표에 그 행동을 더하고 step98부터 다시 본다(결정마다 1번). 확인 못 함과 Agent 실패는 알림으로만 남긴다. 그 뒤 후보 모으기(step99)로 간다.</li>
+<li><strong>step133, 140~145 시나리오 따라가 보기</strong> — 계획대로 고친 뒤 한 상황을 돌리면 어떻게 되는지 관점마다 따라간다. step140(<code>joinLists</code>)이 변경 대상 표에 없는 행동은 <em>그대로 되나</em>, 규칙 행동은 <em>옆의 건</em>(이미 물은 행동은 뺌), 요청 전체는 <em>요청한 결과</em>로 시나리오를 만들고, step141(<code>sm-scenario-walk-agent</code>, <code>forEach</code>)이 시나리오마다 그 관점의 Skill(<code>sm/lenses/…</code>)만 붙여 판정한다. step142가 결과를 펼치고, 사람이 정할 <strong>안 됨</strong>은 step143·144가 <code>결정 필요 사항</code>에 올린다. 그대로 되나의 <strong>안 됨</strong>은 step145의 <code>fix</code>가 표에 줄을 더하고 step98부터 다시 본다. <strong>확인 못 함</strong>과 실패는 관점과 상관없이 영향도 승인 화면에 알림으로 보인다.</li>
 <li><strong>step99 <code>31-영향 후보 모으기</code></strong> — <code>knowledgeImpactAll</code>이 대상마다 dstone-knowledge 영향도를 돌리고, 대상이 쓰는 테이블을 읽는 곳까지 따라간다. 진입점 클래스·화면·클래스 단위 묶음(C-ID)으로 모으되, 두 개 이상의 진입점·화면이 거치는 메소드는 클래스별 &#39;공통 메소드 묶음&#39;으로 떼어 한 번만 판정하게 하고(진입점 묶음엔 그 C-ID만 남긴다) 거리·신뢰도 순으로 40묶음(LOW는 15)까지만 판정 대상으로 두고, 나머지는 &#39;판정하지 않은 후보&#39;로, 분석이 잇지 못했을 수 있는 곳(리플렉션 등)은 건수와 예시로 <code>02-3.impact-candidates.md</code>에 적는다. 실패하면 이유를 <code>state.impactCandidatesError</code>에 두고, step100이 빈 판정을 남겨 지난 바퀴의 판정이 남지 않게 한다.</li>
 <li><strong>step100 <code>32-영향 후보 판정</code></strong> — <code>sm-impact-judge-agent</code>가 묶음마다(병렬) 수정 필요 / 회귀만 / 무관과 근거(파일:줄), 수정 필요면 고칠 것을 낸다. LOW 후보는 연결이 코드에 실제로 있는지부터 보고, 확신이 없으면 수정 필요 쪽으로 판정한다. 상태·구분 칸에 새 값이 생기면 기존 값으로 거르는 조건이 새 값의 행을 맞게 다루는지도 본다. 사람의 결정(<code>history</code>)에 C-ID가 있으면 그대로 따른다. 판정을 끝내지 못한 묶음은 실패로 기록된다(<code>state.impactJudgeRecords</code>).</li>
 <li><strong>step101~103</strong> — 수정 필요만 골라 <code>state.impactMustChange</code>에 두고, 판정 문서 <code>02-4.impact-judgement.md</code>(판정 못 함 포함)와 승인 화면 요약(<code>state.impactDigest</code>: 수정 필요와 판정 못 함만)을 그린다.</li>
@@ -1936,9 +1916,9 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td><code>architectPath</code></td><td>step12</td><td>—</td><td>설계 Agent의 답</td></tr>
 <tr><td><code>docCheck</code></td><td>step50</td><td>step50의 fix (<code>docCheck.message</code>)</td><td>설계 문서 형식 검사 결과</td></tr>
 <tr><td><code>dataScope</code></td><td>step125</td><td>명세 문서, 영향도 승인</td><td>규칙 행동이 거르는 컬럼의 값 분류</td></tr>
-<tr><td><code>unchangedBehaviors</code></td><td>step121</td><td>122</td><td>변경 대상 표에 없는 행동</td></tr>
-<tr><td><code>claimChecks</code></td><td>step122</td><td>123</td><td>행동마다 기존 코드로 되는지 본 결과</td></tr>
-<tr><td><code>claimCheck</code></td><td>step123</td><td>step123의 fix, 영향도 승인</td><td>위 결과를 센 것</td></tr>
+<tr><td><code>scenarios</code></td><td>step140</td><td>141</td><td>따라가 볼 시나리오(관점, Tool 한도, 행동 또는 요청서)</td></tr>
+<tr><td><code>walkChecks</code> / <code>walkResults</code></td><td>step141 / 142</td><td>142~145</td><td>시나리오마다 따라가 본 결과와, 그것을 한 목록으로 편 것</td></tr>
+<tr><td><code>walkFindings</code> / <code>walkCheck</code></td><td>step143 / 145</td><td>step144, step145의 fix, 영향도 승인</td><td>사람이 정할 질문 / 계획에 빠진 것과 확인 못 한 것</td></tr>
 <tr><td><code>verifyGaps</code></td><td>step124 (step16이 비움)</td><td>19</td><td>실행해서 확인하지 못한 기준</td></tr>
 <tr><td><code>designApproval</code></td><td>step13</td><td>64 (<code>designApproval.decision</code>)</td><td>설계 승인 결과</td></tr>
 <tr><td><code>docs</code></td><td>14, 20, 32, 41 (<code>readFiles</code>)</td><td>17, 68, 57, 58, 34, 35 (<code>docs.design</code>, <code>docs.taskitems</code>)</td><td>설계서와 태스크 목록 (늘 최신으로 다시 읽음)</td></tr>
@@ -2125,17 +2105,21 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step100</td><td>24-영향 후보 판정</td><td>AGENT</td><td><code>sm-impact-judge-agent</code></td><td>C-2</td><td>step101</td><td>step101</td></tr>
 <tr><td>step101</td><td>25-수정 필요 후보 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step102</td><td>step102</td></tr>
 <tr><td>step102</td><td>26-영향 판정 문서 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>C-2</td><td>step103</td><td>step103</td></tr>
-<tr><td>step103</td><td>27-승인에 보일 영향 판정 요약 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>C-2</td><td>step133</td><td>step133</td></tr>
-<tr><td>step104</td><td>22-변경 대상 검사</td><td>TOOL</td><td><code>knowledgeCheckTargets</code></td><td>C-2</td><td>step121</td><td>step121</td></tr>
+<tr><td>step103</td><td>27-승인에 보일 영향 판정 요약 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>C-2</td><td>step09</td><td>step09</td></tr>
+<tr><td>step104</td><td>22-변경 대상 검사</td><td>TOOL</td><td><code>knowledgeCheckTargets</code></td><td>C-2</td><td>step133</td><td>step133</td></tr>
+<tr><td>step133</td><td>24-이미 올라온 결정 필요 사항 읽기</td><td>TOOL</td><td><code>readMarkdownSection</code></td><td>C-2</td><td>step140</td><td>step140</td></tr>
+<tr><td>step140</td><td>25-따라가 볼 시나리오 만들기</td><td>TOOL</td><td><code>joinLists</code></td><td>C-2</td><td>step141</td><td>step09</td></tr>
+<tr><td>step141</td><td>26-시나리오 따라가 보기</td><td>AGENT</td><td><code>sm-scenario-walk-agent</code></td><td>C-2</td><td>step142</td><td>step142</td></tr>
+<tr><td>step142</td><td>27-따라가 본 결과 펼치기</td><td>TOOL</td><td><code>joinLists</code></td><td>C-2</td><td>step143</td><td>step09</td></tr>
+<tr><td>step143</td><td>28-사람이 정할 것 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step144</td><td>step145</td></tr>
+<tr><td>step144</td><td>29-사람이 정할 것을 결정 필요 사항에 올리기</td><td>TOOL</td><td><code>replaceInFile</code></td><td>C-2</td><td>step145</td><td>step145</td></tr>
+<tr><td>step145</td><td>30-계획에 빠진 것 확인</td><td>TOOL</td><td><code>checkData</code></td><td>C-2</td><td>step99</td><td>step99</td></tr>
 <tr><td>step108</td><td>88-영향도분석서의 기준 명세 남기기</td><td>TOOL</td><td><code>writeFile</code></td><td>C</td><td>step78</td><td>step78</td></tr>
 <tr><td>step111</td><td>18-영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기</td><td>TOOL+routes</td><td><code>diffFiles</code></td><td>C</td><td>same·unknown step78 / changed step38</td><td>step78</td></tr>
 <tr><td>step113</td><td>40-설계서의 기준 문서 남기기</td><td>TOOL</td><td><code>copyFiles</code></td><td>E</td><td>step50</td><td>step50</td></tr>
 <tr><td>step115</td><td>36-설계서를 쓴 뒤 바뀐 앞 문서 찾기</td><td>TOOL+routes</td><td><code>diffFiles</code></td><td>E</td><td>same·unknown step117 / changed step37</td><td>step117</td></tr>
 <tr><td>step117</td><td>37-설계서에 전할 승인 의견이 없는지</td><td>TOOL+routes</td><td><code>containsValue</code></td><td>E</td><td>true step50 / false step37</td><td>step37</td></tr>
 <tr><td>step120</td><td>03-요청서의 프로젝트 리비전 읽기</td><td>TOOL</td><td><code>readMarkdownSection</code></td><td>A</td><td>step59</td><td>FAIL</td></tr>
-<tr><td>step121</td><td>변경 대상에 없는 행동 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step122</td><td>step99</td></tr>
-<tr><td>step122</td><td>바꾸지 않는 행동이 기존 코드로 되는지 확인</td><td>AGENT</td><td><code>sm-claim-check-agent</code></td><td>C-2</td><td>step123</td><td>step123</td></tr>
-<tr><td>step123</td><td>바꾸지 않는 행동 확인 결과</td><td>TOOL</td><td><code>checkData</code></td><td>C-2</td><td>step99</td><td>step99</td></tr>
 <tr><td>step124</td><td>동작 검증에서 확인 안 된 것 모으기</td><td>TOOL</td><td><code>checkData</code></td><td>I</td><td>step36</td><td>step36</td></tr>
 <tr><td>step125</td><td>규칙 행동의 데이터 범위 확인</td><td>AGENT</td><td><code>sm-data-scope-agent</code></td><td>B</td><td>step92</td><td>step92</td></tr>
 <tr><td>step126</td><td>개발이 바꾼 기존 코드 읽기</td><td>TOOL+routes</td><td><code>overlayDiff</code></td><td>G-2</td><td>changed step127 / unchanged step130</td><td>step130</td></tr>
@@ -2144,14 +2128,6 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step129</td><td>요청에 없이 내용이 달라진 경우 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>G-2</td><td>step130</td><td>step130</td></tr>
 <tr><td>step130</td><td>동작 변화 확인 뒤 갈 곳</td><td>TOOL+routes</td><td><code>routeValue</code></td><td>G-2</td><td>개발 step28 / changed step19</td><td>step19</td></tr>
 <tr><td>step131</td><td>동작 변화를 확인하지 못함 표시</td><td>TOOL</td><td><code>routeValue</code></td><td>G-2</td><td>step19</td><td>step19</td></tr>
-<tr><td>step132</td><td>아직 묻지 않은 막는 규칙 행동 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step134</td><td>step137</td></tr>
-<tr><td>step133</td><td>이미 올라온 결정 필요 사항 읽기</td><td>TOOL</td><td><code>readMarkdownSection</code></td><td>C-2</td><td>step132</td><td>step137</td></tr>
-<tr><td>step134</td><td>막힐 때 같이 멈추는 처리 확인</td><td>AGENT</td><td><code>sm-blast-radius-agent</code></td><td>C-2</td><td>step135</td><td>step135</td></tr>
-<tr><td>step135</td><td>사람이 정할 파급 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step136</td><td>step137</td></tr>
-<tr><td>step136</td><td>파급을 결정 필요 사항에 올리기</td><td>TOOL</td><td><code>replaceInFile</code></td><td>C-2</td><td>step137</td><td>step137</td></tr>
-<tr><td>step137</td><td>완료 조건 따라가 보기</td><td>AGENT</td><td><code>sm-done-check-agent</code></td><td>C-2</td><td>step138</td><td>step138</td></tr>
-<tr><td>step138</td><td>되지 않는 완료 조건 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step139</td><td>step09</td></tr>
-<tr><td>step139</td><td>되지 않는 완료 조건을 결정 필요 사항에 올리기</td><td>TOOL</td><td><code>replaceInFile</code></td><td>C-2</td><td>step09</td><td>step09</td></tr>
 </table></div>
 <hr>
 <div class="note"><p>이 문서는 <code>sm-workflow.yml</code> <strong>2.24.1</strong> 기준이다. 노드를 더하거나 바꾸면 4장 지도, 해당 구간 그림, 7·8·10·13장 표를 함께 고친다.</p>

@@ -10,12 +10,11 @@
 #                → 승인에 보일 함축·추정과 질문 요약(step93, 94) → 문서 읽기(step04) → 리뷰(step05)
 #   17~20  영향도        분석서가 있으면 기준 사본과 비교해 명세가 바뀐 곳만 맞추고(step111, 38) 없으면 새로 씀(step08). 기준 사본 남기기(step108).
 #                승인하는 사람이 볼 수 있게 참고 기능 코드를 한 번 모음(step78, 79)
-#   21~29  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 fix로 다시 씀) → 검사(step104, 걸리면 fix로 표 고침)
-#                → 표에 없는 행동이 기존 코드로 되는지 확인(step121, 122 forEach, 123: 안 되면 fix로 표에 더함) → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
+#   21~35  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 fix로 다시 씀) → 검사(step104, 걸리면 fix로 표 고침)
+#                → 시나리오 따라가 보기(step133, 140, 141 forEach, 142~145: 사람이 정할 것은 '결정 필요 사항'에 올리고, 표에 빠진 것은 fix로 더함)
+#                → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103)
-#          → 막는 규칙 행동이 있으면, 한 건이 막힐 때 같이 멈추는 처리를 확인해 '결정 필요 사항'에 올림(step132~136)
-#          → 요청서의 완료 조건이 계획대로 되는지 따라가 보고, 안 되는 것을 '결정 필요 사항'에 올림(step137~139)
-#   30~31  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
+#   36~37  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
 #   32~34  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
 #   35~42  설계          설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step115, 117, 37) 없으면 새로 씀(step12) → 기준 사본 남기기(step113)
 #                → 형식·수정 필요 후보 확인(step50, 걸리면 fix로 고침) → 승인(step13)
@@ -183,18 +182,16 @@
 #   '## 변경 대상' 표는 칸 순서가 아니라 머리줄 이름으로 읽습니다(step98의 columns). 모델마다 표를 꾸미는 버릇이 달라도 값이 엉뚱한 칸에 들어가지 않습니다.
 #     제목·표·칸이 없으면 빈 목록으로 넘기지 않고, 이유를 붙여 결정마다 한 번 다시 쓰게 합니다(step98의 fix). 그래도 못 읽으면 승인 화면에 이유가 보입니다.
 #
-# [막힐 때 같이 멈추는 처리] 요구는 "이런 건은 막는다"처럼 한 건을 두고 쓰이는데, 기존 코드는 그 건을 반복문이나 한 트랜잭션으로 묶어 처리할 수 있습니다.
-#   그러면 막는 자리에서는 옳은 예외 하나가 묶음 전체를 되돌립니다. 영향 후보 판정(step100)은 "이 코드를 고쳐야 하나"를 묻기 때문에
-#   그 코드를 읽고도 "예외를 그대로 전파하므로 수정 불필요"로 답합니다. 그래서 "무엇이 같이 멈추나"를 따로 묻습니다(3.14.0).
-#   규칙 행동마다 sm-blast-radius-agent가 부르는 쪽을 진입점까지 읽고, '같이 멈춤'이면 질문 한 줄을 냅니다.
-#   전체를 멈출지 그 건만 뺄지는 업무 결정이라 Agent가 고르지 않고, step136이 영향도분석서 '결정 필요 사항'에 그대로 올립니다.
-#   이미 파급 질문이 올라간 행동은 Agent를 부르기 전에 뺍니다(step132 notInText, 3.14.1). Agent에 맡기면 답한 질문을 다시 올릴 때가 있습니다.
-#   [영향도 수정]·[요구사항 수정] 뒤에도 다시 지나갑니다. 사람이 이미 정했거나 같은 질문이 문서에 있으면 '이미 정해짐'이라 올리지 않습니다.
-#
-# [완료 조건 따라가 보기] 앞의 확인들은 행동 하나, 후보 하나, 규칙 하나씩 봅니다. 곳곳이 맞아도 이어 놓으면 요청한 일이 안 될 수 있습니다
-#   (앞 처리가 남긴 상태 때문에 뒤 처리가 대상을 못 찾는 식). 그래서 승인 직전에 sm-done-check-agent가 요청서의 완료 조건마다
-#   "변경 대상대로 고치면 이 결과가 나오나"를 따라가 보고, 안 되는 것은 현업에 확정을 요청하기 전에 '결정 필요 사항'에 올립니다(3.15.0).
-#   같은 조건이 문서에 이미 있으면 다시 올리지 않습니다(step138 notInText).
+# [시나리오 따라가 보기] 계획(변경 대상 표)대로 고친 뒤 한 상황을 돌리면 어떻게 되는지, 관점(lens)마다 sm-scenario-walk-agent가 코드를 읽어 따라갑니다(4.0.0).
+#   관점마다 조사하는 법과 판정은 Skill sm/lenses/{관점 id}/ 하나이고(이번 관점의 것만 프롬프트에 붙음), 어느 행동에 어느 관점을 붙일지는 step140의 데이터입니다.
+#     unchanged 그대로 되나  변경 대상 표에 없는 행동. 기존 코드가 정말 그렇게 하는지(안 되면 fix로 표에 더함)
+#     batch     옆의 건      규칙 행동. 한 건이 막힐 때 같이 묶여 처리되던 다른 건까지 멈추는지(이미 물은 행동은 뺌)
+#     done      요청한 결과  요청 전체 한 번. 완료 조건마다 계획대로 그 결과가 나오는지
+#   한 번에 관점 하나만 봅니다. 관점을 묶거나 관점 셋을 한 프롬프트에 넣으면 적발이 줄거나 비용이 늘었습니다(.claude/docs/ai-engine-scenario-redesign.md 측정).
+#   Tool 한도는 관점마다 다르고 시나리오 항목의 budget으로 넘깁니다(step141 maxToolCalls).
+#   '안 됨' 가운데 사람이 정할 것(옆의 건, 요청한 결과)은 step144가 '결정 필요 사항'에 올리고, 같은 완료 조건이 문서에 있으면 다시 올리지 않습니다(step143 notInText).
+#   확인하지 못한 것은 관점과 상관없이 승인 화면에 보입니다(step145 notices).
+#   관점을 더할 때는 step을 더하지 않고 sm/lenses에 Skill 하나, step140에 부분 하나를 더합니다.
 #
 # [참고 기능] 영향도분석서의 '## 참고 기능'(본뜰 기존 기능의 화면 경로나 주소)을 step46이 읽고, step48의 knowledgeFeatureCode가
 #   dstone-knowledge의 관계(화면 → 주소 → 메소드 → SQL, 메소드 → 팝업 화면)를 따라 원본 코드를 02-1.reference-code.md에 모읍니다.
@@ -211,7 +208,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.15.0
+version: 4.0.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -624,7 +621,7 @@ steps:
     onFailure: step06
 
   - id: step06
-    name: 97-리뷰 불통과 처리 결정
+    name: 93-리뷰 불통과 처리 결정
     type: APPROVAL
     approval:
       approverRole: ARCHITECT
@@ -670,7 +667,7 @@ steps:
     onFailure: step78
 
   - id: step08
-    name: 95-영향도 분석
+    name: 91-영향도 분석
     type: AGENT
     agent: sm-analyze-impact-agent
     with:
@@ -686,7 +683,7 @@ steps:
     save: impactPath
 
   - id: step108
-    name: 96-영향도분석서의 기준 명세 남기기
+    name: 92-영향도분석서의 기준 명세 남기기
     type: TOOL
     tool: writeFile
     with:
@@ -775,8 +772,8 @@ steps:
       maxRows: 10
     save: impactTargetCheck
     saveError: impactCandidatesError
-    next: step121
-    onFailure: step121
+    next: step133
+    onFailure: step133
     fix:
       name: 28-변경 대상 고치기
       agent: document-revise-agent
@@ -797,61 +794,166 @@ steps:
       saveError: impactFixError
       recheck: step98
 
-  - id: step121
-    name: 24-변경 대상에 없는 행동 고르기
+  - id: step133
+    name: 24-이미 올라온 결정 필요 사항 읽기
     type: TOOL
-    tool: filterList
+    tool: readMarkdownSection
     with:
-      list: ${state.spec.behaviors:}
-      notIn:
-        id: ${state.impactTargets:}
-      notInField: behavior
-    save: unchangedBehaviors
-    next: step122
-    onFailure: step99
+      fileFullPath: ${input}/${state.now}/02.impact.md
+      heading: 결정 필요 사항
+      optional: true
+    save: openDecisions
+    clear:
+      - scenarios
+      - walkChecks
+      - walkResults
+      - walkFindings
+      - walkError
+    next: step140
+    onFailure: step140
 
-  - id: step122
-    name: 25-바꾸지 않는 행동이 기존 코드로 되는지 확인
+  - id: step140
+    name: 25-따라가 볼 시나리오 만들기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        # 변경 대상 표에 한 번도 나오지 않은 행동: 기존 코드가 정말 그렇게 하는지
+        - list: ${state.spec.behaviors:}
+          notIn:
+            id: ${state.impactTargets:}
+          notInField: behavior
+          wrap: behavior
+          add:
+            lens: unchanged
+            budget: 10
+        # 규칙 행동: 한 건이 막힐 때 같이 멈추는 것. 이미 그 질문이 올라간 행동은 뺀다
+        - list: ${state.spec.behaviors:}
+          where:
+            kind: 규칙
+          notInText:
+            text: ${state.openDecisions:}
+            field: id
+            as: "({value}) 한 건이 막힐 때"
+          wrap: behavior
+          add:
+            lens: batch
+            budget: 14
+            behaviors: ${state.spec.behaviors:}
+            decisions_open: ${state.openDecisions:}
+        # 요청 전체: 완료 조건마다 계획대로 그 결과가 나오는지
+        - list:
+            - {}
+          add:
+            lens: done
+            budget: 20
+            request: ${state.request}
+            behaviors: ${state.spec.behaviors:}
+            decisions_open: ${state.openDecisions:}
+    save: scenarios
+    saveError: walkError
+    next: step141
+    onFailure: step09
+
+  - id: step141
+    name: 26-시나리오 따라가 보기
     type: AGENT
-    agent: sm-claim-check-agent
-    forEach: ${state.unchangedBehaviors}
+    agent: sm-scenario-walk-agent
+    forEach: ${state.scenarios}
+    maxToolCalls: ${item.budget}
     with:
       project_id: ${state.projectId}
       source_dir: ${state.projectRevision.sourceRoot}
-      behavior: ${item}
+      lens: ${item.lens}
+      behavior: ${item.behavior:}
+      request: ${item.request:}
+      behaviors: ${item.behaviors:}
       changes: ${state.impactTargets:}
+      decisions_open: ${item.decisions_open:}
       history: ${decisions:}
-    saveEach: claimChecks
-    next: step123
-    onFailure: step123
+    saveEach: walkChecks
+    saveError: walkError
+    next: step142
+    onFailure: step142
 
-  - id: step123
-    name: 26-바꾸지 않는 행동 확인 결과
+  - id: step142
+    name: 27-따라가 본 결과 펼치기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.walkChecks:}
+          where:
+            success: true
+          pick: result.results
+          spread: true
+    save: walkResults
+    next: step143
+    onFailure: step09
+
+  - id: step143
+    name: 28-사람이 정할 것 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.walkResults:}
+      where:
+        verdict: 안 됨
+      whereNot:
+        lens: 그대로 되나
+      notInText:
+        text: ${state.openDecisions:}
+        field: target
+        as: "완료 조건 확인 — {value}"
+      pick: line
+    save: walkFindings
+    next: step144
+    onFailure: step145
+
+  - id: step144
+    name: 29-사람이 정할 것을 결정 필요 사항에 올리기
+    type: TOOL
+    tool: replaceInFile
+    forEach: ${state.walkFindings}
+    with:
+      filePath: ${input}/${state.now}/02.impact.md
+      oldText: "## 결정 필요 사항"
+      newText: |-
+        ## 결정 필요 사항
+
+        - ${item}
+    saveError: walkError
+    next: step145
+    onFailure: step145
+
+  - id: step145
+    name: 30-계획에 빠진 것 확인
     type: TOOL
     tool: checkData
     with:
       rules:
         - rule: none
-          list: ${state.claimChecks:}
+          list: ${state.walkResults:}
           where:
-            result.verdict: 안 됨
-          label: result.line
+            lens: 그대로 되나
+            verdict: 안 됨
+          label: line
           message: 변경 대상에 없는데 기존 코드로 되지 않는 행동
         - rule: none
-          list: ${state.claimChecks:}
+          list: ${state.walkResults:}
           where:
-            result.verdict: 확인 못 함
-          label: result.line
-          message: 기존 코드로 되는지 확인하지 못한 행동
+            verdict: 확인 못 함
+          label: line
+          message: 따라가 보았지만 확인하지 못한 것
           notice: true
         - rule: none
-          list: ${state.claimChecks:}
+          list: ${state.walkChecks:}
           where:
             success: false
-          label: item.id
-          message: 확인하는 Agent가 실패한 행동
+          label: item.lens
+          message: 따라가 보는 Agent가 실패한 시나리오
           notice: true
-    save: claimCheck
+    save: walkCheck
     next: step99
     onFailure: step99
     fix:
@@ -867,16 +969,15 @@ steps:
           아래 행동은 영향도분석서 '## 변경 대상' 표에 없어서 기존 코드가 이미 한다고 본 것인데, 코드를 읽어 보니 기존 코드로는 되지 않습니다.
           줄마다 적힌 근거(파일:줄)를 보고, 그 행동을 만들려면 바꿔야 할 곳을 '## 변경 대상' 표에 한 줄씩 더하세요. 행동 ID 칸에 그 행동 ID를 적습니다.
           이미 있는 줄은 고치지 않습니다. 코드를 처음부터 다시 분석하지 않습니다. 이름은 knowledge Tool로 확인한 것만 적습니다.
-          ${state.claimCheck.feedback}
+          ${state.walkCheck.feedback}
         history: ${decisions:}
       max: 1
       scope: ${decisions:}
       save: revision
-      saveError: claimFixError
+      saveError: walkFixError
       recheck: step98
-
   - id: step99
-    name: 27-영향 후보 모으기
+    name: 31-영향 후보 모으기
     type: TOOL
     tool: knowledgeImpactAll
     with:
@@ -889,7 +990,7 @@ steps:
     onFailure: step100
 
   - id: step100
-    name: 28-영향 후보 판정
+    name: 32-영향 후보 판정
     type: AGENT
     agent: sm-impact-judge-agent
     forEach: ${state.impactCandidates.candidates}
@@ -906,7 +1007,7 @@ steps:
     onFailure: step101
 
   - id: step101
-    name: 29-수정 필요 후보 고르기
+    name: 33-수정 필요 후보 고르기
     type: TOOL
     tool: filterList
     with:
@@ -918,7 +1019,7 @@ steps:
     onFailure: step102
 
   - id: step102
-    name: 30-영향 판정 문서 그리기
+    name: 34-영향 판정 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -968,7 +1069,7 @@ steps:
     onFailure: step103
 
   - id: step103
-    name: 31-승인에 보일 영향 판정 요약 그리기
+    name: 35-승인에 보일 영향 판정 요약 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -986,145 +1087,11 @@ steps:
         {{/result}}
         {{/records}}
     save: impactDigest
-    next: step133
-    onFailure: step133
-
-  - id: step133
-    name: 32-이미 올라온 결정 필요 사항 읽기
-    type: TOOL
-    tool: readMarkdownSection
-    with:
-      fileFullPath: ${input}/${state.now}/02.impact.md
-      heading: 결정 필요 사항
-      optional: true
-    save: openDecisions
-    clear:
-      - blockingRules
-      - blastChecks
-      - blastFindings
-      - blastError
-    next: step132
-    onFailure: step137
-
-  - id: step132
-    name: 33-아직 묻지 않은 막는 규칙 행동 고르기
-    type: TOOL
-    tool: filterList
-    with:
-      list: ${state.spec.behaviors:}
-      where:
-        kind: 규칙
-      notInText:
-        text: ${state.openDecisions:}
-        field: id
-        as: "({value}) 한 건이 막힐 때"
-    save: blockingRules
-    next: step134
-    onFailure: step137
-
-  - id: step134
-    name: 34-막힐 때 같이 멈추는 처리 확인
-    type: AGENT
-    agent: sm-blast-radius-agent
-    forEach: ${state.blockingRules}
-    with:
-      project_id: ${state.projectId}
-      source_dir: ${state.projectRevision.sourceRoot}
-      behavior: ${item}
-      behaviors: ${state.spec.behaviors:}
-      changes: ${state.impactTargets:}
-      decisions_open: ${state.openDecisions:}
-      history: ${decisions:}
-    saveEach: blastChecks
-    saveError: blastError
-    next: step135
-    onFailure: step135
-
-  - id: step135
-    name: 35-사람이 정할 파급 고르기
-    type: TOOL
-    tool: filterList
-    with:
-      list: ${state.blastChecks:}
-      where:
-        result.verdict: 같이 멈춤
-      pick: result.line
-    save: blastFindings
-    next: step136
-    onFailure: step137
-
-  - id: step136
-    name: 36-파급을 결정 필요 사항에 올리기
-    type: TOOL
-    tool: replaceInFile
-    forEach: ${state.blastFindings}
-    with:
-      filePath: ${input}/${state.now}/02.impact.md
-      oldText: "## 결정 필요 사항"
-      newText: |-
-        ## 결정 필요 사항
-
-        - ${item}
-    saveError: blastError
-    next: step137
-    onFailure: step137
-
-  - id: step137
-    name: 37-완료 조건 따라가 보기
-    type: AGENT
-    agent: sm-done-check-agent
-    with:
-      project_id: ${state.projectId}
-      source_dir: ${state.projectRevision.sourceRoot}
-      request: ${state.request}
-      behaviors: ${state.spec.behaviors:}
-      changes: ${state.impactTargets:}
-      decisions_open: ${state.openDecisions:}
-      history: ${decisions:}
-    save: doneCheck
-    saveError: doneError
-    clear:
-      - doneCheck
-      - doneFindings
-      - doneError
-    next: step138
-    onFailure: step138
-
-  - id: step138
-    name: 38-되지 않는 완료 조건 고르기
-    type: TOOL
-    tool: filterList
-    with:
-      list: ${state.doneCheck.checks:}
-      where:
-        verdict: 안 됨
-      notInText:
-        text: ${state.openDecisions:}
-        field: criterion
-        as: "완료 조건 확인 — {value}"
-      pick: line
-    save: doneFindings
-    next: step139
-    onFailure: step09
-
-  - id: step139
-    name: 39-되지 않는 완료 조건을 결정 필요 사항에 올리기
-    type: TOOL
-    tool: replaceInFile
-    forEach: ${state.doneFindings}
-    with:
-      filePath: ${input}/${state.now}/02.impact.md
-      oldText: "## 결정 필요 사항"
-      newText: |-
-        ## 결정 필요 사항
-
-        - ${item}
-    saveError: doneError
     next: step09
     onFailure: step09
 
   - id: step09
-    name: 40-영향도 분석 승인
+    name: 36-영향도 분석 승인
     type: APPROVAL
     approval:
       artifact: 1차 승인 · 요구 명세(01)와 영향도분석서(02)를 확인하고 설계를 시작할지 결정합니다. 명세는 요청서에 없던 행동(함축·추정)과 질문을 먼저 보세요. (다음은 설계 승인)
@@ -1146,13 +1113,11 @@ steps:
         영향도분석서 '## 변경 대상' 표가 상한보다 깁니다(어느 줄을 뺄지는 사람이 정합니다) - 값을 읽기만 하는 줄이 있으면 [영향도 수정]에 적으세요: ${state.impactTargetCheck.notice:}
         영향 후보 판정(02-4.impact-judgement.md) - 수정 필요 후보는 설계에 들어갑니다. 판정이 다르면 [영향도 수정]에 후보 ID와 함께 적으세요: ${state.impactDigest:}
         영향 후보를 모으지 못했습니다(변경 대상 표나 분석 서버를 확인하세요): ${state.impactCandidatesError:}
-        변경 대상에 없는데 기존 코드로 되지 않는 행동(한 번 고친 뒤에도 남음) - 만들어야 하면 [영향도 수정]에 적으세요: ${state.claimCheck.problems:}
-        변경 대상에 없는 행동 가운데 기존 코드로 되는지 확인하지 못한 것 - 직접 확인하거나 [영향도 수정]에 적으세요: ${state.claimCheck.notices:}
-        변경 대상 표에 빠진 행동을 더하는 Agent가 실패했습니다(사유) - 표가 다르면 [영향도 수정]에 적으세요: ${state.claimFixError:}
-        한 건이 막힐 때 다른 처리까지 멈춥니다 - 나머지를 어떻게 할지 정해 [요구사항 수정]에 적으세요: ${state.blastFindings:}
-        막힐 때 같이 멈추는 처리를 확인하는 중에 실패가 있었습니다(사유): ${state.blastError:}
-        요청한 완료 조건이 지금 계획대로는 되지 않습니다 - 어떻게 할지 정해 [요구사항 수정]에 적으세요: ${state.doneFindings:}
-        완료 조건을 따라가 보는 중에 실패가 있었습니다(사유): ${state.doneError:}
+        변경 대상에 없는데 기존 코드로 되지 않는 행동(한 번 고친 뒤에도 남음) - 만들어야 하면 [영향도 수정]에 적으세요: ${state.walkCheck.problems:}
+        변경 대상 표에 빠진 행동을 더하는 Agent가 실패했습니다(사유) - 표가 다르면 [영향도 수정]에 적으세요: ${state.walkFixError:}
+        지금 계획대로는 되지 않아 사람이 정할 것(결정 필요 사항에 올림) - 어떻게 할지 정해 [요구사항 수정]에 적으세요: ${state.walkFindings:}
+        따라가 보았지만 확인하지 못한 것 - 직접 확인하거나 [영향도 수정]·[요구사항 수정]에 적으세요: ${state.walkCheck.notices:}
+        시나리오를 따라가 보는 중에 실패가 있었습니다(사유): ${state.walkError:}
     save: impactApproval
     routes:
       승인(설계진행): step10
@@ -1162,7 +1127,7 @@ steps:
       중지: FAIL
 
   - id: step10
-    name: 41-영향도분석서 읽기
+    name: 37-영향도분석서 읽기
     type: TOOL
     tool: readFile
     with:
@@ -1173,7 +1138,7 @@ steps:
     onFailure: FAIL
 
   - id: step11
-    name: 45-기존 설계서 확인
+    name: 41-기존 설계서 확인
     type: TOOL
     tool: isFileExist
     with:
@@ -1184,7 +1149,7 @@ steps:
     onFailure: FAIL
 
   - id: step115
-    name: 46-설계서를 쓴 뒤 바뀐 앞 문서 찾기
+    name: 42-설계서를 쓴 뒤 바뀐 앞 문서 찾기
     type: TOOL
     tool: diffFiles
     with:
@@ -1205,7 +1170,7 @@ steps:
     onFailure: step117
 
   - id: step117
-    name: 47-설계서에 전할 승인 의견이 없는지
+    name: 43-설계서에 전할 승인 의견이 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -1217,7 +1182,7 @@ steps:
     onFailure: step37
 
   - id: step12
-    name: 49-아키텍처 설계
+    name: 45-아키텍처 설계
     type: AGENT
     agent: sm-architect-agent
     with:
@@ -1236,7 +1201,7 @@ steps:
     save: architectPath
 
   - id: step113
-    name: 50-설계서의 기준 문서 남기기
+    name: 46-설계서의 기준 문서 남기기
     type: TOOL
     tool: copyFiles
     with:
@@ -1249,7 +1214,7 @@ steps:
     onFailure: step50
 
   - id: step13
-    name: 52-설계 승인
+    name: 48-설계 승인
     type: APPROVAL
     approval:
       artifact: 2차 승인 · 설계서와 태스크아이템을 확인하고 개발을 시작할지 결정합니다. (영향도 분석 승인은 끝남)
@@ -1273,7 +1238,7 @@ steps:
       중지: FAIL
 
   - id: step14
-    name: 53-설계서와 태스크아이템 목록 읽기
+    name: 49-설계서와 태스크아이템 목록 읽기
     type: TOOL
     tool: readFiles
     with:
@@ -1291,7 +1256,7 @@ steps:
     onFailure: step13
 
   - id: step16
-    name: 54-기존개발디렉토리초기화
+    name: 50-기존개발디렉토리초기화
     type: TOOL
     tool: deleteDir
     with:
@@ -1303,7 +1268,7 @@ steps:
     next: step65
 
   - id: step17
-    name: 57-개발
+    name: 53-개발
     type: AGENT
     agent: sm-developer-agent
     read: docs
@@ -1324,7 +1289,7 @@ steps:
     onFailure: FAIL
 
   - id: step18
-    name: 60-컴파일 확인(Java, JSP, 화면 빌드)
+    name: 56-컴파일 확인(Java, JSP, 화면 빌드)
     type: TOOL
     tool: checkBuild
     with:
@@ -1338,7 +1303,7 @@ steps:
     onFailure: step131
 
   - id: step19
-    name: 87-개발완료 승인
+    name: 83-개발완료 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -1383,7 +1348,7 @@ steps:
       실패: FAIL
 
   - id: step25
-    name: 91-설계서 수정
+    name: 87-설계서 수정
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1401,7 +1366,7 @@ steps:
     next: step50
 
   - id: step26
-    name: 92-영향도분석서 수정
+    name: 88-영향도분석서 수정
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1416,7 +1381,7 @@ steps:
     next: step78
 
   - id: step27
-    name: 93-요구 명세 수정
+    name: 89-요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -1428,7 +1393,7 @@ steps:
     next: step88
 
   - id: step28
-    name: 68-테스트할 리비전이 있는지
+    name: 64-테스트할 리비전이 있는지
     type: TOOL
     tool: containsValue
     with:
@@ -1440,7 +1405,7 @@ steps:
     onFailure: step19
 
   - id: step60
-    name: 69-DDL 반영 확인
+    name: 65-DDL 반영 확인
     type: TOOL
     tool: checkDdlApplied
     with:
@@ -1454,7 +1419,7 @@ steps:
     onFailure: step43
 
   - id: step61
-    name: 85-DDL 반영 승인
+    name: 81-DDL 반영 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -1468,7 +1433,7 @@ steps:
       중지: FAIL
 
   - id: step65
-    name: 55-개발에 넘길 검증 결과 고르기(PASS 제외)
+    name: 51-개발에 넘길 검증 결과 고르기(PASS 제외)
     type: TOOL
     tool: filterList
     with:
@@ -1484,7 +1449,7 @@ steps:
     onFailure: step70
 
   - id: step70
-    name: 56-개발 전 개발 폴더 상태 남기기
+    name: 52-개발 전 개발 폴더 상태 남기기
     type: TOOL
     tool: fileChanges
     with:
@@ -1495,7 +1460,7 @@ steps:
     onFailure: step17
 
   - id: step66
-    name: 58-개발이 바꾼 파일 확인
+    name: 54-개발이 바꾼 파일 확인
     type: TOOL
     tool: fileChanges
     with:
@@ -1509,7 +1474,7 @@ steps:
     onFailure: step54
 
   - id: step68
-    name: 89-수정 없는 개발 다시 시키기
+    name: 85-수정 없는 개발 다시 시키기
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -1536,7 +1501,7 @@ steps:
     onFailure: step69
 
   - id: step69
-    name: 90-코드 수정 없음 승인
+    name: 86-코드 수정 없음 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -1554,7 +1519,7 @@ steps:
       실패: FAIL
 
   - id: step43
-    name: 70-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)
+    name: 66-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)
     type: TOOL
     tool: routeValue
     with:
@@ -1572,7 +1537,7 @@ steps:
     onFailure: step40
 
   - id: step64
-    name: 84-설계 승인에서 고른 검증 수준
+    name: 80-설계 승인에서 고른 검증 수준
     type: TOOL
     tool: routeValue
     with:
@@ -1583,7 +1548,7 @@ steps:
     onFailure: step40
 
   - id: step29
-    name: 72-테스트 서버 기동 확인
+    name: 68-테스트 서버 기동 확인
     type: TOOL
     tool: startTestServer
     with:
@@ -1597,7 +1562,7 @@ steps:
     onFailure: step30
 
   - id: step30
-    name: 77-기동 실패가 개발 결과 탓인지
+    name: 73-기동 실패가 개발 결과 탓인지
     type: TOOL
     tool: containsValue
     with:
@@ -1609,7 +1574,7 @@ steps:
     onFailure: step19
 
   - id: step34
-    name: 78-자동 수정
+    name: 74-자동 수정
     type: AGENT
     agent: sm-auto-fix-agent
     read: docs
@@ -1634,7 +1599,7 @@ steps:
     onFailure: step131
 
   - id: step35
-    name: 73-동작 검증
+    name: 69-동작 검증
     type: AGENT
     agent: sm-verifier-agent
     read: docs
@@ -1655,7 +1620,7 @@ steps:
     onFailure: step19
 
   - id: step62
-    name: 74-검증 결과 누적
+    name: 70-검증 결과 누적
     type: TOOL
     tool: mergeByKey
     with:
@@ -1668,7 +1633,7 @@ steps:
     onFailure: step19
 
   - id: step124
-    name: 75-동작 검증에서 확인 안 된 것 모으기
+    name: 71-동작 검증에서 확인 안 된 것 모으기
     type: TOOL
     tool: checkData
     with:
@@ -1693,7 +1658,7 @@ steps:
     onFailure: step36
 
   - id: step36
-    name: 76-실패한 완료 기준이 있는지
+    name: 72-실패한 완료 기준이 있는지
     type: TOOL
     tool: containsValue
     with:
@@ -1706,7 +1671,7 @@ steps:
     onFailure: step19
 
   - id: step37
-    name: 48-기존 설계서 맞춤
+    name: 44-기존 설계서 맞춤
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1735,7 +1700,7 @@ steps:
     next: step113
 
   - id: step38
-    name: 94-기존 영향도분석서 맞춤
+    name: 90-기존 영향도분석서 맞춤
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1758,7 +1723,7 @@ steps:
     next: step108
 
   - id: step39
-    name: 98-리뷰 지적에 따른 요구 명세 수정
+    name: 94-리뷰 지적에 따른 요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -1793,7 +1758,7 @@ steps:
     next: step88
 
   - id: step40
-    name: 71-검증 전 바뀐 파일 확인(서버 기동 전)
+    name: 67-검증 전 바뀐 파일 확인(서버 기동 전)
     type: TOOL
     tool: fileChanges
     with:
@@ -1806,7 +1771,7 @@ steps:
     onFailure: step29
 
   - id: step46
-    name: 42-참고 기능 시작점 읽기
+    name: 38-참고 기능 시작점 읽기
     type: TOOL
     tool: readMarkdownSection
     with:
@@ -1818,7 +1783,7 @@ steps:
     onFailure: step11
 
   - id: step48
-    name: 43-참고 기능 코드 모으기
+    name: 39-참고 기능 코드 모으기
     type: TOOL
     tool: knowledgeFeatureCode
     with:
@@ -1834,7 +1799,7 @@ steps:
     onFailure: step11
 
   - id: step49
-    name: 44-참고 기능 코드 읽기
+    name: 40-참고 기능 코드 읽기
     type: TOOL
     tool: readFile
     with:
@@ -1846,7 +1811,7 @@ steps:
     onFailure: step11
 
   - id: step50
-    name: 51-설계 문서 형식 확인
+    name: 47-설계 문서 형식 확인
     type: TOOL
     tool: checkDocuments
     with:
@@ -1893,7 +1858,7 @@ steps:
       saveError: designFixError
 
   - id: step53
-    name: 61-개발 결과 형식 확인
+    name: 57-개발 결과 형식 확인
     type: TOOL
     tool: checkSources
     with:
@@ -1925,7 +1890,7 @@ steps:
       recheck: step18
 
   - id: step86
-    name: 62-설계서 크기 확인
+    name: 58-설계서 크기 확인
     type: TOOL
     tool: checkDocuments
     with:
@@ -1958,7 +1923,7 @@ steps:
       saveError: devFixError
 
   - id: step126
-    name: 63-개발이 바꾼 기존 코드 읽기
+    name: 59-개발이 바꾼 기존 코드 읽기
     type: TOOL
     tool: overlayDiff
     with:
@@ -1978,7 +1943,7 @@ steps:
     onFailure: step130
 
   - id: step127
-    name: 64-요청하지 않은 동작 변화 확인
+    name: 60-요청하지 않은 동작 변화 확인
     type: AGENT
     agent: sm-side-effect-check-agent
     with:
@@ -1995,7 +1960,7 @@ steps:
     onFailure: step130
 
   - id: step128
-    name: 65-적용 범위가 달라진 경우 고르기
+    name: 61-적용 범위가 달라진 경우 고르기
     type: TOOL
     tool: filterList
     with:
@@ -2010,7 +1975,7 @@ steps:
     onFailure: step129
 
   - id: step129
-    name: 66-요청에 없이 내용이 달라진 경우 고르기
+    name: 62-요청에 없이 내용이 달라진 경우 고르기
     type: TOOL
     tool: filterList
     with:
@@ -2026,7 +1991,7 @@ steps:
     onFailure: step130
 
   - id: step130
-    name: 67-동작 변화 확인 뒤 갈 곳
+    name: 63-동작 변화 확인 뒤 갈 곳
     type: TOOL
     tool: routeValue
     with:
@@ -2038,7 +2003,7 @@ steps:
     onFailure: step19
 
   - id: step131
-    name: 86-동작 변화를 확인하지 못함 표시
+    name: 82-동작 변화를 확인하지 못함 표시
     type: TOOL
     tool: routeValue
     with:
@@ -2053,7 +2018,7 @@ steps:
     onFailure: step19
 
   - id: step54
-    name: 59-손대지 못한 보류가 없는지
+    name: 55-손대지 못한 보류가 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -2065,7 +2030,7 @@ steps:
     onFailure: step18
 
   - id: step57
-    name: 88-보류 이어서 개발
+    name: 84-보류 이어서 개발
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -2092,7 +2057,7 @@ steps:
     onFailure: step18
 
   - id: step73
-    name: 79-검토할 바뀐 줄 확인
+    name: 75-검토할 바뀐 줄 확인
     type: TOOL
     tool: fileChanges
     with:
@@ -2107,7 +2072,7 @@ steps:
     onFailure: step19
 
   - id: step74
-    name: 80-변경 검토
+    name: 76-변경 검토
     type: AGENT
     agent: sm-change-reviewer-agent
     with:
@@ -2123,7 +2088,7 @@ steps:
     onFailure: step19
 
   - id: step75
-    name: 81-안 고쳐진 항목이 없는지
+    name: 77-안 고쳐진 항목이 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -2135,7 +2100,7 @@ steps:
     onFailure: step19
 
   - id: step76
-    name: 82-검토 지적 보완
+    name: 78-검토 지적 보완
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -2160,7 +2125,7 @@ steps:
     onFailure: step77
 
   - id: step77
-    name: 83-보완 뒤 컴파일 확인(Java, JSP, 화면 빌드)
+    name: 79-보완 뒤 컴파일 확인(Java, JSP, 화면 빌드)
     type: TOOL
     tool: checkBuild
     with:
@@ -2222,10 +2187,6 @@ state:
   designBasisDiff: 기존 설계서의 기준 사본(03-1.design.basis/)과 지금 요구사항분석서·영향도분석서의 차이(step115, diffFiles의 답). route가 changed일 때만 step37이 맞춘다
   impactTargets: 영향도분석서 '## 변경 대상' 표의 줄들(step98, readMarkdownTable)
   impactTargetCheck: 변경 대상을 분석 결과에 비춘 검사(step104, knowledgeCheckTargets의 답 {ok, problems, hints, feedback})
-  unchangedBehaviors: 요구 명세의 행동 가운데 '## 변경 대상' 표(행동 ID 칸)에 한 번도 나오지 않은 것(step121). 기존 코드가 이미 한다고 본 행동
-  claimChecks: 그 행동마다 기존 코드로 되는지 확인한 기록(step122 forEach, 항목마다 {item, result{id, verdict, evidence, line}, success, error})
-  claimCheck: 확인 결과 정리(step123, checkData. problems = 기존 코드로 되지 않는 것, notices = 확인하지 못한 것). 승인 화면에 보인다
-  claimFixError: 변경 대상 표에 빠진 행동을 더하는 Agent(step123의 fix)가 실패한 사유
   dataScope: 규칙 행동이 거르는 컬럼의 실제 값 분포와 대상 여부(step125, sm-data-scope-agent의 답 {columns, questions, note}). 명세 문서의 데이터 범위 절과 영향도 승인의 질문에 보인다
   dataScopeError: 데이터 범위 확인 Agent(step125)가 실패한 사유. 실패해도 명세 문서는 데이터 범위 없이 그린다
   sourceDiff: 개발 결과가 원본의 기존 파일을 바꾼 줄(step126, overlayDiff의 답 {route, changed, added, deleted, diff})
@@ -2240,14 +2201,14 @@ state:
   impactMustChange: 수정 필요로 판정된 후보의 판정 기록(step101). 설계 뒤 검사(step50)가 설계서에 C-ID가 있는지 본다
   impactJudgementText: 영향 후보 판정 문서(02-4)의 내용(step102). 설계 Agent에 넘긴다
   impactDigest: 영향도 승인(step09)에 보일 판정 요약(step103)
-  blockingRules: 요구 명세의 행동 가운데 kind가 규칙이고, 그 행동의 파급 질문이 아직 결정 필요 사항에 없는 것(step132). 없으면 파급 확인 Agent를 부르지 않는다
-  openDecisions: 영향도분석서 '결정 필요 사항' 절의 내용(step133). 같은 질문을 두 번 올리지 않게 파급 확인 Agent에 넘긴다
-  blastChecks: 규칙 행동마다 막힐 때 같이 멈추는 처리를 확인한 기록(step134 forEach, 항목마다 {item, result{id, verdict, evidence, line}, success, error})
-  blastFindings: 그 가운데 '같이 멈춤'의 질문 문장들(step135). step136이 '결정 필요 사항'에 올리고 영향도 승인 화면에도 보인다
-  blastError: 파급 확인(step134)이나 문서에 올리기(step136)가 실패한 사유. 실패해도 영향도 승인으로 간다
-  doneCheck: 요청서의 완료 조건을 처음부터 끝까지 따라가 본 결과(step137. checks 목록이고 항목은 criterion, verdict, evidence, line)
-  doneFindings: 그 가운데 '안 됨'이고 아직 문서에 없는 질문 문장들(step138). step139가 '결정 필요 사항'에 올리고 영향도 승인 화면에도 보인다
-  doneError: 완료 조건 확인(step137)이나 문서에 올리기(step139)가 실패한 사유. 실패해도 영향도 승인으로 간다
+  openDecisions: 영향도분석서 '결정 필요 사항' 절의 내용(step133). 이미 올라간 질문을 다시 묻지 않게 시나리오 만들기와 고르기에 쓴다
+  scenarios: 따라가 볼 시나리오 목록(step140, joinLists). 항목마다 {lens 관점, budget Tool 한도, behavior 행동 또는 request 요청서, behaviors, decisions_open}
+  walkChecks: 시나리오마다 따라가 본 기록(step141 forEach, 항목마다 {item, result{results[{lens, target, verdict, kind, evidence, line}]}, success, error})
+  walkResults: walkChecks의 results를 한 목록으로 펼친 것(step142)
+  walkFindings: 그 가운데 사람이 정할 '안 됨'의 질문 문장들(step143, 그대로 되나는 뺀다). step144가 '결정 필요 사항'에 올리고 영향도 승인 화면에도 보인다
+  walkCheck: 그대로 되나의 '안 됨'과 확인 못 함·실패를 정리한 것(step145, checkData). problems는 fix로 변경 대상 표에 더하고, notices는 승인 화면에 보인다
+  walkFixError: 변경 대상 표에 빠진 행동을 더하는 Agent(step145의 fix)가 실패한 사유
+  walkError: 시나리오 만들기·따라가 보기·문서에 올리기가 실패한 사유. 실패해도 영향도 승인으로 간다
   referenceEntries: 영향도분석서의 '## 참고 기능'(본뜰 기존 기능의 화면 경로나 주소, step46)
   referenceResult: 참고 기능 코드 모으기(step48) 결과({success, file, included, omitted, notFound, message})
   referenceCode: 본뜰 기능의 코드 문서(02-1.reference-code.md, step49) 내용

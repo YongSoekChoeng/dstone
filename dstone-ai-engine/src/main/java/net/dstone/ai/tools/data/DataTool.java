@@ -66,6 +66,24 @@ public class DataTool {
 
 	/**
 	 * <pre>
+	 * 목록 여러 개를 거르고 이어 하나로 만듭니다(DataLogic.joinLists). 목록 안의 목록을 한 줄로 펼칠 때도 씁니다.
+	 *
+	 * YAML 예: 확인한 기록마다 들어 있는 결과 목록을 한 목록으로 펼친다
+	 *   tool: joinLists
+	 *   with:
+	 *     parts:
+	 *       - { list: "${state.walkChecks}", where: { success: true }, pick: result.results, spread: true }
+	 * </pre>
+	 */
+	@ReplaySafe
+	@Tool(description = "목록 여러 개를 하나로 이어 돌려준다. parts의 부분마다 list(목록), filterList와 같은 거르기(where, whereNot, notIn, notInField, notInText, pick), "
+		+ "spread(true면 pick 값이 목록일 때 펼쳐 잇는다), wrap(항목을 이 이름의 필드에 넣는다), add(항목마다 붙일 필드 → 값)를 적는다. 부분은 적은 순서대로 잇는다.")
+	public List<Object> joinLists(@ToolParam(description = "이을 부분 목록") List<Map<String, Object>> parts) {
+		return DataLogic.joinLists(parts);
+	}
+
+	/**
+	 * <pre>
 	 * 값(목록이면 그 항목들, 하나면 그 값)에 expected와 같은 것이 있는지 봅니다. 있으면 true, 없으면 false입니다.
 	 * 없는 것도 정상 결과라서 실패로 돌려주지 않습니다. TOOL step은 이 값을 routes로 받아 갈 곳을 나눕니다.
 	 *

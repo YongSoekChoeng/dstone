@@ -118,6 +118,61 @@ public final class DataLogic {
 		return result;
 	}
 
+	/**
+	 * <pre>
+	 * 목록 여러 개를 하나로 잇습니다. 부분(part)마다 filterList와 같은 조건으로 거른 뒤 이어 붙입니다.
+	 * 부분에 적을 수 있는 것:
+	 *   list                                   이을 목록(비었으면 그 부분은 없음)
+	 *   where, whereNot, notIn, notInField, notInText, pick   filterList와 같음
+	 *   spread   true면 pick으로 고른 값이 목록일 때 그 항목들을 펼쳐 잇습니다(목록 안의 목록을 한 줄로)
+	 *   wrap     항목을 이 이름의 필드에 넣은 맵을 만듭니다(예: behavior → {behavior: 항목})
+	 *   add      항목마다 붙일 값(필드 → 값). 항목이 맵이거나 wrap을 적었을 때 붙습니다
+	 * 예: 행동 목록에서 두 갈래로 골라 관점 이름을 붙여 한 목록으로 만든다
+	 *   parts:
+	 *     - { list: 행동들, notIn: {id: 변경 대상}, notInField: behavior, wrap: behavior, add: {lens: 그대로 되나} }
+	 *     - { list: 행동들, where: {kind: 규칙}, wrap: behavior, add: {lens: 옆의 건} }
+	 * </pre>
+	 *
+	 * @param parts 이을 부분들. 순서대로 잇습니다
+	 */
+	@SuppressWarnings("unchecked")
+	public static List<Object> joinLists(List<Map<String, Object>> parts) {
+		List<Object> result = new ArrayList<>();
+		for (Map<String, Object> part : parts == null ? List.<Map<String, Object>>of() : parts) {
+			if (part == null || !(part.get("list") instanceof List)) {
+				continue;
+			}
+			List<Object> list = withoutMentioned((List<Object>) part.get("list"), (Map<String, Object>) part.get("notInText"));
+			List<Object> picked = filter(list, (Map<String, Object>) part.get("where"), null, null, null, (String) part.get("pick"),
+				(Map<String, Object>) part.get("whereNot"), (Map<String, Object>) part.get("notIn"), (String) part.get("notInField"));
+			List<Object> items = new ArrayList<>();
+			for (Object item : picked) {
+				if (Boolean.TRUE.equals(part.get("spread")) && item instanceof List) {
+					items.addAll((List<Object>) item);
+				} else if (item != null) {
+					items.add(item);
+				}
+			}
+			String wrap = (String) part.get("wrap");
+			Map<String, Object> add = (Map<String, Object>) part.get("add");
+			for (Object item : items) {
+				Object made = item;
+				if (wrap != null && !wrap.isBlank()) {
+					Map<String, Object> wrapped = new LinkedHashMap<>();
+					wrapped.put(wrap, item);
+					made = wrapped;
+				}
+				if (add != null && made instanceof Map) {
+					Map<String, Object> copy = new LinkedHashMap<>((Map<String, Object>) made);
+					copy.putAll(add);
+					made = copy;
+				}
+				result.add(made);
+			}
+		}
+		return result;
+	}
+
 	/** notIn의 다른 목록들을 "필드 → 뺄 값들"로 펼칩니다. 쉼표로 이은 값은 나누고 앞뒤 빈칸을 뺍니다. */
 	@SuppressWarnings("unchecked")
 	private static Map<String, Set<String>> excludedValues(Map<String, Object> notIn, String notInField) {

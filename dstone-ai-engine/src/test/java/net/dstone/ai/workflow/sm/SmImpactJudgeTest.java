@@ -22,10 +22,11 @@ import net.dstone.ai.support.WorkflowTestBase;
 
 /**
  * <pre>
- * sm-workflow의 영향 후보 구간(step98~106)을 LLM 없이 확인합니다.
+ * sm-workflow의 영향 후보 구간(step98~104, 133, 140~145, 99~103)을 LLM 없이 확인합니다.
  * - 영향도분석서의 '## 변경 대상' 표를 행 목록으로 읽는다(step98).
  * - 후보마다 판정 Agent를 부르고, 판정을 끝내지 못한 후보는 '판정 못 함'으로 문서와 승인 요약에 남긴다(step100~103).
  * - 후보를 모으지 못했으면 지난 판정이 남지 않는다.
+ * - 시나리오를 관점마다 따라가 보고, 사람이 정할 것은 결정 필요 사항에 한 번만 올리고, 변경 대상 표에 빠진 행동은 fix로 더한다(step133, 140~145).
  * step99(knowledgeImpactAll)는 dstone-knowledge를 불러야 해서 여기서는 그 결과를 state에 직접 넣습니다(Tool 자체는 KnowledgeImpactToolTest).
  * </pre>
  */
@@ -93,7 +94,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		flow.jumpTo("step100");
 		flow.step("step100").step("step101").step("step102").step("step103");
 
-		assertThat(flow.currentStepId()).isEqualTo("step133");
+		assertThat(flow.currentStepId()).isEqualTo("step09");
 		List<?> mustChange = (List<?>) flow.state("impactMustChange");
 		assertThat(mustChange).hasSize(1);
 		assertThat(((Map<?, ?>) ((Map<?, ?>) mustChange.get(0)).get("item")).get("id")).isEqualTo("C-01");
@@ -107,11 +108,6 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat(digest).contains("영향 후보 3묶음").contains("C-01 SettleController 수정 필요: SettleDao#selectOrders 합계를 두 칸의 합으로")
 			.contains("C-03 NightBatch 판정 못 함").doesNotContain("C-02");
 
-		// 막는 규칙 행동이 없으면 파급 확인 Agent를 부르지 않고 영향도 승인에서 멈춘다
-		int promptsBefore = this.chatModel.prompts().size();
-		flow.step("step133").step("step132").step("step134").step("step135").step("step136");
-		assertThat(this.chatModel.prompts()).hasSize(promptsBefore);
-		assertThat(flow.currentStepId()).isEqualTo("step09");
 		flow.step("step09");
 		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
 	}
@@ -133,7 +129,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		flow.jumpTo("step100");
 		flow.step("step100").step("step101").step("step102").step("step103");
 
-		assertThat(flow.currentStepId()).isEqualTo("step133");
+		assertThat(flow.currentStepId()).isEqualTo("step09");
 		assertThat((List<?>) flow.state("impactMustChange")).isEmpty();
 		String doc = (String) flow.state("impactJudgementText");
 		assertThat(doc).contains("영향 후보를 모으지 못했습니다: 실패: 분석이 끝난 리비전이 없는 프로젝트입니다").contains("판정한 후보 없음").doesNotContain("C-09");
@@ -180,99 +176,89 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat(this.chatModel.prompts()).hasSize(2);
 	}
 
-	@Test
-	void 한_건이_막힐_때_같이_멈추는_처리만_결정_필요_사항에_올린다() throws IOException {
-		assumeFalse(this.chatModel.isLlmCall());
-		Path folder = this.workDir.resolve(NOW);
-		Files.createDirectories(folder);
-		Path impact = folder.resolve("02.impact.md");
-		Files.writeString(impact, "# 영향도분석서\n\n## 결정 필요 사항\n\n1. 코드값을 정한다\n\n## 수정 이력\n- 없음\n", StandardCharsets.UTF_8);
-		List<Object> behaviors = List.<Object>of(Map.of("id", "B-01", "kind", "동작", "then", "보류를 등록한다"),
-			Map.of("id", "B-02", "kind", "규칙", "then", "보류 중인 주문은 출고하지 않는다"),
-			Map.of("id", "B-03", "kind", "규칙", "then", "보류 중인 주문은 취소하지 않는다"));
-		WorkflowStepper flow = this.flow();
-		flow.put("spec", Map.of("behaviors", behaviors));
+	private static Map<String, Object> behavior(String id, String kind, String then) {
+		Map<String, Object> map = new LinkedHashMap<String, Object>();
+		map.put("id", id);
+		map.put("kind", kind);
+		map.put("then", then);
+		return map;
+	}
 
-		this.chatModel.answerWhen("출고하지 않는다\"", "{\"id\":\"B-02\",\"verdict\":\"같이 멈춤\",\"evidence\":\"ShipService.java:40\","
-			+ "\"line\":\"**(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다. (a) 전체를 멈춘다 (b) 막힌 건만 뺀다\"}");
-		this.chatModel.answerWhen("취소하지 않는다\"", "{\"id\":\"B-03\",\"verdict\":\"한 건만 멈춤\",\"evidence\":\"CancelService.java:12\",\"line\":\"취소는 한 건씩 처리한다\"}");
+	/** 관점 하나를 걷는 Agent의 답 하나(results 한 줄)를 만듭니다. */
+	private static String walked(String lens, String target, String verdict, String line) {
+		return "{\"lens\":\"" + lens + "\",\"target\":\"" + target + "\",\"verdict\":\"" + verdict + "\",\"evidence\":\"A.java:1\",\"line\":\"" + line + "\"}";
+	}
 
-		flow.jumpTo("step133");
-		flow.step("step133").step("step132");
-		assertThat((List<?>) flow.state("blockingRules")).hasSize(2);
-		flow.step("step134").step("step135");
-		assertThat((List<?>) flow.state("blastFindings")).hasSize(1);
-		flow.step("step136");
-
-		assertThat(flow.currentStepId()).isEqualTo("step137");
-		String doc = Files.readString(impact, StandardCharsets.UTF_8);
-		assertThat(doc).contains("## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다.")
-			.contains("1. 코드값을 정한다").doesNotContain("취소는 한 건씩");
-
-		// 질문이 문서에 있는 행동은 다시 확인하지 않는다
-		flow.jumpTo("step133");
-		flow.step("step133").step("step132");
-		assertThat((List<?>) flow.state("blockingRules")).hasSize(1);
+	/** 프롬프트에서 관점 id와 행동으로 호출을 가려 냅니다. */
+	private static String call(String lens, String behaviorId) {
+		return "\"lens\":\"" + lens + "\"" + (behaviorId == null ? "" : ",\"behavior\":{\"id\":\"" + behaviorId + "\"");
 	}
 
 	@Test
-	void 되지_않는_완료_조건만_결정_필요_사항에_한_번_올린다() throws IOException {
+	void 시나리오를_관점마다_따라가고_사람이_정할_것만_결정_필요_사항에_한_번_올린다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		Path folder = this.workDir.resolve(NOW);
 		Files.createDirectories(folder);
 		Path impact = folder.resolve("02.impact.md");
 		Files.writeString(impact, "# 영향도분석서\n\n## 결정 필요 사항\n\n1. 코드값을 정한다\n\n## 수정 이력\n- 없음\n", StandardCharsets.UTF_8);
 		WorkflowStepper flow = this.flow();
+		flow.put("spec", Map.of("behaviors", List.<Object>of(behavior("B-01", "동작", "보류를 등록한다"),
+			behavior("B-02", "규칙", "보류 중인 주문은 출고하지 않는다"), behavior("B-03", "규칙", "보류 중인 주문은 취소하지 않는다"))));
 		flow.put("request", "완료 확인 방법: 보류 중에는 출고되지 않는다. 보류를 풀면 출고된다.");
-		flow.put("openDecisions", "1. 코드값을 정한다");
+		flow.put("impactTargets", List.of(Map.of("id", "T-01", "kind", "METHOD", "target", "a.Ship#run", "behavior", "B-01, B-02", "change", "보류면 막는다")));
 
-		this.chatModel.answerWhen("보류를 풀면 출고된다", "{\"checks\":[{\"criterion\":\"보류 중에는 출고되지 않는다\",\"verdict\":\"됨\",\"evidence\":\"ShipService.java:40\",\"line\":\"막힌다\"},"
-			+ "{\"criterion\":\"보류를 풀면 출고된다\",\"verdict\":\"안 됨\",\"evidence\":\"ShipService.java:52\",\"line\":\"**완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.\"}]}");
+		flow.jumpTo("step133");
+		flow.step("step133").step("step140");
+		List<?> scenarios = (List<?>) flow.state("scenarios");
+		assertThat(scenarios).hasSize(4);
+		assertThat(((Map<?, ?>) scenarios.get(0)).get("lens")).isEqualTo("unchanged");
+		assertThat(((Map<?, ?>) ((Map<?, ?>) scenarios.get(0)).get("behavior")).get("id")).isEqualTo("B-03");
+		assertThat(((Map<?, ?>) scenarios.get(1)).get("lens")).isEqualTo("batch");
+		assertThat(((Map<?, ?>) scenarios.get(3)).get("lens")).isEqualTo("done");
+		assertThat(((Map<?, ?>) scenarios.get(3)).get("budget")).isEqualTo(20);
 
-		flow.jumpTo("step137");
-		flow.step("step137").step("step138");
-		assertThat((List<?>) flow.state("doneFindings")).hasSize(1);
-		flow.step("step139");
+		this.chatModel.answerWhen(call("unchanged", "B-03"), "{\"results\":[" + walked("그대로 되나", "B-03", "됨", "B-03 됨") + "]}");
+		this.chatModel.answerWhen(call("batch", "B-02"), "{\"results\":[" + walked("옆의 건", "B-02", "안 됨",
+			"**(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다. (a) 전체를 멈춘다 (b) 막힌 건만 뺀다") + "]}");
+		this.chatModel.answerWhen(call("batch", "B-03"), "{\"results\":[" + walked("옆의 건", "B-03", "됨", "취소는 한 건씩 처리한다") + "]}");
+		this.chatModel.answerWhen(call("done", null), "{\"results\":[" + walked("요청한 결과", "보류 중에는 출고되지 않는다", "됨", "막힌다") + ","
+			+ walked("요청한 결과", "보류를 풀면 출고된다", "안 됨", "**완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.") + ","
+			+ walked("요청한 결과", "출고 내역이 보인다", "확인 못 함", "출고 내역 화면을 찾지 못함") + "]}");
+		flow.step("step141").step("step142");
+		assertThat((List<?>) flow.state("walkResults")).hasSize(6);
+		flow.step("step143");
+		assertThat((List<?>) flow.state("walkFindings")).hasSize(2);
+		flow.step("step144").step("step145");
 
-		assertThat(flow.currentStepId()).isEqualTo("step09");
+		// 그대로 되나에 안 됨이 없으니 고치지 않고 후보 모으기로 간다. 확인 못 한 것은 승인 화면에 보인다
+		assertThat(flow.currentStepId()).isEqualTo("step99");
+		assertThat(String.valueOf(flow.stateMap("walkCheck").get("notices"))).contains("따라가 보았지만 확인하지 못한 것: 출고 내역 화면을 찾지 못함");
 		String doc = Files.readString(impact, StandardCharsets.UTF_8);
-		assertThat(doc).contains("## 결정 필요 사항\n\n- **완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.").doesNotContain("막힌다");
+		assertThat(doc).contains("- **(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다.")
+			.contains("- **완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.")
+			.contains("1. 코드값을 정한다").doesNotContain("취소는 한 건씩").doesNotContain("막힌다");
 
-		// 같은 조건이 문서에 있으면 다시 올리지 않는다
-		flow.put("openDecisions", doc);
-		flow.jumpTo("step137");
-		flow.step("step137").step("step138");
-		assertThat((List<?>) flow.state("doneFindings")).isEmpty();
+		// 다시 지나갈 때: 질문이 문서에 있는 행동은 옆의 건을 다시 보지 않고, 같은 완료 조건은 다시 올리지 않는다
+		flow.jumpTo("step133");
+		flow.step("step133").step("step140");
+		assertThat((List<?>) flow.state("scenarios")).hasSize(3);
+		this.chatModel.answerWhen(call("unchanged", "B-03"), "{\"results\":[" + walked("그대로 되나", "B-03", "됨", "B-03 됨") + "]}");
+		this.chatModel.answerWhen(call("batch", "B-03"), "{\"results\":[" + walked("옆의 건", "B-03", "됨", "취소는 한 건씩 처리한다") + "]}");
+		this.chatModel.answerWhen(call("done", null), "{\"results\":["
+			+ walked("요청한 결과", "보류를 풀면 출고된다", "안 됨", "**완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.") + "]}");
+		flow.step("step141").step("step142").step("step143");
+		assertThat((List<?>) flow.state("walkFindings")).isEmpty();
 	}
 
-	/** 바꾸지 않는 행동 확인(방법 3)을 시작할 장면입니다. 변경 대상 표에는 B-01만 있습니다. */
+	/** 그대로 되나를 시작할 장면입니다. 변경 대상 표에는 B-01만 있습니다. */
 	private WorkflowStepper claimFlow() throws IOException {
 		Files.createDirectories(this.workDir.resolve(NOW));
 		WorkflowStepper flow = this.flow();
-		List<Object> behaviors = List.<Object>of(Map.of("id", "B-01", "kind", "동작", "when", "저장", "then", "금액을 나눈다", "check", "두 칸에 보인다"),
-			Map.of("id", "B-02", "kind", "규칙", "when", "주기가 바뀜", "then", "새 주기로 계산", "check", "금액이 맞다"));
-		flow.put("spec", Map.of("behaviors", behaviors)).put("request", "## 현업요청");
+		Map<String, Object> b2 = behavior("B-02", "동작", "새 주기로 계산");
+		b2.put("when", "주기가 바뀜");
+		flow.put("spec", Map.of("behaviors", List.<Object>of(behavior("B-01", "동작", "금액을 나눈다"), b2))).put("request", "## 현업요청");
 		flow.put("impactTargets", List.of(Map.of("id", "T-01", "kind", "TABLE", "target", "TB_ORDER", "behavior", "B-01", "change", "나눈다")));
-		return flow.jumpTo("step121");
-	}
-
-	@Test
-	void 변경_대상에_없는_행동만_기존_코드로_되는지_확인하고_확인_못_한_것은_승인_화면에_보인다() throws IOException {
-		assumeFalse(this.chatModel.isLlmCall());
-		WorkflowStepper flow = this.claimFlow();
-		flow.step("step121");
-		assertThat((List<?>) flow.state("unchangedBehaviors")).hasSize(1);
-		assertThat(((Map<?, ?>) ((List<?>) flow.state("unchangedBehaviors")).get(0)).get("id")).isEqualTo("B-02");
-
-		this.chatModel.answer("{\"id\": \"B-02\", \"verdict\": \"확인 못 함\", \"evidence\": \"찾지 못함\", \"line\": \"B-02 확인 못 함 - 계산하는 곳을 찾지 못함\"}");
-		flow.step("step122");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("B-02").contains("새 주기로 계산");
-		flow.step("step123");
-
-		// 확인 못 함은 알림이라 고치지 않고 후보 모으기로 간다
-		assertThat(flow.currentStepId()).isEqualTo("step99");
-		assertThat(this.chatModel.prompts()).hasSize(1);
-		assertThat(String.valueOf(flow.stateMap("claimCheck").get("notices"))).isEqualTo("[" + "기존 코드로 되는지 확인하지 못한 행동: B-02 확인 못 함 - 계산하는 곳을 찾지 못함"+ "]");
+		return flow.jumpTo("step133");
 	}
 
 	@Test
@@ -281,17 +267,21 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.claimFlow();
 		Path impact = this.workDir.resolve(NOW).resolve("02.impact.md");
 		Files.writeString(impact, "# 영향도분석서\n\n## 변경 대상\n| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|\n"
-			+ "| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\n", StandardCharsets.UTF_8);
-		flow.step("step121");
-		this.chatModel.answer("{\"id\": \"B-02\", \"verdict\": \"안 됨\", \"evidence\": \"Calc.java:10\", \"line\": \"B-02 안 됨 - 현재 주기로만 계산, Calc.java 10줄\"}");
-		flow.step("step122");
+			+ "| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\n\n## 결정 필요 사항\n없음\n", StandardCharsets.UTF_8);
+		flow.step("step133").step("step140");
+		assertThat((List<?>) flow.state("scenarios")).hasSize(2);
+		this.chatModel.answerWhen(call("unchanged", "B-02"), "{\"results\":[" + walked("그대로 되나", "B-02", "안 됨", "B-02 안 됨 - 현재 주기로만 계산, Calc.java 10줄") + "]}");
+		this.chatModel.answerWhen(call("done", null), "{\"results\":[" + walked("요청한 결과", "금액이 나뉜다", "됨", "나뉜다") + "]}");
+		flow.step("step141");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("새 주기로 계산");
+		flow.step("step142").step("step143").step("step144");
 
 		// 문서 수정 Agent가 표에 줄을 더한다
 		this.chatModel.answerToolCalls("editFileTexts", "{\"filePath\": \"" + impact.toString().replace("\\", "/")
 			+ "\", \"edits\": [{\"before\": \"| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\", \"after\": \"| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\\n| T-02 | METHOD | a.Calc#run | /src/a/Calc.java | B-02 | 주기 이력으로 나눠 계산 |\"}]}");
 		this.chatModel.answer("T-02를 더했습니다.");
-		flow.step("step123");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("변경 대상에 없는데 기존 코드로 되지 않는 행동: B-02 안 됨 - 현재 주기로만 계산");
+		flow.step("step145");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(2))).contains("변경 대상에 없는데 기존 코드로 되지 않는 행동: B-02 안 됨 - 현재 주기로만 계산");
 		assertThat(flow.currentStepId()).isEqualTo("step98");
 		flow.step("step98");
 		assertThat((List<?>) flow.state("impactTargets")).hasSize(2);
