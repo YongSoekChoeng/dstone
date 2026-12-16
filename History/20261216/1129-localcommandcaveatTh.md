@@ -774,3 +774,25 @@ About the update above only: other background work is still running. If this upd
 2. 송금승인 때 지급정지 계약은 그 계약만 빼고 나머지 계약은 정상 지급한다. 빠진 계약의 금액은 미지급으로 남는다.
 3. 압류 등록은 정상 상태의 계약만 할 수 있다. 중도해지·만기종료 계약은 등록을 막는다.
 ```
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b00i5uixd</task-id>
+<summary>Monitor event: "REQ-20261216-001 요청·실행 상태 변화"</summary>
+<event>11:29:17 request=REVIEW | REVIEW FAILED at step09 step[step09]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"} | REVIEW RUNNING</event>
+</task-notification>
+
+---
+
+## 답변
+
+pm1이 첫 검토용 분석을 [중지](검토용 실행 종료)하고, **11:29에 두 번째 검토용 분석을 시작했습니다.** 중지로 끝난 것이라 오류는 아닙니다.
+
+- 앞 실행의 요구 명세와 영향도분석서를 이어받았습니다.
+- 지금은 **08-이어받은 요구 명세 맞춤** (`sm-requirement-analyze-agent`) 진행 중이고, 현업이 답한 Q-01~Q-05를 명세에 반영하는 단계입니다.
+- 반영 후 영향도분석서를 명세에 맞추고, 다시 **30-영향도 분석 승인**으로 옵니다.
+
+현업 답변이 전부 기본안이라 앞서 말씀드린 3가지(정지 중 산출 제외, 조합 전체 송금 롤백, 끝난 계약이 해제로 살아남)는 이번에도 저절로 고쳐지지 않을 겁니다. 승인이 오면 실제로 남아 있는지 확인해서 말씀드리겠습니다.
