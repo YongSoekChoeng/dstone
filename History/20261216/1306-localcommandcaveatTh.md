@@ -2090,3 +2090,42 @@ No response requested.
 화면도 같은 기준입니다. 요청서가 바뀌면 "분석한 뒤에 요청 내용이 바뀌었습니다"라고 뜨고 확정 요청 때 사유를 묻지만, 문서만 고쳤을 때는 묻지 않습니다.
 
 오늘 건으로 보면 현업이 "막힌 건만 빼고"라고 **답했을 때는 다시 돌리는 게 맞았고**, 같은 내용을 **전산이 [요구사항 수정]으로 직접 넣었다면 안 돌려도 됐습니다.**
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bmn4vwoxi</task-id>
+<summary>Monitor event: "REQ-20261216-001 요청·실행 상태 변화"</summary>
+<event>13:06:45 request=REVIEW|REVIEW 12:58 WAITING_APPROVAL at step09 파급확인step=6|feedback=2 답변=2</event>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
+
+---
+
+## 답변
+
+문제가 하나 나왔습니다. **13:03에 보내신 [요구사항 수정]이 돌아오면서, 이미 답한 조합 송금 질문이 `결정 필요 사항`에 다시 올라갔습니다.**
+
+- 현업 답 "막힌 건만 빼고"는 명세 B-07, 영향도 T-05에 들어가 있고 문서에도 '결정됨'으로 적혀 있습니다.
+- B-02는 '이미 정해짐'으로 맞게 판정했습니다.
+- 그런데 **답 자체인 B-07을 검사 대상으로 보고** "같이 멈춤 → 전체? 막힌 건만?" 하고 되물었습니다. 직전 분석에서는 같은 B-07을 '이미 정해짐'으로 판정했으니, 될 때도 있고 안 될 때도 있는 상태입니다.
+
+**원인은 제 설계입니다.** "이미 물었는지"를 Agent 판단에만 맡겼습니다. 이건 기계로 확인할 수 있는 일입니다. 게다가 코드는 아직 안 고쳤으니 코드만 읽으면 "같이 멈춤"이 사실이라 Agent가 흔들리기 쉽습니다.
+
+고친다면 이렇게 하겠습니다.
+1. `결정 필요 사항`에 이미 파급 질문이 있는 행동 ID는 **Agent를 부르기 전에 Tool로 뺍니다.**
+2. Agent 정의에 **"나머지를 어떻게 할지 자체를 정한 행동은 '이미 정해짐'"** 을 명시합니다.
+3. 판정 이름을 '이미 올라옴'과 '사람이 정함'으로 나눕니다 (아까 말씀드린 작은 문제).
+
+**지금 이 요청은** 새로 뜬 질문을 무시하고 진행하셔도 됩니다. 답을 달아 보내신다면 (b)입니다. [문서에 적힌 기본안대로]는 이 항목에는 누르지 마세요. 기본안이 없는 질문이라 AI가 정하게 됩니다.
+
+위 세 가지를 고칠까요?
