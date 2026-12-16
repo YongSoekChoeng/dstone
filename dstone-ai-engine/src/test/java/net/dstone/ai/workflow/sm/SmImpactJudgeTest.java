@@ -93,7 +93,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		flow.jumpTo("step100");
 		flow.step("step100").step("step101").step("step102").step("step103");
 
-		assertThat(flow.currentStepId()).isEqualTo("step09");
+		assertThat(flow.currentStepId()).isEqualTo("step132");
 		List<?> mustChange = (List<?>) flow.state("impactMustChange");
 		assertThat(mustChange).hasSize(1);
 		assertThat(((Map<?, ?>) ((Map<?, ?>) mustChange.get(0)).get("item")).get("id")).isEqualTo("C-01");
@@ -107,7 +107,11 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat(digest).contains("영향 후보 3묶음").contains("C-01 SettleController 수정 필요: SettleDao#selectOrders 합계를 두 칸의 합으로")
 			.contains("C-03 NightBatch 판정 못 함").doesNotContain("C-02");
 
-		// 영향도 승인에서 멈춘다
+		// 막는 규칙 행동이 없으면 파급 확인 Agent를 부르지 않고 영향도 승인에서 멈춘다
+		int promptsBefore = this.chatModel.prompts().size();
+		flow.step("step132").step("step133").step("step134").step("step135").step("step136");
+		assertThat(this.chatModel.prompts()).hasSize(promptsBefore);
+		assertThat(flow.currentStepId()).isEqualTo("step09");
 		flow.step("step09");
 		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
 	}
@@ -129,7 +133,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		flow.jumpTo("step100");
 		flow.step("step100").step("step101").step("step102").step("step103");
 
-		assertThat(flow.currentStepId()).isEqualTo("step09");
+		assertThat(flow.currentStepId()).isEqualTo("step132");
 		assertThat((List<?>) flow.state("impactMustChange")).isEmpty();
 		String doc = (String) flow.state("impactJudgementText");
 		assertThat(doc).contains("영향 후보를 모으지 못했습니다: 실패: 분석이 끝난 리비전이 없는 프로젝트입니다").contains("판정한 후보 없음").doesNotContain("C-09");
@@ -174,6 +178,36 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step09");
 		assertThat((String) flow.state("impactCandidatesError")).contains("변경 대상");
 		assertThat(this.chatModel.prompts()).hasSize(2);
+	}
+
+	@Test
+	void 한_건이_막힐_때_같이_멈추는_처리만_결정_필요_사항에_올린다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path folder = this.workDir.resolve(NOW);
+		Files.createDirectories(folder);
+		Path impact = folder.resolve("02.impact.md");
+		Files.writeString(impact, "# 영향도분석서\n\n## 결정 필요 사항\n\n1. 코드값을 정한다\n\n## 수정 이력\n- 없음\n", StandardCharsets.UTF_8);
+		List<Object> behaviors = List.<Object>of(Map.of("id", "B-01", "kind", "동작", "then", "보류를 등록한다"),
+			Map.of("id", "B-02", "kind", "규칙", "then", "보류 중인 주문은 출고하지 않는다"),
+			Map.of("id", "B-03", "kind", "규칙", "then", "보류 중인 주문은 취소하지 않는다"));
+		WorkflowStepper flow = this.flow();
+		flow.put("spec", Map.of("behaviors", behaviors));
+
+		this.chatModel.answerWhen("출고하지 않는다\"", "{\"id\":\"B-02\",\"verdict\":\"같이 멈춤\",\"evidence\":\"ShipService.java:40\","
+			+ "\"line\":\"**(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다. (a) 전체를 멈춘다 (b) 막힌 건만 뺀다\"}");
+		this.chatModel.answerWhen("취소하지 않는다\"", "{\"id\":\"B-03\",\"verdict\":\"한 건만 멈춤\",\"evidence\":\"CancelService.java:12\",\"line\":\"취소는 한 건씩 처리한다\"}");
+
+		flow.jumpTo("step132");
+		flow.step("step132");
+		assertThat((List<?>) flow.state("blockingRules")).hasSize(2);
+		flow.step("step133").step("step134").step("step135");
+		assertThat((List<?>) flow.state("blastFindings")).hasSize(1);
+		flow.step("step136");
+
+		assertThat(flow.currentStepId()).isEqualTo("step09");
+		String doc = Files.readString(impact, StandardCharsets.UTF_8);
+		assertThat(doc).contains("## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다.")
+			.contains("1. 코드값을 정한다").doesNotContain("취소는 한 건씩");
 	}
 
 	/** 바꾸지 않는 행동 확인(방법 3)을 시작할 장면입니다. 변경 대상 표에는 B-01만 있습니다. */

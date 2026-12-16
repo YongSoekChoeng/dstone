@@ -13,6 +13,7 @@
 #   21~29  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 fix로 다시 씀) → 검사(step104, 걸리면 fix로 표 고침)
 #                → 표에 없는 행동이 기존 코드로 되는지 확인(step121, 122 forEach, 123: 안 되면 fix로 표에 더함) → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103)
+#          → 막는 규칙 행동이 있으면, 한 건이 막힐 때 같이 멈추는 처리를 확인해 '결정 필요 사항'에 올림(step132~136)
 #   30~31  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
 #   32~34  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
 #   35~42  설계          설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step115, 117, 37) 없으면 새로 씀(step12) → 기준 사본 남기기(step113)
@@ -181,6 +182,13 @@
 #   '## 변경 대상' 표는 칸 순서가 아니라 머리줄 이름으로 읽습니다(step98의 columns). 모델마다 표를 꾸미는 버릇이 달라도 값이 엉뚱한 칸에 들어가지 않습니다.
 #     제목·표·칸이 없으면 빈 목록으로 넘기지 않고, 이유를 붙여 결정마다 한 번 다시 쓰게 합니다(step98의 fix). 그래도 못 읽으면 승인 화면에 이유가 보입니다.
 #
+# [막힐 때 같이 멈추는 처리] 요구는 "이런 건은 막는다"처럼 한 건을 두고 쓰이는데, 기존 코드는 그 건을 반복문이나 한 트랜잭션으로 묶어 처리할 수 있습니다.
+#   그러면 막는 자리에서는 옳은 예외 하나가 묶음 전체를 되돌립니다. 영향 후보 판정(step100)은 "이 코드를 고쳐야 하나"를 묻기 때문에
+#   그 코드를 읽고도 "예외를 그대로 전파하므로 수정 불필요"로 답합니다. 그래서 "무엇이 같이 멈추나"를 따로 묻습니다(3.14.0).
+#   규칙 행동마다 sm-blast-radius-agent가 부르는 쪽을 진입점까지 읽고, '같이 멈춤'이면 질문 한 줄을 냅니다.
+#   전체를 멈출지 그 건만 뺄지는 업무 결정이라 Agent가 고르지 않고, step136이 영향도분석서 '결정 필요 사항'에 그대로 올립니다.
+#   [영향도 수정]·[요구사항 수정] 뒤에도 다시 지나갑니다. 사람이 이미 정했거나 같은 질문이 문서에 있으면 '이미 정해짐'이라 올리지 않습니다.
+#
 # [참고 기능] 영향도분석서의 '## 참고 기능'(본뜰 기존 기능의 화면 경로나 주소)을 step46이 읽고, step48의 knowledgeFeatureCode가
 #   dstone-knowledge의 관계(화면 → 주소 → 메소드 → SQL, 메소드 → 팝업 화면)를 따라 원본 코드를 02-1.reference-code.md에 모읍니다.
 #   step49가 읽어 아키텍트(step12)에 넘깁니다. 보내는 쪽과 받는 쪽을 다른 기능에서 가져오거나 프로젝트 관례를 모르고 새로 짓는 일을 막습니다.
@@ -196,7 +204,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.13.1
+version: 3.14.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -966,6 +974,78 @@ steps:
         {{/result}}
         {{/records}}
     save: impactDigest
+    next: step132
+    onFailure: step132
+
+  - id: step132
+    name: 막는 규칙 행동 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.spec.behaviors:}
+      where:
+        kind: 규칙
+    save: blockingRules
+    clear: [blastChecks, blastFindings, blastError]
+    next: step133
+    onFailure: step09
+
+  - id: step133
+    name: 이미 올라온 결정 필요 사항 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/${state.now}/02.impact.md
+      heading: 결정 필요 사항
+      optional: true
+    save: openDecisions
+    next: step134
+    onFailure: step09
+
+  - id: step134
+    name: 막힐 때 같이 멈추는 처리 확인
+    type: AGENT
+    agent: sm-blast-radius-agent
+    forEach: ${state.blockingRules}
+    with:
+      project_id: ${state.projectId}
+      source_dir: ${state.projectRevision.sourceRoot}
+      behavior: ${item}
+      behaviors: ${state.spec.behaviors:}
+      changes: ${state.impactTargets:}
+      decisions_open: ${state.openDecisions:}
+      history: ${decisions:}
+    saveEach: blastChecks
+    saveError: blastError
+    next: step135
+    onFailure: step135
+
+  - id: step135
+    name: 사람이 정할 파급 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.blastChecks:}
+      where:
+        result.verdict: 같이 멈춤
+      pick: result.line
+    save: blastFindings
+    next: step136
+    onFailure: step09
+
+  - id: step136
+    name: 파급을 결정 필요 사항에 올리기
+    type: TOOL
+    tool: replaceInFile
+    forEach: ${state.blastFindings}
+    with:
+      filePath: ${input}/${state.now}/02.impact.md
+      oldText: "## 결정 필요 사항"
+      newText: |-
+        ## 결정 필요 사항
+
+        - ${item}
+    saveError: blastError
     next: step09
     onFailure: step09
 
@@ -995,6 +1075,8 @@ steps:
         변경 대상에 없는데 기존 코드로 되지 않는 행동(한 번 고친 뒤에도 남음) - 만들어야 하면 [영향도 수정]에 적으세요: ${state.claimCheck.problems:}
         변경 대상에 없는 행동 가운데 기존 코드로 되는지 확인하지 못한 것 - 직접 확인하거나 [영향도 수정]에 적으세요: ${state.claimCheck.notices:}
         변경 대상 표에 빠진 행동을 더하는 Agent가 실패했습니다(사유) - 표가 다르면 [영향도 수정]에 적으세요: ${state.claimFixError:}
+        한 건이 막힐 때 다른 처리까지 멈춥니다 - 나머지를 어떻게 할지 정해 [요구사항 수정]에 적으세요: ${state.blastFindings:}
+        막힐 때 같이 멈추는 처리를 확인하는 중에 실패가 있었습니다(사유): ${state.blastError:}
     save: impactApproval
     routes:
       승인(설계진행): step10
@@ -2065,6 +2147,11 @@ state:
   impactMustChange: 수정 필요로 판정된 후보의 판정 기록(step101). 설계 뒤 검사(step50)가 설계서에 C-ID가 있는지 본다
   impactJudgementText: 영향 후보 판정 문서(02-4)의 내용(step102). 설계 Agent에 넘긴다
   impactDigest: 영향도 승인(step09)에 보일 판정 요약(step103)
+  blockingRules: 요구 명세의 행동 가운데 kind가 규칙인 것(step132). 없으면 파급 확인 Agent를 부르지 않는다
+  openDecisions: 영향도분석서 '결정 필요 사항' 절의 내용(step133). 같은 질문을 두 번 올리지 않게 파급 확인 Agent에 넘긴다
+  blastChecks: 규칙 행동마다 막힐 때 같이 멈추는 처리를 확인한 기록(step134 forEach, 항목마다 {item, result{id, verdict, evidence, line}, success, error})
+  blastFindings: 그 가운데 '같이 멈춤'의 질문 문장들(step135). step136이 '결정 필요 사항'에 올리고 영향도 승인 화면에도 보인다
+  blastError: 파급 확인(step134)이나 문서에 올리기(step136)가 실패한 사유. 실패해도 영향도 승인으로 간다
   referenceEntries: 영향도분석서의 '## 참고 기능'(본뜰 기존 기능의 화면 경로나 주소, step46)
   referenceResult: 참고 기능 코드 모으기(step48) 결과({success, file, included, omitted, notFound, message})
   referenceCode: 본뜰 기능의 코드 문서(02-1.reference-code.md, step49) 내용
