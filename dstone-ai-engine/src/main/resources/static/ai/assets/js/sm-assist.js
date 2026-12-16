@@ -146,7 +146,9 @@ var DstoneSmAssist = (function () {
 		if (text !== shown) {
 			shown = text;
 			if (wasBusy && !next.busy) {
-				Sm.toast("도우미가 답을 마쳤습니다. 오른쪽 도우미 칸에서 확인해 주세요.");
+				var last = (next.messages || []).slice(-1)[0] || {};
+				Sm.toast(last.kind === "briefing" && options.chatOnly && options.chatOnly(next.stage)
+					? "점검을 마쳤습니다. '다음 할 일'을 확인해 주세요." : "도우미가 답을 마쳤습니다. 오른쪽 도우미 칸에서 확인해 주세요.");
 			}
 			view = next;
 			// 실행 화면이 도착 시각을 알려 주지 않으면(현업요청 검토 화면) 서버가 아는 값을 쓴다

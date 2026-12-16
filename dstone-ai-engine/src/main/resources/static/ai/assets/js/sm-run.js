@@ -72,6 +72,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var assistView = null;         // 도우미의 지금 상태 {active, stage, canTalk, busy, messages: 이번 승인의 대화}
 	var choiceApi = null;          // 그려 둔 결정 영역의 손잡이 {routes, proceeds, fixRoutes, send, advise}
 	var otherOpen = false;         // [다른 방법]을 펼쳐 둔 상태
+	var nextSync = null;           // '다음 할 일'의 단추를 지금 입력에 맞춘다(답을 적는 동안)
 	/** 고치기와 승인을 '다음 할 일' 하나로 안내하는 단계 */
 	var GUIDED_STAGES = { impact: true, design: true, develop: true };
 	/** 결정 필요 사항의 답 가운데 문서를 고칠 일이 없는 것(빠른 답 단추의 글) */
@@ -679,6 +680,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		box.appendChild(actions);
 		box.appendChild(other);
 		sync();
+		nextSync = sync;
 		return box;
 	}
 
@@ -1156,6 +1158,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	function updateAnswerCount() {
 		updateSendBar();
+		if (nextSync) {
+			nextSync();
+		}
 		var node = document.getElementById("sm-answer-count");
 		if (node) {
 			var left = unanswered();
@@ -1527,7 +1532,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			});
 		}
 
-		choiceApi = { routes: routes, proceeds: proceeds, fixRoutes: fixRoutes, fixes: fixes, startOf: startOf,
+		// '다음 할 일'의 승인 단추가 쓸 결정. 엔진이 결과를 알려 주지 못해도 중지가 승인 자리에 오지 않게 한 번 더 뺍니다
+		var approvals = proceeds.filter(function (route) { return route !== run.stopDecision; });
+		choiceApi = { routes: routes, proceeds: approvals, fixRoutes: fixRoutes, fixes: fixes, startOf: startOf,
 			advise: askAdvice, submit: submit };
 
 		var note = hidden.length ? el("p", { "class": "sm-muted", text: "[" + hidden.join("], [") + "]은 관리자만 보낼 수 있습니다. 필요하면 관리자에게 요청해 주세요." }) : null;

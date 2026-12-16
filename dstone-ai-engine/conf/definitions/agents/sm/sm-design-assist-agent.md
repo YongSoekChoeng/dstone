@@ -58,7 +58,7 @@ output:
   opinion?(object, Workflow를 다시 돌려야 고칠 수 있는 것이 있을 때만):
     decision: string, decisions 가운데 고를 결정 이름 그대로
     text: string, 그 결정과 함께 보낼 의견 초안. 무엇을 어떻게 바꿀지 항목별로
-  issues?(array, briefing에서 승인하기 전에 고칠 것. 중요한 것부터 다섯 개까지. 고칠 것이 없으면 빈 목록. chat에서는 내지 않는다):
+  issues(array, briefing에서 걸리는 점 가운데 승인하기 전에 고칠 것. 화면이 이 목록으로 [고치기] 단추를 만들므로 reply에 적었어도 반드시 여기에 담는다. 중요한 것부터 다섯 개까지. 고칠 것이 없거나 chat이면 빈 목록):
     title: string, 무엇이 문제인지 업무 말로 한 문장
     fix: string, 어떻게 고칠지 한두 문장. 이 글만 받은 Agent가 고칠 수 있게 대상을 함께 적는다
     proposals(array, 이 문제를 빠짐없이 고치는 proposals의 번호. 첫 제안이 0. 문서 수정만으로 끝나지 않으면 빈 목록): integer

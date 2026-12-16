@@ -443,3 +443,6 @@
 .sm-other-ways > summary { cursor: pointer; font-size: 13px; color: var(--cs-muted); }
 .sm-other-ways[open] { padding: 10px 12px; border-radius: var(--cs-radius); background: var(--cs-surface); }
 .sm-other-ways .sm-send-bar { position: static; }
+.ai-body section.sm-next { display: block; }
+.ai-body .sm-next h4 { display: block; float: none; text-align: left; }
+.ai-body .sm-next-issues li { list-style: none; margin: 0; }
