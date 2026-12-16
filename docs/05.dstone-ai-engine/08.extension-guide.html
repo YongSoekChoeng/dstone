@@ -88,6 +88,14 @@ steps:
 <li>파일을 쓰는 step이 되돌아와 다시 돌 수 있으면 같은 일을 두 번 해도 괜찮게 만드십시오.</li>
 </ul>
 
+<p><b>자주 쓰는 모양</b> (전체 예: <a class="src" href="../../dstone-ai-engine/conf/definitions/workflows/sample/sample-step-fix.yml">sample-step-fix.yml</a>)</p>
+<ul>
+<li>결과를 기계로 검사하고 틀리면 고치게 하려면, 고치기 step과 다시 검사하는 step을 만들지 말고 검사 TOOL step에 <code>fix</code>를 적습니다.</li>
+<li>중간에 고쳐질 수 있는 문서를 여러 Agent가 읽으면, 읽는 TOOL step을 늘리지 말고 <code>files:</code>에 묶음을 두고 각 step에 <code>read:</code>를 적습니다.</li>
+<li>되돌아온 step이 지난 바퀴의 값을 읽으면 안 되면 <code>clear:</code>에 그 이름을 적습니다.</li>
+<li>같은 Agent라도 항목마다 조사량이 다르면 forEach 목록에 한도를 담아 <code>maxToolCalls: ${item.budget}</code>로 넘깁니다.</li>
+</ul>
+
 <h2 id="agent">2. Agent 추가</h2>
 <table>
 <tr><th>위치</th><td><code>conf/definitions/agents/&lt;폴더&gt;/&lt;id&gt;.md</code></td></tr>
@@ -171,7 +179,7 @@ public class MyTool {
 <tr><td>step·실행이 끝날 때 정리</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java">StepEndListener</a> bean 추가</td></tr>
 <tr><td>업무별 실행 권한</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccessPolicy.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionAccessPolicy.java">ExecutionAccessPolicy</a> 구현(예: <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/security/SmAccessPolicy.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/security/SmAccessPolicy.java">SmAccessPolicy</a>)</td></tr>
 <tr><td>실행 목록에 참여자 표시</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionParticipants.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/ExecutionParticipants.java">ExecutionParticipants</a> 구현</td></tr>
-<tr><td>LLM 호출 앞뒤 처리</td><td><code>CallAdvisor</code>를 만들고 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:662">AgentExecutor.buildSpec() :662</a>에서 <code>new</code>로 붙임. bean 금지</td></tr>
+<tr><td>LLM 호출 앞뒤 처리</td><td><code>CallAdvisor</code>를 만들고 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java:679">AgentExecutor.buildSpec() :679</a>에서 <code>new</code>로 붙임. bean 금지</td></tr>
 <tr><td>비밀값 출처</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/SecretSource.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/SecretSource.java">SecretSource</a> 구현</td></tr>
 </table>
 

@@ -1218,42 +1218,42 @@ description: &lt;언제 쓰는지 한두 문장&gt;
 &lt;작업 방법&gt;
 </code></pre>
 <h2 id="11-들어-있는-정의--sm-workflow와-샘플">11. 들어 있는 정의 — sm-workflow와 샘플</h2>
-<h3 id="111-sm-workflow--운영-요청-처리-340">11.1 sm-workflow — 운영 요청 처리 (3.4.0)</h3>
+<h3 id="111-sm-workflow--운영-요청-처리-340">11.1 sm-workflow — 운영 요청 처리 (4.0.0)</h3>
 <p>요청서 폴더 하나를 받아 <strong>요구 명세 → 리뷰 → 영향도 분석 → 영향 후보 판정 → 설계 → 개발 → 컴파일·형식 확인 → 동작 검증</strong>까지 가고, 단계마다 사람이 승인한다.
 작업 폴더는 <code>입력 폴더/실행 시각(yyyyMMdd-HHmm)</code>이고, 개발 결과는 그 아래 <code>dev-resources</code>에 원본과 같은 경로로 쌓인다(원본은 건드리지 않는다).
 요청서의 <code>## 프로젝트ID</code>가 필수다(2.9.0). 시작할 때 그 프로젝트의 현재 리비전(프로젝트 관리 [Build] 결과, 11.2절)을 정하고, 그 실행은 끝까지 그 리비전의 소스만 쓴다.
-step 91개를 구간별로 그림과 표로 풀어 쓴 해설은 <a href="13.sm-workflow-node-guide.html"><code>13.sm-workflow-node-guide.html</code></a>에 있다. 아래 그림은 구간 단위로 줄인 것이다. 상자 안의 번호는 화면에 보이는 <code>name</code> 앞 순번(흐름 순서)이고, 괄호는 yml의 <code>id</code>다.</p>
+step 94개를 구간별로 그림과 표로 풀어 쓴 해설은 <a href="13.sm-workflow-node-guide.html"><code>13.sm-workflow-node-guide.html</code></a>에 있다. 아래 그림은 구간 단위로 줄인 것이다. 상자 안의 번호는 화면에 보이는 <code>name</code> 앞 순번(흐름 순서)이고, 괄호는 yml의 <code>id</code>다.</p>
 <div class="diagram"><pre class="mermaid">flowchart TD
     P["01~04 준비&lt;br/&gt;요청서·프로젝트ID·요청서의 리비전 읽기, 리비전 정하기&lt;br/&gt;(step01, 02, 120, 59)"] --&gt; C["05~08 이어받기&lt;br/&gt;앞선 실행의 명세·영향도분석서(와 그 기준 사본) 가운데 있는 것을 copyFiles로 가져와 맞춤&lt;br/&gt;(step80, 85, 95, 84)"]
-    C --&gt; R["09~15 요구 명세&lt;br/&gt;sm-requirement-analyze-agent가 JSON으로 답함 → 저장 → ID 연결 검사(걸리면 고치기) → 문서 그리기&lt;br/&gt;(step03, 88, 89, 91~94, 04)"]
-    R --&gt; RV{"16 리뷰&lt;br/&gt;SUPERVISOR (step05)"}
+    C --&gt; R["09~16 요구 명세&lt;br/&gt;sm-requirement-analyze-agent가 JSON으로 답함 → 저장 → ID 연결 검사(걸리면 고치기) → 데이터 범위 확인 → 문서 그리기&lt;br/&gt;(step03, 88, 89, 125, 92~94, 04)"]
+    R --&gt; RV{"17 리뷰&lt;br/&gt;SUPERVISOR (step05)"}
     RV --&gt;|통과| IM
-    RV --&gt;|불통과| RJ{{"89 리뷰 불통과 처리&lt;br/&gt;APPROVAL (step06)"}}
-    RJ --&gt;|요구사항분석서 수정| RF["90 리뷰 지적대로 명세 수정 (step39)"] --&gt; R
+    RV --&gt;|불통과| RJ{{"93 리뷰 불통과 처리&lt;br/&gt;APPROVAL (step06)"}}
+    RJ --&gt;|요구사항분석서 수정| RF["94 리뷰 지적대로 명세 수정 (step39)"] --&gt; R
     RJ --&gt;|고객요청사항 재분석| R
     RJ --&gt;|그대로 진행| IM
-    IM["17~20 영향도 분석&lt;br/&gt;sm-analyze-impact-agent (있으면 기준 사본과 비교해 명세가 바뀐 줄만 맞춤 step111·38, 없으면 새로 step08)&lt;br/&gt;참고 기능 코드 모으기 (step78, 79)"] --&gt; IC
-    IC["21~29 영향 후보&lt;br/&gt;변경 대상 표 읽기(없으면 다시 쓰기) → 분석 결과로 검사(걸리면 한 번 고치기)&lt;br/&gt;→ knowledgeImpactAll로 후보 모으기 → sm-impact-judge-agent 판정 → 판정 문서&lt;br/&gt;(step98, 104, 99~103. 다시 쓰기와 고치기는 step98·104의 fix)"] --&gt; IA
-    IA{{"30 영향도 분석 승인&lt;br/&gt;APPROVAL (step09)"}}
-    IA --&gt;|"승인(설계진행)"| RC["31~34 영향도분석서·참고 기능 코드 읽기&lt;br/&gt;(step10, 46, 48, 49)"]
-    IA --&gt;|영향도 수정| IR["84 영향도분석서 수정 (step26)"] --&gt; IC
+    IM["18~21 영향도 분석&lt;br/&gt;sm-analyze-impact-agent (있으면 기준 사본과 비교해 명세가 바뀐 줄만 맞춤 step111·38, 없으면 새로 step08)&lt;br/&gt;참고 기능 코드 모으기 (step78, 79)"] --&gt; IC
+    IC["22~35 시나리오 따라가 보기와 영향 후보&lt;br/&gt;변경 대상 표 읽기(없으면 다시 쓰기) → 분석 결과로 검사(걸리면 한 번 고치기)&lt;br/&gt;→ 계획대로 고쳤을 때를 따라가 보기 (step133, 140~145)&lt;br/&gt;→ knowledgeImpactAll로 후보 모으기 → sm-impact-judge-agent 판정 → 판정 문서&lt;br/&gt;(step98, 104, 99~103. 다시 쓰기와 고치기는 step98·104의 fix)"] --&gt; IA
+    IA{{"36 영향도 분석 승인&lt;br/&gt;APPROVAL (step09)"}}
+    IA --&gt;|"승인(설계진행)"| RC["37~40 영향도분석서·참고 기능 코드 읽기&lt;br/&gt;(step10, 46, 48, 49)"]
+    IA --&gt;|영향도 수정| IR["88 영향도분석서 수정 (step26)"] --&gt; IC
     IA --&gt;|영향도 재분석| IM
-    IA --&gt;|요구사항 수정| SR["85 요구 명세 수정 (step27)"] --&gt; R
-    RC --&gt; DS["35~41 설계&lt;br/&gt;sm-architect-agent (있으면 기준 사본과 비교해 바뀐 줄·승인 의견만 맞춤 step115·117·37, 없으면 새로 step12)&lt;br/&gt;→ 기준 사본 남기기(step113) → 형식·수정 필요 후보 확인 (step50, 걸리면 그 안의 fix)"]
-    DS --&gt; DA{{"42 설계 승인&lt;br/&gt;APPROVAL (step13)"}}
+    IA --&gt;|요구사항 수정| SR["89 요구 명세 수정 (step27)"] --&gt; R
+    RC --&gt; DS["41~47 설계&lt;br/&gt;sm-architect-agent (있으면 기준 사본과 비교해 바뀐 줄·승인 의견만 맞춤 step115·117·37, 없으면 새로 step12)&lt;br/&gt;→ 기준 사본 남기기(step113) → 형식·수정 필요 후보 확인 (step50, 걸리면 그 안의 fix)"]
+    DS --&gt; DA{{"48 설계 승인&lt;br/&gt;APPROVAL (step13)"}}
     DA --&gt;|"승인(개발진행, 서버/기본 검증)"| DV
-    DA --&gt;|설계 수정| DR["82 설계서 수정 (step25)"] --&gt; DS
+    DA --&gt;|설계 수정| DR["87 설계서 수정 (step25)"] --&gt; DS
     DA --&gt;|설계 다시 작성| DS
     DA --&gt;|영향도 수정| IR
-    DV["43~57 개발&lt;br/&gt;개발 폴더 비우기 → sm-developer-agent → 바뀐 파일·보류 확인&lt;br/&gt;→ checkBuild(Java → JSP → 화면 빌드) → 형식 확인 (step14~18, 53, 86)"]
-    DV --&gt; LV{"58~60 리비전·DDL 확인 → 검증 수준&lt;br/&gt;(step28, 60, 43, 64)"}
-    LV --&gt;|DDL 미반영| DDL{{"76 DDL 반영 승인 (step61)"}} --&gt; LV
-    LV --&gt;|기본 검증| CR["70~74 변경 검토(재개발일 때)&lt;br/&gt;sm-change-reviewer-agent → 보완 → checkBuild (step73~77)"]
-    LV --&gt;|서버 검증| TS["61~66 테스트 서버 → sm-verifier-agent 동작 검증 → 결과 누적&lt;br/&gt;(step40, 29, 35, 62, 36)"]
-    TS --&gt;|FAIL| AF["67~69 자동 수정&lt;br/&gt;sm-auto-fix-agent (결정마다 2번까지, step30, 34)"] --&gt; DV
+    DV["49~63 개발&lt;br/&gt;개발 폴더 비우기 → sm-developer-agent → 바뀐 파일·보류 확인&lt;br/&gt;→ checkBuild(Java → JSP → 화면 빌드) → 형식 확인 → 요청하지 않은 동작 변화 확인 (step14~18, 53, 86, 126~131)"]
+    DV --&gt; LV{"64~66 리비전·DDL 확인 → 검증 수준&lt;br/&gt;(step28, 60, 43, 64)"}
+    LV --&gt;|DDL 미반영| DDL{{"81 DDL 반영 승인 (step61)"}} --&gt; LV
+    LV --&gt;|기본 검증| CR["75~79 변경 검토(재개발일 때)&lt;br/&gt;sm-change-reviewer-agent → 보완 → checkBuild (step73~77)"]
+    LV --&gt;|서버 검증| TS["67~72 테스트 서버 → sm-verifier-agent 동작 검증 → 결과 누적&lt;br/&gt;(step40, 29, 35, 62, 124, 36)"]
+    TS --&gt;|FAIL| AF["73~74 자동 수정&lt;br/&gt;sm-auto-fix-agent (결정마다 2번까지, step30, 34)"] --&gt; DV
     TS --&gt;|"FAIL 없음·BLOCKED"| FA
     CR --&gt; FA
-    FA{{"77 개발완료 승인&lt;br/&gt;APPROVAL (step19)"}}
+    FA{{"83 개발완료 승인&lt;br/&gt;APPROVAL (step19)"}}
     FA --&gt;|"승인(완료)"| END((END))
     FA --&gt;|"재개발(서버/기본 검증)"| DV
     FA --&gt;|설계 수정| DR</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>

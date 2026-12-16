@@ -266,7 +266,7 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
     S0 --&gt;|없음| S1["1. 실행 횟수가 maxIterations를 넘었나?"]
     S1 --&gt;|넘음| F1["FAILED(무한 루프로 봄)"]
     S1 --&gt;|아님| S2["2. 지금 step 정의 꺼내기"]
-    S2 --&gt; S3["3. step 실행&lt;br/&gt;forEach 없으면 runOne(), 있으면 runForEach()"]
+    S2 --&gt; S3["3. clear로 state 비우기, read로 문서 읽기 → step 실행&lt;br/&gt;forEach 없으면 runOne(), 있으면 runForEach()&lt;br/&gt;검사 TOOL step에 fix가 있으면 고치고 다시 검사"]
     S3 --&gt;|"실행기가 예외를 던짐&lt;br/&gt;(외부 연결 실패 등)"| F2["FAILED&lt;br/&gt;(onFailure로 가지 않음)"]
     S3 --&gt; E["(성공·실패·예외 모두) StepEndListener 알림&lt;br/&gt;예: 테스트 서버 DB 원복·내리기"]
     E --&gt; S4{"4. 승인 대기인가?"}
@@ -284,6 +284,8 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <tr><td>0</td><td>DB의 <code>PAUSE_REQUESTED</code>를 본다. 돌고 있는 step은 멈추지 못하므로 <strong>step 사이에서만</strong> 멈춘다</td><td><code>executionStore.isPauseRequested()</code></td></tr>
 <tr><td>1</td><td>루프 방지. Workflow의 <code>settings.maxIterations</code>(없으면 엔진 기본값)</td><td><code>Constants.WorkFlow.DEFAULT_MAX_ITERATIONS</code></td></tr>
 <tr><td>3</td><td>입력을 채우고 step 실행기를 부른다(4.7, 4.8)</td><td><code>call()</code> → <code>resolveInput()</code> → <code>runStep()</code></td></tr>
+<tr><td>3-0</td><td>step에 <code>clear</code>가 있으면 그 state를 지우고, <code>read</code>가 있으면 문서 묶음을 읽는다. 읽지 못하면 step을 실행하지 않고 실패로 본다</td><td><code>readFileSet()</code></td></tr>
+<tr><td>3-1</td><td>TOOL step에 <code>fix</code>가 있고 결과가 <code>fix.when</code>에 들면 Agent가 고치고 다시 검사한다. <code>fix.recheck</code>가 있으면 6 대신 그 step으로 간다</td><td><code>fixIfNeeded()</code></td></tr>
 <tr><td>3</td><td>끝나면 실행 이력을 한 줄 남긴다</td><td><code>appendHistory()</code> → <code>AI_WORKFLOW_EXECUTION_STEP_HISTORY</code></td></tr>
 <tr><td>5</td><td><code>save</code>, <code>saveInput</code>, <code>saveError</code>, <code>saveEach</code>에 적은 이름으로 저장. 성공이든 실패든 저장한다</td><td><code>WorkFlowContext.saveOutput()</code></td></tr>
 <tr><td>6</td><td>다음 갈 곳 규칙은 아래 표</td><td><code>nextStepId()</code></td></tr>
@@ -561,8 +563,9 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <h3 id="73-로그">7.3 로그</h3>
 <div class="wrap"><table>
 <tr><th>로그</th><th>남기는 곳</th><th>내용</th></tr>
-<tr><td>호출 흐름</td><td><code>common.config.ConfigCallLog</code> (AOP)</td><td>컨트롤러·서비스·Tool(<code>ToolCallGate</code>)의 public 메소드 입출력. <code>@NoAspectLog</code>가 붙은 메소드는 빠진다</td></tr>
+<tr><td>호출 흐름</td><td><code>common.config.ConfigCallLog</code> (AOP)</td><td>컨트롤러·서비스·Tool(<code>ToolCallGate</code>)의 public 메소드 입출력. <code>@NoAspectLog</code>가 붙은 메소드와 클래스는 빠진다(실행 상태를 자주 묻는 <code>WorkFlowExecutionController</code>·<code>WorkFlowExecutionService</code>, <code>SmController</code>가 해당)</td></tr>
 <tr><td>LLM 입출력</td><td><code>common.advisors.LlmLoggerAdvisor</code></td><td>LLM에 보낸 프롬프트와 받은 답</td></tr>
+<tr><td>버린 LLM 라운드</td><td><code>common.advisors.RunawayRetryAdvisor</code></td><td>LLM 로그 폴더의 <code>-RUNAWAY.log</code>(출력 한도까지 맴돔), <code>-SILENT.log</code>(빈 답으로 끝남)</td></tr>
 <tr><td>LLM 회차 통계</td><td><code>AgentCallStatsAdvisor</code></td><td><code>agent[...] N회차 Xms, 입력 토큰, 출력 토큰, Tool 요청 [...]</code></td></tr>
 <tr><td>SQL</td><td>log4jdbc</td><td>실행한 SQL</td></tr>
 </table></div>

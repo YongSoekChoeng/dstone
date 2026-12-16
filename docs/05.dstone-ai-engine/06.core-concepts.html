@@ -49,6 +49,15 @@
 <tr><td>ROUTER vs TOOL+routes</td><td>고르는 주체가 LLM인가 Java 결과값인가</td></tr>
 <tr><td>APPROVAL</td><td>사람이 판정. 실행이 멈추고 스레드를 반환</td></tr>
 </table>
+<p>종류와 별개로 step에 붙이는 키가 있습니다. 모두 "그 일만 하는 step"을 따로 두지 않으려는 것입니다.</p>
+<table>
+<tr><th>키</th><th>붙는 곳</th><th>뜻</th></tr>
+<tr><td><code>fix</code></td><td>TOOL</td><td>검사 Tool이 문제를 찾으면 Agent가 고치고 다시 검사</td></tr>
+<tr><td><code>read</code></td><td>AGENT, TOOL</td><td>실행 직전에 문서 묶음(<code>files:</code>)을 새로 읽음</td></tr>
+<tr><td><code>clear</code></td><td>AGENT, TOOL</td><td>실행 직전에 state 이름을 비움</td></tr>
+<tr><td><code>maxToolCalls</code>, <code>saveNotice</code></td><td>AGENT</td><td>이 step만의 Tool 호출 한도, 한도를 다 썼다는 알림</td></tr>
+</table>
+<p>정확한 규칙은 <a href="14.definition-api-operations.html">14 레퍼런스</a>, 돌아가는 예는 <code>conf/definitions/workflows/sample/sample-step-fix.yml</code>에 있습니다.</p>
 <h2 id="agent">Agent</h2>
 <p><b>정의</b>: Markdown 파일 하나. 머리말(model, input, output, tools, skills, subAgents, execution)과 본문(프롬프트).</p>
 <p><b>클래스</b>: <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/definition/agent/AgentDefinition.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/definition/agent/AgentDefinition.java">AgentDefinition</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/AgentRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/AgentRegistry.java">AgentRegistry</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor</a>.</p>
