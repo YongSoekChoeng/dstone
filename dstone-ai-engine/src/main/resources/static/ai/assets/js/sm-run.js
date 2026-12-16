@@ -623,6 +623,107 @@ document.addEventListener("DOMContentLoaded", function () {
 		return document_.file.name + "|" + item.split("\n")[0];
 	}
 
+	var SPEC_ROUTE = "요구사항 수정";
+	var IMPACT_ROUTE = "영향도 수정";
+
+	/** 요구 명세(01)와 영향도분석서(02)를 함께 확인하는 승인이면 항목을 두 묶음으로 나눠 보인다 */
+	function isGrouped() {
+		var pending = detail.pendingApproval;
+		var routes = pending ? pending.routes || [] : [];
+		var primary = decisions ? decisions.primary : [];
+		return routes.indexOf(SPEC_ROUTE) >= 0 && routes.indexOf(IMPACT_ROUTE) >= 0 && primary.length > 0
+			&& primary.every(function (one) { return /^0[12]\./.test(one.file.name); });
+	}
+
+	/** 답하면 시스템의 동작이 달라지는 질문(요구)인지, 고치는 곳이나 방법만 달라지는 질문(영향도)인지 */
+	function isSpecItem(one, item) {
+		return /^01\./.test(one.file.name) || /^Q-|\(요구 명세|한 건이 막힐 때/.test(itemTitle(item));
+	}
+
+	/**
+	 * 이번 승인의 항목을 {open: 답할 것, settled: 문서에 이미 '결정됨'인 것}으로 나눈다. 각 항목은 {one, item}.
+	 * 영향도분석서에 옮겨 적힌 요구 명세의 질문은 명세 쪽에서 한 번만 보이고, 같은 질문이 두 줄이면 한 줄만 남긴다.
+	 */
+	function arranged() {
+		var all = [];
+		(decisions ? decisions.primary : []).forEach(function (one) {
+			one.items.forEach(function (item) { all.push({ one: one, item: item }); });
+		});
+		if (!isGrouped()) {
+			return { open: all, settled: [] };
+		}
+		function blastKey(title) {
+			var found = /\((B-[^)]+)\)\s*한 건이 막힐 때/.exec(title);
+			return found ? found[1] : null;
+		}
+		var decided = function (title) { return /[(,]\s*결정됨\s*\)/.test(title); };
+		var specIds = {};
+		var decidedBlast = {};
+		all.forEach(function (entry) {
+			var title = itemTitle(entry.item);
+			var id = /^01\./.test(entry.one.file.name) && /^(Q-[\w-]+)/.exec(title);
+			if (id) {
+				specIds[id[1]] = true;
+			}
+			if (decided(title) && blastKey(title)) {
+				decidedBlast[blastKey(title)] = true;
+			}
+		});
+		var result = { open: [], settled: [] };
+		var seenBlast = {};
+		all.forEach(function (entry) {
+			var title = itemTitle(entry.item);
+			var key = blastKey(title);
+			var mirror = !/^01\./.test(entry.one.file.name) && /^(Q-[\w-]+)\s*\(요구 명세/.exec(title);
+			if (decided(title)) {
+				result.settled.push(entry);
+			} else if ((mirror && specIds[mirror[1]]) || (key && (decidedBlast[key] || seenBlast[key]))) {
+				return;
+			} else {
+				if (key) {
+					seenBlast[key] = true;
+				}
+				result.open.push(entry);
+			}
+		});
+		return result;
+	}
+
+	/** 답한 내용을 반영하는 결정. 요구 쪽에 하나라도 답했으면 요구사항 수정(영향도까지 함께 고쳐진다) */
+	function fittingRoute() {
+		if (!isGrouped()) {
+			return null;
+		}
+		var route = null;
+		var answers = answeredBefore();
+		arranged().open.forEach(function (entry) {
+			if (!answers[itemTitle(entry.item)] && (input.answers[answerKey(entry.one, entry.item)] || "").trim()) {
+				route = isSpecItem(entry.one, entry.item) || route === SPEC_ROUTE ? SPEC_ROUTE : IMPACT_ROUTE;
+			}
+		});
+		return route;
+	}
+
+	function markFittingRoute() {
+		var route = fittingRoute();
+		Array.prototype.forEach.call(document.querySelectorAll(".sm-choice[data-route]"), function (card) {
+			card.classList.toggle("sm-choice-fit", card.getAttribute("data-route") === route);
+		});
+	}
+
+	function decisionGroups(section, open, editable) {
+		var number = 0;
+		[[true, "요구사항 · 시스템이 어떻게 동작할지", SPEC_ROUTE], [false, "영향도 · 어디를 어떻게 고칠지", IMPACT_ROUTE]].forEach(function (group) {
+			var members = open.filter(function (entry) { return isSpecItem(entry.one, entry.item) === group[0]; });
+			if (!members.length) {
+				return;
+			}
+			section.appendChild(el("div", { "class": "sm-decision-group" }, [el("div", { "class": "sm-decision-group-head" }, [
+				el("b", { text: group[1] + " " + members.length + "건" }), el("span", { text: "답하면 → [" + group[2] + "]" })])]
+				.concat(members.map(function (entry) { return decisionCard(entry.one, entry.item, number++, editable); }))));
+		});
+	}
+
 	function decisionSection(editable) {
 		var section = el("section", { "class": "sm-decisions", "aria-label": "결정 필요 사항" });
 		if (!decisions) {
@@ -633,20 +734,33 @@ document.addEventListener("DOMContentLoaded", function () {
 		function isOpen(item) {
 			return !answers[itemTitle(item)];
 		}
-		var count = decisions.primary.reduce(function (sum, one) { return sum + one.items.filter(isOpen).length; }, 0);
-		section.appendChild(el("h4", { text: count ? "결정 필요 사항 " + count + "건" : "결정 필요 사항이 없습니다" }));
+		var grouped = isGrouped();
+		var parted = arranged();
+		var open = parted.open.filter(function (entry) { return isOpen(entry.item); });
+		var count = open.length;
+		section.appendChild(el("h4", { text: count ? (grouped ? "답할 것 " : "결정 필요 사항 ") + count + "건" : grouped ? "답할 것이 없습니다" : "결정 필요 사항이 없습니다" }));
 		if (count && editable) {
 			section.appendChild(el("p", { "class": "sm-muted", id: "sm-answer-count" }));
 		}
 		var number = 0;
 		decisions.primary.forEach(function (one) {
 			section.appendChild(button(one.file.name + " 보기", function () { openDocument(one.file); }, "link"));
+			if (grouped) {
+				return;
+			}
 			one.items.forEach(function (item) {
 				if (!answers[itemTitle(item)]) {
 					section.appendChild(decisionCard(one, item, number++, editable));
 				}
 			});
 		});
+		if (grouped) {
+			decisionGroups(section, open, editable);
+			if (parted.settled.length) {
+				section.appendChild(el("details", {}, [el("summary", { text: "이미 정해진 것 " + parted.settled.length + "건 (바꾸려면 의견에 적어 주십시오)" })]
+					.concat(parted.settled.map(function (entry) { return el("div", { "class": "sm-decision sm-answered" }, [Sm.markdown(entry.item)]); }))));
+			}
+		}
 		var rest = decisions.others.reduce(function (sum, one) { return sum + one.items.filter(isOpen).length; }, 0);
 		if (rest) {
 			section.appendChild(el("details", {}, [el("summary", { text: "다른 문서에 남아 있는 항목 " + rest + "건 (이미 정한 것은 건너뛰어도 됩니다)" })]
@@ -659,7 +773,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		var done = [];
 		decisions.primary.concat(decisions.others).forEach(function (one) {
 			one.items.forEach(function (item) {
-				if (!isOpen(item)) {
+				var folded = parted.settled.some(function (entry) { return entry.one === one && entry.item === item; });
+				if (!isOpen(item) && !folded) {
 					done.push(el("div", { "class": "sm-decision sm-answered" }, [Sm.markdown(item),
 						el("div", { "class": "sm-pre sm-muted", text: "답: " + answers[itemTitle(item)] })]));
 				}
@@ -716,15 +831,9 @@ document.addEventListener("DOMContentLoaded", function () {
 	/** 이번 승인에서 볼 문서의 항목 가운데 앞선 결정에서도, 이번 화면에서도 답하지 않은 것. [{one, item}] */
 	function unansweredItems() {
 		var answers = answeredBefore();
-		var left = [];
-		(decisions ? decisions.primary : []).forEach(function (one) {
-			one.items.forEach(function (item) {
-				if (!answers[itemTitle(item)] && !(input.answers[answerKey(one, item)] || "").trim()) {
-					left.push({ one: one, item: item });
-				}
-			});
+		return arranged().open.filter(function (entry) {
+			return !answers[itemTitle(entry.item)] && !(input.answers[answerKey(entry.one, entry.item)] || "").trim();
 		});
-		return left;
 	}
 
 	function updateAnswerCount() {
@@ -835,6 +944,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (!sendBar) {
 			return;
 		}
+		markFittingRoute();
 		var total = decisions ? unanswered() + answeredNow() : 0;
 		var parts = [];
 		if (total) {
@@ -849,9 +959,9 @@ document.addEventListener("DOMContentLoaded", function () {
 	/** 이번에 화면에서 답을 적은 결정 필요 사항 수 */
 	function answeredNow() {
 		var answers = answeredBefore();
-		return (decisions ? decisions.primary : []).reduce(function (sum, one) {
-			return sum + one.items.filter(function (item) { return !answers[itemTitle(item)] && (input.answers[answerKey(one, item)] || "").trim(); }).length;
-		}, 0);
+		return arranged().open.filter(function (entry) {
+			return !answers[itemTitle(entry.item)] && (input.answers[answerKey(entry.one, entry.item)] || "").trim();
+		}).length;
 	}
 
 	function choiceSection(pending, review, editable) {
@@ -941,6 +1051,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			if (fix) {
 				// 고치는 결정은 결정 이름, 사용자 말 설명, 바뀌는 문서를 차례로 보입니다. 긴 설명은 ? 풍선도움말에 둡니다
 				body = [el("b", {}, [route + " ", recommended ? el("span", { "class": "sm-tag sm-tag-warn", text: "추천" }) : null, tip(route, outcome)]),
+					el("span", { "class": "sm-fit-note", text: "적은 답을 반영하려면 이것을 고르세요" }),
 					el("span", { text: fix.title }),
 					chips(route),
 					recommended && advice.reason ? el("span", { "class": "sm-advice", text: advice.reason }) : null];
@@ -949,7 +1060,7 @@ document.addEventListener("DOMContentLoaded", function () {
 					el("span", { "class": "sm-muted", text: hints[route] || (stop ? "작업을 여기서 끝냅니다." : outcome.kind === "END" ? "작업을 마칩니다." : "") }),
 					stop ? null : el("span", { "class": "sm-path" }, outcomeLines(outcome))];
 			}
-			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") + (recommended ? " sm-choice-rec" : "") }, [radio, el("span", { "class": "sm-choice-body" }, body)]);
+			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") + (recommended ? " sm-choice-rec" : ""), "data-route": route }, [radio, el("span", { "class": "sm-choice-body" }, body)]);
 		}
 		var stops = routes.filter(function (route) { return outcomeOf(pending, route).kind === "FAIL"; });
 		var fixRoutes = routes.filter(function (route) { return stops.indexOf(route) < 0 && startOf(route) >= 0; });

@@ -414,3 +414,11 @@
 .sm-tip-body > * { display: block; }
 .sm-tip-body > * + * { margin-top: 6px; }
 .sm-tip:hover .sm-tip-body, .sm-tip:focus-within .sm-tip-body { display: block; }
+
+/* 결정 필요 사항을 요구사항 · 영향도로 나눈 묶음과, 답한 내용에 맞는 결정 카드 */
+.sm-decision-group { margin-top: 14px; }
+.sm-decision-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding-bottom: 4px; border-bottom: 2px solid var(--cs-warning); }
+.sm-decision-group-head span { font-size: 13px; font-weight: 700; color: var(--cs-primary); }
+.sm-fit-note { display: none; font-size: 13px; font-weight: 700; color: var(--cs-primary); }
+.sm-choice.sm-choice-fit { border-color: var(--cs-primary); box-shadow: 0 0 0 2px var(--cs-primary-soft); }
+.sm-choice.sm-choice-fit .sm-fit-note { display: block; }
