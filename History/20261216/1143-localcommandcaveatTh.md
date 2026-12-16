@@ -1082,3 +1082,19 @@ pm1이 첫 검토용 분석을 [중지](검토용 실행 종료)하고, **11:29�
 3. 고쳐져 돌아오면 제가 문서를 확인하고, 문제없으면 **[현업에 확정 요청] → [설계 시작]** 입니다.
 
 재분석이 끝나면 **"해제할 때 그동안의 수익금을 어떻게 계산하는가"** 를 특히 보겠습니다. ①의 답 때문에 산출 로직이 새 변경 대상이 되어야 하는데, 지금 문서는 "설계에서 확인"으로만 적혀 있습니다. 재분석이 이걸 제대로 잡는지가 관건입니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b00i5uixd</task-id>
+<summary>Monitor event: "REQ-20261216-001 요청·실행 상태 변화"</summary>
+<event>11:43:19 request=REVIEW | REVIEW FAILED at step09 step[step09]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"} | REVIEW FAILED at step09 step[step09]에서 고른 route '중지'가 FAIL이라 Workflow를 끝냈습니다: {"decision":"중지","approver":"pm1","comment":"검토용 실행 종료"} | REVIEW RUNNING</event>
+</task-notification>
+
+---
+
+## 답변
+
+세 번째 검토용 분석이 11:43에 시작됐습니다. 5~10분쯤 걸리고, 끝나면 산출 로직이 변경 대상에 들어갔는지 확인해서 말씀드리겠습니다.
