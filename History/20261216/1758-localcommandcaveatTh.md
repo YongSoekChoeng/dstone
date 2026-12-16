@@ -986,3 +986,23 @@ main 작업 폴더를 다시 만들고, 화면을 돌려 볼 도구가 있는지
 한도는 30번으로 올렸습니다.
 
 2번(점검 실패 표시)과 3번(목록의 'AI 점검 중')도 코드는 다 썼고 브라우저 테스트가 도는 중입니다. 그 테스트와 실제 점검 3번이 끝나면 결과를 보고 커밋·푸시하겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bhpalcdri</task-id>
+<tool-use-id>toolu_01Mzdhy2jVtQegUpWqK3CktH</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/0670c9d0-74f1-4376-b0a5-3769267cecf6/tasks/bhpalcdri.output</output-file>
+<status>completed</status>
+<summary>Background command "Add browser checks for the failure display and the list badge, and run them" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
