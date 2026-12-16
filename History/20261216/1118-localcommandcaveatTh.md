@@ -628,3 +628,21 @@ testVueApp · **검토용 분석** 진행 중 (pm1이 11:13 시작, sm-workflow 
 3. **B-07에 법원명, 사건번호, 통지일이 빠집니다.** 추정(Q-01 기본안)이긴 한데, 압류 업무에서는 보통 근거로 남기는 값이라 승인 때 확인할 만합니다.
 
 상태가 바뀌면(승인 대기, 실패, 완료) 제가 먼저 말씀드리겠습니다. 감시는 30분짜리라 더 걸리면 다시 겁니다. 그사이 궁금한 것 물어보세요.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b00i5uixd</task-id>
+<summary>Monitor event: "REQ-20261216-001 요청·실행 상태 변화"</summary>
+<event>11:17:54 request=REVIEW | REVIEW RUNNING</event>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
