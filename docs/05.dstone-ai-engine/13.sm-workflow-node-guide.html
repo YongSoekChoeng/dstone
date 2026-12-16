@@ -19,12 +19,12 @@
 <h1 id="dstone-ai-engine--sm-workflow-노드별-해설">dstone-ai-engine — sm-workflow 노드별 해설</h1>
 
 <p><code>sm-workflow</code>는 <strong>고객의 운영 요청서 한 장을 받아 요구사항 → 영향도 → 설계 → 개발 → 컴파일 → 자동 검증</strong>까지 이어 가고, 고비마다 사람(설계자·개발자)이 승인하는 Workflow다.
-이 문서는 정의 파일 <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>의 노드(step) 하나씩 풀어 쓴다. 그림, 노드 목록, 노드 색인은 <strong>3.14.0</strong> 기준이다.
+이 문서는 정의 파일 <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>의 노드(step) 하나씩 풀어 쓴다. 그림, 노드 목록, 노드 색인은 <strong>3.14.1</strong> 기준이다.
 노드 이름 앞 번호는 판마다 다시 매겨진다. 정확한 번호는 yml 머리말의 [흐름 한눈에 보기]를 본다.</p>
 <ul>
 <li>엔진 전체 개념과 정의 파일 문법은 <a href="14.definition-api-operations.html"><code>14.definition-api-operations.html</code></a>, 실행이 어떤 클래스를 지나가는지는 <a href="15.workflow-run-path.html"><code>15.workflow-run-path.html</code></a>에 있다.</li>
 <li>이 문서는 &quot;sm-workflow가 무엇을, 왜, 어떤 순서로 하는가&quot; 하나만 다룬다.</li>
-<li>지금 정의(3.14.0)의 step 95개 전체, step마다 지나가는 서버 클래스·메소드, 진행 시나리오는 <a href="12.dstone-ai-engine-sm-workflow.html"><code>12.dstone-ai-engine-sm-workflow.html</code></a>에 있다. step 표는 정의 파일에서 뽑았다.</li>
+<li>지금 정의(3.14.1)의 step 95개 전체, step마다 지나가는 서버 클래스·메소드, 진행 시나리오는 <a href="12.dstone-ai-engine-sm-workflow.html"><code>12.dstone-ai-engine-sm-workflow.html</code></a>에 있다. step 표는 정의 파일에서 뽑았다.</li>
 <li>노드 이름은 yml의 <code>id</code>(<code>step01</code>~<code>step120</code>, 빈 번호가 있음)와 화면에 보이는 <code>name</code>(<code>01-고객요청서 읽기</code> …)을 함께 적는다. <code>id</code>는 한 번 정하면 바꾸지 않아서 번호가 흐름 순서와 다르다. <strong>흐름 순서는 <code>name</code> 앞의 번호</strong>를 보면 된다.</li>
 </ul>
 <hr>
@@ -267,7 +267,7 @@ step100(&quot;step100 · 24&lt;br/&gt;영향 후보 판정&lt;br/&gt;sm-impact-j
 step101[&quot;step101 · 25&lt;br/&gt;수정 필요 후보 고르기&lt;br/&gt;filterList&quot;]:::tool
 step102[&quot;step102 · 26&lt;br/&gt;영향 판정 문서 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
 step103[&quot;step103 · 27&lt;br/&gt;승인에 보일 영향 판정 요약 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
-step132[&quot;step132 · 막는 규칙 행동 고르기&lt;br/&gt;filterList&quot;]:::tool
+step132[&quot;step132 · 아직 묻지 않은 막는 규칙 행동 고르기&lt;br/&gt;filterList&quot;]:::tool
 step133[&quot;step133 · 이미 올라온 결정 필요 사항 읽기&lt;br/&gt;readMarkdownSection&quot;]:::tool
 step134[&quot;step134 · 막힐 때 같이 멈추는 처리 확인&lt;br/&gt;sm-blast-radius-agent&quot;]:::agent
 step135[&quot;step135 · 사람이 정할 파급 고르기&lt;br/&gt;filterList&quot;]:::tool
@@ -384,9 +384,9 @@ step99 --&gt; step100
 step100 --&gt; step101
 step101 --&gt; step102
 step102 --&gt; step103
-step103 --&gt; step132
-step132 --&gt; step133
-step133 --&gt; step134
+step103 --&gt; step133
+step133 --&gt; step132
+step132 --&gt; step134
 step134 --&gt; step135
 step135 --&gt; step136
 step136 --&gt; step09
@@ -925,7 +925,7 @@ step100(&quot;step100 · 24&lt;br/&gt;영향 후보 판정&lt;br/&gt;sm-impact-j
 step101[&quot;step101 · 25&lt;br/&gt;수정 필요 후보 고르기&lt;br/&gt;filterList&quot;]:::tool
 step102[&quot;step102 · 26&lt;br/&gt;영향 판정 문서 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
 step103[&quot;step103 · 27&lt;br/&gt;승인에 보일 영향 판정 요약 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
-step132[&quot;step132 · 막는 규칙 행동 고르기&lt;br/&gt;filterList&quot;]:::tool
+step132[&quot;step132 · 아직 묻지 않은 막는 규칙 행동 고르기&lt;br/&gt;filterList&quot;]:::tool
 step133[&quot;step133 · 이미 올라온 결정 필요 사항 읽기&lt;br/&gt;readMarkdownSection&quot;]:::tool
 step134[&quot;step134 · 막힐 때 같이 멈추는 처리 확인&lt;br/&gt;sm-blast-radius-agent&quot;]:::agent
 step135[&quot;step135 · 사람이 정할 파급 고르기&lt;br/&gt;filterList&quot;]:::tool
@@ -946,9 +946,9 @@ step99 --&gt; step100
 step100 --&gt; step101
 step101 --&gt; step102
 step102 --&gt; step103
-step103 --&gt; step132
-step132 --&gt; step133
-step133 --&gt; step134
+step103 --&gt; step133
+step133 --&gt; step132
+step132 --&gt; step134
 step134 --&gt; step135
 step135 --&gt; step136
 step136 --&gt; x_step09
@@ -2111,7 +2111,7 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step100</td><td>24-영향 후보 판정</td><td>AGENT</td><td><code>sm-impact-judge-agent</code></td><td>C-2</td><td>step101</td><td>step101</td></tr>
 <tr><td>step101</td><td>25-수정 필요 후보 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step102</td><td>step102</td></tr>
 <tr><td>step102</td><td>26-영향 판정 문서 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>C-2</td><td>step103</td><td>step103</td></tr>
-<tr><td>step103</td><td>27-승인에 보일 영향 판정 요약 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>C-2</td><td>step132</td><td>step132</td></tr>
+<tr><td>step103</td><td>27-승인에 보일 영향 판정 요약 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>C-2</td><td>step133</td><td>step133</td></tr>
 <tr><td>step104</td><td>22-변경 대상 검사</td><td>TOOL</td><td><code>knowledgeCheckTargets</code></td><td>C-2</td><td>step121</td><td>step121</td></tr>
 <tr><td>step108</td><td>88-영향도분석서의 기준 명세 남기기</td><td>TOOL</td><td><code>writeFile</code></td><td>C</td><td>step78</td><td>step78</td></tr>
 <tr><td>step111</td><td>18-영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기</td><td>TOOL+routes</td><td><code>diffFiles</code></td><td>C</td><td>same·unknown step78 / changed step38</td><td>step78</td></tr>
@@ -2130,8 +2130,8 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step129</td><td>요청에 없이 내용이 달라진 경우 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>G-2</td><td>step130</td><td>step130</td></tr>
 <tr><td>step130</td><td>동작 변화 확인 뒤 갈 곳</td><td>TOOL+routes</td><td><code>routeValue</code></td><td>G-2</td><td>개발 step28 / changed step19</td><td>step19</td></tr>
 <tr><td>step131</td><td>동작 변화를 확인하지 못함 표시</td><td>TOOL</td><td><code>routeValue</code></td><td>G-2</td><td>step19</td><td>step19</td></tr>
-<tr><td>step132</td><td>막는 규칙 행동 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step133</td><td>step09</td></tr>
-<tr><td>step133</td><td>이미 올라온 결정 필요 사항 읽기</td><td>TOOL</td><td><code>readMarkdownSection</code></td><td>C-2</td><td>step134</td><td>step09</td></tr>
+<tr><td>step132</td><td>아직 묻지 않은 막는 규칙 행동 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step134</td><td>step09</td></tr>
+<tr><td>step133</td><td>이미 올라온 결정 필요 사항 읽기</td><td>TOOL</td><td><code>readMarkdownSection</code></td><td>C-2</td><td>step132</td><td>step09</td></tr>
 <tr><td>step134</td><td>막힐 때 같이 멈추는 처리 확인</td><td>AGENT</td><td><code>sm-blast-radius-agent</code></td><td>C-2</td><td>step135</td><td>step135</td></tr>
 <tr><td>step135</td><td>사람이 정할 파급 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step136</td><td>step09</td></tr>
 <tr><td>step136</td><td>파급을 결정 필요 사항에 올리기</td><td>TOOL</td><td><code>replaceInFile</code></td><td>C-2</td><td>step09</td><td>step09</td></tr>

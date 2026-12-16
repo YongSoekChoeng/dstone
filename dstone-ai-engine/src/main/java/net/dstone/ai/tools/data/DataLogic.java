@@ -90,6 +90,34 @@ public final class DataLogic {
 		return result;
 	}
 
+	/**
+	 * <pre>
+	 * 글에 이미 적힌 항목을 뺍니다. 항목의 field 값을 as의 {value} 자리에 넣은 글이 text 안에 있으면 그 항목을 뺍니다.
+	 * 예: {text: 문서 내용, field: id, as: "({value}) 확인함"}이면 문서에 "(A-02) 확인함"이 있는 A-02 항목이 빠집니다.
+	 * 글이 없거나 조건이 없으면 목록을 그대로 돌려줍니다.
+	 * </pre>
+	 *
+	 * @param list      거를 목록
+	 * @param condition text(찾아볼 글), field(항목에서 볼 필드), as(찾을 글의 모양. 비우면 값 그대로)
+	 */
+	public static List<Object> withoutMentioned(List<Object> list, Map<String, Object> condition) {
+		if (list == null || condition == null || isEmpty(condition.get("text")) || isEmpty(condition.get("field"))) {
+			return list;
+		}
+		String body = text(condition.get("text"));
+		String field = text(condition.get("field"));
+		String shape = isEmpty(condition.get("as")) ? "{value}" : text(condition.get("as"));
+		List<Object> result = new ArrayList<>();
+		for (Object item : list) {
+			Object value = item == null ? null : get(item, field);
+			if (!isEmpty(value) && body.contains(shape.replace("{value}", text(value)))) {
+				continue;
+			}
+			result.add(item);
+		}
+		return result;
+	}
+
 	/** notIn의 다른 목록들을 "필드 → 뺄 값들"로 펼칩니다. 쉼표로 이은 값은 나누고 앞뒤 빈칸을 뺍니다. */
 	@SuppressWarnings("unchecked")
 	private static Map<String, Set<String>> excludedValues(Map<String, Object> notIn, String notInField) {

@@ -187,6 +187,7 @@
 #   그 코드를 읽고도 "예외를 그대로 전파하므로 수정 불필요"로 답합니다. 그래서 "무엇이 같이 멈추나"를 따로 묻습니다(3.14.0).
 #   규칙 행동마다 sm-blast-radius-agent가 부르는 쪽을 진입점까지 읽고, '같이 멈춤'이면 질문 한 줄을 냅니다.
 #   전체를 멈출지 그 건만 뺄지는 업무 결정이라 Agent가 고르지 않고, step136이 영향도분석서 '결정 필요 사항'에 그대로 올립니다.
+#   이미 파급 질문이 올라간 행동은 Agent를 부르기 전에 뺍니다(step132 notInText, 3.14.1). Agent에 맡기면 답한 질문을 다시 올릴 때가 있습니다.
 #   [영향도 수정]·[요구사항 수정] 뒤에도 다시 지나갑니다. 사람이 이미 정했거나 같은 질문이 문서에 있으면 '이미 정해짐'이라 올리지 않습니다.
 #
 # [참고 기능] 영향도분석서의 '## 참고 기능'(본뜰 기존 기능의 화면 경로나 주소)을 step46이 읽고, step48의 knowledgeFeatureCode가
@@ -204,7 +205,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.14.0
+version: 3.14.1
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -979,27 +980,11 @@ steps:
         {{/result}}
         {{/records}}
     save: impactDigest
-    next: step132
-    onFailure: step132
-
-  - id: step132
-    name: 32-막는 규칙 행동 고르기
-    type: TOOL
-    tool: filterList
-    with:
-      list: ${state.spec.behaviors:}
-      where:
-        kind: 규칙
-    save: blockingRules
-    clear:
-      - blastChecks
-      - blastFindings
-      - blastError
     next: step133
-    onFailure: step09
+    onFailure: step133
 
   - id: step133
-    name: 33-이미 올라온 결정 필요 사항 읽기
+    name: 32-이미 올라온 결정 필요 사항 읽기
     type: TOOL
     tool: readMarkdownSection
     with:
@@ -1007,6 +992,27 @@ steps:
       heading: 결정 필요 사항
       optional: true
     save: openDecisions
+    clear:
+      - blockingRules
+      - blastChecks
+      - blastFindings
+      - blastError
+    next: step132
+    onFailure: step09
+
+  - id: step132
+    name: 33-아직 묻지 않은 막는 규칙 행동 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.spec.behaviors:}
+      where:
+        kind: 규칙
+      notInText:
+        text: ${state.openDecisions:}
+        field: id
+        as: "({value}) 한 건이 막힐 때"
+    save: blockingRules
     next: step134
     onFailure: step09
 
@@ -2172,7 +2178,7 @@ state:
   impactMustChange: 수정 필요로 판정된 후보의 판정 기록(step101). 설계 뒤 검사(step50)가 설계서에 C-ID가 있는지 본다
   impactJudgementText: 영향 후보 판정 문서(02-4)의 내용(step102). 설계 Agent에 넘긴다
   impactDigest: 영향도 승인(step09)에 보일 판정 요약(step103)
-  blockingRules: 요구 명세의 행동 가운데 kind가 규칙인 것(step132). 없으면 파급 확인 Agent를 부르지 않는다
+  blockingRules: 요구 명세의 행동 가운데 kind가 규칙이고, 그 행동의 파급 질문이 아직 결정 필요 사항에 없는 것(step132). 없으면 파급 확인 Agent를 부르지 않는다
   openDecisions: 영향도분석서 '결정 필요 사항' 절의 내용(step133). 같은 질문을 두 번 올리지 않게 파급 확인 Agent에 넘긴다
   blastChecks: 규칙 행동마다 막힐 때 같이 멈추는 처리를 확인한 기록(step134 forEach, 항목마다 {item, result{id, verdict, evidence, line}, success, error})
   blastFindings: 그 가운데 '같이 멈춤'의 질문 문장들(step135). step136이 '결정 필요 사항'에 올리고 영향도 승인 화면에도 보인다
