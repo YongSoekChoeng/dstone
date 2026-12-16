@@ -386,6 +386,32 @@ public class SmAssistService extends BaseObject {
 
 	/* ============================== Agent 부르기 ============================== */
 
+	/**
+	 * <pre>
+	 * 요청이 지금 어느 상태이고 요청 화면에서 무엇을 할 수 있는지를 도우미에게 알려 줄 말입니다.
+	 * 이것이 없으면 이미 확정된 요청에 [현업에 확정 요청]을 누르라는 식의 안내가 나옵니다. 할 수 있는 일은 SmRequestService의 상태 검사와 맞춥니다.
+	 * </pre>
+	 */
+	private static String requestStatusText(Object status) {
+		if (SmStatus.REVIEW.equals(status)) {
+			return "전산 담당자가 검토 중. 아직 현업에 확정을 요청하지 않았습니다. 요청 화면에서 할 수 있는 일: [현업에게 질문], [검토용 분석 시작], [현업에 확정 요청], [진행하지 않음].";
+		}
+		if (SmStatus.FEEDBACK.equals(status)) {
+			return "현업에 질문을 보내고 답을 기다리는 중. 답이 오기 전에는 요청을 바꾸거나 [현업에 확정 요청]을 할 수 없습니다. 지금 할 일은 답을 기다리는 것입니다.";
+		}
+		if (SmStatus.CONFIRM_WAIT.equals(status)) {
+			return "이미 확정을 요청했고 현업의 확정을 기다리는 중. [현업에 확정 요청]은 이미 한 일입니다. 현업이 확정하거나 수정을 요청하기 전에는 요청을 바꿀 수 없습니다.";
+		}
+		if (SmStatus.CONFIRMED.equals(status)) {
+			return "현업이 이미 확정했습니다. [현업에 확정 요청]도 [현업에게 질문]도 이 상태에서는 할 수 없습니다. 요청 화면에서 할 수 있는 일: 설계자와 개발자를 골라 [설계 시작], [작업 나누기], [진행하지 않음]."
+				+ " 업무 판단이 더 필요하면 현업에게 따로 확인한 뒤, 설계를 시작하고 '영향도 분석 승인'에서 [요구사항 수정]에 답을 적는 길이 있습니다.";
+		}
+		if (SmStatus.DESIGN.equals(status) || SmStatus.DEVELOP.equals(status)) {
+			return "현업이 확정했고 본 실행(" + (SmStatus.DESIGN.equals(status) ? "설계" : "개발") + ")이 진행 중. 확정 요청과 현업 질문 단추는 없습니다. 고칠 것은 지금 승인의 결정으로 보냅니다.";
+		}
+		return "";
+	}
+
 	/** Agent를 부르고 답을 남깁니다. 실패해도 예외를 올리지 않고 실패했다는 말을 남깁니다(뒤에서 돌기 때문입니다). */
 	private void answer(Scene scene, String mode, String message) {
 		boolean briefing = "briefing".equals(mode);
@@ -394,6 +420,7 @@ public class SmAssistService extends BaseObject {
 		input.put("mode", mode);
 		input.put("stage", scene.stage);
 		input.put("run_type", scene.runType);
+		input.put("request_status", requestStatusText(scene.request == null ? null : scene.request.get("status")));
 		input.put("project_id", SmContent.text(scene.request.get("projectId")));
 		input.put("project_name", SmContent.text(scene.request.get("projectName")));
 		input.put("source_dir", scene.execution == null ? ""

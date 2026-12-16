@@ -186,7 +186,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 <div class="page">
 <header class="top">
   <h1>sm-workflow 개발자 가이드</h1>
-  <span class="meta">정의 <code style="background:#374151;color:#e5e7eb">sm-workflow.yml</code> version 3.14.1 · step 95개 · TOOL 48 · TOOL·분기 18 · AGENT 22 · SUPERVISOR 1 · APPROVAL 6</span>
+  <span class="meta">정의 <code style="background:#374151;color:#e5e7eb">sm-workflow.yml</code> version 3.15.0 · step 98개 · TOOL 50 · TOOL·분기 18 · AGENT 23 · SUPERVISOR 1 · APPROVAL 6</span>
   <nav class="tabs">
     <button data-tab="t1" class="on">① 한눈에 보기</button>
     <button data-tab="t2">② step 지도·상세</button>
@@ -210,11 +210,17 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
   <h2>막힐 때 같이 멈추는 처리 확인 (3.14)</h2>
   <p>요구는 "이런 건은 막는다"처럼 한 건을 두고 쓰이는데, 기존 코드는 그 건을 반복문이나 한 트랜잭션으로 묶어 처리할 수 있다. 그러면 한 건을 막은 것이 묶음 전체의 실패가 된다. 영향 후보 판정(<a href="#step100">step100</a>)은 "이 코드를 고쳐야 하는가"를 묻기 때문에 이것을 잡지 못한다. 그래서 영향 판정 요약(<a href="#step103">step103</a>)과 영향도 승인(<a href="#step09">step09</a>) 사이에서 따로 묻는다.</p>
   <table class="grid"><tr><th>step</th><th>하는 일</th><th>다음</th></tr>
-  <tr><td>step133 이미 올라온 결정 필요 사항 읽기</td><td>영향도분석서의 <code>결정 필요 사항</code> 절을 읽는다. 이미 물은 것을 다음 step에서 빼는 데 쓴다</td><td>step132 / 실패 step09</td></tr>
-  <tr><td>step132 아직 묻지 않은 막는 규칙 행동 고르기</td><td><code>filterList</code>로 요구 명세에서 <code>kind: 규칙</code>인 행동을 고르고, 파급 질문이 이미 문서에 있는 행동은 <code>notInText</code>로 뺀다(3.14.1). 남는 것이 없으면 Agent를 부르지 않는다</td><td>step134 / 실패 step09</td></tr>
+  <tr><td>step133 이미 올라온 결정 필요 사항 읽기</td><td>영향도분석서의 <code>결정 필요 사항</code> 절을 읽는다. 이미 물은 것을 다음 step에서 빼는 데 쓴다</td><td>step132 / 실패 step137</td></tr>
+  <tr><td>step132 아직 묻지 않은 막는 규칙 행동 고르기</td><td><code>filterList</code>로 요구 명세에서 <code>kind: 규칙</code>인 행동을 고르고, 파급 질문이 이미 문서에 있는 행동은 <code>notInText</code>로 뺀다(3.14.1). 남는 것이 없으면 Agent를 부르지 않는다</td><td>step134 / 실패 step137</td></tr>
   <tr><td>step134 막힐 때 같이 멈추는 처리 확인</td><td>규칙 행동마다 <code>sm-blast-radius-agent</code>가 부르는 쪽을 진입점까지 읽고 같이 멈춤 / 한 건만 멈춤 / 막는 일 아님 / 이미 올라옴 / 사람이 정함 / 확인 못 함 가운데 하나를 낸다</td><td>step135</td></tr>
-  <tr><td>step135 사람이 정할 파급 고르기</td><td><code>filterList</code>로 '같이 멈춤'의 질문 문장만 고른다</td><td>step136 / 실패 step09</td></tr>
-  <tr><td>step136 파급을 결정 필요 사항에 올리기</td><td><code>replaceInFile</code>로 질문을 영향도분석서 <code>결정 필요 사항</code> 맨 위에 넣는다. 질문과 실패 사유는 영향도 승인 화면의 안내에도 보인다</td><td>step09</td></tr></table>
+  <tr><td>step135 사람이 정할 파급 고르기</td><td><code>filterList</code>로 '같이 멈춤'의 질문 문장만 고른다</td><td>step136 / 실패 step137</td></tr>
+  <tr><td>step136 파급을 결정 필요 사항에 올리기</td><td><code>replaceInFile</code>로 질문을 영향도분석서 <code>결정 필요 사항</code> 맨 위에 넣는다. 질문과 실패 사유는 영향도 승인 화면의 안내에도 보인다</td><td>step137</td></tr></table>
+  <h2>완료 조건 따라가 보기 (3.15)</h2>
+  <p>앞의 확인들은 행동·후보·규칙을 하나씩 본다. 곳곳이 맞아도 이어 놓으면 요청한 일이 안 될 수 있어서, 영향도 분석 승인 직전에 요청서의 완료 조건을 처음부터 끝까지 따라가 본다.</p>
+  <table><tr><th>step</th><th>하는 일</th><th>다음</th></tr>
+  <tr><td>step137 완료 조건 따라가 보기</td><td><code>sm-done-check-agent</code>가 완료 조건마다 "변경 대상대로 고치면 이 결과가 나오나"를 코드를 읽어 확인한다. 됨 / 안 됨 / 확인 못 함</td><td>step138</td></tr>
+  <tr><td>step138 되지 않는 완료 조건 고르기</td><td><code>filterList</code>로 '안 됨'의 질문 문장만 고른다. 같은 조건이 문서에 이미 있으면 <code>notInText</code>로 뺀다</td><td>step139 / 실패 step09</td></tr>
+  <tr><td>step139 되지 않는 완료 조건을 결정 필요 사항에 올리기</td><td><code>replaceInFile</code>로 질문을 영향도분석서 <code>결정 필요 사항</code> 맨 위에 넣는다. 질문과 실패 사유는 영향도 승인 화면의 안내에도 보인다</td><td>step09</td></tr></table>
 
   <h2>요청하지 않은 동작 변화 확인 (3.13)</h2>
   <p>요구 명세와 동작 검증은 "요청한 것이 됐는가"를 본다. "요청하지 않은 것이 변했는가"는 컴파일 뒤 <a href="#step126">step126~131</a>이 본다. 원본과 개발 결과를 비교해 조건마다 전과 후를 따지고, 결과를 개발완료 승인 화면 맨 위에 보인다. 자동으로 고치지 않고 사람이 정한다. 개발, 자동 수정, 검토 지적 보완이 바꾼 코드가 모두 이 길을 지난다.</p>

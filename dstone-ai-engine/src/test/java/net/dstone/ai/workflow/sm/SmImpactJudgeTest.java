@@ -204,7 +204,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat((List<?>) flow.state("blastFindings")).hasSize(1);
 		flow.step("step136");
 
-		assertThat(flow.currentStepId()).isEqualTo("step09");
+		assertThat(flow.currentStepId()).isEqualTo("step137");
 		String doc = Files.readString(impact, StandardCharsets.UTF_8);
 		assertThat(doc).contains("## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다.")
 			.contains("1. 코드값을 정한다").doesNotContain("취소는 한 건씩");
@@ -213,6 +213,36 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		flow.jumpTo("step133");
 		flow.step("step133").step("step132");
 		assertThat((List<?>) flow.state("blockingRules")).hasSize(1);
+	}
+
+	@Test
+	void 되지_않는_완료_조건만_결정_필요_사항에_한_번_올린다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path folder = this.workDir.resolve(NOW);
+		Files.createDirectories(folder);
+		Path impact = folder.resolve("02.impact.md");
+		Files.writeString(impact, "# 영향도분석서\n\n## 결정 필요 사항\n\n1. 코드값을 정한다\n\n## 수정 이력\n- 없음\n", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.flow();
+		flow.put("request", "완료 확인 방법: 보류 중에는 출고되지 않는다. 보류를 풀면 출고된다.");
+		flow.put("openDecisions", "1. 코드값을 정한다");
+
+		this.chatModel.answerWhen("보류를 풀면 출고된다", "{\"checks\":[{\"criterion\":\"보류 중에는 출고되지 않는다\",\"verdict\":\"됨\",\"evidence\":\"ShipService.java:40\",\"line\":\"막힌다\"},"
+			+ "{\"criterion\":\"보류를 풀면 출고된다\",\"verdict\":\"안 됨\",\"evidence\":\"ShipService.java:52\",\"line\":\"**완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.\"}]}");
+
+		flow.jumpTo("step137");
+		flow.step("step137").step("step138");
+		assertThat((List<?>) flow.state("doneFindings")).hasSize(1);
+		flow.step("step139");
+
+		assertThat(flow.currentStepId()).isEqualTo("step09");
+		String doc = Files.readString(impact, StandardCharsets.UTF_8);
+		assertThat(doc).contains("## 결정 필요 사항\n\n- **완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.").doesNotContain("막힌다");
+
+		// 같은 조건이 문서에 있으면 다시 올리지 않는다
+		flow.put("openDecisions", doc);
+		flow.jumpTo("step137");
+		flow.step("step137").step("step138");
+		assertThat((List<?>) flow.state("doneFindings")).isEmpty();
 	}
 
 	/** 바꾸지 않는 행동 확인(방법 3)을 시작할 장면입니다. 변경 대상 표에는 B-01만 있습니다. */

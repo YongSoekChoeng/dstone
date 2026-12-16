@@ -148,6 +148,18 @@
       "x" : 918,
       "y" : 1074
     },
+    "step137" : {
+      "x" : 918,
+      "y" : 1172
+    },
+    "step138" : {
+      "x" : 918,
+      "y" : 1270
+    },
+    "step139" : {
+      "x" : 918,
+      "y" : 1368
+    },
     "step09" : {
       "x" : 620,
       "y" : 460
@@ -733,20 +745,6 @@
     "step135|onFailure|" : [ {
       "x" : 864,
       "y" : 1013
-    }, {
-      "x" : 864,
-      "y" : 485
-    } ],
-    "step136|next|" : [ {
-      "x" : 864,
-      "y" : 1099
-    }, {
-      "x" : 864,
-      "y" : 485
-    } ],
-    "step136|onFailure|" : [ {
-      "x" : 864,
-      "y" : 1099
     }, {
       "x" : 864,
       "y" : 485
@@ -1942,12 +1940,12 @@
       "target" : "right"
     },
     "step136|next|" : {
-      "source" : "left",
-      "target" : "right"
+      "source" : "out",
+      "target" : "in"
     },
     "step136|onFailure|" : {
-      "source" : "left",
-      "target" : "right"
+      "source" : "out",
+      "target" : "in"
     },
     "step09|route|승인(설계진행)" : {
       "source" : "out",
@@ -2545,7 +2543,7 @@
   }, {
     "title" : "영향 후보",
     "color" : "teal",
-    "steps" : [ "step98", "step104", "step99", "step100", "step101", "step102", "step103", "step132", "step133", "step134", "step135", "step136" ]
+    "steps" : [ "step98", "step104", "step99", "step100", "step101", "step102", "step103", "step132", "step133", "step134", "step135", "step136", "step137", "step138", "step139" ]
   }, {
     "title" : "설계",
     "color" : "purple",

@@ -637,7 +637,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/** 답하면 시스템의 동작이 달라지는 질문(요구)인지, 고치는 곳이나 방법만 달라지는 질문(영향도)인지 */
 	function isSpecItem(one, item) {
-		return /^01\./.test(one.file.name) || /^Q-|\(요구 명세|한 건이 막힐 때/.test(itemTitle(item));
+		return /^01\./.test(one.file.name) || /^Q-|\(요구 명세|한 건이 막힐 때|^완료 조건 확인/.test(itemTitle(item));
 	}
 
 	/**
