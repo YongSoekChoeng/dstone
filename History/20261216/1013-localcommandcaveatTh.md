@@ -438,3 +438,21 @@ bin/stopApp.sh && mvn clean package -DskipTests && bin/startApp.sh
 - **SVN은 실행해 보지 못했습니다.** 이 환경에 `svn`이 없어서 Git만 검증했습니다.
 - **자동 분석이 실패하면 주기마다 다시 시도하지 않습니다.** 같은 실패가 반복되지 않게 한 것이고, [지금 받아서 분석]을 누르면 이어서 돕니다.
 - **ai-engine과 같은 소스 폴더를 쓰는 프로젝트는 주의가 필요합니다.** 두 앱은 서로의 잠금을 모르기 때문에, ai-engine의 [Build]가 knowledge 분석 도중에 pull할 수 있습니다. knowledge용 폴더를 따로 두는 것을 권합니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bqpu9hlbv</task-id>
+<tool-use-id>toolu_01Bj19vjoNU6jD19dzyjDMKg</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/fec3b7e0-d82b-4926-8989-da52c828f9b6/tasks/bqpu9hlbv.output</output-file>
+<status>failed</status>
+<summary>Background command "ls -d ~/.npm/_npx/*/node_modules/playwright-core ~/node_modules/playwright* /usr/lib/node_modules/playwright* 2&gt;/dev/null; find / -type d -name "playwright-core" -not -path "/proc/*" -not -path "/mnt/*" 2&gt;/dev/null | head -5; python3 -c "import playwright; print(playwright.__file__)"" failed with exit code 1</summary>
+</task-notification>
+
+---
+
+## 답변
+
+방금 온 알림은 화면 확인 전에 playwright가 설치돼 있는지 찾아보던 명령이 실패했다는 내용입니다. playwright는 scratchpad에 따로 받아서 화면 확인을 이미 마쳤기 때문에 결과에는 영향이 없고, 더 할 일도 없습니다.
