@@ -375,6 +375,100 @@ public class FileSetTool {
 		return result;
 	}
 
+	/**
+	 * <pre>
+	 * 겹쳐 쓸 폴더(overlayDir)가 원본 폴더(baseDir)의 무엇을 바꾸는지 보여 줍니다.
+	 * overlayDir에는 바꾼 파일만 "원본 기준 같은 상대경로"로 들어 있고, 지울 파일은 deleteList 파일에 한 줄에 하나씩 적혀 있습니다.
+	 * 돌려주는 값: {route, changed: [내용이 달라진 기존 파일], added: [원본에 없는 새 파일], deleted: [지우는 기존 파일], diff}
+	 * - route: changed(기존 파일을 고치거나 지움) / unchanged(새 파일만 있거나 아무것도 없음)
+	 * - diff: 고친 파일과 지우는 파일만 "===== 경로" 아래 unified diff. 새 파일은 이전 동작이 없어서 목록에만 둡니다.
+	 *
+	 * YAML 예: 개발 결과가 기존 코드의 어느 줄을 바꿨는지
+	 *   tool: overlayDiff
+	 *   with: { baseDir: "${state.sourceRoot}", overlayDir: "${input}/dev-resources", deleteList: "${input}/dev-resources/_delete-files.txt" }
+	 * </pre>
+	 *
+	 * @param baseDir    원본 폴더의 절대경로
+	 * @param overlayDir 바꾼 파일이 든 폴더의 절대경로
+	 * @param deleteList 지울 파일 목록 파일의 절대경로. 없으면 지우는 파일이 없는 것
+	 */
+	@ReplaySafe(read = { "baseDir", "overlayDir", "deleteList" })
+	@Tool(description = "overlayDir(원본 기준 같은 경로로 바꾼 파일만 든 폴더)를 원본 baseDir와 비교해 {route, changed, added, deleted, diff}로 돌려준다. route는 changed(기존 파일을 고치거나 지움), unchanged 가운데 하나다.")
+	public Map<String, Object> overlayDiff(
+			@ToolParam(description = "원본 폴더의 절대경로") String baseDir,
+			@ToolParam(description = "바꾼 파일이 든 폴더의 절대경로") String overlayDir,
+			@ToolParam(required = false, description = "지울 파일 목록(한 줄에 상대경로 하나) 파일의 절대경로") String deleteList) {
+		if (baseDir == null || baseDir.isBlank() || !new File(baseDir.trim()).isDirectory()) {
+			return this.fail("폴더가 없습니다: " + baseDir);
+		}
+		if (overlayDir == null || overlayDir.isBlank() || !new File(overlayDir.trim()).isDirectory()) {
+			return this.fail("폴더가 없습니다: " + overlayDir);
+		}
+		File base = new File(baseDir.trim());
+		File overlay = new File(overlayDir.trim());
+		File deleteFile = deleteList == null || deleteList.isBlank() ? null : new File(deleteList.trim());
+		List<String> changed = new ArrayList<>();
+		List<String> added = new ArrayList<>();
+		List<String> deleted = new ArrayList<>();
+		StringBuilder text = new StringBuilder();
+		boolean full = false;
+		try {
+			Map<String, String> files = new TreeMap<>();
+			collect(overlay, overlay, List.of(), null, files);
+			for (String path : files.keySet()) {
+				File now = new File(overlay, path);
+				File old = new File(base, path);
+				if (deleteFile != null && sameFile(now, deleteFile)) {
+					continue;
+				}
+				if (!old.isFile()) {
+					added.add(path);
+				} else if (Files.mismatch(old.toPath(), now.toPath()) >= 0) {
+					String body;
+					if (now.length() > DIFF_FILE_LIMIT_BYTES || old.length() > DIFF_FILE_LIMIT_BYTES || isBinary(now)) {
+						body = "(크거나 글 파일이 아니라 diff를 만들지 않습니다)\n";
+					} else {
+						// 원본이 UTF-8이 아니어도 읽히게 ISO-8859-1로 읽지 않고, 깨진 글자만 대체 문자로 둔다
+						body = LineDiff.diff(new String(Files.readAllBytes(old.toPath()), StandardCharsets.UTF_8), new String(Files.readAllBytes(now.toPath()), StandardCharsets.UTF_8));
+						if (body.isEmpty()) {
+							continue; // 줄바꿈 문자만 다른 것
+						}
+					}
+					changed.add(path);
+					if (!full) {
+						text.append("===== ").append(path).append('\n').append(body);
+						full = text.length() > MAX_DIFF_CHARS;
+					}
+				}
+			}
+			if (deleteFile != null && deleteFile.isFile()) {
+				for (String line : Files.readAllLines(deleteFile.toPath(), StandardCharsets.UTF_8)) {
+					String path = line.trim().replace('\\', '/');
+					if (path.isEmpty() || path.startsWith("/") || Arrays.asList(path.split("/")).contains("..") || !new File(base, path).isFile()) {
+						continue;
+					}
+					deleted.add(path);
+					if (!full) {
+						text.append("===== ").append(path).append("\n(이 파일을 지웁니다)\n");
+					}
+				}
+			}
+		} catch (IOException e) {
+			return this.fail("파일을 읽지 못했습니다: " + e.getMessage());
+		}
+		if (text.length() > MAX_DIFF_CHARS) {
+			text.setLength(MAX_DIFF_CHARS);
+			text.append("\n...(diff가 길어 ").append(MAX_DIFF_CHARS).append("자에서 잘랐습니다. 나머지 파일은 직접 읽어 보십시오)\n");
+		}
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("route", changed.isEmpty() && deleted.isEmpty() ? "unchanged" : "changed");
+		result.put("changed", changed);
+		result.put("added", added);
+		result.put("deleted", deleted);
+		result.put("diff", text.toString());
+		return result;
+	}
+
 	/** 바뀐 파일마다 사본(지난 내용)과 지금 내용의 diff를 이어 붙입니다. 전체가 MAX_DIFF_CHARS를 넘으면 자릅니다. */
 	private static String diffText(File root, File copyRoot, List<String> changed) throws IOException {
 		StringBuilder text = new StringBuilder();

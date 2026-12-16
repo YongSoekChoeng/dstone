@@ -25,6 +25,9 @@
 #   곁가지  75 설계 승인의 검증 수준, 76 DDL 반영 승인, 78 보류 이어서 개발, 79~80 수정 없는 개발 다시 시키기와 승인,
 #          82 설계서 수정, 84 영향도분석서 수정, 85 요구 명세 수정, 86~88 영향도분석서 맞춤·새로 씀·기준 사본, 89~90 리뷰 불통과 처리
 #   검사 step의 fix(고치기)는 따로 step이 없고 그 검사 step 안에서 돕니다. 진행 기록에는 "검사 step id.fix"로 남습니다(3.11.0).
+#   요청하지 않은 동작 변화: 개발 결과가 기존 코드를 바꿨으면 설계서 크기 확인(step86) 뒤에 경우마다 전과 후를 따집니다(step126~129).
+#     요청서·명세·검증 기준은 모두 "요청한 것"에서 출발해, 새 분기가 기존 조건 앞에 놓여 빼 두던 대상까지 바뀌는 것을 못 봅니다(3.13.0).
+#     무엇을 알릴지는 Agent가 답한 scope·content로 filterList가 고릅니다. 고치게 하지 않고 개발완료 승인 화면에 보이기만 합니다.
 # 화면(디자이너)에는 같은 묶음이 구간 상자로 보입니다(sm-workflow.layout.json의 groups).
 # 한 실행이 실제로 지나온 길은 실행 관리 > 진행 기록에서 줄마다 "← 앞 step · 고른 길"로 보입니다.
 #
@@ -191,7 +194,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.12.1
+version: 3.13.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -410,6 +413,7 @@ steps:
       project_id: ${state.projectId}
       source_dir: ${state.projectRevision.sourceRoot:}
       behaviors: ${state.spec.behaviors}
+      questions: ${state.spec.questions:}
       history: ${decisions:}
     save: dataScope
     saveError: dataScopeError
@@ -1183,6 +1187,9 @@ steps:
       links:
         테스트 서버(마지막으로 반영한 코드): ${state.serverCheck.url:}
       notes:
+        전에 하지 않던 처리를 하거나 하던 처리를 하지 않게 된 경우(개발 직후 코드 기준. 그래도 되는지 확인하고, 아니면 재개발): ${state.sideEffectScope:}
+        요청에 없는데 처리 내용이 달라진 경우(개발 직후 코드 기준): ${state.sideEffectContent:}
+        요청하지 않은 변화를 확인하는 Agent가 실패했습니다(사유): ${state.sideEffectError:}
         확인 안 된 것(마지막 서버 검증 기준. 승인하기 전에 직접 확인하세요): ${state.verifyGaps.notices:}
         동작 검증을 끝내지 못함(이번 개발 결과를 확인한 것이 없습니다): ${state.verificationError:}
         환경 때문에 확인하지 못함(마지막 서버 검증): ${state.verification.environmentProblem:}
@@ -1760,8 +1767,8 @@ steps:
         - path: ${input}/${state.now}/03-1.design.md
           maxChars: 100000
     save: docCheck
-    next: step28
-    onFailure: step28
+    next: step126
+    onFailure: step126
     fix:
       name: 56-설계서 크기 줄이기
       agent: document-revise-agent
@@ -1781,6 +1788,67 @@ steps:
       scope: ${decisions:}
       save: revision
       saveError: devFixError
+
+  - id: step126
+    name: 개발이 바꾼 기존 코드 읽기
+    type: TOOL
+    tool: overlayDiff
+    with:
+      baseDir: ${state.projectRevision.sourceRoot}
+      overlayDir: ${input}/${state.now}/dev-resources
+      deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
+    save: sourceDiff
+    clear: [sideEffect, sideEffectScope, sideEffectContent, sideEffectError]
+    routes:
+      changed: step127
+      unchanged: step28
+    onFailure: step28
+
+  - id: step127
+    name: 요청하지 않은 동작 변화 확인
+    type: AGENT
+    agent: sm-side-effect-check-agent
+    with:
+      project_id: ${state.projectId}
+      base_dir: ${input}/${state.now}
+      source_dir: ${state.projectRevision.sourceRoot}
+      request: ${state.request}
+      behaviors: ${state.spec.behaviors}
+      history: ${decisions:}
+      diff: ${state.sourceDiff.diff}
+    save: sideEffect
+    saveError: sideEffectError
+    next: step128
+    onFailure: step28
+
+  - id: step128
+    name: 적용 범위가 달라진 경우 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.sideEffect.cases:}
+      whereNot:
+        scope: 그대로
+      notEmpty: [notice]
+      pick: notice
+    save: sideEffectScope
+    next: step129
+    onFailure: step129
+
+  - id: step129
+    name: 요청에 없이 내용이 달라진 경우 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.sideEffect.cases:}
+      where:
+        scope: 그대로
+        content: 요청 안 한 변경
+      notEmpty: [notice]
+      pick: notice
+    save: sideEffectContent
+    next: step28
+    onFailure: step28
 
   - id: step54
     name: 52-손대지 못한 보류가 없는지
@@ -1959,6 +2027,11 @@ state:
   claimFixError: 변경 대상 표에 빠진 행동을 더하는 Agent(step123의 fix)가 실패한 사유
   dataScope: 규칙 행동이 거르는 컬럼의 실제 값 분포와 대상 여부(step125, sm-data-scope-agent의 답 {columns, questions, note}). 명세 문서의 데이터 범위 절과 영향도 승인의 질문에 보인다
   dataScopeError: 데이터 범위 확인 Agent(step125)가 실패한 사유. 실패해도 명세 문서는 데이터 범위 없이 그린다
+  sourceDiff: 개발 결과가 원본의 기존 파일을 바꾼 줄(step126, overlayDiff의 답 {route, changed, added, deleted, diff})
+  sideEffect: 요청하지 않은 동작 변화 확인(step127, sm-side-effect-check-agent의 답 {guards, cases}. 개발할 때마다 step126의 clear가 비움)
+  sideEffectScope: 전에 하지 않던 처리를 하거나 하던 처리를 하지 않게 된 경우의 안내(step128). 개발완료 승인 화면에 보인다
+  sideEffectContent: 요청에 없이 처리 내용이 달라진 경우의 안내(step129). 개발완료 승인 화면에 보인다
+  sideEffectError: 요청하지 않은 동작 변화 확인 Agent(step127)가 실패한 사유. 개발완료 승인 화면에 보인다
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)
   impactCandidatesError: 변경 대상 표를 읽거나 영향 후보를 모으지 못한 이유(step98, 99)

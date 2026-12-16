@@ -8614,8 +8614,8 @@ String result = ExternalProcessRunner.run(command, this.timeout(), this.maxOutpu
 </tr>
 <tr>
 <td><code>FileSetTool</code> (stepOnly)</td>
-<td><code>readFiles</code>, <code>readItemFiles</code>, <code>fileChanges</code></td>
-<td>파일 여러 개를 한 번에 읽어 state로. <code>readFiles</code>의 항목을 <code>{path, name, maxChars, required}</code>로 주면 <code>name</code>으로도 내용을 두고(<code>${state.저장이름.name}</code>), <code>maxChars</code>를 넘으면 자르지 않고 실패(<code>max-result-chars</code>에는 묶이지 않음), <code>required</code>인데 없으면 실패한다(<code>readFile</code> step 여러 개를 하나로 합칠 때). <code>fileChanges</code>는 폴더의 스냅샷(내용 해시)을 만들고 지난 스냅샷과 비교해 바뀐 파일을 <code>{first, changed, snapshot, summary}</code>로 준다(결과를 save해 두었다가 다음에 <code>snapshot</code>을 <code>previous</code>로 넘김). <code>copyDir</code>을 주면 그 폴더에 지난 내용의 사본을 두고 바뀐 줄을 unified diff로 <code>diff</code>에 더한다(파일 512KB·글 파일만, 전체 3만 자에서 자름, 사본 폴더가 <code>basePath</code> 안이면 스냅샷에서 뺌)</td>
+<td><code>readFiles</code>, <code>readItemFiles</code>, <code>fileChanges</code>, <code>overlayDiff</code></td>
+<td><code>overlayDiff</code>는 바꾼 파일만 든 폴더를 원본 폴더와 비교해 <code>{route, changed, added, deleted, diff}</code>를 준다. 파일 여러 개를 한 번에 읽어 state로. <code>readFiles</code>의 항목을 <code>{path, name, maxChars, required}</code>로 주면 <code>name</code>으로도 내용을 두고(<code>${state.저장이름.name}</code>), <code>maxChars</code>를 넘으면 자르지 않고 실패(<code>max-result-chars</code>에는 묶이지 않음), <code>required</code>인데 없으면 실패한다(<code>readFile</code> step 여러 개를 하나로 합칠 때). <code>fileChanges</code>는 폴더의 스냅샷(내용 해시)을 만들고 지난 스냅샷과 비교해 바뀐 파일을 <code>{first, changed, snapshot, summary}</code>로 준다(결과를 save해 두었다가 다음에 <code>snapshot</code>을 <code>previous</code>로 넘김). <code>copyDir</code>을 주면 그 폴더에 지난 내용의 사본을 두고 바뀐 줄을 unified diff로 <code>diff</code>에 더한다(파일 512KB·글 파일만, 전체 3만 자에서 자름, 사본 폴더가 <code>basePath</code> 안이면 스냅샷에서 뺌)</td>
 <td>TOOL step 전용</td>
 </tr>
 <tr>

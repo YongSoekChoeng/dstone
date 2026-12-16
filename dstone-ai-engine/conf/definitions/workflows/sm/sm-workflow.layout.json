@@ -2178,7 +2178,7 @@
   }, {
     "title" : "개발",
     "color" : "green",
-    "steps" : [ "step14", "step16", "step65", "step70", "step17", "step66", "step68", "step69", "step54", "step57", "step18", "step53", "step86" ]
+    "steps" : [ "step14", "step16", "step65", "step70", "step17", "step66", "step68", "step69", "step54", "step57", "step18", "step53", "step86", "step126", "step127", "step128", "step129" ]
   }, {
     "title" : "검증 선택",
     "color" : "yellow",
