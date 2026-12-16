@@ -207,16 +207,18 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 </div>
 
 <div class="box">
-  <h2>3.13.0에서 더한 step</h2>
-  <p class="note">아래 그림과 step 상세는 3.12.1 기준이다. 3.13.0은 개발 구간의 <code>설계서 크기 확인</code>(step86)과 step28 사이에 네 step을 더했다. 개발 결과가 기존 파일을 고치지 않았으면 step126에서 바로 step28로 간다. 하나라도 실패해도 개발은 이어진다.</p>
+  <h2>3.13에서 더한 step</h2>
+  <p class="note">아래 그림과 step 상세는 3.12.1 기준이다. 3.13은 개발 구간의 <code>설계서 크기 확인</code>(step86)과 step28 사이에 여섯 step을 더했다. 개발 결과가 기존 파일을 고치지 않았으면 step127~129를 건너뛴다. 하나라도 실패해도 개발은 이어진다.</p>
   <table>
     <tr><th>step</th><th>종류</th><th>하는 일</th></tr>
     <tr><td>개발이 바꾼 기존 코드 읽기 (step126)</td><td>TOOL <code>overlayDiff</code></td><td>원본과 <code>dev-resources</code>를 비교해 고친 줄을 뽑는다</td></tr>
     <tr><td>요청하지 않은 동작 변화 확인 (step127)</td><td>AGENT <code>sm-side-effect-check-agent</code></td><td>원본의 조건마다 참·거짓인 경우의 전과 후를 적고, 적용 범위(<code>scope</code>)와 처리 내용(<code>content</code>)을 따로 판정한다</td></tr>
     <tr><td>적용 범위가 달라진 경우 고르기 (step128)</td><td>TOOL <code>filterList</code></td><td>전에 하지 않던 처리를 하거나 하던 처리를 하지 않게 된 경우. 요청한 것처럼 보여도 고른다</td></tr>
     <tr><td>요청에 없이 내용이 달라진 경우 고르기 (step129)</td><td>TOOL <code>filterList</code></td><td>범위는 그대로인데 요청에 없는 처리 변화</td></tr>
+    <tr><td>동작 변화 확인 뒤 갈 곳 (step130)</td><td>TOOL <code>routeValue</code></td><td>검토 지적 보완에서 왔으면 개발완료 승인(step19), 아니면 step28</td></tr>
+    <tr><td>동작 변화를 확인하지 못함 표시 (step131)</td><td>TOOL <code>routeValue</code></td><td>컴파일 실패나 자동 수정 실패로 승인에 갈 때 지난 경고를 지우고 확인하지 못했다고 남긴다</td></tr>
   </table>
-  <p>두 목록은 개발완료 승인(step19) 화면의 맨 위에 보인다. 자동으로 고치게 하지 않고 사람이 정한다. 개발 직후의 코드 기준이라, 그 뒤 자동 수정이 바꾼 줄은 보지 않는다.</p>
+  <p>두 목록은 개발완료 승인(step19) 화면의 맨 위에 보인다. 자동으로 고치게 하지 않고 사람이 정한다. 자동 수정과 검토 지적 보완이 바꾼 코드도 컴파일 뒤 같은 step을 지나며, 비교 대상은 늘 원본이다.</p>
 </div>
 
 <div class="box">

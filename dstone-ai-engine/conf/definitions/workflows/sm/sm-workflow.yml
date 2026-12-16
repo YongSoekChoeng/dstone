@@ -27,6 +27,8 @@
 #   검사 step의 fix(고치기)는 따로 step이 없고 그 검사 step 안에서 돕니다. 진행 기록에는 "검사 step id.fix"로 남습니다(3.11.0).
 #   요청하지 않은 동작 변화: 개발 결과가 기존 코드를 바꿨으면 설계서 크기 확인(step86) 뒤에 경우마다 전과 후를 따집니다(step126~129).
 #     요청서·명세·검증 기준은 모두 "요청한 것"에서 출발해, 새 분기가 기존 조건 앞에 놓여 빼 두던 대상까지 바뀌는 것을 못 봅니다(3.13.0).
+#     자동 수정(step34)과 검토 지적 보완(step76)이 바꾼 코드도 컴파일 뒤 같은 step을 지납니다. 보완에서 왔으면 step130이 개발 승인으로 보냅니다.
+#     컴파일이나 자동 수정이 실패해 확인 없이 승인으로 갈 때는 step131이 지난 경고를 지우고 확인하지 못했다고 남깁니다(3.13.1).
 #     무엇을 알릴지는 Agent가 답한 scope·content로 filterList가 고릅니다. 고치게 하지 않고 개발완료 승인 화면에 보이기만 합니다.
 # 화면(디자이너)에는 같은 묶음이 구간 상자로 보입니다(sm-workflow.layout.json의 groups).
 # 한 실행이 실제로 지나온 길은 실행 관리 > 진행 기록에서 줄마다 "← 앞 step · 고른 길"로 보입니다.
@@ -194,7 +196,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 3.13.0
+version: 3.13.1
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1173,7 +1175,7 @@ steps:
     save: buildResult
     saveError: compileError
     next: step53
-    onFailure: step19
+    onFailure: step131
 
   - id: step19
     name: 77-개발완료 승인
@@ -1187,9 +1189,9 @@ steps:
       links:
         테스트 서버(마지막으로 반영한 코드): ${state.serverCheck.url:}
       notes:
-        전에 하지 않던 처리를 하거나 하던 처리를 하지 않게 된 경우(개발 직후 코드 기준. 그래도 되는지 확인하고, 아니면 재개발): ${state.sideEffectScope:}
-        요청에 없는데 처리 내용이 달라진 경우(개발 직후 코드 기준): ${state.sideEffectContent:}
-        요청하지 않은 변화를 확인하는 Agent가 실패했습니다(사유): ${state.sideEffectError:}
+        전에 하지 않던 처리를 하거나 하던 처리를 하지 않게 된 경우(그래도 되는지 확인하고, 아니면 재개발): ${state.sideEffectScope:}
+        요청에 없는데 처리 내용이 달라진 경우: ${state.sideEffectContent:}
+        요청하지 않은 동작 변화를 확인하지 못했습니다(사유): ${state.sideEffectError:}
         확인 안 된 것(마지막 서버 검증 기준. 승인하기 전에 직접 확인하세요): ${state.verifyGaps.notices:}
         동작 검증을 끝내지 못함(이번 개발 결과를 확인한 것이 없습니다): ${state.verificationError:}
         환경 때문에 확인하지 못함(마지막 서버 검증): ${state.verification.environmentProblem:}
@@ -1314,7 +1316,7 @@ steps:
       whereNot:
         result: PASS
     save: verificationOpen
-    clear: [changeReview, reviewFix]
+    clear: [changeReview, reviewFix, reviewChanges]
     next: step70
     onFailure: step70
 
@@ -1466,7 +1468,7 @@ steps:
       recent_changes: ${state.workChanges.diff:}
     save: autoFix
     next: step18
-    onFailure: step19
+    onFailure: step131
 
   - id: step35
     name: 64-동작 검증
@@ -1798,11 +1800,12 @@ steps:
       overlayDir: ${input}/${state.now}/dev-resources
       deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
     save: sourceDiff
+    saveError: sideEffectError
     clear: [sideEffect, sideEffectScope, sideEffectContent, sideEffectError]
     routes:
       changed: step127
-      unchanged: step28
-    onFailure: step28
+      unchanged: step130
+    onFailure: step130
 
   - id: step127
     name: 요청하지 않은 동작 변화 확인
@@ -1819,7 +1822,7 @@ steps:
     save: sideEffect
     saveError: sideEffectError
     next: step128
-    onFailure: step28
+    onFailure: step130
 
   - id: step128
     name: 적용 범위가 달라진 경우 고르기
@@ -1847,8 +1850,31 @@ steps:
       notEmpty: [notice]
       pick: notice
     save: sideEffectContent
-    next: step28
-    onFailure: step28
+    next: step130
+    onFailure: step130
+
+  - id: step130
+    name: 동작 변화 확인 뒤 갈 곳
+    type: TOOL
+    tool: routeValue
+    with:
+      value: ${state.reviewChanges.route:}
+      empty: 개발
+    routes:
+      개발: step28
+      changed: step19
+    onFailure: step19
+
+  - id: step131
+    name: 동작 변화를 확인하지 못함 표시
+    type: TOOL
+    tool: routeValue
+    with:
+      value: 컴파일이 실패했거나 자동 수정이 끝나지 못해, 마지막으로 바뀐 코드는 확인하지 않았습니다.
+    save: sideEffectError
+    clear: [sideEffect, sideEffectScope, sideEffectContent, sideEffectError]
+    next: step19
+    onFailure: step19
 
   - id: step54
     name: 52-손대지 못한 보류가 없는지
@@ -1968,11 +1994,11 @@ steps:
       deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
     save: buildResult
     saveError: compileError
-    next: step19
-    onFailure: step19
+    next: step126
+    onFailure: step131
 
 state:
-  reviewChanges: 재개발(기본 검증)에서 이번에 바뀐 파일과 줄(step73, fileChanges 결과)
+  reviewChanges: 재개발(기본 검증)에서 이번에 바뀐 파일과 줄(step73, fileChanges 결과. 개발에 앞서 step65의 clear가 비우고, step130이 보완에서 왔는지 이것으로 가름)
   changeReview: 변경 검토(step74)의 답({report, howToCheck, notFixed}. 개발에 앞서 step65의 clear가 비움)
   reviewFix: 검토 지적 보완(step76)의 답(개발에 앞서 step65의 clear가 비움)
   projectId: 요청서의 프로젝트ID(step02)
@@ -2031,7 +2057,7 @@ state:
   sideEffect: 요청하지 않은 동작 변화 확인(step127, sm-side-effect-check-agent의 답 {guards, cases}. 개발할 때마다 step126의 clear가 비움)
   sideEffectScope: 전에 하지 않던 처리를 하거나 하던 처리를 하지 않게 된 경우의 안내(step128). 개발완료 승인 화면에 보인다
   sideEffectContent: 요청에 없이 처리 내용이 달라진 경우의 안내(step129). 개발완료 승인 화면에 보인다
-  sideEffectError: 요청하지 않은 동작 변화 확인 Agent(step127)가 실패한 사유. 개발완료 승인 화면에 보인다
+  sideEffectError: 요청하지 않은 동작 변화를 확인하지 못한 사유(step126·127의 실패, 또는 step131). 개발완료 승인 화면에 보인다
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)
   impactCandidatesError: 변경 대상 표를 읽거나 영향 후보를 모으지 못한 이유(step98, 99)

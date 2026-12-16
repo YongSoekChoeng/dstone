@@ -68,13 +68,36 @@ public class SmChangeReviewTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 보완_뒤에는_컴파일만_하고_서버_검증을_거치지_않는다() {
+	void 보완_뒤_컴파일이_실패하면_지난_경고를_지우고_사람에게_간다() {
 		WorkflowStepper flow = this.atStep("step77");
 		flow.put("projectRevision", Map.of("sourceRoot", this.workDir.resolve("no-source").toString()));
+		flow.put("sideEffectScope", List.of("OLD_SCOPE")).put("sideEffectContent", List.of("OLD_CONTENT"));
 		flow.step("step77");
+		assertThat(flow.currentStepId()).isEqualTo("step131");
+		flow.step("step131");
 
-		// 컴파일 실패도 성공도 개발 승인으로 간다. step43을 다시 지나면 한도를 다 써서 서버 검증으로 넘어간다
 		assertThat(flow.currentStepId()).isEqualTo("step19");
+		assertThat(flow.state("sideEffectScope")).isNull();
+		assertThat(flow.state("sideEffectContent")).isNull();
+		assertThat(String.valueOf(flow.state("sideEffectError"))).contains("확인하지 않았습니다");
+	}
+
+	@Test
+	void 보완에서_온_동작_변화_확인은_서버_검증을_거치지_않는다() {
+		WorkflowStepper flow = this.atStep("step130");
+		flow.put("reviewChanges", Map.of("route", "changed"));
+		flow.step("step130");
+
+		// step28로 가면 step43의 한도를 이미 써서 서버 검증으로 새게 된다
+		assertThat(flow.currentStepId()).isEqualTo("step19");
+	}
+
+	@Test
+	void 개발이나_자동_수정에서_온_동작_변화_확인은_검증으로_이어진다() {
+		WorkflowStepper flow = this.atStep("step130");
+		flow.step("step130");
+
+		assertThat(flow.currentStepId()).isEqualTo("step28");
 	}
 
 	@Test
@@ -91,11 +114,13 @@ public class SmChangeReviewTest extends WorkflowTestBase {
 		flow.put("verificationAll", List.of());
 		flow.put("changeReview", Map.of("report", List.of("OLD"), "howToCheck", List.of("OLD"), "notFixed", 1));
 		flow.put("reviewFix", Map.of("reportedFixes", List.of("OLD"), "unresolved", List.of("OLD")));
+		flow.put("reviewChanges", Map.of("route", "changed"));
 		// step65의 clear가 실행 전에 지난 검토와 보완 결과를 비운다(sm-workflow 3.11.0)
 		flow.step("step65");
 		assertThat(flow.currentStepId()).isEqualTo("step70");
 		assertThat(flow.state("changeReview")).isNull();
 		assertThat(flow.state("reviewFix")).isNull();
+		assertThat(flow.state("reviewChanges")).isNull();
 
 		flow.jumpTo("step19");
 		flow.step("step19");
