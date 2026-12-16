@@ -449,6 +449,9 @@ public class SmAssistService extends BaseObject {
 			detail.put("evidence", answer.get("evidence") instanceof List<?> list ? list : Collections.emptyList());
 			StringBuilder reply = new StringBuilder(SmContent.text(answer.get("reply")).trim());
 			detail.put("proposals", this.proposalsOf(scene, answer.get("proposals"), reply));
+			if (briefing && answer.get("issues") instanceof List<?> issues) {
+				detail.put("issues", this.issuesOf(scene, issues, answer.get("proposals")));
+			}
 			if (answer.get("opinion") instanceof Map<?, ?> opinion && !StringUtil.isEmpty(SmContent.text(opinion.get("text")))) {
 				Map<String, Object> draft = new LinkedHashMap<String, Object>();
 				String decision = SmContent.text(opinion.get("decision")).trim();
@@ -557,6 +560,49 @@ public class SmAssistService extends BaseObject {
 		return text.toString();
 	}
 
+	/**
+	 * <pre>
+	 * 점검이 짚은 '고칠 것'입니다. 승인 화면이 이 목록으로 [N건 고치기]를 만듭니다.
+	 * Agent가 적은 제안 번호는 빼기 전의 번호라 남은 제안의 번호로 바꿉니다. 하나라도 남지 않았으면 바로 고칠 수 없는 것이라 빈 목록으로 둡니다.
+	 * </pre>
+	 */
+	private List<Map<String, Object>> issuesOf(Scene scene, List<?> raw, Object rawProposals) {
+		List<?> all = rawProposals instanceof List<?> list ? list : Collections.emptyList();
+		List<Integer> kept = new ArrayList<Integer>();
+		int next = 0;
+		for (Object one : all) {
+			kept.add(one instanceof Map<?, ?> item && this.keeps(scene, item) ? Integer.valueOf(next++) : null);
+		}
+		List<Map<String, Object>> issues = new ArrayList<Map<String, Object>>();
+		for (Object one : raw) {
+			if (!(one instanceof Map<?, ?> item) || SmContent.text(item.get("title")).trim().isEmpty()) {
+				continue;
+			}
+			List<Integer> indexes = new ArrayList<Integer>();
+			if (item.get("proposals") instanceof List<?> numbers) {
+				for (Object number : numbers) {
+					int at = number instanceof Number value ? value.intValue() : -1;
+					if (at < 0 || at >= kept.size() || kept.get(at) == null) {
+						indexes.clear();
+						break;
+					}
+					indexes.add(kept.get(at));
+				}
+			}
+			Map<String, Object> issue = new LinkedHashMap<String, Object>();
+			issue.put("title", SmContent.text(item.get("title")).trim());
+			issue.put("fix", SmContent.text(item.get("fix")).trim());
+			issue.put("proposals", indexes);
+			issues.add(issue);
+		}
+		return issues;
+	}
+
+	private boolean keeps(Scene scene, Map<?, ?> item) {
+		Doc doc = scene.doc(SmContent.text(item.get("document")).trim());
+		return doc != null && doc.editable && !StringUtil.isEmpty(SmContent.text(item.get("before")));
+	}
+
 	/** 고칠 수 있는 문서에 대한 제안만 남깁니다. 나머지는 몇 건 뺐는지 답 끝에 알립니다. */
 	private List<Map<String, Object>> proposalsOf(Scene scene, Object raw, StringBuilder reply) {
 		List<Map<String, Object>> proposals = new ArrayList<Map<String, Object>>();
@@ -567,8 +613,7 @@ public class SmAssistService extends BaseObject {
 					continue;
 				}
 				String name = SmContent.text(item.get("document")).trim();
-				Doc doc = scene.doc(name);
-				if (doc == null || !doc.editable || StringUtil.isEmpty(SmContent.text(item.get("before")))) {
+				if (!this.keeps(scene, item)) {
 					dropped++;
 					continue;
 				}

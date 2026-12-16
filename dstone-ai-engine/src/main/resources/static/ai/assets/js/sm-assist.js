@@ -119,9 +119,23 @@ var DstoneSmAssist = (function () {
 		return call("GET").then(show).catch(function (error) {
 			view = null;
 			shown = null;
+			notify();
 			Sm.fill(box, el("div", { "class": "ai-panel sm-assist", text: "도우미 대화를 읽지 못했습니다: " + error.message }));
 			setActive(false);
 		});
+	}
+
+	/** 화면이 점검 결과로 '다음 할 일'을 그릴 수 있게 지금 상태를 알린다 */
+	function notify() {
+		if (options.onView) {
+			options.onView(view ? { active: view.active, stage: view.stage, canTalk: view.canTalk, busy: !!view.busy || sending,
+				messages: (view.messages || []).filter(isNow) } : null);
+		}
+	}
+
+	/** 화면이 고치는 일을 맡는 단계면 도우미는 묻고 답하기만 한다 */
+	function chatOnly() {
+		return !!(options.chatOnly && view && options.chatOnly(view.stage));
 	}
 
 	function show(next) {
@@ -140,6 +154,7 @@ var DstoneSmAssist = (function () {
 				arrived = next.arrivedAt || null;
 			}
 			redraw();
+			notify();
 		}
 		wasBusy = !!next.busy;
 		clearTimeout(timer);
@@ -210,7 +225,9 @@ var DstoneSmAssist = (function () {
 		if (waiting) {
 			log.appendChild(Helper.waiting("문서와 시스템을 확인하고 있습니다. 몇십 초에서 몇 분 걸립니다."));
 		} else if (!now.length) {
-			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk
+			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk && chatOnly()
+				? "점검과 고치기는 가운데 '다음 할 일'에서 합니다. 여기서는 궁금한 것을 물어보세요."
+				: view.canTalk
 				? "부탁하실 때만 움직입니다. 아래에 궁금한 것을 물어보시거나, 전체를 한 번에 살펴보려면 위의 [" + stage[2] + "] 단추를 눌러 주세요."
 				: "아직 나눈 대화가 없습니다." }));
 		}
@@ -218,7 +235,7 @@ var DstoneSmAssist = (function () {
 		if (options.note) {
 			parts.push(el("p", { "class": "sm-when", text: options.note }));
 		}
-		if (view.canTalk) {
+		if (view.canTalk && !chatOnly()) {
 			// 점검 요청은 도우미를 가장 잘 쓰는 방법이라 크게 둔다.
 			// 다만 화면이 먼저 할 일을 알려 주면(options.first) 그 일을 마친 뒤에 점검하도록 작게 두고 이유를 붙인다
 			var check = button(waiting ? "도우미가 확인하는 중…" : stage[2], recheck, options.first ? "plain" : null, waiting);
@@ -229,7 +246,7 @@ var DstoneSmAssist = (function () {
 			}
 			parts.push(check);
 		}
-		parts.push(statsNode(now));
+		parts.push(chatOnly() ? null : statsNode(now));
 		parts.push(log);
 		if (view.canTalk) {
 			var last = now[now.length - 1];
@@ -361,6 +378,14 @@ var DstoneSmAssist = (function () {
 		});
 	}
 
+	/** 확인 창 없이 점검을 시작한다. 화면의 [점검하기]와 고친 뒤의 재점검이 부른다 */
+	function check() {
+		return call("POST", "", { recheck: true }).then(show).catch(function (error) {
+			Sm.fail(error);
+			refresh();
+		});
+	}
+
 	/* ============================== 대화 목록 ============================== */
 
 	function talkNodes(messages, foldAll) {
@@ -377,7 +402,7 @@ var DstoneSmAssist = (function () {
 		var count = 0;
 		turn.messages.forEach(function (message) {
 			((message.detail || {}).proposals || []).forEach(function (proposal) {
-				if (proposal.state === "open" && current(message)) {
+				if (proposal.state === "open" && current(message) && !chatOnly()) {
 					count++;
 				}
 			});
@@ -434,7 +459,7 @@ var DstoneSmAssist = (function () {
 
 	function proposalNode(message, proposal, at) {
 		var state = proposal.state;
-		var open = state === "open" && current(message);
+		var open = state === "open" && current(message) && !chatOnly();
 		var tag = state === "applied" ? el("span", { "class": "sm-tag sm-tag-ok", text: "반영함" })
 			: state === "ignored" ? el("span", { "class": "sm-tag sm-tag-off", text: "무시함" })
 			: el("span", { "class": "sm-tag sm-tag-warn", text: "수정 제안" });
@@ -478,7 +503,7 @@ var DstoneSmAssist = (function () {
 	}
 
 	function opinionNode(opinion, now) {
-		var usable = now && view.active && view.canTalk && options.onOpinion;
+		var usable = now && view.active && view.canTalk && options.onOpinion && !chatOnly();
 		var action = usable ? button("의견에 넣기", function () {
 			// 화면이 직접 알릴 때(다른 화면으로 옮겨 가는 등)는 false를 돌려준다
 			if (options.onOpinion(opinion.decision, opinion.text, view.stepId) !== false) {
@@ -497,5 +522,5 @@ var DstoneSmAssist = (function () {
 			options.onQuestion ? "[질문 칸에 넣기]를 누른 뒤 확인하고 [질문 보내기]를 눌러 주세요." : "현업요청 검토 화면의 질문 칸에 붙여 넣어 보내 주세요.", question);
 	}
 
-	return { init: init, arrivedAt: arrivedAt, refresh: refresh, ask: ask };
+	return { init: init, arrivedAt: arrivedAt, refresh: refresh, ask: ask, check: check };
 })();
