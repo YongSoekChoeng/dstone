@@ -1078,8 +1078,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		function drawComment() {
 			var chosen = routes.indexOf(input.choice) >= 0 ? outcomeOf(pending, input.choice) : null;
 			var receiver = chosen ? String(receivers[input.choice] || "").replace(/^step\d+\s*/, "").replace(/\s*·.*$/, "") : "";
-			Sm.fill(commentBox, editable ? [commentSection(chosen, receiver.replace(/^\d+-/, ""), fixRoutes.length ? "고치거나 전할 내용이 있으면 먼저 적어 주세요" : null),
-				fixRoutes.length > 1 ? el("div", { "class": "sm-actions" }, [askButton]) : null] : []);
+			Sm.fill(commentBox, editable ? [commentSection(chosen, receiver.replace(/^\d+-/, ""), fixRoutes.length ? "고치거나 전할 내용이 있으면 먼저 적어 주세요" : null)] : []);
 		}
 		/** 적은 글을 읽고 추천을 받습니다. 받지 못하면 null(화면은 그대로 씁니다) */
 		function askAdvice(text) {
@@ -1092,31 +1091,6 @@ document.addEventListener("DOMContentLoaded", function () {
 					return advice;
 				}).catch(function () { return null; });
 		}
-		var askButton = button("어디를 고칠지 알려 줘", function () {
-			var text = input.comment.trim();
-			if (!text) {
-				Sm.toast("고치거나 전할 내용을 먼저 적어 주세요.");
-				return;
-			}
-			askButton.disabled = true;
-			askButton.textContent = "읽는 중…";
-			askAdvice(text).then(function (result) {
-				askButton.disabled = false;
-				askButton.textContent = "어디를 고칠지 알려 줘";
-				if (!result) {
-					Sm.toast("지금은 추천할 수 없습니다. 아래에서 직접 골라 주세요.");
-					return;
-				}
-				if (routes.indexOf(result.decision) >= 0) {
-					input.choice = result.decision;
-					keepInput();
-				} else {
-					Sm.toast("고쳐 달라는 내용으로 보이지 않습니다. 아래에서 골라 주세요.");
-				}
-				drawCards();
-				updateSendBar();
-			});
-		}, "plain");
 		drawCards();
 		drawComment();
 		sendBar = { summary: summary, send: send, routes: routes };
