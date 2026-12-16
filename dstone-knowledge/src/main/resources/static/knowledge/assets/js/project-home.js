@@ -24,6 +24,9 @@ var DstoneKnowledgeProjectHome = (function () {
 	function init() {
 		["kn-proj-title", "kn-proj-sub", "kn-proj-new", "kn-proj-run", "kn-proj-edit", "kn-proj-message", "kn-proj-list-view", "kn-proj-list",
 			"kn-proj-home", "kn-proj-back", "kn-proj-revision", "kn-proj-trust", "kn-proj-empty", "kn-proj-structure", "kn-proj-strip", "kn-proj-kinds",
+			"kn-proj-scm", "kn-proj-scm-type", "kn-proj-scm-text", "kn-proj-scm-sync",
+			"kn-pf-scm-type", "kn-pf-scm-fields", "kn-pf-scm-url", "kn-pf-scm-branch", "kn-pf-scm-branch-field", "kn-pf-scm-schedule",
+			"kn-pf-scm-time", "kn-pf-scm-time-field", "kn-pf-scm-cron", "kn-pf-scm-cron-field", "kn-pf-scm-user", "kn-pf-scm-password",
 			"kn-proj-area-note", "kn-proj-areas", "kn-proj-area-csv", "kn-proj-form-view", "kn-proj-form-title", "kn-pf-id", "kn-pf-name", "kn-pf-path",
 			"kn-pf-classpath", "kn-pf-desc", "kn-pf-dbs", "kn-pf-db-add", "kn-pf-message", "kn-pf-cancel", "kn-pf-save",
 			"kn-proj-tabs", "kn-pu-notes", "kn-pu-kinds", "kn-pu-area", "kn-pu-q", "kn-pu-csv", "kn-pu-message", "kn-pu-list", "kn-pu-prev", "kn-pu-page",
@@ -48,6 +51,9 @@ var DstoneKnowledgeProjectHome = (function () {
 		el["kn-pf-cancel"].addEventListener("click", function () { history.back(); });
 		el["kn-pf-save"].addEventListener("click", save);
 		el["kn-pf-dbs"].addEventListener("click", onDbRowClick);
+		el["kn-pf-scm-type"].addEventListener("change", toggleScmFields);
+		el["kn-pf-scm-schedule"].addEventListener("change", toggleScmFields);
+		el["kn-proj-scm-sync"].addEventListener("click", syncScm);
 		bindTabs();
 		bindUnused();
 		bindPrograms();
@@ -87,6 +93,9 @@ var DstoneKnowledgeProjectHome = (function () {
 		el["kn-proj-new"].hidden = view !== "list";
 		el["kn-proj-run"].hidden = view !== "home";
 		el["kn-proj-edit"].hidden = view !== "home";
+		if (view !== "home") {
+			stopScmPolling();
+		}
 	}
 
 	function fail(err) {
@@ -150,12 +159,19 @@ var DstoneKnowledgeProjectHome = (function () {
 		current.projectId = projectId;
 		el["kn-proj-title"].textContent = projectId;
 		el["kn-proj-trust"].innerHTML = "";
+		if (!sameProject) {
+			el["kn-proj-scm"].hidden = true;
+		}
 		var projectCall = sameProject ? Promise.resolve(current.project) : K.call("GET", "/api/projects/" + encodeURIComponent(projectId));
 		projectCall.then(function (project) {
 			if (no !== requestNo) {
 				return null;
 			}
 			current.project = project;
+			renderScm(project);
+			if (sameProject) {
+				refreshScm();
+			}
 			var alias = project.projectName && project.projectName !== project.projectId ? project.projectName : "";
 			el["kn-proj-sub"].textContent = [alias, project.description].filter(function (text) { return !!text; }).join(" · ")
 				|| "현행 구조와 업무 영역별 규모입니다.";
@@ -333,6 +349,76 @@ var DstoneKnowledgeProjectHome = (function () {
 				+ ". 끝나면 리비전 목록에 새 리비전이 생깁니다. 진행 상황은 <a href=\"" + K.escapeHtml(K.pageUrl("knowledge/dashboard/dashboard")) + "\">대시보드</a>에서 봅니다.";
 		}).catch(fail).then(function () {
 			el["kn-proj-run"].disabled = false;
+		});
+	}
+
+	/* ======================= 형상관리 ======================= */
+
+	var scmTimer = null;
+
+	function stopScmPolling() {
+		if (scmTimer) {
+			clearTimeout(scmTimer);
+			scmTimer = null;
+		}
+	}
+
+	/** 마지막으로 받은 결과 한 줄. 받는 중이면 3초 뒤에 다시 읽는다 */
+	function renderScm(project) {
+		stopScmPolling();
+		el["kn-proj-scm"].hidden = !project.scmType;
+		if (!project.scmType) {
+			return;
+		}
+		var running = project.scmStatus === "RUNNING";
+		var parts = [];
+		if (running) {
+			parts.push("소스를 받는 중…");
+		} else {
+			parts.push(project.scmMessage || "아직 받은 적이 없습니다.");
+			if (project.scmCheckedAt) {
+				parts.push(project.scmCheckedAt + " 확인");
+			}
+			parts.push(project.scmNextAt ? "다음 " + project.scmNextAt : "자동으로 받지 않음");
+		}
+		var text = parts.join(" · ");
+		el["kn-proj-scm-type"].textContent = project.scmType === "GIT" ? "Git" : "SVN";
+		el["kn-proj-scm-text"].textContent = text;
+		el["kn-proj-scm-text"].title = text;
+		el["kn-proj-scm-text"].className = "kn-proj-scm-text" + (project.scmStatus === "FAILED" ? " kn-proj-scm-bad" : "");
+		el["kn-proj-scm-sync"].disabled = running;
+		if (running) {
+			scmTimer = setTimeout(refreshScm, 3000);
+		}
+	}
+
+	function refreshScm() {
+		var projectId = current.projectId;
+		K.call("GET", "/api/projects/" + encodeURIComponent(projectId)).then(function (project) {
+			if (current.projectId !== projectId || el["kn-proj-home"].hidden) {
+				return;
+			}
+			var before = current.project && current.project.scmRevision;
+			current.project = project;
+			renderScm(project);
+			if (before !== project.scmRevision) {
+				// 새 커밋의 분석이 시작됐다. 리비전 목록에 나오게 다시 읽는다
+				K.loadRevisions(projectId, el["kn-proj-revision"]);
+			}
+		}).catch(fail);
+	}
+
+	function syncScm() {
+		var projectId = current.projectId;
+		el["kn-proj-scm-sync"].disabled = true;
+		K.message(el["kn-proj-message"], "");
+		K.call("POST", "/api/projects/" + encodeURIComponent(projectId) + "/scm/sync", null, {}).then(function (project) {
+			if (current.projectId === projectId) {
+				renderScm(project);
+			}
+		}).catch(function (err) {
+			el["kn-proj-scm-sync"].disabled = false;
+			fail(err);
 		});
 	}
 
@@ -1019,8 +1105,60 @@ var DstoneKnowledgeProjectHome = (function () {
 		el["kn-pf-classpath"].value = project ? project.classpath || "" : "";
 		el["kn-pf-desc"].value = project ? project.description || "" : "";
 		K.message(el["kn-pf-message"], "");
+		fillScm(project || {});
 		el["kn-pf-dbs"].innerHTML = "";
 		((project && project.dbConnections) || []).forEach(addDbRow);
+	}
+
+	function fillScm(project) {
+		el["kn-pf-scm-type"].value = project.scmType || "";
+		el["kn-pf-scm-url"].value = project.repository || "";
+		el["kn-pf-scm-branch"].value = project.branch || "";
+		el["kn-pf-scm-user"].value = project.scmUsername || "";
+		el["kn-pf-scm-password"].value = "";
+		el["kn-pf-scm-password"].placeholder = project.hasScmPassword ? "저장됨 · 바꿀 때만 입력" : "Git 은 액세스 토큰을 권장합니다";
+		var cron = project.scmCron || "";
+		var daily = /^0 (\d{1,2}) (\d{1,2}) \* \* \*$/.exec(cron);
+		var schedule = el["kn-pf-scm-schedule"];
+		el["kn-pf-scm-time"].value = "02:00";
+		el["kn-pf-scm-cron"].value = "";
+		if (cron === "" || cron === "0 0 * * * *" || cron === "0 0 */6 * * *") {
+			schedule.value = cron;
+		} else if (daily) {
+			schedule.value = "daily";
+			el["kn-pf-scm-time"].value = ("0" + daily[2]).slice(-2) + ":" + ("0" + daily[1]).slice(-2);
+		} else {
+			schedule.value = "custom";
+			el["kn-pf-scm-cron"].value = cron;
+		}
+		toggleScmFields();
+	}
+
+	/** 고른 종류와 주기에 필요한 칸만 보인다 */
+	function toggleScmFields() {
+		var type = el["kn-pf-scm-type"].value;
+		el["kn-pf-scm-fields"].hidden = !type;
+		el["kn-pf-scm-branch-field"].hidden = type !== "GIT";
+		el["kn-pf-scm-time-field"].hidden = el["kn-pf-scm-schedule"].value !== "daily";
+		el["kn-pf-scm-cron-field"].hidden = el["kn-pf-scm-schedule"].value !== "custom";
+	}
+
+	function readScm() {
+		var cron = el["kn-pf-scm-schedule"].value;
+		if (cron === "daily") {
+			var time = (el["kn-pf-scm-time"].value || "02:00").split(":");
+			cron = "0 " + Number(time[1]) + " " + Number(time[0]) + " * * *";
+		} else if (cron === "custom") {
+			cron = el["kn-pf-scm-cron"].value.trim();
+		}
+		return {
+			type: el["kn-pf-scm-type"].value,
+			url: el["kn-pf-scm-url"].value.trim(),
+			branch: el["kn-pf-scm-branch"].value.trim(),
+			username: el["kn-pf-scm-user"].value.trim(),
+			password: el["kn-pf-scm-password"].value,
+			cron: cron
+		};
 	}
 
 	/** DB 접속 한 줄. dbSeq 는 저장된 줄을 고칠 때 저장된 비밀번호를 찾는 데 쓴다 */
@@ -1122,6 +1260,7 @@ var DstoneKnowledgeProjectHome = (function () {
 		body.localPath = el["kn-pf-path"].value.trim();
 		body.classpath = el["kn-pf-classpath"].value.trim();
 		body.description = el["kn-pf-desc"].value.trim();
+		body.scm = readScm();
 		body.dbConnections = Array.prototype.map.call(el["kn-pf-dbs"].querySelectorAll(".kn-proj-db"), readDbRow);
 		el["kn-pf-save"].disabled = true;
 		K.call("POST", "/api/projects", null, body).then(function (project) {

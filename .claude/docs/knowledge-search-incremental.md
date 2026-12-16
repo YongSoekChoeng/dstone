@@ -26,3 +26,9 @@ Incremental analysis / revision diff / retention (M7, 2026-10-05):
 - Not detected: changed target jars (run a full analysis). Not verified: multi-module projects, tens of thousands of files.
 - **Revision diff** (`DiffService`, `GET /api/revisions/{id}/diff?base=&kinds=&limit=`): `FILE`/`TYPE`/`METHOD`/`ENDPOINT`/`STATEMENT`/`TABLE_USE`/`CALL` via one FULL JOIN pattern per kind in `DiffDao.xml`; symbol/method ids are revision-independent so they are the keys, files and statements are keyed by path/name. The statement key includes "is a fragment" because real mappers reuse one id for a `<select>` and a `<sql>`. Body-only method changes show up as `FILE` `CHANGED` only (no body hash is stored). Same project only.
 - **Retention** (`RetentionService`): after every successful job, keep the newest `dstone.knowledge.retention.max-revisions` (5; 0 = keep all) `READY` revisions per project, never deleting a revision with an active job or one that a running incremental job is based on; unfinished (failed/cancelled) revisions are left alone. Embeddings no chunk refers to are deleted once older than `retention.orphan-embedding-days` (30). Manual: `POST /api/projects/{id}/retention?keep=`.
+
+형상관리 자동 분석 (2026-12-16):
+
+- `net.dstone.knowledge.scm`: `ScmScheduler`(1분 시계) → `ScmSyncService`(스레드 하나, 받기 + 증분 분석 시작) → `ScmClient`(git/svn 프로세스). 동작 규칙은 `docs/06` 5.4절.
+- 소스를 바꾸는 일과 분석의 상호 배제는 `AnalysisService.beginSourceUpdate/endSourceUpdate`(저장소 루트 단위, `startAnalysis`와 같은 monitor)다. 소스 폴더를 바꾸는 코드를 새로 만들면 이 둘을 거친다.
+- 2026-12-16 확인(로컬 git 저장소 + 임시 DB): clone, 변경 없음, 주기 실행의 증분 분석, 로컬 변경 충돌, 분석 중 WAITING, 브랜치 불일치, HTTP Basic 토큰. **SVN 경로는 실행해 보지 못했다**(개발 환경에 svn 없음).

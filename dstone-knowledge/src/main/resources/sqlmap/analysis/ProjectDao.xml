@@ -15,6 +15,15 @@
         , classpath AS "classpath"
         , rule_sets AS "ruleSets"
         , description AS "description"
+        , scm_type AS "scmType"
+        , scm_username AS "scmUsername"
+        , (scm_password_enc IS NOT NULL) AS "hasScmPassword"
+        , scm_cron AS "scmCron"
+        , to_char(scm_next_at, 'YYYY-MM-DD HH24:MI') AS "scmNextAt"
+        , to_char(scm_checked_at, 'YYYY-MM-DD HH24:MI') AS "scmCheckedAt"
+        , scm_revision AS "scmRevision"
+        , scm_status AS "scmStatus"
+        , scm_message AS "scmMessage"
         , to_char(created_at, 'YYYY-MM-DD HH24:MI:SS') AS "createdAt"
         , to_char(updated_at, 'YYYY-MM-DD HH24:MI:SS') AS "updatedAt"
     </sql>
@@ -47,6 +56,79 @@
         SELECT <include refid="projectColumns"/>
           FROM analysis_project
          ORDER BY project_id
+    </select>
+
+    <!-- ================= 형상관리 ================= -->
+
+    <!-- 형상관리 설정을 통째로 바꾼다. 지난 실행 결과는 지운다(돌고 있는 것은 건드리지 않는다) -->
+    <update id="updateScm" parameterType="java.util.Map">
+        UPDATE analysis_project
+           SET scm_type = #{type,jdbcType=VARCHAR}
+             , repository = #{url,jdbcType=VARCHAR}
+             , branch = #{branch,jdbcType=VARCHAR}
+             , scm_username = #{username,jdbcType=VARCHAR}
+             , scm_password_enc = #{passwordEnc,jdbcType=VARCHAR}
+             , scm_cron = #{cron,jdbcType=VARCHAR}
+             , scm_next_at = #{nextAt,jdbcType=TIMESTAMP}
+        <if test="reset">
+             , scm_revision = NULL
+             , scm_checked_at = NULL
+             , scm_message = NULL
+             , scm_status = CASE WHEN scm_status = 'RUNNING' THEN scm_status END
+        </if>
+             , updated_at = now()
+         WHERE project_id = #{projectId}
+    </update>
+
+    <select id="selectScmPasswordEnc" parameterType="string" resultType="string">
+        SELECT scm_password_enc FROM analysis_project WHERE project_id = #{projectId}
+    </select>
+
+    <!-- 받을 때가 된 프로젝트 -->
+    <select id="selectDueScmProjectIds" resultType="string">
+        SELECT project_id
+          FROM analysis_project
+         WHERE scm_type IS NOT NULL
+           AND scm_next_at &lt;= now()
+           AND scm_status IS DISTINCT FROM 'RUNNING'
+         ORDER BY scm_next_at
+    </select>
+
+    <!-- 받기 시작. 이미 받고 있으면 0 건이라, 같은 프로젝트를 두 번 동시에 받지 않는다 -->
+    <update id="markScmRunning" parameterType="string">
+        UPDATE analysis_project
+           SET scm_status = 'RUNNING', scm_message = NULL
+         WHERE project_id = #{projectId}
+           AND scm_type IS NOT NULL
+           AND scm_status IS DISTINCT FROM 'RUNNING'
+    </update>
+
+    <!-- 받기 끝. revision 이 있을 때만 "분석을 시작시킨 커밋"을 바꾼다 -->
+    <update id="finishScm" parameterType="java.util.Map">
+        UPDATE analysis_project
+           SET scm_status = #{status}
+             , scm_message = #{message,jdbcType=VARCHAR}
+             , scm_checked_at = now()
+             , scm_next_at = #{nextAt,jdbcType=TIMESTAMP}
+        <if test="revision != null">
+             , scm_revision = #{revision}
+        </if>
+         WHERE project_id = #{projectId}
+    </update>
+
+    <update id="markInterruptedScm" parameterType="string">
+        UPDATE analysis_project
+           SET scm_status = 'FAILED', scm_message = #{message}
+         WHERE scm_status = 'RUNNING'
+    </update>
+
+    <!-- 분석이 대기 중이거나 돌고 있는 프로젝트의 소스 폴더 -->
+    <select id="selectActiveJobLocalPaths" resultType="string">
+        SELECT DISTINCT p.local_path
+          FROM analysis_project p
+          JOIN analysis_job j ON j.project_id = p.project_id
+         WHERE j.status IN ('READY', 'RUNNING')
+           AND p.local_path IS NOT NULL
     </select>
 
 </mapper>

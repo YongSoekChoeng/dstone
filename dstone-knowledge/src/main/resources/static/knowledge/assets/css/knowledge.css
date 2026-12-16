@@ -1923,6 +1923,10 @@ a.kn-retarget:hover { color: var(--cs-primary-hover); text-decoration-color: cur
 .ai-body a.kn-proj-back::before { content: "‹ "; }
 .kn-proj-rev { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--cs-muted); }
 .kn-proj-rev select { min-width: 280px; }
+.kn-proj-scm { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; color: var(--cs-text-2); }
+.kn-proj-scm[hidden], #kn-pf-scm-fields[hidden], #kn-pf-scm-fields .kn-field[hidden] { display: none; }
+.kn-proj-scm-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kn-proj-scm-bad { color: var(--cs-danger); }
 .kn-proj-trust {
 	display: flex;
 	flex-wrap: wrap;

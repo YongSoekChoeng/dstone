@@ -3858,6 +3858,20 @@ jpa:
 
 분석이 끝날 때마다 프로젝트마다 `READY` 리비전을 최근 5개(`retention.max-revisions`)만 남기고 오래된 것부터 지운다. 분석이 돌고 있는 리비전과, 돌고 있는 증분 분석이 기준으로 쓰는 리비전은 건너뛴다. 어느 청크도 가리키지 않게 된 임베딩은 정해 둔 날 수가 지나면 지운다. `POST /api/projects/{id}/retention`으로 지금 적용할 수도 있다.
 
+### 5.4 형상관리: 주기적으로 받아서 분석
+
+형상관리는 선택이다. 설정하지 않은 프로젝트는 소스 폴더를 그대로 분석한다. 프로젝트 설정 화면의 "형상관리"에 종류(Git / SVN), 저장소 주소, 브랜치, 계정, 받는 주기를 적는다. 코드는 `net.dstone.knowledge.scm`에 있다.
+
+1. `ScmScheduler`가 1분마다 받을 때가 된 프로젝트(`analysis_project.scm_next_at`)를 찾는다. 프로젝트 화면의 **지금 받아서 분석**도 같은 길을 탄다.
+2. 소스 폴더가 없거나 비었으면 clone(checkout), 있으면 `git pull --ff-only`(`svn update`)를 한다. 로컬 변경을 버리거나 브랜치를 바꾸지 않는다. 그래야 풀리는 상황이면 `FAILED`로 남기고 이유를 화면에 보여 준다.
+3. 소스 폴더를 마지막으로 바꾼 커밋을 읽는다(저장소의 하위 폴더를 등록했다면 그 폴더 기준). 지난번과 같으면 끝이다.
+4. 새 커밋이면 커밋 해시 앞 12자(SVN은 `r번호`)를 리비전 라벨로 증분 분석을 시작한다.
+
+- 분석이 읽고 있는 폴더는 받지 않고 5분 뒤에 다시 본다(`WAITING`). 반대로 받는 동안에는 그 폴더의 분석 시작이 409다. 같은 저장소를 나눠 쓰는 프로젝트끼리도 마찬가지다.
+- 새 커밋의 분석이 실패하면 주기 실행은 다시 돌리지 않는다. **지금 받아서 분석**을 누르면 그 리비전을 이어서 분석한다.
+- 비밀번호(토큰)는 `EncUtil`로 암호화해 저장하고 API는 `hasScmPassword`만 돌려준다. git에는 `GIT_ASKPASS`로, svn에는 표준 입력으로 넘기므로 명령줄과 `.git/config`에 남지 않는다.
+- 분석 서버에 `git`(SVN을 쓰면 `svn` 1.10 이상)이 있어야 한다.
+
 ## 6. 설정, 빌드, 실행
 
 ### 6.1 주요 설정 (`conf/application.yml`, 접두어 `dstone.knowledge.`)
@@ -3868,6 +3882,7 @@ jpa:
 | `job.max-concurrent` | 2 | 동시에 도는 Job 수 |
 | `job.file-hard-timeout-seconds` / `job.max-stuck-files` | 600 / 3 | 파일 하나의 시간 한도 / 버린 스레드 한도 |
 | `scan.exclude-dirs`, `scan.max-file-bytes`, `scan.commit-size` | 2-1절 | |
+| `scm.scheduler.enabled` / `scm.timeout-minutes` | `true` / 30 | 형상관리 주기 실행 켜기 / git·svn 명령 하나의 시간 한도(5.4절). 같은 DB를 보는 시험 인스턴스는 주기 실행을 끈다 |
 | `semantic.rules-dir` | (비움 → `APP_CONF_DIR/rules`) | 규칙 폴더 |
 | `resolve.unit-cache-size` / `resolve.file-timeout-seconds` | 100 / 120 | 파싱한 파일 캐시 수 / 파일 하나를 푸는 시간 |
 | `rag.skip-accessors`, `rag.chunk-max-chars` | `true`, 1800 | 2-9절 |
@@ -3918,6 +3933,7 @@ curl http://localhost:4081/api/system/health
 |---|---|---|
 | 시스템 | `GET /system/health`, `GET /system/embedding` | 상태(`UP` / `SCHEMA_NOT_READY` / `DB_DOWN`), 임베딩 대기열 현황 |
 | 프로젝트 | `POST /projects`, `GET /projects[/{id}]`, `GET /projects/{id}/revisions`, `POST /projects/{id}/retention`, `POST /projects/{id}/db-connections/test` | 등록(`projectId`, `localPath`, `rootPackages`, `javaVersion`, `sourceEncoding`, `classpath`, `ruleSets`), 목록, 보관 정책 적용 등록 본문의 `dbConnections`(선택, 목록: `dbSeq`·`dbName`·`envLabel`·`jdbcUrl`·`username`·`password`·`schemaName`)를 보내면 DB 접속 정보를 통째로 바꾸고(적은 순서 = 찾는 순서), 안 보내면 그대로 둔다. 응답과 `GET /projects/{id}`의 `dbConnections[].password`는 언제나 `****`(저장돼 있을 때) 또는 빈 값이다. 비밀번호를 비우거나 `****`로 보내면 같은 `dbSeq`의 저장된 값을 쓴다. `db-connections/test`는 저장하지 않은 값으로도 붙어 보고 `{ok, message, product, schema, tableCount}`를 돌려준다(붙지 못해도 200) |
+| 형상관리 | `POST /projects` 본문의 `scm`, `POST /projects/{id}/scm/sync` | `scm`(선택: `type`·`url`·`branch`·`username`·`password`·`cron`)을 보내면 설정을 통째로 바꾸고(`type`을 비우면 형상관리 안 함), 안 보내면 그대로 둔다. `scm/sync`는 지금 받고 새 커밋이면 분석을 시작한다(202). 결과는 `GET /projects/{id}`의 `scmStatus`·`scmMessage`. 5.4절 |
 | 분석 | `POST /projects/{id}/analyses`, `GET /analyses/{analysisId}`, `POST /analyses/{analysisId}/cancel`, `DELETE /revisions/{id}` | 시작(`revisionLabel`, `rerunFrom`, `incremental`, `baseRevisionId`), 상태, 취소, 리비전 삭제 |
 | 리비전 조회 | `GET /revisions/{id}`, `/structure`, `/files`, `/symbols[/{symbolId}]`, `/endpoints`, `/methods`, `/configs`, `/resources`, `/mappers`, `/tables[/{table}]` | 요약과 각 테이블 목록. 요약의 `files.byRole`은 개요 탭 "파일 구성" 표의 원본이다(행마다 `group` SCREEN/JAVA/SQL/CONFIG/OTHER, `kind` = Java면 파일의 맨 바깥 첫 타입의 계층, 나머지는 `file_type`, `language`, `fileCount`, `lineCount`). `/files`는 같은 분류로 `roleGroup`, `roleKind` 조건을 받는다. 요약의 `tables.count`는 SQL이 건드리는 테이블 수다(개요 탭 "테이블" 섹션 제목). `/tables`는 `name`(이름에 포함)과 `ops`(`R`읽기 `C`추가 `U`수정 `D`삭제를 쉼표로 이은 것, 고른 작업을 모두 하는 테이블만) 조건을 받고, `total`과 테이블마다 SQL 주석의 한글명 `title`을 함께 준다 |
 | 품질 | `GET /revisions/{id}/unresolved/groups`, `/unresolved`, `/diagnostics` | 풀지 못한 참조(조건 `status`, `refKind`, `reasonKey` — `/revisions/{id}`의 `unresolvedReasons` 줄에 있는 이유 키, `causeKey`, `name`, `fileId`, `path`), 적용 진단 |

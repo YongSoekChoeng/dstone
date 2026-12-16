@@ -13,6 +13,7 @@ import net.dstone.knowledge.api.dao.ProjectDao;
 import net.dstone.knowledge.common.exception.ApiException;
 import net.dstone.knowledge.analysis.pass08.semantic.rule.RuleException;
 import net.dstone.knowledge.analysis.pass08.semantic.rule.RuleFiles;
+import net.dstone.knowledge.scm.ScmSettings;
 
 /**
  * <pre>
@@ -31,13 +32,16 @@ public class ProjectService extends BaseObject {
 	@Autowired
 	private ProjectDbService projectDbService;
 
+	@Autowired
+	private ScmSettings scmSettings;
+
 	/**
 	 * <pre>
 	 * 프로젝트를 등록합니다. 같은 projectId가 이미 있으면 내용을 고칩니다.
 	 *
-	 * 소스는 이 서버가 직접 읽을 수 있는 로컬 폴더여야 합니다(localPath).
+	 * 소스는 이 서버가 직접 읽을 수 있는 로컬 폴더여야 합니다(localPath). 형상관리 저장소 주소를 적은 프로젝트만 폴더가 아직 없어도 됩니다.
 	 * ruleSets 에는 빌려 쓸 다른 프로젝트의 규칙(conf/rules/projects 아래 폴더 이름 hi-japan, 또는 파일 hi-japan/backend)을 적습니다.
-	 * git 저장소에서 받아 오는 기능은 증분 분석(M7) 때 붙입니다.
+	 * scm(선택)을 보내면 형상관리 설정을 통째로 바꿉니다(ScmSettings). 보내지 않으면 저장된 설정을 건드리지 않습니다.
 	 * dbConnections(선택, 목록)를 보내면 DB 접속 정보를 통째로 바꿉니다. 보내지 않으면 저장된 접속 정보를 건드리지 않습니다.
 	 * </pre>
 	 */
@@ -54,8 +58,16 @@ public class ProjectService extends BaseObject {
 		if (localPath == null) {
 			throw ApiException.badRequest("localPath(소스가 있는 폴더 경로)는 필수입니다.");
 		}
-		if (!new File(localPath).isDirectory()) {
-			throw ApiException.badRequest("localPath가 없거나 폴더가 아닙니다: " + localPath);
+		// 형상관리 설정도 잘못됐으면 프로젝트를 저장하지 않도록 먼저 확인한다
+		boolean withScm = request.containsKey("scm");
+		Map<String, Object> scm = withScm ? scmSettings.check(projectId, request.get("scm")) : null;
+		File source = new File(localPath);
+		if (!source.isDirectory()) {
+			// 저장소 주소를 적었으면 폴더는 아직 없어도 된다. 처음 받을 때 만든다.
+			boolean willClone = scm != null && scm.get("type") != null && scm.get("url") != null && !source.exists() && source.isAbsolute();
+			if (!willClone) {
+				throw ApiException.badRequest("localPath가 없거나 폴더가 아닙니다: " + localPath);
+			}
 		}
 
 		// DB 접속 정보가 잘못됐으면 프로젝트도 저장하지 않도록 먼저 확인한다
@@ -76,6 +88,9 @@ public class ProjectService extends BaseObject {
 		projectDao.upsertProject(project);
 		if (withDb) {
 			projectDbService.replace(projectId, dbConnections);
+		}
+		if (withScm) {
+			projectDao.updateScm(scm);
 		}
 		return getProject(projectId);
 	}

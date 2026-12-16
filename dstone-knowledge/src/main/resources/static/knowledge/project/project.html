@@ -58,6 +58,12 @@
 					<a href="#" id="kn-proj-back" class="kn-proj-back">프로젝트 목록</a>
 					<label class="kn-proj-rev">리비전 <select id="kn-proj-revision"></select></label>
 				</div>
+				<!-- 형상관리하는 프로젝트만: 마지막으로 받은 결과와 "지금 받아서 분석" -->
+				<div id="kn-proj-scm" class="kn-proj-scm" hidden>
+					<span class="kn-proj-trust-label" id="kn-proj-scm-type"></span>
+					<span id="kn-proj-scm-text" class="kn-proj-scm-text" aria-live="polite"></span>
+					<button type="button" id="kn-proj-scm-sync" class="kn-btn kn-plain">지금 받아서 분석</button>
+				</div>
 				<div id="kn-proj-trust" class="kn-proj-trust"></div>
 
 				<div class="kn-tabs" id="kn-proj-tabs" role="tablist">
@@ -169,6 +175,37 @@
 					<div class="kn-field kn-proj-wide"><label for="kn-pf-path">소스 폴더</label><input type="text" id="kn-pf-path" placeholder="분석 서버에서 보이는 경로. 예: /app/sampleApps/anybiz_prd" /></div>
 					<div class="kn-field kn-proj-wide"><label for="kn-pf-classpath">라이브러리 위치 (선택)</label><input type="text" id="kn-pf-classpath" placeholder="jar 가 소스 폴더 밖에 있을 때만. 쉼표로 구분" /></div>
 					<div class="kn-field kn-proj-wide"><label for="kn-pf-desc">설명 (선택)</label><input type="text" id="kn-pf-desc" placeholder="예: 인사 · 급여 시스템 (차세대 대상)" /></div>
+				</div>
+
+				<h4 class="kn-proj-subtitle">형상관리 <small>선택</small></h4>
+				<div class="kn-proj-grid">
+					<div class="kn-field"><label for="kn-pf-scm-type">종류</label>
+						<select id="kn-pf-scm-type">
+							<option value="">사용 안 함 (폴더의 소스를 그대로 분석)</option>
+							<option value="GIT">Git</option>
+							<option value="SVN">SVN</option>
+						</select>
+					</div>
+				</div>
+				<div id="kn-pf-scm-fields" hidden>
+					<div class="kn-proj-grid">
+						<div class="kn-field kn-proj-wide"><label for="kn-pf-scm-url">저장소 주소</label><input type="text" id="kn-pf-scm-url" placeholder="소스 폴더가 비어 있으면 여기서 받습니다. 이미 받아 둔 폴더면 비워도 됩니다" /></div>
+						<div class="kn-field" id="kn-pf-scm-branch-field"><label for="kn-pf-scm-branch">브랜치 (선택)</label><input type="text" id="kn-pf-scm-branch" placeholder="비우면 폴더의 현재 브랜치" /></div>
+						<div class="kn-field"><label for="kn-pf-scm-schedule">자동으로 받기</label>
+							<select id="kn-pf-scm-schedule">
+								<option value="">안 함 (버튼을 누를 때만)</option>
+								<option value="0 0 * * * *">1시간마다</option>
+								<option value="0 0 */6 * * *">6시간마다</option>
+								<option value="daily">매일 정한 시각</option>
+								<option value="custom">직접 입력 (cron)</option>
+							</select>
+						</div>
+						<div class="kn-field" id="kn-pf-scm-time-field" hidden><label for="kn-pf-scm-time">시각</label><input type="time" id="kn-pf-scm-time" value="02:00" /></div>
+						<div class="kn-field" id="kn-pf-scm-cron-field" hidden><label for="kn-pf-scm-cron">cron</label><input type="text" id="kn-pf-scm-cron" placeholder="초 분 시 일 월 요일. 예: 0 30 7 * * MON-FRI" /></div>
+						<div class="kn-field"><label for="kn-pf-scm-user">계정 (선택)</label><input type="text" id="kn-pf-scm-user" autocomplete="off" placeholder="비우면 분석 서버의 SSH 키 · 인증 캐시를 씁니다" /></div>
+						<div class="kn-field"><label for="kn-pf-scm-password">비밀번호 또는 토큰</label><input type="password" id="kn-pf-scm-password" autocomplete="new-password" /></div>
+					</div>
+					<p class="ai-hint">새 커밋이 있을 때만 증분 분석을 시작하고, 커밋 해시가 리비전 이름이 됩니다. 로컬에서 고친 내용을 버리거나 브랜치를 바꾸지는 않습니다.</p>
 				</div>
 
 				<h4 class="kn-proj-subtitle">DB 접속 <small>선택 · 여러 개 가능</small></h4>

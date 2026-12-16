@@ -66,6 +66,19 @@ ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS classpath TEXT;
 -- common/ 과 guess/ 의 규칙, 그리고 이 프로젝트 폴더(conf/rules/projects/{프로젝트ID})의 규칙은 적지 않아도 쓴다.
 ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS rule_sets TEXT;
 
+-- 형상관리(선택). scm_type 이 NULL 이면 형상관리하지 않는 프로젝트다. 저장소 주소는 repository, 브랜치는 branch 컬럼을 쓴다.
+-- scm_cron 이 있으면 그 주기로 소스를 받고(net.dstone.knowledge.scm), 새 커밋이 있을 때만 증분 분석을 시작한다.
+-- 비밀번호(토큰)는 EncUtil 로 암호화해서 넣고, API 는 돌려주지 않는다.
+ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS scm_type         VARCHAR(20);   -- GIT / SVN
+ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS scm_username     VARCHAR(200);
+ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS scm_password_enc TEXT;
+ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS scm_cron         VARCHAR(100);  -- Spring cron(초 분 시 일 월 요일). NULL 이면 수동으로만 받는다
+ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS scm_next_at      TIMESTAMPTZ;   -- 다음에 받을 시각
+ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS scm_checked_at   TIMESTAMPTZ;   -- 마지막으로 받아 본 시각
+ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS scm_revision     VARCHAR(200);  -- 분석을 시작시킨 마지막 커밋(리비전 라벨)
+ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS scm_status       VARCHAR(20);   -- RUNNING / OK / WAITING / FAILED
+ALTER TABLE analysis_project ADD COLUMN IF NOT EXISTS scm_message      TEXT;          -- 마지막 결과 설명
+
 -- 분석 대상 프로젝트가 쓰는 DB 의 접속 정보. 없어도 되고, 여러 개여도 된다(업무별로 DB 가 나뉜 경우).
 -- 테이블 · 컬럼의 정의와 코멘트를 찾을 때 소스보다 먼저 여기를 본다(DbCommentReader). sort_order 순서대로 찾는다.
 -- 비밀번호는 EncUtil 로 암호화해서 넣고, API 는 어떤 경우에도 돌려주지 않는다(****).
@@ -574,7 +587,16 @@ COMMENT ON 은 덮어쓰기라 여러 번 실행해도 된다. kg_node 는 위�
 COMMENT ON TABLE  analysis_project                   IS '분석 대상 프로젝트';
 COMMENT ON COLUMN analysis_project.project_id        IS '프로젝트 ID. 사용자가 정하는 키 (예: order-system)';
 COMMENT ON COLUMN analysis_project.project_name      IS '프로젝트 이름';
-COMMENT ON COLUMN analysis_project.repository        IS 'git 저장소 URL (없으면 NULL)';
+COMMENT ON COLUMN analysis_project.repository        IS '형상관리 저장소 URL (없으면 NULL)';
+COMMENT ON COLUMN analysis_project.scm_type          IS '형상관리 종류(GIT/SVN). NULL 이면 형상관리하지 않음';
+COMMENT ON COLUMN analysis_project.scm_username      IS '형상관리 계정';
+COMMENT ON COLUMN analysis_project.scm_password_enc  IS 'EncUtil 로 암호화한 형상관리 비밀번호(토큰). API 는 돌려주지 않는다';
+COMMENT ON COLUMN analysis_project.scm_cron          IS '자동으로 받는 주기(Spring cron). NULL 이면 수동';
+COMMENT ON COLUMN analysis_project.scm_next_at       IS '다음에 받을 시각';
+COMMENT ON COLUMN analysis_project.scm_checked_at    IS '마지막으로 받아 본 시각';
+COMMENT ON COLUMN analysis_project.scm_revision      IS '분석을 시작시킨 마지막 커밋(리비전 라벨)';
+COMMENT ON COLUMN analysis_project.scm_status        IS '마지막으로 받은 결과: RUNNING/OK/WAITING/FAILED';
+COMMENT ON COLUMN analysis_project.scm_message       IS '마지막으로 받은 결과 설명';
 COMMENT ON COLUMN analysis_project.local_path        IS '소스가 있는 로컬 경로';
 COMMENT ON COLUMN analysis_project.branch            IS '브랜치';
 COMMENT ON COLUMN analysis_project.root_packages     IS '분석할 루트 패키지 (쉼표 구분). 이 밖의 코드는 분석하지 않는다';

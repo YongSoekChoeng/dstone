@@ -1,8 +1,11 @@
 package net.dstone.knowledge.api.service;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +18,9 @@ import org.springframework.stereotype.Service;
 import net.dstone.common.config.ConfigProperty;
 import net.dstone.common.core.BaseObject;
 import net.dstone.knowledge.api.dao.AnalysisJobDao;
+import net.dstone.knowledge.api.dao.ProjectDao;
 import net.dstone.knowledge.api.dao.RevisionDao;
+import net.dstone.knowledge.scm.SourcePaths;
 import net.dstone.knowledge.common.exception.ApiException;
 import net.dstone.knowledge.analysis.job.AnalysisJobContext;
 import net.dstone.knowledge.analysis.job.AnalysisJobRunner;
@@ -45,6 +50,47 @@ public class AnalysisService extends BaseObject {
 
 	@Autowired
 	private ConfigProperty configProperty;
+
+	@Autowired
+	private ProjectDao projectDao;
+
+	/** 형상관리에서 소스를 받고 있는 폴더들. 받는 동안 이 폴더는 분석하지 않는다. */
+	private final Set<Path> updatingSources = new HashSet<Path>();
+
+	/**
+	 * <pre>
+	 * 이 폴더의 소스를 지금부터 바꾸겠다고(git pull 등) 알립니다. 끝나면 반드시 endSourceUpdate 를 부릅니다.
+	 * 파일을 읽고 있는 분석이 있거나 다른 받기가 같은 폴더를 쓰고 있으면 false 이고, 그때는 소스를 건드리면 안 됩니다.
+	 * </pre>
+	 */
+	public synchronized boolean beginSourceUpdate(File root) {
+		Path path = SourcePaths.of(root.getPath());
+		if (overlapsUpdating(path)) {
+			return false;
+		}
+		List<String> analyzing = projectDao.selectActiveJobLocalPaths();
+		for (int i = 0; i < analyzing.size(); i++) {
+			if (SourcePaths.overlaps(path, SourcePaths.of(analyzing.get(i)))) {
+				return false;
+			}
+		}
+		updatingSources.add(path);
+		return true;
+	}
+
+	/** 소스 받기가 끝났습니다. 그 폴더를 다시 분석할 수 있습니다. */
+	public synchronized void endSourceUpdate(File root) {
+		updatingSources.remove(SourcePaths.of(root.getPath()));
+	}
+
+	private boolean overlapsUpdating(Path path) {
+		for (Path updating : updatingSources) {
+			if (SourcePaths.overlaps(path, updating)) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	/**
 	 * <pre>
@@ -77,6 +123,9 @@ public class AnalysisService extends BaseObject {
 		}
 		if (analysisJobDao.countActiveJobByProject(projectId) > 0) {
 			throw ApiException.conflict("이 프로젝트는 이미 분석이 돌고 있습니다: " + projectId);
+		}
+		if (overlapsUpdating(SourcePaths.of(localPath))) {
+			throw ApiException.conflict("형상관리에서 소스를 받고 있습니다. 받기가 끝난 뒤에 분석하세요: " + localPath);
 		}
 
 		// 2) 리비전 라벨. 안 주면 지금 시각

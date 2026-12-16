@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import net.dstone.knowledge.api.service.AnalysisService;
 import net.dstone.knowledge.api.service.RetentionService;
 import net.dstone.knowledge.common.exception.ApiException;
+import net.dstone.knowledge.scm.ScmSyncService;
 import net.dstone.knowledge.api.service.ProjectDbService;
 import net.dstone.knowledge.api.service.ProjectService;
 import net.dstone.knowledge.api.service.RevisionService;
@@ -45,11 +46,16 @@ public class ProjectController {
 	@Autowired
 	private ProjectDbService projectDbService;
 
+	@Autowired
+	private ScmSyncService scmSyncService;
+
 	/**
 	 * <pre>
 	 * 프로젝트 등록(같은 projectId가 있으면 수정).
 	 * 본문: {projectId, localPath, projectName?, rootPackages?, javaVersion?, sourceEncoding?, description?,
-	 *        dbConnections?: [{dbSeq?, dbName, envLabel?, jdbcUrl, username?, password?, schemaName?}]}
+	 *        dbConnections?: [{dbSeq?, dbName, envLabel?, jdbcUrl, username?, password?, schemaName?}],
+	 *        scm?: {type: GIT|SVN|(비움), url?, branch?, username?, password?, cron?}}
+	 * scm 을 보내면 형상관리 설정을 통째로 바꿉니다(type 을 비우면 형상관리 안 함). 비밀번호는 응답에 없습니다(hasScmPassword).
 	 * dbConnections 를 보내면 접속 정보를 통째로 바꿉니다(적은 순서 = 찾는 순서). 비밀번호를 비우거나 **** 이면 저장된 값을 그대로 둡니다.
 	 * 응답의 비밀번호는 언제나 **** 입니다.
 	 * </pre>
@@ -70,6 +76,18 @@ public class ProjectController {
 	public Map<String, Object> testDbConnection(@PathVariable("projectId") String projectId, @RequestBody(required = false) Map<String, Object> request) {
 		projectService.getProject(projectId);
 		return projectDbService.test(projectId, request);
+	}
+
+	/**
+	 * <pre>
+	 * 형상관리에서 소스를 지금 받고, 새 커밋이 있으면 분석을 시작합니다. 바로 202로 돌아오고,
+	 * 진행과 결과는 GET /api/projects/{id} 의 scmStatus / scmMessage 로 봅니다.
+	 * </pre>
+	 */
+	@PostMapping("/{projectId}/scm/sync")
+	public ResponseEntity<Map<String, Object>> syncScm(@PathVariable("projectId") String projectId) {
+		scmSyncService.requestSync(projectId);
+		return new ResponseEntity<Map<String, Object>>(projectService.getProject(projectId), HttpStatus.ACCEPTED);
 	}
 
 	@GetMapping
