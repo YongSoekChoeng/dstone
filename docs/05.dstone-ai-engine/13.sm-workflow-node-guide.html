@@ -19,13 +19,12 @@
 <h1 id="dstone-ai-engine--sm-workflow-노드별-해설">dstone-ai-engine — sm-workflow 노드별 해설</h1>
 
 <p><code>sm-workflow</code>는 <strong>고객의 운영 요청서 한 장을 받아 요구사항 → 영향도 → 설계 → 개발 → 컴파일 → 자동 검증</strong>까지 이어 가고, 고비마다 사람(설계자·개발자)이 승인하는 Workflow다.
-이 문서는 정의 파일 <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>의 노드(step) 하나씩 풀어 쓴다. 그림, 노드 목록, 노드 색인은 <strong>3.12.1</strong> 기준이다.
+이 문서는 정의 파일 <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>의 노드(step) 하나씩 풀어 쓴다. 그림, 노드 목록, 노드 색인은 <strong>3.13.1</strong> 기준이다.
 노드 이름 앞 번호는 판마다 다시 매겨진다. 정확한 번호는 yml 머리말의 [흐름 한눈에 보기]를 본다.</p>
 <ul>
 <li>엔진 전체 개념과 정의 파일 문법은 <a href="14.definition-api-operations.html"><code>14.definition-api-operations.html</code></a>, 실행이 어떤 클래스를 지나가는지는 <a href="15.workflow-run-path.html"><code>15.workflow-run-path.html</code></a>에 있다.</li>
 <li>이 문서는 &quot;sm-workflow가 무엇을, 왜, 어떤 순서로 하는가&quot; 하나만 다룬다.</li>
-<li>3.13에서 더한 여섯 step(요청하지 않은 동작 변화 확인, step126~131)은 <a href="12.dstone-ai-engine-sm-workflow.html"><code>12.dstone-ai-engine-sm-workflow.html</code></a> 첫 탭의 표에 있다.</li>
-<li>지금 정의(3.12.1)의 step 84개 전체, step마다 지나가는 서버 클래스·메소드, 진행 시나리오는 <a href="12.dstone-ai-engine-sm-workflow.html"><code>12.dstone-ai-engine-sm-workflow.html</code></a>에 있다. step 표는 정의 파일에서 뽑았다.</li>
+<li>지금 정의(3.13.1)의 step 90개 전체, step마다 지나가는 서버 클래스·메소드, 진행 시나리오는 <a href="12.dstone-ai-engine-sm-workflow.html"><code>12.dstone-ai-engine-sm-workflow.html</code></a>에 있다. step 표는 정의 파일에서 뽑았다.</li>
 <li>노드 이름은 yml의 <code>id</code>(<code>step01</code>~<code>step120</code>, 빈 번호가 있음)와 화면에 보이는 <code>name</code>(<code>01-고객요청서 읽기</code> …)을 함께 적는다. <code>id</code>는 한 번 정하면 바꾸지 않아서 번호가 흐름 순서와 다르다. <strong>흐름 순서는 <code>name</code> 앞의 번호</strong>를 보면 된다.</li>
 </ul>
 <hr>
@@ -34,7 +33,7 @@
 <li><a href="#1-한-장으로-보기">한 장으로 보기</a></li>
 <li><a href="#2-먼저-알아-둘-것--노드-모양-읽는-법">먼저 알아 둘 것 — 노드 모양 읽는 법</a></li>
 <li><a href="#3-입력과-산출물--무엇을-읽고-무엇을-남기나">입력과 산출물 — 무엇을 읽고 무엇을 남기나</a></li>
-<li><a href="#4-전체-흐름-지도-노드-84개">전체 흐름 지도 (노드 84개)</a></li>
+<li><a href="#4-전체-흐름-지도-노드-90개">전체 흐름 지도 (노드 90개)</a></li>
 <li><a href="#5-구간별-노드-해설">구간별 노드 해설</a><ul>
 <li><a href="#구간-a-준비--step01step02-step120-step59">구간 A. 준비</a></li>
 <li><a href="#구간-b-요구-명세와-리뷰">구간 B. 요구 명세와 리뷰</a></li>
@@ -196,9 +195,9 @@ myApp
 <tr><td><code>dev-resources/</code></td><td>step17</td><td>step68, 57, 53의 fix, 76, 34 (step16이 비움)</td><td>step70, 66, 18, 53, 29, 40, 73, 74, 77, 19(결과 받기)</td></tr>
 </table></div>
 <hr>
-<h2 id="4-전체-흐름-지도-노드-84개">4. 전체 흐름 지도 (노드 84개)</h2>
+<h2 id="4-전체-흐름-지도-노드-90개">4. 전체 흐름 지도 (노드 90개)</h2>
 <div class="note"><p><strong>디자이너 화면에서는 9개 구간 상자로 보인다.</strong> [모두 접기]를 누르면 구간 9개짜리 개요가 된다(<code>14.definition-api-operations.html</code>의 &#39;디자이너의 구간&#39;). 화면의 구간은 이 문서의 구간보다 조금 크게 묶었다.
-사람과 Agent가 하는 일만 보려면 디자이너의 [업무 보기]를 켠다. step 84개 가운데 AGENT·승인·리뷰 27개만 남고 TOOL step 57개는 화살표 안에 접힌다. 왼쪽 줄기는 리뷰 → 영향 후보 판정 → 영향도 승인 → 설계 승인 → 개발 → 개발완료 승인이다(<code>14.definition-api-operations.html</code>의 &#39;디자이너의 업무 보기&#39;).</p>
+사람과 Agent가 하는 일만 보려면 디자이너의 [업무 보기]를 켠다. step 90개 가운데 AGENT·승인·리뷰 28개만 남고 TOOL step 62개는 화살표 안에 접힌다. 왼쪽 줄기는 리뷰 → 영향 후보 판정 → 영향도 승인 → 설계 승인 → 개발 → 개발완료 승인이다(<code>14.definition-api-operations.html</code>의 &#39;디자이너의 업무 보기&#39;).</p>
 <div class="wrap"><table>
 <tr><th>화면의 구간</th><th>이 문서의 구간</th><th>step 수</th></tr>
 <tr><td>준비</td><td>A</td><td>4</td></tr>
@@ -215,6 +214,12 @@ myApp
 <p>한 장에 모두 그렸다. 굵은 흐름만 따라가면 &quot;요구사항 → 영향도 → 설계 → 개발 → 검증 → 승인&quot;이다. 점선은 실패(<code>onFailure</code>)할 때 가는 길, 회색 점선 <code>한도 초과</code>는 그 step의 횟수 한도(<code>limit</code>)를 다 써서 실행하지 않고 가는 길이다.
 구간별 확대 그림과 설명은 5장에 있다. 작업 시각은 노드가 아니라 <code>settings.startTime</code>이 첫 step 전에 <code>state.now</code>에 넣는다.</p>
 <div class="diagram"><pre class="mermaid">flowchart TD
+step126[[&quot;step126 · 개발이 바꾼 기존 코드 읽기&lt;br/&gt;overlayDiff&quot;]]:::route
+step127(&quot;step127 · 요청하지 않은 동작 변화 확인&lt;br/&gt;sm-side-effect-check-agent&quot;):::agent
+step128[&quot;step128 · 적용 범위가 달라진 경우 고르기&lt;br/&gt;filterList&quot;]:::tool
+step129[&quot;step129 · 요청에 없이 내용이 달라진 경우 고르기&lt;br/&gt;filterList&quot;]:::tool
+step130[[&quot;step130 · 동작 변화 확인 뒤 갈 곳&lt;br/&gt;routeValue&quot;]]:::route
+step131[&quot;step131 · 동작 변화를 확인하지 못함 표시&lt;br/&gt;routeValue&quot;]:::tool
 START((시작)) --&gt; step01
 subgraph A[&quot;A. 준비&quot;]
 step01[&quot;step01 · 01&lt;br/&gt;고객요청서 읽기&lt;br/&gt;readFile&quot;]:::tool
@@ -402,7 +407,7 @@ step14 -.-&gt;|&quot;실패&quot;| step13
 step16 --&gt; step65
 step17 --&gt; step66
 step18 --&gt; step53
-step18 -.-&gt;|&quot;실패&quot;| step19
+step18 -.-&gt;|&quot;실패&quot;| step131
 step19 --&gt;|&quot;승인(완료)&quot;| END
 step19 --&gt;|&quot;재개발(서버 검증) · 재개발(기본 검증)&quot;| step65
 step19 --&gt;|&quot;설계 수정&quot;| step25
@@ -443,7 +448,8 @@ step30 --&gt;|&quot;true&quot;| step34
 step30 --&gt;|&quot;false&quot;| step19
 step30 -.-&gt;|&quot;실패&quot;| step19
 step34 --&gt; step18
-step34 -.-&gt;|&quot;실패 · 한도 초과&quot;| step19
+step34 -.-&gt;|&quot;실패&quot;| step131
+step34 -.-&gt;|&quot;한도 초과&quot;| step19
 step35 --&gt; step62
 step35 -.-&gt;|&quot;실패&quot;| step19
 step62 --&gt; step124
@@ -465,7 +471,7 @@ step49 --&gt; step11
 step50 --&gt; step13
 step53 --&gt; step86
 step53 -.-&gt;|&quot;고친 뒤&quot;| step18
-step86 --&gt; step28
+step86 --&gt; step126
 step54 --&gt;|&quot;true&quot;| step18
 step54 --&gt;|&quot;false&quot;| step57
 step54 -.-&gt;|&quot;실패&quot;| step18
@@ -480,7 +486,17 @@ step75 --&gt;|&quot;true&quot;| step19
 step75 --&gt;|&quot;false&quot;| step76
 step75 -.-&gt;|&quot;실패&quot;| step19
 step76 --&gt; step77
-step77 --&gt; step19
+step77 --&gt; step126
+step77 -.-&gt;|&quot;실패&quot;| step131
+step126 --&gt;|&quot;changed&quot;| step127
+step126 --&gt;|&quot;unchanged · 실패&quot;| step130
+step127 --&gt; step128
+step127 -.-&gt;|&quot;실패&quot;| step130
+step128 --&gt; step129
+step129 --&gt; step130
+step130 --&gt;|&quot;개발&quot;| step28
+step130 --&gt;|&quot;changed · 실패&quot;| step19
+step131 --&gt; step19
 classDef tool fill:#eef2f7,stroke:#5b6b82,color:#1f2937
 classDef route fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
 classDef agent fill:#dcfce7,stroke:#15803d,color:#14532d
@@ -1304,10 +1320,10 @@ step18[&quot;step18 · 53&lt;br/&gt;컴파일 확인(Java, JSP, 화면 빌드)&l
 step53[&quot;step53 · 54&lt;br/&gt;개발 결과 형식 확인&lt;br/&gt;checkSources&lt;br/&gt;(fix: sm-developer-agent)&quot;]:::tool
 step86[&quot;step86 · 55&lt;br/&gt;설계서 크기 확인&lt;br/&gt;checkDocuments&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
 step18 --&gt; step53
-step18 -.-&gt;|&quot;실패&quot;| x_step19
+step18 -.-&gt;|&quot;실패&quot;| x_step131
 step53 --&gt; step86
 step53 -.-&gt;|&quot;고친 뒤&quot;| step18
-step86 --&gt; x_step28
+step86 --&gt; x_step126
 x_step19([&quot;→ step19 개발완료 승인&quot;]):::ext
 x_step28([&quot;→ step28 테스트할 리비전이 있는지&quot;]):::ext
 classDef tool fill:#eef2f7,stroke:#5b6b82,color:#1f2937
@@ -1347,6 +1363,18 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <p><strong>틀렸다고 확신할 수 있는 것만</strong> problem으로 낸다. 화면 관례는 규칙 파일이 정한 수준대로 <code>error</code>면 problem, <code>warn</code>이면 <code>warnings</code>에 남기고 흐름은 막지 않는다. 확인할 수 없는 것은 <code>skipped</code>에 적는다. Java는 <code>compileJava</code>가 보므로 여기서 보지 않는다.</p>
 <p><strong>고치기(<code>fix</code>).</strong> 걸리면 같은 step 안에서 <code>sm-developer-agent</code>가 고치고 컴파일(step18)부터 다시 본다. 사람의 결정마다 1번이고, 그래도 남으면 설계서 크기 확인(step86)으로 간다.</p>
 <hr>
+<h3 id="구간-g-2-요청하지-않은-동작-변화-확인--step126step131">구간 G-2. 요청하지 않은 동작 변화 확인 — step126~step131</h3>
+<p>요구 명세, 완료 기준, 동작 검증은 모두 &quot;요청한 것&quot;에서 출발한다. 그래서 새 분기가 기존 조건보다 앞에 놓여, 원래 그 조건이 빼 두던 대상까지 새 처리를 받아도 걸리지 않는다. 이 구간은 반대로 바뀐 코드에서 출발한다.</p>
+<div class="wrap"><table>
+<tr><th>step</th><th>하는 일</th><th>다음</th></tr>
+<tr><td>개발이 바꾼 기존 코드 읽기 (step126)</td><td><code>overlayDiff</code>로 원본과 <code>dev-resources</code>를 비교한다. 지난 경고는 <code>clear</code>로 지운다</td><td>changed → step127 / unchanged·실패 → step130</td></tr>
+<tr><td>요청하지 않은 동작 변화 확인 (step127)</td><td><code>sm-side-effect-check-agent</code>가 원본의 조건마다 참·거짓일 때의 전과 후를 적고, 적용 범위(<code>scope</code>)와 처리 내용(<code>content</code>)을 따로 답한다</td><td>step128 / 실패 → step130</td></tr>
+<tr><td>적용 범위가 달라진 경우 고르기 (step128)</td><td>전에 하지 않던 처리를 하거나 하던 처리를 하지 않게 된 경우. 요청한 것처럼 보여도 고른다</td><td>step129</td></tr>
+<tr><td>요청에 없이 내용이 달라진 경우 고르기 (step129)</td><td>범위는 그대로인데 요청에 없는 처리 변화</td><td>step130</td></tr>
+<tr><td>동작 변화 확인 뒤 갈 곳 (step130)</td><td>검토 지적 보완에서 온 코드는 서버 검증을 거치지 않는다</td><td>개발·자동 수정 → step28 / 보완 → step19</td></tr>
+<tr><td>동작 변화를 확인하지 못함 표시 (step131)</td><td>컴파일(step18, 77)이나 자동 수정(step34)이 실패해 오는 곳. 고치기 전 코드의 경고를 지우고 확인하지 못했다고 남긴다</td><td>step19</td></tr>
+</table></div>
+<p>고른 두 목록은 개발완료 승인 화면의 맨 위에 보인다. 자동으로 고치게 하지 않는다. 요청이 원래 범위를 넓히는 일이면 맞게 고친 코드에도 경고가 뜨므로, 맞는지는 사람이 정한다.</p>
 <h3 id="구간-h-검증-수준-고르기--step28-step60-step61-step43-step64">구간 H. 검증 수준 고르기 — step28, step60, step61, step43, step64</h3>
 <p>모든 변경에 서버를 띄우고 화면을 누를 필요는 없다. 설계 승인(step13)이나 개발 승인(step19)에서 사람이 고른 검증 수준을 <strong>그 결정 뒤 첫 검증에만</strong> 적용한다. 자동 수정을 거쳐 다시 올 때는 서버 검증이다.</p>
 <div class="diagram"><pre class="mermaid">flowchart TD
@@ -1454,7 +1482,8 @@ step75 --&gt;|&quot;true&quot;| x_step19
 step75 --&gt;|&quot;false&quot;| step76
 step75 -.-&gt;|&quot;실패&quot;| x_step19
 step76 --&gt; step77
-step77 --&gt; x_step19
+step77 --&gt; x_step126
+step77 -.-&gt;|&quot;실패&quot;| x_step131
 x_step19([&quot;→ step19 개발완료 승인&quot;]):::ext
 classDef tool fill:#eef2f7,stroke:#5b6b82,color:#1f2937
 classDef route fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
@@ -1470,7 +1499,7 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td>step74</td><td><code>sm-change-reviewer-agent</code> (1.0.0, <code>reasoning: medium</code>, Tool 한도 15)</td><td><code>instruction: ${state.developApproval.comment:}</code>, <code>changed</code>, <code>diff</code>, <code>source_dir</code> → <code>changeReview</code> (<code>{report, howToCheck, notFixed}</code>)</td><td>step75 / step19</td></tr>
 <tr><td>step75</td><td><code>containsValue</code></td><td><code>changeReview.notFixed</code>가 <code>0</code>인가</td><td><code>&quot;true&quot;</code> step19, <code>&quot;false&quot;</code> step76 / step19</td></tr>
 <tr><td>step76</td><td><code>sm-developer-agent</code></td><td>사람의 의견, <code>check_result</code>(검토 의견), 이번에 바뀐 줄 → <code>reviewFix</code></td><td>step77 / step77</td></tr>
-<tr><td>step77</td><td><code>checkBuild</code></td><td><code>buildResult</code>, <code>compileError</code></td><td>step19 / step19</td></tr>
+<tr><td>step77</td><td><code>checkBuild</code></td><td><code>buildResult</code>, <code>compileError</code></td><td>step126 / step131</td></tr>
 </table></div>
 <ul>
 <li>검토 Agent는 읽기 Tool 셋(<code>readFileLines</code>, <code>searchInFiles</code>, <code>isFileExist</code>)만 쓴다. 개발 Agent의 설명(<code>reportedFixes</code>, 설계서 수정 이력)은 <strong>일부러 주지 않는다.</strong> 틀린 설명을 받으면 그대로 믿기 쉽다.</li>
@@ -1506,7 +1535,8 @@ step30 --&gt;|&quot;true&quot;| step34
 step30 --&gt;|&quot;false&quot;| x_step19
 step30 -.-&gt;|&quot;실패&quot;| x_step19
 step34 --&gt; x_step18
-step34 -.-&gt;|&quot;실패 · 한도 초과&quot;| x_step19
+step34 -.-&gt;|&quot;실패&quot;| x_step131
+step34 -.-&gt;|&quot;한도 초과&quot;| x_step19
 x_step18([&quot;→ step18 컴파일 확인(Java, JSP, 화면 빌드)&quot;]):::ext
 x_step19([&quot;→ step19 개발완료 승인&quot;]):::ext
 classDef tool fill:#eef2f7,stroke:#5b6b82,color:#1f2937
@@ -1628,7 +1658,7 @@ step34의 <code>limit</code>이 <strong>사람의 결정 하나마다 최대 2�
 <tr><td>종류</td><td>AGENT — <code>sm-auto-fix-agent</code> (2.9.0), <code>reasoning: high</code>, Tool 한도 120</td></tr>
 <tr><td>받는 값</td><td><code>base_dir</code>, <code>source_dir</code>, <code>project_id</code>, <code>revision</code>, <code>request</code>, <code>design</code>, <code>taskitems</code>, <code>boot_error: ${state.serverError:}</code>, <code>verification: ${state.verificationAll}</code>, <code>history</code>, <code>recent_changes: ${state.workChanges.diff:}</code></td></tr>
 <tr><td>남기는 값</td><td><code>autoFix</code> (<code>{causes, changes, unresolved}</code>)</td></tr>
-<tr><td>다음</td><td>step18 / 실패 → step19</td></tr>
+<tr><td>다음</td><td>step18 / 실패 → step131 / 한도 초과 → step19</td></tr>
 <tr><td>꼭 해야 하는 것</td><td><code>03-1.design.md</code>에 기록(<code>requiredWrites</code>)</td></tr>
 <tr><td>Skill</td><td>preload <code>troubleshooting</code>, <code>test-environment</code>, <code>browser-testing</code> / allowed <code>projects/${input.project_id}/**</code></td></tr>
 </table></div>
@@ -2006,7 +2036,7 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step14</td><td>43-설계서와 태스크아이템 목록 읽기</td><td>TOOL</td><td><code>readFiles</code></td><td>F</td><td>step16</td><td>step13</td></tr>
 <tr><td>step16</td><td>44-기존개발디렉토리초기화</td><td>TOOL</td><td><code>deleteDir</code></td><td>F</td><td>step65</td><td></td></tr>
 <tr><td>step17</td><td>50-개발</td><td>AGENT</td><td><code>sm-developer-agent</code></td><td>F</td><td>step66</td><td>FAIL</td></tr>
-<tr><td>step18</td><td>53-컴파일 확인(Java, JSP, 화면 빌드)</td><td>TOOL</td><td><code>checkBuild</code></td><td>G</td><td>step53</td><td>step19</td></tr>
+<tr><td>step18</td><td>53-컴파일 확인(Java, JSP, 화면 빌드)</td><td>TOOL</td><td><code>checkBuild</code></td><td>G</td><td>step53</td><td>step131</td></tr>
 <tr><td>step19</td><td>77-개발완료 승인</td><td>APPROVAL</td><td></td><td>J</td><td>승인(완료) END / 재개발(서버 검증)·재개발(기본 검증) step65 / 설계 수정 step25 / 요구사항 수정 step27 / 실패 FAIL</td><td></td></tr>
 <tr><td>step25</td><td>82-설계서 수정</td><td>AGENT</td><td><code>document-revise-agent</code></td><td>E</td><td>step50</td><td></td></tr>
 <tr><td>step26</td><td>84-영향도분석서 수정</td><td>AGENT</td><td><code>document-revise-agent</code></td><td>C</td><td>step78</td><td></td></tr>
@@ -2014,7 +2044,7 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step28</td><td>58-테스트할 리비전이 있는지</td><td>TOOL+routes</td><td><code>containsValue</code></td><td>H</td><td>true step60 / false step19</td><td>step19</td></tr>
 <tr><td>step29</td><td>63-테스트 서버 기동 확인</td><td>TOOL</td><td><code>startTestServer</code></td><td>I</td><td>step35</td><td>step30</td></tr>
 <tr><td>step30</td><td>67-기동 실패가 개발 결과 탓인지</td><td>TOOL+routes</td><td><code>containsValue</code></td><td>I</td><td>true step34 / false step19</td><td>step19</td></tr>
-<tr><td>step34</td><td>69-자동 수정</td><td>AGENT</td><td><code>sm-auto-fix-agent</code></td><td>I</td><td>step18</td><td>step19</td></tr>
+<tr><td>step34</td><td>69-자동 수정</td><td>AGENT</td><td><code>sm-auto-fix-agent</code></td><td>I</td><td>step18</td><td>step131 (한도 초과 step19)</td></tr>
 <tr><td>step35</td><td>64-동작 검증</td><td>AGENT</td><td><code>sm-verifier-agent</code></td><td>I</td><td>step62</td><td>step19</td></tr>
 <tr><td>step36</td><td>66-실패한 완료 기준이 있는지</td><td>TOOL+routes</td><td><code>containsValue</code></td><td>I</td><td>true step34 / false step19</td><td>step19</td></tr>
 <tr><td>step37</td><td>38-기존 설계서 맞춤</td><td>AGENT</td><td><code>document-revise-agent</code></td><td>E</td><td>step113</td><td></td></tr>
@@ -2043,13 +2073,13 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step74</td><td>71-변경 검토</td><td>AGENT</td><td><code>sm-change-reviewer-agent</code></td><td>H-2</td><td>step75</td><td>step19</td></tr>
 <tr><td>step75</td><td>72-안 고쳐진 항목이 없는지</td><td>TOOL+routes</td><td><code>containsValue</code></td><td>H-2</td><td>true step19 / false step76</td><td>step19</td></tr>
 <tr><td>step76</td><td>73-검토 지적 보완</td><td>AGENT</td><td><code>sm-developer-agent</code></td><td>H-2</td><td>step77</td><td>step77</td></tr>
-<tr><td>step77</td><td>74-보완 뒤 컴파일 확인(Java, JSP, 화면 빌드)</td><td>TOOL</td><td><code>checkBuild</code></td><td>H-2</td><td>step19</td><td>step19</td></tr>
+<tr><td>step77</td><td>74-보완 뒤 컴파일 확인(Java, JSP, 화면 빌드)</td><td>TOOL</td><td><code>checkBuild</code></td><td>H-2</td><td>step126</td><td>step131</td></tr>
 <tr><td>step78</td><td>19-승인 전 참고 기능 시작점 읽기</td><td>TOOL</td><td><code>readMarkdownSection</code></td><td>C-2</td><td>step79</td><td>step09</td></tr>
 <tr><td>step79</td><td>20-승인 전 참고 기능 코드 모으기</td><td>TOOL</td><td><code>knowledgeFeatureCode</code></td><td>C-2</td><td>step98</td><td>step98</td></tr>
 <tr><td>step80</td><td>05-앞선 실행의 문서 이어받기</td><td>TOOL</td><td><code>copyFiles</code></td><td>B</td><td>step85</td><td>FAIL</td></tr>
 <tr><td>step84</td><td>08-이어받은 요구 명세 맞춤</td><td>AGENT</td><td><code>sm-requirement-analyze-agent</code></td><td>B</td><td>step88</td><td></td></tr>
 <tr><td>step85</td><td>06-요구 명세를 새로 쓸지 맞출지</td><td>TOOL+routes</td><td><code>isFileExist</code></td><td>B</td><td>true step95 / false step03</td><td>FAIL</td></tr>
-<tr><td>step86</td><td>55-설계서 크기 확인</td><td>TOOL</td><td><code>checkDocuments</code></td><td>G</td><td>step28</td><td>step28</td></tr>
+<tr><td>step86</td><td>55-설계서 크기 확인</td><td>TOOL</td><td><code>checkDocuments</code></td><td>G</td><td>step126</td><td>step126</td></tr>
 <tr><td>step88</td><td>10-요구 명세 저장</td><td>TOOL</td><td><code>writeJson</code></td><td>B</td><td>step89</td><td>FAIL</td></tr>
 <tr><td>step89</td><td>11-요구 명세 연결 검사</td><td>TOOL</td><td><code>checkData</code></td><td>B</td><td>step125</td><td>step125</td></tr>
 <tr><td>step92</td><td>12-요구 명세 문서 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>B</td><td>step93</td><td>FAIL</td></tr>
@@ -2074,6 +2104,12 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step123</td><td>바꾸지 않는 행동 확인 결과</td><td>TOOL</td><td><code>checkData</code></td><td>C-2</td><td>step99</td><td>step99</td></tr>
 <tr><td>step124</td><td>동작 검증에서 확인 안 된 것 모으기</td><td>TOOL</td><td><code>checkData</code></td><td>I</td><td>step36</td><td>step36</td></tr>
 <tr><td>step125</td><td>규칙 행동의 데이터 범위 확인</td><td>AGENT</td><td><code>sm-data-scope-agent</code></td><td>B</td><td>step92</td><td>step92</td></tr>
+<tr><td>step126</td><td>개발이 바꾼 기존 코드 읽기</td><td>TOOL+routes</td><td><code>overlayDiff</code></td><td>G-2</td><td>changed step127 / unchanged step130</td><td>step130</td></tr>
+<tr><td>step127</td><td>요청하지 않은 동작 변화 확인</td><td>AGENT</td><td><code>sm-side-effect-check-agent</code></td><td>G-2</td><td>step128</td><td>step130</td></tr>
+<tr><td>step128</td><td>적용 범위가 달라진 경우 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>G-2</td><td>step129</td><td>step129</td></tr>
+<tr><td>step129</td><td>요청에 없이 내용이 달라진 경우 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>G-2</td><td>step130</td><td>step130</td></tr>
+<tr><td>step130</td><td>동작 변화 확인 뒤 갈 곳</td><td>TOOL+routes</td><td><code>routeValue</code></td><td>G-2</td><td>개발 step28 / changed step19</td><td>step19</td></tr>
+<tr><td>step131</td><td>동작 변화를 확인하지 못함 표시</td><td>TOOL</td><td><code>routeValue</code></td><td>G-2</td><td>step19</td><td>step19</td></tr>
 </table></div>
 <hr>
 <div class="note"><p>이 문서는 <code>sm-workflow.yml</code> <strong>2.24.1</strong> 기준이다. 노드를 더하거나 바꾸면 4장 지도, 해당 구간 그림, 7·8·10·13장 표를 함께 고친다.</p>
