@@ -177,6 +177,11 @@ public class SmAssistService extends BaseObject {
 		return view;
 	}
 
+	/** 도우미가 이 요청을 점검하거나 답을 만드는 중인지. 실행 상태에 잡히지 않는 일이라 요청 목록이 따로 묻습니다. */
+	public boolean isBusy(String requestId) {
+		return this.busy.contains(requestId);
+	}
+
 	/**
 	 * <pre>
 	 * 실행이 지금 승인에 도착한 때입니다. 그 전의 말은 같은 승인이어도 지난 대화로 접습니다.

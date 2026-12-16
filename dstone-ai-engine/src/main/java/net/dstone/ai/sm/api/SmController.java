@@ -133,6 +133,7 @@ public class SmController extends BaseObject {
 			if (!"requester".equals(who)) {
 				List<Map<String, Object>> runs = this.runService.runs((String) row.get("requestId"));
 				row.put("run", runs.isEmpty() ? null : this.runService.markActions(runs.subList(0, 1), row.get("status"), user).get(0));
+				row.put("assistBusy", Boolean.valueOf(this.assistService.isBusy((String) row.get("requestId"))));
 			}
 		}
 		return result;

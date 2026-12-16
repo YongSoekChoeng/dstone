@@ -535,7 +535,13 @@ document.addEventListener("DOMContentLoaded", function () {
 				from = at;
 			}
 		});
-		var result = { checked: from >= 0, issues: [], fixed: 0 };
+		var result = { checked: from >= 0, issues: [], fixed: 0, failure: null };
+		// 마지막 점검 뒤에 실패한 점검이 있으면 그 사유. 실패한 점검에는 문서 지문(docHashes)이 남는다(실패한 대화와 구분)
+		messages.slice(from + 1).forEach(function (message) {
+			if (message.kind === "failed" && (message.detail || {}).docHashes) {
+				result.failure = message.body;
+			}
+		});
 		messages.slice(Math.max(from, 0)).forEach(function (message) {
 			if (message.role === "user") {
 				return;
@@ -629,6 +635,12 @@ document.addEventListener("DOMContentLoaded", function () {
 				approveLink.hidden = !fixing;
 			}
 		}
+		if (found.failure) {
+			var reason = /\(원인: ([\s\S]*)\)\s*$/.exec(found.failure);
+			box.appendChild(el("div", { "class": "sm-warn", role: "alert" }, [
+				el("strong", { text: "방금 점검을 끝내지 못했습니다. 다시 점검해 주세요." }),
+				el("details", {}, [el("summary", { text: "원인" }), el("div", { "class": "sm-pre", text: reason ? reason[1] : found.failure })])]));
+		}
 		if (found.issues.length) {
 			box.appendChild(el("h4", { text: "승인하기 전에 고칠 것이 " + found.issues.length + "건 있습니다" }));
 			box.appendChild(el("p", { "class": "sm-muted", text: "고치지 않을 것은 체크를 풀어 주세요. 고치는 방법은 시스템이 정하고, 고친 뒤 다시 점검합니다." }));
@@ -649,7 +661,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			box.classList.add("sm-next-ok");
 			box.appendChild(el("h4", { text: found.fixed ? "✓ 짚은 것을 모두 고쳤습니다" : "✓ 점검에서 걸리는 것이 없습니다" }));
 			box.appendChild(el("p", { "class": "sm-muted", text: found.fixed ? "고친 문서를 한 번 더 점검하거나, 그대로 승인할 수 있습니다." : "문서를 확인했다면 승인해 주세요." }));
-		} else {
+		} else if (!found.failure) {
 			box.appendChild(el("h4", { text: "승인하기 전에 AI 점검을 받아 보세요" }));
 			box.appendChild(el("p", { "class": "sm-muted", text: "문서를 지금 시스템과 대조해 고칠 것이 있는지 찾아 줍니다. 1~5분 걸립니다." }));
 		}
@@ -659,7 +671,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		box.appendChild(extra);
 		if (!found.checked && !found.issues.length) {
-			actions.appendChild(button("점검하기", function () { DstoneSmAssist.check(); }));
+			actions.appendChild(button(found.failure ? "다시 점검하기" : "점검하기", function () { DstoneSmAssist.check(); }));
 			actions.appendChild(fixButton);
 			if (proceed) {
 				actions.appendChild(button("점검 없이 승인하기", approve, "link"));
@@ -670,7 +682,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				actions.appendChild(approveMain);
 				actions.appendChild(approveLink);
 			}
-			if (!found.issues.length && found.fixed) {
+			if (found.failure || (!found.issues.length && found.fixed)) {
 				actions.appendChild(button("다시 점검하기", function () { DstoneSmAssist.check(); }, "link"));
 			}
 		}
