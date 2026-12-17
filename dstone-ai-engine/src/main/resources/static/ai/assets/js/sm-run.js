@@ -522,7 +522,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			var next = nextSection(pending, other);
 			panel.insertBefore(next, panel.querySelector(".sm-step-block"));
 			// 답은 아래에서 적으므로 고치는 단추를 답 바로 밑에도 둡니다
-			answerBlock.appendChild(next.answerFix);
+			if (next.answerFix) {   // AI가 점검하거나 답하는 동안에는 고치는 단추가 없습니다
+				answerBlock.appendChild(next.answerFix);
+			}
 		} else if (!blocked) {
 			panel.appendChild(stepBlock(3, "결정하기", "고칠 것이 있으면 적고, 하나를 골라 보냅니다.", [choiceSection(pending, review, editable)]));
 			// 보내기 줄은 결정 상자 전체에서 화면 아래에 붙어, 확인하기·답하기를 보는 중에도 보인다
