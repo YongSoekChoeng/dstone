@@ -611,14 +611,11 @@ document.addEventListener("DOMContentLoaded", function () {
 			actions.push(button("AI에게 확인 맡기기", function () { askToVerify(route, groups); }));
 		}
 		var adminOnly = editable && !route && hiddenRoutes(pending).some(function (one) { return /재개발/.test(one) && /서버 검증/.test(one); });
-		var link = Object.keys(pending.links || {}).filter(function (name) { return /테스트 서버/.test(name); })[0];
-		if (link && pending.links[link]) {
-			actions.push(el("a", { "class": "cs-btn", href: pending.links[link], target: "_blank", rel: "noopener noreferrer", text: "내가 직접 해 볼게요" }));
-		}
 		return el("section", { "class": "sm-untested", "aria-label": "아직 확인하지 못한 것" }, [
 			el("h4", { text: "아직 확인하지 못한 것 " + groups.length + "가지" }),
 			el("p", { "class": "sm-muted", text: "코드가 틀렸다는 뜻이 아닙니다. 아래 이유로 실제로 돌려 보지 못했습니다. 확인하지 않고 완료하면 이 기능이 되는지 모르는 채로 끝납니다." })]
-			.concat(cards, adminOnly ? [el("p", { "class": "sm-untested-admin", text: "AI에게 대신 돌려 보게 하는 것은 관리자만 할 수 있습니다. 직접 해 보기 어려우면 관리자에게 '재개발(서버 검증)'을 요청해 주세요." })] : [],
+			.concat(cards, [el("p", { "class": "sm-untested-how", text: "'개발 결과 받기'의 [로컬에 반영]이나 ZIP으로 받아 내 PC에서 확인해 주세요."
+				+ (adminOnly ? " AI에게 대신 돌려 보게 하려면 관리자에게 '재개발(서버 검증)'을 요청하면 됩니다." : "") })],
 				actions.length ? [el("div", { "class": "sm-actions" }, actions)] : []));
 	}
 

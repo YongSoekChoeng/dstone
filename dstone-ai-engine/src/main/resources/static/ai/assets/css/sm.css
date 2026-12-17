@@ -478,4 +478,4 @@
 .sm-untested-card summary { cursor: pointer; color: #6b7280; font-size: 12.5px; }
 .sm-untested-card details ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
 .sm-untested .sm-actions { margin-top: 12px; }
-.sm-untested > p.sm-untested-admin { margin: 12px 0 0; font-size: 13px; }
+.sm-untested > p.sm-untested-how { margin: 12px 0 0; font-size: 13px; }
