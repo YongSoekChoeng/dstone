@@ -76,7 +76,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	/** 고치기와 승인을 '다음 할 일' 하나로 안내하는 단계 */
 	var GUIDED_STAGES = { impact: true, design: true, develop: true };
 	/** 결정 필요 사항의 답 가운데 문서를 고칠 일이 없는 것(빠른 답 단추의 글) */
-	var KEEP_ANSWER = /^(문서에 적힌 기본안\(임시안\)대로 합니다\.|이번에는 정하지 않습니다\.)/;
+	var KEEP_ANSWER = /^(문서에 적힌 기본안\(임시안\)대로 합니다\.|이번에는 정하지 않습니다\.(\s*결정 필요 사항에 남겨 주세요\.)?)$/;
 
 	// 왼쪽 메뉴에서 온 화면을 고른 것으로 보이게 한다
 	document.body.setAttribute("data-menu", page);
@@ -518,7 +518,11 @@ document.addEventListener("DOMContentLoaded", function () {
 			var choose = choiceSection(pending, review, editable);
 			var other = el("details", { "class": "sm-other-ways", open: otherOpen }, [el("summary", { text: "다른 방법 (결정을 직접 골라 보내기)" }), choose]);
 			other.ontoggle = function () { otherOpen = other.open; };
-			panel.insertBefore(nextSection(pending, other), panel.querySelector(".sm-step-block"));
+			var answerBlock = panel.querySelectorAll(".sm-step-block")[1];
+			var next = nextSection(pending, other);
+			panel.insertBefore(next, panel.querySelector(".sm-step-block"));
+			// 답은 아래에서 적으므로 고치는 단추를 답 바로 밑에도 둡니다
+			answerBlock.appendChild(next.answerFix);
 		} else if (!blocked) {
 			panel.appendChild(stepBlock(3, "결정하기", "고칠 것이 있으면 적고, 하나를 골라 보냅니다.", [choiceSection(pending, review, editable)]));
 			// 보내기 줄은 결정 상자 전체에서 화면 아래에 붙어, 확인하기·답하기를 보는 중에도 보인다
@@ -621,7 +625,12 @@ document.addEventListener("DOMContentLoaded", function () {
 			keepInput();
 			choiceApi.submit();
 		}
-		var fixButton = button("", function () { fixNow(found.issues.filter(function (issue) { return !skip[issue.key]; })); });
+		function fix() {
+			fixNow(found.issues.filter(function (issue) { return !skip[issue.key]; }));
+		}
+		var fixButton = button("", fix);
+		var answerButton = button("", fix);
+		box.answerFix = el("div", { "class": "sm-actions" }, [answerButton]);
 		var extra = el("textarea", { rows: 2, value: input.extra || "", "aria-label": "고칠 것 직접 적기",
 			placeholder: found.issues.length ? "더 고칠 것이 있으면 적어 주세요 (선택)" : "그래도 고칠 것이 있으면 적어 주세요",
 			oninput: function () {
@@ -643,6 +652,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			var fixing = count > 0 || answersNeedFix();
 			fixButton.textContent = count ? count + "건 고치기" : "적은 답대로 고치기";
 			fixButton.hidden = !fixing;
+			answerButton.textContent = fixButton.textContent;
+			box.answerFix.hidden = !answersNeedFix();
 			if (!found.checked && !found.issues.length) {
 				return;
 			}
