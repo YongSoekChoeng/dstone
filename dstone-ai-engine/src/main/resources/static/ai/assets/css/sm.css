@@ -466,3 +466,16 @@
 .sm-review-raw { max-height: 260px; overflow: auto; }
 .sm-review-more { margin: 10px 0; }
 .sm-review-more summary { cursor: pointer; color: var(--cs-muted); font-size: 13.5px; }
+
+/* 동작 검증에서 확인하지 못한 것: 무엇을, 왜, 어떻게 */
+.sm-untested { background: var(--cs-warning-soft); border-radius: var(--cs-radius); padding: 12px 14px; margin: 10px 0; }
+.sm-untested h4 { margin: 0 0 4px; }
+.sm-untested > p { margin: 0 0 10px; }
+.sm-untested-card { background: #fff; border-radius: var(--cs-radius); border-left: 3px solid var(--cs-warning); padding: 10px 12px; margin-top: 8px; }
+.sm-untested-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+.sm-untested-card dt { color: #6b7280; }
+.sm-untested-card dd { margin: 0; }
+.sm-untested-card summary { cursor: pointer; color: #6b7280; font-size: 12.5px; }
+.sm-untested-card details ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
+.sm-untested .sm-actions { margin-top: 12px; }
+.sm-untested > p.sm-untested-admin { margin: 12px 0 0; font-size: 13px; }

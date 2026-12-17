@@ -478,9 +478,25 @@ document.addEventListener("DOMContentLoaded", function () {
 				return el("div", {}, [name + ": ", el("a", { href: pending.links[name], target: "_blank", rel: "noopener noreferrer", text: pending.links[name] })]);
 			})));
 		}
+		// 동작 검증에서 못 해 본 기준은 번호 줄 대신 '무엇을, 왜 못 했고, 어떻게 하면 되는지' 카드로 보입니다
+		var untested = review ? [] : untestedGroups(pending);
+		var shown = {};
+		untested.forEach(function (group) {
+			group.items.forEach(function (item) { shown[item.id] = true; });
+		});
+		var linesOf = function (name) {
+			return pending.notes[name].filter(function (line) {
+				var found = BLOCKED_NOTE.exec(line);
+				return !found || !shown[found[1].trim()];
+			});
+		};
+		notes = notes.filter(function (name) { return linesOf(name).length; });
+		if (untested.length) {
+			check.push(untestedSection(pending, untested, editable));
+		}
 		if (notes.length) {
 			check.push(el("div", { "class": "sm-warn" }, notes.map(function (name) {
-				return el("div", {}, [el("strong", { text: name }), el("ul", { "class": "sm-check-list" }, pending.notes[name].map(function (line) {
+				return el("div", {}, [el("strong", { text: name }), el("ul", { "class": "sm-check-list" }, linesOf(name).map(function (line) {
 					return el("li", {}, [el("span", { "class": "sm-pre", text: line }), editable ? el("span", { "class": "sm-check-actions" }, [
 						guided(blocked, review) ? button("고칠 것에 넣기", function () { addToExtra(line); }, "link")
 							: button("의견에 넣기", function () { addToComment(line); }, "link"),
@@ -534,6 +550,103 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		}
 		return panel;
+	}
+
+	/* ---------- 확인하지 못한 것 ---------- */
+
+	var BLOCKED_NOTE = /^확인하지 못한 기준\(BLOCKED[^)]*\):\s*(.+)$/;
+
+	/**
+	 * <pre>
+	 * 이 승인의 경고에 '확인하지 못한 기준'으로 올라온 것을 검증 결과(state.verificationAll)에서 찾아 기능별로 묶습니다.
+	 * B-05와 그 예시 B-05-예1, B-05-예2는 한 묶음입니다. 검증 결과를 찾지 못한 기준은 원래 경고 줄로 남습니다.
+	 * </pre>
+	 */
+	function untestedGroups(pending) {
+		var state = detail.context && detail.context.state || {};
+		var all = Array.isArray(state.verificationAll) ? state.verificationAll : [];
+		var noted = {};
+		Object.keys(pending.notes || {}).forEach(function (name) {
+			pending.notes[name].forEach(function (line) {
+				var found = BLOCKED_NOTE.exec(line);
+				if (found) {
+					noted[found[1].trim()] = true;
+				}
+			});
+		});
+		var groups = [];
+		var byKey = {};
+		all.forEach(function (item) {
+			if (!item || item.result !== "BLOCKED" || !noted[item.id] || !item.task) {
+				return;
+			}
+			var key = String(item.id).replace(/-예\d+$/, "");
+			if (!byKey.hasOwnProperty(key)) {
+				byKey[key] = { key: key, items: [], head: item };
+				groups.push(byKey[key]);
+			}
+			byKey[key].items.push(item);
+			if (item.id === key) {
+				byKey[key].head = item;
+			}
+		});
+		return groups;
+	}
+
+	function untestedSection(pending, groups, editable) {
+		var cards = groups.map(function (group) {
+			var head = group.head;
+			return el("div", { "class": "sm-untested-card" }, [
+				el("b", { text: head.task }),
+				el("dl", {}, [el("dt", { text: "못 한 이유" }), el("dd", { text: head.blockedReason || "적힌 이유가 없습니다." })]
+					.concat(head.remedy ? [el("dt", { text: "해 볼 방법" }), el("dd", { text: head.remedy })] : [])),
+				el("details", {}, [el("summary", { text: "관련 기준 " + group.items.length + "개 (" + group.key + ")" }),
+					el("ul", {}, group.items.map(function (item) { return el("li", { text: item.id + "  " + item.task }); }))])]);
+		});
+		var actions = [];
+		var route = (pending.routes || []).filter(function (one) {
+			return /재개발/.test(one) && /서버 검증/.test(one) && hiddenRoutes(pending).indexOf(one) < 0;
+		})[0];
+		if (editable && route) {
+			actions.push(button("AI에게 확인 맡기기", function () { askToVerify(route, groups); }));
+		}
+		var adminOnly = editable && !route && hiddenRoutes(pending).some(function (one) { return /재개발/.test(one) && /서버 검증/.test(one); });
+		var link = Object.keys(pending.links || {}).filter(function (name) { return /테스트 서버/.test(name); })[0];
+		if (link && pending.links[link]) {
+			actions.push(el("a", { "class": "cs-btn", href: pending.links[link], target: "_blank", rel: "noopener noreferrer", text: "내가 직접 해 볼게요" }));
+		}
+		return el("section", { "class": "sm-untested", "aria-label": "아직 확인하지 못한 것" }, [
+			el("h4", { text: "아직 확인하지 못한 것 " + groups.length + "가지" }),
+			el("p", { "class": "sm-muted", text: "코드가 틀렸다는 뜻이 아닙니다. 아래 이유로 실제로 돌려 보지 못했습니다. 확인하지 않고 완료하면 이 기능이 되는지 모르는 채로 끝납니다." })]
+			.concat(cards, adminOnly ? [el("p", { "class": "sm-untested-admin", text: "AI에게 대신 돌려 보게 하는 것은 관리자만 할 수 있습니다. 직접 해 보기 어려우면 관리자에게 '재개발(서버 검증)'을 요청해 주세요." })] : [],
+				actions.length ? [el("div", { "class": "sm-actions" }, actions)] : []));
+	}
+
+	/** 못 해 본 기준을 의견에 담아 '재개발(서버 검증)'으로 보냅니다. 보내기 전에 늘 있는 확인 창이 한 번 뜹니다 */
+	function askToVerify(route, groups) {
+		if (!choiceApi) {
+			Sm.toast("잠시 뒤에 다시 눌러 주세요.");
+			return;
+		}
+		var text = ["코드를 새로 고치라는 뜻이 아닙니다. 아래 기준을 실제로 실행해서 확인해 주세요.",
+			"필요한 데이터는 DB에 직접 넣지 말고, 이 시스템의 화면에서 선행 업무를 요청한 순서대로 실행해 만들어 주세요.",
+			"그래도 실행할 수 없는 기준은 어디까지 해 봤는지 적어 주세요."];
+		groups.forEach(function (group) {
+			text.push("", "- " + group.head.task + " (" + group.items.map(function (item) { return item.id; }).join(", ") + ")");
+			if (group.head.blockedReason) {
+				text.push("  지난번에 못 한 이유: " + group.head.blockedReason);
+			}
+		});
+		var before = { choice: input.choice, comment: input.comment };
+		input.choice = route;
+		input.comment = text.join("\n");
+		choiceApi.submit({
+			onCancel: function () {
+				input.choice = before.choice;
+				input.comment = before.comment;
+				keepInput();
+			}
+		});
 	}
 
 	/* ---------- 다음 할 일 ---------- */

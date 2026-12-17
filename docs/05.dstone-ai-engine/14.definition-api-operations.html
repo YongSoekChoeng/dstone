@@ -809,6 +809,8 @@
 </li>
 <li><p><strong>확인 창</strong>: 지우기·요청 취소·확정 요청·설계 시작·분석 시작·반려·결정 보내기·문서 반영처럼 되돌리기 어려운 일은 브라우저 기본 <code>confirm</code>/<code>prompt</code> 대신 <code>Sm.confirmBox</code>/<code>Sm.promptBox</code>(<code>sm-common.js</code>)로 묻는다. 무엇이 일어나는지, 누가 이어받는지를 줄로 적는다.</p>
 </li>
+<li><p><strong>확인하지 못한 것</strong>(<code>sm-run.js</code> <code>untestedSection</code>): 승인 안내의 '확인하지 못한 기준(BLOCKED)' 줄은 번호만 있어서, 화면이 검증 결과(<code>state.verificationAll</code>)를 찾아 기능별 카드로 보인다. 카드에는 무엇을, 못 한 이유(<code>blockedReason</code>), 해 볼 방법(<code>remedy</code>)이 나오고 예시 기준(<code>B-05-예1</code>)은 그 기능(<code>B-05</code>) 카드에 묶인다. [AI에게 확인 맡기기]는 못 해 본 기준을 의견에 담아 서버 검증 재개발을 보내며(보내기 전 확인 창), 그 결정이 관리자 전용이면 버튼 대신 관리자에게 요청하라는 안내가 나온다. 검증 결과를 찾지 못한 기준은 원래 경고 줄로 남는다.</p>
+</li>
 <li><p><strong>도우미 자리</strong>: 작성·검토·결정 화면 모두 오른쪽 같은 자리(폭 <code>--sm-helper-width</code> 420px, <code>sm.css</code>)에 두고, 입력칸은 4줄, [보내기]는 입력칸 아래다. AI 작업 중이거나 다른 사람 차례여도 칸은 남기고 지금 물어볼 수 없는 이유를 보인다. 화면 곳곳의 [도우미에게 묻기]는 입력칸에 질문을 채우기만 하고 보내는 것은 사람이다. 점검이 끝나면 알리고, 도우미 칸 위에 이 단계에서 짚은 것과 반영한 것의 수를 보인다.</p>
 </li>
 <li><p><strong>담당자 후보</strong>는 해당 메뉴(<code>SM_OPS_REVIEW</code>, <code>SM_OPS_DESIGN</code>, <code>SM_DEV_WORK</code>)를 볼 수 있는 사용자다.</p>
