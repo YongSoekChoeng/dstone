@@ -160,3 +160,11 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 원인 둘: 영향도분석서 줄이 "`절대경로` (계약 목록, `/ctr/contracts`)"라서 괄호 설명 안의 쉼표에서 줄이 갈려 `/ctr/contracts`)` 같은 조각이 시작점이 됐고, 절대경로는 분석 결과(상대경로만 있음)에서 찾지 못했다.
 - 고침: `KnowledgeFeatureTool.splitEntries`가 공백 뒤 괄호 설명을 먼저 뺀다(`(group)/page.tsx` 같은 경로는 그대로). `relativeToRoot`가 sourceRoot 아래 절대경로를 상대경로로 바꾼다(`\`·`/`와 대소문자 무시). 단위 테스트 2건 추가(8건 통과).
 - 확인: 실행 중인 엔진은 Windows 쪽이라 새 코드가 반영되려면 재시작해야 한다. 같은 요청을 다시 돌려 "33-참고 기능 코드 모으기"가 통과하는지 확인할 것.
+
+## 2026-12-17 sm-workflow 4.1.0 — 계획을 둘로, 지시 상충 정리 (REQ-20261217-001)
+
+- 변경 대상 표(기존 것)와 구분 표의 신규·재사용·연결(새로 만듦)을 둘 다 계획으로 읽는다: step146·147 추가, `sm-scenario-walk-agent` 1.3.0(`kinds`), `lens-done`·`lens-unchanged`, step145 fix 지시.
+- `knowledgeCheckTargets`: 같은 대상 두 줄이면 합치라고 알림, 새 테이블·메소드 안내 문구를 영향도 규칙에 맞춤.
+- `document-writing` 임시안 규칙, `sm-analyze-impact-agent` 2.11.0, `sm-architect-agent` 3.2.1("영향도분석서 어디에도 없는 파일").
+- Tool 한도 숫자를 프롬프트 본문에서 빼고 엔진이 알림(`EnginePrompt.toolBudget`). data-scope 1.1.1, impact-judge 1.5.1, change-reviewer 1.0.1, design-assist 1.7.2.
+- 측정은 `ai-engine-scenario-redesign.md` 8절.

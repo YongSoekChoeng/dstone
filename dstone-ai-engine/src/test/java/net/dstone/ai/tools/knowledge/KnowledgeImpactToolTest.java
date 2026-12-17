@@ -251,6 +251,39 @@ public class KnowledgeImpactToolTest {
 	}
 
 	@Test
+	@SuppressWarnings("unchecked")
+	void 같은_대상이_두_줄이면_합치라고_고칠_것에_적는다() {
+		// 실제로 있었던 모양(2026-12-17): 같은 SQL에 '제외'(T-02)와 '포함'(T-04) 두 줄. FILE은 고칠 파일로 가린다(경로 구분자·대소문자 무시)
+		List<Map<String, Object>> targets = new ArrayList<Map<String, Object>>();
+		targets.add(target("T-01", "COLUMN", "TB_ORDER.AMT", "", "금액을 다시 계산"));
+		targets.add(target("T-02", "STATEMENT", "Order.updateAmt", "", "정지 계약을 뺀다"));
+		targets.add(target("T-03", "FILE", "", "src/web/order.jsp", "표시 칸을 더한다"));
+		targets.add(target("T-04", "STATEMENT", "Order.updateAmt", "", "정지 계약도 넣는다"));
+		targets.add(target("T-05", "FILE", "-", "src\\web\\order.jsp", "버튼을 더한다"));
+		Map<String, Object> result = this.tool(new FakeClient()).knowledgeCheckTargets("myApp", targets, null);
+		assertThat(result.get("ok")).isEqualTo(Boolean.FALSE);
+		List<String> problems = (List<String>) result.get("problems");
+		assertThat(problems).hasSize(2);
+		assertThat(problems.get(0)).startsWith("T-02, T-04 STATEMENT Order.updateAmt: 같은 대상이 2줄에 있습니다. 한 줄로 합치고");
+		assertThat(problems.get(1)).startsWith("T-03, T-05 FILE src/web/order.jsp: 같은 대상이 2줄에 있습니다.");
+		assertThat((String) result.get("feedback")).contains("어느 쪽인지 정할 수 없으면 임시안을 적고 '결정 필요 사항'에 올리세요");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void 없는_테이블과_메소드는_새로_만드는_것이면_어떻게_적을지_알린다() {
+		// 영향도 Agent의 규칙과 같은 말: 새 테이블은 이 표에 적지 않고, 기존 파일에 더하는 새 메소드는 그 파일을 FILE로 적는다
+		List<Map<String, Object>> targets = new ArrayList<Map<String, Object>>();
+		targets.add(target("T-01", "TABLE", "TB_NEW", "", ""));
+		targets.add(target("T-02", "METHOD", "z.PaymentService#release", "", ""));
+		Map<String, Object> result = this.tool(new FakeClient()).knowledgeCheckTargets("myApp", targets, null);
+		List<String> problems = (List<String>) result.get("problems");
+		assertThat(problems).hasSize(2);
+		assertThat(problems.get(0)).endsWith("새로 만드는 테이블이면 이 표에서 빼세요(새로 만드는 것은 '## 구분' 표의 신규로 다룹니다).");
+		assertThat(problems.get(1)).endsWith("기존 파일에 새로 만드는 메소드면 그 파일을 FILE로 적으세요.");
+	}
+
+	@Test
 	void 걸린_것이_없으면_ok이고_고칠_글은_비어_있다() {
 		List<Map<String, Object>> targets = new ArrayList<Map<String, Object>>();
 		targets.add(target("T-01", "COLUMN", "TB_ORDER.AMT", "", "금액을 다시 계산"));

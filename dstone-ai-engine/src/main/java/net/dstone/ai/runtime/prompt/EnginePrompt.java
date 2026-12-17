@@ -87,6 +87,35 @@ public final class EnginePrompt {
 		, "- JSON 하나만 답합니다. 설명과 코드펜스를 붙이지 않습니다."
 	);
 
+	/**
+	 * <pre>
+	 * Tool이 붙는 호출에 덧붙이는 Tool 호출 한도 안내입니다. 한도는 엔진이 실제로 쓰는 값(step의 maxToolCalls, 없으면 Agent 정의)입니다.
+	 * 한도 숫자를 Agent 파일이나 Skill 글에 적으면 정의의 maxToolCalls와 두 곳이 되어, 한쪽만 고쳤을 때 어긋납니다(2026-12-17).
+	 * 그래서 숫자는 엔진이 여기서 한 번만 알리고, 정의 글에는 적지 않습니다. 남은 횟수가 적어지면 Tool 결과 끝에 안내가 또 붙습니다.
+	 * </pre>
+	 *
+	 * @param maxCalls 이번 호출의 Tool 호출 한도
+	 */
+	public static String toolBudget(int maxCalls) {
+		return "- 이번 일에서 Tool은 모두 " + maxCalls + "번까지 부를 수 있습니다. 남은 횟수가 적어지면 Tool 결과 끝에 안내가 붙습니다.";
+	}
+
+	/**
+	 * 부르는 쪽이 넘긴 규칙 뒤에 다른 규칙을 잇습니다. 둘 중 비어 있는 것은 빼고 잇습니다.
+	 *
+	 * @param first  앞 규칙. 없으면 null
+	 * @param second 뒤 규칙. 없으면 null
+	 */
+	public static String join(String first, String second) {
+		if (StringUtil.isEmpty(first)) {
+			return second;
+		}
+		if (StringUtil.isEmpty(second)) {
+			return first;
+		}
+		return first + "\n" + second;
+	}
+
 	/** 엔진 규칙 구간의 머리말입니다. 뒤에 오는 업무 지시(Agent 파일 본문)보다 이 규칙이 먼저라는 점을 밝힙니다. */
 	private static final String HEADER = "[엔진 규칙]\n아래 규칙은 이 시스템이 정한 것이며, 뒤에 오는 [업무 지시]와 충돌하면 이 규칙을 따릅니다.";
 

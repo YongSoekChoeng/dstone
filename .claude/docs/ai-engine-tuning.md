@@ -286,3 +286,10 @@ The long runs are not the Skill: the 877 s run had two calls of 303 s / 345 s wi
 **고친 것.** `RunawayRetryAdvisor`가 빈 답 라운드를 버릴 때 `-SILENT.log`(finishReason=STOP)를 남기고, 기록 머리에 추론 글 안의 Tool 호출 모양 수(`<tool_call>` 또는 `"arguments":`)를 적는다. 0이 아니면 (1)이다. `RunawayRetryAdvisorTest` +1.
 
 **다음.** (1)이면 생각 끝의 Tool 호출을 꺼내 실행해 라운드를 살리고, (2)면 분석서의 '현재 코드' 절을 Tool이 채워 한 번에 쓰는 글을 줄인다. 재현은 Windows 엔진의 step 재현테스트로 같은 입력을 여러 번 돌려 본다(WSL 엔진은 `C:\` 경로를 격리 사본에 잇지 못한다).
+
+## 2026-12-17: 출력 한도 맴돎의 원인은 지시 상충 (REQ-20261217-001, sm-workflow 4.1.0)
+
+- Tool 한도에 걸린 것처럼 보였지만 실제로는 출력 한도(RUNAWAY)였다. 영향도 Agent 1번, walk Agent 3번에 빈 답 1번이었고 guard_hits는 0이었다. 영향도 Agent는 "새 상태 코드냐 별도 테이블이냐"를 31만 자 동안 되풀이했다.
+- forEach 스레드의 RUNAWAY·SILENT 로그는 실행 폴더가 아니라 `llm/YYYYMMDD/` 바로 아래에 남는다(ExecContext가 스레드를 넘지 못함). 찾을 때 두 곳을 다 본다.
+- 원인과 고친 것, 3회 재현 결과는 `ai-engine-scenario-redesign.md` 8절. 재현 3회에서 walk 출력 한도 0번, 영향도 1번(다시 불러 이어짐).
+- Tool 한도 숫자는 이제 정의 설정 한 곳에만 있고, 엔진이 시스템 프롬프트에 알린다.

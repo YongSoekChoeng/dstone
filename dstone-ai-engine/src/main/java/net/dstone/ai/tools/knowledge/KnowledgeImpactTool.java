@@ -48,7 +48,8 @@ import net.dstone.common.utils.StringUtil;
  * 앱도 Workflow도 모릅니다. 대상·상한·파일 경로는 모두 인자로 받습니다.
  *
  * knowledgeCheckTargets는 그 앞에서 변경 대상 목록을 분석 결과에 비추어 검사합니다.
- *   이름이 분석 결과에 있는지, 줄 수가 상한 안인지는 문제로, TABLE인데 '바뀌는 것'에 그 테이블의 칸 이름이 있으면 알림으로 냅니다.
+ *   이름이 분석 결과에 없거나 같은 대상이 두 줄에 있으면 문제로, TABLE인데 '바뀌는 것'에 그 테이블의 칸 이름이 있으면 알림으로 냅니다.
+ *   줄 수가 상한을 넘는 것은 사람에게 보일 notice로만 적습니다.
  *   고쳐 주지는 않습니다. 결과 글(feedback)을 Agent에 넘겨 Agent가 고칩니다.
  *   (영향도 Agent가 칸 하나가 바뀌는데 TABLE 통째로 적은 것이 6회 중 5회, 없는 테이블 이름 1회. HI-Japan 측정, 2026-12-09)
  * </pre>
@@ -291,7 +292,7 @@ public class KnowledgeImpactTool extends BaseObject {
 
 	@ReplaySafe
 	@Tool(description = "변경 대상 목록(targets: {id, kind, target, change?})을 dstone-knowledge 분석 결과에 비추어 검사한다. "
-		+ "TABLE·COLUMN·STATEMENT·METHOD·TYPE 이름이 분석 결과에 있는지(문제), TABLE인데 change에 그 테이블의 칸 이름이 있는지(알림)를 본다. FILE은 보지 않는다. "
+		+ "TABLE·COLUMN·STATEMENT·METHOD·TYPE 이름이 분석 결과에 있는지(문제), TABLE인데 change에 그 테이블의 칸 이름이 있는지(알림), 같은 대상(FILE은 고칠 파일)이 두 줄 이상인지(문제)를 본다. FILE은 이름을 보지 않는다. "
 		+ "줄 수가 maxRows를 넘는지는 문제로 세지 않고 notice에만 적는다(어느 줄을 뺄지는 기계가 정할 수 없다). "
 		+ "결과 {success, ok(문제·알림이 하나도 없으면 true), route(ok면 ok, 아니면 problem), problems, hints, feedback(고칠 사람에게 줄 글. ok면 빈 글), rows, overLimit, notice(줄 수가 넘으면 사람에게 보일 글, 아니면 빈 글)}")
 	public Map<String, Object> knowledgeCheckTargets(
@@ -313,6 +314,9 @@ public class KnowledgeImpactTool extends BaseObject {
 
 		List<String> problems = new ArrayList<String>();
 		List<String> hints = new ArrayList<String>();
+		// 같은 대상이 두 줄에 나오면 고칠 것으로 알린다. 고치기 Agent가 기존 줄을 두고 반대 내용의 줄을 더한 적이 있다
+		// (2026-12-17, T-02 '정지 계약 제외'와 T-04 '정지 계약 포함'이 같은 SQL). 두 줄이면 뒤 단계는 어느 쪽이 계획인지 알 수 없다.
+		this.checkDuplicates(targetList, problems);
 		int rows = 0;
 		for (int i = 0; i < targetList.size(); i++) {
 			Map<String, Object> target = targetList.get(i);
@@ -339,7 +343,7 @@ public class KnowledgeImpactTool extends BaseObject {
 					List<String> ids = new ArrayList<String>();
 					String error = this.resolveMethods(revisionId, name, ids);
 					if (error != null) {
-						problems.add(label + ": " + error + " 새로 만드는 메소드면 FILE로 적으세요.");
+						problems.add(label + ": " + error + " 기존 파일에 새로 만드는 메소드면 그 파일을 FILE로 적으세요.");
 					}
 				} else if ("TYPE".equals(kind)) {
 					this.checkType(revisionId, name, label, problems);
@@ -389,6 +393,41 @@ public class KnowledgeImpactTool extends BaseObject {
 
 	/**
 	 * <pre>
+	 * 같은 대상을 적은 줄이 둘 이상이면 문제로 적습니다.
+	 * 대상은 종류와 이름으로 가립니다(대소문자 무시). FILE은 대상 칸이 비어 있으므로 고칠 파일로 가립니다.
+	 * 줄마다 바뀌는 것이 서로 어긋날 수 있으므로, 한 줄로 합치면서 어느 쪽이 맞는지 정하라고 적습니다.
+	 * </pre>
+	 */
+	private void checkDuplicates(List<Map<String, Object>> targetList, List<String> problems) {
+		Map<String, List<String>> idsByTarget = new LinkedHashMap<String, List<String>>();
+		Map<String, String> labelByTarget = new LinkedHashMap<String, String>();
+		for (int i = 0; i < targetList.size(); i++) {
+			Map<String, Object> target = targetList.get(i);
+			String kind = text(target.get("kind")).toUpperCase(Locale.ROOT);
+			String name = "FILE".equals(kind) ? text(target.get("file")) : text(target.get("target"));
+			if (name.length() == 0 || "-".equals(name)) {
+				continue;
+			}
+			String key = kind + " " + name.replace('\\', '/').toUpperCase(Locale.ROOT);
+			List<String> ids = idsByTarget.get(key);
+			if (ids == null) {
+				ids = new ArrayList<String>();
+				idsByTarget.put(key, ids);
+				labelByTarget.put(key, kind + " " + name);
+			}
+			ids.add(idOf(target, i));
+		}
+		for (Map.Entry<String, List<String>> entry : idsByTarget.entrySet()) {
+			if (entry.getValue().size() > 1) {
+				problems.add(String.join(", ", entry.getValue()) + " " + labelByTarget.get(entry.getKey()) + ": 같은 대상이 " + entry.getValue().size()
+					+ "줄에 있습니다. 한 줄로 합치고 행동 ID와 바뀌는 것을 함께 적으세요. 줄마다 바뀌는 것이 서로 어긋나면 합친 줄에는 맞는 쪽 하나만 적고, "
+					+ "어느 쪽인지 정할 수 없으면 임시안을 적고 '결정 필요 사항'에 올리세요. 없앤 줄의 ID를 가리키는 다른 표의 칸도 합친 줄의 ID로 바꾸세요.");
+			}
+		}
+	}
+
+	/**
+	 * <pre>
 	 * TABLE 대상: 그 테이블을 쓰는 SQL이 분석 결과에 있는지 봅니다.
 	 * 있으면 '바뀌는 것'(change) 글에 그 테이블의 칸 이름이 낱말로 들어 있는지 보고, 있으면 COLUMN으로 좁히라고 알립니다.
 	 * TABLE 통째로 적으면 그 테이블을 읽는 곳이 모두 후보가 되어 판정이 바뀌지 않는 칸을 읽는 곳에 쓰입니다.
@@ -398,7 +437,7 @@ public class KnowledgeImpactTool extends BaseObject {
 			throws KnowledgeCallException {
 		Set<String> columns = this.columnsOf(revisionId, table);
 		if (columns == null) {
-			problems.add(label + ": 분석 결과에 이 테이블을 쓰는 SQL이 없습니다. 이름을 확인하세요. 새로 만드는 테이블이면 FILE(DDL)로 적으세요.");
+			problems.add(label + ": 분석 결과에 이 테이블을 쓰는 SQL이 없습니다. 이름을 확인하세요. 새로 만드는 테이블이면 이 표에서 빼세요(새로 만드는 것은 '## 구분' 표의 신규로 다룹니다).");
 			return;
 		}
 		List<String> named = new ArrayList<String>();

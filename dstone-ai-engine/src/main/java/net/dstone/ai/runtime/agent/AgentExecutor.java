@@ -719,10 +719,8 @@ public class AgentExecutor extends BaseObject {
 			  없는 값은 빈 글자가 됩니다(${input.필드:기본값}이면 기본값).
 			- 이번에 처리할 데이터(input)는 사용자 메시지로도 함께 들어갑니다.
 		************************************************************************/
+		//   시스템 프롬프트는 4번에서 Tool 호출 한도를 정한 뒤에 붙입니다. Tool이 붙으면 그 한도를 엔진 규칙에 한 줄로 알리기 때문입니다.
 		String taskPrompt = this.taskPromptOf(agent, input, stepRef);
-		String systemPrompt = EnginePrompt.compose(engineRule, taskPrompt);
-		this.snapshotRecorder.prompt(stepRef, agent.id(), "system", systemPrompt);
-		spec = spec.system(systemPrompt);
 
 		/************************************************************************
 		4. Tool, Skill, Sub Agent를 붙입니다.
@@ -793,6 +791,12 @@ public class AgentExecutor extends BaseObject {
 			// Sub Agent와 TaskOutput은 세지 않습니다. 다만 사이에 불렸으면 "연달아"가 끊기도록 셈을 처음부터 다시 하게 감쌉니다.
 			callbacks.add(new RepeatCallGuardCallback(subAgentCallback, repeatTracker, agent.id(), true, 0, 0));
 		}
+		// 3번의 시스템 프롬프트를 여기서 붙입니다. 횟수를 세는 Tool이 하나라도 있으면 그 한도를 엔진 규칙에 알립니다(EnginePrompt.toolBudget()).
+		String rule = budgetedTools.isEmpty() ? engineRule : EnginePrompt.join(engineRule, EnginePrompt.toolBudget(maxCalls));
+		String systemPrompt = EnginePrompt.compose(rule, taskPrompt);
+		this.snapshotRecorder.prompt(stepRef, agent.id(), "system", systemPrompt);
+		spec = spec.system(systemPrompt);
+
 		if (!callbacks.isEmpty()) {
 			spec = spec.toolCallbacks(callbacks);
 			spec = spec.toolContext(StepRef.toolContextOf(caller, stepRef));

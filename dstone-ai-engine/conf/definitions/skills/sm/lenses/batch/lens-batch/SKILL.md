@@ -2,7 +2,7 @@
 # sm-scenario-walk-agent가 '옆의 건' 관점으로 따라가 볼 때만 붙는 Skill입니다(skills.allowed의 sm/lenses/${input.lens}/**, preload: true).
 # 관점을 더할 때는 sm/lenses 아래에 폴더 하나와 Skill 하나를 더하고, sm-workflow의 시나리오 만들기(step140)에 부분 하나를 더합니다.
 name: lens-batch
-description: 규칙이 한 건을 막을 때 같이 처리되던 다른 건까지 멈추는지 따라가 보는 관점. 판정, Tool 한도, 승인 화면에 올릴 글의 모양.
+description: 규칙이 한 건을 막을 때 같이 처리되던 다른 건까지 멈추는지 따라가 보는 관점. 판정과 승인 화면에 올릴 글의 모양.
 preload: true
 ---
 ## 옆의 건
@@ -20,7 +20,7 @@ preload: true
 2. changes와 behavior에서 막게 될 기존 메소드를 찾는다. knowledgeFindMethods로 찾고 knowledgeCallers로 진입점까지 거슬러 올라간다.
 3. 올라가는 길마다 부르는 메소드를 readFileLines로 읽는다(source_dir에 붙인 절대경로, 줄 범위를 꼭 준다). 진입점이 여럿이면 길마다 따로 본다. 한 길이 괜찮아도 다른 길은 다를 수 있다.
 4. 길마다 셋을 본다: 요청 한 번이 몇 건을 처리하나(반복, 목록), 그 건들이 한 트랜잭션인가, 한 건의 예외를 중간에서 잡고 넘어가나. 막는 자리보다 앞이나 뒤에서 같이 하는 다른 일도 되돌아가는지 본다.
-5. 판정에 필요한 사실을 얻으면 멈추고 답한다. 이 관점의 Tool 호출은 14번까지다.
+5. 판정에 필요한 사실을 얻으면 멈추고 답한다.
 
 판정
 - 안 됨: 읽은 코드에서, 한 건이 막히면 다른 건이나 다른 일이 처리되지 않거나 되돌아가는 길이 하나라도 있다. kind는 업무 결정.
