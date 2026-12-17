@@ -1,0 +1,1235 @@
+# localcommandcaveatTh
+
+> 생성일시: 2026-12-17 11:10
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/clear</command-name>
+            <command-message>clear</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+dstone-ai-engine 를 진행하고 있어.
+REQ-20261217-001 요청진행을 추적해줘.
+중간중간에 내가 물어볼 내용이 있을 것 같아.
+
+---
+
+## 답변
+
+먼저 이 요청이 어디서 돌고 있는지와 현재 상태부터 확인하겠습니다. 조회만 하고 아무것도 건드리지 않습니다.
+
+---
+
+## 답변
+
+REQ-20261217-001을 찾았습니다. 지금은 **고객이 요청서를 작성하는 중**이고, Workflow는 아직 돌지 않았습니다. (08:19 기준)
+
+## 현재 상태
+
+| 항목 | 값 |
+|---|---|
+| 제목 | 계약 지급정지(압류) |
+| 프로젝트 | testVueApp |
+| 상태 | `DRAFT` (작성 중, revision 4) |
+| 요청자 | customer1 |
+| 운영·설계·개발 담당 | 아직 없음 |
+| 실행 (검토용 분석/본 실행) | 없음 |
+
+## 지금까지 대화 (R-01)
+
+| 시각 | 고객 답변 | 요청서에 반영 |
+|---|---|---|
+| 08:16 | 압류 통지 시 지급정지 등록, 정지 중 지급 금지, 해제하면 밀린 금액 지급 | 목적, 원하는 모습, 규칙 |
+| 08:17 | 별도의 계약관리 > 지급정지 화면 | 대상 화면 |
+| 08:19 | 별도 화면 없이 수작업 관리 중 | 현재 상황 |
+
+AI가 방금 **"지급정지가 제대로 되고 있는지 어떻게 확인하시나요?"** 라고 물었고, 고객 답변을 기다리고 있습니다.
+- 지급 신청 시 정지된 계약이 뜨면 확인
+- 지급정지 목록에서 확인
+- 다른 방식
+
+## 눈에 띈 점
+08:17 AI 답변에 "계약관리 > 지급정지 화면을 **target**에 반영했습니다"라고 내부 필드명이 그대로 나갔습니다. 고객이 읽는 문장이라 어색합니다. 우선 기록만 해 두고 손대지 않았습니다.
+
+진행되는 동안 궁금한 것을 물어보세요. 물어보실 때마다 DB를 다시 읽고 그 시점 기준으로 답하겠습니다.
+
+---
+
+## 질문
+
+원래 검토용 분석 이 시간이 많이 걸리는 작업인가?
+
+---
+
+## 답변
+
+감으로 답하지 않고 지난 실행 기록에서 실제 걸린 시간을 보겠습니다.
+
+---
+
+## 답변
+
+검토용 분석이 방금 08:22에 시작됐네요. 기록상 검토용이 대부분 `FAILED`로 끝나 있어서, 이게 정상 종료인지 오류인지 확인하고 답하겠습니다.
+
+---
+
+## 답변
+
+네, **보통 5~25분 정도 걸립니다.** 큰 요청은 1시간을 넘기기도 합니다.
+
+## 최근 검토용 분석 (AI가 실제로 일한 시간)
+
+| 요청 | 걸린 시간 |
+|---|---|
+| REQ-20261213-001 목록 화면 페이징 (testReactApp) | 3분 |
+| REQ-20261215-001 수익금 지급주기 변경 | 4~6분 (3번) |
+| REQ-20261214-002 목록 화면 페이징 | 8분 |
+| REQ-20261209-001 물류관리 (큰 요청) | 22분, 71분 |
+
+위 기록은 모두 sm-workflow 4.0.0 이전입니다. 4.0.0으로 **이번과 비슷한 지급정지 요청**을 어제 밤에 3번 돌렸을 때는 영향도 승인까지 6분(실패 후 재개), 12분, 31분이었습니다. 그래서 이번 건은 **10~30분**으로 보시면 됩니다.
+
+## 오래 걸리는 이유
+검토용이라고 가볍게 훑는 게 아닙니다. 본 실행의 앞부분을 '36-영향도 분석 승인'까지 그대로 돕니다.
+
+1. 요구 명세 작성과 리뷰
+2. 소스를 읽어 가며 영향도 분석
+3. 시나리오를 만들어 하나씩 따라가 보기
+4. 영향 후보를 모아 고쳐야 하는지 판정
+
+이 중 2~4번이 시간을 대부분 씁니다. 소요 시간이 들쭉날쭉한 것도 여기서 따라갈 시나리오 수와 LLM 응답 속도가 매번 달라서입니다.
+
+## 이번 건
+08:22:48에 시작했고, 첫 1분여 동안 '09-고객요청사항 분석'(20초), '12-규칙 행동의 데이터 범위 확인'(51초), '17-고객요청사항 분석 리뷰'까지 지났습니다. **아직 초반이고, 오래 걸리는 구간은 이제부터입니다.**
+
+참고로 이력에 검토용 분석이 `FAILED`로 보여도 대부분 오류가 아닙니다. 승인 화면에서 담당자가 [중지](검토용 실행 종료)를 누르면 그렇게 기록됩니다.
+
+---
+
+## 질문
+
+12.dstone-ai-engine-sm-workflow.html 의 2 step 지도.상세 탭 에서 상세팝업을 띄우면 보여지는 내용에서 AGENT 일 경우 클릭 시 Agent 상세 내용을 볼 수 있게 해줘.
+
+---
+
+## 답변
+
+헤드리스 Chromium이 있으니 실제로 눌러서 확인하겠습니다.
+
+---
+
+## 답변
+
+step 상세 팝업에서 Agent 상세를 볼 수 있게 했습니다. 브라우저에서 문서를 새로고침하면 바로 됩니다.
+
+## 쓰는 법
+1. **② step 지도·상세**에서 AGENT step을 누릅니다.
+2. 팝업 오른쪽 위의 **Agent id**(예: `sm-requirement-analyze-agent ›`)를 누릅니다.
+3. 같은 팝업에 그 Agent의 **설정(front matter)과 프롬프트**가 나옵니다.
+4. **← step으로** 또는 `Esc`로 step 상세로 돌아갑니다. `Esc`를 한 번 더 누르면 팝업이 닫힙니다.
+
+SUPERVISOR step(리뷰)도 똑같이 됩니다. AGENT·SUPERVISOR 카드 21개를 헤드리스 브라우저에서 모두 눌러 열기와 돌아오기를 확인했습니다.
+
+## 바뀐 파일 (커밋 전)
+- `docs/05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html`: 팝업 스크립트의 `openStep()`, 새 함수 `openAgent()`·`closeAgent()`, 스타일, ② 탭 안내 문구 한 줄
+- `docs/05.dstone-ai-engine/assets/sm-agent-defs.js` (새 파일): Agent 정의 `.md`의 사본. `file://`로 열어도 보이게 문서에 실었습니다.
+
+## 참고
+- 사본이라 **Agent 정의를 고치면 이 파일도 다시 뽑아야** 화면에 반영됩니다.
+- 이 문서의 step 카드는 아직 4.0.0 이전 기준입니다. '26-시나리오 따라가 보기'(`sm-scenario-walk-agent`)는 카드가 없어서 팝업으로 열 수 없습니다. 원하시면 카드를 4.0.0에 맞춰 다시 뽑겠습니다.
+
+---
+
+## 질문
+
+응 다시 뽑아줘.
+
+---
+
+## 답변
+
+먼저 4.0.0 정의와 지금 카드가 얼마나 다른지 뽑아 보겠습니다. 없어진 step, 새 step, 이름·연결이 바뀐 step을 알아야 범위가 정해집니다.
+
+---
+
+## 답변
+
+정의와 완전히 맞습니다(남은 출력은 비교 스크립트의 표기 차이). 이제 안내 문구, ③ 표, ④ 경로를 고치고 브라우저로 확인하겠습니다.
+
+---
+
+## 답변
+
+다 맞습니다. 마지막으로, 추적 중이던 검토용 분석이 어디까지 갔는지만 보고 답하겠습니다.
+
+---
+
+## 답변
+
+다시 뽑았습니다. 문서를 새로고침하시면 sm-workflow 4.0.0 기준으로 보입니다.
+
+## 바뀐 것
+
+| 위치 | 전 | 후 |
+|---|---|---|
+| 머리글 | 3.15.0, step 98개 | 4.0.0, step 94개 |
+| ② step 카드 | 87개, 따라가 보기 구간은 카드 없음 | **94개 전부** (step133, 140~145 추가) |
+| ② 이름·From·To | 옛 순번 | 정의 파일 기준 |
+| ② step125~131 | 넘기는 값, 저장 이름 일부 빠짐 | 채움 |
+| ③ Tool·Agent 표 | `joinLists`, `sm-scenario-walk-agent` 없음 | 추가 |
+| ④ 진행 시나리오 | 변경 대상 검사 → 후보 모으기 | 사이에 따라가 보기 7개 step 추가 |
+
+새 카드 7개의 설명 문장은 정의 파일을 읽고 제가 썼습니다.
+
+## 확인
+헤드리스 브라우저에서 94개 카드를 모두 열어 봤습니다. 팝업 94개, Agent 상세 22개('26-시나리오 따라가 보기' 포함)가 열리고 깨진 step 링크는 없습니다.
+
+바뀐 파일은 아까와 같은 둘입니다(커밋 전).
+- `docs/05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html`
+- `docs/05.dstone-ai-engine/assets/sm-agent-defs.js`
+
+---
+참고로 **REQ-20261217-001 검토용 분석**은 시작 10분째 돌고 있고, 방금 '25-따라가 볼 시나리오 만들기'를 지났습니다. 이제 '26-시나리오 따라가 보기'에 들어갔습니다.
+
+---
+
+## 질문
+
+/app/dstone/docs/05.dstone-ai-engine 를 현재 구현에 맞게 업데이트 해줘.
+
+---
+
+## 답변
+
+먼저 범위를 잡겠습니다. 파일이 몇 개고, 각각 언제 마지막으로 맞췄고, 그 뒤 엔진에 무엇이 바뀌었는지 봅니다.
+
+---
+
+## 답변
+
+151개 중 64개가 밀려 있었고, 자동으로 못 정하는 건 두 곳뿐입니다. 그 둘만 눈으로 확인합니다.
+
+---
+
+## 답변
+
+13번 됐습니다. 새 state 행에 '읽는 노드' 열이 비어 있어 정의에서 계산해 채우고, 14번 11.1절을 봅니다.
+
+---
+
+## 답변
+
+14번은 11.1절 제목·step 수와 그림 속 순번 구간만 고치면 됩니다. 이어서 설명 문서(00~11, 15)에 새 내용을 넣을 자리를 찾습니다.
+
+---
+
+## 답변
+
+인용에 숫자가 두 군데(툴팁과 보이는 글자)라 보이는 쪽이 아직 옛 값입니다. 같이 맞추고, 끼워 넣을 자리를 읽습니다.
+
+---
+
+## 답변
+
+거의 끝났습니다. 발췌 코드의 행 번호 캡션 두 개를 맞추고, 마지막으로 17번 사전에 새 클래스 2개와 메소드 46개를 Javadoc에서 뽑아 넣습니다.
+
+---
+
+## 질문
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Read</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   - (User msg 1) Track the progress of SM request **REQ-20261217-001** in dstone-ai-engine; user will ask questions along the way (answer from fresh DB reads).
+   - (User msg 2) Asked whether the 검토용 분석 (REVIEW run) normally takes a long time — answered.
+   - (User msg 3) In `12.dstone-ai-engine-sm-workflow.html`, ② step 지도·상세 tab popup: make AGENT clickable to view Agent details — done.
+   - (User msg 4) "응 다시 뽑아줘." — regenerate the doc 12 step cards to sm-workflow 4.0.0 — done.
+   - (User msg 5, CURRENT) "/app/dstone/docs/05.dstone-ai-engine 를 현재 구현에 맞게 업데이트 해줘." — update the whole docs/05.dstone-ai-engine folder to match the current implementation. IN PROGRESS.
+   - No commit has been requested. Nothing committed.
+
+2. Key Technical Concepts:
+   - dstone-ai-engine: Workflow→Step→Agent→Tool; sm-workflow.yml **version 4.0.0, 94 steps** (TOOL 48 · TOOL·분기(TOOL with routes) 18 · AGENT 21 · SUPERVISOR 1 · APPROVAL 6).
+   - Docs are static offline HTML (00~17) with shared `assets/`; opened via file://.
+   - CLAUDE.md rules: Korean responses always; Korean writing policy (natural Korean, humanizer style); no Lombok; no lambdas in Java (repo code); work only in /app/dstone; no circled digits (①②③) in replies to user (terminal); refer to steps by name (not id) when talking to user, Agent ids alongside role names, refer to runs by request ID+type; report file and location of changes; update docs when resources change; temp files in scratchpad.
+   - Scratchpad: /tmp/claude-1000/s/485072216554/scratchpad
+   - DB access (from memory file, user-provided local dev credential): `PGPASSWORD='db2admin!@' psql -h localhost -U dstone_ai -d dstone_ai`. Memory constraint verbatim: "새로 쓰는 저장소 파일(문서, 설정)에는 이 값을 평문으로 적지 않는다 — 설정은 `ENC(...)`만." and "sudo로 하는 변경 작업(패키지 설치, 서비스 설정 변경 등)은 이 비밀번호가 있어도 먼저 사용자에게 확인한다(이 줄은 내 해석)." 
+   - User's AI engine runs on Windows (8081), shares WSL PostgreSQL.
+   - Headless chromium available: `B=$(find ~/.cache/ms-playwright/chromium_headless_shell-1243 -type f -name '*headless*shell*' -perm -u+x | head -1)`; used with `--headless --no-sandbox --allow-file-access-from-files --virtual-time-budget=... --dump-dom file://...` and an injected test script writing `##...##` result.
+
+   Code changes since docs were last fully synced (commit 526d9d57, 12-13 10:36):
+   - New step keys: `fix` (TOOL only, StepFix: name, when default [problem] or failure, agent, with, max default 1, scope, save, saveError, recheck; history id `step.fix`; not with forEach), Workflow `files:` + step `read: <set>` (AGENT/TOOL; uses readFiles; history id `step.read`; failure → onFailure), `clear` (AGENT/TOOL; state names cleared before step), AGENT `maxToolCalls` (number or `${item.budget}`), AGENT `saveNotice` (notice when tool limit used up).
+   - New classes: `common.definition.workflow.step.StepFix`, `runtime.agent.ToolBudget`. StepOutcome gained `notice`. WorkFlowExecutor new methods: readFileSet, fixIfNeeded, needsFix, toolLimitOf, countUp. WorkFlowDefinition: files, fileSets, readStep, stepOf. WorkFlowRegistry: checkReadAndClear, checkFix, validateOutputOf. ReplayService uses stepOf.
+   - New Tools: DataTool.joinLists; filterList new params (whereNot, notIn, notInField, notInText); checkData new rules; DbQueryTool.dbProfileColumns; FileSetTool.overlayDiff; KnowledgeFeatureTool.relativeToRoot.
+   - ToolStepExecutor.parse keeps numeric-looking strings as text if not round-trippable (e.g. "3813184e7834", "3.10").
+   - RunawayRetryAdvisor logs silent (empty-answer) rounds as `-SILENT.log` with tool-call-mark count (toolCallMarks).
+   - ConfigCallLog honors class-level `@NoAspectLog` (isNoLogClass); SmController, WorkFlowExecutionController, WorkFlowExecutionService annotated.
+   - SM: `POST .../runs/{executionId}/route-advice`, `sm-route-advisor-agent`, application.yml `fix-chain`, `fix-end-*`, `fix-decisions`, `route-advisor-agent`, `assist-actions-request`, `assist-actions-review`; SmController assistBusy; SmSettings fixGuide/assistActions/routeAdvisorAgent; SM approval screen "다음 할 일" revamp.
+   - Schema SQL: upgrade files 04–10 deleted; 01/02/03 + new `99-delete-ai-execution.sql`. ADMIN_YN auth sees all menus without auth_menu links.
+   - New agents: sm-data-scope-agent, sm-route-advisor-agent, sm-scenario-walk-agent, sm-side-effect-check-agent; new skills sm/lenses/{unchanged,batch,done}/lens-*; project skill testReactApp; new sample `sample-step-fix.yml`.
+   - TestServerRegistry DB_TOOLS includes dbProfileColumns.
+
+3. Files and Code Sections (modified in this session; all uncommitted):
+   - **docs/05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html** (DONE earlier): Agent-detail popup (openAgent/closeAgent, `.tgt.agent` clickable, Esc returns to step); regenerated to 4.0.0: 94 cards incl. new step133,140–145, From/To/names/chips regenerated from yml, step125–131 args/meta/srv filled, header 4.0.0 counts, intro note, ③ Tool table (joinLists, replaceInFile, step133/143 links) and Agent table (sm-scenario-walk-agent row), ④ stage 6 path and "약 21", ② hint sentence.
+   - **docs/05.dstone-ai-engine/assets/sm-agent-defs.js** (NEW file): `window.SM_AGENT_DEFS` copy of conf/definitions/agents/{sm,common}/*.md.
+   - **docs/05.dstone-ai-engine/assets/class-index.js** (MODIFIED): 404 line numbers remapped to current source, 46 new methods added, classes StepFix and ToolBudget added (260 classes; loads in node).
+   - **Line-number citations in docs 00–11,13–16** (e.g. `WorkFlowExecutor.java:623`) remapped via difflib from 526d9d57 → current: 151 citations, 64 changed; the 6 "line itself changed" cases verified correct (AgentExecutor.java:662→679 buildSpec gained param; WorkFlowExecutor.java:623→639 runStep gained param). Script: scratchpad/lines.py (`apply` arg) — do NOT re-run apply (would double-shift).
+   - **docs/05.dstone-ai-engine/13.sm-workflow-node-guide.html** (MODIFIED via scratchpad/d13.py + follow-up): numbered step names `NN-name` and mermaid `stepNN · NN<br/>` renumbered to current; version 3.15.0→4.0.0, 98→94 counts, "노드 94개", business-view counts 94/28/66; section step-count table recomputed; 9.1 Agent table regenerated (13 agents with versions, usage, reasoning, limits, descriptions); 9.2 Skills "10종" with 3 lens rows added; state dictionary got 13 new rows (27 missing names) with reader column computed from yml.
+   - Renumber regex in d13.py ran over all [01]*.html except 12 and 17; it reported only 13 changed.
+   - Backup of docs folder before this task: /tmp/claude-1000/s/485072216554/scratchpad/docs-before (includes the doc 12 work already done). Old-source extract at scratchpad/oldsrc; javac-based indexer at scratchpad/gen/Idx.java (outputs old.txt/new.txt: `Name|pkg|relpath|line|method@line,...`).
+
+4. Errors and fixes:
+   - ugrep "exceeds complexity limits" errors with `.{0,N}` patterns over Korean text — use python or simpler patterns instead.
+   - compare script quirks (limit dict / '고친 뒤' fix edges) were comparison artifacts, not doc errors.
+   - No user corrections so far.
+
+5. Problem Solving / checks run:
+   - REQ-20261217-001: at 08:19 DRAFT (testVueApp, "계약 지급정지(압류)", customer1); noted AI message leaked internal field name "target" to customer (reported, not fixed). REVIEW run `fbe7add0-a072-46fd-a82a-0c2e77cf96e0` started 08:22:48; at ~10 min it had passed '25-따라가 볼 시나리오 만들기' (step140) and was in '26-시나리오 따라가 보기'.
+   - REVIEW durations reported: 3–8 min typical, big request 22/71 min; 4.0.0 similar 지급정지 runs 6/12/31 min; REVIEW runs ending FAILED are normally pm1 choosing [중지] "검토용 실행 종료" at step09.
+   - Doc 12 verification: headless chromium: 94 cards, 94 popups open, 22 agent views open, 0 dead step links (PASS). Earlier first pass: 21/21 agent links OK.
+   - Doc 13: after d13.py, state dictionary missing names = [] ; section counts sum to 94.
+   - Docs 13 etc. not yet browser-verified.
+
+6. All user messages:
+   - "dstone-ai-engine 를 진행하고 있어.\nREQ-20261217-001 요청진행을 추적해줘.\n중간중간에 내가 물어볼 내용이 있을 것 같아."
+   - "원래 검토용 분석 이 시간이 많이 걸리는 작업인가?"
+   - "12.dstone-ai-engine-sm-workflow.html 의 2 step 지도.상세 탭 에서 상세팝업을 띄우면 보여지는 내용에서 AGENT 일 경우 클릭 시 Agent 상세 내용을 볼 수 있게 해줘."
+   - "응 다시 뽑아줘."
+   - "/app/dstone/docs/05.dstone-ai-engine 를 현재 구현에 맞게 업데이트 해줘."
+
+7. Pending Tasks (current docs update):
+   - **14.definition-api-operations.html §11.1**: heading "(3.4.0)" (id `111-sm-workflow--운영-요청-처리-340`; keep anchor or check inbound links) → 4.0.0; "step 91개" (line ~1225) → 94; rewrite/renumber the mermaid overview diagram there (old numbering, e.g. "17~20 영향도", "21~29 영향 후보" without scenario walk, "30 영향도 분석 승인", "31~34", "35~41 설계", "42 설계 승인", "43~57 개발", "58~60", "61~66", "67~69", "70~74", "76 DDL", "77 개발완료", "82/84/85/89/90") to current name prefixes (current: e.g. 36-영향도 분석 승인, 48-설계 승인, 53-개발, 83-개발완료 승인, 87-설계서 수정, 88-영향도분석서 수정, 89-요구 명세 수정, 93-리뷰 불통과 처리 결정, 94-리뷰 지적에 따른 요구 명세 수정, 81-DDL 반영 승인, 24~30 = step133,140–145, 31~35 = step99–103; derive from yml). Step-key docs in 14 already cover fix/read/clear/files/maxToolCalls/saveNotice; route-advice already mentioned. Check for mention of SILENT log.
+   - **11-code-complexity-report.html** line 146 "step 91개" → 94; check other metrics (line counts etc.).
+   - **17.class-method-reference.html**: add entries for classes StepFix, ToolBudget and the 46 new methods (list above / from class-index diff), same HTML markup as existing `<details class="c" ...>` / method `<details class="m ...">` entries with Javadoc; update intro counts "클래스 220개, 필드·메소드 3281개" and `.src` "(N줄)" counts for changed files if feasible.
+   - **00–11, 15 prose**: add current features where relevant: 03 package map (StepFix, ToolBudget), 04 execution flow & 15 run path (clear → read → step → fix loop/recheck, maxToolCalls), 05 data flow (files/read, clear, saveNotice), 06 core concepts (new step keys), 07 optional decision, 08 extension guide (check+fix step, sample-step-fix.yml), 09 troubleshooting (SILENT log, `.fix`/`.read` history ids, tool-limit notice), 10 change impact (new classes), 02/01 if needed; schema file references to deleted upgrade SQL (scan found none in non-17 docs). 16 likely unaffected.
+   - 13: optionally check other stale prose (e.g. "01-…63-" text near line 2030, limits table, onFailure table).
+   - Final verification: check links/anchors, mermaid renders, pages load (headless chromium), class-index loads; then report in Korean what changed per file (uncommitted).
+
+8. Current Work:
+   Updating docs/05.dstone-ai-engine to current implementation. Just finished doc 13 table/state work and printed doc 14 §11.1 (lines ~1218+) with `awk '/id="111-sm-workflow/,/id="112-/'`; confirmed the stale items there are the heading version (3.4.0), "step 91개", and the mermaid diagram with old name-prefix numbers; the bullet list below it is already mostly current (includes 3.12–4.0 entries).
+
+9. Optional Next Step:
+   Continue the user's request "/app/dstone/docs/05.dstone-ai-engine 를 현재 구현에 맞게 업데이트 해줘.": rewrite doc 14 §11.1 heading/step count/mermaid diagram to sm-workflow 4.0.0 numbering (from `dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml`, including the 시나리오 따라가 보기 and 요청하지 않은 동작 변화 구간), then fix doc 11's "step 91개", then update prose docs 00–10, 15 and add new entries to doc 17, verify in headless chromium, and report.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /home/jysn007/.claude/projects/-app-dstone/3376b821-f9a1-4e31-9422-29ac727a47c4.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+---
+
+## 답변
+
+사전은 정상으로 열립니다. 중첩 110개가 제가 끼워 넣다 생긴 것인지 원본과 비교하고, 17번의 "step 93개"가 무슨 문맥인지 봅니다.
+
+---
+
+## 답변
+
+`docs/05.dstone-ai-engine`을 현재 구현(sm-workflow 4.0.0)에 맞췄습니다. 커밋은 하지 않았습니다.
+
+| 파일 | 고친 내용 |
+|---|---|
+| `02` 아키텍처 맵 | 소스 줄 번호 링크 |
+| `03` 패키지·클래스 맵 | 새 클래스 `StepFix`, `ToolBudget` 추가 |
+| `04` 실행 흐름 | `clear`·`read`·`fix` 절과 그림 추가, 호출 순서도·발췌 행 번호 |
+| `05` 데이터 흐름 | `saveNotice`, `read`, `clear`, 저장 코드 발췌 |
+| `06` 핵심 개념 | 새 step 키 설명 |
+| `07` 설계 결정 | "검사와 고치기는 한 step" 추가 |
+| `08` 확장 가이드 | 새 키를 쓰는 대표 패턴 4가지 |
+| `09` 장애 분석 | `SILENT` 로그, `.fix`·`.read` 이력, Tool 한도 알림 |
+| `11` 복잡도 진단 | 주요 클래스 줄 수, step 수 |
+| `12` 개발자 가이드 | step 94개 재생성, 팝업에서 Agent 상세 보기 (`assets/sm-agent-defs.js` 추가) |
+| `13` 노드별 해설 | step 순번, Agent·Skill 표, state 사전 |
+| `14` 레퍼런스 | 11.1절의 버전, step 수, 전체 흐름 그림 |
+| `15` 실행 경로 | 실행기 반복문에 `clear`·`read`·`fix`, 로그 표 |
+| `17` 클래스 사전 | 새 클래스 2개, 메소드 52개, 둘째 탭에 옛 사본 안내 |
+| `assets/class-index.js` | 검색 색인의 줄 번호, 새 클래스·메소드 |
+
+`00`, `01`, `10`, `16`은 고치지 않았습니다. 그림이 있는 문서는 모두 브라우저에서 문법 오류가 없는지 확인했고, 깨진 파일 링크도 없습니다.
+
+**맞추지 못한 것**
+- **`17`의 둘째 탭**은 sm-workflow 3.x 때 문서를 이미지까지 박아 둔 사본입니다. 지금은 안내 문구만 달았습니다. 12·13·14번과 내용이 겹쳐서 **탭을 없애는 편이 낫다고 봅니다.** 원하시면 지우겠습니다.
+- **`03`·`17`의 기존 항목**에 적힌 줄 수와 "소스 위치" 행 번호는 일부 옛 값입니다. 새로 넣은 항목과 설명 문서의 소스 링크, 검색 색인은 현재 값입니다.
+
+---
+
+## 질문
+
+커밋 수정해.
+
+---
+
+## 답변
+
+`docs/05.dstone-ai-engine` 수정분 16개 파일을 main에 커밋했습니다(`43d6585c`). 남은 변경은 없고, 푸시는 하지 않았습니다.
+
+---
+
+## 질문
+
+그리고 변경이 있을만한 내용은 이미지화 하지 말아야지 싶어. 마찬가지로 수시로 변경이 일어나는데 줄 수 혹은 소스위치 등도 제거해. 이 수정 진행한 후 커밋 푸시 해줘.
+
+---
+
+## 답변
+
+먼저 이미지와 줄 수·행 번호가 어디에 어떤 모양으로 들어 있는지 전수 조사합니다.
+
+---
+
+## 답변
+
+그림 14개 모두 그려지고 검색도 됩니다. 커밋하고 푸시합니다.
+
+---
+
+## 답변
+
+수정해서 커밋(`a87584bf`)하고 main에 푸시했습니다.
+
+**이미지 → mermaid** (이제 글자만 고치면 그림이 바뀝니다)
+- `17.class-method-reference.html`: PNG 12장
+- `12.dstone-ai-engine-sm-workflow.html`: 손으로 그린 SVG 2개(전체 흐름, 서버 코드 순서)
+
+**줄 수·소스 위치 제거**
+
+| 파일 | 뺀 것 |
+|---|---|
+| `00` 시작하기 | 요약 표의 "main 줄 수" 열 |
+| `02`, `04`~`09`, `11` | 소스 링크의 `:186` 같은 줄 번호, 발췌 코드의 `23~52행` |
+| `03` 패키지·클래스 맵 | "줄" 열, 같이 자주 바뀌는 "참조"(참조 클래스 수) 열 |
+| `11` 복잡도 진단 | 클래스·메소드의 줄 수 |
+| `17` 클래스 사전 | 클래스 줄 수, 필드·메소드의 소스 위치, 사용 예의 줄 번호 |
+| `assets/class-index.js`, `assets/doc.js` | 검색 결과의 `: 123행` |
+
+소스 파일로 가는 링크는 그대로 두었고, "설계 요약 5줄"처럼 규칙이나 내용인 숫자도 두었습니다. 새 그림 14개는 브라우저에서 모두 그려지는 것을 확인했습니다.
+
+---
+
+## 질문
+
+17.class-method-reference.html 파일도 12.dstone-ai-engine-sm-workflow.html 처럼 좌측에 메인메뉴 선택할 수 있게 수정해줘.
+
+---
+
+## 답변
+
+12번이 좌측 메뉴를 어떻게 붙였는지, 17번의 현재 골격과 무엇이 다른지 봅니다.
+
+---
+
+## 답변
+
+17번은 12번과 골격이 거의 같고 좌측 메뉴만 없습니다. 12번이 메뉴용으로 따로 둔 스타일 블록을 찾아 그대로 가져옵니다.
+
+---
+
+## 답변
+
+`17.class-method-reference.html`에도 12번과 같은 좌측 메뉴를 넣었습니다.
+
+- 00~17 문서 메뉴가 왼쪽에 고정되고, 현재 문서(17)가 표시됩니다.
+- 메뉴 위쪽에 12번과 같은 클래스·메소드 검색창이 있습니다.
+- 상단에 있던 `← 이해 가이드` 링크는 메뉴와 겹쳐서 뺐습니다.
+
+브라우저에서 띄워 좌측 검색, ①·② 탭 전환, 화면 배치를 확인했습니다. 커밋은 아직 하지 않았습니다.
+
+---
+
+## 질문
+
+커밋 푸시해줘.
+
+---
+
+## 답변
+
+커밋(`8332fd55`)하고 main에 푸시했습니다.
+
+---
+
+## 질문
+
+REQ-20261217-001 추적해줘.
+
+---
+
+## 답변
+
+진행 중입니다. step을 이름으로 말해야 하고 지금 어디인지도 확인해야 하니, 이 실행의 state에서 현재 위치와 시나리오 결과를 읽습니다.
+
+---
+
+## 답변
+
+**REQ-20261217-001 「계약 지급정지(압류)」** (testVueApp), 09:43 기준입니다.
+
+pm1이 09:37:56에 시작한 **검토용 분석**이 5분째 돌고 있고, 지금까지 실패한 step은 없습니다. 현재 위치는 `34-영향 후보 판정`이고, 이것과 문서 정리가 끝나면 `38-영향도 분석 승인`에서 멈춥니다.
+
+| 시각 | 진행 | 결과 |
+|---|---|---|
+| 09:33 | customer1 작성 시작 | |
+| 09:37 | 전산팀에 보냄, pm1이 검토용 분석 시작 | |
+| 09:38 | 요구 명세 작성 | 연결 검사에 한 번 걸려 `sm-requirement-analyze-agent`가 고치고 통과 |
+| 09:39 | 규칙 행동의 데이터 범위 확인 | 질문 2건 |
+| 09:39 | 고객요청사항 분석 리뷰 | 통과 |
+| 09:40 | 영향도 분석, 변경 대상 검사 | 완료 |
+| 09:41 | 시나리오 따라가 보기 4건 | 됨 1, 해당 없음 2, **안 됨 1** |
+| 09:41~ | 영향 후보 모으기 → **판정 중** | 2건 끝남 |
+
+### 승인 때 결정하게 될 것
+
+1. **송금승인 중 한 계약만 지급정지면 나머지는?** (B-05, 시나리오에서 발견)
+   지금 코드는 송금승인 한 번에 여러 계약을 한 트랜잭션으로 지급합니다. 계획대로 막으면 압류된 계약 1건 때문에 **같이 승인한 정상 계약의 지급까지 전부 멈춥니다.**
+   - (a) 지금 구조대로 전체를 멈춤
+   - (b) 막힌 건만 빼고 나머지는 지급
+2. **중도해지(50) 계약 3건**도 지급정지 대상인가? AI 기본안: 대상 아님
+3. **만기종료(60) 계약 28건**도 지급정지 대상인가? AI 기본안: 대상 아님
+
+1번이 가장 중요합니다. 2·3번은 종료된 계약에도 아직 나갈 돈이 있다면 기본안대로 두면 안 됩니다.
+
+### 참고
+- 분석에 쓴 코드 분석본(12-16 08:44)이 현재 소스 리비전과 같은지 확인되지 않았다는 경고가 있습니다. 그 뒤 testVueApp 소스를 고쳤다면 재분석하는 게 안전합니다.
+- 이 실행은 **sm-workflow 4.1.0**(오늘 반영, step 96개)입니다. 아침에 맞춘 docs/05의 12·13·14번은 4.0.0(94개) 기준이라 다시 어긋났습니다. 원하시면 따로 맞추겠습니다.
+
+---
+
+## 질문
+
+REQ-20261217-001 추적해줘.
+
+---
+
+## 답변
+
+**REQ-20261217-001**, 09:47 기준입니다.
+
+검토용 분석은 09:43:37에 끝까지 가서 **`38-영향도 분석 승인`에서 대기 중**입니다. 시작부터 6분 걸렸고 실패는 없습니다. **지금 차례는 pm1입니다.**
+
+| 시각 | 진행 |
+|---|---|
+| 09:41~09:43 | 영향 후보 5건 판정 완료(1건이 129초로 가장 오래 걸림) |
+| 09:43 | 영향 판정 문서 작성, 승인 대기 시작 |
+| 09:44 | pm1이 고객에게 질문 5건 보냄 |
+| 09:46 | customer1이 **5건 모두 "제안대로"** 답함 |
+
+### 고객이 정한 것
+1. 압류 기록 항목: 계약, 압류 시작일, 비고
+2. 밀린 금액: 정지 기간에 지급 예정이던 금액 전체
+3. 지급 차단: 화면 경고 + 서버 차단
+4. 이미 지급 처리가 시작된 금액은 그대로 진행, 이후 신규 지급만 차단
+5. 이미 정지 중인 계약은 재등록 불가
+
+### 승인 전에 보시면 좋은 것
+
+- **4번 답과 지금 계획이 부딪칠 수 있습니다.** 고객은 "승인 완료·송금 대기 금액은 그대로 진행"에 동의했는데, 계획은 `payContract` 시작부에서 계약 상태만 보고 막고 이 함수는 송금승인 때 불립니다. 압류 전부터 송금 대기이던 건이 `payContract`를 지난다면 **고객이 내보내라고 한 돈이 막힙니다.** 제가 state를 보고 추론한 것이라 설계 전에 확인이 필요합니다.
+- **시나리오에서 나온 문제는 고객에게 묻지 않았습니다.** 함께 송금승인한 계약 중 1건이 압류면 나머지 정상 계약의 지급까지 멈추는 건입니다. 업무 결정이라 고객에게 묻거나 pm1이 정해야 합니다.
+- **데이터 범위 질문 2건도 묻지 않았습니다.** 중도해지 3건, 만기종료 28건을 대상에서 빼는 AI 기본안 그대로입니다.
+
+참고로 `17-고객요청사항 분석 리뷰`가 재등록 불가 규칙(B-06)을 "사람의 결정에 기반"이라며 통과시켰는데, 그때(09:39)는 고객이 답하기 전이었고 AI 기본안이었습니다. 지금은 고객이 동의해서 이 요청에는 영향이 없지만, 리뷰가 기본안을 사람의 결정으로 읽은 것은 엔진 쪽 빈틈으로 보입니다.
+
+---
+
+## 질문
+
+이렇게 고객의 답변을 받고 나서 진행할 단계가 무엇인가? [검토용 분석 시작]을 다시 진행? [분석문서 점검요청]? [분석문서 고치기]?
+
+---
+
+## 답변
+
+화면 단추 이름만 보고 답하면 틀릴 수 있어서, 세 단추가 실제로 무엇을 하는지(특히 고객 답변이 어디로 들어가는지) 코드로 확인합니다.
+
+---
+
+## 답변
+
+**[검토용 분석 시작]을 다시 누르면 됩니다.**
+
+방금 끝난 분석은 고객이 답하기 전(09:37) 내용으로 돈 것이라, 답변이 온 순간 "분석한 뒤 요청 내용이 바뀜" 상태가 됐습니다. 다시 돌리면 앞선 요구 명세와 영향도분석서를 이어받아 달라진 곳만 맞춥니다.
+
+순서는 이렇습니다.
+
+1. **[검토용 분석 시작]**: 답변을 분석 문서에 반영
+2. **[분석 문서 점검 요청]**: 끝나면 오른쪽 도우미에게 점검받기
+3. 점검 결과에 따라
+   - **업무 담당자가 정할 것이 있음** → **[질문 보내기]**. 답이 오면 1번부터 다시
+   - **문서가 틀림** → **[분석 문서 고치기]** 에서 `요구사항 수정`(해야 할 일이 다름) 또는 `영향도 수정`(고칠 프로그램·데이터가 다름)
+   - **둘 다 없음** → **[현업에 확정 요청]** → 현업이 확정하면 **[설계 시작]**
+
+세 단추의 차이는 이렇습니다.
+
+| 단추 | 하는 일 | 쓰는 때 |
+|---|---|---|
+| 검토용 분석 시작 | 지금 요청 내용으로 다시 분석 | **요청 내용이 바뀌었을 때** (지금) |
+| 분석 문서 점검 요청 | 도우미가 문서를 읽고 지적 | 분석이 **최신일 때** |
+| 분석 문서 고치기 | 의견대로 문서 수정 | 고칠 곳을 **알 때** |
+
+이 요청은 아직 고객에게 묻지 않은 것이 있습니다. **함께 송금승인한 계약 중 1건이 압류면 나머지 지급도 멈출지**입니다. 2번 점검 때 질문으로 잡히면 그때 보내시고, 안 잡히면 직접 질문에 넣으시길 권합니다. 그리고 "송금 대기 금액은 그대로 진행"이라는 답이 계획에 맞게 반영됐는지도 2번에서 같이 봐 주세요.
+
+---
+
+## 질문
+
+그런데 [검토용 분석 시작]이 이렇게 오래걸리는 이유가 뭐야? 예전보다 아주 많이 길어졌어.
+
+---
+
+## 답변
+
+짐작으로 답하지 않고, 지금 도는 실행이 있는지와 그동안의 검토용 분석 시간을 버전별·step별로 재 보겠습니다.
+
+---
+
+## 답변
+
+그림이 아주 선명합니다. LLM 호출이 2~3번에서 14번으로 늘었습니다. 어떤 호출이 언제 붙었는지 버전별로 나눠 봅니다.
+
+---
+
+## 답변
+
+느려진 게 맞습니다. 주원인은 **AI를 부르는 횟수가 3번 안팎에서 14번으로 늘어난 것**입니다. 그동안 확인 단계를 계속 붙여 온 결과입니다.
+
+### 오늘 09:37 분석 5분 41초의 내역
+
+| 단계 | AI 호출 | 걸린 시간 | 12월 초에도 있었나 |
+|---|---:|---:|---|
+| 요구 명세 작성 | 2 | 25초 | 있음 |
+| 고객요청사항 분석 리뷰 | 1 | 20초 | 있음 |
+| 영향도 분석 | 1 | 47초 | 있음 |
+| 규칙 행동의 데이터 범위 확인 | 1 | **49초** | **새로 붙음** |
+| 시나리오 따라가 보기 | 4 (병렬) | **약 1분** | **새로 붙음** |
+| 영향 후보 판정 | 5 (병렬) | **약 2분 10초** | **새로 붙음** |
+| 그 밖 (AI 없음) | | 약 10초 | |
+
+새로 붙은 세 단계가 약 4분으로 **전체의 70%** 입니다. 이걸 빼면 예전의 1~2분과 비슷합니다.
+
+### 시기별
+
+| 날짜 | 버전 | AI 호출 | 붙은 것 |
+|---|---|---:|---|
+| 12-01~06 | 2.25~3.0 | 2~3 | 명세, 리뷰 위주 |
+| 12-10 | 3.4 | 6 | 영향 후보 판정 |
+| 12-15 | 3.12 | 15 | 데이터 범위 확인, 주장 확인 5건 |
+| 12-17 | 4.1 | 14 | 주장 확인이 '시나리오 따라가 보기'로 바뀜 |
+
+### 그리고 두 가지
+- **병렬 단계는 가장 느린 1건을 기다립니다.** 오늘 후보 판정 5건 중 4건은 12~31초에 끝났는데 1건이 129초 걸려서 전체가 2분을 기다렸습니다.
+- **AI 응답 시간 편차가 큽니다.** 같은 영향도 분석이 오늘은 47초, 12-14에는 6분 44초였습니다. 그래서 어떤 날은 유난히 길게 느껴집니다.
+
+### 줄인다면
+1. **다시 분석할 때 안 바뀐 것은 다시 돌리지 않기.** 고객 답변이 건드리지 않은 시나리오와 후보는 앞선 결과를 씁니다. 검토용 분석은 답변 때마다 반복하니 효과가 가장 크고, 품질 손해도 적습니다. **이쪽을 권합니다.**
+2. **검토용 분석에서는 영향 후보 판정을 빼고 본 실행에서만 하기.** 약 2분 줄지만, 고객에게 물을 거리를 늦게 발견할 수 있습니다.
+3. **느린 1건에 시간 상한 두기.** 튀는 경우만 막고, 상한에 걸린 건은 "확인 못 함"으로 남습니다.
+
+지금은 물어보신 것에 대한 답이라 고친 것은 없습니다. 참고로 09:50에 누르신 재분석이 돌고 있고, 앞의 실행이 `FAILED`로 보이는 건 새로 시작하면서 자동으로 종료된 것이라 정상입니다.
+
+---
+
+## 질문
+
+그러면 이 화면에서의 작업 정석은 [검토용 분석 시작] -> [분석문서점검요청] -> [분석문서고치기] -> [현업에확정요청] 이 순서가 맞나?
+
+---
+
+## 답변
+
+네, 맞습니다. 다만 **[분석 문서 고치기]는 고칠 게 있을 때만** 하고, **현업에게 물을 게 생기면 처음으로 돌아갑니다.**
+
+```
+[검토용 분석 시작]  ◀─────────────────┐
+        │                            │
+        ▼                            │
+[분석 문서 점검 요청]                  │
+        │                            │
+        ├─ 현업이 정할 것 있음 → [질문 보내기] → 답변 도착
+        │
+        ├─ 문서가 틀림 → [분석 문서 고치기]
+        │                     │
+        └─ 문제 없음           │
+                │             │
+                ▼             ▼
+            [현업에 확정 요청]
+                │
+                ▼
+      현업이 확정 → [설계 시작]
+```
+
+- **질문과 고칠 것이 둘 다 있으면 질문을 먼저 보내세요.** 답에 따라 문서가 또 바뀝니다.
+- **질문은 모아서 한 번에 보내세요.** 답이 올 때마다 재분석(약 5분)이 필요합니다.
+- **문서를 고친 것만으로는 재분석하지 않아도 됩니다.** 재분석은 요청 내용이 바뀌었을 때(현업 답변, 첨부 추가 등) 합니다.
+
+---
+
+## 질문
+
+지금 [검토용 분석시작]으로 검토했어. 그런데 결과가 뭐야? 불통과인가?
+
+---
+
+## 답변
+
+불통과가 맞고, `step06`에서 처리 결정을 기다리고 있습니다. 거기서 어떤 선택지가 나오는지 확인하고 답하겠습니다.
+
+---
+
+## 답변
+
+네, **불통과입니다.** 10:00에 `17-고객요청사항 분석 리뷰`에서 걸렸고, 영향도 분석까지 가지 못한 채 결정을 기다리고 있습니다.
+
+### 이유
+고객은 지급 차단을 **"화면에서 경고 + 서버에서 차단"** 두 가지로 하기로 답했는데, 요구 명세에 **서버 차단만 있고 화면 경고가 빠졌습니다.** 리뷰가 제대로 잡은 것입니다.
+
+### 할 일
+[분석 문서 고치기]를 누르고 **`요구사항분석서 수정`** 을 고른 뒤, 의견에 아래를 붙여 넣으세요.
+
+> B-05에 고객 답변 Q-03 중 화면 경고를 반영해 주세요. 지급 처리 화면에서 지급정지 중인 계약을 고르면 제출 전에 지급정지 계약이라는 경고를 표시하고, 서버의 지급 차단은 그대로 둡니다.
+
+고치면 리뷰를 다시 받고, 통과하면 영향도 분석으로 이어집니다. [검토용 분석 시작]을 또 누를 필요는 없습니다.
+
+### 다른 선택지
+
+| 선택 | 판단 |
+|---|---|
+| **요구사항분석서 수정** | **권장.** 빠진 한 곳만 고침 |
+| 그대로 진행 | 비권장. 고객이 요청한 화면 경고 없이 설계로 감 |
+| 고객요청사항 재분석 | 과함. 명세를 처음부터 다시 씀 |
+| 중지 | 이 분석을 끝냄 |
+
+현업에게 물을 일은 아닙니다. 답은 이미 받았고 명세에 옮기다 빠진 것입니다.
+
+---
+
+## 질문
+
+불통과 이유를 화면에서 곧장 확인이 힘드네... 어떤부분때문에 불통과인지 화면에서 쉽게 알수 있게 하려면 어떻게 해야 할까?
+
+---
+
+## 답변
+
+고치기 전에 방법을 묻는 질문이라, 지금 화면이 불통과일 때 무엇을 보여 주는지 코드로 먼저 확인합니다.
+
+---
+
+## 답변
+
+지금 구조에서는 안 보이는 게 당연합니다. 이유가 세 가지입니다.
+
+1. **요청 화면에는 불통과라는 말이 아예 없습니다.** 검토용 분석이 결정을 기다리기만 하면 통과든 불통과든 똑같이 "분석 문서(요구 명세, 영향도분석서)가 준비되었습니다"라고 나옵니다. 오늘은 영향도 분석까지 가지도 못했는데 준비됐다고 말하는 셈입니다. (`sm-work.js` `render()`)
+2. **실행 화면에 들어가도 이유가 묻힙니다.** 불통과 이유가 '명세를 고친 이력' 같은 참고 정보와 같은 노란 상자에 섞여 나옵니다. (`sm-run.js` `approvalPanel()`)
+3. **이유 문장이 어렵습니다.** "B-05: Q-03 결정 중 … 트리거는 …" 식이라, B-05와 Q-03이 뭔지 문서를 열어 봐야 압니다. (`sm-requirement-analyze-reviewer-agent`)
+
+### 이렇게 바꾸면 됩니다
+
+요청 화면을 열자마자 이것만 보이게 합니다.
+
+```
+┌─────────────────────────────────────────────────┐
+│ ✕ 분석 리뷰 불통과 · 고칠 것 1건                  │
+│                                                 │
+│  1. 화면 경고가 빠졌습니다                        │
+│     고객 답변   화면에서 경고 + 서버에서 차단       │
+│     지금 명세   서버에서 차단만 있음               │
+│     고칠 방법   지급 화면에서 압류 계약을 고르면    │
+│                경고를 띄우는 내용 추가            │
+│                                                 │
+│  [이대로 고치기]   [직접 의견 쓰기]   [그대로 진행]  │
+└─────────────────────────────────────────────────┘
+```
+
+[이대로 고치기]는 '고칠 방법'을 의견으로 넣어 `요구사항분석서 수정`을 보냅니다. 지금처럼 결정 이름을 고르고 의견을 지어 쓸 필요가 없습니다.
+
+### 고칠 곳
+
+| 순서 | 내용 | 파일 | 크기 |
+|---|---|---|---|
+| 1 | 불통과일 때 요청 화면 맨 위에 불통과와 이유 표시 | `sm-work.js`, `SmRunService.runs()` | 작음 |
+| 2 | 실행 화면에서 이유를 따로 맨 위에 두고 이력은 접기 | `sm-run.js` | 작음 |
+| 3 | 리뷰 답을 '고객 답변 / 지금 명세 / 고칠 방법' 항목으로 받기 | 리뷰 Agent 정의, `sm-workflow.yml` | 중간 |
+| 4 | [이대로 고치기] 단추 | `sm-work.js` | 작음 (3 다음에) |
+
+**1~4를 한 번에 하는 것을 권합니다.** 1·2만 해도 '보이기'는 하지만 어려운 문장이 그대로 보여서, 말씀하신 '쉽게 알 수 있게'는 3까지 해야 됩니다. 3은 Agent 답 형식을 바꾸는 것이라 이번 요청과 같은 입력으로 3번 이상 돌려 확인하겠습니다.
+
+진행할까요?
+
+---
+
+## 질문
+
+응 진행해줘. 그리고 커밋 푸시 해줘.
+
+---
+
+## 답변
+
+진행하겠습니다. Agent 답 형식을 바꾸는 작업이라 Agent 규칙 문서, 리뷰 Agent 정의, SUPERVISOR가 답을 처리하는 코드부터 읽습니다. 지금 대기 중인 실행처럼 옛 형식(`reason`만 있음)도 화면에 나와야 하는 점도 같이 봅니다.
+
+---
+
+## 답변
+
+실 LLM을 부르는 테스트 틀이 있습니다. 빌드 사본에만 임시 Workflow와 테스트를 두고, 같은 입력으로 5번 돌립니다(저장소와 개발 DB는 건드리지 않음).
+
+---
+
+## 답변
+
+5번 모두 통과가 나왔습니다. 실제 실행은 불통과였으니, 이대로는 새 형식을 확인한 게 아닙니다. 입력에 '화면 경고'가 있는지 봅니다.
+
+---
+
+## 답변
+
+세 단추 모두 정확합니다. 마지막으로 문서에 박혀 있는 이 Agent 사본과 버전 표기를 맞추고, 커밋·푸시합니다.
+
+---
+
+## 답변
+
+다 했고, 커밋(`41624969`)해서 푸시했습니다. 불통과가 나면 이렇게 뜹니다.
+
+```
+┌──────────────────────────────────────────────────────┐
+│ ✕ 분석 리뷰 불통과 · 고칠 것 2건                       │
+│                                                      │
+│ 1. 막힌 계약만 빼고 나머지는 지급하는 규칙이 없습니다    │
+│    요청·답변   막힌 계약만 빼고 나머지는 정상 지급       │
+│    지금 명세   지급정지 계약을 차단한다는 내용만 있음    │
+│    고칠 방법   같이 묶인 다른 계약은 지급한다고 추가     │
+│                                                      │
+│ 2. 정지 중에도 고객 화면에 표시한다는 내용이 없습니다    │
+│    ...                                               │
+│                                                      │
+│          [그대로 진행] [직접 의견 쓰기] [이대로 고치기]  │
+└──────────────────────────────────────────────────────┘
+```
+
+### 바뀐 것
+
+| 화면 | 전 | 후 |
+|---|---|---|
+| 요청 목록 | 검토용 분석 끝남 | **검토용 분석 · 리뷰 불통과** |
+| 요청 화면 | 분석 문서가 준비되었습니다 | **맨 위에 불통과 카드** |
+| 실행 화면 | 이유가 이력과 섞임 | **카드가 맨 위, 이력은 접힘** |
+| 리뷰 문장 | "B-05: Q-03 결정 중 … 트리거는 …" | **요청·답변 / 지금 명세 / 고칠 방법** |
+
+엔진과 `sm-workflow.yml`은 고치지 않았습니다.
+
+### 확인한 것
+- 테스트 609개 중 실패 없음
+- 빠진 내용이 있는 명세로 실제 리뷰를 5번 돌려, 5번 모두 불통과로 잡고 새 형식으로 나옴
+- REQ-20261217-001 화면을 사본 서버로 띄워 카드 표시 확인
+- 세 단추는 전송을 가로채서 확인했습니다. **REQ-20261217-001에 결정을 보내지는 않았습니다.**
+
+### 적용하려면
+**Windows에서 `git pull` 후 AI 엔진(8081)을 다시 빌드하고 재기동해 주세요.** 지금 대기 중인 건도 카드로 나옵니다. 다만 이유 문장은 옛 형식 그대로이고, 새 형식은 다음 리뷰부터입니다.
+
+### 따로 말씀드릴 것
+확인하다가 발견했습니다. **오늘 불통과된 그 명세를 그대로 리뷰에 다시 넣으니 10번 모두 통과했습니다**(옛 프롬프트 5번, 새 프롬프트 5번). 화면 경고 누락을 오늘은 우연히 잡은 것입니다. 명세의 수정 이력에 "B-05 화면+서버 차단 반영"이라고 적혀 있어서, 리뷰가 본문 대신 그 말을 믿는 것으로 보입니다.
+
+이번 작업과는 다른 문제라 손대지 않았습니다. 원하시면 원인부터 확인하겠습니다.
+
+---
+
+## 질문
+
+http://localhost:8081/ai/sm/ops-review.html 화면에서 우하단 도우미 섹션에서 [불통과 이유 점검요청] 버튼이 이질적이야. 그리고 의견 초안 · 권하는 결정: 요구사항분석서 수정 의 [의견에 넣기]는 또 뭐야? 화면을 보면 어떤 작업을 해야할지 헷갈려.
+
+---
+
+## 답변
+
+화면 이야기라 코드만 보고 답하면 엇나가기 쉽습니다. 말씀하신 화면을 먼저 그대로 띄워 보고(아까 사본, 읽기 전용), 그 두 단추가 실제로 무엇을 하는지 확인하겠습니다. 지금은 질문이라 고치지는 않습니다.
+
+---
+
+## 질문
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Read</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   - Earlier in session (done): update docs/05.dstone-ai-engine to current implementation and commit (43d6585c); "변경이 있을만한 내용은 이미지화 하지 말아야", remove line counts/source locations, commit+push (a87584bf); add left main menu to 17.class-method-reference.html like 12 (8332fd55, pushed).
+   - Tracked REQ-20261217-001 (testVueApp "계약 지급정지(압류)") on request; answered questions about next steps, why 검토용 분석 is slow, correct workflow order, and why the run was 불통과.
+   - User asked: "불통과 이유를 화면에서 곧장 확인이 힘드네... 어떤부분때문에 불통과인지 화면에서 쉽게 알수 있게 하려면 어떻게 해야 할까?" I proposed 4 items; user approved: **"응 진행해줘. 그리고 커밋 푸시 해줘."** (CURRENT TASK: implement, verify, commit, push).
+   Approved proposal: (1) 요청 화면 맨 위에 불통과+이유 표시 (`sm-work.js`, `SmRunService.runs()`), (2) 실행 화면에서 이유를 맨 위에 두고 이력 접기 (`sm-run.js`), (3) 리뷰 답을 '요청·답변 / 지금 명세 / 고칠 방법' 항목으로 (리뷰 Agent; I said "같은 입력으로 3번 이상 돌려 확인하겠습니다"), (4) [이대로 고치기] 단추.
+
+2. Key Technical Concepts / constraints:
+   - CLAUDE.md rules: Korean responses always (all prose), Korean writing style, no Lombok, no lambdas/method refs in Java, Javadoc `<pre>`, work only in /app/dstone, no circled digits (①②③) in replies, refer to steps by name (not id) and Agents with id alongside role, refer to runs by request ID+type (not execution id), report file+location of changes, update docs when resources change, don't rebuild running target jar in place (build in copy), Agent changes: classify failure, re-run same input 3+ times, record measurements in `.claude/docs/ai-engine-tuning.md`; no patchwork steps without user agreement.
+   - DB access: `PGPASSWORD='db2admin!@' psql -h localhost -U dstone_ai -d dstone_ai` (from memory file, user-provided local dev credential). Memory constraints verbatim: "새로 쓰는 저장소 파일(문서, 설정)에는 이 값을 평문으로 적지 않는다 — 설정은 `ENC(...)`만." and "sudo로 하는 변경 작업(패키지 설치, 서비스 설정 변경 등)은 이 비밀번호가 있어도 먼저 사용자에게 확인한다(이 줄은 내 해석)."
+   - User's AI engine runs on Windows 8081, shares WSL PostgreSQL; needs pull + restart for Java/JS changes to take effect (definitions can be reloaded).
+   - Commit messages end with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; push to origin main directly (repo convention; auto "history:" commits also appear).
+   - Scratchpad: /tmp/claude-1000/s/485072216554/scratchpad ($S). Headless chromium: `B=$(find ~/.cache/ms-playwright/chromium_headless_shell-1243 -type f -name '*headless*shell*' -perm -u+x | head -1)`.
+
+3. Files and Code Sections (CURRENT TASK, all uncommitted in /app/dstone):
+   - `dstone-ai-engine/src/main/java/net/dstone/ai/sm/common/SmSettings.java`: added `reviewResultState()` → get("review-result-state","review") and `reviewFixDecision()` → get("review-fix-decision","요구사항분석서 수정") before `reviewProceedDecisions()`.
+   - `dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java`: in `runs()` after pendingStepName, puts `reviewReason` and `reviewFixDecision` when `reviewReasonOf(execution, approval.stepId())` != null; new private `reviewReasonOf` (stage "spec" via assistStages, reads `WorkFlowContext.state(execution.context()).get(reviewResultState)`, requires pass==FALSE and non-empty reason); import WorkFlowContext.
+   - `dstone-ai-engine/conf/application.yml`: added `review-result-state: review`, `review-fix-decision: "요구사항분석서 수정"` with comment after review-proceed-decisions.
+   - `dstone-ai-engine/src/main/resources/static/ai/assets/js/sm-common.js`: added `parseReview(reason)` (parses "1. title" + "- 요청·답변:/- 지금 명세:/- 고칠 방법:"; returns [] if any item lacks fields) and `reviewBox(run, hooks)` (card with ✕ 분석 리뷰 불통과 · 고칠 것 N건, items or raw markdown; if run.canAct buttons [그대로 진행] [직접 의견 쓰기] [이대로 고치기]; send POSTs `"/api/ai/workflow/executions/" + encodeURIComponent(run.executionId) + "/decision"` with approver from `DstoneConsole.session()`; fix comment "리뷰가 짚은 곳을 고쳐 주세요.\n\n" + reason; hooks.write / hooks.sent); exported `reviewBox` in the Sm object.
+   - `.../js/sm-work.js`: nowText shows "분석 리뷰에서 고칠 것이 나왔습니다. ..." when run.reviewReason && status REVIEW; run box inserts `Sm.reviewBox(run,{write: → runUrl, sent: → loadList+open})`; old "분석 문서...준비되었습니다" message hidden when reviewReason.
+   - `.../js/sm-run.js` `approvalPanel()`: if run.reviewReason, pushes Sm.reviewBox into check (write → input.choice=run.reviewFixDecision, keepInput, renderTodo, focus #sm-comment; sent → location.href=listUrl), clears `notes`, folds other notes (excluding one equal to reason) into `<details class="sm-review-more">`.
+   - `.../css/sm.css`: appended styles `.sm-review-fail`, `.sm-review-raw`, `.sm-review-more`.
+   - `dstone-ai-engine/conf/definitions/agents/sm/sm-requirement-analyze-reviewer-agent.md`: version 2.0.2 → 2.1.0 with changelog comment; replaced reason-writing instructions with `[불통과 사유 쓰는 법]` section specifying format:
+     ```
+     1. 무엇이 문제인지 한 문장 (B-05)
+     - 요청·답변: 요청서나 사람의 결정이 말한 것
+     - 지금 명세: 명세에 지금 적힌 것
+     - 고칠 방법: 명세에 더하거나 바꿀 내용
+     ```
+     plus "지적이 여럿이면 2, 3으로 이어 간다. 문제 있는 ID(R-, B-)는 첫 줄 끝 괄호에만 둔다. ... 업무 말로 쓴다(질문 번호 Q-03 대신 고객이 답한 내용, '트리거' 대신 '언제')." Judging criteria unchanged.
+   - Not changed: engine, sm-workflow.yml (4.1.0).
+   - Also may update: docs/05.dstone-ai-engine/assets/sm-agent-defs.js (copy of agent defs used by doc 12) and any relevant docs; ai-engine-tuning.md measurement note.
+
+4. Errors and fixes:
+   - SmSettings helper is `get(...)` not `text(...)` — fixed in patch before applying.
+   - Work page doesn't load ai-common.js (no DstoneAi) — used literal decision URL.
+   - LLM test first failed: tmp workflow not registered because copy's env-wsl.properties APP_CONF_DIR pointed to repo conf — sed'ed copy's APP_CONF_DIR to $S/build/conf.
+
+5. Problem Solving / checks run:
+   - `node --check` on sm-common, sm-work, sm-run: OK.
+   - `mvn -q -o test -DskipTests=false` in copy $S/build: tests 609, failures 0, errors 0, skipped 59.
+   - Real-LLM runs (temp workflow `tmp-review-format` + `TmpReviewFormatTest` only in $S/build, inputs from $S/ctx.json = REQ-20261217-001's 09:59 run which actually failed for missing 화면 경고): **new prompt 5/5 PASS, old prompt 2.0.2 5/5 PASS** → the miss of 화면 경고 is stochastic (reviewer usually misses it, not caused by my change); worth reporting to user separately (reviewer catches this omission rarely — ~1 in 11; requirement's 수정 이력 falsely claims "B-05(화면+서버 차단)").
+   - New prompt on broken input (B-07/B-08 lines removed, $S/ctx-broken.json): 5/5 FAIL with correct structured format; real `parseReview` parsed all 5 (지적 2,2,1,2,1건, all fields 요청·답변/지금 명세/고칠 방법); old-format string → 0 items (raw fallback). Minor cosmetic issue: titles sometimes copy the placeholder literally ("무엇이 문제인지 한 문장 (B-05)" in run 1 as whole title; runs 2,4 prefix "무엇이 문제인지:"/"무엇이 문제인지 한 문장:"), and ID sometimes wrong (B-05 used for missing items). Should fix the template so the first line isn't a copyable placeholder (e.g., use a concrete example title like "1. 화면 경고가 빠졌습니다 (B-05)") and re-verify.
+   - Screen rendering (actual UI with card) not yet verified in browser.
+   - Current REQ state (as of ~10:02): status REVIEW, latest REVIEW run (09:59:42) WAITING_APPROVAL at '95-리뷰 불통과 처리 결정' (step06); I advised user to choose 요구사항분석서 수정 with a given comment. Old run's reason is old format → card will show raw text.
+   - Earlier findings reported (not acted on): 4.1.0 workflow (96 steps) makes docs 12/13/14 (4.0.0, 94 steps) stale; review-run slowness analysis (14 LLM calls; data-scope 49s, scenario walk ~1m, impact judge ~2m10s) with 3 improvement options (not implemented); reviewer read AI default as human decision (earlier).
+
+6. All user messages:
+   - "dstone-ai-engine 를 진행하고 있어.\nREQ-20261217-001 요청진행을 추적해줘.\n중간중간에 내가 물어볼 내용이 있을 것 같아."
+   - "원래 검토용 분석 이 시간이 많이 걸리는 작업인가?"
+   - "12.dstone-ai-engine-sm-workflow.html 의 2 step 지도.상세 탭 에서 상세팝업을 띄우면 보여지는 내용에서 AGENT 일 경우 클릭 시 Agent 상세 내용을 볼 수 있게 해줘."
+   - "응 다시 뽑아줘."
+   - "/app/dstone/docs/05.dstone-ai-engine 를 현재 구현에 맞게 업데이트 해줘."
+   - "커밋 수정해."
+   - "그리고 변경이 있을만한 내용은 이미지화 하지 말아야지 싶어. 마찬가지로 수시로 변경이 일어나는데 줄 수 혹은 소스위치 등도 제거해. 이 수정 진행한 후 커밋 푸시 해줘."
+   - " 17.class-method-reference.html 파일도 12.dstone-ai-engine-sm-workflow.html 처럼 좌측에 메인메뉴 선택할 수 있게 수정해줘."
+   - "커밋 푸시해줘."
+   - "REQ-20261217-001 추적해줘."
+   - "REQ-20261217-001 추적해줘."
+   - "이렇게 고객의 답변을 받고 나서 진행할 단계가 무엇인가? [검토용 분석 시작]을 다시 진행? [분석문서 점검요청]? [분석문서 고치기]?"
+   - "그런데 [검토용 분석 시작]이 이렇게 오래걸리는 이유가 뭐야? 예전보다 아주 많이 길어졌어."
+   - "그러면 이 화면에서의 작업 정석은 [검토용 분석 시작] -> [분석문서점검요청] -> [분석문서고치기] -> [현업에확정요청] 이 순서가 맞나?"
+   - "지금 [검토용 분석시작]으로 검토했어. 그런데 결과가 뭐야? 불통과인가?"
+   - "불통과 이유를 화면에서 곧장 확인이 힘드네... 어떤부분때문에 불통과인지 화면에서 쉽게 알수 있게 하려면 어떻게 해야 할까?"
+   - "응 진행해줘. 그리고 커밋 푸시 해줘."
+
+7. Pending Tasks:
+   - Finish the 불통과 visibility feature: (a) tweak reviewer prompt so the title line isn't copied as placeholder, re-run on broken input 3+ times and confirm parse; (b) verify card rendering on screens (e.g., headless chromium with mocked data or a copy on another port); (c) update docs if relevant (docs/05 sm-agent-defs.js copy of reviewer def, possibly docs; ai-engine-tuning.md measurement note); (d) commit and push to main; (e) report in Korean: files changed, how to apply (Windows 8081 needs pull + restart; definitions reload), test results, and the separate finding that the reviewer passed the real missing-화면경고 spec 10/10 in re-runs (old and new prompt).
+
+8. Current Work:
+   Just ran the new prompt 5 times on the broken input and parsed with the real JS parser (all parsed; see section 5). Repo changes are applied but uncommitted. Temp test files exist only in $S/build (tmp workflow, TmpReviewFormatTest, modified env-wsl.properties) — not in the repo. $S/build/conf agent md currently equals the new repo version.
+
+9. Optional Next Step:
+   Per user's "응 진행해줘. 그리고 커밋 푸시 해줘.": refine `[불통과 사유 쓰는 법]` in `dstone-ai-engine/conf/definitions/agents/sm/sm-requirement-analyze-reviewer-agent.md` so the first line uses a concrete example title instead of "무엇이 문제인지 한 문장 (B-05)", copy it into $S/build/conf and re-run `(cd $S/build && timeout 580 mvn -q -o test -DskipTests=false -Ddstone.ai.test.llmcall=true -Dtest=TmpReviewFormatTest)` + `node $S/parse.js $S/review-out.txt`, verify the card renders in a browser, then commit (only relevant files under /app/dstone) with a Korean message + Co-Authored-By line and `git push origin main`, and report.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /home/jysn007/.claude/projects/-app-dstone/3376b821-f9a1-4e31-9422-29ac727a47c4.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+---
+
+## 답변
+
+헷갈리는 게 맞습니다. **같은 일을 하는 길이 4개**이고, 그중 하나(불통과 카드)는 제가 오늘 더하면서 기존 것을 정리하지 않았습니다.
+
+### 지금 화면
+
+| 단추 | 누르면 |
+|---|---|
+| [이대로 고치기] | 리뷰가 짚은 내용을 의견으로 **바로 보내고** 문서를 고침 |
+| [직접 의견 쓰기] | 다른 화면으로 가서, 의견을 직접 써서 보냄 |
+| [분석 문서 고치기] | 다른 화면으로 감 (위와 거의 같음) |
+| 도우미 [의견에 넣기] | **도우미가 대신 써 준 의견**을 들고 다른 화면으로 감. 거기서 [결정 보내기]를 또 눌러야 함 |
+
+"의견 초안 · 권하는 결정: 요구사항분석서 수정"은 *"'요구사항분석서 수정'을 고르고 이렇게 써서 보내면 어떨까요?"* 라는 도우미의 제안입니다. [불통과 이유 점검 요청]은 그 제안을 만들어 달라는 단추고요. 카드에 이유와 [이대로 고치기]가 생겼으니 둘 다 여기 있을 이유가 없습니다.
+
+게다가 도우미는 "가운데 '다음 할 일'에서 [요구사항분석서 수정]을 눌러 주세요"라고 안내하는데, **이 화면에는 그런 단추가 없습니다.**
+
+### 이렇게 바꾸면 좋겠습니다
+
+불통과일 때는 **결정은 왼쪽 카드, 질문은 오른쪽 도우미**로 나눕니다.
+
+```
+┌─ ✕ 분석 리뷰 불통과 ────────────┐  ┌─ 도우미 ───────────┐
+│ 1. 화면 경고가 빠졌습니다         │  │ 궁금한 것을         │
+│    요청·답변  화면 경고 + 차단    │  │ 물어보세요          │
+│    지금 명세  차단만 있음         │  │                    │
+│    고칠 방법  화면 경고 추가      │  │ · 왜 문제인가요?     │
+│                                │  │ · 그대로 가면        │
+│ 덧붙일 말 (선택)                 │  │   어떻게 되나요?     │
+│ [____________________________] │  │                    │
+│                                │  │ [_________] [보내기] │
+│         [그대로 진행] [고치기]    │  └────────────────────┘
+└────────────────────────────────┘
+```
+
+1. **[직접 의견 쓰기]는 카드 안의 '덧붙일 말' 칸으로** 바꿉니다. 화면을 옮기지 않습니다.
+2. **[분석 문서 고치기], [검토용 분석 시작], [현업에 확정 요청]은 이때 숨깁니다.** 불통과를 처리한 뒤에 다시 나옵니다.
+3. **도우미는 질문만 받습니다.** [점검 요청], 의견 초안, [의견에 넣기], "먼저 [검토용 분석 시작]을 눌러 주세요" 안내를 뺍니다.
+4. **도우미 답에서 없는 단추를 안내하지 않게** 고칩니다.
+
+그러면 할 일은 하나입니다. **읽고, 맞으면 [고치기].**
+
+참고로 지금 이 건에는 도우미만 짚은 문제가 하나 더 있습니다. **나중에 추가된 B-07(막힌 계약만 빼고 지급), B-08(정지 계약도 고객 화면에 표시)이 영향도분석서에 없습니다.** 지금 [이대로 고치기]를 누르면 리뷰가 짚은 화면 경고만 전달되니, 고친 뒤 영향도분석서에 두 개가 들어갔는지 확인해 주세요.
+
+아직 아무것도 고치지 않았습니다. **이 방향으로 진행할까요?**
+
+---
+
+## 질문
+
+음... 여기서 도우미의 역할이 [분석문서고치기]의 도우미 역할을 겸하고 있어서 그런거 아니야?
+
+---
+
+## 답변
+
+네, 그게 원인입니다. 제가 앞에서는 증상(단추들)만 짚었습니다.
+
+`sm-work.js`의 `startHelper()`가 **검토용 분석이 승인 대기에 멈추면 이 화면의 도우미를 [분석 문서 고치기] 화면의 도우미로 통째로 바꿔 끼웁니다.** 대화까지 같은 것입니다. 그래서 말씀하신 것들이 따라옵니다.
+
+| 이상했던 것 | 원래 어느 화면 것인가 |
+|---|---|
+| [불통과 이유 점검 요청] | 고치기 화면. 거기서 내릴 결정을 돕는 단추 |
+| 의견 초안 · 권하는 결정 | 고치기 화면. 거기에 의견 칸과 결정 선택이 있음 |
+| [의견에 넣기] | 이 화면엔 의견 칸이 없어서, **고치기 화면으로 데려가는 식으로 때운 것** |
+| "'다음 할 일'에서 [요구사항분석서 수정]을 누르세요" | 고치기 화면에 있는 것을 안내하는 말 |
+
+두 화면은 하는 일이 다릅니다.
+
+- **현업요청 검토**: 현업에게 **무엇을 물을지, 확정 요청해도 되는지**
+- **분석 문서 고치기**: 문서를 **어떻게 고칠지**
+
+그래서 단추를 하나씩 숨기기보다 **도우미를 화면의 일에 맞게 나누는 게 맞습니다.**
+
+| | 현업요청 검토의 도우미 | 분석 문서 고치기의 도우미 |
+|---|---|---|
+| 읽는 것 | 요청서 + 분석 문서 | 분석 문서 + 리뷰 결과 |
+| 내놓는 것 | 현업 질문 초안, [질문 칸에 넣기] | 의견 초안 [의견에 넣기], 수정 제안 [반영] |
+| 불통과일 때 | "먼저 문서를 고치세요" 한 줄 | 불통과 이유 점검 |
+| 대화 | 따로 | 따로 |
+
+한 가지 주의할 점은, **요청서 도우미로 그냥 되돌리면 안 됩니다.** 애초에 합친 이유가 이 화면에서도 요구 명세와 영향도분석서를 대조해 현업 질문을 만들기 위해서였습니다. 읽는 범위는 그대로 두고 **내놓는 것만 질문으로 좁혀야** 합니다.
+
+이렇게 하면 앞에 제안한 4개 중 3번, 4번(도우미 정리, 없는 단추 안내)은 따로 손댈 필요 없이 풀립니다. 1번, 2번(카드 안 의견 칸, 단추 숨기기)은 도우미와 별개라 같이 할지만 정하면 됩니다.
+
+지금은 물어보신 거라 고치지 않았습니다. 진행할까요?
+
+---
+
+## 질문
+
+응 진행해.
+
+---
+
+## 답변
+
+진행하겠습니다. 대화를 따로 두려면 서버가 도우미 대화를 무엇으로 구분하는지에 따라 고칠 곳이 달라져서, 그것부터 읽겠습니다.
+
+---
+
+## 답변
+
+거의 다 됐고, 지금 마지막 프롬프트 확인을 돌리는 중입니다(2~3분).
+
+**끝난 것**
+- 도우미 분리: 현업요청 검토는 질문만, 분석 문서 고치기는 의견 초안과 [반영]. 대화도 따로 (`SmAssistService.java`, `sm-work.js`, `sm-assist.js`)
+- 불통과 카드: '덧붙일 말' 칸과 [그대로 진행] [고치기]만 남김 (`sm-common.js`)
+- 불통과일 때 [분석 문서 고치기], [검토용 분석 시작], [현업에 확정 요청] 숨김. 실행 화면으로 가는 작은 링크는 둠 (`sm-work.js`)
+- 고치기 화면의 카드는 이유만 표시. 거기엔 원래 의견 칸이 있음 (`sm-run.js`)
+- 테스트 611개, 실패 없음 (대화 분리 테스트 2개 추가)
+
+**지금 하는 것**
+- 도우미 프롬프트(`sm-design-assist-agent.md`)를 실제 모델로 확인. 1차에서 질문 3개 모두 카드의 [고치기]로 잘 안내했고, "의견 초안 써 줘"라고 할 때의 답만 한 줄 고쳐 다시 돌리는 중
+
+**남은 것**
+1. 사본 서버로 띄워 화면 확인
+2. 문서 갱신 (`14.definition-api-operations.html`에 "도우미는 하나"라고 적혀 있음, Agent 정의 사본)
+3. 결과 보고
+
+커밋과 푸시는 이번에는 말씀이 없어서 화면까지 확인한 뒤 여쭤보겠습니다.
+
+---
+
+## 질문
+
+끝나면 커밋 푸시해.
+
+---
+
+## 답변
+
+네, 화면 확인까지 끝나면 커밋하고 푸시하겠습니다. 프롬프트 확인이 도는 동안 문서를 먼저 고칩니다.
+
+---
+
+## 답변
+
+세 번 모두 의견 초안 없이 카드의 [고치기]로 안내합니다. 화면을 보겠습니다.
+
+---
+
+## 답변
+
+정확합니다. Agent 정의 사본을 맞추고 커밋, 푸시합니다.
+
+---
+
+## 답변
+
+다 했고, 커밋(`d20f6a89`)해서 푸시했습니다.
+
+### 바뀐 화면
+
+| | 전 | 후 |
+|---|---|---|
+| 현업요청 검토의 도우미 | 고치기 화면의 도우미로 바뀜 | **현업에게 물을 것만** 도움 |
+| 분석 문서 고치기의 도우미 | 검토 화면과 같은 대화 | **의견 초안, [반영]**. 대화 따로 |
+| 불통과 카드 | 단추 3개, 화면 이동 | **덧붙일 말 칸 + [그대로 진행] [고치기]** |
+| 불통과일 때 다른 단추 | 다 보임 | **숨김.** 처리하면 다시 나옴 |
+
+지금 REQ-20261217-001에서는 **이유 읽고, 할 말 있으면 적고, [고치기]** 하나면 됩니다.
+
+### 고친 파일
+- `SmAssistService.java`: 대화 분리, 검토 화면에서는 의견 초안을 내지 않음
+- `sm-work.js`: 도우미 바꿔 끼우던 코드 제거, 불통과일 때 단추 숨김
+- `sm-common.js`: 카드의 덧붙일 말 칸
+- `sm-run.js`: 고치기 화면의 카드는 이유만 표시
+- `sm-assist.js`, `sm.css`: 문구와 모양
+- `sm-design-assist-agent.md` (1.8.0), `application.yml`: 검토 화면에서의 안내
+- `14.definition-api-operations.html`: 문서 반영
+
+### 확인
+- 테스트 611개 실패 없음
+- 실제 모델에 3가지("왜 불통과?", "의견 초안 써 줘", "확정 요청해도 돼?")를 물어 모두 카드의 [고치기]로 안내함
+- 두 화면을 사본 서버로 띄워 확인. REQ-20261217-001에 결정이나 대화를 보내지는 않았습니다.
+
+### 적용
+Windows에서 `git pull` 후 **AI 엔진(8081)을 다시 빌드하고 재기동**해 주세요.
+
+앞서 말씀드린 **B-07, B-08이 영향도분석서에 빠진 건**은 이번 작업에 들어 있지 않습니다. [고치기] 뒤에 영향도분석서에 두 개가 들어갔는지 한 번 봐 주세요.
+
+---
+
+## 질문
+
+REQ-20261217-001 추적해줘.
+
+---
+
+## 답변
+
+11:01에 [고치기]를 누르셨고, 리뷰는 이미 다시 통과했습니다. 지금 도는 단계를 확인하겠습니다.
+
+---
+
+## 답변
+
+흐름이 깔끔합니다. 한 가지 더 봅니다. 지난번에 빠져 있던 B-07, B-08이 이번에 영향도분석서에 들어갔는지 문서를 직접 확인하겠습니다.
+
+---
+
+## 답변
+
+순조롭습니다. **리뷰 통과했고, 영향도 분석 막바지입니다.** 2~3분 뒤 끝날 것 같습니다.
+
+### 진행 (11:07 기준, 검토용 분석)
+
+| 시각 | 단계 | 결과 |
+|---|---|---|
+| 11:01 | 리뷰 불통과 처리 결정 | [고치기] 누르심 |
+| 11:02 | 리뷰 지적에 따른 요구 명세 수정 | B-09(화면 경고) 추가 |
+| 11:03 | 고객요청사항 분석 리뷰 | **통과** |
+| 11:05 | 기존 영향도분석서 맞춤 | B-07, B-08, B-09 반영 |
+| 11:06 | 시나리오 따라가 보기, 계획에 빠진 것 확인 | 문제 없음 |
+| **지금** | **영향 후보 판정** | 진행 중 |
+| 다음 | 영향도 분석 승인 | 여기서 멈춤 |
+
+### 지난번에 걱정했던 것
+**B-07, B-08 둘 다 영향도분석서에 들어갔습니다.**
+- B-07 막힌 계약만 빼고 지급 → `PaymentService#approve` 수정
+- B-08 정지 계약도 고객 화면에 표시 → `PersonMapper.selectPersons` 수정
+
+### 확인하실 것 1건
+**해지관리 화면에 경고가 빠져 있습니다.**
+
+지급하는 화면은 두 곳입니다.
+- 송금승인 화면의 [승인하기] → 경고 추가 대상에 **있음** (T-05)
+- 해지관리 화면의 [지급] (`CancelManage.vue` 21줄) → 경고 추가 대상에 **없음**
+
+해지관리도 서버 차단(T-03)은 잡혀 있어서 돈이 나가지는 않습니다. 다만 "화면에서 경고 + 서버에서 차단 둘 다"라는 현업 답변이 이 화면에서는 반만 지켜집니다.
+
+### 하실 일
+분석이 끝나면 [분석 문서 고치기]에서 **[영향도 수정]** 을 고르고 아래를 의견에 붙여 보내시면 됩니다.
+
+> B-09(지급정지 계약 경고 표시)의 변경 대상에 해지관리 화면(CancelManage.vue)을 추가해 주세요. 이 화면에도 [지급] 버튼이 있는데 송금승인 화면만 잡혀 있습니다.
+
+추적만 했고 아무것도 보내거나 고치지 않았습니다.
+
+---
+
+## 질문
+
+지금 [분석문서 고치기]로 들어가면 요구사항, 영향도 에 대해서 답하기 섹션에 여러개가 떠. 이 내용을 수정하지 않고 진행해도 상관 없는건가?
+
+---
+
+## 답변
+
+짐작이 맞습니다. 하나만 더 봅니다. 재산출할 때 미지급 내역을 지우는 쿼리가 있어서, 이미 쌓인 것까지 없어지는지 확인합니다.
+
+---
+
+## 답변
+
+**6개 중 5개는 그냥 두셔도 되고, 1개는 고치고 가야 합니다.** 답하지 않은 항목은 적힌 기본안(임시안)대로 진행됩니다.
+
+| 항목 | 묻는 것 | 그냥 진행? |
+|---|---|---|
+| 요구 Q-D1 | 중도해지 계약도 막나 | 됨 (기본안: 안 막음). 현업에 한 번 확인하면 좋음 |
+| 요구 Q-D2 | 만기종료 계약도 막나 | 됨 (위와 같음) |
+| 영향도 1 | 정지를 상태코드 70으로 표시 | **안 됨** (아래) |
+| 영향도 2 | 정지 기록을 어디에 저장 | 새 테이블은 좋음. "상태코드 변경" 부분만 1번과 같이 바뀜 |
+| 영향도 3 | 밀린 금액을 어떻게 계산 | 방법은 맞음. **단 1번을 고쳐야 성립** |
+| 영향도 4 | 어디서 막나 | 됨 |
+
+### 1번이 문제인 이유
+
+소스를 확인해 보니 **수익금 산출은 상태가 30(정상)인 계약만 대상입니다**(`IncomeCalcMapper.xml` 31줄). 임시안대로 가면 이렇게 됩니다.
+
+1. 압류가 와서 계약을 70으로 바꿈
+2. 다음 달 수익금 산출에서 **이 계약이 빠짐.** 확정 전 산출분은 재산출 때 지워지기까지 함
+3. 6개월 뒤 압류 해제, "밀린 금액 자동 지급" 실행
+4. 합산할 내역이 없어서 **고객에게 줄 돈이 0원 또는 적게 나감**
+
+오류도 안 나서 개발 후 테스트에서도 지나치기 쉽습니다. 상태는 30 그대로 두고 **정지 여부를 별도 컬럼으로** 두면 산출은 계속되고 지급만 막힙니다. 문서에 '다른 안'으로 이미 적혀 있는 방법입니다.
+
+### 하실 일
+
+**[영향도 수정]** 을 고르고, 아래를 의견에 붙여 보내세요. 아까 말씀드린 해지관리 경고 건도 같이 넣었습니다. 답하기 칸은 비워 두셔도 됩니다.
+
+> 1. 지급정지는 계약 상태코드를 바꾸지 말고 별도 플래그 컬럼으로 관리해 주세요. 수익금 산출(IncomeCalcMapper)이 상태 30인 계약만 대상으로 해서, 70으로 바꾸면 정지 기간의 수익금이 산출되지 않아 해제 시 밀린 금액을 지급할 수 없습니다. 정지 중에도 수익금 산출은 계속하고 지급만 막아야 합니다.
+> 2. 압류 시작일·비고·해제일은 임시안대로 신규 테이블에 저장해 주세요.
+> 3. B-09 경고 표시의 변경 대상에 해지관리 화면(CancelManage.vue)을 추가해 주세요. 이 화면에도 [지급] 버튼이 있습니다.
+
+고친 문서에서 **"상태코드 70"이 없어지고 `CancelManage.vue`가 들어갔는지**만 보시면 됩니다. 보내신 뒤 말씀해 주시면 확인해 드릴게요.
