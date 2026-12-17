@@ -97,10 +97,34 @@ figure.diagram .hint{font-size:11px;color:var(--sub);margin-top:4px}
 details.mmsrc{margin-top:6px;font-size:12px;color:var(--sub)}
 details.mmsrc summary{cursor:pointer}
 </style>
+<style>
+/* 왼쪽 전체 파일 목록: assets/doc.css의 nav.side와 같은 모양 */
+.layout{display:flex;min-height:100vh}
+.page{flex:1;min-width:0}
+nav.side{width:290px;flex:0 0 290px;background:#f5f7fa;border-right:1px solid #dde3ea;padding:18px 16px;position:sticky;top:0;height:100vh;overflow:auto;font-size:14px;line-height:1.7;z-index:25}
+nav.side h2{font-size:15px;margin:0 0 10px}
+nav.side a{color:#1f5fbf;text-decoration:none}
+nav.side ol{list-style:none;margin:0;padding:0}
+nav.side li a{display:block;padding:3px 8px;border-radius:5px;color:#1f2933}
+nav.side li a:hover{text-decoration:underline}
+nav.side li.on>a{background:#1f5fbf;color:#fff}
+#cq{width:100%;padding:7px 9px;border:1px solid #dde3ea;border-radius:6px;margin-bottom:8px;font:inherit}
+#hits{margin-bottom:10px}
+#hits div{padding:5px 8px;border:1px solid #dde3ea;background:#fff;border-radius:6px;margin-bottom:4px;font-size:12.5px;line-height:1.5;word-break:break-all}
+@media(max-width:920px){.layout{display:block}nav.side{width:auto;height:auto;position:static}}
+@media print{nav.side{display:none}}
+</style>
 </head>
 <body>
+<div class="layout">
+<nav class="side" data-notoc>
+<h2><a href="00.index.html">dstone-ai-engine 이해 가이드</a></h2>
+<input id="cq" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
+<div id="hits"></div>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="13.sm-workflow-node-guide.html">13 sm-workflow 노드별 해설</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="16.engine-improve.html">16 엔진개선(반복 평가)</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
+</nav>
+<div class="page">
 <header class="top">
-  <a href="00.index.html" style="color:#93c5fd;font-size:13px">← 이해 가이드</a>
   <h1>dstone-ai-engine 개발자 가이드</h1>
   <div class="tabs">
     <button id="b1" class="on" onclick="showTab(1)">① 소스 (클래스/메소드)</button>
@@ -15990,6 +16014,10 @@ function runSearch(v){var root=document.getElementById('t'+cur);v=(v||'').trim()
   if(s.indexOf(v)>=0){items[i].classList.add('hit');n++;var p=items[i].parentElement;while(p&&p!==root){if(p.tagName==='DETAILS'){p.classList.add('hashit');p.open=true;}p=p.parentElement;}}}
  }
 </script>
+</div>
+</div>
+<script src="assets/class-index.js"></script>
+<script src="assets/doc.js"></script>
 <script src="assets/mermaid.min.js"></script>
 <script>(function(){
   mermaid.initialize({startOnLoad:false,theme:'neutral',securityLevel:'loose',maxTextSize:200000});
