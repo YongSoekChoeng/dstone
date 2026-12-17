@@ -376,6 +376,7 @@
 
 /* 도우미: 점검 단추, 짚은 건수, 쓸 수 없을 때 */
 .ai-body button.sm-check-btn { width: 100%; height: auto; min-height: 40px; margin: 4px 0 8px; font-size: 15px; font-weight: 700; }
+.sm-assist > button:not(.sm-check-btn) + * { margin-top: 12px; }
 .sm-assist-stats { margin-bottom: 8px; color: var(--cs-muted); font-size: 12.5px; }
 .sm-assist-stats b { color: var(--cs-primary); }
 .sm-assist-closed .sm-note { margin-top: 6px; }
