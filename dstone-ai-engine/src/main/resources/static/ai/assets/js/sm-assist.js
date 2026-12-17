@@ -4,8 +4,8 @@
  * 붙는 자리는 두 곳입니다. init()으로 자리를 주고 refresh()로 다시 읽습니다.
  * - 실행 화면(sm-run.js, executionId 있음): 승인에서 기다릴 때만 말할 수 있다(어느 승인인지는 서버 설정 dstone.ai.sm.assist-stages).
  *   그 밖의 때에는 지난 대화를 접어서 보여 준다.
- * - 현업요청 검토 화면(sm-work.js): 도우미는 하나다. 분석 전에는 요청서를 점검하고(executionId 없음, 문서는 고치지 않는다),
- *   검토용 분석이 끝나 문서를 고칠 수 있으면 그 실행의 도우미로 붙는다(executionId 있음, reviewRun). 실행 화면과 같은 대화다.
+ * - 현업요청 검토 화면(sm-work.js, executionId 없음): 현업에게 무엇을 물을지 돕는다. 분석 문서도 읽지만 고치지 않고, 내놓는 것은 질문 초안이다.
+ *   문서를 고치는 일(수정 제안, 의견 초안)은 실행 화면의 도우미가 한다. 두 화면의 대화는 따로다.
  *
  * - 이번 단계(검토 화면은 검토 대화, 실행 화면은 지금 승인)의 대화만 펼치고, 그 앞의 대화는 "이전 대화 N건"으로 접는다.
  *   재개발 뒤 같은 승인에 다시 오면, 이번에 도착하기 전의 말도 이전 대화다(arrivedAt).
@@ -30,9 +30,9 @@ var DstoneSmAssist = (function () {
 	var POLL_MILLIS = 3000;
 	/** 단계마다 [이름, 도와줄 수 있는 일, 점검 단추, 예시 말, 언제 쓰는지] */
 	var STAGES = {
-		request: ["현업요청 검토", "요청서의 모호하거나 빠진 곳을 지금 시스템과 대조해 짚고, 현업에게 보낼 질문을 만들어 드립니다.", "요청서 점검 요청",
-			["이 요청으로 설계를 시작해도 될까요?", "현업에게 무엇을 물어봐야 하나요?", "이 요청이 바꾸게 될 화면과 데이터는 무엇인가요?"],
-			"언제 쓰나요: 현업에게 질문하기 전에 요청서의 모호한 곳을 찾을 때. 검토용 분석이 끝나면 이 자리의 도우미가 분석 문서 점검으로 바뀝니다."],
+		request: ["현업요청 검토", "요청서와 분석 문서를 지금 시스템과 대조해 빈틈을 짚고, 현업에게 보낼 질문을 만들어 드립니다.", "점검 요청",
+			["현업에 확정을 요청해도 될까요?", "현업에게 무엇을 물어봐야 하나요?", "이 요청이 바꾸게 될 화면과 데이터는 무엇인가요?"],
+			"언제 쓰나요: 현업에게 질문하거나 확정을 요청하기 전에 빠진 것이 없는지 볼 때."],
 		spec: ["리뷰 불통과 처리", "리뷰가 왜 통과하지 못했는지 쉽게 풀어 드리고, 어떤 결정을 할지와 의견 초안을 만들어 드립니다.", "불통과 이유 점검 요청",
 			["왜 불통과인지 쉽게 설명해 주세요.", "어떤 결정을 고르는 게 좋을까요?", "고칠 내용을 의견 초안으로 써 주세요."],
 			"언제 쓰나요: 리뷰가 통과하지 못해 어떤 결정을 해야 할지 모를 때."],
@@ -70,7 +70,7 @@ var DstoneSmAssist = (function () {
 	 * @param target  대화 창을 그릴 자리
 	 * @param settings {requestId, executionId(실행 화면만), onLayout(active), onStage(단계), onApplied(): 문서가 바뀐 뒤,
 	 *                  onOpinion(decision, text, stepId): 의견 칸에 붙이기(false를 돌려주면 알림을 화면이 한다), opinionHelp: 의견 초안 아래 안내,
- *                  onQuestion(글): 질문 칸에 넣기, reviewRun: 검토용 분석의 도우미(이름과 안내가 다르다),
+ *                  onQuestion(글): 질문 칸에 넣기, noCheck: 있으면 점검 단추 대신 이 안내를 보이고 묻고 답하기만 한다, reviewRun: 검토용 분석의 도우미(이름과 안내가 다르다),
 	 *                  closedReason(): 물어볼 수 없을 때 보일 이유(없으면 기본 문구)}
 	 */
 	function init(target, settings) {
@@ -229,6 +229,7 @@ var DstoneSmAssist = (function () {
 		} else if (!now.length) {
 			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk && chatOnly()
 				? "점검과 고치기는 가운데 '다음 할 일'에서 합니다. 여기서는 궁금한 것을 물어보세요."
+				: view.canTalk && options.noCheck ? "아래에 궁금한 것을 물어보세요."
 				: view.canTalk
 				? "부탁하실 때만 움직입니다. 아래에 궁금한 것을 물어보시거나, 전체를 한 번에 살펴보려면 위의 [" + stage[2] + "] 단추를 눌러 주세요."
 				: "아직 나눈 대화가 없습니다." }));
@@ -237,7 +238,9 @@ var DstoneSmAssist = (function () {
 		if (options.note) {
 			parts.push(el("p", { "class": "sm-when", text: options.note }));
 		}
-		if (view.canTalk && !chatOnly()) {
+		if (view.canTalk && !chatOnly() && options.noCheck) {
+			parts.push(el("div", { "class": "sm-note", text: options.noCheck }));
+		} else if (view.canTalk && !chatOnly()) {
 			// 점검 요청은 도우미를 가장 잘 쓰는 방법이라 크게 둔다.
 			// 다만 화면이 먼저 할 일을 알려 주면(options.first) 그 일을 마친 뒤에 점검하도록 작게 두고 이유를 붙인다
 			var check = button(waiting ? "도우미가 확인하는 중…" : stage[2], recheck, options.first ? "plain" : null, waiting);

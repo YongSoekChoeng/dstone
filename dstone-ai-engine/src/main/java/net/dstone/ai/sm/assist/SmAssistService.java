@@ -66,7 +66,8 @@ import net.dstone.common.utils.StringUtil;
  *   화면은 busy가 풀릴 때까지 다시 읽습니다.
  * - 반영: Agent는 문서를 고치지 않고 변경 전/후만 제안합니다. 사람이 [반영]하면 실행 문서 저장과 같은 규칙(WorkFlowFileService)으로 고칩니다.
  *
- * 대화는 요청 하나에 한 줄기입니다. 검토용 실행에서 나눈 말도 본 실행의 도우미가 이어서 봅니다.
+ * 대화는 두 줄기입니다. 현업요청 검토 화면(현업에게 무엇을 물을지)과 실행 화면(문서를 어떻게 고칠지)은 하는 일이 달라 서로의 말을 보지 않습니다.
+ * 실행 화면끼리는 한 줄기라, 검토용 실행에서 나눈 말도 본 실행의 도우미가 이어서 봅니다.
  * 엔진은 이 기능을 모릅니다. 문서 이름과 승인 step은 설정으로 받습니다.
  * </pre>
  */
@@ -173,7 +174,7 @@ public class SmAssistService extends BaseObject {
 		view.put("canTalk", Boolean.valueOf(canTalk));
 		view.put("busy", Boolean.valueOf(this.busy.contains(requestId)));
 		view.put("editable", scene == null ? Collections.emptyList() : this.settings.assistEditable(scene.stage));
-		view.put("messages", this.messages(requestId));
+		view.put("messages", this.messages(requestId, executionId == null));
 		return view;
 	}
 
@@ -420,7 +421,8 @@ public class SmAssistService extends BaseObject {
 	/** Agent를 부르고 답을 남깁니다. 실패해도 예외를 올리지 않고 실패했다는 말을 남깁니다(뒤에서 돌기 때문입니다). */
 	private void answer(Scene scene, String mode, String message) {
 		boolean briefing = "briefing".equals(mode);
-		List<Map<String, Object>> history = this.store.list("selectAssistMessageList", SmStore.params("requestId", scene.requestId));
+		List<Map<String, Object>> history = conversationOf(this.store.list("selectAssistMessageList", SmStore.params("requestId", scene.requestId)),
+			STAGE_REQUEST.equals(scene.stage));
 		Map<String, Object> input = new LinkedHashMap<String, Object>();
 		input.put("mode", mode);
 		input.put("stage", scene.stage);
@@ -457,7 +459,8 @@ public class SmAssistService extends BaseObject {
 			if (briefing && answer.get("issues") instanceof List<?> issues) {
 				detail.put("issues", this.issuesOf(scene, issues, answer.get("proposals")));
 			}
-			if (answer.get("opinion") instanceof Map<?, ?> opinion && !StringUtil.isEmpty(SmContent.text(opinion.get("text")))) {
+			// 의견 초안은 결정을 보내는 화면(실행 화면)의 것입니다. 현업요청 검토 화면에는 넣을 의견 칸이 없습니다
+			if (!STAGE_REQUEST.equals(scene.stage) && answer.get("opinion") instanceof Map<?, ?> opinion && !StringUtil.isEmpty(SmContent.text(opinion.get("text")))) {
 				Map<String, Object> draft = new LinkedHashMap<String, Object>();
 				String decision = SmContent.text(opinion.get("decision")).trim();
 				draft.put("decision", this.routesOf(scene).contains(decision) ? decision : "");
@@ -719,6 +722,10 @@ public class SmAssistService extends BaseObject {
 			return "";
 		}
 		String place = STAGE_NAMES.getOrDefault(StringUtil.nullCheck(waiting.stage, ""), waiting.stepId);
+		if (SmRunService.REVIEW.equals(waiting.runType) && "spec".equals(waiting.stage)) {
+			return "검토용 분석의 요구 명세 리뷰가 통과하지 못해 처리를 기다립니다. 처리는 이 화면의 '분석 리뷰 불통과' 카드에서 합니다."
+				+ " 리뷰가 짚은 대로 고치려면 [고치기](더 고칠 것은 카드의 '덧붙일 말' 칸에 적고 누릅니다), 고치지 않고 영향도 분석으로 넘어가려면 [그대로 진행]입니다.";
+		}
 		return (SmRunService.REVIEW.equals(waiting.runType) ? "검토용 실행" : "본 실행") + "이 '" + place + "' 승인에서 결정을 기다립니다."
 			+ " 분석 문서를 고치거나 다시 분석하는 일은 이 화면이 아니라 그 승인에서 합니다. 그 승인에서 고를 수 있는 결정(이것 말고는 고를 수 없습니다):\n"
 			+ this.decisionsText(waiting);
@@ -961,9 +968,20 @@ public class SmAssistService extends BaseObject {
 			"docHash", docHash));
 	}
 
+	/** 한 줄기의 말만 남깁니다. request가 true면 현업요청 검토 화면의 말, false면 실행 화면의 말입니다 */
+	static List<Map<String, Object>> conversationOf(List<Map<String, Object>> messages, boolean request) {
+		List<Map<String, Object>> result = new ArrayList<Map<String, Object>>();
+		for (Map<String, Object> message : messages) {
+			if (STAGE_REQUEST.equals(message.get("stage")) == request) {
+				result.add(message);
+			}
+		}
+		return result;
+	}
+
 	/** 화면에 보낼 대화. 저장 형식(detailJson, docHash)은 풀어서 보냅니다 */
-	private List<Map<String, Object>> messages(String requestId) {
-		List<Map<String, Object>> messages = this.store.list("selectAssistMessageList", SmStore.params("requestId", requestId));
+	private List<Map<String, Object>> messages(String requestId, boolean request) {
+		List<Map<String, Object>> messages = conversationOf(this.store.list("selectAssistMessageList", SmStore.params("requestId", requestId)), request);
 		for (Map<String, Object> message : messages) {
 			Map<String, Object> detail = this.mapOf(SmContent.text(message.remove("detailJson")));
 			detail.remove("docHashes");

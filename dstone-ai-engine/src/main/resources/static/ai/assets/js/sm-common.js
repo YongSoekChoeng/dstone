@@ -85,7 +85,9 @@ var DstoneSm = (function () {
 	 * 리뷰 불통과 카드입니다. 무엇이 걸렸는지와, 결정할 수 있는 사람에게는 단추 세 개를 보입니다.
 	 * run: 요청의 실행 한 건(reviewReason, reviewFixDecision, canAct), hooks: {write: [직접 의견 쓰기]를 누르면, sent: 결정을 보낸 뒤}
 	 */
-	function reviewBox(run, hooks) {
+	var reviewNotes = {};
+
+	function reviewBox(run, sent) {
 		var items = parseReview(run.reviewReason);
 		var box = el("section", { "class": "sm-review-fail", "aria-label": "리뷰 불통과" }, [
 			el("h4", { text: "✕ 분석 리뷰 불통과" + (items.length ? " · 고칠 것 " + items.length + "건" : "") })]);
@@ -101,6 +103,10 @@ var DstoneSm = (function () {
 		if (!run.canAct) {
 			return box;
 		}
+		// 적던 말은 화면을 다시 그려도 남게 둔다
+		var note = el("textarea", { rows: 2, maxlength: 4000, placeholder: "더 고칠 것이나 참고할 말이 있으면 적어 주세요.", value: reviewNotes[run.executionId] || "" });
+		note.oninput = function () { reviewNotes[run.executionId] = note.value; };
+		box.appendChild(el("label", { "class": "sm-review-note" }, [el("span", { text: "덧붙일 말 (선택)" }), note]));
 		function send(decision, comment, lines) {
 			confirmBox("결정 보내기", lines, "보내기").then(function (ok) {
 				if (!ok) {
@@ -109,20 +115,22 @@ var DstoneSm = (function () {
 				return DstoneConsole.session().then(function (session) {
 					return api("POST", "/api/ai/workflow/executions/" + encodeURIComponent(run.executionId) + "/decision", { decision: decision, approver: session.userId, comment: comment });
 				}).then(function () {
+					delete reviewNotes[run.executionId];
 					toast("결정을 보냈습니다. 이어서 실행합니다.");
-					hooks.sent();
+					sent();
 				}).catch(fail);
 			});
 		}
-		var fix = button("이대로 고치기", function () {
-			send(run.reviewFixDecision, "리뷰가 짚은 곳을 고쳐 주세요.\n\n" + run.reviewReason,
-				[el("p", { text: items.length ? "위 '고칠 방법'대로 요구 명세를 고칩니다." : "리뷰가 적은 대로 요구 명세를 고칩니다." }),
+		var fix = button("고치기", function () {
+			var more = note.value.trim();
+			send(run.reviewFixDecision, "리뷰가 짚은 곳을 고쳐 주세요.\n\n" + run.reviewReason + (more ? "\n\n담당자가 덧붙인 말:\n" + more : ""),
+				[el("p", { text: (items.length ? "위 '고칠 방법'대로" : "리뷰가 적은 대로") + (more ? ", 덧붙인 말까지 반영해" : "") + " 요구 명세를 고칩니다." }),
 					el("p", { "class": "sm-muted", text: "고친 뒤 리뷰를 다시 받고, 통과하면 영향도 분석으로 이어집니다." })]);
 		});
 		var go = button("그대로 진행", function () {
-			send("그대로 진행", null, [el("p", { text: "리뷰가 짚은 곳을 고치지 않고 영향도 분석으로 넘어갑니다." })]);
+			send("그대로 진행", note.value.trim() || null, [el("p", { text: "리뷰가 짚은 곳을 고치지 않고 영향도 분석으로 넘어갑니다." })]);
 		}, "plain");
-		box.appendChild(el("div", { "class": "sm-actions" }, [go, button("직접 의견 쓰기", hooks.write, "plain"), fix]));
+		box.appendChild(el("div", { "class": "sm-actions" }, [go, fix]));
 		return box;
 	}
 

@@ -455,6 +455,9 @@
 .sm-review-fail dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 6px 0 0; }
 .sm-review-fail dt { color: var(--cs-muted); font-size: 13.5px; }
 .sm-review-fail dd { margin: 0; }
+.sm-review-note { display: grid; gap: 6px; margin: 12px 0 0; font-size: 13.5px; color: var(--cs-muted); }
+.sm-review-note textarea { width: 100%; box-sizing: border-box; resize: vertical; color: inherit; }
+.sm-run-link { font-size: 13.5px; }
 .sm-review-raw { max-height: 260px; overflow: auto; }
 .sm-review-more { margin: 10px 0; }
 .sm-review-more summary { cursor: pointer; color: var(--cs-muted); font-size: 13.5px; }

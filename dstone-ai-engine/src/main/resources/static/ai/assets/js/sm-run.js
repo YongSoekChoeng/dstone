@@ -463,19 +463,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			var plain = function (text) { return String(text).replace(/[\s*\-]/g, ""); };
 			folded = notes.filter(function (name) { return plain(pending.notes[name].join("")) !== plain(run.reviewReason); });
 			notes = [];
-			check.push(Sm.reviewBox(run, {
-				write: function () {
-					input.choice = run.reviewFixDecision;
-					keepInput();
-					renderTodo();
-					var comment = document.getElementById("sm-comment");
-					if (comment) {
-						comment.scrollIntoView({ behavior: "smooth", block: "center" });
-						comment.focus();
-					}
-				},
-				sent: function () { location.href = listUrl; }
-			}));
+			// 이 화면에는 의견 칸과 [결정 보내기]가 있으므로 카드는 이유만 보인다
+			check.push(Sm.reviewBox({ reviewReason: run.reviewReason, canAct: false }));
 			if (folded.length) {
 				check.push(el("details", { "class": "sm-review-more" }, [el("summary", { text: "참고: " + folded.join(", ") })].concat(folded.map(function (name) {
 					return el("div", {}, [el("strong", { text: name }), el("ul", { "class": "sm-check-list" }, pending.notes[name].map(function (line) {
