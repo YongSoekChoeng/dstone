@@ -82,6 +82,15 @@ public class SmSettings {
 	}
 
 	/** 검토용 실행에서 문서를 고치지 않고 다음 단계로 가는 결정. 설계로 넘어가는 결정은 아닙니다 */
+	public String reviewResultState() {
+		return this.get("review-result-state", "review");
+	}
+
+	/** 리뷰 불통과 카드의 [이대로 고치기]가 보내는 결정입니다. */
+	public String reviewFixDecision() {
+		return this.get("review-fix-decision", "요구사항분석서 수정");
+	}
+
 	public List<String> reviewProceedDecisions() {
 		return this.list("review-proceed-decisions", "그대로 진행");
 	}

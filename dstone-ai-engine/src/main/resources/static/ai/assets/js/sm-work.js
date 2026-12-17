@@ -90,6 +90,9 @@
 		if (!run) {
 			return "-";
 		}
+		if (run.reviewReason) {
+			return (run.runType === "REVIEW" ? "검토용 분석" : "설계·개발") + " · 리뷰 불통과";
+		}
 		// 검토용 분석은 승인하지 않는다. 승인에서 멈춘 것은 분석이 끝나 문서를 고칠 수 있다는 뜻이다
 		if (isFixable(run)) {
 			return "검토용 분석 끝남 · 문서 고칠 수 있음";
@@ -243,7 +246,11 @@
 				run.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: run.errorMessage }) : null,
 				run.runType === "MAIN" && run.status === "WAITING_APPROVAL" && !run.canAct && run.pendingRole
 					? el("div", { "class": "sm-muted", text: waitingText(run.pendingRole, request) }) : null,
-				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL" && run.canAct
+				run.reviewReason ? Sm.reviewBox(run, {
+					write: function () { location.href = runUrl(requestId, run); },
+					sent: function () { loadList().then(function () { return open(requestId, true); }); }
+				}) : null,
+				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL" && run.canAct && !run.reviewReason
 					? el("div", { "class": "sm-muted", text: "분석 문서(요구 명세, 영향도분석서)가 준비되었습니다. 오른쪽 도우미가 점검하고 고칠 곳은 바로 [반영]합니다. "
 						+ "어디를 고칠지 의견으로 정해야 하면 [분석 문서 고치기]에서 보냅니다. 고친 내용은 설계에 이어집니다." }) : null]);
 			head.appendChild(box);
@@ -264,7 +271,8 @@
 		if (scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT", "CONFIRMED"].indexOf(request.status) >= 0) {
 			var analyzedNow = view.analysis === "CURRENT";
 			var at = request.status === "CONFIRMED" ? 4 : request.status === "CONFIRM_WAIT" ? 3 : request.status === "FEEDBACK" ? 2 : analyzedNow ? 2 : 1;
-			var nowText = request.status === "CONFIRMED" ? "설계자와 개발자를 고르고 [설계 시작]을 누르세요."
+			var nowText = run && run.reviewReason && request.status === "REVIEW" ? "분석 리뷰에서 고칠 것이 나왔습니다. 아래 내용을 읽고 고치면 리뷰를 다시 받고 영향도 분석으로 이어집니다."
+				: request.status === "CONFIRMED" ? "설계자와 개발자를 고르고 [설계 시작]을 누르세요."
 				: request.status === "CONFIRM_WAIT" ? "현업이 확정하기를 기다립니다. 확정하면 [설계 시작]을 할 수 있습니다."
 				: request.status === "FEEDBACK" ? "현업이 질문에 답하기를 기다립니다. 답이 오면 요청서에 반영됩니다."
 				: busy ? "검토용 분석이 도는 중입니다. 끝나면 분석 결과를 읽어 보세요."
@@ -281,6 +289,8 @@
 			var actions = el("div", { "class": "sm-actions" });
 			// 지금 요청 내용을 분석하기 전에는 [검토용 분석 시작]을 대표 단추로 둔다
 			var analyzed = view.analysis === "CURRENT";
+			// 리뷰 불통과일 때 할 일은 위의 불통과 카드 하나다
+			var reviewFailed = !!(run && run.reviewReason);
 			if (reviewing) {
 				var start = button("검토용 분석 시작", function () {
 					Sm.confirmBox("검토용 분석 시작", ["지금 요청 내용으로 영향도 분석까지 실행합니다. 몇 분 걸립니다.",
@@ -289,7 +299,7 @@
 							act("/review-run", {}, "검토용 분석을 시작했습니다.", start);
 						}
 					});
-				}, analyzed ? "plain" : null, busy);
+				}, analyzed || reviewFailed ? "plain" : null, busy);
 				actions.appendChild(start);
 			}
 			if (request.status === "REVIEW") {
@@ -310,7 +320,7 @@
 					});
 				}, analyzed ? null : "plain", busy);
 				actions.appendChild(ask);
-				if (!analyzed && !busy) {
+				if (!analyzed && !busy && !reviewFailed) {
 					head.appendChild(el("div", { "class": "sm-warn", text: ANALYSIS_NOTICE[view.analysis] + " [검토용 분석 시작]으로 확인한 뒤 확정을 요청하십시오." }));
 				}
 			}

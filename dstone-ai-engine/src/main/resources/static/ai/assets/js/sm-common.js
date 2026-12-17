@@ -58,6 +58,74 @@ var DstoneSm = (function () {
 	}
 
 	/** 요소를 만든다. attrs의 text는 글자, on…은 이벤트, 값이 null·false면 넣지 않는다 */
+	/**
+	 * 리뷰 불통과 이유를 지적 목록으로 읽습니다. 리뷰 Agent는 "1. 제목" 아래에 "- 요청·답변: / - 지금 명세: / - 고칠 방법:"을 적습니다.
+	 * 그 모양이 아니면(옛 실행, 모델이 다르게 쓴 답) 빈 목록을 돌려주고, 화면은 원문을 그대로 보입니다.
+	 */
+	function parseReview(reason) {
+		var items = [];
+		var item = null;
+		String(reason || "").split(/\r?\n/).forEach(function (raw) {
+			var line = raw.replace(/\*\*/g, "").trim();
+			var head = /^(?:#+\s*)?\d+[.)]\s+(.+)$/.exec(line);
+			var field = /^(?:[-*]\s*)?(요청·답변|지금 명세|고칠 방법)\s*[:：]\s*(.*)$/.exec(line);
+			if (head) {
+				item = { title: head[1], fields: [] };
+				items.push(item);
+			} else if (field && item) {
+				item.fields.push({ name: field[1], text: field[2] });
+			} else if (line && item && item.fields.length) {
+				item.fields[item.fields.length - 1].text += " " + line;
+			}
+		});
+		return items.every(function (one) { return one.fields.length; }) ? items : [];
+	}
+
+	/**
+	 * 리뷰 불통과 카드입니다. 무엇이 걸렸는지와, 결정할 수 있는 사람에게는 단추 세 개를 보입니다.
+	 * run: 요청의 실행 한 건(reviewReason, reviewFixDecision, canAct), hooks: {write: [직접 의견 쓰기]를 누르면, sent: 결정을 보낸 뒤}
+	 */
+	function reviewBox(run, hooks) {
+		var items = parseReview(run.reviewReason);
+		var box = el("section", { "class": "sm-review-fail", "aria-label": "리뷰 불통과" }, [
+			el("h4", { text: "✕ 분석 리뷰 불통과" + (items.length ? " · 고칠 것 " + items.length + "건" : "") })]);
+		if (items.length) {
+			box.appendChild(el("ol", {}, items.map(function (one) {
+				return el("li", {}, [el("b", { text: one.title }), el("dl", {}, one.fields.reduce(function (all, field) {
+					return all.concat([el("dt", { text: field.name }), el("dd", { text: field.text })]);
+				}, []))]);
+			})));
+		} else {
+			box.appendChild(el("div", { "class": "sm-review-raw" }, [markdown(run.reviewReason)]));
+		}
+		if (!run.canAct) {
+			return box;
+		}
+		function send(decision, comment, lines) {
+			confirmBox("결정 보내기", lines, "보내기").then(function (ok) {
+				if (!ok) {
+					return;
+				}
+				return DstoneConsole.session().then(function (session) {
+					return api("POST", "/api/ai/workflow/executions/" + encodeURIComponent(run.executionId) + "/decision", { decision: decision, approver: session.userId, comment: comment });
+				}).then(function () {
+					toast("결정을 보냈습니다. 이어서 실행합니다.");
+					hooks.sent();
+				}).catch(fail);
+			});
+		}
+		var fix = button("이대로 고치기", function () {
+			send(run.reviewFixDecision, "리뷰가 짚은 곳을 고쳐 주세요.\n\n" + run.reviewReason,
+				[el("p", { text: items.length ? "위 '고칠 방법'대로 요구 명세를 고칩니다." : "리뷰가 적은 대로 요구 명세를 고칩니다." }),
+					el("p", { "class": "sm-muted", text: "고친 뒤 리뷰를 다시 받고, 통과하면 영향도 분석으로 이어집니다." })]);
+		});
+		var go = button("그대로 진행", function () {
+			send("그대로 진행", null, [el("p", { text: "리뷰가 짚은 곳을 고치지 않고 영향도 분석으로 넘어갑니다." })]);
+		}, "plain");
+		box.appendChild(el("div", { "class": "sm-actions" }, [go, button("직접 의견 쓰기", hooks.write, "plain"), fix]));
+		return box;
+	}
+
 	function el(tag, attrs, children) {
 		var node = document.createElement(tag);
 		Object.keys(attrs || {}).forEach(function (key) {
@@ -369,6 +437,7 @@ var DstoneSm = (function () {
 		nextUp: nextUp,
 		time: time,
 		markdown: markdown,
+		reviewBox: reviewBox,
 		toast: toast,
 		fail: fail,
 		removeDraft: removeDraft,

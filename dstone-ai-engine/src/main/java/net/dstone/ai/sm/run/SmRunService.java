@@ -29,6 +29,7 @@ import net.dstone.ai.common.registry.WorkFlowRegistry;
 import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.common.security.ApiKeyAuthFilter;
 import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
+import net.dstone.ai.runtime.workflow.execution.WorkFlowContext;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.sm.common.SmSettings;
 import net.dstone.ai.sm.common.SmStore;
@@ -337,6 +338,11 @@ public class SmRunService extends BaseObject {
 					run.put("pendingRole", approval.approverRole());
 					run.put("pendingStepId", approval.stepId());
 					run.put("pendingStepName", this.stepNameOf(execution, approval.stepId()));
+					String reviewReason = this.reviewReasonOf(execution, approval.stepId());
+					if (reviewReason != null) {
+						run.put("reviewReason", reviewReason);
+						run.put("reviewFixDecision", this.settings.reviewFixDecision());
+					}
 				}
 			} catch (RuntimeException e) {
 				// 실행 기록을 지웠거나 Workflow 정의가 바뀐 경우에도 요청 화면은 열려야 합니다.
@@ -345,6 +351,26 @@ public class SmRunService extends BaseObject {
 			}
 		}
 		return runs;
+	}
+
+	/** <pre>
+	 * 리뷰 불통과 처리 승인(assist-stages의 spec)에서 기다리는 실행이면 리뷰가 적은 불통과 이유입니다. 아니면 null입니다.
+	 * 화면은 이 값이 있으면 문서를 열기 전에 불통과와 이유부터 보입니다.
+	 * </pre> */
+	private String reviewReasonOf(WorkFlowExecution execution, String stepId) {
+		if (!"spec".equals(this.settings.assistStages().get(stepId))) {
+			return null;
+		}
+		Object review = WorkFlowContext.state(execution.context()).get(this.settings.reviewResultState());
+		if (!(review instanceof Map)) {
+			return null;
+		}
+		Map<?, ?> verdict = (Map<?, ?>) review;
+		String reason = SmContent.text(verdict.get("reason"));
+		if (!Boolean.FALSE.equals(verdict.get("pass")) || StringUtil.isEmpty(reason)) {
+			return null;
+		}
+		return reason;
 	}
 
 	/** <pre>

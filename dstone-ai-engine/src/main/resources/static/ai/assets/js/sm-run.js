@@ -457,6 +457,33 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		var links = Object.keys(pending.links || {});
 		var notes = Object.keys(pending.notes || {});
+		var folded = [];
+		if (run.reviewReason) {
+			// 불통과 이유는 맨 위 카드로 보이므로 경고에서 빼고, 나머지 참고 내용은 접어 둡니다
+			var plain = function (text) { return String(text).replace(/[\s*\-]/g, ""); };
+			folded = notes.filter(function (name) { return plain(pending.notes[name].join("")) !== plain(run.reviewReason); });
+			notes = [];
+			check.push(Sm.reviewBox(run, {
+				write: function () {
+					input.choice = run.reviewFixDecision;
+					keepInput();
+					renderTodo();
+					var comment = document.getElementById("sm-comment");
+					if (comment) {
+						comment.scrollIntoView({ behavior: "smooth", block: "center" });
+						comment.focus();
+					}
+				},
+				sent: function () { location.href = listUrl; }
+			}));
+			if (folded.length) {
+				check.push(el("details", { "class": "sm-review-more" }, [el("summary", { text: "참고: " + folded.join(", ") })].concat(folded.map(function (name) {
+					return el("div", {}, [el("strong", { text: name }), el("ul", { "class": "sm-check-list" }, pending.notes[name].map(function (line) {
+						return el("li", {}, [el("span", { "class": "sm-pre", text: line })]);
+					}))]);
+				}))));
+			}
+		}
 		if (links.length) {
 			check.push(el("div", { "class": "sm-note" }, links.map(function (name) {
 				return el("div", {}, [name + ": ", el("a", { href: pending.links[name], target: "_blank", rel: "noopener noreferrer", text: pending.links[name] })]);

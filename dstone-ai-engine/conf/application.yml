@@ -499,6 +499,9 @@ dstone:
             review-done-step: step09
             # 검토용 실행에서 의견 없이도 고를 수 있는 결정. 설계로 넘어가는 결정은 넣지 않는다
             review-proceed-decisions: "그대로 진행"
+            # 리뷰 불통과 카드: 리뷰 판정({pass, reason})이 저장되는 state 이름과, [이대로 고치기]가 보내는 결정
+            review-result-state: review
+            review-fix-decision: "요구사항분석서 수정"
             # 다음 실행이 이어받는 문서. 요청 폴더의 carry-over/에 복사해 두면 workflow가 가져간다(쉼표로 여럿)
             carry-over-documents: "01.customer_requirement.json, 02.impact.md"
             # 도우미(실행 화면과 현업요청 검토 화면의 대화 창). 붙는 승인 step과 단계 이름("step id: 단계", 쉼표로 여럿)
