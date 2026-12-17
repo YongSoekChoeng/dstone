@@ -1148,17 +1148,31 @@ document.addEventListener("DOMContentLoaded", function () {
 		return section;
 	}
 
+	/** 문서에 '확정'으로 적힌 항목. 앞선 결정의 답이 이미 반영된 것이라 답한 것으로 봅니다 */
+	function isConfirmed(item) {
+		return /(^|[·|\n])\s*\**확정\**\s*[:|]/.test(item);
+	}
+
 	function decisionCard(document_, item, index, editable) {
 		var key = answerKey(document_, item);
-		var card = el("div", { "class": "sm-decision" + (input.answers[key] ? " sm-answered" : "") }, [
+		var card = el("div", { "class": "sm-decision" }, [
 			el("div", { "class": "sm-decision-body" }, [el("span", { "class": "sm-decision-no", text: String(index + 1) }), Sm.markdown(item)])]);
 		if (!editable) {
 			return card;
 		}
+		var badge = el("div", { "class": "sm-answer-state" });
+		card.insertBefore(badge, card.firstChild);
+		function paint(value) {
+			var typed = !!(value || "").trim();
+			var answered = typed || isConfirmed(item);
+			card.className = "sm-decision " + (answered ? "sm-answered" : "sm-unanswered");
+			badge.textContent = typed ? "✓ 답함" : answered ? "✓ 답함 · 문서에 확정됨" : "아직 답하지 않음";
+		}
+		paint(input.answers[key]);
 		var area = el("textarea", { rows: 2, "aria-label": "결정 " + (index + 1), placeholder: "어떻게 정할지 적어 주십시오", value: input.answers[key] || "" });
 		function set(value) {
 			input.answers[key] = value;
-			card.className = "sm-decision" + (value.trim() ? " sm-answered" : "");
+			paint(value);
 			keepInput();
 			updateAnswerCount();
 		}
@@ -1193,7 +1207,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	function unansweredItems() {
 		var answers = answeredBefore();
 		return arranged().open.filter(function (entry) {
-			return !answers[itemTitle(entry.item)] && !(input.answers[answerKey(entry.one, entry.item)] || "").trim();
+			return !answers[itemTitle(entry.item)] && !isConfirmed(entry.item) && !(input.answers[answerKey(entry.one, entry.item)] || "").trim();
 		});
 	}
 
@@ -1205,7 +1219,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		var node = document.getElementById("sm-answer-count");
 		if (node) {
 			var left = unanswered();
-			node.textContent = left ? "항목마다 답을 적어 주십시오. 남은 항목 " + left + "건. 답은 아래 결정과 함께 전달됩니다."
+			var total = arranged().open.filter(function (entry) { return !answeredBefore()[itemTitle(entry.item)]; }).length;
+			node.textContent = left ? "답한 항목 " + (total - left) + "건 · 아직 답하지 않은 항목 " + left + "건. 답은 아래 결정과 함께 전달됩니다."
 				: "모두 답했습니다. 아래에서 결정을 골라 보내 주십시오.";
 		}
 	}

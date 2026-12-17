@@ -215,6 +215,10 @@
 .sm-decision-body .sm-markdown > :last-child { margin-bottom: 0; }
 .sm-decision-no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--cs-warning); color: #fff; font-size: 12px; font-weight: 700; line-height: 24px; text-align: center; }
 .sm-answered .sm-decision-no { background: var(--cs-success); }
+.sm-answer-state { width: fit-content; margin-bottom: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+.sm-unanswered .sm-answer-state { border: 1px dashed var(--cs-warning); color: #8a5a00; }
+.sm-decision.sm-answered:has(.sm-answer-state) { background: #f0f8f2; border-color: #bfdcc6; border-left-color: var(--cs-success); }
+.sm-answered .sm-answer-state { background: var(--cs-success); color: #fff; }
 .sm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
 /* 현업이 전산팀 질문에 답하는 칸(sm-list.js answerForm). 질문이 여럿이면 질문마다 하나 */
 .sm-ask { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--cs-faint); }
