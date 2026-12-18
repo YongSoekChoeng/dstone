@@ -392,7 +392,7 @@ dstone:
                 # knowledgeSearch / knowledgeSearchDocs 결과 개수 상한(기본 10). LLM이 topK를 더 크게 줘도 이만큼만 준다.
                 # sm-workflow 영향도 step에서 topK 10으로 두 번 찾은 18,000자가 뒤의 18라운드에 계속 실렸다(2026-11-05).
                 max-top-k: 5
-            # 등록해 둔 DB를 조회하는 Tool(tools.db.DbQueryTool: dbListConnections / dbListTables / dbDescribeTable / dbQuery / dbProfileColumns) 설정.
+            # 등록해 둔 DB를 조회하는 Tool(tools.db.DbQueryTool: dbListConnections / dbListTables / dbDescribeTable / dbQuery / dbProfileColumns / dbValueExists) 설정.
             # 등록된 DB가 없으면 모든 호출이 실패 문구로 끝난다.
             # LLM은 별칭만 넘기고 주소와 계정은 모른다. 비밀번호는 ENC(...)로 적고, 계정은 읽기 권한만 있는 것을 쓴다.
             # 어떤 DB를 등록할지는 KnowledgeTool.knowledgeDatasources(분석한 애플리케이션의 데이터소스 설정)로 찾는다.
@@ -400,12 +400,16 @@ dstone:
             # max-rows: dbQuery가 돌려주는 최대 행 수(기본 100). 결과는 대화에 쌓이므로 작게 둔다.
             # max-cell-chars: 칸 하나의 최대 글자 수(기본 200).
             # query-timeout-seconds: 쿼리 대기 시간(기본 30).
+            # profile-sample-rows: dbProfileColumns, dbValueExists가 테이블에서 앞에서부터 읽는 행 수(기본 10000).
+            #   대용량 테이블을 훑지 않으려고 값 분포는 DB 통계를 먼저 읽고, 못 읽으면 앞쪽 이만큼만 읽어 센다(MySQL/PostgreSQL은 LIMIT, Oracle은 ROWNUM).
+            #   작을수록 DB 부담이 적지만 드문 값을 놓칠 수 있다. MySQL, PostgreSQL, Oracle이 아닌 DB에서는 값을 보지 않는다.
             # mask-columns: 이 정규식에 맞는 이름의 컬럼은 값 대신 ****를 준다(기본: password, token, ssn, card_no 등).
             # Pod(k8s)에서 돌 때는 DB 주소가 Pod에서 닿아야 한다(localhost가 아니다. KNOWLEDGE_HOST처럼 172.18.0.1 등).
             db:
                 max-rows: 100
                 max-cell-chars: 200
                 query-timeout-seconds: 30
+                profile-sample-rows: 10000
                 # 조회할 DB는 관리자 > 프로젝트관리에 등록한다(ai_management_project_db, 별칭 "프로젝트ID.DB이름").
                 # 프로젝트에 묶이지 않는 DB를 더 두려면 connections.{별칭}: {url, username, password: ENC(...), schema, description}을 적는다(선택).
             # max-result-chars: 어떤 Tool이든(로컬 @AiTool, MCP 공통) 결과 한 건이 이 글자 수를 넘으면 앞부분만 남기고

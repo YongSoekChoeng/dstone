@@ -184,6 +184,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 - `ChatClient` 호출은 `AgentExecutor`를 거친다. 직접 부르는 새 코드는 `ConfigChatClient.requestOptions()`를 붙인다 (Spring AI 2.0.1에서 timeout이 기본 60초로 덮어써짐).
 - `Advisor`를 Spring bean으로 만들지 않는다 (`defaultAdvisors` 목록을 대체해 `LlmLoggerAdvisor`가 빠진다). 호출마다 `AgentExecutor.buildSpec()`에서 붙인다.
 - 새 DB 코드는 MyBatis: `resources/sqlmap/` 아래 `*Dao.xml` + `common.biz.BaseDao` 상속.
+- **대상 앱 DB(`DbQueryTool`)를 뒤질 때 테이블 전체를 읽지 않는다.** 대용량이 기본이다. 값 분포는 통계 → 안 되면 앞쪽 N건 표본(`LIMIT`/`ROWNUM`을 GROUP BY **안쪽**에), 값 확인은 한 건만 찾고 멈춘다. DB 종류별 문장은 `tools.db.DbDialect`에만 둔다. 읽는 양을 막을 수 없는 DB 종류는 조회하지 않는다. 결과에 통계/표본 근거를 적고, 안 보인 값을 "없다"로 읽지 않는다.
 - 정의 파일 검증은 부팅 시 수행된다. 정의 개수를 테스트에서 단정하지 않는다.
 - 테스트: `mvn test -DskipTests=false` (pom에서 기본 skip). 실제 LLM은 `-Ddstone.ai.test.llmcall=true`. 테스트는 main의 `conf/definitions`와 `conf/application.yml`을 그대로 쓴다 (테스트 전용 정의 파일 없음).
 - Workflow 실행은 `WorkFlowThreadPools`의 풀에서 `QUEUED`→`RUNNING`으로 돈다. 상태 전이는 조건부 UPDATE(`markQueued`/`markStarted`)로만 하고, 고아 실행 정리는 heartbeat 기준이라 같은 DB에 시험 사본을 띄워도 된다(`ai-engine-features.md` "Concurrent use").

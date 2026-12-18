@@ -122,6 +122,8 @@ class DbQueryToolTest {
 		st.close();
 
 		String result = this.tool.dbProfileColumns("test-db", "tb_ctr", "pay_cycle, STATUS, NO_SUCH", null, null);
+		// 어느 방식으로 얻은 값인지, 표본이면 몇 건까지 읽었는지 적힌다(H2는 통계를 읽지 않아 표본이다)
+		assertThat(result).contains("앞쪽 최대 10000건만 읽은 표본").contains("SAMPLE_ROWS").contains("NON_NULL_ROWS");
 		assertThat(result).contains("컬럼 PAY_CYCLE (CHARACTER VARYING(2), NULL 허용, 납입주기)");
 		assertThat(result).contains("1) 5 | 4");
 		assertThat(result).contains("1) 01 | 2");
@@ -139,6 +141,52 @@ class DbQueryToolTest {
 		// 이름은 메타데이터에서 찾은 것만 쓴다
 		assertThat(this.tool.dbProfileColumns("test-db", "TB_USER; DROP TABLE TB_USER", "USER_ID", null, null)).startsWith("실패: 테이블이 없습니다");
 		assertThat(this.tool.dbProfileColumns("test-db", "TB_USER", "a,b,c,d,e,f,g,h,i,j,k", null, null)).startsWith("실패: 컬럼은 한 번에 10개까지");
+	}
+
+	@Test
+	void 표본_크기는_설정으로_정하고_그_건수만_읽는다() {
+		MockEnvironment env = (MockEnvironment) ReflectionTestUtils.getField(this.tool, "environment");
+		env.setProperty("dstone.ai.tool.db.profile-sample-rows", "2");
+		String result = this.tool.dbProfileColumns("test-db", "TB_USER", "USER_NM", null, null);
+		assertThat(result).contains("앞쪽 최대 2건만 읽은 표본");
+		// 5행짜리 테이블이지만 표본은 2행이다
+		assertThat(result).contains("1) 2 | 2");
+		assertThat(result).doesNotContain("1) 5 | 5");
+	}
+
+	@Test
+	void 값이_있는지_하나씩_확인한다_색인이_없으면_앞쪽_표본_안에서만_찾는다() throws Exception {
+		Statement st = this.keeper.createStatement();
+		st.execute("DROP TABLE IF EXISTS TB_CTR");
+		st.execute("CREATE TABLE TB_CTR (CTR_NO INT PRIMARY KEY, PAY_CYCLE VARCHAR(2), STATUS VARCHAR(2) NOT NULL)");
+		st.execute("INSERT INTO TB_CTR VALUES (1, '01', '30'), (2, '01', '30'), (3, '12', '30'), (4, NULL, '90'), (5, '00', '30')");
+		st.close();
+
+		// 색인이 없는 컬럼
+		String plain = this.tool.dbValueExists("test-db", "tb_ctr", "pay_cycle", "12, 99, NULL", null);
+		assertThat(plain).contains("색인이 없어 앞쪽 10000건 안에서만 찾았습니다");
+		assertThat(plain).contains("값 12: 있음").contains("값 99: 앞쪽 10000건에는 없음(그 밖은 모름)").contains("값 NULL(빈 값): 있음");
+
+		// 기본키(색인)가 있는 컬럼은 테이블 전체에서 찾는다
+		String indexed = this.tool.dbValueExists("test-db", "TB_CTR", "CTR_NO", "3,77", null);
+		assertThat(indexed).contains("색인이 있어 테이블 전체에서 찾았습니다").contains("값 3: 있음").contains("값 77: 없음\n");
+
+		// 표본을 2건으로 줄이면 3번째 행의 값은 표본 밖이라 없음으로 나온다(그 밖은 모른다고 적힌다)
+		MockEnvironment env = (MockEnvironment) ReflectionTestUtils.getField(this.tool, "environment");
+		env.setProperty("dstone.ai.tool.db.profile-sample-rows", "2");
+		assertThat(this.tool.dbValueExists("test-db", "TB_CTR", "PAY_CYCLE", "12", null)).contains("값 12: 앞쪽 2건에는 없음(그 밖은 모름)");
+	}
+
+	@Test
+	void 값_확인은_이름이_틀리거나_쓸_수_없는_값이면_실행하지_않는다() {
+		assertThat(this.tool.dbValueExists("none", "TB_USER", "USER_ID", "1", null)).startsWith("실패: 등록되지 않은 DB 별칭");
+		assertThat(this.tool.dbValueExists("test-db", "TB_USER", "USER_ID", "", null)).startsWith("실패: table, column, values를 적으세요");
+		assertThat(this.tool.dbValueExists("test-db", "NO_TABLE", "USER_ID", "1", null)).startsWith("실패: 테이블이 없습니다");
+		assertThat(this.tool.dbValueExists("test-db", "TB_USER", "NO_COLUMN", "1", null)).startsWith("실패: 컬럼이 없습니다");
+		assertThat(this.tool.dbValueExists("test-db", "TB_USER", "PASSWORD", "secret1", null)).startsWith("실패: 가리는 컬럼");
+		assertThat(this.tool.dbValueExists("test-db", "TB_USER", "USER_NM", "a,b,c,d,e,f,g,h,i,j,k", null)).startsWith("실패: 값은 한 번에 10개까지");
+		// 따옴표가 든 값은 SQL에 넣지 않는다
+		assertThat(this.tool.dbValueExists("test-db", "TB_USER", "USER_NM", "x' OR '1'='1", null)).contains("확인 못 함").doesNotContain("있음");
 	}
 
 }

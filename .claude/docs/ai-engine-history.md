@@ -168,3 +168,14 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - `document-writing` 임시안 규칙, `sm-analyze-impact-agent` 2.11.0, `sm-architect-agent` 3.2.1("영향도분석서 어디에도 없는 파일").
 - Tool 한도 숫자를 프롬프트 본문에서 빼고 엔진이 알림(`EnginePrompt.toolBudget`). data-scope 1.1.1, impact-judge 1.5.1, change-reviewer 1.0.1, design-assist 1.7.2.
 - 측정은 `ai-engine-scenario-redesign.md` 8절.
+
+## 2026-12-18 대용량 DB에서 값 분포 조회 — `dbProfileColumns`·`dbValueExists`, data-scope 1.2.0, sm-workflow 4.1.1
+
+- 문제: `dbProfileColumns`가 컬럼마다 `COUNT(*)`와 `GROUP BY` 조회를 조건 없이 보냈다. 결과를 20줄로 자르는 `setMaxRows`는 DB가 다 읽은 뒤의 일이라 테이블 전체를 읽는 비용은 그대로였다(30초 제한에 걸리거나 개발 DB에 부담).
+- 정한 방향(사용자 결정, 12-18): 분포는 통계를 쓸 수 있으면 통계, 못 쓰면 표본 GROUP BY. 개별 값 확인은 DBMS에 맞는 `LIMIT`/`ROWNUM`으로 한 건만 찾고 멈춘다. MySQL·PostgreSQL·Oracle 모두 대용량일 수 있다.
+- 구현: DB 종류별 문장은 DB에 접속하지 않는 `tools.db.DbDialect`에 모았다. 표본은 `FROM (SELECT 컬럼 FROM 테이블 LIMIT N)`처럼 **안쪽**에 건다(GROUP BY 바깥의 LIMIT은 다 읽은 뒤에 자른다). Oracle은 12c 미만도 되도록 `ROWNUM`. 통계는 PostgreSQL `pg_stats`(많이 나오는 값과 비율), MySQL 8 단일값 히스토그램(`base64:type…` 문자열을 되돌림), Oracle `FREQUENCY`/`TOP-FREQUENCY` 히스토그램(글자 컬럼은 `ENDPOINT_ACTUAL_VALUE`가 있을 때만; 없으면 값을 알 수 없어 표본으로). 통계가 없거나 값 목록을 못 주거나 조회가 실패하면 표본으로 간다. 모르는 DB 종류는 읽는 양을 막을 방법이 없어 값을 보지 않는다(H2·MariaDB는 LIMIT만 같아 표본만).
+- `dbValueExists`(새 범용 Tool): 값(NULL 포함)마다 한 건만 찾는다. 색인의 첫 컬럼이면 테이블 전체에서, 아니면 앞쪽 N건 안에서만 찾고 "그 밖은 모름"으로 답한다. 값은 따옴표·역슬래시·제어문자가 없는 짧은 글자만 받는다. `getIndexInfo`는 approximate=true(Oracle은 false면 통계를 새로 모으려 한다).
+- 설정 `dstone.ai.tool.db.profile-sample-rows`(기본 10000). 결과 첫 줄에 통계인지 표본인지(표본이면 N건과 전체 추정 행 수)가 적힌다. 테스트 DB 별칭(`test-…`)은 커밋하지 않은 데이터를 봐야 해서 통계를 건너뛰고 표본만 본다.
+- `sm-data-scope-agent` 1.2.0: 안 보인 값을 "없음"으로 쓰지 않고, NULL 허용 컬럼에서 빈 값이 안 보이면 `dbValueExists`로 확인하며, `values` 앞에 `[통계]`/`[표본 N건]`을 남긴다. 문서 문구(sm-workflow 4.1.1)도 "정확한 전체 숫자가 아님"으로 고쳤다.
+- 확인한 것: H2 단위 테스트(`DbQueryToolTest` 11건, `DbDialectTest` 12건), 전체 630건 통과. 로컬 PostgreSQL에서 통계 머리말·값 목록·행 수 추정 SQL을 읽기 전용으로 실행해 값과 비율이 나오는 것을 봤다. 로컬 MySQL 8.4.13에서는 임시 스키마(끝나고 삭제)에 히스토그램을 만들어 같은 세 SQL을 실행했다. 이 서버에는 기존 히스토그램이 하나도 없었다(MySQL 히스토그램은 사람이 `ANALYZE TABLE … UPDATE HISTOGRAM`을 해야 생긴다). 처음 만든 값 목록 SQL은 `JSON_TABLE(cs.HISTOGRAM, '$.buckets[*]' …)`가 "Incorrect arguments to JSON_TABLE"로 실패해서 `JSON_TABLE(JSON_EXTRACT(cs.HISTOGRAM, '$.buckets'), '$[*]' …)`로 고쳤다. `JSON_TABLE`이 주는 문자열 값은 이미 풀려 있어(`base64:type254:` 모양이 아님) 해독 함수는 안전장치로만 남았다.
+- **확인하지 못한 것**: Oracle의 통계 SQL(문법과 값 해석, 특히 글자 컬럼의 `ENDPOINT_ACTUAL_VALUE`)은 실제 DB에서 돌려 보지 못했다. 실패하면 표본으로 가므로 결과가 틀리진 않지만 통계 경로가 안 쓰인다. 바뀐 Agent 지침은 실제 LLM으로 같은 입력을 3회 이상 돌려 보지 않았다(`ai-engine-agent-principles.md`). 빈 값 확인이 모름 질문을 늘릴 수 있다.
