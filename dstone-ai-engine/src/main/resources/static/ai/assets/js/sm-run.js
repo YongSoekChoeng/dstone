@@ -260,7 +260,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	/**
 	 * 문서의 '결정 필요 사항' 절을 항목으로 나눈다. 맨 앞에 붙인 번호·글머리표 하나가 항목 하나이고, 들여 쓴 줄은 그 항목에 속한다.
 	 * 절 안에 표가 있으면 머리글 아래의 줄 하나가 항목 하나이고, 표 앞뒤의 설명 글은 항목으로 보지 않는다.
-	 * 절이 없으면 null, '없음'뿐이면 빈 목록
+	 * 절이 없으면 null, '없음'뿐이면 빈 목록.
+	 * 절이 '없음'(뒤에 괄호 설명이 붙어도)으로 시작하면, 그 아래에 적은 것은 확정한 내용의 기록이라 '(임시안)'만 항목으로 본다
 	 */
 	function decisionItems(text) {
 		var level = 0;
@@ -316,7 +317,14 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (!found) {
 			return null;
 		}
-		return items.filter(function (item, i) { return !(table && prose.indexOf(i) >= 0) && !/^\**없음\**[.\s]*$/.test(item.trim()); });
+		var none = /^\**없음\**\s*(\([^)\n]*\))?[.\s]*$/;
+		var nothingLeft = items.length > 0 && none.test(items[0].split("\n")[0].trim());
+		return items.filter(function (item, i) {
+			if (nothingLeft && item.indexOf("(임시안)") < 0) {
+				return false;
+			}
+			return !(table && prose.indexOf(i) >= 0) && !none.test(item.trim());
+		});
 	}
 
 	/* ============================== 머리 ============================== */
