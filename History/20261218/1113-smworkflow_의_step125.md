@@ -801,3 +801,63 @@ HTML이 깨지지 않았는지, 여는 태그와 닫는 태그 수가 맞는지 
 저장소의 Stop 훅이 대화 이력을 커밋할 때(`history: 20261218 …`) 함께 푸시한 것으로 보입니다. 제 커밋이 그 사이에 같이 올라갔습니다.
 
 사용자의 `CLAUDE.md` 변경(`step-table-plan` 안내 줄)과 `.claude/docs/ai-engine-step-table-plan.md`는 의도적으로 빼 두었던 그대로 푸시되지 않았습니다.
+
+---
+
+## 질문
+
+/opt/oracle 에 oracle 을 설치하면 용량(디스크, 메모리)이 얼마나 더 소비될까?
+
+---
+
+## 답변
+
+먼저 이 WSL의 현재 디스크, 메모리, `/opt/oracle` 상태를 확인하겠습니다.
+
+---
+
+## 답변
+
+`/opt/oracle`에 Oracle을 설치하면 디스크는 여유가 충분하지만, 메모리는 지금 상태에서 부족할 수 있습니다. 설치하려는 버전은 개발 시험용으로 무료인 Oracle Database Free(23ai, 새 이름 26ai)로 가정했습니다. 수치는 [Oracle 설치 요구사항 문서](https://docs.oracle.com/en/database/oracle/oracle-database/23/xeinl/requirements.html)와 [Oracle Free FAQ](https://www.oracle.com/it/database/free/faq/)를 따랐습니다.
+
+## 디스크: 문제없음
+
+| 항목 | 크기 |
+|---|---|
+| RPM 설치(`/opt` 아래) | 약 9GB |
+| 최소 권장 여유 공간 | 10GB |
+| 사용자 데이터 상한 | 12GB (Free 에디션의 고정 제한) |
+| 설치 파일(RPM) 다운로드 | 약 1.3GB 안팎(추정, 문서에 없는 수치) |
+
+이 WSL의 루트 디스크는 1TB 중 813GB가 비어 있습니다. 설치(약 9GB)에 데이터 12GB까지 더해도 최대 약 22GB여서 전혀 부담이 없습니다. 지금은 `/opt/oracle`이 없어서 새로 만들면 됩니다.
+
+## 메모리: 이쪽이 문제
+
+Free 에디션은 SGA와 PGA를 합쳐 최대 2GB, CPU는 2개까지만 씁니다. 설치 최소 요구는 1GB, 권장은 2GB입니다. 실제 사용량은 DB를 띄운 직후 약 1GB에서 시작해 부하에 따라 2GB까지 늘어날 수 있습니다. 여기에 리스너와 백그라운드 프로세스가 더해집니다.
+
+지금 WSL 상태는 다음과 같습니다.
+
+| 항목 | 현재 |
+|---|---|
+| WSL 메모리 상한(`.wslconfig`) | 8GB |
+| 사용 중 | 4.8GB |
+| 가용 | 3.0GB |
+| 스왑 | **3.9GB / 4.0GB 사용 (거의 가득 참)** |
+
+Oracle이 최대 2GB를 쓰면 가용 3.0GB 중 대부분이 사라집니다. 스왑은 이미 가득 차서 완충 역할을 못 합니다. 메모리를 많이 쓰는 프로세스는 `llama-server`(1.3GB, 임베딩용으로 추정)와 Java 프로세스들입니다.
+
+## 상한을 올릴 수 없는 이유
+
+WSL 메모리를 올려서 해결하기도 어렵습니다. `.wslconfig` 주석과 메모리 기록에 따르면, 호스트 RAM이 15GB인데 WSL을 12GB로 줬을 때 Windows 커밋 한도를 넘겨 VM이 끊긴 적이 있습니다. 그래서 8GB로 낮춘 것입니다. 상한을 올리는 것은 안전하지 않습니다.
+
+## 운영 방법
+
+- **설치 방식**: Ubuntu에서는 Oracle의 RPM을 바로 설치할 수 없습니다. 가능한 방법은 Docker(`docker` 설치되어 있음)로 Oracle Free 컨테이너를 쓰는 것과, RPM을 변환해 설치하는 것입니다. Docker 방식이 제일 단순하고 `/opt/oracle`에는 데이터 볼륨만 두면 됩니다. 다만 이 환경은 "dstone-boot와 ai-engine은 kind 클러스터, 나머지는 셸 스크립트"라는 구조라, Docker 컨테이너는 그 구조에 새로 들어오는 방식이 됩니다.
+- **메모리 확보**: Oracle을 띄울 때만 다른 무거운 프로세스(예: 쓰지 않는 Java 앱)를 내려야 합니다. Oracle을 상시 띄워 두기에는 지금 여유가 없습니다.
+- **상시 구동이 필요하면**: 컨테이너에서 SGA를 줄이는 방법이 있습니다. Free는 최소 1GB 안팎에서도 동작하지만 느려지고, 통계나 `ROWNUM` 표본 검증 정도의 용도로는 충분합니다.
+
+Oracle 통계 SQL 검증이 목적이라면 Oracle을 계속 띄워 둘 필요가 없습니다. 필요할 때 컨테이너를 띄우고 검증한 뒤 내리면 메모리 부담이 없습니다. 이 방식으로 설치와 검증을 진행할지 알려 주세요.
+
+Sources:
+- [2 Requirements (Oracle Database Free 설치 가이드)](https://docs.oracle.com/en/database/oracle/oracle-database/23/xeinl/requirements.html)
+- [Oracle Database Free FAQ](https://www.oracle.com/it/database/free/faq/)
