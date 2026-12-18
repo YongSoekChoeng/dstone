@@ -199,9 +199,11 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.put("verification", Map.of("scenarios", List.of(Map.of("id", "TASK-02①", "result", "PASS"))));
 		flow.step("step62");
 
-		assertThat(flow.currentStepId()).isEqualTo("step124");
+		assertThat(flow.currentStepId()).isEqualTo("step156");
 		assertThat(flow.state("verificationAll")).isEqualTo(List.of(Map.of("id", "TASK-01 ①", "result", "PASS", "carried", true),
 			Map.of("id", "TASK-02①", "result", "PASS", "carried", false)));
+		// 순서표 판정이 없으면 겹치기 step은 검증 결과를 그대로 둔다
+		flow.step("step156");
 		flow.step("step124");
 		flow.step("step36");
 		assertThat(flow.currentStepId()).isEqualTo("step19");

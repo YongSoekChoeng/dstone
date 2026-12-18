@@ -162,10 +162,28 @@ public class DataTool {
 		+ "mark를 적으면 항목마다 이번에 없어서 남긴 것인지 true/false로 적는다. 아무것도 넘기지 않으면 빈 목록이다.")
 	public List<Object> mergeByKey(
 			@ToolParam(required = false, description = "지난 목록. 처음이면 비움") Object previous,
-			@ToolParam(required = false, description = "이번 목록") List<Object> current,
+			@ToolParam(required = false, description = "이번 목록") Object current,
 			@ToolParam(description = "같은 항목인지 가리는 필드(a.b처럼 안쪽도 됨)") String key,
 			@ToolParam(required = false, description = "지난 것을 남겼는지 적을 필드 이름") String mark) {
-		return DataLogic.mergeByKey(previous, current, key, mark);
+		// 값이 없으면 Workflow에서 빈 글자로 오므로, 목록이 아닌 빈 값은 빈 목록으로 봅니다.
+		List<Object> items = new ArrayList<>();
+		if (current instanceof List<?> list) {
+			items.addAll(list);
+		} else if (current != null && !current.toString().isBlank()) {
+			throw new IllegalArgumentException("current는 목록이어야 합니다: " + current);
+		}
+		return DataLogic.mergeByKey(previous, items, key, mark);
+	}
+
+	/** 줄 실행 기록을 key마다 PASS, FAIL, BLOCKED 하나로 모읍니다(DataLogic.judgeLines). */
+	@ReplaySafe
+	@Tool(description = "차례로 실행한 줄 기록({item, result{done, matched, observed, problem}, error, success}) 목록을 key 필드 값마다 판정 하나 {id, task, result(PASS|FAIL|BLOCKED), steps, evidence, blockedReason}로 모은다. "
+		+ "다르게 나온 줄이 있으면 FAIL, 모두 하고 모두 맞으면 PASS, 그 밖은 BLOCKED다. omitBlocked가 true면 BLOCKED는 뺀다.")
+	public List<Object> judgeLines(
+			@ToolParam(required = false, description = "줄 기록") List<Object> lines,
+			@ToolParam(description = "같은 항목인지 가리는 필드(예: item.behavior)") String key,
+			@ToolParam(required = false, description = "true면 BLOCKED 항목은 뺀다") Boolean omitBlocked) {
+		return DataLogic.judgeLines(lines, key, Boolean.TRUE.equals(omitBlocked));
 	}
 
 	/**

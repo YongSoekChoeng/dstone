@@ -486,6 +486,74 @@ public final class DataLogic {
 		return result;
 	}
 
+	/**
+	 * <pre>
+	 * 순서대로 실행한 줄 기록(forEach의 saveEach: {item, result, error, success})을 key 값마다 판정 하나로 모읍니다.
+	 * 줄의 답은 {done, matched, observed, problem}입니다.
+	 *   FAIL     끝까지 한 줄 가운데 확인할 것과 다른 줄이 있음
+	 *   PASS     모든 줄을 끝까지 했고 모두 맞음
+	 *   BLOCKED  그 밖(하지 못한 줄이 있음)
+	 * </pre>
+	 *
+	 * @param lines       줄 기록
+	 * @param key         같은 항목인지 가리는 필드(예: item.behavior)
+	 * @param omitBlocked true면 BLOCKED 항목은 빼고 돌려줍니다(다른 확인 수단에 맡길 때)
+	 */
+	public static List<Object> judgeLines(List<?> lines, String key, boolean omitBlocked) {
+		Map<String, List<Object>> groups = new LinkedHashMap<>();
+		for (Object line : lines == null ? List.of() : lines) {
+			String id = line == null ? "" : keyOf(line, key);
+			if (id.isEmpty()) {
+				continue;
+			}
+			if (!groups.containsKey(id)) {
+				groups.put(id, new ArrayList<>());
+			}
+			groups.get(id).add(line);
+		}
+		List<Object> result = new ArrayList<>();
+		for (Map.Entry<String, List<Object>> group : groups.entrySet()) {
+			boolean mismatch = false;
+			boolean notDone = false;
+			List<String> steps = new ArrayList<>();
+			List<String> evidence = new ArrayList<>();
+			List<String> blocked = new ArrayList<>();
+			for (Object line : group.getValue()) {
+				String number = text(get(line, "item.line"));
+				boolean done = "true".equals(text(get(line, "result.done")));
+				boolean matched = "true".equals(text(get(line, "result.matched")));
+				String observed = text(get(line, "result.observed"));
+				String problem = text(get(line, "result.problem"));
+				if (problem.isEmpty()) {
+					problem = text(get(line, "error"));
+				}
+				steps.add(number + "번 줄: " + text(get(line, "item.task")));
+				evidence.add(number + "번 줄: " + observed + (problem.isEmpty() ? "" : " (" + problem + ")"));
+				if (!done) {
+					notDone = true;
+					blocked.add(number + "번 줄: " + problem);
+				} else if (!matched) {
+					mismatch = true;
+				}
+			}
+			String verdict = mismatch ? "FAIL" : (notDone ? "BLOCKED" : "PASS");
+			if (omitBlocked && "BLOCKED".equals(verdict)) {
+				continue;
+			}
+			Map<String, Object> record = new LinkedHashMap<>();
+			record.put("id", group.getKey());
+			record.put("task", group.getKey() + " 테스트 시나리오");
+			record.put("result", verdict);
+			record.put("steps", String.join("\n", steps));
+			record.put("evidence", String.join("\n", evidence));
+			if ("BLOCKED".equals(verdict)) {
+				record.put("blockedReason", String.join("\n", blocked));
+			}
+			result.add(record);
+		}
+		return result;
+	}
+
 	/** 항목의 key 값을 빈칸 없이 돌려줍니다. 없으면 빈 글자입니다. */
 	private static String keyOf(Object item, String key) {
 		return text(get(item, key)).replaceAll("\\s+", "");

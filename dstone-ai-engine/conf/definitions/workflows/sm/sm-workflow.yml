@@ -20,9 +20,9 @@
 #                → 형식·수정 필요 후보 확인(step50, 걸리면 fix로 고침) → 테스트 시나리오 읽기·쓰기·모양 확인·문서 그리기(step148~151) → 승인(step13)
 #                테스트 시나리오(03-4.testscenario.md): 행동마다 화면에서 누르는 순서표입니다. 설계 승인 화면에서 사람이 읽고 도우미나 의견으로 보완합니다.
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
-#                개발 뒤에 이 표를 한 줄씩 실행하는 Workflow는 sm-scenario-run입니다(아직 이 Workflow의 동작 검증에는 이어지지 않음).
+#                개발 뒤에 이 표를 한 줄씩 실행하는 Workflow는 sm-scenario-run입니다(동작 검증 앞에서 같은 방식으로 실행함).
 #   51~65  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86). 형식과 크기는 걸리면 같은 step의 fix로 고칩니다
-#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
+#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 순서표 한 줄씩 실행(step152~step155) → 동작 검증(step35) → 결과 누적(step62) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
 #   75~76  자동 수정      기동 실패 원인 확인(step30), 자동 수정(step34)
 #   77~81  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #   85     개발 승인(step19). [승인]이면 끝
@@ -214,7 +214,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.1.1
+version: 4.2.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1611,8 +1611,87 @@ steps:
       deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
     save: serverCheck
     saveError: serverError
-    next: step35
+    next: step152
     onFailure: step30
+
+  - id: step152
+    name: 70-확인 순서표 읽기
+    type: TOOL
+    tool: readMarkdownTable
+    # 테스트 서버의 데이터는 사람의 승인을 기다릴 때 되돌아갑니다. 그래서 순서표는 결정 뒤 첫 검증에서만 실행합니다
+    # (자동 수정 뒤에 다시 돌리면 앞 회차가 만든 데이터 때문에 거짓 FAIL이 날 수 있음).
+    limit:
+      max: 1
+      scope: ${decisions:}
+      over: step35
+    with:
+      fileFullPath: ${input}/${state.now}/03-4.testscenario.md
+      heading: 확인 순서표
+      columns:
+        line: 줄
+        behavior: 행동
+        screen: 화면
+        task: 할 일
+        expect: 확인할 것
+        needs: 앞 줄
+        basis: 근거
+    save: scenarioRows
+    clear:
+      - scenarioRecords
+    next: step153
+    onFailure: step35
+
+  - id: step153
+    name: 70-확인 순서표 모양 확인
+    type: TOOL
+    tool: checkSequenceRows
+    with:
+      rows: ${state.scenarioRows}
+      numberField: line
+      refField: needs
+      requiredFields:
+        - behavior
+        - screen
+        - task
+        - expect
+    save: scenarioRowsCheck
+    routes:
+      ok: step154
+      problem: step35
+    onFailure: step35
+
+  - id: step154
+    name: 70-확인 순서표 한 줄씩 실행
+    type: AGENT
+    agent: sm-scenario-line-agent
+    forEach: ${state.scenarioRows}
+    sequential: true
+    with:
+      base_dir: ${input}/${state.now}
+      project_id: ${state.projectId}
+      revision: ${state.projectRevision.revision:}
+      line_no: ${item.line}
+      screen: ${item.screen}
+      task: ${item.task}
+      expect: ${item.expect}
+      needs: ${item.needs}
+      earlier: ${previous}
+    save: scenarioAnswers
+    saveEach: scenarioLines
+    next: step155
+    onFailure: step155
+
+  - id: step155
+    name: 70-순서표 결과를 행동별 판정으로 모으기
+    type: TOOL
+    tool: judgeLines
+    with:
+      lines: ${state.scenarioLines}
+      key: item.behavior
+      omitBlocked: true
+    save: scenarioRecords
+    next: step35
+    onFailure: step35
 
   - id: step30
     name: 75-기동 실패가 개발 결과 탓인지
@@ -1667,10 +1746,11 @@ steps:
       reported: ${state.developApproval.comment:}
       previous: ${state.verificationAll:}
       changes: ${state.workChanges.summary:}
+      line_results: ${state.scenarioRecords:}
     save: verification
     saveError: verificationError
     next: step62
-    onFailure: step19
+    onFailure: step156
 
   - id: step62
     name: 72-검증 결과 누적
@@ -1682,13 +1762,28 @@ steps:
       key: id
       mark: carried
     save: verificationAll
-    next: step124
+    next: step156
     onFailure: step19
+
+  # 순서표를 한 줄씩 실행해 나온 판정은 검증 Agent의 답보다 앞섭니다(순서를 엔진이 지켰기 때문). 다음 회차에 남지 않게 여기서 비웁니다.
+  - id: step156
+    name: 72-순서표 판정 겹치기
+    type: TOOL
+    tool: mergeByKey
+    with:
+      previous: ${state.verificationAll:}
+      current: ${state.scenarioRecords:}
+      key: id
+    save: verificationAll
+    next: step124
+    onFailure: step124
 
   - id: step124
     name: 73-동작 검증에서 확인 안 된 것 모으기
     type: TOOL
     tool: checkData
+    clear:
+      - scenarioRecords
     with:
       rules:
         - rule: none
@@ -2285,6 +2380,11 @@ state:
   projectRevision: 이 실행이 쓰는 프로젝트 리비전(step59. route는 ok 또는 none, 그 밖에 revision, sourceRoot, kind, message)
   ddlCheck: DDL과 초기 데이터가 개발 DB에 반영됐는지(step60. route는 none, ok, missing 가운데 하나, 그 밖에 missing, missingRows, message)
   ddlApproval: DDL 반영 승인(step61)의 결정
+  scenarioRows: 확인 순서표의 줄(step152이 03-4.testscenario.md에서 읽음)
+  scenarioRowsCheck: 순서표의 줄 번호·앞 줄·빈 칸 검사 결과(step153)
+  scenarioAnswers: 줄마다 줄 Agent의 답(step154)
+  scenarioLines: 줄마다 {item, input, result, error, success}(step154)
+  scenarioRecords: 순서표 결과를 행동마다 모은 판정(step155. 누적에 겹친 뒤 step124가 비움)
   verification: 이번 동작 검증(step35)의 답(이번에 확인한 기준만)
   verificationOpen: verificationAll 가운데 PASS가 아닌 것(step65). 개발 Agent에 넘긴다
   devBefore: 개발 전 dev-resources의 파일 상태(step70, fileChanges 결과)

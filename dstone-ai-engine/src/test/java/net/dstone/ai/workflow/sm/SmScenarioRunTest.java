@@ -60,10 +60,8 @@ public class SmScenarioRunTest extends WorkflowTestBase {
 
 		WorkFlowExecution execution = this.run(WORKFLOW_ID, this.json(this.input()));
 
-		// 줄 Agent는 테스트 서버와 LLM이 있어야 하므로 여기서는 실패로 끝난다. 앞부분이 통과해 첫 줄까지 간 것만 본다.
-		List<String> ids = this.stepIds(execution);
-		assertThat(ids).startsWith("step01", "step02", "step03[0]");
-		assertThat(ids).doesNotContain("step03[1]");
+		// 줄 Agent의 답은 테스트 서버와 LLM이 있어야 의미가 있으므로, 앞부분이 통과해 첫 줄까지 간 것만 본다.
+		assertThat(this.stepIds(execution)).startsWith("step01", "step02", "step03[0]");
 	}
 
 	@Test

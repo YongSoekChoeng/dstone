@@ -81,4 +81,54 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		assertThat(text).contains("| 2 | B-01 | 화면2 | [버튼] 2 | 확인 2 | 1 | 근거 |");
 	}
 
+	private static Map<String, Object> line(int no, String behavior, boolean done, boolean matched) {
+		Map<String, Object> item = new LinkedHashMap<String, Object>();
+		item.put("line", Integer.valueOf(no));
+		item.put("behavior", behavior);
+		item.put("task", "[버튼] " + no);
+		Map<String, Object> answer = new LinkedHashMap<String, Object>();
+		answer.put("done", Boolean.valueOf(done));
+		answer.put("matched", Boolean.valueOf(matched));
+		answer.put("observed", "본 것 " + no);
+		Map<String, Object> record = new LinkedHashMap<String, Object>();
+		record.put("item", item);
+		record.put("result", answer);
+		record.put("success", Boolean.TRUE);
+		return record;
+	}
+
+	@Test
+	void 순서표_결과는_행동별_판정으로_모아_검증_결과보다_앞세운다() {
+		List<Object> lines = new ArrayList<Object>();
+		lines.add(line(1, "B-01", true, true));
+		lines.add(line(2, "B-02", true, false));
+		lines.add(line(3, "B-03", false, false));
+		Map<String, Object> old = new LinkedHashMap<String, Object>();
+		old.put("id", "B-02");
+		old.put("result", "PASS");
+		List<Object> verification = new ArrayList<Object>();
+		verification.add(old);
+		WorkflowStepper flow = this.atStep("step155");
+		flow.put("scenarioLines", lines).put("verificationAll", verification);
+
+		flow.step("step155");
+		assertThat(flow.currentStepId()).isEqualTo("step35");
+		flow.jumpTo("step156");
+		flow.step("step156");
+		assertThat(flow.currentStepId()).isEqualTo("step124");
+
+		List<?> all = (List<?>) flow.state("verificationAll");
+		assertThat(all).hasSize(2);
+		assertThat(((Map<?, ?>) all.get(0)).get("result")).isEqualTo("FAIL");
+		assertThat(((Map<?, ?>) all.get(1)).get("id")).isEqualTo("B-01");
+		assertThat(((Map<?, ?>) all.get(1)).get("result")).isEqualTo("PASS");
+	}
+
+	@Test
+	void 순서표가_없으면_바로_동작_검증으로_간다() {
+		WorkflowStepper flow = this.atStep("step152");
+		flow.step("step152");
+		assertThat(flow.currentStepId()).isEqualTo("step35");
+	}
+
 }

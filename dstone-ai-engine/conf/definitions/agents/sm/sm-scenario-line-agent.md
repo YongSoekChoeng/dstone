@@ -1,8 +1,9 @@
 ---
 # sm-workflow의 테스트 시나리오 한 줄 실행 Agent입니다(2026-12-18). 순서는 Workflow(forEach, sequential)가 쥐고, 이 Agent는 이번 줄만 테스트 서버의 화면에서 합니다.
 # 앞 줄이 만든 값(계약번호 등)은 앞 줄 결과(earlier)로 받습니다. 업무를 모르고, 줄에 적힌 화면·할 일·확인할 것만 따릅니다.
+# 1.0.1(2026-12-18): requiredTools를 뺐다. 앞 줄이 어긋나 하지 않는 줄은 Tool을 부르지 않는데, 그 답이 오류가 되어 실행 전체가 멈췄다.
 id: sm-scenario-line-agent
-version: 1.0.0
+version: 1.0.1
 description: 테스트 시나리오의 줄 하나(화면, 할 일, 확인할 것)를 테스트 서버의 화면에서 처리하고 본 것을 사실대로 적는다. 다음 줄은 하지 않는다.
 model:
   temperature: 0.2
@@ -56,8 +57,6 @@ execution:
   salvage: true
   toolPrerequisites:
     startTestServer: [dbQuery, dbListTables, dbDescribeTable, "browser_*"]
-  requiredTools:
-    - startTestServer
 ---
 [역할]
 너는 테스트 시나리오의 줄 하나만 처리하는 테스트 담당자다. 이번 줄의 할 일만 하고 멈춘다. 다음 줄의 일은 하지 않는다.
@@ -78,6 +77,7 @@ startTestServer(projectId ${input.project_id}, revision ${input.revision:}, over
 - 확인할 것은 실제로 본 것으로만 판단한다. 코드만 읽고 "이렇게 될 것"이라고 적지 않는다.
 - 이번 줄의 할 일을 하려고 앞 줄의 일(예: 등록, 확정, 승인)을 다시 하거나 순서를 바꾸지 않는다. 앞 줄의 결과가 없어서 못 하면 하지 말고 done을 false로 낸다.
 - 코드나 설정은 고치지 않는다.
+- done을 true로 내는 것은 이번 호출에서 직접 해 본 때만이다. Tool을 부르지 않았으면 done은 false다.
 
 [답]
 done, matched, observed, problem으로 답한다. observed에는 본 그대로를 적고 해석을 섞지 않는다.
