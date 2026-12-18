@@ -195,6 +195,29 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		return "\"lens\":\"" + lens + "\"" + (behaviorId == null ? "" : ",\"behavior\":{\"id\":\"" + behaviorId + "\"");
 	}
 
+	/** 완료 조건 하나입니다. id가 앞에 와야 asked()로 찾을 수 있습니다. */
+	private static Map<String, Object> condition(String id, String text) {
+		Map<String, Object> condition = new java.util.LinkedHashMap<String, Object>();
+		condition.put("id", id);
+		condition.put("text", text);
+		return condition;
+	}
+
+	private static String asked(String conditionId) {
+		return "\"condition\":{\"id\":\"" + conditionId + "\"";
+	}
+
+	@Test
+	void 완료_조건이_없는_명세는_연결_검사에서_걸린다() {
+		assumeFalse(this.chatModel.isLlmCall());
+		WorkflowStepper flow = this.flow();
+		flow.put("spec", Map.of("projectId", "p1", "behaviors", List.<Object>of(), "requests", List.<Object>of(), "screens", List.<Object>of()))
+			.put("request", "## 현업요청");
+		flow.jumpTo("step89");
+		flow.step("step89");
+		assertThat(String.valueOf(flow.stateMap("specCheck").get("problems"))).contains("완료 조건(doneConditions)이 없습니다");
+	}
+
 	@Test
 	void 시나리오를_관점마다_따라가고_사람이_정할_것만_결정_필요_사항에_한_번_올린다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
@@ -204,27 +227,31 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		Files.writeString(impact, "# 영향도분석서\n\n## 결정 필요 사항\n\n1. 코드값을 정한다\n\n## 수정 이력\n- 없음\n", StandardCharsets.UTF_8);
 		WorkflowStepper flow = this.flow();
 		flow.put("spec", Map.of("behaviors", List.<Object>of(behavior("B-01", "동작", "보류를 등록한다"),
-			behavior("B-02", "규칙", "보류 중인 주문은 출고하지 않는다"), behavior("B-03", "규칙", "보류 중인 주문은 취소하지 않는다"))));
+			behavior("B-02", "규칙", "보류 중인 주문은 출고하지 않는다"), behavior("B-03", "규칙", "보류 중인 주문은 취소하지 않는다")),
+			"doneConditions", List.<Object>of(condition("D-01", "보류 중에는 출고되지 않는다"), condition("D-02", "보류를 풀면 출고된다"),
+				condition("D-03", "출고 내역이 보인다"))));
 		flow.put("request", "완료 확인 방법: 보류 중에는 출고되지 않는다. 보류를 풀면 출고된다.");
 		flow.put("impactTargets", List.of(Map.of("id", "T-01", "kind", "METHOD", "target", "a.Ship#run", "behavior", "B-01, B-02", "change", "보류면 막는다")));
 
 		flow.jumpTo("step133");
 		flow.step("step133").step("step146").step("step147").step("step140");
 		List<?> scenarios = (List<?>) flow.state("scenarios");
-		assertThat(scenarios).hasSize(4);
+		assertThat(scenarios).hasSize(6);
 		assertThat(((Map<?, ?>) scenarios.get(0)).get("lens")).isEqualTo("unchanged");
 		assertThat(((Map<?, ?>) ((Map<?, ?>) scenarios.get(0)).get("behavior")).get("id")).isEqualTo("B-03");
 		assertThat(((Map<?, ?>) scenarios.get(1)).get("lens")).isEqualTo("batch");
 		assertThat(((Map<?, ?>) scenarios.get(3)).get("lens")).isEqualTo("done");
-		assertThat(((Map<?, ?>) scenarios.get(3)).get("budget")).isEqualTo(20);
+		assertThat(((Map<?, ?>) scenarios.get(3)).get("budget")).isEqualTo(16);
+		assertThat(((Map<?, ?>) ((Map<?, ?>) scenarios.get(5)).get("condition")).get("id")).isEqualTo("D-03");
 
 		this.chatModel.answerWhen(call("unchanged", "B-03"), "{\"results\":[" + walked("그대로 되나", "B-03", "됨", "B-03 됨") + "]}");
 		this.chatModel.answerWhen(call("batch", "B-02"), "{\"results\":[" + walked("옆의 건", "B-02", "안 됨",
 			"**(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다. (a) 전체를 멈춘다 (b) 막힌 건만 뺀다") + "]}");
 		this.chatModel.answerWhen(call("batch", "B-03"), "{\"results\":[" + walked("옆의 건", "B-03", "됨", "취소는 한 건씩 처리한다") + "]}");
-		this.chatModel.answerWhen(call("done", null), "{\"results\":[" + walked("요청한 결과", "보류 중에는 출고되지 않는다", "됨", "막힌다") + ","
-			+ walked("요청한 결과", "보류를 풀면 출고된다", "안 됨", "**완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.") + ","
-			+ walked("요청한 결과", "출고 내역이 보인다", "확인 못 함", "출고 내역 화면을 찾지 못함") + "]}");
+		this.chatModel.answerWhen(asked("D-01"), "{\"results\":[" + walked("요청한 결과", "보류 중에는 출고되지 않는다", "됨", "막힌다") + "]}");
+		this.chatModel.answerWhen(asked("D-02"), "{\"results\":["
+			+ walked("요청한 결과", "보류를 풀면 출고된다", "안 됨", "**완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.") + "]}");
+		this.chatModel.answerWhen(asked("D-03"), "{\"results\":[" + walked("요청한 결과", "출고 내역이 보인다", "확인 못 함", "출고 내역 화면을 찾지 못함") + "]}");
 		flow.step("step141").step("step142");
 		assertThat((List<?>) flow.state("walkResults")).hasSize(6);
 		flow.step("step143");
@@ -242,11 +269,13 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		// 다시 지나갈 때: 질문이 문서에 있는 행동은 옆의 건을 다시 보지 않고, 같은 완료 조건은 다시 올리지 않는다
 		flow.jumpTo("step133");
 		flow.step("step133").step("step146").step("step147").step("step140");
-		assertThat((List<?>) flow.state("scenarios")).hasSize(3);
+		assertThat((List<?>) flow.state("scenarios")).hasSize(5);
 		this.chatModel.answerWhen(call("unchanged", "B-03"), "{\"results\":[" + walked("그대로 되나", "B-03", "됨", "B-03 됨") + "]}");
 		this.chatModel.answerWhen(call("batch", "B-03"), "{\"results\":[" + walked("옆의 건", "B-03", "됨", "취소는 한 건씩 처리한다") + "]}");
-		this.chatModel.answerWhen(call("done", null), "{\"results\":["
-			+ walked("요청한 결과", "보류를 풀면 출고된다", "안 됨", "**완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.") + "]}");
+		for (String id : List.of("D-01", "D-02", "D-03")) {
+			this.chatModel.answerWhen(asked(id), "{\"results\":["
+				+ walked("요청한 결과", "보류를 풀면 출고된다", "안 됨", "**완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.") + "]}");
+		}
 		flow.step("step141").step("step142").step("step143");
 		assertThat((List<?>) flow.state("walkFindings")).isEmpty();
 	}
@@ -274,11 +303,11 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat(scenarios).hasSize(1);
 		assertThat(scenarios.get(0).get("lens")).isEqualTo("done");
 		// 따라가 보는 Agent는 두 계획을 함께 받는다
-		this.chatModel.answerWhen(call("done", null), "{\"results\":[" + walked("요청한 결과", "금액이 나뉜다", "됨", "나뉜다") + "]}");
+		this.chatModel.answerWhen(asked("D-01"), "{\"results\":[" + walked("요청한 결과", "금액이 나뉜다", "됨", "나뉜다") + "]}");
 		flow.step("step141");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("kinds").contains("신규")
 			// 관점의 Tool 한도는 Skill 글이 아니라 엔진이 알린다(step140의 budget → step141 maxToolCalls)
-			.contains("이번 일에서 Tool은 모두 20번까지 부를 수 있습니다").doesNotContain("이 관점의 Tool 호출은");
+			.contains("이번 일에서 Tool은 모두 16번까지 부를 수 있습니다").doesNotContain("이 관점의 Tool 호출은");
 	}
 
 	/** 그대로 되나를 시작할 장면입니다. 변경 대상 표에는 B-01만 있습니다. */
@@ -287,7 +316,8 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.flow();
 		Map<String, Object> b2 = behavior("B-02", "동작", "새 주기로 계산");
 		b2.put("when", "주기가 바뀜");
-		flow.put("spec", Map.of("behaviors", List.<Object>of(behavior("B-01", "동작", "금액을 나눈다"), b2))).put("request", "## 현업요청");
+		flow.put("spec", Map.of("behaviors", List.<Object>of(behavior("B-01", "동작", "금액을 나눈다"), b2),
+			"doneConditions", List.<Object>of(condition("D-01", "금액이 나뉜다")))).put("request", "## 현업요청");
 		flow.put("impactTargets", List.of(Map.of("id", "T-01", "kind", "TABLE", "target", "TB_ORDER", "behavior", "B-01", "change", "나눈다")));
 		return flow.jumpTo("step133");
 	}
@@ -302,7 +332,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		flow.step("step133").step("step146").step("step147").step("step140");
 		assertThat((List<?>) flow.state("scenarios")).hasSize(2);
 		this.chatModel.answerWhen(call("unchanged", "B-02"), "{\"results\":[" + walked("그대로 되나", "B-02", "안 됨", "B-02 안 됨 - 현재 주기로만 계산, Calc.java 10줄") + "]}");
-		this.chatModel.answerWhen(call("done", null), "{\"results\":[" + walked("요청한 결과", "금액이 나뉜다", "됨", "나뉜다") + "]}");
+		this.chatModel.answerWhen(asked("D-01"), "{\"results\":[" + walked("요청한 결과", "금액이 나뉜다", "됨", "나뉜다") + "]}");
 		flow.step("step141");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("새 주기로 계산");
 		flow.step("step142").step("step143").step("step144");

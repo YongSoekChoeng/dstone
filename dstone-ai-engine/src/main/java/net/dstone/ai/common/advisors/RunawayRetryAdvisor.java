@@ -1,7 +1,10 @@
 package net.dstone.ai.common.advisors;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
@@ -49,6 +52,13 @@ import org.springframework.ai.chat.prompt.Prompt;
  * 맴돌면 6만 토큰을 다 쓸 때까지 3분 넘게 기다렸습니다(2026-12-10 하루 6만 토큰 라운드 20번, 58분).
  *
  * 버린 라운드는 LLM 로그 폴더에 "-RUNAWAY.log"로 남깁니다(추론 글의 앞과 끝, 출력 토큰).
+ * 되풀이가 눈에 보이면 똑같이 다시 보내지 않습니다(2026-12-18):
+ * 작은 상한에 걸린 라운드의 추론 글 끝부분이 같은 문장의 반복이면(isRepetitive), 원래 상한으로 같은 요청을 보내는 대신
+ * 안내와 "반복을 뺀 추론 글의 끝"을 붙여 부릅니다. 반복이 시작되기 전에 낸 결론이 거기에 있습니다. 2026-12-18 따라가 보기 Agent는
+ * 결론을 앞에서 이미 내고도 되풀이했고, 똑같이 다시 보낸 라운드가 178초와 6만 토큰을 더 쓰고 버려졌습니다.
+ * 이것은 위의 "안내 붙여 한 번 더"를 쓴 것으로 치지 않아, 뒤 라운드에서 또 맴돌면 그 한 번이 남아 있습니다.
+ * 반복이 보이지 않으면 깊게 생각하던 중일 수 있으므로 전처럼 안내 없이 다시 부릅니다.
+ *
  * 빈 답으로 끝나 버린 라운드는 "-SILENT.log"로 남기고, 추론 글 안에 Tool 호출 모양(<tool_call>, "name"/"arguments")이 몇 곳 있는지 적습니다.
  * 생각 칸에 Tool 호출을 적고 끝냈는지, 결론만 적고 끝냈는지 가리려는 것입니다(2026-12-14 영향도 분석에서 138초짜리 라운드를 버렸지만
  * 어느 쪽인지 알 수 없었습니다. 실행 f4945b4e).
@@ -82,6 +92,21 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	static final String NOTE = "[엔진 안내] 바로 앞 응답은 같은 생각을 되풀이하다가 출력 한도에 걸려 버려졌습니다. "
 		+ "이미 내린 결론을 다시 쓰지 마십시오. 지금 필요한 Tool을 부르거나(파일 수정, 조회 등), 할 일이 끝났으면 답을 쓰십시오. "
 		+ "생각은 짧게 하십시오.";
+
+	/** 반복을 뺀 추론 글을 안내에 붙일 때의 머리말입니다. */
+	static final String LOOP_LABEL = "버린 생각에서 반복을 뺀 끝부분(참고)";
+
+	/** 되풀이했는지 보는 추론 글 끝부분의 글자 수입니다. 맴돈 모양은 끝에서 보입니다. */
+	static final int REPEAT_WINDOW_CHARS = 12000;
+
+	/** 되풀이를 판정하려면 문장 글자가 이만큼은 있어야 합니다. */
+	static final int REPEAT_MIN_CHARS = 4000;
+
+	/** 이보다 짧은 조각은 우연히 겹칠 수 있어 세지 않습니다. */
+	static final int REPEAT_MIN_UNIT_CHARS = 40;
+
+	/** 문장이나 줄의 경계입니다. */
+	private static final String UNIT_BOUNDARY = "\\n|(?<=[.!?])\\s+";
 
 	/** 빈 답 안내에 붙일 생각의 끝부분 최대 글자 수입니다. 결론은 끝에 있습니다. */
 	static final int REASONING_TAIL_CHARS = 4000;
@@ -188,32 +213,76 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	/** 한 라운드를 부릅니다. 출력 한도에 걸린 라운드는 여기에서 다시 부릅니다. */
 	private ChatClientResponse callRound(ChatClientRequest chatClientRequest, CallAdvisorChain callAdvisorChain) {
 		ChatClientRequest softRequest = this.raised ? null : withMaxTokens(chatClientRequest, this.softMaxTokens);
+		ChatClientRequest roundRequest = chatClientRequest;
 		if (softRequest != null) {
 			ChatClientResponse soft = callAdvisorChain.copy(this).nextCall(softRequest);
 			ChatResponse softResponse = soft == null ? null : soft.chatResponse();
 			if (!isLength(softResponse)) {
 				return soft;
 			}
-			// 작은 상한에 걸렸다. 이 라운드는 버리고, 받은 요청 그대로(원래 상한, 안내 없이) 아래에서 다시 부른다.
-			// 안내("생각은 짧게")를 붙이지 않는 까닭: 작은 상한에서는 맴돈 것인지 깊게 생각하던 중인지 가릴 수 없다.
-			// 깊은 추론이었다면 지금과 똑같은 조건으로 다시 생각하게 하고, 맴돈 것이었는데 원래 상한에서도 맴돌면
-			// 그때 아래의 "안내 붙여 한 번 더"가 지금처럼 돈다. 이 호출에서는 다시 작은 상한을 쓰지 않는다
+			// 작은 상한에 걸렸다. 이 라운드는 버리고 원래 상한으로 다시 부른다. 이 호출에서는 다시 작은 상한을 쓰지 않는다.
+			// 반복이 보이지 않으면 안내 없이 받은 요청 그대로 보낸다. 깊게 생각하던 중이었다면 "생각은 짧게"가 추론을 얕게 만들기 때문이다.
 			this.raised = true;
+			boolean runaway = isRunaway(softResponse);
+			boolean looping = runaway && isRepetitive(reasoningOf(softResponse));
 			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에 걸린 라운드를 버리고 원래 상한으로 다시 부릅니다"
-				+ (isRunaway(softResponse) ? "(답도 Tool 호출도 없었음)" : "(답이나 Tool 인자가 잘림)"));
-			if (isRunaway(softResponse)) {
+				+ (looping ? "(같은 생각을 되풀이해 안내를 붙임)" : runaway ? "(답도 Tool 호출도 없었음)" : "(답이나 Tool 인자가 잘림)"));
+			if (runaway) {
 				LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, softResponse));
 			}
+			if (looping) {
+				roundRequest = withNote(chatClientRequest, NOTE, LOOP_LABEL, distinctTail(reasoningOf(softResponse)));
+			}
 		}
-		ChatClientResponse response = callAdvisorChain.copy(this).nextCall(chatClientRequest);
+		ChatClientResponse response = callAdvisorChain.copy(this).nextCall(roundRequest);
 		if (this.retried || !isRunaway(response == null ? null : response.chatResponse())) {
 			return response;
 		}
 		this.retried = true;
-		String head = reasoningHead(response.chatResponse());
+		String reasoning = reasoningOf(response.chatResponse());
+		boolean looping = isRepetitive(reasoning);
+		String label = looping ? LOOP_LABEL : "버린 생각의 앞부분(참고)";
+		String attached = looping ? distinctTail(reasoning) : reasoningHead(response.chatResponse());
 		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를 버리고 한 번 다시 부릅니다");
 		LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, response.chatResponse()));
-		return callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, NOTE, "버린 생각의 앞부분(참고)", head));
+		return callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, NOTE, label, attached));
+	}
+
+	/**
+	 * <pre>
+	 * 추론 글의 끝부분이 같은 문장을 되풀이하고 있는가. 앞에 나온 것과 똑같은 문장이 글자 수로 절반 이상이면 참입니다.
+	 * 2026-12-04~18의 버린 라운드 로그에서 맴돈 것은 대개 0.6~0.99였습니다. 표현을 조금씩 바꾸며 맴도는 것은 잡지 못합니다.
+	 * </pre>
+	 */
+	static boolean isRepetitive(String reasoning) {
+		String window = reasoning.length() <= REPEAT_WINDOW_CHARS ? reasoning : reasoning.substring(reasoning.length() - REPEAT_WINDOW_CHARS);
+		Set<String> seen = new HashSet<String>();
+		int total = 0;
+		int repeated = 0;
+		for (String part : window.split(UNIT_BOUNDARY)) {
+			String unit = part.strip();
+			if (unit.length() < REPEAT_MIN_UNIT_CHARS) {
+				continue;
+			}
+			total += unit.length();
+			if (!seen.add(unit)) {
+				repeated += unit.length();
+			}
+		}
+		return total >= REPEAT_MIN_CHARS && repeated * 2 >= total;
+	}
+
+	/** 추론 글에서 되풀이된 문장을 처음 것만 남기고, 그 끝부분을 돌려줍니다. */
+	static String distinctTail(String reasoning) {
+		Set<String> units = new LinkedHashSet<String>();
+		for (String part : reasoning.split(UNIT_BOUNDARY)) {
+			String unit = part.strip();
+			if (!unit.isEmpty()) {
+				units.add(unit);
+			}
+		}
+		String text = String.join("\n", units);
+		return text.length() <= REASONING_TAIL_CHARS ? text : "… " + text.substring(text.length() - REASONING_TAIL_CHARS);
 	}
 
 	/**

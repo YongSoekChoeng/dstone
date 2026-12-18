@@ -195,6 +195,43 @@ public class RunawayRetryAdvisorTest {
 		assertThat(chain.requests.get(3).prompt().getInstructions().get(1).getText()).startsWith("[엔진 안내]");
 	}
 
+	private static ChatResponse looping() {
+		StringBuilder reasoning = new StringBuilder("The code table insert for status 40 is missing from the plan.\n");
+		for (int i = 0; i < 100; i++) {
+			reasoning.append("I am also checking whether the release action pays every accumulated month.\n");
+		}
+		AssistantMessage message = AssistantMessage.builder().content("")
+			.properties(Map.of(ReasoningStripAdvisor.REASONING_CONTENT, reasoning.toString())).build();
+		return new ChatResponse(List.of(new Generation(message, ChatGenerationMetadata.builder().finishReason("LENGTH").build())));
+	}
+
+	@Test
+	void 작은_상한에서_같은_말을_되풀이했으면_바로_안내와_반복을_뺀_생각을_붙인다() {
+		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a", Integer.valueOf(30000));
+		FakeChain chain = new FakeChain(List.of(looping(), toolCall(), runaway(), toolCall()));
+		advisor.adviseCall(requestWithOptions(), chain);
+		assertThat(chain.requests).hasSize(2);
+		assertThat(maxTokensOf(chain.requests.get(1))).isNull();
+		String note = chain.requests.get(1).prompt().getInstructions().get(1).getText();
+		assertThat(note).startsWith("[엔진 안내]").contains("The code table insert for status 40");
+		assertThat(note.split("accumulated month", -1)).hasSize(2);
+		// 뒤 라운드에서 맴돌면 쓸 한 번은 남아 있다
+		advisor.adviseCall(requestWithOptions(), chain);
+		assertThat(chain.requests).hasSize(4);
+		assertThat(chain.requests.get(3).prompt().getInstructions()).hasSize(2);
+	}
+
+	@Test
+	void 되풀이_판정은_충분히_긴_글에서_절반_이상이_같은_문장일_때만_참이다() {
+		StringBuilder varied = new StringBuilder();
+		for (int i = 0; i < 200; i++) {
+			varied.append("Step ").append(i).append(": reading another mapper file and checking its where clause.\n");
+		}
+		assertThat(RunawayRetryAdvisor.isRepetitive(varied.toString())).isFalse();
+		assertThat(RunawayRetryAdvisor.isRepetitive("The same short thought is written twice here, nothing more.\nThe same short thought is written twice here, nothing more.")).isFalse();
+		assertThat(RunawayRetryAdvisor.isRepetitive("The same sentence is repeated again and again by the model. ".repeat(200))).isTrue();
+	}
+
 	@Test
 	void 옵션이_없는_요청에는_작은_상한을_쓰지_않는다() {
 		FakeChain chain = new FakeChain(List.of(answer("끝")));
