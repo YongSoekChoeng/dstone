@@ -441,6 +441,8 @@ public class WorkFlowExecutor extends BaseObject {
 	/**
 	 * <pre>
 	 * forEach가 있는 step을 리스트 항목 개수만큼 동시에 실행합니다.
+	 * sequential: true이면 동시에 돌리지 않고 목록 순서대로 하나씩 돌립니다. 앞 반복이 실패하면 거기서 멈추고 나머지는 실행하지 않으며(기록에는 실패로 남깁니다),
+	 * 각 반복은 앞 반복들의 결과를 ${previous}로 읽습니다.
 	 *
 	 * forEach 표현식이 가리키는 리스트의 항목마다, 그 항목을 변수(${item} 또는 itemVariable에 적은 이름)로 넣고 with를 채워 실행합니다.
 	 * 모든 반복이 끝나면 반복 순서대로 실행 이력을 남기고, 반복별 input과 output을 각각 순서대로 리스트로 모읍니다
@@ -469,24 +471,15 @@ public class WorkFlowExecutor extends BaseObject {
 		}
 
 		String itemKey = StepDefinition.itemKeyOf(step);
+		boolean sequential = StepDefinition.sequentialOf(step);
+		// 동시 실행이면 반복을 모두 먼저 띄웁니다. 차례로 도는 step(sequential)은 앞 반복이 끝난 뒤에 다음 반복을 띄웁니다.
 		List<CompletableFuture<StepOutcome>> futures = new ArrayList<>(items.size());
-		int index = 0;
-		for (Object item : items) {
-			final Integer iteration = Integer.valueOf(index++);
-			final Map<String, Object> variables = new HashMap<>();
-			variables.put(itemKey, item);
-			futures.add(CompletableFuture.supplyAsync(new Supplier<StepOutcome>() {
-				@Override
-				public StepOutcome get() {
-					// 반복마다 이번 항목을 변수로 넣습니다. 순번은 step 스냅숏과 Tool 호출이 반복을 가르는 데 씁니다.
-					StepRef.iterationOfThread(iteration);
-					try {
-						return WorkFlowExecutor.this.call(step, execution, variables, NO_INPUT);
-					} finally {
-						StepRef.iterationOfThread(null);
-					}
-				}
-			}, this.threadPools.forEachExecutor())); // 공용 풀이 아니라 forEach 전용 풀에서 돕니다(WorkFlowThreadPools).
+		if (!sequential) {
+			for (int index = 0; index < items.size(); index++) {
+				Map<String, Object> variables = new HashMap<>();
+				variables.put(itemKey, items.get(index));
+				futures.add(this.startIteration(step, execution, variables, index));
+			}
 		}
 
 		boolean allSuccess = true;
@@ -495,11 +488,34 @@ public class WorkFlowExecutor extends BaseObject {
 		List<String> errors = new ArrayList<>();
 		// 반복마다 "무엇으로 돌았고 어떻게 됐는지"를 한 건으로 묶어 둡니다(step의 saveEach로 저장할 수 있습니다).
 		List<Object> records = new ArrayList<>();
-		for (int i = 0; i < futures.size(); i++) {
+		for (int i = 0; i < items.size(); i++) {
 			String historyId = step.id() + "[" + i + "]";
+			if (sequential && !allSuccess) {
+				// 앞 반복이 실패했으면 뒤 반복은 실행하지 않습니다(뒤 반복이 앞 반복의 결과를 쓰기 때문입니다). 실행 이력에는 남기지 않고 기록 한 건만 둡니다.
+				inputs.add(null);
+				outputs.add(null);
+				Map<String, Object> skipped = new LinkedHashMap<>();
+				skipped.put("item", items.get(i));
+				skipped.put("input", null);
+				skipped.put("result", null);
+				skipped.put("error", "앞 반복이 실패해 실행하지 않았습니다.");
+				skipped.put("success", Boolean.FALSE);
+				records.add(skipped);
+				continue;
+			}
+			CompletableFuture<StepOutcome> future;
+			if (sequential) {
+				Map<String, Object> variables = new HashMap<>();
+				variables.put(itemKey, items.get(i));
+				// 앞 반복들의 결과를 복사해 넘깁니다(이번 반복이 도는 동안 목록이 바뀌지 않게).
+				variables.put(Constants.WorkFlow.PREVIOUS_VARIABLE_KEY, new ArrayList<Object>(outputs));
+				future = this.startIteration(step, execution, variables, i);
+			} else {
+				future = futures.get(i);
+			}
 			StepOutcome outcome;
 			try {
-				outcome = futures.get(i).join();
+				outcome = future.join();
 			} catch (CompletionException e) {
 				Throwable cause = e.getCause() == null ? e : e.getCause();
 				this.appendHistory(execution, step, historyId, StepOutcome.failure(null, ProviderErrorMessage.of(cause)));
@@ -522,6 +538,30 @@ public class WorkFlowExecutor extends BaseObject {
 		}
 		String error = errors.isEmpty() ? null : String.join("\n", errors);
 		return StepOutcome.forEach(allSuccess, inputs, outputs, error, (System.nanoTime() - start) / 1_000_000, records);
+	}
+
+	/**
+	 * forEach 반복 하나를 forEach 전용 풀에서 실행하기 시작합니다.
+	 * 반복마다 이번 항목을 변수로 넣습니다. 순번은 step 스냅숏과 Tool 호출이 반복을 가르는 데 씁니다.
+	 *
+	 * @param step      실행할 step의 정의입니다.
+	 * @param execution 지금 진행 중인 실행입니다.
+	 * @param variables 표현식에 넣을 변수입니다({item: 이번 항목} 등).
+	 * @param index     이번 반복의 순번입니다(0부터).
+	 */
+	private CompletableFuture<StepOutcome> startIteration(StepDefinition step, WorkFlowExecution execution, Map<String, Object> variables, int index) {
+		final Integer iteration = Integer.valueOf(index);
+		return CompletableFuture.supplyAsync(new Supplier<StepOutcome>() {
+			@Override
+			public StepOutcome get() {
+				StepRef.iterationOfThread(iteration);
+				try {
+					return WorkFlowExecutor.this.call(step, execution, variables, NO_INPUT);
+				} finally {
+					StepRef.iterationOfThread(null);
+				}
+			}
+		}, this.threadPools.forEachExecutor()); // 공용 풀이 아니라 forEach 전용 풀에서 돕니다(WorkFlowThreadPools).
 	}
 
 	/**

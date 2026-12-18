@@ -56,17 +56,18 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		int asked = this.chatModel.prompts().size();
 		flow.jumpTo("step50");
 		flow.step("step50");
-		assertThat(flow.currentStepId()).isEqualTo("step13");
+		// 설계 문서 검사 다음은 테스트 시나리오 쓰기(step148~151)를 지나 설계 승인이다
+		assertThat(flow.currentStepId()).isEqualTo("step148");
 		assertThat(this.chatModel.prompts()).hasSize(asked);
 	}
 
 	@Test
-	void 형식이_맞는_설계_문서는_바로_설계_승인으로_간다() throws IOException {
+	void 형식이_맞는_설계_문서는_테스트_시나리오_쓰기로_간다() throws IOException {
 		this.write("03-1.design.md", "# 설계\n\n```java\nclass A {}\n```\n");
 		this.write("03-3.ddl(데이터베이스).md", "# DDL\n\n```sql\nCREATE TABLE t (id INT);\n```\n");
 		WorkflowStepper flow = this.atStep("step50");
 		flow.step("step50");
-		assertThat(flow.currentStepId()).isEqualTo("step13");
+		assertThat(flow.currentStepId()).isEqualTo("step148");
 	}
 
 	@Test

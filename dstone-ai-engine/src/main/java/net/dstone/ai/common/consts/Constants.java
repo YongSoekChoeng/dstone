@@ -200,6 +200,8 @@ public final class Constants {
 		public final static String FAIL_SENTINEL = "FAIL";
 		/** step의 forEach로 반복 실행할 때(StepDefinition.itemKeyOf 참고), itemVariable을 따로 지정하지 않았다면 각 반복의 항목을 담는 기본 변수 이름입니다(${item}). */
 		public final static String DEFAULT_ITEM_VARIABLE_KEY = "item";
+		/** sequential: true인 forEach에서, 이번 반복 앞에서 끝난 반복들의 결과(리스트)를 담는 변수 이름입니다(${previous}). */
+		public final static String PREVIOUS_VARIABLE_KEY = "previous";
 		/** workflow.settings.onError에 적을 수 있는 값입니다. 지금은 "그 자리에서 실패로 끝낸다" 하나뿐입니다. */
 		public final static String ON_ERROR_STOP = "STOP";
 

@@ -51,6 +51,7 @@ import net.dstone.common.utils.StringUtil;
  *     ${input}                          Workflow를 실행할 때 넘긴 값(object면 ${input.필드})
  *     ${state.analysis}                 앞의 step이 state에 저장해 둔 값(object면 ${state.analysis.필드})
  *     ${item}                           forEach로 반복 중일 때 이번 반복이 맡은 항목
+ *     ${previous}                       sequential: true인 forEach에서, 이번 반복 앞에서 끝난 반복들의 결과(리스트)
  *     ${state.review.comment:}          값이 없으면 콜론 뒤의 글자(여기서는 빈 글자)
  *     ${input}/01-requirements.md       글자 사이에 끼워 넣기
  *
@@ -327,6 +328,36 @@ public sealed interface StepDefinition
 				break;
 		}
 		return StringUtil.isEmpty(itemVariable) ? Constants.WorkFlow.DEFAULT_ITEM_VARIABLE_KEY : itemVariable;
+	}
+
+	/**
+	 * <pre>
+	 * forEach를 목록 순서대로 하나씩 돌리는지(sequential: true) 돌려줍니다.
+	 * 비워뒀거나 forEach를 쓸 수 없는 종류(ROUTER/APPROVAL)면 false입니다.
+	 * </pre>
+	 *
+	 * @param step 확인할 step
+	 */
+	static boolean sequentialOf(StepDefinition step) {
+		Boolean sequential;
+		switch (step) {
+			case AgentStepDefinition agent:
+				sequential = agent.sequential();
+				break;
+			case SupervisorStepDefinition supervisor:
+				sequential = supervisor.sequential();
+				break;
+			case ToolStepDefinition tool:
+				sequential = tool.sequential();
+				break;
+			case RouterStepDefinition router:
+				sequential = null;
+				break;
+			case ApprovalStepDefinition approval:
+				sequential = null;
+				break;
+		}
+		return Boolean.TRUE.equals(sequential);
 	}
 
 	/**

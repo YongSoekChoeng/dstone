@@ -17,7 +17,10 @@
 #   38~39  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
 #   40~42  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
 #   43~50  설계          설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step115, 117, 37) 없으면 새로 씀(step12) → 기준 사본 남기기(step113)
-#                → 형식·수정 필요 후보 확인(step50, 걸리면 fix로 고침) → 승인(step13)
+#                → 형식·수정 필요 후보 확인(step50, 걸리면 fix로 고침) → 테스트 시나리오 읽기·쓰기·모양 확인·문서 그리기(step148~151) → 승인(step13)
+#                테스트 시나리오(03-4.testscenario.md): 행동마다 화면에서 누르는 순서표입니다. 설계 승인 화면에서 사람이 읽고 도우미나 의견으로 보완합니다.
+#                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
+#                개발 뒤에 이 표를 한 줄씩 실행하는 Workflow는 sm-scenario-run입니다(아직 이 Workflow의 동작 검증에는 이어지지 않음).
 #   51~65  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86). 형식과 크기는 걸리면 같은 step의 fix로 고칩니다
 #   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 동작 검증(step35) → 결과 누적(step62) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
 #   75~76  자동 수정      기동 실패 원인 확인(step30), 자동 수정(step34)
@@ -1270,6 +1273,8 @@ steps:
       notes:
         기존 설계서를 앞 문서에 맞추지 않았습니다(어느 문서로 쓴 설계서인지 알 수 없음) - 다른 곳이 있으면 [설계 수정]에 적으세요: ${state.designBasisDiff.warning:}
         설계 문서 형식을 고치는 Agent가 실패해 고치지 못했습니다(사유) - 남은 문제는 [설계 수정]에 적으세요: ${state.designFixError:}
+        테스트 시나리오를 쓰지 못했습니다(사유) - 의견에 적어 [설계 수정]을 보내면 다시 씁니다. 그대로 승인하면 이 요청의 화면 확인은 시나리오 없이 합니다: ${state.scenarioError:}
+        테스트 시나리오의 모양이 맞지 않아 문서를 만들지 못했습니다(줄 번호, 앞 줄, 빈 칸) - 의견에 적어 [설계 수정]을 보내면 다시 씁니다: ${state.scenarioCheck.feedback:}
       hints:
         승인(개발진행, 서버 검증): 개발한 뒤 테스트 서버를 띄우고 검증 Agent가 화면과 DB로 완료 기준을 확인합니다. 실패한 항목은 자동 수정을 시도합니다. 화면이나 실행 동작이 바뀌는 변경(배치, 외부 연동, 쿼리 포함)은 이것을 고르세요(몇 분 이상).
         승인(개발진행, 기본 검증): 서버를 띄우지 않습니다. 소스를 만들거나 고친 뒤 컴파일과 형식 오류만 확인합니다. 주석, 안내 문구, 설정값 하나처럼 동작이 바뀌지 않는 변경에 맞습니다.
@@ -1878,8 +1883,8 @@ steps:
           field: item.id
           message: 수정 필요로 판정한 영향 후보(02-4.impact-judgement.md)가 설계서에 없음
     save: docCheck
-    next: step13
-    onFailure: step13
+    next: step148
+    onFailure: step148
     fix:
       name: 86-설계 문서 형식 고치기
       agent: document-revise-agent
@@ -1904,6 +1909,90 @@ steps:
       scope: ${decisions:}
       save: revision
       saveError: designFixError
+
+  - id: step148
+    name: 49-테스트 시나리오 지난 것 읽기
+    type: TOOL
+    tool: readFile
+    with:
+      fileFullPath: ${input}/${state.now}/03-4.testscenario.md
+    save: scenarioCurrent
+    next: step149
+    onFailure: step149
+
+  - id: step149
+    name: 49-테스트 시나리오 쓰기
+    type: AGENT
+    agent: sm-scenario-write-agent
+    read: docs
+    with:
+      project_id: ${state.projectId}
+      source_dir: ${state.projectRevision.sourceRoot}
+      requirement: ${state.requirement}
+      design: ${state.docs.design}
+      current: ${state.scenarioCurrent:}
+    save: scenario
+    saveError: scenarioError
+    next: step150
+    onFailure: step13
+
+  - id: step150
+    name: 49-테스트 시나리오 모양 확인
+    type: TOOL
+    tool: checkSequenceRows
+    with:
+      rows: ${state.scenario.rows:}
+      numberField: line
+      refField: needs
+      requiredFields:
+        - behavior
+        - screen
+        - task
+        - expect
+    save: scenarioCheck
+    routes:
+      ok: step151
+      problem: step13
+    onFailure: step13
+    fix:
+      name: 49-테스트 시나리오 고쳐 쓰기
+      agent: sm-scenario-write-agent
+      with:
+        project_id: ${state.projectId}
+        source_dir: ${state.projectRevision.sourceRoot}
+        requirement: ${state.requirement}
+        design: ${state.docs.design}
+        current: ${state.scenario.rows:}
+        feedback: ${state.scenarioCheck.feedback}
+      max: 1
+      scope: ${decisions:}
+      save: scenario
+      saveError: scenarioFixError
+
+  - id: step151
+    name: 49-테스트 시나리오 문서 그리기
+    type: TOOL
+    tool: renderTemplate
+    with:
+      data:
+        rows: ${state.scenario.rows}
+      outputFile: ${input}/${state.now}/03-4.testscenario.md
+      template: |
+        # 테스트 시나리오
+
+        - 설계가 끝난 뒤 화면에서 어떤 순서로 눌러 확인할지 적은 표입니다. 개발이 끝나면 줄 번호 순서대로 한 줄씩 실행합니다. 앞 줄의 결과를 뒤 줄이 씁니다.
+        - 부족한 줄이 있으면 도우미에게 말하거나 의견에 적어 주세요. 줄을 끼우거나 빼면 뒤 줄의 번호와 '앞 줄'도 함께 맞춰야 합니다.
+        - 앞 줄에는 자기보다 앞선 줄 번호만 적을 수 있습니다. 앞 줄이 필요 없으면 '없음'입니다.
+
+        ## 확인 순서표
+
+        | 줄 | 행동 | 화면 | 할 일 | 확인할 것 | 앞 줄 | 근거 |
+        |---|---|---|---|---|---|---|
+        {{#rows}}
+        | {{line}} | {{behavior}} | {{screen}} | {{task}} | {{expect}} | {{needs}} | {{basis}} |
+        {{/rows}}
+    next: step13
+    onFailure: step13
 
   - id: step53
     name: 59-개발 결과 형식 확인
@@ -2229,6 +2318,11 @@ state:
   previewError: 승인 전에 참고 기능 코드를 모으지 못한 이유(step78, 79)
   specFixError: 요구 명세 연결 고치기(step89의 fix)가 실패한 사유. 실패하면 고치기 전 명세로 이어 가고 리뷰 불통과·영향도 승인 화면에 보인다
   impactFixError: 변경 대상 표 고치기·다시 쓰기(step104·98의 fix)가 실패한 사유. 실패하면 고치기 전 표로 이어 가고 영향도 승인 화면에 보인다
+  scenarioCurrent: 지난 테스트 시나리오 문서(03-4.testscenario.md)의 글. 없으면 비어 있다(step148). 사람이 고친 줄을 남기려고 쓰기 Agent에 넘긴다
+  scenario: 테스트 시나리오 쓰기 Agent의 답({rows}). 고치기(step150의 fix)가 다시 쓰면 덮어쓴다
+  scenarioError: 테스트 시나리오 쓰기(step149)가 실패한 사유. 실패하면 시나리오 없이 설계 승인으로 간다
+  scenarioCheck: 테스트 시나리오 줄 번호·앞 줄·빈 칸 검사 결과(step150, checkSequenceRows의 답)
+  scenarioFixError: 테스트 시나리오 고쳐 쓰기(step150의 fix)가 실패한 사유
   designFixError: 설계 문서 형식 고치기(step50의 fix)가 실패한 사유. 실패하면 설계 승인으로 가서 화면에 보인다
   devFixError: 개발 결과 형식 오류 고치기·설계서 크기 줄이기(step53·86의 fix)가 실패한 사유. 개발완료 승인 화면에 보인다
   impactSpecDiff: 기존 영향도분석서의 기준 사본(02.impact.basis/)과 지금 요구 명세의 차이(step111, diffFiles의 답 {route, text, warning …}). route가 changed일 때만 step38이 맞춘다

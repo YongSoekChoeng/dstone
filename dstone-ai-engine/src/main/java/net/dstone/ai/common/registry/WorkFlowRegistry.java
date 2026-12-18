@@ -267,6 +267,9 @@ public class WorkFlowRegistry extends BaseObject {
 			if (forEach != null) {
 				this.validateTemplate(definition, nextSteps, writes, step, "forEach", forEach, itemVariables);
 				itemVariables.add(StepDefinition.itemKeyOf(step));
+				if (StepDefinition.sequentialOf(step)) {
+					itemVariables.add(Constants.WorkFlow.PREVIOUS_VARIABLE_KEY);
+				}
 			}
 			this.validateTemplate(definition, nextSteps, writes, step, "with", this.inputOf(step), itemVariables);
 			if (step instanceof ApprovalStepDefinition approval) {
@@ -494,6 +497,11 @@ public class WorkFlowRegistry extends BaseObject {
 			if (StepDefinition.memoryOf(step)) {
 				throw this.error(definition, step, "memory: true는 forEach와 함께 쓸 수 없습니다(동시에 도는 반복들이 한 대화방에 섞여 쓰이기 때문입니다).");
 			}
+			if (StepDefinition.sequentialOf(step) && Constants.WorkFlow.PREVIOUS_VARIABLE_KEY.equals(StepDefinition.itemKeyOf(step))) {
+				throw this.error(definition, step, "sequential: true인 step의 itemVariable로 previous는 쓸 수 없습니다(앞 반복의 결과를 읽는 이름입니다).");
+			}
+		} else if (StepDefinition.sequentialOf(step)) {
+			throw this.error(definition, step, "sequential: true는 forEach가 있는 step에서만 씁니다.");
 		}
 		switch (step) {
 			case AgentStepDefinition agentStep:

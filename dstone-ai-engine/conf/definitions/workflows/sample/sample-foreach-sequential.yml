@@ -1,0 +1,35 @@
+# forEach를 동시에 돌리지 않고 목록 순서대로 하나씩 돌리는 기능(sequential: true)의 동작을 확인하는 테스트용 Workflow입니다.
+# LLM 없이 TOOL step(validateSqlSyntax) 하나로 이루어져 있어 비용 없이 돌려볼 수 있습니다.
+#
+# - 항목은 목록 순서대로 하나씩 돕니다. 앞 항목이 끝나야 다음 항목이 시작합니다.
+# - 항목 하나가 실패하면 거기서 멈추고 나머지는 실행하지 않습니다(saveEach의 기록에는 "실행하지 않았습니다"로 남습니다).
+#   순서가 있는 일(앞 항목이 만든 것을 뒤 항목이 쓰는 일)에서 앞이 틀렸는데 뒤를 계속 돌리지 않기 위해서입니다.
+# - 이번 반복 앞에서 끝난 반복들의 결과는 with 안에서 ${previous}(리스트)로 읽습니다. 이 샘플의 Tool은 쓰지 않습니다.
+#
+# 호출 예: workflowId: sample-foreach-sequential
+#          input     : {"sqlList": ["SELECT 1 FROM dual", "SELEC 1 FROM dual", "SELECT 2 FROM dual"]}
+#          → 둘째 항목에서 실패하고 셋째 항목은 실행하지 않습니다.
+id: sample-foreach-sequential
+version: 1.0.0
+description: forEach 순서 실행 확인용 테스트 Workflow - TOOL step 하나를 input.sqlList 항목 순서대로 하나씩 실행하고, 실패하면 멈춘다.
+input:
+  sqlList(array, 문법을 검사할 SQL 목록): string
+settings:
+  maxIterations: 5
+state:
+  results: validateEach step의 결과
+  rows: 항목마다 무엇으로 돌았고 어떻게 됐는지(실행하지 않은 항목 포함)
+return: ${state.results}
+steps:
+
+  - id: validateEach
+    type: TOOL
+    tool: validateSqlSyntax
+    forEach: ${input.sqlList}
+    sequential: true
+    with:
+      sql: ${item}
+    save: results
+    saveEach: rows
+    next: END
+    onFailure: FAIL

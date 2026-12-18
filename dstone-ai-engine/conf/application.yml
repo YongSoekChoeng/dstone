@@ -558,9 +558,9 @@ dstone:
             assist-documents-spec: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-documents-impact: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-editable-impact: "02.impact.md"
-            assist-documents-design: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md"
-            assist-editable-design: "03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md"
+            assist-documents-design: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md, 03-4.testscenario.md"
+            assist-editable-design: "03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md, 03-4.testscenario.md"
             # 개발 단계는 문서를 고치지 않고(코드는 재개발 의견으로 고친다), 바뀐 파일 목록과 검증 결과를 더 받는다
-            assist-documents-develop: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md"
+            assist-documents-develop: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md, 03-4.testscenario.md"
             assist-folders-develop: "dev-resources"
             assist-state-develop: "verificationAll, develop"
