@@ -474,3 +474,25 @@ cd /app/dstone/temp/ai-experiment-20261218 && ./runall.sh
 - 엔진이 순서를 쥐고 줄마다 Agent를 따로 부르는 방식에서, 27b는 한 줄씩 받으면 건너뛰지 않았습니다.
 - 막힌 줄은 이유를 적고 `done=false`로 멈췄고, 포기하거나 도구 한도 때문에 끊기는 일은 없었습니다.
 - 다만 이 시험은 표의 순서가 틀린 판이어서 버그를 잡는지는 아직 모릅니다. 순서를 고친 표의 결과는 충전 뒤에 나옵니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b4gpaap2y</task-id>
+<tool-use-id>toolu_01KsiSSc7m4wsihZRx5FuWtU</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/ffea02a5-1820-4a09-95d0-b435cb8af38b/tasks/b4gpaap2y.output</output-file>
+<status>completed</status>
+<summary>Background command "실패한 실행의 오류 원인 확인" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+이 알림은 앞서 로그를 읽던 명령이 끝났다는 것뿐이고, 새로 알려 줄 내용은 없습니다. 상태는 그대로입니다.
+
+- 시험 네 번이 모두 OpenRouter 크레딧 부족(402)으로 첫 줄에서 실패했습니다.
+- 엔진과 스크립트는 내려 있고, DB는 원복됐습니다.
+- 크레딧을 충전하신 뒤 "다시 돌려"라고 하시면 `runall.sh`를 실행하겠습니다.
