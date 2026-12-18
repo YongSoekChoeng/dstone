@@ -8,12 +8,14 @@
 #   관점별 Tool 한도 숫자는 Skill 글에서 뺐다. 엔진이 step의 maxToolCalls를 프롬프트에 알린다.
 # 1.4.0(2026-12-18): '요청한 결과'는 요청 전체가 아니라 완료 조건 하나(condition)를 받는다. 영향도분석서의 '신규' 절(new_plan)도 받는다.
 #   새로 등록할 코드 데이터가 신규 절의 등록 표에만 있어, 그것을 못 받은 Agent가 "계획에 없다"와 "있다"를 오갔다.
+# 1.5.0(2026-12-18): 추론 강도를 medium에서 low로 낮췄다. 같은 입력 3회에서 회차 시간 656·160·157초 → 249·78·46초, 되풀이 6번 → 1번.
+#   깊은 지적 하나('지급 완료 표시 빠짐', medium 1/3)는 low에서 0/3이었다. 표본이 작아 낮춘 탓인지는 모른다(.claude/docs/ai-engine-tuning.md).
 id: sm-scenario-walk-agent
-version: 1.4.0
+version: 1.5.0
 description: 행동 하나 또는 완료 조건 하나를, 계획대로 고친 뒤 돌려 보면 어떻게 되는지 받은 관점 하나로 코드를 읽어 따라가 보고 판정과 근거를 낸다. 고치지 않는다.
 model:
   temperature: 0.2
-  reasoning: medium
+  reasoning: low
   softMaxTokens: 40000
 input:
   project_id?: string, 프로젝트ID. knowledge Tool에 넘기고, 이 프로젝트의 관례 Skill을 고르는 데 쓴다
