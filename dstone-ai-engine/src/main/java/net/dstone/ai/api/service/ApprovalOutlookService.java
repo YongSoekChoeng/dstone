@@ -31,6 +31,7 @@ import net.dstone.ai.common.definition.workflow.step.StepLimit;
 import net.dstone.ai.common.definition.workflow.step.SupervisorStepDefinition;
 import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
+import net.dstone.common.annotation.NoAspectLog;
 import net.dstone.common.biz.BaseService;
 
 /**
@@ -79,6 +80,7 @@ public class ApprovalOutlookService extends BaseService {
 	 * @param approval 결정을 기다리는 승인 step입니다.
 	 * @return 결정 이름 → 흐름(정의 순서)
 	 */
+	@NoAspectLog
 	public Map<String, RouteOutcome> routeOutcomes(WorkFlowDefinition workflow, ApprovalStepDefinition approval) {
 		Map<String, RouteOutcome> outcomes = new LinkedHashMap<String, RouteOutcome>();
 		CachedMinutes past = this.past(workflow.id());
