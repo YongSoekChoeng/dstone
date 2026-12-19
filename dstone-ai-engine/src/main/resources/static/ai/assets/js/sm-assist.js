@@ -209,7 +209,7 @@ var DstoneSmAssist = (function () {
 		if (!view.active) {
 			var reason = options.closedReason ? options.closedReason() : null;
 			var past = messages.length ? el("details", { "class": "sm-assist-past" }, [
-				el("summary", { text: "도우미와 나눈 지난 대화 " + messages.length + "건" }),
+				el("summary", { text: "도우미와 나눈 지난 대화 " + Helper.turnCount(messages) + "건" }),
 				el("div", { "class": "sm-assist-log sm-assist-log-past" }, talkNodes(messages, false))]) : null;
 			Sm.fill(box, el("div", { "class": "ai-panel sm-assist sm-assist-closed" }, [
 				Helper.head(null, "담당자의 결정을 기다리는 단계에서 문서를 점검하고 궁금한 것에 답해 드립니다.", null, null),
@@ -334,7 +334,7 @@ var DstoneSmAssist = (function () {
 			return null;
 		}
 		var node = el("details", { "class": "sm-assist-earlier", open: pastOpen },
-			[el("summary", { text: "이전 대화 " + messages.length + "건" })].concat(talkNodes(messages, true)));
+			[el("summary", { text: "이전 대화 " + Helper.turnCount(messages) + "건" })].concat(talkNodes(messages, true)));
 		node.ontoggle = function () { pastOpen = node.open; };
 		return node;
 	}

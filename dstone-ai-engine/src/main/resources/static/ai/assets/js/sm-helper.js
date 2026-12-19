@@ -169,6 +169,11 @@ var DstoneSmHelper = (function () {
 		return list;
 	}
 
+	/** 대화 건수. 펼치면 보이는 줄 수와 같게 주고받은 묶음으로 센다 */
+	function turnCount(messages) {
+		return turns(messages).length;
+	}
+
 	/** 접은 대화 한 줄: 물은 말 — 답의 첫머리 */
 	function summaryText(turn) {
 		var first = turn.messages[0];
@@ -256,5 +261,5 @@ var DstoneSmHelper = (function () {
 		return { node: node, area: area };
 	}
 
-	return { conversation: conversation, follow: follow, head: head, examples: examples, picks: picks, waiting: waiting, mine: mine, copyButton: copyButton, composer: composer };
+	return { conversation: conversation, turnCount: turnCount, follow: follow, head: head, examples: examples, picks: picks, waiting: waiting, mine: mine, copyButton: copyButton, composer: composer };
 })();
