@@ -125,17 +125,12 @@ var DstoneSmAssist = (function () {
 		});
 	}
 
-	/** 화면이 점검 결과로 '다음 할 일'을 그릴 수 있게 지금 상태를 알린다 */
+	/** 화면이 반영하지 않은 수정 제안을 그릴 수 있게 지금 상태를 알린다 */
 	function notify() {
 		if (options.onView) {
 			options.onView(view ? { active: view.active, stage: view.stage, canTalk: view.canTalk, busy: !!view.busy || sending,
 				messages: (view.messages || []).filter(isNow) } : null);
 		}
-	}
-
-	/** 화면이 고치는 일을 맡는 단계면 도우미는 묻고 답하기만 한다 */
-	function chatOnly() {
-		return !!(options.chatOnly && view && options.chatOnly(view.stage));
 	}
 
 	function show(next) {
@@ -147,8 +142,7 @@ var DstoneSmAssist = (function () {
 			shown = text;
 			if (wasBusy && !next.busy) {
 				var last = (next.messages || []).slice(-1)[0] || {};
-				Sm.toast(last.kind === "briefing" && options.chatOnly && options.chatOnly(next.stage)
-					? "점검을 마쳤습니다. '다음 할 일'을 확인해 주세요." : "도우미가 답을 마쳤습니다. 오른쪽 도우미 칸에서 확인해 주세요.");
+				Sm.toast(last.kind === "briefing" ? "점검을 마쳤습니다. 결과를 확인해 주세요." : "도우미가 답을 마쳤습니다. 오른쪽 도우미 칸에서 확인해 주세요.");
 			}
 			view = next;
 			// 실행 화면이 도착 시각을 알려 주지 않으면(현업요청 검토 화면) 서버가 아는 값을 쓴다
@@ -227,9 +221,7 @@ var DstoneSmAssist = (function () {
 		if (waiting) {
 			log.appendChild(Helper.waiting("문서와 시스템을 확인하고 있습니다. 몇십 초에서 몇 분 걸립니다."));
 		} else if (!now.length) {
-			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk && chatOnly()
-				? "점검과 고치기는 가운데 '다음 할 일'에서 합니다. 여기서는 궁금한 것을 물어보세요."
-				: view.canTalk && options.noCheck ? "아래에 궁금한 것을 물어보세요."
+			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk && options.noCheck ? "아래에 궁금한 것을 물어보세요."
 				: view.canTalk
 				? "부탁하실 때만 움직입니다. 아래에 궁금한 것을 물어보시거나, 전체를 한 번에 살펴보려면 위의 [" + stage[2] + "] 단추를 눌러 주세요."
 				: "아직 나눈 대화가 없습니다." }));
@@ -238,9 +230,9 @@ var DstoneSmAssist = (function () {
 		if (options.note) {
 			parts.push(el("p", { "class": "sm-when", text: options.note }));
 		}
-		if (view.canTalk && !chatOnly() && options.noCheck) {
+		if (view.canTalk && options.noCheck) {
 			parts.push(el("div", { "class": "sm-note", text: options.noCheck }));
-		} else if (view.canTalk && !chatOnly()) {
+		} else if (view.canTalk) {
 			// 점검 요청은 도우미를 가장 잘 쓰는 방법이라 크게 둔다.
 			// 다만 화면이 먼저 할 일을 알려 주면(options.first) 그 일을 마친 뒤에 점검하도록 작게 두고 이유를 붙인다
 			var check = button(waiting ? "도우미가 확인하는 중…" : stage[2], recheck, options.first ? "plain" : null, waiting);
@@ -251,7 +243,7 @@ var DstoneSmAssist = (function () {
 			}
 			parts.push(check);
 		}
-		parts.push(chatOnly() ? null : statsNode(now));
+		parts.push(statsNode(now));
 		parts.push(log);
 		if (view.canTalk) {
 			var last = now[now.length - 1];
@@ -407,7 +399,7 @@ var DstoneSmAssist = (function () {
 		var count = 0;
 		turn.messages.forEach(function (message) {
 			((message.detail || {}).proposals || []).forEach(function (proposal) {
-				if (proposal.state === "open" && current(message) && !chatOnly()) {
+				if (proposal.state === "open" && current(message)) {
 					count++;
 				}
 			});
@@ -464,7 +456,7 @@ var DstoneSmAssist = (function () {
 
 	function proposalNode(message, proposal, at) {
 		var state = proposal.state;
-		var open = state === "open" && current(message) && !chatOnly();
+		var open = state === "open" && current(message);
 		var tag = state === "applied" ? el("span", { "class": "sm-tag sm-tag-ok", text: "반영함" })
 			: state === "ignored" ? el("span", { "class": "sm-tag sm-tag-off", text: "무시함" })
 			: el("span", { "class": "sm-tag sm-tag-warn", text: "수정 제안" });
@@ -508,7 +500,7 @@ var DstoneSmAssist = (function () {
 	}
 
 	function opinionNode(opinion, now) {
-		var usable = now && view.active && view.canTalk && options.onOpinion && !chatOnly();
+		var usable = now && view.active && view.canTalk && options.onOpinion;
 		var action = usable ? button("의견에 넣기", function () {
 			// 화면이 직접 알릴 때(다른 화면으로 옮겨 가는 등)는 false를 돌려준다
 			if (options.onOpinion(opinion.decision, opinion.text, view.stepId) !== false) {
