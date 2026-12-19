@@ -445,7 +445,10 @@
 .sm-next-issues label > span span { font-size: 13px; }
 .sm-next-proceeds { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
 .sm-next-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 12px; }
-.sm-next-actions [hidden] { display: none !important; }
+.sm-next-actions [hidden], .sm-next-approve[hidden], .sm-next-fixnote[hidden] { display: none !important; }
+.sm-next-approve { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cs-border); }
+.sm-next-approve .sm-next-proceeds { margin: 0 0 8px; }
+.ai-body .sm-next p.sm-next-fixnote { margin: 8px 0 0; font-size: 13px; }
 .sm-other-ways { margin-top: 14px; }
 .sm-other-ways > summary { cursor: pointer; font-size: 13px; color: var(--cs-muted); }
 .sm-other-ways[open] { padding: 10px 12px; border-radius: var(--cs-radius); background: var(--cs-surface); }

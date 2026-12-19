@@ -71,7 +71,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var input = { choice: null, comment: "", answers: {} };
 	var assistView = null;         // 도우미의 지금 상태 {active, stage, canTalk, busy, messages: 이번 승인의 대화}
 	var choiceApi = null;          // 그려 둔 결정 영역의 손잡이 {routes, proceeds, fixRoutes, send, advise}
-	var otherOpen = false;         // [다른 방법]을 펼쳐 둔 상태
+	var otherOpen = false;         // [직접 고르기]를 펼쳐 둔 상태
 	var nextSync = null;           // '다음 할 일'의 단추를 지금 입력에 맞춘다(답을 적는 동안)
 	/** 고치기와 승인을 '다음 할 일' 하나로 안내하는 단계 */
 	var GUIDED_STAGES = { impact: true, design: true, develop: true };
@@ -109,7 +109,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		});
 		var deliverable = document.getElementById("wa-deliverable");
 		var guide = Sm.guide("run", ["'다음 할 일'에 있는 파란 단추를 따라가면 됩니다. 점검하고, 걸리는 것을 고치고, 없으면 승인합니다.",
-				"고칠 곳과 고치는 방법은 시스템이 고릅니다. 직접 고르고 싶으면 [다른 방법]을 펼치세요.",
+				"고칠 곳과 고치는 방법은 시스템이 고릅니다. 직접 고르고 싶으면 [직접 고르기]를 펼치세요.",
 				"모르는 것은 오른쪽 도우미에게 물어보세요."], "도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
 			Sm.fill(app, [headBox, guide, tipBox, splitBox, docsBox, deliverable, historyBox]);
 		return load();
@@ -541,7 +541,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		// ③ 결정하기
 		if (guided(blocked, review)) {
 			var choose = choiceSection(pending, review, editable);
-			var other = el("details", { "class": "sm-other-ways", open: otherOpen }, [el("summary", { text: "다른 방법 (결정을 직접 골라 보내기)" }), choose]);
+			var other = el("details", { "class": "sm-other-ways", open: otherOpen }, [el("summary", { text: "직접 고르기 (위 단추로 안 될 때만)" }), choose]);
 			other.ontoggle = function () { otherOpen = other.open; };
 			var answerBlock = panel.querySelectorAll(".sm-step-block")[1];
 			var next = nextSection(pending, other);
@@ -766,22 +766,39 @@ document.addEventListener("DOMContentLoaded", function () {
 				keepInput();
 			} }), " " + route]);
 		})) : null;
-		var approveMain = proceed ? button("승인하고 다음 단계로", approve) : null;
-		var approveLink = proceed ? button("고치지 않고 승인하기", approve, "link") : null;
+		// 승인 방식 선택은 승인 단추와 한 상자에 둔다. 고칠 것이 있을 때는 접어 두어 '고치기'만 눈에 띄게 한다
+		var approveButton = proceed ? button("", approve) : null;
+		var approveBox = proceed ? el("div", { "class": "sm-next-approve" }, [proceedRow, approveButton]) : null;
+		var approveToggle = proceed ? button("", function () {
+			input.showApprove = !input.showApprove;
+			sync();
+		}, "link") : null;
+		var fixNote = el("p", { "class": "sm-muted sm-next-fixnote" });
 		function sync() {
 			var count = found.issues.filter(function (issue) { return !skip[issue.key]; }).length + ((input.extra || "").trim() ? 1 : 0);
 			var fixing = count > 0 || answersNeedFix();
-			fixButton.textContent = count ? count + "건 고치기" : "적은 답대로 고치기";
+			// 문서의 줄만 바꾸는 것뿐이면 보낼 결정이 없다
+			var rework = !!(input.extra || "").trim() || answersNeedFix()
+				|| found.issues.some(function (issue) { return !skip[issue.key] && !issue.proposals.length; });
+			var usual = fittingRoute() || choiceApi.fixRoutes.filter(function (one) { return !/다시 작성|재분석/.test(one); }).pop();
+			// 사람이 찾는 결정 이름([설계 수정] 등)을 단추에 보인다. 실제 결정은 보내기 전 확인 창에서 한 번 더 보인다
+			fixButton.textContent = (count ? count + "건 고치기" : "적은 답대로 고치기") + (rework && usual ? " (" + usual + ")" : "");
 			fixButton.hidden = !fixing;
 			answerButton.textContent = fixButton.textContent;
 			box.answerFix.hidden = !answersNeedFix();
-			if (!found.checked && !found.issues.length) {
+			fixNote.hidden = !fixing;
+			fixNote.textContent = rework && usual
+				? "이 단추가 [" + usual + "] 결정을 대신 보냅니다. 아래에서 따로 고를 필요가 없고, 고친 뒤 이 승인으로 돌아옵니다."
+				: "문서의 해당 줄만 바로 고친 뒤 다시 점검합니다.";
+			if (!approveBox) {
 				return;
 			}
-			if (approveMain) {
-				approveMain.hidden = fixing;
-				approveLink.hidden = !fixing;
-			}
+			var ready = found.checked && !fixing;
+			approveToggle.hidden = ready;
+			approveToggle.textContent = fixing ? "고치지 않고 승인하기" : "점검 없이 승인하기";
+			approveBox.hidden = !ready && !input.showApprove;
+			approveButton.textContent = ready ? "승인하고 다음 단계로" : fixing ? "고치지 않고 승인" : "점검 없이 승인";
+			approveButton.className = ready ? "" : "kn-plain";
 		}
 		if (found.failure) {
 			var reason = /\(원인: ([\s\S]*)\)\s*$/.exec(found.failure);
@@ -820,24 +837,19 @@ document.addEventListener("DOMContentLoaded", function () {
 		box.appendChild(extra);
 		if (!found.checked && !found.issues.length) {
 			actions.appendChild(button(found.failure ? "다시 점검하기" : "점검하기", function () { DstoneSmAssist.check(); }));
-			actions.appendChild(fixButton);
-			if (proceed) {
-				actions.appendChild(button("점검 없이 승인하기", approve, "link"));
-			}
-		} else {
-			actions.appendChild(fixButton);
-			if (proceed) {
-				actions.appendChild(approveMain);
-				actions.appendChild(approveLink);
-			}
-			if (found.failure || (!found.issues.length && found.fixed)) {
-				actions.appendChild(button("다시 점검하기", function () { DstoneSmAssist.check(); }, "link"));
-			}
 		}
-		if (proceedRow) {
-			box.appendChild(proceedRow);
+		actions.appendChild(fixButton);
+		if (approveToggle) {
+			actions.appendChild(approveToggle);
+		}
+		if ((found.checked || found.issues.length) && (found.failure || (!found.issues.length && found.fixed))) {
+			actions.appendChild(button("다시 점검하기", function () { DstoneSmAssist.check(); }, "link"));
 		}
 		box.appendChild(actions);
+		box.appendChild(fixNote);
+		if (approveBox) {
+			box.appendChild(approveBox);
+		}
 		box.appendChild(other);
 		sync();
 		nextSync = sync;
@@ -847,7 +859,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	/**
 	 * <pre>
 	 * [N건 고치기]. 문서 몇 줄로 끝나는 것은 바로 반영하고, 나머지는 어느 문서부터 고칠지 추천을 받아 AI에게 보냅니다.
-	 * 보낼 때의 확인 창과 답·의견 처리는 [다른 방법]의 결정 보내기와 같은 길(choiceApi.submit)을 씁니다.
+	 * 보낼 때의 확인 창과 답·의견 처리는 [직접 고르기]의 결정 보내기와 같은 길(choiceApi.submit)을 씁니다.
 	 * </pre>
 	 */
 	function fixNow(picked) {
@@ -892,7 +904,7 @@ document.addEventListener("DOMContentLoaded", function () {
 					route = choiceApi.fixRoutes.filter(function (one) { return !/다시 작성|재분석/.test(one); }).pop();
 				}
 				if (!route) {
-					Sm.toast("이 단계에는 AI에게 고치게 하는 결정이 없습니다. [다른 방법]을 확인해 주세요.");
+					Sm.toast("이 단계에는 AI에게 고치게 하는 결정이 없습니다. [직접 고르기]를 확인해 주세요.");
 					return;
 				}
 				var before = { choice: input.choice, comment: input.comment };
