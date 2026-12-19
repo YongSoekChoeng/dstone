@@ -56,6 +56,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step09");
 		flow.step("step09");
 		flow.decide("승인(설계진행)", "APPROVAL_COMMENT");
+		flow.step("step160");
 		flow.step("step10");
 		flow.step("step46"); // '참고 기능' 절이 없으면 본뜰 기능의 코드 없이 간다
 		flow.step("step11");
@@ -104,7 +105,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step09");
 		flow.step("step09");
 		flow.decide("승인(설계진행)", "COMMON_CODE_TOO");
-		for (String stepId : List.of("step10", "step46", "step11", "step115", "step117")) {
+		for (String stepId : List.of("step160", "step10", "step46", "step11", "step115", "step117")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -125,7 +126,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step09");
 		flow.step("step09");
 		flow.decide("승인(설계진행)", null);
-		for (String stepId : List.of("step10", "step46", "step11", "step115", "step117")) {
+		for (String stepId : List.of("step160", "step10", "step46", "step11", "step115", "step117")) {
 			flow.step(stepId);
 		}
 
@@ -306,6 +307,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step09");
 		flow.decide("승인(설계진행)", "REWIND_COMMENT");
 		// step10는 문서가 없어 실패하지만, 되감기는 그 앞의 결정 기록만 본다
+		flow.step("step160");
 		flow.step("step10"); // 결정이 어디로 갔는지 기록된 뒤의 실행
 
 		for (String stepId : List.of("step12", "step37")) {

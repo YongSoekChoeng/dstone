@@ -72,6 +72,8 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step151");
 
 		flow.step("step151");
+		assertThat(flow.currentStepId()).isEqualTo("step159");
+		flow.step("step159");
 		assertThat(flow.currentStepId()).isEqualTo("step13");
 		Path doc = this.workDir.resolve(NOW).resolve("03-4.testscenario.md");
 		assertThat(Files.exists(doc)).isTrue();

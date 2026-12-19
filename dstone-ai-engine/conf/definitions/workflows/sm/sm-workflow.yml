@@ -214,7 +214,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.3.0
+version: 4.4.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -297,6 +297,7 @@ steps:
       files:
         - 01.customer_requirement.json
         - 02.impact.md
+        - decisions.json
         - 02.impact.basis/01.customer_requirement.md
       optional: true
     next: step85
@@ -830,13 +831,21 @@ steps:
       recheck: step98
 
   - id: step133
-    name: 24-이미 올라온 결정 필요 사항 읽기
+    name: 24-결정 목록 맞추고 올라온 결정 읽기
     type: TOOL
-    tool: readMarkdownSection
+    tool: syncDecisions
     with:
-      fileFullPath: ${input}/${state.now}/02.impact.md
+      filePath: ${input}/${state.now}/02.impact.md
+      ledgerPath: ${input}/${state.now}/decisions.json
       heading: 결정 필요 사항
-      optional: true
+      confirmedHeading: 확정한 결정
+      history: ${decisions:}
+      aboutPattern: '(B-\d+)'
+      topics:
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
+      # 문서를 쓴 Agent의 임시안은 사람이 정한 것이 아니다. 따라가 보는 Agent에게 보이면 "이미 올라옴"으로 넘겨 버려 뺀다
+      omitOtherOpen: true
     save: openDecisions
     clear:
       - impactKinds
@@ -1017,6 +1026,23 @@ steps:
 
         - ${item}
     saveError: walkError
+    next: step158
+    onFailure: step158
+
+  - id: step158
+    name: 31-1-올린 결정 합치기
+    type: TOOL
+    tool: syncDecisions
+    with:
+      filePath: ${input}/${state.now}/02.impact.md
+      ledgerPath: ${input}/${state.now}/decisions.json
+      heading: 결정 필요 사항
+      confirmedHeading: 확정한 결정
+      history: ${decisions:}
+      aboutPattern: '(B-\d+)'
+      topics:
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
     next: step145
     onFailure: step145
 
@@ -1217,11 +1243,28 @@ steps:
         시나리오를 따라가 보는 중에 실패가 있었습니다(사유): ${state.walkError:}
     save: impactApproval
     routes:
-      승인(설계진행): step10
+      승인(설계진행): step160
       영향도 수정: step26
       영향도 재분석: step08
       요구사항 수정: step27
       중지: FAIL
+
+  - id: step160
+    name: 38-1-승인 때 답한 결정 반영
+    type: TOOL
+    tool: syncDecisions
+    with:
+      filePath: ${input}/${state.now}/02.impact.md
+      ledgerPath: ${input}/${state.now}/decisions.json
+      heading: 결정 필요 사항
+      confirmedHeading: 확정한 결정
+      history: ${decisions:}
+      aboutPattern: '(B-\d+)'
+      topics:
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
+    next: step10
+    onFailure: step10
 
   - id: step10
     name: 39-영향도분석서 읽기
@@ -1328,13 +1371,30 @@ steps:
         설계 다시 작성: 지금 설계서를 버리고 처음부터 새로 씁니다. 설계 방향이 잘못됐을 때 고르세요. 재개발 등으로 설계서에 더해 둔 내용은 사라질 수 있고 시간이 더 걸립니다.
     save: designApproval
     routes:
-      승인(개발진행, 서버 검증): step14
-      승인(개발진행, 기본 검증): step14
+      승인(개발진행, 서버 검증): step161
+      승인(개발진행, 기본 검증): step161
       설계 수정: step25
       설계 다시 작성: step12
       영향도 수정: step26
       요구사항 수정: step27
       중지: FAIL
+
+  - id: step161
+    name: 50-1-승인 때 답한 결정 반영
+    type: TOOL
+    tool: syncDecisions
+    with:
+      filePath: ${input}/${state.now}/03-1.design.md
+      ledgerPath: ${input}/${state.now}/decisions.json
+      heading: 결정 필요 사항
+      confirmedHeading: 확정한 결정
+      history: ${decisions:}
+      aboutPattern: '(B-\d+)'
+      topics:
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
+    next: step14
+    onFailure: step14
 
   - id: step14
     name: 51-설계서와 태스크아이템 목록 읽기
@@ -2132,6 +2192,23 @@ steps:
         {{#rows}}
         | {{line}} | {{behavior}} | {{screen}} | {{task}} | {{expect}} | {{needs}} | {{basis}} |
         {{/rows}}
+    next: step159
+    onFailure: step159
+
+  - id: step159
+    name: 49-설계서의 결정 목록 맞추기
+    type: TOOL
+    tool: syncDecisions
+    with:
+      filePath: ${input}/${state.now}/03-1.design.md
+      ledgerPath: ${input}/${state.now}/decisions.json
+      heading: 결정 필요 사항
+      confirmedHeading: 확정한 결정
+      history: ${decisions:}
+      aboutPattern: '(B-\d+)'
+      topics:
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
     next: step13
     onFailure: step13
 
@@ -2489,7 +2566,7 @@ state:
   impactMustChange: 수정 필요로 판정된 후보의 판정 기록(step101). 설계 뒤 검사(step50)가 설계서에 C-ID가 있는지 본다
   impactJudgementText: 영향 후보 판정 문서(02-4)의 내용(step102). 설계 Agent에 넘긴다
   impactDigest: 영향도 승인(step09)에 보일 판정 요약(step103)
-  openDecisions: 영향도분석서 '결정 필요 사항' 절의 내용(step133). 이미 올라간 질문을 다시 묻지 않게 시나리오 만들기와 고르기에 쓴다
+  openDecisions: 결정 목록 가운데 답한 것과 시나리오 확인이 올린 열린 질문(step133, syncDecisions의 답). 이미 올라간 질문을 다시 묻지 않게 시나리오 만들기와 고르기에 쓴다
   impactKinds: 영향도분석서 '## 구분' 표의 줄들(step146). {request, behavior, kind}. 신규·재사용·연결 줄이 새로 만들거나 잇는 계획이다. 표가 없으면 빈 목록
   impactNewPlan: 영향도분석서 '## 신규' 절(새로 만들 때의 참고 파일과 등록할 위치). 따라가 보기에 넘긴다(step157)
   plannedBehaviors: 계획에 든 행동 ID 글(step147). 변경 대상 표와 구분 표의 신규·재사용·연결 줄의 행동 칸. '그대로 되나' 관점에서 뺄 행동이다

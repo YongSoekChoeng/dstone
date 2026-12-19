@@ -827,6 +827,37 @@ document.addEventListener("DOMContentLoaded", function () {
 		return answers;
 	}
 
+	/** 결정 목록이 붙인 '[D-01] ' 표시를 뗀 이름. 글 앞머리로 종류를 알아볼 때 씁니다 */
+	function plainTitle(item) {
+		return itemTitle(item).replace(/^\[D-\d+\]\s*/, "");
+	}
+
+	/** 항목이 다루는 행동 ID(B-02). 없으면 null */
+	function aboutOf(item) {
+		var found = /B-\d+/.exec(itemTitle(item));
+		return found ? found[0] : null;
+	}
+
+	/**
+	 * 답하지 않은 항목 가운데 기본안으로 정해도 되는 것과 열어 둘 것을 나눕니다. {defaults, held}
+	 * 같은 행동에 직접 고른 답이 있으면 다른 항목의 기본안은 그 답과 어긋날 수 있어 정하지 않습니다
+	 */
+	function splitDefaults(leftItems) {
+		var picked = {};
+		var answers = answeredBefore();
+		arranged().open.forEach(function (entry) {
+			var value = (input.answers[answerKey(entry.one, entry.item)] || answers[itemTitle(entry.item)] || "").trim();
+			if (value && !/기본안.*대로/.test(value) && value.indexOf("정하지 않습니다") < 0 && aboutOf(entry.item)) {
+				picked[aboutOf(entry.item)] = true;
+			}
+		});
+		var result = { defaults: [], held: [] };
+		leftItems.forEach(function (entry) {
+			(picked[aboutOf(entry.item)] ? result.held : result.defaults).push(entry);
+		});
+		return result;
+	}
+
 	function answerKey(document_, item) {
 		return document_.file.name + "|" + item.split("\n")[0];
 	}
@@ -845,7 +876,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/** 답하면 시스템의 동작이 달라지는 질문(요구)인지, 고치는 곳이나 방법만 달라지는 질문(영향도)인지 */
 	function isSpecItem(one, item) {
-		return /^01\./.test(one.file.name) || /^Q-|\(요구 명세|한 건이 막힐 때|^완료 조건 확인/.test(itemTitle(item));
+		return /^01\./.test(one.file.name) || /^Q-|\(요구 명세|한 건이 막힐 때|^완료 조건 확인/.test(plainTitle(item));
 	}
 
 	/**
@@ -869,7 +900,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		var decidedBlast = {};
 		all.forEach(function (entry) {
 			var title = itemTitle(entry.item);
-			var id = /^01\./.test(entry.one.file.name) && /^(Q-[\w-]+)/.exec(title);
+			var id = /^01\./.test(entry.one.file.name) && /^(Q-[\w-]+)/.exec(plainTitle(entry.item));
 			if (id) {
 				specIds[id[1]] = true;
 			}
@@ -882,7 +913,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		all.forEach(function (entry) {
 			var title = itemTitle(entry.item);
 			var key = blastKey(title);
-			var mirror = !/^01\./.test(entry.one.file.name) && /^(Q-[\w-]+)\s*\(요구 명세/.exec(title);
+			var mirror = !/^01\./.test(entry.one.file.name) && /^(Q-[\w-]+)\s*\(요구 명세/.exec(plainTitle(entry.item));
 			if (decided(title)) {
 				result.settled.push(entry);
 			} else if ((mirror && specIds[mirror[1]]) || (key && (decidedBlast[key] || seenBlast[key]))) {
@@ -1366,7 +1397,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			var left = leftItems.length;
 			// 본 실행에서 답하지 않고 보낸 항목은 '기본안대로'를 승인자 이름으로 결정에 남긴다. 누가 받아들였는지 나중에 따라갈 수 있게 한다.
 			// 검토용 실행은 설계로 넘기지 않으니 남기지 않는다. 현업이 정할 것은 요청 화면의 [현업에게 질문]으로 보낸다
-			var recordDefaults = left > 0 && !review;
+			var split = splitDefaults(leftItems);
+			var recordDefaults = !review && split.defaults.length > 0;
 			var body = composeComment();
 			// 검토용 실행의 수정 결정은 무엇을 고칠지 알아야 한다
 			if (review && (run.reviseDecisions || []).indexOf(choice) >= 0 && !body) {
@@ -1383,7 +1415,8 @@ document.addEventListener("DOMContentLoaded", function () {
 				lines.push(el("div", { "class": "sm-warn" }, [
 					el("div", { text: "아직 답하지 않은 결정 필요 사항이 " + left + "건 있습니다. "
 						+ (recordDefaults ? "보내면 문서에 적힌 기본안(임시안)대로 정한 것으로 내 이름과 함께 남깁니다. 기본안이 없는 항목은 AI가 정합니다."
-							: "검토용 분석이라 정하지 않고 둡니다. 현업이 정할 것은 요청 화면의 [현업에게 질문]으로 보내 주세요.") }),
+							: review ? "검토용 분석이라 정하지 않고 둡니다. 현업이 정할 것은 요청 화면의 [현업에게 질문]으로 보내 주세요." : "정하지 않고 둡니다.") }),
+					!review && split.held.length ? el("div", { text: "이 가운데 " + split.held.length + "건은 같은 행동에 직접 고른 답이 있어 기본안으로 정하지 않고 열어 둡니다. 먼저 정하려면 취소하고 답해 주세요." }) : null,
 					el("ul", {}, names.map(function (name) { return el("li", { text: name }); })
 						.concat(left > names.length ? [el("li", { text: "외 " + (left - names.length) + "건" })] : []))]));
 			}
@@ -1406,7 +1439,7 @@ document.addEventListener("DOMContentLoaded", function () {
 					return;
 				}
 				if (recordDefaults) {
-					leftItems.forEach(function (one) { input.answers[answerKey(one.one, one.item)] = DEFAULT_ANSWER; });
+					split.defaults.forEach(function (one) { input.answers[answerKey(one.one, one.item)] = DEFAULT_ANSWER; });
 					body = composeComment();
 				}
 				// 보내는 동안에는 결정을 바꾸거나 다시 보낼 수 없게 막고, 보내는 중임을 보인다

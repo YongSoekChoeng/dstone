@@ -1,0 +1,138 @@
+package net.dstone.ai.tools.file;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.util.ReflectionTestUtils;
+
+/** <pre>결정 목록과 문서의 '결정 필요 사항' 절을 맞추는 Tool을 서버 없이 확인합니다.</pre> */
+class DecisionSectionToolTest {
+
+	private static final String ABOUT = "\\((B-\\d+)\\)";
+	private static final List<Map<String, Object>> TOPICS = List.of(
+		Map.<String, Object>of("name", "batch", "pattern", "\\((B-\\d+)\\) 한 건이 막힐 때"));
+
+	@TempDir
+	Path dir;
+
+	private final DecisionSectionTool tool = new DecisionSectionTool();
+
+	private Path document;
+	private Path ledger;
+
+	@BeforeEach
+	void setUp() {
+		FileTool fileTool = new FileTool();
+		ReflectionTestUtils.setField(fileTool, "environment", new MockEnvironment());
+		ReflectionTestUtils.setField(this.tool, "fileTool", fileTool);
+		this.document = this.dir.resolve("02.impact.md");
+		this.ledger = this.dir.resolve("decisions.json");
+	}
+
+	private String write(String text) throws Exception {
+		Files.writeString(this.document, text, Charset.defaultCharset());
+		return text;
+	}
+
+	private String read() throws Exception {
+		return Files.readString(this.document, Charset.defaultCharset());
+	}
+
+	private String sync(List<Object> history) {
+		return this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", history, ABOUT, TOPICS, null);
+	}
+
+	private static List<Object> history(String comment) {
+		List<Object> history = new ArrayList<Object>();
+		history.add(Map.of("approver", "arch1", "comment", comment));
+		return history;
+	}
+
+	@Test
+	void 같은_대상과_종류의_질문은_하나로_합친다() throws Exception {
+		this.write("# 분석\n\n## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 어떻게**: 가\n- **(B-02) 한 건이 막힐 때 어떻게**: 나\n\n## 끝\n\n본문\n");
+
+		this.sync(null);
+
+		assertThat(this.read()).containsOnlyOnce("(B-02)").contains("- [D-01] ").contains("## 끝\n\n본문");
+	}
+
+	@Test
+	void 답한_항목은_확정_절로_옮기고_다시_적혀도_돌아오지_않는다() throws Exception {
+		this.write("## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 어떻게**: 가\n");
+		this.sync(null);
+		List<Object> history = history("[답]\n- [D-01] (B-02) 한 건이 막힐 때 어떻게: 가\n  ==>> (b) 막힌 건만 뺀다");
+
+		this.sync(history);
+		assertThat(this.read()).contains("## 결정 필요 사항\n\n없음").contains("## 확정한 결정").contains("답: (b) 막힌 건만 뺀다 (arch1)");
+
+		String once = this.read();
+		this.write(once.replace("없음", "- **(B-02) 한 건이 막힐 때 어떻게**: 다시 씀"));
+		this.sync(history);
+		assertThat(this.read()).isEqualTo(once);
+	}
+
+	@Test
+	void 직접_고른_답이_있으면_같은_대상의_기본안은_확정하지_않는다() throws Exception {
+		this.write("## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 어떻게**: 가\n- (임시안) (B-02) 지급 차단 단위: 에러 반환\n");
+		this.sync(null);
+
+		this.sync(history("- (B-02) 한 건이 막힐 때 어떻게: 가\n  ==>> 막힌 건만 뺀다\n- (B-02) 지급 차단 단위: 에러 반환\n  ==>> 문서에 적힌 기본안(임시안)대로 합니다."));
+
+		assertThat(this.read()).contains("- [D-02] (임시안) (B-02) 지급 차단 단위").contains("기본안은 확정하지 않았습니다");
+		this.sync(null);
+		assertThat(this.read()).containsOnlyOnce("기본안은 확정하지 않았습니다");
+	}
+
+	@Test
+	void 고른_것만_돌려줄_때_사람이_정하지_않은_임시안은_뺀다() throws Exception {
+		this.write("## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 어떻게**: 가\n- (임시안) (B-02) 지급 차단 단위: 에러 반환\n");
+
+		String listed = this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", null, ABOUT, TOPICS, Boolean.TRUE);
+
+		assertThat(listed).contains("한 건이 막힐 때").doesNotContain("지급 차단 단위");
+	}
+
+	@Test
+	void 종류에_정한_덧붙일_글은_한_번만_붙인다() throws Exception {
+		List<Map<String, Object>> topics = List.of(
+			Map.<String, Object>of("name", "batch", "pattern", "\\((B-\\d+)\\) 한 건이 막힐 때", "note", "답이 없으면 그대로."));
+		this.write("## 결정 필요 사항\n\n- (B-02) 한 건이 막힐 때 어떻게\n");
+
+		for (int i = 0; i < 2; i++) {
+			this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", null, ABOUT, topics, null);
+		}
+
+		assertThat(this.read()).containsOnlyOnce("답이 없으면 그대로.");
+	}
+
+	@Test
+	void 없음_아래의_기록은_확정_절로_옮긴다() throws Exception {
+		this.write("## 결정 필요 사항\r\n\r\n없음(모두 확정됨)\r\n\r\n- B-02 지급 단위: 건별\r\n");
+
+		this.sync(null);
+		String once = this.read();
+		this.sync(null);
+
+		assertThat(once).contains("없음\r\n\r\n## 확정한 결정\r\n\r\n- [D-01] B-02 지급 단위: 건별");
+		assertThat(this.read()).isEqualTo(once);
+	}
+
+	@Test
+	void 문서가_없거나_표면_문서는_그대로다() throws Exception {
+		assertThat(this.sync(null)).isEmpty();
+		String table = this.write("## 결정 필요 사항\n\n| ID | 질문 |\n|---|---|\n| Q-1 | 가 |\n");
+		this.sync(null);
+		assertThat(this.read()).isEqualTo(table);
+	}
+}

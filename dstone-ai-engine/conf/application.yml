@@ -507,7 +507,7 @@ dstone:
             review-result-state: review
             review-fix-decision: "요구사항분석서 수정"
             # 다음 실행이 이어받는 문서. 요청 폴더의 carry-over/에 복사해 두면 workflow가 가져간다(쉼표로 여럿)
-            carry-over-documents: "01.customer_requirement.json, 02.impact.md"
+            carry-over-documents: "01.customer_requirement.json, 02.impact.md, decisions.json"
             # 도우미(실행 화면과 현업요청 검토 화면의 대화 창). 붙는 승인 step과 단계 이름("step id: 단계", 쉼표로 여럿)
             assist-agent: sm-design-assist-agent
             assist-stages: "step06: spec, step09: impact, step13: design, step19: develop, step61: develop, step69: develop"

@@ -1,0 +1,497 @@
+package net.dstone.ai.tools.file;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+
+import net.dstone.ai.common.annotation.AiTool;
+import net.dstone.ai.common.annotation.ReplaySafe;
+
+/**
+ * <pre>
+ * 문서의 '결정 필요 사항' 절을 항목 목록(JSON 파일)으로 관리합니다. 원본은 목록이고 절은 목록을 보고 다시 그립니다.
+ *
+ * - 절에 적힌 항목을 목록에 합칩니다. 같은 질문(같은 대상 + 같은 종류)은 한 항목이 됩니다.
+ * - 승인 의견의 "- 항목 / ==>> 답"을 읽어 답을 적습니다. 나중 답이 앞선 답을 바꿉니다.
+ * - 답한 항목은 '확정한 결정' 절로 옮깁니다. Agent가 다시 질문으로 적어도 같은 항목이면 돌아오지 않습니다.
+ * - 같은 대상에 사람이 직접 고른 답이 있으면, 다른 항목의 '기본안대로'는 확정하지 않고 열어 둡니다(서로 어긋날 수 있어서).
+ *
+ * - '없음' 줄 아래에 적힌 글머리표는 확정한 내용의 기록이라 '확정' 절에 그대로 옮깁니다('(임시안)'과 '다른 안'을 함께 적은 줄만 항목. 화면 sm-run.js와 같은 규칙).
+ *
+ * 대상(about)과 종류(topic)를 글에서 어떻게 읽는지는 Workflow 정의가 정규식으로 넘깁니다. 이 Tool은 업무를 모릅니다.
+ * 절에 표가 있으면 문서는 고치지 않습니다.
+ * </pre>
+ */
+@AiTool(stepOnly = true)
+public class DecisionSectionTool {
+
+	private static final int MAX_CHARS = 2_000_000;
+	private static final Pattern ID = Pattern.compile("^\\s*\\[(D-\\d+)\\]\\s*");
+	private static final Pattern ITEM_START = Pattern.compile("^(?:[-*]|\\d+[.)])\\s+(.*)$");
+	private static final Pattern ANSWER = Pattern.compile("^\\s*==>>\\s*(.*)$");
+	private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s+(.*?)\\s*$");
+	private static final String CONFLICT_NOTE = "  - 같은 대상에 직접 고른 답이 있어 기본안은 확정하지 않았습니다. 앞선 답과 맞는지 정해 주세요.";
+
+	@Autowired
+	private FileTool fileTool;
+
+	@ReplaySafe(read = { "filePath", "ledgerPath" }, write = { "filePath", "ledgerPath" })
+	@Tool(description = "마크다운 문서 filePath의 '결정 필요 사항' 절(heading)을 결정 목록 ledgerPath(JSON)와 맞춘다. 절의 항목을 목록에 합치고(같은 대상·종류는 하나), "
+		+ "history(승인 결정 목록)의 답을 반영한 뒤, 열린 항목은 그 절에 답한 항목은 confirmedHeading 절에 다시 그린다. 목록의 항목을 글로 돌려준다(omitOtherOpen이 true면 topics에 들지 않는 열린 항목은 뺀다). 문서가 없으면 목록만 돌려준다.")
+	public String syncDecisions(
+			@ToolParam(description = "마크다운 문서의 절대경로") String filePath,
+			@ToolParam(description = "결정 목록 JSON 파일의 절대경로") String ledgerPath,
+			@ToolParam(description = "열린 결정이 있는 절의 제목('#' 제외)") String heading,
+			@ToolParam(description = "답한 결정을 모으는 절의 제목('#' 제외)") String confirmedHeading,
+			@ToolParam(required = false, description = "승인 결정 목록. 각 항목의 comment에서 답을 읽는다. 아직 없으면 비운다") Object history,
+			@ToolParam(required = false, description = "항목 글에서 대상을 읽는 정규식(첫 묶음이 대상)") String aboutPattern,
+			@ToolParam(required = false, description = "{name, pattern, note} 목록. pattern이 맞으면 종류가 name이고 첫 묶음이 같은 질문을 가르는 값. note를 적으면 그 종류 항목의 첫 줄 끝에 붙인다") List<Map<String, Object>> topics,
+			@ToolParam(required = false, description = "true면 돌려주는 글에서 topics에 들지 않는 열린 항목(문서를 쓴 쪽의 임시안 등 사람이 정하지 않은 것)을 뺀다") Boolean omitOtherOpen) {
+		if (ledgerPath == null || ledgerPath.isBlank() || filePath == null || filePath.isBlank()) {
+			return "실패: filePath와 ledgerPath가 필요합니다.";
+		}
+		ObjectMapper mapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+		List<Map<String, Object>> ledger = new ArrayList<Map<String, Object>>();
+		if (new File(ledgerPath.trim()).isFile()) {
+			String json = this.fileTool.readWholeFile(ledgerPath, MAX_CHARS);
+			try {
+				ledger = mapper.readValue(json, new TypeReference<List<Map<String, Object>>>() {
+				});
+			} catch (Exception e) {
+				return "실패: 결정 목록을 읽지 못했습니다(" + e.getMessage() + "): " + ledgerPath;
+			}
+		}
+		Keys keys = new Keys(aboutPattern, topics);
+		String document = new File(filePath.trim()).getName();
+		String contents = null;
+		if (new File(filePath.trim()).isFile()) {
+			contents = this.fileTool.readWholeFile(filePath, MAX_CHARS);
+			if (contents.startsWith("실패")) {
+				return contents;
+			}
+		}
+
+		Section section = contents == null ? null : Section.find(contents, heading);
+		if (section != null && !section.table) {
+			List<String> present = new ArrayList<String>();
+			for (String text : section.items) {
+				present.add(merge(ledger, keys, text, document));
+			}
+			for (String text : section.records) {
+				Map<String, Object> entry = byId(ledger, merge(ledger, keys, text, document));
+				entry.put("status", "기록");
+			}
+			dropGone(ledger, document, present);
+		}
+		applyAnswers(ledger, keys, history instanceof List ? (List<?>) history : null);
+
+		try {
+			String saved = this.fileTool.writeFile(ledgerPath, mapper.writeValueAsString(ledger));
+			if (saved.startsWith("실패")) {
+				return saved;
+			}
+		} catch (Exception e) {
+			return "실패: 결정 목록을 저장하지 못했습니다(" + e.getMessage() + "): " + ledgerPath;
+		}
+		if (section != null && !section.table) {
+			String drawn = draw(contents, section, ledger, document, heading, confirmedHeading);
+			// 읽기 도구는 줄바꿈을 바꿔 줄 수 있어, 원본 파일의 줄바꿈은 파일에서 직접 본다
+			if (crlf(filePath)) {
+				drawn = drawn.replace("\n", "\r\n");
+			}
+			if (!drawn.equals(contents)) {
+				String saved = this.fileTool.writeFile(filePath, drawn);
+				if (saved.startsWith("실패")) {
+					return saved;
+				}
+			}
+		}
+		return listing(ledger, Boolean.TRUE.equals(omitOtherOpen));
+	}
+
+	private static boolean crlf(String filePath) {
+		try {
+			// 줄바꿈 바이트는 글자셋과 상관없이 같다
+			return new String(Files.readAllBytes(new File(filePath.trim()).toPath()), StandardCharsets.ISO_8859_1).contains("\r\n");
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	/** 절의 항목 하나를 목록에 합치고 그 항목의 id를 돌려준다 */
+	private static String merge(List<Map<String, Object>> ledger, Keys keys, String text, String document) {
+		String id = null;
+		Matcher matcher = ID.matcher(text);
+		if (matcher.find()) {
+			id = matcher.group(1);
+			text = text.substring(matcher.end());
+		}
+		text = text.replace("\n" + CONFLICT_NOTE, "");
+		String key = keys.key(text);
+		String note = keys.note(text);
+		if (note != null && !text.contains(note)) {
+			int end = text.indexOf('\n');
+			text = end < 0 ? text + " " + note : text.substring(0, end) + " " + note + text.substring(end);
+		}
+		Map<String, Object> entry = byId(ledger, id);
+		if (entry == null) {
+			entry = byKey(ledger, key);
+		}
+		if (entry == null) {
+			entry = new LinkedHashMap<String, Object>();
+			entry.put("id", nextId(ledger));
+			entry.put("key", key);
+			entry.put("about", keys.about(text));
+			entry.put("text", text);
+			entry.put("status", "열림");
+			entry.put("documents", new ArrayList<Object>());
+			ledger.add(entry);
+		} else if ("열림".equals(entry.get("status"))) {
+			entry.put("text", text);   // 문서를 다시 쓴 Agent의 새 글을 따른다
+		}
+		List<Object> documents = documentsOf(entry);
+		if (!documents.contains(document)) {
+			documents.add(document);
+		}
+		return String.valueOf(entry.get("id"));
+	}
+
+	/** 대상·종류로 알아볼 수 없는 항목은 문서에서 사라지면 함께 지운다(다시 쓴 글은 같은 것인지 알 수 없어서) */
+	private static void dropGone(List<Map<String, Object>> ledger, String document, List<String> present) {
+		for (int i = ledger.size() - 1; i >= 0; i--) {
+			Map<String, Object> entry = ledger.get(i);
+			if ("열림".equals(entry.get("status")) && String.valueOf(entry.get("key")).startsWith("text|")
+					&& documentsOf(entry).contains(document) && !present.contains(entry.get("id"))) {
+				documentsOf(entry).remove(document);
+				if (documentsOf(entry).isEmpty()) {
+					ledger.remove(i);
+				}
+			}
+		}
+	}
+
+	/** 승인 의견의 "- 항목 / ==>> 답"을 차례로 반영한다 */
+	private static void applyAnswers(List<Map<String, Object>> ledger, Keys keys, List<?> history) {
+		if (history == null) {
+			return;
+		}
+		for (Object one : history) {
+			if (!(one instanceof Map) || ((Map<?, ?>) one).get("comment") == null) {
+				continue;
+			}
+			Map<?, ?> decision = (Map<?, ?>) one;
+			List<String[]> pairs = answers(String.valueOf(decision.get("comment")));
+			// 직접 고른 답을 먼저 반영해야, 같은 전송의 '기본안대로'가 그것과 어긋나는지 볼 수 있다
+			for (int round = 0; round < 2; round++) {
+				for (String[] pair : pairs) {
+					boolean byDefault = pair[1].contains("기본안") && pair[1].contains("대로");
+					if (byDefault != (round == 1) || pair[1].contains("정하지 않습니다")) {
+						continue;
+					}
+					Map<String, Object> entry = find(ledger, keys, pair[0]);
+					if (entry == null) {
+						continue;
+					}
+					if (byDefault) {
+						if ("답함".equals(entry.get("status"))) {
+							continue;
+						}
+						if (hasExplicit(ledger, entry)) {
+							entry.put("status", "열림");
+							entry.put("conflict", Boolean.TRUE);
+							continue;
+						}
+					}
+					entry.put("status", byDefault ? "기본안" : "답함");
+					entry.put("answer", pair[1]);
+					entry.put("by", decision.get("approver"));
+					entry.put("at", decision.get("at"));
+					entry.remove("conflict");
+				}
+			}
+		}
+	}
+
+	private static List<String[]> answers(String comment) {
+		List<String[]> found = new ArrayList<String[]>();
+		String title = null;
+		String[] current = null;
+		for (String line : comment.split("\r?\n")) {
+			Matcher answer = ANSWER.matcher(line);
+			if (answer.matches() && title != null) {
+				current = new String[] { title, answer.group(1).trim() };
+				found.add(current);
+			} else if (line.startsWith("- ")) {
+				title = line.substring(2).trim();
+				current = null;
+			} else if (line.trim().isEmpty() || line.trim().startsWith("[")) {
+				title = null;
+				current = null;
+			} else if (current != null) {
+				current[1] = current[1] + " " + line.trim();
+			}
+		}
+		return found;
+	}
+
+	private static Map<String, Object> find(List<Map<String, Object>> ledger, Keys keys, String title) {
+		String text = title;
+		Matcher matcher = ID.matcher(text.replace("*", ""));
+		if (matcher.find()) {
+			Map<String, Object> entry = byId(ledger, matcher.group(1));
+			if (entry != null) {
+				return entry;
+			}
+			text = text.replace("[" + matcher.group(1) + "]", "").trim();
+		}
+		return byKey(ledger, keys.key(text));
+	}
+
+	private static boolean hasExplicit(List<Map<String, Object>> ledger, Map<String, Object> entry) {
+		Object about = entry.get("about");
+		for (Map<String, Object> other : ledger) {
+			if (other != entry && about != null && about.equals(other.get("about")) && "답함".equals(other.get("status"))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static Map<String, Object> byId(List<Map<String, Object>> ledger, String id) {
+		for (Map<String, Object> entry : ledger) {
+			if (id != null && id.equals(entry.get("id"))) {
+				return entry;
+			}
+		}
+		return null;
+	}
+
+	private static Map<String, Object> byKey(List<Map<String, Object>> ledger, String key) {
+		for (Map<String, Object> entry : ledger) {
+			if (key.equals(entry.get("key"))) {
+				return entry;
+			}
+		}
+		return null;
+	}
+
+	private static String nextId(List<Map<String, Object>> ledger) {
+		int max = 0;
+		for (Map<String, Object> entry : ledger) {
+			max = Math.max(max, Integer.parseInt(String.valueOf(entry.get("id")).substring(2)));
+		}
+		return String.format("D-%02d", Integer.valueOf(max + 1));
+	}
+
+	@SuppressWarnings("unchecked")
+	private static List<Object> documentsOf(Map<String, Object> entry) {
+		return (List<Object>) entry.get("documents");
+	}
+
+	private static String draw(String contents, Section section, List<Map<String, Object>> ledger, String document, String heading,
+			String confirmedHeading) {
+		StringBuilder open = new StringBuilder();
+		StringBuilder done = new StringBuilder();
+		for (Map<String, Object> entry : ledger) {
+			if (!documentsOf(entry).contains(document)) {
+				continue;
+			}
+			String text = String.valueOf(entry.get("text"));
+			if ("열림".equals(entry.get("status"))) {
+				open.append("- [").append(entry.get("id")).append("] ").append(text).append('\n');
+				if (Boolean.TRUE.equals(entry.get("conflict"))) {
+					open.append(CONFLICT_NOTE).append('\n');
+				}
+			} else if ("기록".equals(entry.get("status"))) {
+				done.append("- [").append(entry.get("id")).append("] ").append(text).append('\n');
+			} else {
+				done.append("- [").append(entry.get("id")).append("] ").append(text.split("\n")[0]).append('\n').append("  - ")
+					.append("기본안".equals(entry.get("status")) ? "기본안대로" : "답: " + entry.get("answer"))
+					.append(entry.get("by") == null ? "" : " (" + entry.get("by") + ")").append('\n');
+			}
+		}
+		StringBuilder block = new StringBuilder(section.headingLine).append("\n\n");
+		if (!section.preamble.isEmpty()) {
+			block.append(section.preamble).append("\n\n");
+		}
+		block.append(open.length() == 0 ? "없음\n" : open.toString());
+		if (done.length() > 0) {
+			block.append('\n').append(section.headingLine.replace(heading, confirmedHeading)).append("\n\n").append(done);
+		}
+		// 앞서 그린 '확정' 절을 먼저 빼고, 남은 글에서 열린 절을 새 글로 바꾼다
+		List<String> lines = new ArrayList<String>(section.lines);
+		Section old = Section.find(contents, confirmedHeading);
+		if (old != null) {
+			lines.subList(old.start, old.end).clear();
+		}
+		Section shown = Section.find(String.join("\n", lines), heading);
+		StringBuilder result = new StringBuilder();
+		for (String line : lines.subList(0, shown.start)) {
+			result.append(line).append('\n');
+		}
+		result.append(block);
+		if (shown.end < lines.size()) {
+			result.append('\n').append(String.join("\n", lines.subList(shown.end, lines.size())));
+		}
+		String text = result.toString().stripTrailing() + "\n";
+		return text;
+	}
+
+	private static String listing(List<Map<String, Object>> ledger, boolean omitOtherOpen) {
+		StringBuilder text = new StringBuilder();
+		for (Map<String, Object> entry : ledger) {
+			if (omitOtherOpen && "열림".equals(entry.get("status")) && String.valueOf(entry.get("key")).startsWith("text|")) {
+				continue;
+			}
+			text.append("- [").append(entry.get("id")).append("] (").append(entry.get("status"));
+			if (entry.get("answer") != null) {
+				text.append(": ").append(entry.get("answer"));
+			}
+			text.append(") ").append(entry.get("text")).append('\n');
+		}
+		return text.toString().strip();
+	}
+
+	/** 항목 글에서 대상과 '같은 질문' 열쇠를 읽는다 */
+	private static final class Keys {
+
+		private final Pattern about;
+		private final List<Map<String, Object>> topics;
+
+		Keys(String aboutPattern, List<Map<String, Object>> topics) {
+			this.about = aboutPattern == null || aboutPattern.isBlank() ? null : Pattern.compile(aboutPattern);
+			this.topics = topics == null ? new ArrayList<Map<String, Object>>() : topics;
+		}
+
+		String about(String text) {
+			if (this.about == null) {
+				return null;
+			}
+			Matcher matcher = this.about.matcher(text.split("\n")[0]);
+			return matcher.find() ? matcher.group(1) : null;
+		}
+
+		/** 항목의 종류에 정해 둔 덧붙일 글. 없으면 null */
+		String note(String text) {
+			String first = text.split("\n")[0].replace("*", "").trim();
+			for (Map<String, Object> topic : this.topics) {
+				if (topic.get("note") != null && Pattern.compile(String.valueOf(topic.get("pattern"))).matcher(first).find()) {
+					return String.valueOf(topic.get("note"));
+				}
+			}
+			return null;
+		}
+
+		String key(String text) {
+			String first = text.split("\n")[0].replace("*", "").trim();
+			for (Map<String, Object> topic : this.topics) {
+				Matcher matcher = Pattern.compile(String.valueOf(topic.get("pattern"))).matcher(first);
+				if (matcher.find()) {
+					return topic.get("name") + "|" + matcher.group(1).trim();
+				}
+			}
+			return "text|" + first.replace("(임시안)", "").replaceAll("\\s+", "");
+		}
+	}
+
+	/** 문서에서 제목 아래의 절 */
+	private static final class Section {
+
+		List<String> lines;
+		int start;
+		int end;
+		String headingLine;
+		String preamble;
+		boolean table;
+		final List<String> items = new ArrayList<String>();
+		final List<String> records = new ArrayList<String>();
+
+		static Section find(String contents, String heading) {
+			List<String> lines = new ArrayList<String>(List.of(contents.split("\r?\n", -1)));
+			boolean fenced = false;
+			int start = -1;
+			int level = 0;
+			int end = lines.size();
+			for (int i = 0; i < lines.size(); i++) {
+				if (lines.get(i).startsWith("```")) {
+					fenced = !fenced;
+				}
+				Matcher matcher = HEADING.matcher(lines.get(i));
+				if (fenced || !matcher.matches()) {
+					continue;
+				}
+				if (start < 0 && matcher.group(2).contains(heading)) {
+					start = i;
+					level = matcher.group(1).length();
+				} else if (start >= 0 && matcher.group(1).length() <= level) {
+					end = i;
+					break;
+				}
+			}
+			if (start < 0) {
+				return null;
+			}
+			Section section = new Section();
+			section.lines = lines;
+			section.start = start;
+			section.end = end;
+			section.headingLine = lines.get(start);
+			section.read(lines.subList(start + 1, end));
+			return section;
+		}
+
+		private void read(List<String> body) {
+			StringBuilder before = new StringBuilder();
+			StringBuilder item = null;
+			boolean none = false;
+			for (String line : body) {
+				if (line.trim().startsWith("|")) {
+					this.table = true;
+				}
+				Matcher matcher = ITEM_START.matcher(line);
+				if (matcher.matches()) {
+					this.add(item, none);
+					item = new StringBuilder(matcher.group(1).trim());
+				} else if (item != null && (line.startsWith(" ") || line.startsWith("\t"))) {
+					item.append('\n').append(line);
+				} else {
+					this.add(item, none);
+					item = null;
+					none = none || line.trim().startsWith("없음");
+					if (!line.trim().isEmpty() && !line.trim().startsWith("없음")) {
+						before.append(line).append('\n');
+					}
+				}
+			}
+			this.add(item, none);
+			this.preamble = before.toString().strip();
+		}
+
+		private void add(StringBuilder item, boolean none) {
+			if (item == null || item.toString().startsWith("없음")) {
+				return;
+			}
+			String text = item.toString().stripTrailing();
+			if (none && !(text.contains("(임시안)") && text.contains("다른 안"))) {
+				this.records.add(text);
+			} else {
+				this.items.add(text);
+			}
+		}
+	}
+}

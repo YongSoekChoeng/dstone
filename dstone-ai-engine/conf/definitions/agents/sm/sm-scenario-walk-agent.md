@@ -28,7 +28,7 @@ input:
   changes?: any, 기존 코드·데이터를 바꾸는 계획(영향도분석서 '## 변경 대상' 표). 기존 것은 이것 말고는 고치지 않는다
   kinds?: any, 요청 항목·행동마다의 구분(영향도분석서 '## 구분' 표. request, behavior, kind). kind가 신규·재사용·연결인 행동은 새로 만들거나 잇기로 계획된 것이다
   new_plan?: string, 영향도분석서 '## 신규' 절. 새로 만들 때의 참고 파일과 등록할 위치(메뉴, 코드 데이터 등)
-  decisions_open?: string, 영향도분석서 '결정 필요 사항' 절의 지금 내용
+  decisions_open?: string, 결정 목록(항목마다 열림·답함·기본안 상태와 답)
   history?: string, 이 작업에서 지금까지 내려진 결정 전체
 output:
   results(array, 받은 행동이나 완료 조건 하나의 판정 한 줄):
