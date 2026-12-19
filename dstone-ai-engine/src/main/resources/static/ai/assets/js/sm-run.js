@@ -1488,6 +1488,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			saved = null;
 		}
 		input = saved || { choice: null, comment: "", answers: {} };
+		// 결정은 되살리지 않는다. 전에 눌러 둔 것이 골라져 있으면 모르고 보낼 수 있어, 화면을 열 때마다 직접 고르게 한다
+		input.choice = null;
 	}
 
 	/* ============================== 문서 ============================== */
