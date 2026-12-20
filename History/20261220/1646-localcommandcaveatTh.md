@@ -458,3 +458,34 @@ q -F' ' -c "select '$s', step_id, step_ref, success, duration_ms, to_char(execut
 이어받는 과정에서 D-04(송금승인 때 전체를 멈출지, 정지 계약만 뺄지)가 **아직 '열림'으로 남아 있습니다.** 고객이 이미 "정지 계약만 빼기"로 답했고 분석서 본문도 그렇게 고쳐졌는데, 결정 필요 사항에는 "답이 없으면 지금 구조대로 둡니다"라는 문장이 그대로입니다. 수정 Agent가 지운 것을 결정 목록이 다시 올린 것입니다.
 
 승인할 때 D-04에서 **(b) 막힌 건만 빼고 처리**를 직접 골라 주세요. 그냥 넘기면 문서 안에서 서로 다른 말을 하게 됩니다. 요구사항 답으로 정해진 결정이 닫히지 않는 것은 솔루션 쪽 결함으로 보이니, 원인을 고치는 것은 따로 의논드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bc8qjsp6b</task-id>
+<tool-use-id>toolu_01MRDQYddAMCuTfYi6mVFD7G</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/286d5840-4934-4a62-a33a-55e14496bc95/tasks/bc8qjsp6b.output</output-file>
+<status>completed</status>
+<summary>Background command "export PGPASSWORD='db2admin!@'; ID=4c16ce96-0872-4c87-86e8-50d010904ba4
+q(){ psql -h localhost -U dstone_ai -d dstone_ai -At "$@"; }
+while true; do s=$(q -c "select status from ai_workflow_execution where execution_id='$ID'"); [ "$s" != "RUNNING" ] &amp;&amp; [ "$s" != "QUEUED" ] &amp;&amp; break; sleep 15; done
+q -F' ' -c "select '$s', step_id, step_ref, success, duration_ms, to_char(executed_at,'HH24:MI:SS'), left(coalesce(failure_reason,''),200) from ai_workflow_execution_step_history where execution_id='$ID' order by id"
+q -c "select current_step_index, error_message from ai_workflow_execution where execution_id='$ID'"
+ls -d /mnt/c/Users/jysn007/.dstone-ai-engine/sm-requests/testVueApp/REQ-20261220-001/*/" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+새 분석도 16:46에 **영향도 분석 승인** 대기에 들어갔습니다. 시작부터 8분 걸렸고 실패한 step은 없습니다. 이 중 4분 18초가 마지막 영향 판단 한 건(C-05, 수익금 화면)에 쓰였습니다.
+
+**승인할 때 확인하실 것**
+1. **D-04:** **(b) 막힌 건만 빼고 처리**를 고르고, "정지된 계약은 빠진다는 메시지를 보여 준다"를 함께 적어 주세요. 이 메시지는 아직 어느 문서에도 없습니다.
+2. **고객 화면의 계약 수·잔액(C-03, 새로 찾은 것):** 고객 조회가 상태 `'30'`인 계약만 셉니다. 그대로 두면 지급정지 계약이 계약 수와 잔액에서 빠지니, 포함할지 정해 주세요.
+3. **중도해지:** 앞선 분석에서는 "정지 중인 계약은 해지 신청도 막힌다"고 했는데, 이번 판정에는 그 말이 없습니다. 막히는 것이 의도가 아니면 [영향도 수정]에 적어 주세요.
+4. **못 나간 금액:** 이미 산출됐지만 정지 때문에 지급되지 않은 금액도 해제할 때 지급한다는 말이 여전히 없습니다.
+
+D-01(코드값 `'40'`)과 D-03(지급 반복문에서 건너뛰기)은 임시안대로 두어도 괜찮아 보입니다. 승인하신 뒤 "추적해줘"라고 하시면 이어서 보겠습니다.
