@@ -192,3 +192,9 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 검증 Agent는 기준마다 `recordItem`으로 적고, step163(`takeRecords`)·step164가 누적 결과에 겹친다. 검증이 실패해도 적은 것은 남는다.
 - 시나리오 작성 Agent가 개발 DB에서 쓸 데이터를 찾아 '시험 데이터' 표와 각 줄에 실제 값을 적는다. 못 찾으면 설계 승인 화면에 알린다. 이름만 적었더니 줄 실행이 데이터 없는 계약을 골라 6분을 판정 없이 썼다.
 - 확인하지 못한 것: 실제 LLM 실행. Agent가 `recordItem`을 빠짐없이 부르는지, 고른 데이터가 맞는지는 다음 실행에서 본다.
+
+## 2026-12-20 시나리오 실행 호출 줄이기 (scenario-write 1.2.0, scenario-line 1.1.0, verifier 3.6.0)
+- 줄 단위를 '조작 한 가지'에서 '확인할 결과가 나올 때까지'로 바꿨다(REQ-20261218-001: 35줄 가운데 창 열기·값 입력 줄이 9개쯤).
+- `startTestServer`는 덮어쓸 파일이 그대로면 컴파일 없이 바로 답한다(줄마다 평균 4.2초). Agent의 호출 자체는 남긴다(브라우저·DB를 테스트 서버로 묶는 잠금이 이 호출에 걸림).
+- Playwright MCP(0.0.86)는 조작 뒤 화면을 파일로만 남긴다(`--snapshot-mode`로 못 바꿈). MCP 정의 `inlineFileLinks`로 결과에 넣어 `browser_snapshot` 호출(104번)을 줄인다. 링크 모양은 WSL에서 실제 MCP를 띄워 확인했다.
+- 확인하지 못한 것: 실제 LLM 실행의 시간 변화, Windows의 링크 모양. 조작 결과에 화면이 들어가 대화가 길어지는 영향.

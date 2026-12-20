@@ -39,6 +39,7 @@ import net.dstone.ai.common.consts.McpTransport;
  *                     화면을 기다리는 브라우저처럼 오래 걸리는 Tool이 있는 서버는 늘려 둡니다
  * @param workingDir      transport가 STDIO일 때 서버 프로세스를 띄울 작업 폴더입니다(없으면 만듭니다). 비워두면 엔진의 작업 폴더를 물려받습니다.
  *                     상대 경로로 파일을 저장하는 서버가 엔진 폴더에 파일을 남기지 않게 할 때 씁니다
+ * @param inlineFileLinks Tool 결과의 [이름](파일) 링크 가운데 파일 내용으로 바꿔 넣을 이름들입니다. 작업 폴더 안의 파일만 읽습니다
  */
 public record McpServerDefinition(
 	String id
@@ -51,5 +52,6 @@ public record McpServerDefinition(
 	, Integer requestTimeoutSeconds
 	, McpIsolation isolation
 	, String workingDir
+	, List<String> inlineFileLinks
 	) {
 }

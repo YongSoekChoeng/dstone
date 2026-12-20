@@ -72,6 +72,10 @@ class McpServerSessions {
 	 * @param toolContext 실행 id가 담긴 ToolContext. 없으면 null
 	 */
 	String call(ToolCallback tool, String toolInput, ToolContext toolContext) {
+		return McpFileLinks.inline(this.dispatch(tool, toolInput, toolContext), this.definition.inlineFileLinks(), this.definition.workingDir());
+	}
+
+	private String dispatch(ToolCallback tool, String toolInput, ToolContext toolContext) {
 		StepRef stepRef = StepRef.from(toolContext);
 		if (this.definition.isolation() != McpIsolation.EXECUTION || stepRef == null) {
 			synchronized (this.shared) {

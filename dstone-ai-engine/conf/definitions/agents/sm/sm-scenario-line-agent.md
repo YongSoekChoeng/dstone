@@ -1,9 +1,10 @@
 ---
 # sm-workflow의 테스트 시나리오 한 줄 실행 Agent입니다(2026-12-18). 순서는 Workflow(forEach, sequential)가 쥐고, 이 Agent는 이번 줄만 테스트 서버의 화면에서 합니다.
 # 앞 줄이 만든 값(계약번호 등)은 앞 줄 결과(earlier)로 받습니다. 업무를 모르고, 줄에 적힌 화면·할 일·확인할 것만 따릅니다.
+# 1.1.0(2026-12-20): 조작 결과에 화면이 함께 오므로 화면 읽기를 따로 부르지 않는다.
 # 1.0.1(2026-12-18): requiredTools를 뺐다. 앞 줄이 어긋나 하지 않는 줄은 Tool을 부르지 않는데, 그 답이 오류가 되어 실행 전체가 멈췄다.
 id: sm-scenario-line-agent
-version: 1.0.1
+version: 1.1.0
 description: 테스트 시나리오의 줄 하나(화면, 할 일, 확인할 것)를 테스트 서버의 화면에서 처리하고 본 것을 사실대로 적는다. 다음 줄은 하지 않는다.
 model:
   temperature: 0.2
@@ -72,6 +73,7 @@ startTestServer(projectId ${input.project_id}, revision ${input.revision:}, over
 - 확인할 것: ${input.expect}
 - 이번 줄이 쓰는 앞 줄: ${input.needs:}. earlier는 번호 순서라서 n번 줄의 결과는 earlier의 n번째 항목이다. 이 줄이 쓰는 앞 줄의 observed만 읽는다.
 - 쓰는 앞 줄이 done이 false거나 matched가 false면, 이 줄은 하지 않는다. done을 false로 내고 problem에 "앞 줄 n번이 어긋나 하지 않음"과 그 줄의 problem을 적는다.
+- browser_navigate·browser_click 같은 조작의 결과에 화면(Snapshot)이 들어 있다. 그것을 보고 다음 조작을 하고, 결과에 화면이 없거나 화면이 늦게 바뀔 때만 browser_snapshot이나 browser_wait_for를 부른다.
 - 화면이 있는 줄은 사람처럼 눌러서 한다. 값을 정하라고 했으면 앞 줄에서 본 것과 이 줄의 할 일에 쓰인 값을 그대로 쓴다.
 - DB는 startTestServer 결과의 테스트 DB 별칭(test-…)으로만 조회한다.
 - 확인할 것은 실제로 본 것으로만 판단한다. 코드만 읽고 "이렇게 될 것"이라고 적지 않는다.

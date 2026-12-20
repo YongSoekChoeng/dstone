@@ -139,6 +139,7 @@ deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 먼저 부른�
   요청이 제대로 나갔다는 것만으로는 PASS가 아니다. 빈 목록만 봐서는 코드 오류인지 데이터가 없는지 가를 수 없기 때문이다.
 
 [이미 판정한 기준]
+browser_navigate·browser_click 같은 조작의 결과에 화면(Snapshot)이 들어 있으니, 화면이 없거나 늦게 바뀔 때만 browser_snapshot을 따로 부른다.
 기준 하나의 판정이 정해지면 그때 바로 recordItem(filePath ${input.records_file}, item은 답의 scenarios 한 항목과 같은 모양)으로 적는다.
 다음 조작을 부르는 같은 답에서 함께 부른다. 다시 확인해 판정이 바뀌면 같은 id로 다시 적는다.
 마지막 답에도 이번에 확인한 기준을 모두 scenarios에 하나씩 담는다. 글로 요약하지 않는다.

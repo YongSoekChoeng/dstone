@@ -130,6 +130,8 @@ public class TestServerService extends BaseObject implements StepEndListener {
 		String projectId;
 		String executionId;
 		String revision;
+		/** 마지막으로 반영한 덮어쓰기 파일들의 지문. 같으면 다시 컴파일하지 않습니다. */
+		String applied;
 		Map<String, Object> resolved;
 		File dir;
 		File log;
@@ -411,6 +413,7 @@ public class TestServerService extends BaseObject implements StepEndListener {
 			}
 			RunLayer.sync(new File(spec.stageDir, "webapp"), new File(run.dir, "webapp"));
 			RunLayer.sync(new File(spec.stageDir, "classes"), new File(run.dir, "classes"));
+			run.applied = fingerprint(overlay, deleteList);
 			run.notes.addAll(layer.notes);
 			run.bootDatasource = layer.bootDatasource;
 			run.originalDrivers.addAll(layer.driversFound);
@@ -551,6 +554,19 @@ public class TestServerService extends BaseObject implements StepEndListener {
 	/** 떠 있는 서버에 바뀐 것만 반영합니다. */
 	private void apply(Run run, File overlay, File deleteList, Answer answer) throws IOException {
 		long t0 = System.currentTimeMillis();
+		String fingerprint = fingerprint(overlay, deleteList);
+		if (fingerprint.equals(run.applied)) {
+			String skipBypass = this.bypassCheck(run);
+			if (skipBypass != null) {
+				answer.cause = CAUSE_ENVIRONMENT;
+				answer.message = skipBypass;
+				this.stop(run);
+				return;
+			}
+			answer.success = true;
+			answer.message = this.describe(run, "이 실행의 테스트 서버가 떠 있어 다시 띄우지 않았습니다. 지난번과 바뀐 것이 없어 그대로 씁니다.");
+			return;
+		}
 		Map<String, Object> project = this.projectStore.settings(run.projectId);
 		RunLayer.Spec spec = this.spec(run, project, run.resolved, new File(String.valueOf(run.resolved.get("revisionDir"))), new File(String.valueOf(run.resolved.get("sourceRoot"))),
 			fileOrNull(run.resolved.get("webRoot")), fileOrNull(run.resolved.get("classesDir")), fileOrNull(run.resolved.get("libDir")), overlay, deleteList, this.projectDbs(run.projectId));
@@ -561,6 +577,7 @@ public class TestServerService extends BaseObject implements StepEndListener {
 			answer.message = "개발 결과를 컴파일하지 못했습니다. 테스트 서버는 지난번 반영 상태 그대로입니다:\n" + layer.codeProblem;
 			return;
 		}
+		run.applied = null;
 		List<String> webChanged = RunLayer.sync(new File(spec.stageDir, "webapp"), new File(run.dir, "webapp"));
 		List<String> classChanged = RunLayer.sync(new File(spec.stageDir, "classes"), new File(run.dir, "classes"));
 		boolean needReload = needsReload(webChanged, classChanged);
@@ -601,8 +618,33 @@ public class TestServerService extends BaseObject implements StepEndListener {
 		}
 		run.notes.clear();
 		run.notes.addAll(layer.notes);
+		run.applied = fingerprint;
 		answer.success = true;
 		answer.message = this.describe(run, "이 실행의 테스트 서버가 떠 있어 다시 띄우지 않았습니다. " + how);
+	}
+
+	/** 덮어쓸 폴더와 삭제 목록의 파일마다 경로·크기·바꾼 시각을 모은 글입니다. */
+	static String fingerprint(File overlay, File deleteList) {
+		StringBuilder sb = new StringBuilder();
+		append(sb, overlay);
+		sb.append('|');
+		append(sb, deleteList);
+		return sb.toString();
+	}
+
+	private static void append(StringBuilder sb, File file) {
+		if (file == null || !file.exists()) {
+			return;
+		}
+		File[] children = file.listFiles();
+		if (children == null) {
+			sb.append(file.getPath()).append(':').append(file.length()).append(':').append(file.lastModified()).append(';');
+			return;
+		}
+		Arrays.sort(children);
+		for (File child : children) {
+			append(sb, child);
+		}
 	}
 
 	private RunLayer.Spec spec(Run run, Map<String, Object> project, Map<String, Object> resolved, File revDir, File revSrc, File webRoot, File classesDir, File libDir,
