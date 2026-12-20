@@ -1,0 +1,266 @@
+# localcommandcaveatTh
+
+> 생성일시: 2026-12-20 14:06
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/model</command-name>
+            <command-message>model</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+<local-command-stdout>Set model to `Sonnet 5.5` and saved as your default for new sessions</local-command-stdout>
+
+---
+
+## 질문
+
+동작 검증 재설계 실행 계획 진행해
+
+---
+
+## 답변
+
+지금 되돌리기 관련 코드(서비스, 컨트롤러, DB 매퍼, 기존 테스트)를 다 읽었고, 작업 1인 "지금 정의로 다시 시작"부터 고치겠습니다.
+
+---
+
+## 답변
+
+작업 1의 코드와 화면은 고쳤고, 이제 되돌리기 테스트 4건을 더하겠습니다. 테스트에서 정의를 어떻게 바꿔 넣는지 기존 테스트부터 확인합니다.
+
+---
+
+## 답변
+
+테스트용 메모리 저장소에 새로 더한 저장 메소드가 빠져 있어서 1건이 실패했습니다. 거기에 같은 메소드를 더하고 다시 돌립니다.
+
+---
+
+## 답변
+
+작업 1은 끝났습니다(되돌리기 테스트 11건 통과). 이제 작업 2(판정과 건너뛰기)를 시작합니다.
+
+---
+
+## 답변
+
+지금은 작업 2의 구현 중입니다. 준비 줄 판정, 앞 줄이 어긋나면 건너뛰기, 옛 문서의 없는 칸 허용을 코드에 넣겠습니다.
+
+---
+
+## 답변
+
+건너뛰기 동작을 AI 비용 없이 시험할 샘플 Workflow를 만들려고 적당한 검사 Tool을 고르는 중입니다.
+
+---
+
+## 답변
+
+그날의 38줄 기록으로 확인하니 기대대로였습니다(FAIL 0건, 건너뛸 줄 11줄이 정확히 일치). 작업 1·2의 문서를 고치고 전체 테스트를 돌리겠습니다.
+
+---
+
+## 답변
+
+AI 비용이 들지 않는 두 작업, **정의 묶음 고르기**와 **판정·건너뛰기**를 끝냈습니다. 전체 테스트 664건에서 실패는 없고 60건은 건너뛰었습니다. 커밋은 하지 않았습니다.
+
+**정의 묶음 고르기**
+- 실행 상세 화면에 그 실행이 쓰는 정의 버전이 보이고, 지금 정의와 다르면 지금 버전도 함께 보입니다.
+- "이 step부터 다시 실행"에 **지금 정의로 다시 시작** 체크가 생겼습니다. 정의가 다를 때만 보이고, 기본은 꺼져 있으며, 관리자만 고를 수 있습니다.
+- 실제와 달리 "지금 정의로 돕니다"라고 하던 경고와 주석을 고쳤습니다.
+
+**판정·건너뛰기**
+- 재료를 준비하는 줄이 어긋나면 이제 FAIL이 아니라 "못 함(BLOCKED)"입니다. 결과를 확인하는 줄이 어긋날 때만 FAIL입니다.
+- 기대는 앞 줄이 어긋난 줄은 AI를 부르지 않고 건너뜁니다.
+- 판정에 확인 줄의 기대 결과 원문을 함께 남깁니다.
+- '구분' 칸이 없는 옛 문서도 읽을 수 있습니다.
+
+그날의 38줄 기록으로 확인해 보니 건너뛰는 줄 11개가 예상과 정확히 같았고 FAIL은 0건이었습니다. 준비가 안 됐던 행동 6개는 모두 "못 함"으로 나왔습니다.
+
+**계획과 다르거나 더한 점**
+- 건너뛴 이유에는 바로 앞 줄이 아니라 **처음 원인이 된 줄 번호**를 적습니다. 계획의 "처음 어긋난 항목"을 이렇게 해석했습니다.
+- 건너뛰기를 시험할 샘플 Workflow `sample-foreach-depends`를 저장소에 더했습니다.
+
+**아직 확인하지 못한 것**
+- 정의 묶음을 바꿔 저장하는 SQL은 실제 DB에서 돌려 보지 못했습니다. 테스트는 메모리 저장소를 씁니다.
+- 바꾼 화면은 문법 검사만 했고 브라우저에서 열어 보지 않았습니다.
+- 두 가지 모두 뒤의 줄 실행 시험에서 8181 시험 엔진을 띄울 때 확인하겠습니다.
+
+**승인이 필요합니다.** 다음은 **시나리오 쓰기** 작업입니다. 시나리오 작성 Agent(`sm-scenario-write-agent`)에 DB 조회와 새 지시를 넣고, 8181 시험 엔진에서 같은 입력으로 3번 돌립니다. AI 비용이 조금 듭니다. 3번 가운데 한 번이라도 빈 표가 나오면, 원인을 가리려고 조건을 나눈 시험 2번을 더 돌립니다. 진행할까요?
+
+---
+
+## 질문
+
+진행해. 내가 잠깐 자리를 비워야 해. 그러니 내 승인이 필요한 거라면 그냥 쭉 진행해.
+
+---
+
+## 답변
+
+승인받은 대로 시나리오 쓰기부터 이어서 하고, 통과하면 줄 실행 시험까지 가겠습니다. 계획에 적힌 멈춤 조건은 그대로 지키고, 커밋은 하지 않겠습니다.
+
+---
+
+## 답변
+
+시나리오 쓰기 Agent와 Workflow 정의(4.7.0)를 고쳤고, 지금은 검증 Agent가 기대 결과 원문을 남기도록 고치는 중입니다.
+
+---
+
+## 답변
+
+'구분' 칸이 필수가 되면서 기존 정의 테스트 1건이 깨졌습니다. 테스트 데이터에 그 칸을 넣고 다시 돌립니다.
+
+---
+
+## 답변
+
+시나리오 쓰기 3회 시험이 8181 시험 엔진에서 돌고 있습니다(정의 묶음 `b5c15d1e3e528ce7`). 기다리는 동안 sm-workflow 문서를 고칩니다.
+
+---
+
+## 답변
+
+2회가 끝났고 둘 다 14~16줄의 표를 냈습니다. 세 번째를 기다리면서, 고른 키가 조건을 만족하는지 DB로 확인할 준비를 합니다.
+
+---
+
+## 질문
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Read</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   - First request: "동작 검증 재설계 실행 계획 진행해" — execute the plan in `.claude/docs/ai-engine-verify-redesign-plan.md` (design by Opus, execution by Sonnet; read `ai-engine-verify-redesign.md` first). Plan says: do not change the design; if a design change is needed, stop and report. Record progress one line at a time in "진행 기록" at the bottom.
+   - After tasks 1·2 were done and reported, I asked approval for AI cost of task 3. User replied: "진행해. 내가 잠깐 자리를 비워야 해. 그러니 내 승인이 필요한 거라면 그냥 쭉 진행해." — proceed with everything needing approval (task 3 시나리오 쓰기, then task 4 줄 실행 if task 3 passes), keeping the plan's stop conditions. Commit/push NOT approved (plan: "커밋·푸시는 사용자가 말할 때만"). Task 5 (새 실행) requires the user to restart Windows 8081 — cannot be done by me.
+
+2. Key Technical Concepts / project rules (from CLAUDE.md, plan, memory):
+   - All user-facing prose in Korean (HARD rule), plain human language, no meaningless numbers/abbreviations like "3번 단계" (say by content), no circled digits, steps referred by name, Agents by role name + id, runs by request ID + type.
+   - Java: no lambdas/method refs, no Lombok, `@Autowired`, Javadoc descriptions in `<pre>`.
+   - Don't touch Windows 8081 and 4081. Test engine as a copy on port 8181, stop by PID. Don't rebuild a running `target/*.jar` in place. Memory-heavy work one at a time (WSL crash risk). No systemd.
+   - When a definition is changed, bump its `version` and header comment. **After changing definitions, before reporting run results, first confirm the run's `DEFINITION_SET_ID` is the set of the fixed definitions and report that id with results.**
+   - Commit/push only when user says. Samples/scratch only in git-ignored `/app/dstone/temp/`. Test material: `/app/dstone/temp/verify-redesign-20261220/` (`lines-20261220.json`, `write-req.json`).
+   - Don't put testVueApp names into engine/Tool/generic agents/tests; don't modify target app code/docs/DB. No new steps or Agents.
+   - DB lookups on target app always bounded (maxRows ≤5, no unconditional full select/COUNT/GROUP BY).
+   - Credentials: WSL sudo / DB passwords are in memory reference `reference_local-dev-credentials.md`; never put plaintext in repo.
+   - Scratchpad: /tmp/claude-1000/s/966834052470/scratchpad. Attribution for commits: "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>".
+
+3. Files and Code Sections (all my changes are uncommitted; `CLAUDE.md`, `.claude/docs/ai-engine-history.md` had pre-existing modifications and the two verify-redesign docs were pre-existing untracked — not created by me):
+
+   TASK 1 (정의 묶음) — done:
+   - `api/dto/WorkFlowRewindRequest`: added `Boolean latestDefinition` + `latest()`.
+   - `api/dto/DefinitionState.java` (new): record(definitionSetId, definitionVersion, currentDefinitionVersion, definitionLatest).
+   - `api/dto/WorkFlowExecutionDetail`: 4 new fields, `from(..., approvalMap, DefinitionState definition)`.
+   - `api/service/WorkFlowExecutionService`: `rewind(id, fromStep, clearState, latestDefinition)` and `rewindPoint(exec, fromStep, latestDefinition)` overloads; set swap via `executionStore.updateWithDefinitionSet`, `WorkFlowContext.setDefinitionVersion`; blocked when step missing / type changed; savedNames from old+new defs (`addSavedNames`); warning for new state names (`workflow.stateNames()`); `pinnedWarning()` text "이 실행은 시작할 때의 정의(x)로 돕니다. 지금 정의는 y입니다."; `versionOf()`; `definitionState()`; fixed misleading "지금 정의로" comments.
+   - `runtime/workflow/execution/WorkFlowContext.setDefinitionVersion`; `WorkFlowExecutionStore.updateWithDefinitionSet` using `TransactionTemplate(new DataSourceTransactionManager(dataSource))` (setter-injected DataSource); `sqlmap/workflow/WorkFlowExecutionDao.xml` added `updateDefinitionSet`.
+   - `WorkFlowExecutionController`: GET/POST rewind accept latestDefinition; `canChooseDefinition` (no screen user or admin), `LATEST_DENIED`; imports HttpStatus.
+   - UI: `static/ai/admin/workflow/workflow.html` (head dl "정의" item `wa-head-definition`, checkbox `workflow-admin-rewind-latest`), `assets/js/workflow-admin.js` (definitionOutdated, rewindStepId, loadRewindPoint(), confirm text, POST latestDefinition). `node --check` OK; not tested in browser.
+   - Tests: `WorkFlowRewindTest` +3 tests; `support/InMemoryWorkFlowExecutionStore.updateWithDefinitionSet` override.
+
+   TASK 2 (판정·건너뛰기) — done:
+   - `tools/data/DataLogic.judgeLines(lines, key, omitBlocked, prepareField, prepareValue)` (3-arg delegates), `expected` field, prepare mismatch → BLOCKED, no confirm line → BLOCKED; `DataTool.judgeLines` new optional params.
+   - New `common/definition/workflow/step/ForEachDependsOn(String field, List<String> require)`; `dependsOn` component added after `sequential` in Agent/Supervisor/ToolStepDefinition (constructor nulls updated in `ToolStepDefinition.fixStep()` and `WorkFlowDefinition.readStep`); `StepDefinition.dependsOnOf`; `WorkFlowRegistry` validation; `WorkFlowExecutor.runForEach` skip logic (var `brokenBy`; `brokenNeed()`, `allTrue()`), record success:true, skipped:true, error "앞 N번째 항목이 어긋나 실행하지 않았습니다." with N = root cause (smallest), no history.
+   - `tools/file/DocumentTool.readMarkdownTable(..., Boolean optional, List<String> optionalColumns)`; `DocumentToolTest` calls updated + new test.
+   - `workflow-designer.js`: keys `dependsOn.field`/`dependsOn.require` (list parsing).
+   - New sample `conf/definitions/workflows/sample/sample-foreach-depends.yml`; tests `workflow/sample/SampleForeachDependsTest.java`, `tools/data/JudgeLinesTest.java`.
+   - Docs updated: `docs/05.dstone-ai-engine/14.definition-api-operations.html` (dependsOn row, rewind API rows, DocumentTool/DataTool rows), `.claude/docs/ai-engine-features.md`, `.claude/docs/ai-engine-history.md` (new section "2026-12-20 동작 검증 재설계 작업 1·2"), plan "진행 기록" line added.
+
+   TASK 3 definition changes (just made, not yet AI-tested):
+   - `conf/definitions/agents/sm/sm-scenario-write-agent.md` → 1.4.0: restored 1.2.0 content (`git show d6a12cd6:...`), output `kind(enum, 이 줄의 구분): [준비, 확인]`, testData/dataWarning, DB tools (dbListConnections, dbListTables, dbDescribeTable, dbQuery), maxToolCalls 60, rewritten [데이터 정하기]/[쓰는 법], header comments 1.3.0/1.4.0.
+   - `workflows/sm/sm-workflow.yml` → 4.7.0: step13 note `${state.scenario.dataWarning:}`; step150 requiredFields add `kind`; step151 testData table + '구분' column (order: 줄|행동|구분|화면|할 일|확인할 것|앞 줄|근거) + `testData: ${state.scenario.testData:}`; step152 `kind: 구분` + `optionalColumns: [kind]`; step154 `dependsOn {field: needs, require: [done, matched]}`; step155 `prepareField: item.kind`, `prepareValue: 준비`. step153 unchanged. Layout JSON unchanged. (Plan note: did not add a header-comment history entry in sm-workflow.yml; history doc entry still needed.)
+   - `workflows/sm/sm-scenario-run.yml` → 1.1.0: same columns + optionalColumns + dependsOn, header comment updated.
+   - `agents/sm/sm-scenario-line-agent.md` → 1.2.0 (task 4 item): removed "앞 줄이 어긋나면 하지 않는다" bullet; replaced re-do rule with "앞 줄이 저장한 일은 다시 하지 않고 … 저장되지 않은 화면 입력이 사라졌으면 이 줄에서 다시 넣는다…"; made `earlier[].observed?` optional (skipped results only have done/matched — my addition to avoid input validation failure); header comment.
+   - `agents/sm/sm-verifier-agent.md` → 3.7.0 (task 4 item): output `expected?: string` (optional so answers aren't dropped), judging rule "기대 결과의 기준은 요구 명세의 원문… 원문과 다르면 PASS를 내지 않는다…", header comment.
+   - Investigated "expected를 evidence 옆에 보이기": developer approval (step "85-개발완료 승인", id step19) does not render verification evidence at all (only BLOCKED cards in `sm-run.js` untestedSection from state.verificationAll with task/blockedReason/remedy). No verification document template found. Plan: don't invent UI; report this to the user.
+
+4. Errors and fixes:
+   - CannotCreateTransaction "Connection must not be null" in rewind test → InMemoryWorkFlowExecutionStore lacked override of updateWithDefinitionSet → added.
+   - Compile error "variable cause is already defined" in WorkFlowExecutor → renamed to `brokenBy` (earlier "passing" report in that run was stale).
+   - `workflow.stateSchema()` didn't exist → `stateNames()`.
+   - No user corrections; user only got periodic "say what you're doing" harness prompts.
+
+5. Problem Solving / checks run and results:
+   - WorkFlowRewindTest: 11 pass. JudgeLinesTest 3, SampleForeachDepends 1, Parallel 3, Sequential 3, DocumentToolTest 9, SmScenarioDesignTest 4 — all passed (before task 3 definition edits).
+   - One-off check with lines-20261220.json (temp test `src/test/java/tmpverify`, created and deleted afterwards): skipped lines [15,16,18,19,22,23,29,30,32,34,35] exactly as expected; verdicts B-05/B-01/B-06/B-07-예1/B-03/B-07-예2 PASS, B-02-예1~3 and B-04-예1~3 BLOCKED; FAIL 0.
+   - Full suite after tasks 1·2: `mvn -o -pl dstone-common,dstone-ai-engine test -DskipTests=false` → 664 run, 0 failures, 60 skipped, BUILD SUCCESS.
+   - LATEST (after task 3 definition edits): `mvn -q -o ... -Dtest='Sm*Test,*Definition*Test,*Registry*Test'` → 138 run, **1 failure**, 30 skipped: `SmScenarioDesignTest.줄이_맞는_표는_문서로_그린다` FAILED (very likely because step150 now requires `kind` and/or step151 template now has 구분 column/testData — the test's scenario rows lack `kind`; need to read the test `src/test/java/net/dstone/ai/workflow/sm/SmScenarioDesignTest.java` and update fixtures/assertions, using invented values).
+   - Not yet verified: real-DB execution of updateDefinitionSet SQL and UI in browser (planned during task 4 on 8181).
+
+6. All user messages:
+   - `/model` command (set model to Sonnet 5.5) — local command, not a request.
+   - "동작 검증 재설계 실행 계획 진행해"
+   - "진행해. 내가 잠깐 자리를 비워야 해. 그러니 내 승인이 필요한 거라면 그냥 쭉 진행해."
+
+7. Pending Tasks:
+   - Fix the failing SmScenarioDesignTest, rerun; consider adding test for kind column; add history doc entry for 4.7.0/agent versions; update docs (`docs/05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html` steps 49/70 descriptions, 14 if needed).
+   - Task 3 test: copy current definitions to a temp dir (e.g. `temp/verify-redesign-20261220/definitions`), overlay `temp/ai-scenario-20261218b/definitions/workflows/sample/exp-write-scenario.yml` (id exp-write-scenario; inputs project_id, source_dir, requirement, design; not committed), build jar (`mvn package -DskipTests` of dstone-common/ai-engine — make sure no running process uses target jar; prior experiments copied jar e.g. `temp/ai8181/dstone-ai-engine.jar` and ran from `temp/ai8181/run`), start: `cd /app/dstone/temp/ai8181/run && nohup java -Xms512m -Xmx3g -Dspring.profiles.active=wsl -Dserver.port=8181 -Ddstone.ai.definition.location=file:<defs> -jar ../dstone-ai-engine.jar net.dstone.ai.DstoneAiEngineApplication > engine.out &` (see `temp/ai-experiment-20261218/runall.sh`), wait for "Started DstoneAi"; submit `POST localhost:8181/api/ai/workflow/exp-write-scenario/submit` with `{"input": <write-req.json content>}` (check write-req.json shape), poll `/api/ai/workflow/status/{id}`; run **3 times**, one at a time. Record DEFINITION_SET_ID.
+     - Pass criteria (all 3): no empty table; checkSequenceRows passes; at least one DB query and chosen keys re-verified by SQL to satisfy stated conditions; zero open/input-only lines; state-changing examples don't share keys; no 2024 example dates reused.
+     - Stop condition: any empty table, or ≥2 of 3 failing → don't add prompt sentences; classify failure (engine/input/Tool/structure/Skill/model/prompt), additionally run one variant without DB Tool and one with only the line-unit change, and report.
+   - Task 4 (only if 3 passes): line agent & verifier edits already made; run `sm-scenario-run` 2 times on 8181 with scenario from task 3; `dev-resources` copy (read-only source) from `/mnt/c/Users/jysn007/.dstone-ai-engine/sm-requests/testVueApp/REQ-20261218-001/20261218-1752/` into temp. Pass: 0 RUNAWAY, 0 lines failed due to lost input, 0 data-caused FAIL, dev DB restored after run. (Test server: dev DB used with uncommitted connection, must be restorable.) Also verify updateDefinitionSet/UI there.
+   - Report to user in Korean, add progress line to plan; no commit. Task 5 is the user's (8081 restart) later.
+
+8. Current Work:
+   Executing task 3 (시나리오 쓰기) under the user's blanket approval: definition edits for write agent 1.4.0, sm-workflow 4.7.0, scenario-run 1.1.0, line agent 1.2.0, verifier 3.7.0 just completed; the definition-related test run just showed 1 failure in `SmScenarioDesignTest.줄이_맞는_표는_문서로_그린다` that needs fixing before building the test engine.
+
+9. Optional Next Step:
+   Read `dstone-ai-engine/src/test/java/net/dstone/ai/workflow/sm/SmScenarioDesignTest.java` (and its surefire report) to fix the failing test for the new `kind` column, rerun the Sm*/Definition tests, then build the jar and run the 3 scenario-writing trials on 8181 — per user: "진행해. 내가 잠깐 자리를 비워야 해. 그러니 내 승인이 필요한 거라면 그냥 쭉 진행해." and plan task 3 "시험: ... 8181 엔진에서 `write-req.json`으로 **3번**."
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /home/jysn007/.claude/projects/-app-dstone/286d5840-4934-4a62-a33a-55e14496bc95.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+---
+
+## 답변
+
+시나리오 3회와 줄 실행 2회가 모두 끝났습니다. 판정 결과, 폭주 여부, 건너뛰기를 확인합니다.
+
+---
+
+## 답변
+
+실제 DB에서도 정의 묶음이 새 것으로 바뀌어 다시 도는 것을 확인했습니다. 시험 엔진을 내리고, 전체 테스트를 한 번 돌린 뒤 기록을 남깁니다.
+
+---
+
+## 답변
+
+동작 검증 재설계의 작업 1~4를 마쳤습니다. 다만 '데이터 탓 실패 0건'이라는 통과 기준에는 1건이 모자랍니다. 커밋은 하지 않았습니다.
+
+**시나리오 쓰기 3회**
+- 세 번 모두 14~16줄의 순서표가 나왔고, 빈 표나 번호·앞 줄·빈 칸 오류는 없었습니다. 2024년 날짜도 사라졌습니다.
+- AI가 고른 계약은 DB에서 다시 조회해 보니 적어 둔 조건과 맞았습니다.
+
+**줄 실행 2회** (두 번째 쓰기의 순서표 사용)
+- 두 번 모두 16줄을 끝까지 돌았습니다. 폭주나 입력이 사라져 실패한 줄은 없었고, 개발 DB는 실행 전과 같았습니다.
+- 첫 실행에서 '지급정지 목록 보기' 줄 하나가 어긋남으로 적혔습니다. 등록 전이라 목록이 비어 정렬과 상태값을 볼 수 없었기 때문입니다. 두 번째 실행은 같은 화면을 통과로 적어 판정이 엇갈렸습니다.
+
+**그 밖의 확인**
+- 위 시험은 모두 고친 정의 묶음 `b5c15d1e3e528ce7`로 돌았습니다.
+- '지금 정의로 되감기'를 실제 DB에서 해 보니 묶음이 `97389367d2f5249b`로 바뀌어 다시 돌았습니다.
+- 전체 테스트 664건은 실패 0건, 건너뜀 60건입니다. 시험 엔진은 내렸습니다.
+
+**남은 문제**
+- **통과처럼 보일 수 있는 줄:** '정지 전부터 밀린 금액'을 시험할 데이터가 개발 DB에 없습니다. 세 번 중 한 번만 이를 경고했고, 나머지 두 번은 다른 데이터로 바꿔 쓰고 알리지 않았습니다. 승인할 때 이 항목은 확인된 것으로 보지 마세요.
+- **줄 구분 오류:** 첫 번째 쓰기는 목록 보기 줄을 '확인'이 아니라 '준비'로 적었습니다. 그대로 판정하면 그 항목은 확인 불가가 됩니다.
+- **확인하지 못한 것:** 앞 줄이 어긋나지 않아 '뒤 줄 건너뛰기'는 실제 실행에서 작동하지 않았습니다. 자동 테스트와 지난 기록 대조로만 확인했습니다. 되감기 화면도 브라우저에서 보지 않았습니다.
+- **계획과 다른 것:** 개발 승인 화면은 검증 근거를 보여 주지 않아, 기대 결과 원문을 보이는 화면은 만들지 않았습니다.
+
+위의 두 흠은 프롬프트에 문장을 덧붙여 고치지 않았습니다. 고친다면 '목록 보기는 등록 뒤에 둘지', '데이터가 없는 항목의 경고를 어떻게 빠뜨리지 않게 할지'를 먼저 정하는 것이 좋겠습니다.
+
+다음은 새 실행을 돌리는 작업 5입니다. Windows의 8081 엔진을 다시 띄워 주셔야 시작할 수 있습니다.
