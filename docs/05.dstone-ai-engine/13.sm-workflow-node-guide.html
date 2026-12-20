@@ -269,8 +269,13 @@ step143[&quot;step143 · 사람이 정할 것 고르기&lt;br/&gt;filterList&quo
 step144[&quot;step144 · 사람이 정할 것을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
 step145[&quot;step145 · 계획에 빠진 것 확인&lt;br/&gt;checkData&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
 step99[&quot;step99 · 33&lt;br/&gt;영향 후보 모으기&lt;br/&gt;knowledgeImpactAll&quot;]:::tool
+step165[&quot;step165 · 34-1&lt;br/&gt;후보마다 세 번 볼 목록 만들기&lt;br/&gt;joinLists&quot;]:::tool
 step100(&quot;step100 · 34&lt;br/&gt;영향 후보 판정&lt;br/&gt;sm-impact-judge-agent&quot;):::agent
+step166[&quot;step166 · 34-2&lt;br/&gt;후보마다 판정 하나로 모으기&lt;br/&gt;pickByKey&quot;]:::tool
 step101[&quot;step101 · 35&lt;br/&gt;수정 필요 후보 고르기&lt;br/&gt;filterList&quot;]:::tool
+step167[&quot;step167 · 35-1&lt;br/&gt;영향 후보에서 사람이 정할 것 모으기&lt;br/&gt;joinLists&quot;]:::tool
+step168[&quot;step168 · 35-2&lt;br/&gt;새 질문을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
+step158[&quot;step158 · 35-3&lt;br/&gt;올린 결정 합치기&lt;br/&gt;syncDecisions&quot;]:::tool
 step102[&quot;step102 · 36&lt;br/&gt;영향 판정 문서 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
 step103[&quot;step103 · 37&lt;br/&gt;승인에 보일 영향 판정 요약 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
 end
@@ -387,9 +392,14 @@ step145 --&gt; step99
 step145 -.-&gt;|&quot;고친 뒤&quot;| step98
 step103 --&gt; step09
 step104 -.-&gt;|&quot;고친 뒤&quot;| step98
-step99 --&gt; step100
-step100 --&gt; step101
-step101 --&gt; step102
+step99 --&gt; step165
+step165 --&gt; step100
+step100 --&gt; step166
+step166 --&gt; step101
+step101 --&gt; step167
+step167 --&gt; step168
+step168 --&gt; step158
+step158 --&gt; step102
 step102 --&gt; step103
 step09 --&gt;|&quot;승인(설계진행)&quot;| step10
 step09 --&gt;|&quot;영향도 수정&quot;| step26
@@ -928,8 +938,13 @@ step143[&quot;step143 · 사람이 정할 것 고르기&lt;br/&gt;filterList&quo
 step144[&quot;step144 · 사람이 정할 것을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
 step145[&quot;step145 · 계획에 빠진 것 확인&lt;br/&gt;checkData&lt;br/&gt;(fix: document-revise-agent)&quot;]:::tool
 step99[&quot;step99 · 33&lt;br/&gt;영향 후보 모으기&lt;br/&gt;knowledgeImpactAll&quot;]:::tool
+step165[&quot;step165 · 34-1&lt;br/&gt;후보마다 세 번 볼 목록 만들기&lt;br/&gt;joinLists&quot;]:::tool
 step100(&quot;step100 · 34&lt;br/&gt;영향 후보 판정&lt;br/&gt;sm-impact-judge-agent&quot;):::agent
+step166[&quot;step166 · 34-2&lt;br/&gt;후보마다 판정 하나로 모으기&lt;br/&gt;pickByKey&quot;]:::tool
 step101[&quot;step101 · 35&lt;br/&gt;수정 필요 후보 고르기&lt;br/&gt;filterList&quot;]:::tool
+step167[&quot;step167 · 35-1&lt;br/&gt;영향 후보에서 사람이 정할 것 모으기&lt;br/&gt;joinLists&quot;]:::tool
+step168[&quot;step168 · 35-2&lt;br/&gt;새 질문을 결정 필요 사항에 올리기&lt;br/&gt;replaceInFile&quot;]:::tool
+step158[&quot;step158 · 35-3&lt;br/&gt;올린 결정 합치기&lt;br/&gt;syncDecisions&quot;]:::tool
 step102[&quot;step102 · 36&lt;br/&gt;영향 판정 문서 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
 step103[&quot;step103 · 37&lt;br/&gt;승인에 보일 영향 판정 요약 그리기&lt;br/&gt;renderTemplate&quot;]:::tool
 step78 --&gt; step79
@@ -950,9 +965,14 @@ step145 --&gt; step99
 step145 -.-&gt;|&quot;고친 뒤&quot;| step98
 step103 --&gt; step09
 step104 -.-&gt;|&quot;고친 뒤&quot;| step98
-step99 --&gt; step100
-step100 --&gt; step101
-step101 --&gt; step102
+step99 --&gt; step165
+step165 --&gt; step100
+step100 --&gt; step166
+step166 --&gt; step101
+step101 --&gt; step167
+step167 --&gt; step168
+step168 --&gt; step158
+step158 --&gt; step102
 step102 --&gt; step103
 x_step09([&quot;→ step09 영향도 분석 승인&quot;]):::ext
 classDef tool fill:#eef2f7,stroke:#5b6b82,color:#1f2937
@@ -968,9 +988,9 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <li><strong>step98의 고치기(<code>fix</code>)</strong> — 제목·표·약속한 칸이 없어 step98이 실패하면, 그 이유(<code>state.impactCandidatesError</code>)와 약속한 머리줄을 <code>document-revise-agent</code>에 주어 표를 그 모양으로 옮기게 하고 다시 읽는다. 결정마다 한 번이고, 그래도 못 읽으면 영향도 승인으로 가서 이유를 보인다.</li>
 <li><strong>step104 <code>23-변경 대상 검사</code></strong> — <code>knowledgeCheckTargets</code>가 표의 줄마다 이름이 분석 결과에 있는지 본다. 없으면 <strong>문제</strong>이고, 같은 step의 <code>fix</code>에서 <code>document-revise-agent</code>가 표(와 그 ID를 가리키는 칸)만 고친 뒤 step98부터 다시 본다. 결정마다 한 번이다. 10줄을 넘는 것은 문제로 세지 않고 <code>notice</code>로 영향도 승인 화면에만 보인다. TABLE인데 &#39;바뀌는 것&#39;에 그 테이블의 칸 이름이 있으면 COLUMN으로 좁히라는 알림이다.</li>
 <li><strong>step133, 146, 147, 140~145 시나리오 따라가 보기</strong> — 계획대로 고친 뒤 한 상황을 돌리면 어떻게 되는지 관점마다 따라간다. 계획은 둘이다. 기존 것을 바꾸는 계획은 변경 대상 표이고, 새로 만들거나 잇는 계획은 구분 표의 신규·재사용·연결 줄이다(변경 대상 표에는 새로 만드는 것을 적지 않는다). step146(<code>readMarkdownTable</code>, <code>optional</code>)이 구분 표를 읽고 step147(<code>joinLists</code>)이 두 계획에 든 행동 ID를 모은다. step140(<code>joinLists</code>)이 어느 계획에도 없는 행동은 <em>그대로 되나</em>, 규칙 행동은 <em>옆의 건</em>(이미 물은 행동은 뺌), 요청 전체는 <em>요청한 결과</em>로 시나리오를 만들고, step141(<code>sm-scenario-walk-agent</code>, <code>forEach</code>)이 시나리오마다 그 관점의 Skill(<code>sm/lenses/…</code>)만 붙여 판정한다. step142가 결과를 펼치고, 사람이 정할 <strong>안 됨</strong>은 step143·144가 <code>결정 필요 사항</code>에 올린다. 그대로 되나의 <strong>안 됨</strong>은 step145의 <code>fix</code>가 계획에 넣고(기존 것을 바꾸면 변경 대상 표, 새로 만들면 구분 표의 신규 줄과 신규 절) step98부터 다시 본다. step141은 구분 표도 <code>kinds</code>로 받아, 새로 만들기로 한 화면·기능을 "계획에 없다"고 보지 않는다. <strong>확인 못 함</strong>과 실패는 관점과 상관없이 영향도 승인 화면에 알림으로 보인다.</li>
-<li><strong>step99 <code>33-영향 후보 모으기</code></strong> — <code>knowledgeImpactAll</code>이 대상마다 dstone-knowledge 영향도를 돌리고, 대상이 쓰는 테이블을 읽는 곳까지 따라간다. 진입점 클래스·화면·클래스 단위 묶음(C-ID)으로 모으되, 두 개 이상의 진입점·화면이 거치는 메소드는 클래스별 &#39;공통 메소드 묶음&#39;으로 떼어 한 번만 판정하게 하고(진입점 묶음엔 그 C-ID만 남긴다) 거리·신뢰도 순으로 40묶음(LOW는 15)까지만 판정 대상으로 두고, 나머지는 &#39;판정하지 않은 후보&#39;로, 분석이 잇지 못했을 수 있는 곳(리플렉션 등)은 건수와 예시로 <code>02-3.impact-candidates.md</code>에 적는다. 실패하면 이유를 <code>state.impactCandidatesError</code>에 두고, step100이 빈 판정을 남겨 지난 바퀴의 판정이 남지 않게 한다.</li>
-<li><strong>step100 <code>34-영향 후보 판정</code></strong> — <code>sm-impact-judge-agent</code>가 묶음마다(병렬) 수정 필요 / 회귀만 / 무관과 근거(파일:줄), 수정 필요면 고칠 것을 낸다. LOW 후보는 연결이 코드에 실제로 있는지부터 보고, 확신이 없으면 수정 필요 쪽으로 판정한다. 상태·구분 칸에 새 값이 생기면 기존 값으로 거르는 조건이 새 값의 행을 맞게 다루는지도 본다. 사람의 결정(<code>history</code>)에 C-ID가 있으면 그대로 따른다. 판정을 끝내지 못한 묶음은 실패로 기록된다(<code>state.impactJudgeRecords</code>).</li>
-<li><strong>step101~103</strong> — 수정 필요만 골라 <code>state.impactMustChange</code>에 두고, 판정 문서 <code>02-4.impact-judgement.md</code>(판정 못 함 포함)와 승인 화면 요약(<code>state.impactDigest</code>: 수정 필요와 판정 못 함만)을 그린다.</li>
+<li><strong>step99 <code>33-영향 후보 모으기</code></strong> — <code>knowledgeImpactAll</code>이 대상마다 dstone-knowledge 영향도를 돌리고, 대상이 쓰는 테이블을 읽는 곳까지 따라간다. 진입점 클래스·화면·클래스 단위 묶음(C-ID)으로 모으되, 두 개 이상의 진입점·화면이 거치는 메소드는 클래스별 &#39;공통 메소드 묶음&#39;으로 떼어 한 번만 판정하게 하고(진입점 묶음엔 그 C-ID만 남긴다) 거리·신뢰도 순으로 40묶음(LOW는 15)까지만 판정 대상으로 두고, 나머지는 &#39;판정하지 않은 후보&#39;로, 분석이 잇지 못했을 수 있는 곳(리플렉션 등)은 건수와 예시로 <code>02-3.impact-candidates.md</code>에 적는다. 실패하면 이유를 <code>state.impactCandidatesError</code>에 두고, step165가 빈 목록을 만들어 지난 바퀴의 판정이 남지 않게 한다.</li>
+<li><strong>step165, step100, step166 <code>34-영향 후보 판정</code></strong> — 한 번만 판정하면 물어야 할 것을 3번 중 1번쯤 놓쳐서, 같은 후보를 세 번 따로 판정하고 합친다. step165(<code>joinLists</code>)가 후보 목록을 세 번 이어 붙여 <code>state.impactJudgeItems</code>를 만들고, step100(<code>sm-impact-judge-agent</code>)이 그 항목마다(병렬) 수정 필요 / 사람이 정함 / 회귀만 / 무관과 근거(파일:줄)를 낸다. 수정 필요면 고칠 것을, 동작이 달라지는데 맞는지 요구와 결정에 말이 없으면 <strong>사람이 정함</strong>과 질문 목록(<code>questions</code>: 파일:줄과 질문 한 줄)을 낸다. LOW 후보는 연결이 코드에 실제로 있는지부터 보고, 상태·구분 칸에 새 값이 생기면 기존 값으로 거르는 조건이 새 값의 행을 맞게 다루는지도 본다. 사람의 결정(<code>history</code>)에 C-ID가 있으면 그대로 따른다. 판정을 끝내지 못한 항목은 실패로 기록된다(<code>state.impactJudgeVotes</code>). step166(<code>pickByKey</code>)이 후보(<code>item.id</code>)마다 수정 필요, 사람이 정함, 회귀만, 무관 순으로 앞선 판정 하나만 남겨 <code>state.impactJudgeRecords</code>에 둔다.</li>
+<li><strong>step101, 167, 168, 158, 102, 103</strong> — 수정 필요만 골라 <code>state.impactMustChange</code>에 둔다. step167(<code>joinLists</code>)이 세 번의 판정이 낸 질문을 <code>state.impactQuestions</code>로 모으고, step168(<code>replaceInFile</code>)이 영향도분석서의 <code>결정 필요 사항</code>에 '영향 후보 확인 — 파일:줄' 항목으로 올린다. step158(<code>syncDecisions</code>, 주제 <code>impact</code>)이 같은 곳의 질문을 한 항목으로 합치고, 이미 답한 질문은 다시 열지 않는다. 판정 문서 <code>02-4.impact-judgement.md</code>(판정 못 함 포함)와 승인 화면 요약(<code>state.impactDigest</code>: 수정 필요와 판정 못 함만)을 그린다.</li>
 <li><strong>그 뒤</strong> — 영향도 승인에서 판정이 다르면 [영향도 수정]에 C-ID와 함께 적는다. 다시 step78 → step98로 와서 모으고 판정한다. 설계(step12)는 판정 문서를 <code>impact_judgement</code>로 받아 수정 필요 후보를 설계하고 C-ID를 남긴다. step50(<code>requiredTexts</code>)이 설계서에 없는 수정 필요 C-ID를 찾으면 그 step의 <code>fix</code>가 &#39;결정 필요 사항&#39;에 적는다. 회귀만 후보는 설계서의 회귀 테스트 대상으로 간다.</li>
 </ul>
 <h3 id="구간-d-본뜰-기능의-코드-모으기--step10-step46step49">구간 D. 본뜰 기능의 코드 모으기 — step10, step46~step49</h3>
@@ -1856,8 +1876,8 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td><code>sm-requirement-analyze-reviewer-agent</code></td><td>2.1.0</td><td>step05</td><td>low</td><td>—</td><td>빠짐·왜곡 판정만</td></tr>
 <tr><td><code>sm-analyze-impact-agent</code></td><td>2.11.0</td><td>step08</td><td>high</td><td>40</td><td>요청 항목마다 구분(신규/변경/재사용·연결/해당 없음), 어디를 고치고 어디에 영향이</td></tr>
 <tr><td><code>sm-scenario-walk-agent</code></td><td>1.3.0</td><td>step141</td><td>medium</td><td>10 / 14 / 20 (step이 정함)</td><td>계획대로 고쳤을 때 한 상황이 어떻게 되는지 코드를 읽어 따라감(관점은 Skill로)</td></tr>
-<tr><td><code>sm-impact-judge-agent</code></td><td>1.5.1</td><td>step100</td><td>medium</td><td>12</td><td>영향 후보 묶음마다 수정 필요 / 회귀만 / 무관 판정</td></tr>
-<tr><td><code>sm-architect-agent</code></td><td>3.2.1</td><td>step12</td><td>medium</td><td>50</td><td>그대로 구현할 수 있는 설계서(행동 ID별)</td></tr>
+<tr><td><code>sm-impact-judge-agent</code></td><td>1.6.0</td><td>step100</td><td>medium</td><td>12</td><td>영향 후보 묶음마다 수정 필요 / 사람이 정함 / 회귀만 / 무관 판정(묶음마다 세 번)</td></tr>
+<tr><td><code>sm-architect-agent</code></td><td>3.3.0</td><td>step12</td><td>medium</td><td>50</td><td>그대로 구현할 수 있는 설계서(행동 ID별)</td></tr>
 <tr><td><code>sm-developer-agent</code></td><td>2.17.0</td><td>step17, 68, 53의 fix, 57, 76</td><td>medium</td><td>120</td><td>설계서대로 dev-resources에</td></tr>
 <tr><td><code>sm-side-effect-check-agent</code></td><td>1.0.0</td><td>step127</td><td>medium</td><td>12</td><td>고친 코드 때문에 요청하지 않은 동작이 바뀌는지</td></tr>
 <tr><td><code>sm-change-reviewer-agent</code></td><td>1.0.1</td><td>step74</td><td>medium</td><td>15</td><td>바뀐 코드가 의견을 해결하는지 검토</td></tr>
@@ -1893,6 +1913,7 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td><code>deleteDir</code></td><td>step16</td><td>폴더 삭제</td></tr>
 <tr><td><code>containsValue</code></td><td>step28, 30, 36, 54, 75</td><td><code>true</code> / <code>false</code></td></tr>
 <tr><td><code>filterList</code></td><td>step65</td><td>조건에 맞게 거른 목록(PASS가 아닌 검증 결과)</td></tr>
+<tr><td><code>pickByKey</code></td><td>step166</td><td>같은 key의 항목 가운데 <code>order</code>에서 앞선 값 하나씩(후보마다 판정 하나)</td></tr>
 <tr><td><code>mergeByKey</code></td><td>step62, 63, 71, 72</td><td>지난 목록에 이번 목록을 key로 겹친 목록(넘기는 것이 없으면 빈 목록)</td></tr>
 <tr><td><code>routeValue</code></td><td>step43, 64</td><td>값 그대로(승인의 결정) → <code>routes</code>가 고름</td></tr>
 <tr><td><code>checkBuild</code></td><td>step18, 77</td><td>Java 컴파일 → JSP 컴파일 → 화면 빌드를 차례로 보고 <code>{java, jsp, front}</code>, 실패하면 처음 실패한 확인의 오류</td></tr>
@@ -1970,8 +1991,9 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td><code>openDecisions</code></td><td>step133</td><td>140, 143</td><td>이미 올라온 결정 필요 사항(같은 질문을 다시 올리지 않는 데 씀)</td></tr>
 <tr><td><code>scenarios</code>, <code>walkChecks</code>, <code>walkResults</code>, <code>walkFindings</code>, <code>walkCheck</code></td><td>step140~145</td><td>141, 142, 143, 144, 145, 09</td><td>따라가 볼 시나리오, 시나리오마다의 답, 펼친 결과, 사람에게 물을 것, 계획에 빠진 것 검사 결과</td></tr>
 <tr><td><code>walkError</code>, <code>walkFixError</code></td><td>step140~145</td><td>09</td><td>따라가 보기와 그 고치기의 실패 사유</td></tr>
-<tr><td><code>impactCandidates</code>, <code>impactCandidatesError</code></td><td>step99, 98</td><td>98, 100, 102, 103, 09</td><td>영향 후보 묶음과 모으지 못한 사유</td></tr>
-<tr><td><code>impactJudgeRecords</code>, <code>impactMustChange</code>, <code>impactJudgementText</code>, <code>impactDigest</code></td><td>step100~103</td><td>101, 102, 103, 09, 12, 50</td><td>후보별 판정, 수정 필요 후보, 판정 문서 글, 승인 화면 요약</td></tr>
+<tr><td><code>impactCandidates</code>, <code>impactCandidatesError</code></td><td>step99, 98</td><td>98, 165, 100, 102, 103, 09</td><td>영향 후보 묶음과 모으지 못한 사유</td></tr>
+<tr><td><code>impactJudgeItems</code>, <code>impactJudgeVotes</code>, <code>impactQuestions</code></td><td>step165, 100, 167</td><td>100, 166, 168</td><td>세 번씩 판정할 후보 목록, 판정 세 줄씩의 기록, 판정이 낸 질문</td></tr>
+<tr><td><code>impactJudgeRecords</code>, <code>impactMustChange</code>, <code>impactJudgementText</code>, <code>impactDigest</code></td><td>step166, 101~103</td><td>101, 102, 103, 09, 12, 50</td><td>후보별 판정, 수정 필요 후보, 판정 문서 글, 승인 화면 요약</td></tr>
 <tr><td><code>impactFixError</code>, <code>specFixError</code>, <code>designFixError</code>, <code>devFixError</code></td><td>각 검사 step의 fix</td><td>06, 09, 13, 19</td><td>고치기 Agent가 실패한 사유</td></tr>
 <tr><td><code>designBasisDiff</code></td><td>step115</td><td>13, 37</td><td>설계서를 쓴 뒤 앞 문서에서 바뀐 줄</td></tr>
 <tr><td><code>sourceDiff</code>, <code>sideEffect</code>, <code>sideEffectScope</code>, <code>sideEffectContent</code>, <code>sideEffectError</code></td><td>step126~131</td><td>19, 127, 128, 129</td><td>개발이 바꾼 줄, 동작 변화 확인 결과, 개발완료 승인에 보일 경고, 확인하지 못한 사유</td></tr>
@@ -2131,9 +2153,14 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step94</td><td>15-승인에 보일 명세 요약 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>B</td><td>step04</td><td>step04</td></tr>
 <tr><td>step95</td><td>07-이어받은 요구 명세 읽기</td><td>TOOL</td><td><code>readJson</code></td><td>B</td><td>step84</td><td>step03</td></tr>
 <tr><td>step98</td><td>22-변경 대상 표 읽기</td><td>TOOL</td><td><code>readMarkdownTable</code></td><td>C-2</td><td>step104</td><td>step09</td></tr>
-<tr><td>step99</td><td>33-영향 후보 모으기</td><td>TOOL</td><td><code>knowledgeImpactAll</code></td><td>C-2</td><td>step100</td><td>step100</td></tr>
-<tr><td>step100</td><td>34-영향 후보 판정</td><td>AGENT</td><td><code>sm-impact-judge-agent</code></td><td>C-2</td><td>step101</td><td>step101</td></tr>
-<tr><td>step101</td><td>35-수정 필요 후보 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step102</td><td>step102</td></tr>
+<tr><td>step99</td><td>33-영향 후보 모으기</td><td>TOOL</td><td><code>knowledgeImpactAll</code></td><td>C-2</td><td>step165</td><td>step165</td></tr>
+<tr><td>step165</td><td>34-1-후보마다 세 번 볼 목록 만들기</td><td>TOOL</td><td><code>joinLists</code></td><td>C-2</td><td>step100</td><td>step100</td></tr>
+<tr><td>step100</td><td>34-영향 후보 판정</td><td>AGENT</td><td><code>sm-impact-judge-agent</code></td><td>C-2</td><td>step166</td><td>step166</td></tr>
+<tr><td>step166</td><td>34-2-후보마다 판정 하나로 모으기</td><td>TOOL</td><td><code>pickByKey</code></td><td>C-2</td><td>step101</td><td>step101</td></tr>
+<tr><td>step101</td><td>35-수정 필요 후보 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>C-2</td><td>step167</td><td>step167</td></tr>
+<tr><td>step167</td><td>35-1-영향 후보에서 사람이 정할 것 모으기</td><td>TOOL</td><td><code>joinLists</code></td><td>C-2</td><td>step168</td><td>step168</td></tr>
+<tr><td>step168</td><td>35-2-새 질문을 결정 필요 사항에 올리기</td><td>TOOL</td><td><code>replaceInFile</code></td><td>C-2</td><td>step158</td><td>step158</td></tr>
+<tr><td>step158</td><td>35-3-올린 결정 합치기</td><td>TOOL</td><td><code>syncDecisions</code></td><td>C-2</td><td>step102</td><td>step102</td></tr>
 <tr><td>step102</td><td>36-영향 판정 문서 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>C-2</td><td>step103</td><td>step103</td></tr>
 <tr><td>step103</td><td>37-승인에 보일 영향 판정 요약 그리기</td><td>TOOL</td><td><code>renderTemplate</code></td><td>C-2</td><td>step09</td><td>step09</td></tr>
 <tr><td>step104</td><td>23-변경 대상 검사</td><td>TOOL</td><td><code>knowledgeCheckTargets</code></td><td>C-2</td><td>step133</td><td>step133</td></tr>

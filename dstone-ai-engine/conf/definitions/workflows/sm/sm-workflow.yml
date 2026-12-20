@@ -12,7 +12,7 @@
 #                승인하는 사람이 볼 수 있게 참고 기능 코드를 한 번 모음(step78, 79)
 #   22~37  영향 후보      '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 fix로 다시 씀) → 검사(step104, 걸리면 fix로 표 고침)
 #                → 시나리오 따라가 보기(step133, 146, 147, 140, 141 forEach, 142~145: 사람이 정할 것은 '결정 필요 사항'에 올리고, 계획에 빠진 것은 fix로 더함)
-#                → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 판정(step100, forEach)
+#                → 대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 세 번 판정해 하나로 모으고(step100, forEach) 사람이 정할 것은 결정 필요 사항에 올리기
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103)
 #   38~39  영향도 승인    승인(step09, 요구 명세 승인을 겸함) → 읽기(step10)
 #   40~42  참고 기능      영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음(step46, 48, 49)
@@ -177,7 +177,7 @@
 #   step99(knowledgeImpactAll)가 대상마다 dstone-knowledge 영향도를 돌리고, 대상이 쓰는 테이블을 읽는 곳까지 따라가
 #   진입점 클래스·화면·클래스 단위의 후보 묶음(C-ID)으로 모아 02-3.impact-candidates.md에 씁니다. 거리·신뢰도 순으로 상한(40묶음, LOW 15)까지만 판정하고
 #   나머지는 '판정하지 않은 후보'로 남깁니다. 분석이 잇지 못했을 수 있는 곳(리플렉션 등)의 건수와 예시도 적습니다.
-#   step100(sm-impact-judge-agent, forEach)이 후보마다 수정 필요 / 회귀만 / 무관을 냅니다. LOW 후보는 호출이 실제로 있는지부터 봅니다.
+#   step100(sm-impact-judge-agent, forEach)이 후보마다 수정 필요 / 사람이 정함 / 회귀만 / 무관을 냅니다(같은 후보를 세 번 보고 step166이 하나로 모읍니다. 한 번만 보면 물어야 할 것을 3번 중 1번쯤 놓칩니다). LOW 후보는 호출이 실제로 있는지부터 봅니다.
 #   판정을 끝내지 못한 후보는 '판정 못 함'으로 문서와 승인 화면에 남깁니다(step102, 103). 찾는 일을 Agent의 재량에 두지 않으려는 구조입니다.
 #   [영향도 수정]·[요구사항 수정] 뒤에도 step78 → step98로 와서 다시 모으고 판정합니다. 사람의 말은 history로 판정 Agent에 갑니다.
 #   설계(step12)는 판정 문서를 impact_judgement로 받아 '수정 필요' 후보를 설계하고 C-ID를 남깁니다. step50이 빠진 C-ID를 찾아
@@ -215,7 +215,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.8.0
+version: 4.9.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -850,6 +850,7 @@ steps:
       topics:
         - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
+        - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
       # 문서를 쓴 Agent의 임시안은 사람이 정한 것이 아니다. 따라가 보는 Agent에게 보이면 "이미 올라옴"으로 넘겨 버려 뺀다
       omitOtherOpen: true
     save: openDecisions
@@ -1032,23 +1033,6 @@ steps:
 
         - ${item}
     saveError: walkError
-    next: step158
-    onFailure: step158
-
-  - id: step158
-    name: 31-1-올린 결정 합치기
-    type: TOOL
-    tool: syncDecisions
-    with:
-      filePath: ${input}/${state.now}/02.impact.md
-      ledgerPath: ${input}/${state.now}/decisions.json
-      heading: 결정 필요 사항
-      confirmedHeading: 확정한 결정
-      history: ${decisions:}
-      aboutPattern: '(B-\d+)'
-      topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
-        - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
     next: step145
     onFailure: step145
 
@@ -1115,6 +1099,20 @@ steps:
       outputFile: ${input}/${state.now}/02-3.impact-candidates.md
     save: impactCandidates
     saveError: impactCandidatesError
+    next: step165
+    onFailure: step165
+
+  # 판정은 한 번으로 흔들린다(같은 후보에서 3번 중 1번은 물어야 할 것을 놓침). 같은 후보를 세 번 따로 보고 합친다(2026-12-20)
+  - id: step165
+    name: 34-1-후보마다 세 번 볼 목록 만들기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.impactCandidates.candidates:}
+        - list: ${state.impactCandidates.candidates:}
+        - list: ${state.impactCandidates.candidates:}
+    save: impactJudgeItems
     next: step100
     onFailure: step100
 
@@ -1122,7 +1120,7 @@ steps:
     name: 34-영향 후보 판정
     type: AGENT
     agent: sm-impact-judge-agent
-    forEach: ${state.impactCandidates.candidates}
+    forEach: ${state.impactJudgeItems}
     with:
       project_id: ${state.projectId}
       source_dir: ${state.projectRevision.sourceRoot}
@@ -1131,7 +1129,20 @@ steps:
       candidate: ${item.brief}
       changes: ${state.impactCandidates.changeText}
       history: ${decisions:}
-    saveEach: impactJudgeRecords
+    saveEach: impactJudgeVotes
+    next: step166
+    onFailure: step166
+
+  - id: step166
+    name: 34-2-후보마다 판정 하나로 모으기
+    type: TOOL
+    tool: pickByKey
+    with:
+      list: ${state.impactJudgeVotes}
+      key: item.id
+      field: result.verdict
+      order: [수정 필요, 사람이 정함, 회귀만, 무관]
+    save: impactJudgeRecords
     next: step101
     onFailure: step101
 
@@ -1144,6 +1155,55 @@ steps:
       where:
         result.verdict: 수정 필요
     save: impactMustChange
+    next: step167
+    onFailure: step167
+
+  # 세 번의 판정이 낸 질문을 모두 모은다. 같은 곳(at)의 질문은 step168 뒤의 합치기가 한 항목으로 만든다
+  - id: step167
+    name: 35-1-영향 후보에서 사람이 정할 것 모으기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.impactJudgeVotes}
+          where:
+            success: true
+          pick: result.questions
+          spread: true
+    save: impactQuestions
+    next: step168
+    onFailure: step168
+
+  - id: step168
+    name: 35-2-새 질문을 결정 필요 사항에 올리기
+    type: TOOL
+    tool: replaceInFile
+    forEach: ${state.impactQuestions}
+    with:
+      filePath: ${input}/${state.now}/02.impact.md
+      oldText: "## 결정 필요 사항"
+      newText: |-
+        ## 결정 필요 사항
+
+        - 영향 후보 확인 — ${item.at} — ${item.question}
+    next: step158
+    onFailure: step158
+
+  - id: step158
+    name: 35-3-올린 결정 합치기
+    type: TOOL
+    tool: syncDecisions
+    with:
+      filePath: ${input}/${state.now}/02.impact.md
+      ledgerPath: ${input}/${state.now}/decisions.json
+      heading: 결정 필요 사항
+      confirmedHeading: 확정한 결정
+      history: ${decisions:}
+      aboutPattern: '(B-\d+)'
+      topics:
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
+        - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step102
     onFailure: step102
 
@@ -1162,7 +1222,7 @@ steps:
         # 영향 후보 판정
 
         - 이 문서는 영향도분석서의 '변경 대상' 표로 기존 프로그램의 영향 후보를 모으고(02-3.impact-candidates.md) 후보마다 판정한 것입니다.
-        - 판정: 수정 필요 = 그대로 두면 틀린 값이나 오류가 나서 함께 고친다, 회귀만 = 동작은 그대로이고 확인만 한다, 무관 = 관계가 없다
+        - 판정: 수정 필요 = 그대로 두면 틀린 값이나 오류가 나서 함께 고친다, 사람이 정함 = 동작이 달라지는데 맞는지 요구에 말이 없어 결정 필요 사항으로 올렸다, 회귀만 = 동작은 그대로이고 확인만 한다, 무관 = 관계가 없다
         - 판정이 다르면 승인 화면의 [영향도 수정]에 후보 ID와 함께 적으세요(예 - "C-03은 수정 필요, C-07은 무관").
         {{#summary}}
         - {{{summary}}}
@@ -1269,6 +1329,7 @@ steps:
       topics:
         - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
+        - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step10
     onFailure: step10
 
@@ -1403,6 +1464,7 @@ steps:
       topics:
         - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
+        - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step14
     onFailure: step14
 
@@ -2286,6 +2348,7 @@ steps:
       topics:
         - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
+        - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step13
     onFailure: step13
 
@@ -2641,7 +2704,10 @@ state:
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)
   impactCandidatesError: 변경 대상 표를 읽거나 영향 후보를 모으지 못한 이유(step98, 99)
-  impactJudgeRecords: 영향 후보 판정의 반복마다 {item(후보), result(판정), error, success}(step100의 saveEach)
+  impactJudgeItems: 세 번씩 판정할 후보 목록(step165)
+  impactJudgeVotes: 영향 후보 판정의 반복마다 {item(후보), result(판정), error, success}(step100의 saveEach). 후보마다 세 줄
+  impactJudgeRecords: 후보마다 하나로 모은 판정 기록(step166)
+  impactQuestions: 판정이 낸 질문 {at(파일:줄), question}(step167)
   impactMustChange: 수정 필요로 판정된 후보의 판정 기록(step101). 설계 뒤 검사(step50)가 설계서에 C-ID가 있는지 본다
   impactJudgementText: 영향 후보 판정 문서(02-4)의 내용(step102). 설계 Agent에 넘긴다
   impactDigest: 영향도 승인(step09)에 보일 판정 요약(step103)

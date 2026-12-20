@@ -928,7 +928,30 @@ document.addEventListener("DOMContentLoaded", function () {
 		return result;
 	}
 
-	/** 답한 내용을 반영하는 결정. 요구 쪽에 하나라도 답했으면 요구사항 수정(영향도까지 함께 고쳐진다) */
+	/**
+	 * 문서를 고칠 것이 없는 답인지. 기본안은 문서에 이미 적혀 있어, 그대로 두겠다는 답으로 다시 분석하면 시간만 든다.
+	 * "기본안대로 하되 …"처럼 덧붙인 말이 있으면 고칠 것이 있는 답이라, 글 전체가 맞을 때만 그렇게 본다
+	 */
+	function keepsDocument(answer) {
+		return /^(?:\(답하지 않음\)\s*)?(?:문서에 적힌\s*)?기본안(?:\(임시안\))?\s*대로(?:\s*(?:합니다|진행합니다|해 ?주세요))?\.?$/.test(answer)
+			|| /^이번에는 정하지 않습니다\.(?:\s*결정 필요 사항에 남겨 주세요\.)?$/.test(answer);
+	}
+
+	/** 이번에 적은 것이 모두 문서를 고칠 것이 없는 답인지. 의견이 있거나 적은 답이 없으면 아니다 */
+	function nothingToRevise() {
+		var answers = [];
+		(decisions ? decisions.primary.concat(decisions.others) : []).forEach(function (one) {
+			one.items.forEach(function (item) {
+				var value = (input.answers[answerKey(one, item)] || "").trim();
+				if (value) {
+					answers.push(value);
+				}
+			});
+		});
+		return !input.comment.trim() && answers.length > 0 && answers.every(keepsDocument);
+	}
+
+	/** 답한 내용을 반영하는 결정. 요구 쪽에 하나라도 답했으면 요구사항 수정(영향도까지 함께 고쳐진다). 기본안대로 둔 답은 고칠 것이 없어 보지 않는다 */
 	function fittingRoute() {
 		if (!isGrouped()) {
 			return null;
@@ -936,7 +959,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		var route = null;
 		var answers = answeredBefore();
 		arranged().open.forEach(function (entry) {
-			if (!answers[itemTitle(entry.item)] && (input.answers[answerKey(entry.one, entry.item)] || "").trim()) {
+			var value = (input.answers[answerKey(entry.one, entry.item)] || "").trim();
+			if (!answers[itemTitle(entry.item)] && value && !keepsDocument(value)) {
 				route = isSpecItem(entry.one, entry.item) || route === SPEC_ROUTE ? SPEC_ROUTE : IMPACT_ROUTE;
 			}
 		});
@@ -958,7 +982,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				return;
 			}
 			section.appendChild(el("div", { "class": "sm-decision-group" }, [el("div", { "class": "sm-decision-group-head" }, [
-				el("b", { text: group[1] + " " + members.length + "건" }), el("span", { text: "답하면 → [" + group[2] + "]" })])]
+				el("b", { text: group[1] + " " + members.length + "건" }), el("span", { text: "기본안과 다르게 답하면 → [" + group[2] + "]" })])]
 				.concat(members.map(function (entry) { return decisionCard(entry.one, entry.item, number++, editable); }))));
 		});
 	}
@@ -1405,6 +1429,11 @@ document.addEventListener("DOMContentLoaded", function () {
 				Sm.toast("무엇을 고칠지 의견이나 결정 필요 사항의 답을 적어 주십시오.");
 				return;
 			}
+			// 기본안은 문서에 이미 있고 본 실행이 답 없는 항목을 기본안으로 정하므로, 검토용 실행에서는 다시 분석할 것이 없다
+			if (review && (run.reviseDecisions || []).indexOf(choice) >= 0 && nothingToRevise()) {
+				Sm.toast("기본안대로 두는 답은 문서에 이미 적혀 있어 고칠 것이 없습니다. 다 보았으면 [검토 화면으로 돌아가기]를 눌러 주십시오.");
+				return;
+			}
 			var info = OUTCOME[outcome.kind] || OUTCOME.FORWARD;
 			var lines = [el("p", {}, [el("b", { text: "'" + choice + "'" }), "(으)로 보냅니다. " + info[0] + "."])];
 			if (!stop) {
@@ -1422,6 +1451,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 			if (!body && (outcome.kind === "LOOP" || outcome.kind === "BACK")) {
 				lines.push(el("div", { "class": "sm-warn", text: "의견이 비어 있습니다. 무엇을 고칠지 모른 채 다시 작업합니다." }));
+			}
+			if (nothingToRevise() && startOf(choice) >= 0) {
+				lines.push(el("div", { "class": "sm-warn", text: "적은 답이 모두 기본안대로라 문서에서 고칠 것이 없습니다. 이대로 진행하는 결정을 고르면 다시 분석하지 않고 넘어갑니다." }));
 			}
 			if (body && receiver === "끝(END)") {
 				lines.push("이 결정 뒤에는 이어지는 작업이 없어, 적은 내용은 기록으로만 남습니다.");

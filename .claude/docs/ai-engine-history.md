@@ -221,3 +221,11 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - `syncDecisions`가 항목 아래의 `==>> 답`을 읽어 확정한다. `diffFiles`에 `items`(바뀐 항목 목록)를 더했다. step37·38은 diff 대신 이것을 받고, 근거·데이터 범위·질문 절은 비교하지 않는다.
 - `RunawayRetryAdvisor`: 되풀이한 라운드는 추론 세기를 한 단계 낮춰 작은 상한 → 원래 상한 순서로 한 번씩 다시 부른다(openai 옵션만).
 - 원인과 재현 결과는 `ai-engine-tuning.md` 같은 날짜 절. 전체 테스트 668건 실패 0(건너뜀 60).
+
+## 2026-12-20 영향 후보 판정에 '사람이 정함', 세 번 판정해 합치기 (sm-workflow 4.9.0, impact-judge 1.6.0, architect 3.3.0)
+- 왜: 새 값이나 새 규칙 때문에 동작이 달라지는데 맞는지 요구에 말이 없는 후보는 고를 칸이 없었다. 같은 입력에서 판정이 '수정 필요'와 '회귀만'을 오갔다. 또 한 번만 판정하면 물어야 할 것을 3번 중 1번쯤 놓쳐서, 후보마다 세 번 따로 판정하고 합친다.
+- 판정에 '사람이 정함'이 생겼다(수정 필요 / 사람이 정함 / 회귀만 / 무관). 판정은 질문 목록 `questions`(`at` 파일:줄, `question`)도 낸다. 판정 Agent의 `softMaxTokens`는 30000에서 16000으로 낮췄다(정상 라운드 최대 8247토큰). 설계 Agent(architect 3.3.0)는 '사람이 정함' 후보에 답이 있으면 따르고, 없으면 지금 동작을 두고 결정 필요 사항에 적는다.
+- 흐름: step99 → step165(34-1, `joinLists`로 같은 목록 세 번) → step100(34, forEach, 결과 `impactJudgeVotes`) → step166(34-2, 새 범용 Tool `DataTool.pickByKey`로 후보마다 하나, 결과 `impactJudgeRecords`) → step101(35) → step167(35-1, 질문 모으기 `impactQuestions`) → step168(35-2, 결정 필요 사항에 올리기) → step158(35-3, 올린 결정 합치기) → step102.
+- step158은 전에 step144(31) 바로 뒤(31-1)에 있었는데 위 자리로 옮겼다. 이제 step144는 step145로 바로 간다.
+- `syncDecisions`의 `topics`에 `impact`('영향 후보 확인 — 파일:줄')를 더했다. 같은 곳의 질문은 한 항목이 되고, 이미 답한 질문은 다시 열리지 않는다.
+- `DataTool.pickByKey(list, key, field, order)`: 같은 key마다 order에서 앞선 값의 항목 하나만 남긴다(stepOnly, `@ReplaySafe`). 로직은 `DataLogic.pickByKey`.

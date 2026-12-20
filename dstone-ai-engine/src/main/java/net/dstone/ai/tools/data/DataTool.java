@@ -175,6 +175,18 @@ public class DataTool {
 		return DataLogic.mergeByKey(previous, items, key, mark);
 	}
 
+	/** 같은 것을 여러 번 판정한 목록에서 key마다 하나만 남깁니다(DataLogic.pickByKey). */
+	@ReplaySafe
+	@Tool(description = "목록에서 key 필드 값이 같은 항목마다 하나만 남겨 돌려준다. field 값이 order에서 앞선 항목을 고르고, 순서가 같으면 먼저 나온 항목이다. "
+		+ "order에 없는 값은 맨 뒤로 본다. 목록이 비었으면 빈 목록이다.")
+	public List<Object> pickByKey(
+			@ToolParam(required = false, description = "항목 목록") List<Object> list,
+			@ToolParam(description = "같은 항목인지 가리는 필드(a.b처럼 안쪽도 됨)") String key,
+			@ToolParam(description = "견줄 값이 있는 필드(a.b처럼 안쪽도 됨)") String field,
+			@ToolParam(description = "먼저 고를 값부터 적은 순서") List<String> order) {
+		return DataLogic.pickByKey(list, key, field, order);
+	}
+
 	/** 줄 실행 기록을 key마다 PASS, FAIL, BLOCKED 하나로 모읍니다(DataLogic.judgeLines). */
 	@ReplaySafe
 	@Tool(description = "차례로 실행한 줄 기록({item, result{done, matched, observed, problem}, error, success}) 목록을 key 필드 값마다 판정 하나 {id, task, result(PASS|FAIL|BLOCKED), steps, evidence, blockedReason}로 모은다. "

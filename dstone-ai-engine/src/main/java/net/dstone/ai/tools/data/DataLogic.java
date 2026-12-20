@@ -488,6 +488,47 @@ public final class DataLogic {
 
 	/**
 	 * <pre>
+	 * key 값이 같은 항목 가운데 하나만 남깁니다. 같은 것을 여러 번 판정한 결과를 하나로 모을 때 씁니다.
+	 *   - field 값이 order에서 앞선 항목을 고릅니다. 순서가 같으면 먼저 나온 항목입니다.
+	 *   - order에 없는 값(비었거나 모르는 값)은 맨 뒤로 봅니다. 그런 항목뿐이면 그 가운데 첫 항목이 남습니다.
+	 *   - 결과는 key가 처음 나온 순서입니다. key가 비어 있는 항목은 모두 남습니다.
+	 * </pre>
+	 *
+	 * @param list  항목 목록
+	 * @param key   같은 항목인지 가리는 필드(a.b처럼 안쪽도 됨)
+	 * @param field 견줄 값이 있는 필드(a.b처럼 안쪽도 됨)
+	 * @param order 먼저 고를 값부터 적은 순서
+	 */
+	public static List<Object> pickByKey(List<Object> list, String key, String field, List<String> order) {
+		Map<String, Integer> places = new LinkedHashMap<>();
+		List<Object> result = new ArrayList<>();
+		for (Object item : list == null ? List.of() : list) {
+			if (item == null) {
+				continue;
+			}
+			String id = keyOf(item, key);
+			Integer place = id.isEmpty() ? null : places.get(id);
+			if (place == null) {
+				if (!id.isEmpty()) {
+					places.put(id, result.size());
+				}
+				result.add(item);
+			} else if (rankOf(item, field, order) < rankOf(result.get(place), field, order)) {
+				result.set(place, item);
+			}
+		}
+		return result;
+	}
+
+	/** 항목의 field 값이 order에서 몇 번째인지. 없으면 맨 뒤 */
+	private static int rankOf(Object item, String field, List<String> order) {
+		Object value = get(item, field);
+		int rank = isEmpty(value) ? -1 : order.indexOf(text(value));
+		return rank < 0 ? order.size() : rank;
+	}
+
+	/**
+	 * <pre>
 	 * 순서대로 실행한 줄 기록(forEach의 saveEach: {item, result, error, success})을 key 값마다 판정 하나로 모읍니다.
 	 * 줄의 답은 {done, matched, observed, problem}입니다.
 	 *   FAIL     끝까지 한 줄 가운데 확인할 것과 다른 줄이 있음

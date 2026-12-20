@@ -48,6 +48,22 @@ class DataLogicJoinListsTest {
 		assertThat(DataLogic.joinLists(parts)).hasSize(3);
 	}
 
+	@Test
+	void 같은_키에서_순서가_앞선_값_하나만_남긴다() {
+		List<Object> votes = List.of(
+			Map.of("item", Map.of("id", "C-01"), "error", "실패"),
+			Map.of("item", Map.of("id", "C-02"), "result", Map.of("verdict", "낮음", "no", 1)),
+			Map.of("item", Map.of("id", "C-01"), "result", Map.of("verdict", "낮음")),
+			Map.of("item", Map.of("id", "C-02"), "result", Map.of("verdict", "높음", "no", 2)),
+			Map.of("item", Map.of("id", "C-02"), "result", Map.of("verdict", "높음", "no", 3)),
+			Map.of("item", Map.of("id", "C-03"), "error", "실패"));
+
+		List<Object> picked = DataLogic.pickByKey(votes, "item.id", "result.verdict", List.of("높음", "낮음"));
+
+		assertThat(picked).containsExactly(votes.get(2), votes.get(3), votes.get(5));
+		assertThat(DataLogic.pickByKey(null, "id", "v", List.of())).isEmpty();
+	}
+
 	private static Map<String, Object> behavior(String id, String kind) {
 		Map<String, Object> map = new LinkedHashMap<>();
 		map.put("id", id);
