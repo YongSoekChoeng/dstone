@@ -64,6 +64,13 @@
          WHERE EXECUTION_ID = #{executionId}
     </update>
 
+    <!-- 되돌릴 때 "지금 정의로 다시 시작"을 고른 경우에만 부른다. updateExecution은 묶음 id를 건드리지 않는다 -->
+    <update id="updateDefinitionSet" parameterType="java.util.Map">
+        UPDATE AI_WORKFLOW_EXECUTION
+           SET DEFINITION_SET_ID = #{definitionSetId, jdbcType=VARCHAR}
+         WHERE EXECUTION_ID = #{executionId}
+    </update>
+
     <!-- 대기열이 꽉 차서 받지 못한 새 실행을 지운다. 아직 아무 step도 돌지 않아 이력이나 파일 기록이 없다 -->
     <delete id="deleteQueued" parameterType="string">
         DELETE FROM AI_WORKFLOW_EXECUTION

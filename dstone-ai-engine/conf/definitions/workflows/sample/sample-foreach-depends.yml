@@ -1,0 +1,43 @@
+# sequential: true인 forEach의 dependsOn(기댄 앞 항목이 어긋나면 건너뛰기)을 확인하는 테스트용 Workflow입니다. LLM을 부르지 않습니다.
+#
+# 항목은 {name, needs, bad}입니다. needs는 기대는 앞 항목의 순번(1부터, 쉼표로. 없으면 비우거나 '없음')이고,
+# bad: true인 항목은 검사에 걸려 ok가 false가 됩니다(step은 실패가 아닙니다).
+# 기댄 항목의 ok가 false면 그 항목은 실행하지 않고, 뒤 항목은 계속 봅니다.
+#
+# 호출 예: workflowId: sample-foreach-depends
+#          input     : {"rows": [{"name": "a", "needs": "없음", "bad": false}, {"name": "b", "needs": "1", "bad": true}, {"name": "c", "needs": "2", "bad": false}]}
+#          → 셋째는 둘째가 어긋나 건너뜁니다.
+id: sample-foreach-depends
+version: 1.0.0
+description: forEach dependsOn 확인용 테스트 Workflow - 기댄 앞 항목이 어긋난 항목은 건너뛴다.
+input:
+  rows(array, 검사할 항목):
+    name: string
+    needs: string
+    bad: boolean
+settings:
+  maxIterations: 5
+state:
+  checks: 항목마다 검사 결과
+  rows: 항목마다 무엇으로 돌았고 어떻게 됐는지(건너뛴 항목 포함)
+return: ${state.checks}
+steps:
+
+  - id: checkEach
+    type: TOOL
+    tool: checkData
+    forEach: ${input.rows}
+    sequential: true
+    dependsOn:
+      field: needs
+      require: [ok]
+    with:
+      rules:
+        - rule: none
+          list: ["${item}"]
+          where: { bad: true }
+          message: 어긋난 항목
+    save: checks
+    saveEach: rows
+    next: END
+    onFailure: FAIL

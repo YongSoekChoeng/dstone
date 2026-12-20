@@ -77,6 +77,11 @@ public class InMemoryWorkFlowExecutionStore extends WorkFlowExecutionStore {
 	}
 
 	@Override
+	public void updateWithDefinitionSet(WorkFlowExecution execution) {
+		this.update(execution);
+	}
+
+	@Override
 	public synchronized void deleteQueued(String executionId) {
 		if (this.executions.containsKey(executionId) && this.find(executionId).status() == WorkFlowExecutionStatus.QUEUED) {
 			this.executions.remove(executionId);

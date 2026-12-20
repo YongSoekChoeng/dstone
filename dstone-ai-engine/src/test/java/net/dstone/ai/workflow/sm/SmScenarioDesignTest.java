@@ -44,6 +44,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		Map<String, Object> row = new LinkedHashMap<String, Object>();
 		row.put("line", Integer.valueOf(line));
 		row.put("behavior", "B-01");
+		row.put("kind", "확인");
 		row.put("screen", "화면" + line);
 		row.put("task", "[버튼] " + line);
 		row.put("expect", "확인 " + line);
@@ -79,8 +80,8 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		assertThat(Files.exists(doc)).isTrue();
 		String text = Files.readString(doc, StandardCharsets.UTF_8);
 		assertThat(text).contains("## 확인 순서표");
-		assertThat(text).contains("| 1 | B-01 | 화면1 | [버튼] 1 | 확인 1 | 없음 | 근거 |");
-		assertThat(text).contains("| 2 | B-01 | 화면2 | [버튼] 2 | 확인 2 | 1 | 근거 |");
+		assertThat(text).contains("| 1 | B-01 | 확인 | 화면1 | [버튼] 1 | 확인 1 | 없음 | 근거 |");
+		assertThat(text).contains("| 2 | B-01 | 확인 | 화면2 | [버튼] 2 | 확인 2 | 1 | 근거 |");
 	}
 
 	private static Map<String, Object> line(int no, String behavior, boolean done, boolean matched) {

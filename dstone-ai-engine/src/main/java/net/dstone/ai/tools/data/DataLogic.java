@@ -500,6 +500,19 @@ public final class DataLogic {
 	 * @param omitBlocked true면 BLOCKED 항목은 빼고 돌려줍니다(다른 확인 수단에 맡길 때)
 	 */
 	public static List<Object> judgeLines(List<?> lines, String key, boolean omitBlocked) {
+		return judgeLines(lines, key, omitBlocked, null, null);
+	}
+
+	/**
+	 * <pre>
+	 * judgeLines()와 같고, 준비 줄을 가릴 수 있습니다. prepareField 값이 prepareValue인 줄은 재료를 만들거나 있는지 보는 줄이라,
+	 * 어긋나면(했는데 다르게 나왔으면) FAIL이 아니라 못 한 줄(BLOCKED)입니다. 확인 줄이 어긋날 때만 FAIL입니다.
+	 * 인자가 없거나 줄에 그 칸이 없으면 확인 줄입니다. 확인 줄이 하나도 없는 항목은 PASS가 될 수 없습니다.
+	 * expected는 확인 줄의 item.expect를 줄 번호와 함께 이은 글입니다.
+	 * </pre>
+	 */
+	public static List<Object> judgeLines(List<?> lines, String key, boolean omitBlocked, String prepareField, String prepareValue) {
+		boolean prepares = prepareField != null && !prepareField.isBlank() && prepareValue != null && !prepareValue.isBlank();
 		Map<String, List<Object>> groups = new LinkedHashMap<>();
 		for (Object line : lines == null ? List.of() : lines) {
 			String id = line == null ? "" : keyOf(line, key);
@@ -518,6 +531,8 @@ public final class DataLogic {
 			List<String> steps = new ArrayList<>();
 			List<String> evidence = new ArrayList<>();
 			List<String> blocked = new ArrayList<>();
+			List<String> expected = new ArrayList<>();
+			boolean checked = false;
 			for (Object line : group.getValue()) {
 				String number = text(get(line, "item.line"));
 				boolean done = "true".equals(text(get(line, "result.done")));
@@ -529,12 +544,27 @@ public final class DataLogic {
 				}
 				steps.add(number + "번 줄: " + text(get(line, "item.task")));
 				evidence.add(number + "번 줄: " + observed + (problem.isEmpty() ? "" : " (" + problem + ")"));
+				boolean preparing = prepares && text(get(line, prepareField)).strip().equals(prepareValue.strip());
+				if (!preparing) {
+					checked = true;
+					String expect = text(get(line, "item.expect"));
+					if (!expect.isEmpty()) {
+						expected.add(number + "번 줄: " + expect);
+					}
+				}
 				if (!done) {
 					notDone = true;
 					blocked.add(number + "번 줄: " + problem);
+				} else if (!matched && preparing) {
+					notDone = true;
+					blocked.add(number + "번 줄: 준비가 되지 않았습니다" + (problem.isEmpty() ? (observed.isEmpty() ? "" : " - " + observed) : " - " + problem));
 				} else if (!matched) {
 					mismatch = true;
 				}
+			}
+			if (!checked) {
+				notDone = true;
+				blocked.add("확인하는 줄이 없어 통과라고 할 수 없습니다.");
 			}
 			String verdict = mismatch ? "FAIL" : (notDone ? "BLOCKED" : "PASS");
 			if (omitBlocked && "BLOCKED".equals(verdict)) {
@@ -546,6 +576,7 @@ public final class DataLogic {
 			record.put("result", verdict);
 			record.put("steps", String.join("\n", steps));
 			record.put("evidence", String.join("\n", evidence));
+			record.put("expected", String.join("\n", expected));
 			if ("BLOCKED".equals(verdict)) {
 				record.put("blockedReason", String.join("\n", blocked));
 			}

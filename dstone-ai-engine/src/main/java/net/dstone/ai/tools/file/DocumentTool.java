@@ -142,6 +142,7 @@ public class DocumentTool {
 	 *   예전처럼 칸 순서로 담으면, 모델이 칸 하나를 더하거나 순서를 바꿀 때 값이 엉뚱한 키에 들어가도 아무도 모릅니다.
 	 * - columns를 비우면 머리줄의 글자가 키입니다.
 	 * - 제목은 FileTool.readMarkdownSection과 같은 방법으로 찾습니다(번호·강조·끝 괄호를 붙인 제목도 찾음).
+	 * - optionalColumns에 적은 키는 그 칸이 표에 없어도 실패하지 않고 빈 글자입니다(칸을 나중에 더해 옛 문서에는 없는 경우).
 	 * - 칸 안의 \|는 | 로 읽고, 칸 전체를 감싼 `백틱`과 **강조**는 뗍니다. 모든 칸이 비었거나 '-'인 줄은 건너뜁니다.
 	 * - 제목이나 표가 없으면 실패입니다. optional이 true면 빈 목록입니다(파일을 못 읽는 것과 칸이 없는 것은 그대로 실패).
 	 *   반드시 있어야 하는 표는 optional을 두지 말고, 실패를 받아 Agent에게 고치게 하거나 사람에게 보이세요.
@@ -149,12 +150,13 @@ public class DocumentTool {
 	 */
 	@ReplaySafe(read = { "fileFullPath" })
 	@Tool(description = "Markdown 문서에서 제목 heading('#' 제외) 아래의 첫 표를 줄마다 맵 하나인 목록으로 돌려준다. columns에 {키: 머리줄 이름}을 주면 머리줄 이름으로 칸을 찾아 그 키로 담고, "
-		+ "그 칸이 표에 없으면 실패한다. 비우면 머리줄 글자를 키로 쓴다. optional이 true면 제목이나 표가 없어도 빈 목록을 돌려준다.")
+		+ "그 칸이 표에 없으면 실패한다(optionalColumns에 적은 키는 빈 글자). 비우면 머리줄 글자를 키로 쓴다. optional이 true면 제목이나 표가 없어도 빈 목록을 돌려준다.")
 	public Object readMarkdownTable(
 			@ToolParam(description = "Markdown 파일의 절대경로") String fileFullPath,
 			@ToolParam(description = "표가 있는 절의 제목. '#'는 빼고 적는다") String heading,
 			@ToolParam(required = false, description = "키 → 머리줄 이름. 예: {id: ID, kind: 종류}. 비우면 머리줄 글자를 키로 쓴다") Map<String, String> columns,
-			@ToolParam(required = false, description = "제목이나 표가 없어도 되면 true") Boolean optional) {
+			@ToolParam(required = false, description = "제목이나 표가 없어도 되면 true") Boolean optional,
+			@ToolParam(required = false, description = "columns의 키 가운데 표에 그 칸이 없어도 되는 것(빈 글자가 된다)") List<String> optionalColumns) {
 		String section = this.fileTool.readMarkdownSection(fileFullPath, heading, Boolean.TRUE);
 		if (section.startsWith("실패")) {
 			return failure(section.substring(section.indexOf(':') + 1).trim());
@@ -176,10 +178,13 @@ public class DocumentTool {
 				}
 			}
 		} else {
+			List<String> absent = new ArrayList<String>();
 			List<String> missing = new ArrayList<String>();
 			for (Map.Entry<String, String> column : columns.entrySet()) {
 				int found = findColumn(header, column.getValue());
-				if (found < 0) {
+				if (found < 0 && optionalColumns != null && optionalColumns.contains(column.getKey())) {
+					absent.add(column.getKey());
+				} else if (found < 0) {
 					missing.add(column.getValue());
 				} else {
 					index.put(column.getKey(), Integer.valueOf(found));
@@ -188,6 +193,10 @@ public class DocumentTool {
 			if (!missing.isEmpty()) {
 				return failure("'" + heading + "' 표에 " + missing + " 칸이 없습니다. 표의 머리줄: " + header + " (" + fileFullPath + ")");
 			}
+			// 없어도 되는 칸은 -1로 두면 빈 글자로 담긴다
+			for (String key : absent) {
+				index.put(key, Integer.valueOf(-1));
+			}
 		}
 		List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
 		for (int r = 0; r < body.size(); r++) {
@@ -195,7 +204,7 @@ public class DocumentTool {
 			Map<String, Object> row = new LinkedHashMap<String, Object>();
 			for (Map.Entry<String, Integer> entry : index.entrySet()) {
 				int c = entry.getValue().intValue();
-				row.put(entry.getKey(), c < cells.size() ? cells.get(c) : "");
+				row.put(entry.getKey(), c >= 0 && c < cells.size() ? cells.get(c) : "");
 			}
 			rows.add(row);
 		}

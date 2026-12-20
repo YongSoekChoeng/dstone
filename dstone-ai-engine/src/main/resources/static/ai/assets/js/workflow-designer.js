@@ -44,10 +44,10 @@ var DstoneAiDesigner = (function () {
 
 	/** step 종류별로 오른쪽 설정 칸에 보여 줄 항목(순서대로) */
 	var STEP_FIELDS = {
-		AGENT: ["agent", "with", "forEach", "itemVariable", "sequential", "save", "saveError", "saveInput", "saveEach", "memory", "limit.max", "limit.scope", "limit.over"],
-		SUPERVISOR: ["agent", "with", "forEach", "itemVariable", "sequential", "save", "saveError", "saveInput", "saveEach", "memory"],
+		AGENT: ["agent", "with", "forEach", "itemVariable", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "memory", "limit.max", "limit.scope", "limit.over"],
+		SUPERVISOR: ["agent", "with", "forEach", "itemVariable", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "memory"],
 		ROUTER: ["agent", "with", "save", "saveError", "saveInput", "memory"],
-		TOOL: ["tool", "with", "forEach", "itemVariable", "sequential", "save", "saveError", "saveInput", "saveEach", "limit.max", "limit.scope", "limit.over"],
+		TOOL: ["tool", "with", "forEach", "itemVariable", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "limit.max", "limit.scope", "limit.over"],
 		APPROVAL: ["approval.artifact", "approval.approverRole", "approval.requireCommentOnReject", "save"]
 	};
 
@@ -59,6 +59,8 @@ var DstoneAiDesigner = (function () {
 		forEach: "목록 하나를 표현식으로. 예: ${state.files} (항목마다 따로 실행)",
 		itemVariable: "항목을 읽을 이름(기본 item → ${item})",
 		sequential: "true면 forEach를 동시에 돌리지 않고 순서대로 하나씩(앞이 실패하면 멈춤, 앞 결과는 ${previous})",
+		"dependsOn.field": "항목이 기대는 앞 항목의 순번(1부터, 쉼표로)을 적은 칸. sequential일 때만",
+		"dependsOn.require": "앞 항목의 결과에서 모두 true여야 하는 칸(쉼표로). 아니면 건너뜀",
 		save: "결과를 저장할 state 이름",
 		saveError: "실패 이유를 저장할 state 이름",
 		saveInput: "받은 입력을 저장할 state 이름",
@@ -4769,6 +4771,8 @@ var DstoneAiDesigner = (function () {
 				html += row(key, "", "<label class=\"wd-check\"><input type=\"checkbox\" data-step=\"" + key + "\"" + (value ? " checked" : "") + " /> " + escapeHtml(FIELD_HELP[key]) + "</label>");
 			} else if (key.indexOf("save") === 0) {
 				html += row(key, FIELD_HELP[key], "<input type=\"text\" list=\"wd-state-names\" data-step=\"" + key + "\" value=\"" + escapeHtml(value === undefined ? "" : String(value)) + "\" />");
+			} else if (key === "dependsOn.require") {
+				html += row(key, FIELD_HELP[key], "<input type=\"text\" data-step=\"" + key + "\" value=\"" + escapeHtml(Array.isArray(value) ? value.join(", ") : "") + "\" />");
 			} else {
 				html += row(key, FIELD_HELP[key], "<input type=\"text\" data-step=\"" + key + "\" value=\"" + escapeHtml(value === undefined ? "" : valueToText(value)) + "\" />");
 			}
@@ -4798,6 +4802,13 @@ var DstoneAiDesigner = (function () {
 						showMessage("error", "with - " + e.message);
 						return;
 					}
+				} else if (key === "dependsOn.require") {
+					var names = input.value.split(",").map(function (v) {
+						return v.trim();
+					}).filter(function (v) {
+						return v !== "";
+					});
+					value = names.length > 0 ? names : undefined;
 				} else if (key === "limit.max" && input.value.trim() !== "" && /^\d+$/.test(input.value.trim())) {
 					// 횟수는 숫자로 저장한다(글자 "2"로 두면 YAML에 따옴표가 붙는다)
 					value = parseInt(input.value.trim(), 10);

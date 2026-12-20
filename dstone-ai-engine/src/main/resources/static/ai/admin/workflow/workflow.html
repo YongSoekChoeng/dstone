@@ -133,6 +133,7 @@
 						<div><dt>시작한 사람</dt><dd id="workflow-admin-detail-requester">-</dd></div>
 						<div><dt>시작</dt><dd id="wa-head-created">-</dd></div>
 						<div><dt>걸린 시간</dt><dd id="wa-head-elapsed">-</dd></div>
+						<div><dt>정의</dt><dd id="wa-head-definition">-</dd></div>
 					</dl>
 					<!-- step 흐름 카드. 카드를 누르면 그 step의 마지막 기록을 고른다 -->
 					<div class="wa-flow">
@@ -260,6 +261,10 @@
 										<summary></summary>
 										<ul></ul>
 									</details>
+									<!-- 실행이 시작할 때의 정의가 지금 정의와 다를 때만 보인다 -->
+									<label id="workflow-admin-rewind-latest-label" class="wa-rewind-clear" style="display:none;">
+										<input type="checkbox" id="workflow-admin-rewind-latest" /> <span>지금 정의로 다시 시작</span>
+									</label>
 									<label id="workflow-admin-rewind-clear-label" class="wa-rewind-clear" style="display:none;">
 										<input type="checkbox" id="workflow-admin-rewind-clear" /> <span></span>
 									</label>

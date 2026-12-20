@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -81,6 +82,8 @@ public class WorkFlowExecutionController extends BaseController {
 
 	/** 위 설정을 적지 않았을 때 쓰는 값입니다. */
 	private static final int DEFAULT_MAX_VALUE_CHARS = 2000;
+
+	private static final String LATEST_DENIED = "지금 정의로 다시 시작은 관리자만 고를 수 있습니다.";
 
 	/** 목록 한 페이지에 담을 수 있는 최대 건수입니다. */
 	private static final int MAX_PAGE_SIZE = 100;
@@ -232,12 +235,17 @@ public class WorkFlowExecutionController extends BaseController {
 	 *
 	 * @param executionId 실행 id
 	 * @param fromStep    다시 시작할 step의 id(실행 기록에 있는 step)
+	 * @param latestDefinition true면 지금 정의로 다시 시작할 때의 모습(관리자만)
 	 */
 	@GetMapping("/{executionId}/rewind")
-	public RewindPoint rewindPoint(@PathVariable String executionId, @RequestParam String fromStep, HttpServletRequest servletRequest) {
+	public RewindPoint rewindPoint(@PathVariable String executionId, @RequestParam String fromStep, @RequestParam(defaultValue = "false") boolean latestDefinition,
+		HttpServletRequest servletRequest) {
 		WorkFlowExecution execution = this.workFlowExecutionService.find(executionId);
 		this.executionAccess.checkRead(servletRequest, execution);
-		return this.workFlowExecutionService.rewindPoint(execution, fromStep);
+		if (latestDefinition && !canChooseDefinition(servletRequest)) {
+			return RewindPoint.blocked(fromStep, LATEST_DENIED);
+		}
+		return this.workFlowExecutionService.rewindPoint(execution, fromStep, latestDefinition);
 	}
 
 	/**
@@ -248,14 +256,17 @@ public class WorkFlowExecutionController extends BaseController {
 	 * </pre>
 	 *
 	 * @param executionId 실행 id
-	 * @param request     {fromStep, clearState}
+	 * @param request     {fromStep, clearState, latestDefinition}
 	 * @param servletRequest 요청한 사용자를 읽을 HTTP 요청입니다(남의 실행이면 403).
 	 */
 	@PostMapping("/{executionId}/rewind")
 	public ResponseEntity<Object> rewind(@PathVariable String executionId, @RequestBody WorkFlowRewindRequest request, HttpServletRequest servletRequest) {
 		try {
 			this.executionAccess.checkOperate(servletRequest, this.workFlowExecutionService.find(executionId));
-			WorkFlowExecution execution = this.workFlowExecutionService.rewind(executionId, request.fromStep(), request.clear());
+			if (request.latest() && !canChooseDefinition(servletRequest)) {
+				throw new ResponseStatusException(HttpStatus.FORBIDDEN, LATEST_DENIED);
+			}
+			WorkFlowExecution execution = this.workFlowExecutionService.rewind(executionId, request.fromStep(), request.clear(), request.latest());
 			return ResponseEntity.ok((Object) this.detailOf(execution, this.maxValueChars()));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
@@ -363,6 +374,11 @@ public class WorkFlowExecutionController extends BaseController {
 		}
 	}
 
+	/** 정의를 고르는 일은 운영자의 일이라, 관리자와 화면 사용자가 없는 API 호출만 허용합니다. */
+	private static boolean canChooseDefinition(HttpServletRequest request) {
+		return RequesterContext.userOf(request) == null || RequesterContext.isAdmin(request);
+	}
+
 	/** 거절 사유를 화면이 읽을 수 있게 본문에 담습니다(기본 오류 응답에는 사유가 빠집니다). */
 	private ResponseEntity<Object> rejected(ResponseStatusException e) {
 		Map<String, Object> body = new LinkedHashMap<String, Object>();
@@ -377,7 +393,7 @@ public class WorkFlowExecutionController extends BaseController {
 		List<StepHistoryEntry> history = this.workFlowExecutionService.history(executionId);
 		return WorkFlowExecutionDetail.from(execution, history, this.workFlowExecutionService.pendingApproval(execution),
 			this.workFlowExecutionService.isPauseRequested(executionId), this.workFlowExecutionService.resumePoint(execution), maxValueChars,
-			this.workFlowExecutionService.approvalMap(execution, history));
+			this.workFlowExecutionService.approvalMap(execution, history), this.workFlowExecutionService.definitionState(execution));
 	}
 
 	/** 설정에서 글자 수 한도를 읽습니다. 적혀 있지 않으면 기본값을 씁니다(0이면 줄이지 않습니다). */

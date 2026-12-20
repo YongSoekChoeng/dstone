@@ -153,7 +153,7 @@ class DocumentToolTest {
 		columns.put("kind", "종류");
 		columns.put("target", "대상");
 		columns.put("change", "바뀌는 것");
-		Object rows = tool.readMarkdownTable(doc.toString(), "변경 대상", columns, null);
+		Object rows = tool.readMarkdownTable(doc.toString(), "변경 대상", columns, null, null);
 		assertThat(rows).isInstanceOf(List.class);
 		List<?> list = (List<?>) rows;
 		assertThat(list).hasSize(2);
@@ -161,13 +161,13 @@ class DocumentToolTest {
 		assertThat(((Map<?, ?>) list.get(1)).get("target")).isEqualTo("a.B#save");
 
 		// columns를 비우면 머리줄 글자가 키다
-		Object byHeader = tool.readMarkdownTable(doc.toString(), "변경 대상", null, null);
+		Object byHeader = tool.readMarkdownTable(doc.toString(), "변경 대상", null, null, null);
 		assertThat(((Map<?, ?>) ((List<?>) byHeader).get(0)).get("종류")).isEqualTo("TABLE");
 
 		// 표가 없는 절: optional이면 빈 목록, 아니면 실패
-		assertThat(tool.readMarkdownTable(doc.toString(), "결정 필요 사항", null, Boolean.TRUE)).isEqualTo(List.of());
-		assertThat(((Map<?, ?>) tool.readMarkdownTable(doc.toString(), "결정 필요 사항", null, null)).get("success")).isEqualTo(false);
-		assertThat(tool.readMarkdownTable(doc.toString(), "없는 절", null, Boolean.TRUE)).isEqualTo(List.of());
+		assertThat(tool.readMarkdownTable(doc.toString(), "결정 필요 사항", null, Boolean.TRUE, null)).isEqualTo(List.of());
+		assertThat(((Map<?, ?>) tool.readMarkdownTable(doc.toString(), "결정 필요 사항", null, null, null)).get("success")).isEqualTo(false);
+		assertThat(tool.readMarkdownTable(doc.toString(), "없는 절", null, Boolean.TRUE, null)).isEqualTo(List.of());
 	}
 
 	@Test
@@ -180,14 +180,26 @@ class DocumentToolTest {
 		columns.put("kind", "종류");
 		columns.put("change", "바뀌는것");
 
-		Object rows = tool.readMarkdownTable(doc.toString(), "변경 대상", columns, null);
+		Object rows = tool.readMarkdownTable(doc.toString(), "변경 대상", columns, null, null);
 		assertThat(((List<?>) rows).get(0)).isEqualTo(Map.of("id", "T-01", "kind", "METHOD", "change", "증액 반영"));
 
 		// 칸이 없으면 optional이어도 실패이고, 어느 칸이 없는지와 표의 머리줄을 알려 준다
 		columns.put("target", "대상");
-		Map<?, ?> failed = (Map<?, ?>) tool.readMarkdownTable(doc.toString(), "변경 대상", columns, Boolean.TRUE);
+		Map<?, ?> failed = (Map<?, ?>) tool.readMarkdownTable(doc.toString(), "변경 대상", columns, Boolean.TRUE, null);
 		assertThat(failed.get("success")).isEqualTo(false);
 		assertThat(String.valueOf(failed.get("message"))).contains("[대상] 칸이 없습니다").contains("종류, ID, 설명(참고)");
+	}
+
+	@Test
+	void 없어도_되는_칸은_표에_없으면_빈_글자다() throws Exception {
+		Path doc = Files.createTempFile("table", ".md");
+		Files.writeString(doc, "## 순서\n\n| 순번 | 할 일 |\n|---|---|\n| 1 | 연다 |\n");
+		DocumentTool tool = this.tool();
+		Map<String, String> columns = Map.of("line", "순번", "kind", "구분");
+		Object rows = tool.readMarkdownTable(doc.toString(), "순서", columns, null, List.of("kind"));
+		assertThat(((Map<?, ?>) ((List<?>) rows).get(0)).get("kind")).isEqualTo("");
+		assertThat(((Map<?, ?>) tool.readMarkdownTable(doc.toString(), "순서", columns, null, null)).get("success")).isEqualTo(false);
+		Files.delete(doc);
 	}
 
 }

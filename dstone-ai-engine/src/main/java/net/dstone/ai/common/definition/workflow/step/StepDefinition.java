@@ -361,6 +361,33 @@ public sealed interface StepDefinition
 	}
 
 	/**
+	 * forEach의 dependsOn을 돌려줍니다. 적지 않았거나 forEach를 쓸 수 없는 종류(ROUTER/APPROVAL)면 null입니다.
+	 *
+	 * @param step 확인할 step
+	 */
+	static ForEachDependsOn dependsOnOf(StepDefinition step) {
+		ForEachDependsOn dependsOn;
+		switch (step) {
+			case AgentStepDefinition agent:
+				dependsOn = agent.dependsOn();
+				break;
+			case SupervisorStepDefinition supervisor:
+				dependsOn = supervisor.dependsOn();
+				break;
+			case ToolStepDefinition tool:
+				dependsOn = tool.dependsOn();
+				break;
+			case RouterStepDefinition router:
+				dependsOn = null;
+				break;
+			case ApprovalStepDefinition approval:
+				dependsOn = null;
+				break;
+		}
+		return dependsOn;
+	}
+
+	/**
 	 * <pre>
 	 * step이 이전 대화를 기억하는지(memory: true) 돌려줍니다.
 	 * 비워뒀거나 LLM을 부르지 않는 종류(TOOL/APPROVAL)면 false입니다.

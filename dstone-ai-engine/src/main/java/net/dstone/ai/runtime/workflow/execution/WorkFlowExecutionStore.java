@@ -10,8 +10,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
+
+import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
@@ -81,6 +87,13 @@ public class WorkFlowExecutionStore extends BaseDao {
 	@Autowired(required = false)
 	private List<ExecutionParticipants> participantProviders = new ArrayList<ExecutionParticipants>();
 
+	private TransactionTemplate tx;
+
+	@Autowired
+	public void setDataSource(DataSource dataSource) {
+		this.tx = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+	}
+
 	/** 새 실행 상태를 한 행으로 저장합니다. 이 인스턴스가 맡은 실행으로 적습니다. @param execution 새로 저장할 실행 상태입니다. */
 	public void insert(WorkFlowExecution execution) {
 		Map<String, Object> param = this.executionParam(execution);
@@ -97,6 +110,22 @@ public class WorkFlowExecutionStore extends BaseDao {
 	/** 기존에 저장된 실행 상태를 최신 상태로 덮어씁니다. @param execution 덮어쓸 최신 실행 상태입니다. */
 	public void update(WorkFlowExecution execution) {
 		this.sqlSessionCommon.update(NS + "updateExecution", this.executionParam(execution));
+	}
+
+	/**
+	 * 상태를 덮어쓰면서 실행이 쓸 정의 묶음 id도 함께 바꿉니다. 되돌릴 때 "지금 정의로 다시 시작"을 골랐을 때만 씁니다.
+	 * 둘 중 하나만 바뀌지 않게 한 트랜잭션으로 저장합니다.
+	 */
+	public void updateWithDefinitionSet(WorkFlowExecution execution) {
+		final Map<String, Object> param = this.executionParam(execution);
+		param.put("definitionSetId", execution.definitionSetId());
+		this.tx.executeWithoutResult(new Consumer<TransactionStatus>() {
+			@Override
+			public void accept(TransactionStatus status) {
+				WorkFlowExecutionStore.this.sqlSessionCommon.update(NS + "updateExecution", param);
+				WorkFlowExecutionStore.this.sqlSessionCommon.update(NS + "updateDefinitionSet", param);
+			}
+		});
 	}
 
 	/** insert와 update가 같이 쓰는 값: 실행이 진행되면서 바뀌는 것들입니다. */

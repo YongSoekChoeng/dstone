@@ -59,6 +59,7 @@ import net.dstone.ai.common.consts.StepType;
  * @param onFailure    (옵셔널)실패했을 때 갈 step의 id(또는 "FAIL")입니다.
  * @param forEach      (옵셔널)이 step을 항목마다 동시에 실행할 리스트의 표현식입니다(예: ${state.tree}).
  * @param itemVariable (옵셔널)forEach 반복 중 항목을 담을 변수 이름입니다. 비워두면 "item"이고 표현식에서 ${item}으로 씁니다.
+ * @param dependsOn    (옵셔널)sequential: true인 forEach에서, 기댄 앞 항목이 어긋났으면 건너뜁니다(ForEachDependsOn).
  * @param sequential   (옵셔널)true면 forEach를 동시에 돌리지 않고 목록 순서대로 하나씩 돌립니다. 앞 반복이 실패하면 거기서 멈추고 나머지는 실행하지 않습니다. 이번 반복 앞에서 끝난 반복들의 결과는 ${previous}로 읽습니다.
  * @param limit        (옵셔널)이 step을 몇 번까지 실행할지(StepLimit). 넘으면 실행하지 않고 limit.over로 갑니다.
  * @param fix          (옵셔널)검사 Tool이 문제를 찾으면 Agent에게 고치게 하고 다시 검사합니다(StepFix).
@@ -80,6 +81,7 @@ public record ToolStepDefinition(
 	, String forEach
 	, String itemVariable
 	, Boolean sequential
+	, ForEachDependsOn dependsOn
 	, StepLimit limit
 	, StepFix fix
 	, String read
@@ -102,7 +104,7 @@ public record ToolStepDefinition(
 			return null;
 		}
 		return new AgentStepDefinition(this.id + StepFix.ID_SUFFIX, this.fix.name(), this.fix.agent(), this.fix.input()
-			, this.fix.save(), this.fix.saveError(), null, null, null, null, null, null, null, null, null, null, null, null, null);
+			, this.fix.save(), this.fix.saveError(), null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 	}
 
 }

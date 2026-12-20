@@ -28,6 +28,7 @@ import net.dstone.ai.common.definition.agent.AgentDefinition;
 import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.definition.workflow.step.AgentStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
+import net.dstone.ai.common.definition.workflow.step.ForEachDependsOn;
 import net.dstone.ai.common.definition.workflow.step.RouterStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepLimit;
@@ -502,6 +503,15 @@ public class WorkFlowRegistry extends BaseObject {
 			}
 		} else if (StepDefinition.sequentialOf(step)) {
 			throw this.error(definition, step, "sequential: true는 forEach가 있는 step에서만 씁니다.");
+		}
+		ForEachDependsOn dependsOn = StepDefinition.dependsOnOf(step);
+		if (dependsOn != null) {
+			if (!StepDefinition.sequentialOf(step)) {
+				throw this.error(definition, step, "dependsOn은 sequential: true인 forEach step에서만 씁니다.");
+			}
+			if (StringUtil.isEmpty(dependsOn.field()) || dependsOn.require() == null || dependsOn.require().isEmpty()) {
+				throw this.error(definition, step, "dependsOn에는 field(항목의 칸)와 require(결과에서 true여야 하는 칸 목록)를 모두 적어야 합니다.");
+			}
 		}
 		switch (step) {
 			case AgentStepDefinition agentStep:

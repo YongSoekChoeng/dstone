@@ -178,12 +178,15 @@ public class DataTool {
 	/** 줄 실행 기록을 key마다 PASS, FAIL, BLOCKED 하나로 모읍니다(DataLogic.judgeLines). */
 	@ReplaySafe
 	@Tool(description = "차례로 실행한 줄 기록({item, result{done, matched, observed, problem}, error, success}) 목록을 key 필드 값마다 판정 하나 {id, task, result(PASS|FAIL|BLOCKED), steps, evidence, blockedReason}로 모은다. "
-		+ "다르게 나온 줄이 있으면 FAIL, 모두 하고 모두 맞으면 PASS, 그 밖은 BLOCKED다. omitBlocked가 true면 BLOCKED는 뺀다.")
+		+ "다르게 나온 줄이 있으면 FAIL, 모두 하고 모두 맞으면 PASS, 그 밖은 BLOCKED다. omitBlocked가 true면 BLOCKED는 뺀다. "
+		+ "prepareField와 prepareValue를 주면 그 값인 줄은 준비 줄이라 어긋나도 FAIL이 아니라 BLOCKED이고, 나머지 확인 줄이 하나도 없는 항목도 BLOCKED다. expected는 확인 줄의 item.expect를 모은 글이다.")
 	public List<Object> judgeLines(
 			@ToolParam(required = false, description = "줄 기록") List<Object> lines,
 			@ToolParam(description = "같은 항목인지 가리는 필드(예: item.behavior)") String key,
-			@ToolParam(required = false, description = "true면 BLOCKED 항목은 뺀다") Boolean omitBlocked) {
-		return DataLogic.judgeLines(lines, key, Boolean.TRUE.equals(omitBlocked));
+			@ToolParam(required = false, description = "true면 BLOCKED 항목은 뺀다") Boolean omitBlocked,
+			@ToolParam(required = false, description = "준비 줄인지 적힌 필드(예: item.kind)") String prepareField,
+			@ToolParam(required = false, description = "준비 줄을 뜻하는 값") String prepareValue) {
+		return DataLogic.judgeLines(lines, key, Boolean.TRUE.equals(omitBlocked), prepareField, prepareValue);
 	}
 
 	/**

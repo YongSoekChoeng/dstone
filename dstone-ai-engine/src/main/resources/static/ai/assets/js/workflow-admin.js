@@ -18,7 +18,11 @@ var DstoneAiWorkflowAdmin = (function () {
 
 	var controlEl, controlMessageEl, controlWarningsEl, controlStatusEl, pauseBtn, resumeBtn;
 	var docsBodyEl, docsAllEl, docsCountEl;
-	var rewindEl, rewindMessageEl, rewindWarningsEl, rewindFilesEl, rewindKeptEl, rewindClearLabelEl, rewindClearEl, rewindStatusEl, rewindRunBtn;
+	var rewindEl, rewindMessageEl, rewindWarningsEl, rewindFilesEl, rewindKeptEl, rewindClearLabelEl, rewindClearEl, rewindLatestLabelEl, rewindLatestEl, rewindStatusEl, rewindRunBtn;
+	var headDefinitionEl;
+	// 지금 보는 실행의 정의가 지금 정의와 다르면 true. [지금 정의로 다시 시작] 체크를 보일지 정한다.
+	var definitionOutdated = false;
+	var rewindStepId = null;
 	// 머리, 지금 할 일, 고른 step 구역
 	var headWorkflowEl, headCreatedEl, headElapsedEl, stripEl, stripTextEl;
 	var todoEl, todoTitleEl, todoReasonEl, historyCountEl;
@@ -137,6 +141,10 @@ var DstoneAiWorkflowAdmin = (function () {
 		rewindKeptEl = document.getElementById("workflow-admin-rewind-kept");
 		rewindClearLabelEl = document.getElementById("workflow-admin-rewind-clear-label");
 		rewindClearEl = document.getElementById("workflow-admin-rewind-clear");
+		rewindLatestLabelEl = document.getElementById("workflow-admin-rewind-latest-label");
+		rewindLatestEl = document.getElementById("workflow-admin-rewind-latest");
+		rewindLatestEl.addEventListener("change", loadRewindPoint);
+		headDefinitionEl = document.getElementById("wa-head-definition");
 		rewindStatusEl = document.getElementById("workflow-admin-rewind-status");
 		rewindRunBtn = document.getElementById("workflow-admin-rewind-run-btn");
 		rewindRunBtn.addEventListener("click", runRewind);
@@ -369,6 +377,9 @@ var DstoneAiWorkflowAdmin = (function () {
 		// 아직 돌고 있으면 지금까지, 멈췄거나 끝났으면 마지막 변경 시각까지
 		var end = isActive(detail.status) ? Date.now() : Date.parse(detail.updatedAt);
 		headElapsedEl.textContent = isNaN(start) || isNaN(end) ? "-" : durationText(Math.max(end - start, 0));
+		definitionOutdated = detail.definitionLatest === false;
+		headDefinitionEl.textContent = (detail.definitionVersion || "-")
+			+ (definitionOutdated ? " (지금 " + (detail.currentDefinitionVersion || "없음") + ")" : "");
 		renderStrip(detail);
 		renderGates(detail);
 	}
@@ -1313,8 +1324,19 @@ var DstoneAiWorkflowAdmin = (function () {
 
 	// 고른 step으로 되돌리면 무엇이 남고 무엇을 지울 수 있는지 엔진에 물어 패널에 보여 준다.
 	function openRewind(stepId) {
-		var executionId = activeExecutionId;
+		rewindStepId = stepId;
 		rewindEl.style.display = "";
+		rewindLatestEl.checked = false;
+		rewindLatestLabelEl.style.display = definitionOutdated ? "" : "none";
+		loadRewindPoint();
+		rewindEl.scrollIntoView({ block: "nearest" });
+	}
+
+	// 고른 step의 미리보기를 읽는다. [지금 정의로 다시 시작]을 바꾸면 다시 읽는다.
+	function loadRewindPoint() {
+		var executionId = activeExecutionId;
+		var stepId = rewindStepId;
+		var latest = rewindLatestEl.checked;
 		rewindMessageEl.textContent = stepLabel(stepId) + " step을 확인하는 중입니다...";
 		rewindWarningsEl.innerHTML = "";
 		rewindFilesEl.style.display = "none";
@@ -1323,9 +1345,9 @@ var DstoneAiWorkflowAdmin = (function () {
 		rewindStatusEl.textContent = "";
 		rewindRunBtn.disabled = true;
 		currentRewind = null;
-		DstoneAi.api("GET", DstoneAi.executionUrl(executionId, "/rewind?fromStep=" + encodeURIComponent(stepId)))
+		DstoneAi.api("GET", DstoneAi.executionUrl(executionId, "/rewind?fromStep=" + encodeURIComponent(stepId) + (latest ? "&latestDefinition=true" : "")))
 			.then(function (point) {
-				if (executionId !== activeExecutionId) {
+				if (executionId !== activeExecutionId || stepId !== rewindStepId || latest !== rewindLatestEl.checked) {
 					return;
 				}
 				renderRewind(point);
@@ -1333,7 +1355,6 @@ var DstoneAiWorkflowAdmin = (function () {
 			.catch(function (err) {
 				rewindMessageEl.textContent = "확인하지 못했습니다: " + err.message;
 			});
-		rewindEl.scrollIntoView({ block: "nearest" });
 	}
 
 	function renderRewind(point) {
@@ -1384,6 +1405,10 @@ var DstoneAiWorkflowAdmin = (function () {
 		var clear = rewindClearEl.checked && (point.savedNames || []).length > 0;
 		var message = point.fromStep + " step부터 다시 실행할까요?\n\n"
 			+ (clear ? "지울 state 값: " + point.savedNames.join(", ") : "state 값은 지우지 않습니다.");
+		var latest = rewindLatestEl.checked;
+		if (latest) {
+			message += "\n정의를 지금 것으로 바꿔 다시 시작합니다. 이 실행은 앞으로도 지금 정의로 돕니다.";
+		}
 		if ((point.deleteFiles || []).length > 0) {
 			message += "\n이 구간에서 새로 만든 파일 " + point.deleteFiles.length + "개를 실제로 지웁니다(되살릴 수 없습니다).";
 		}
@@ -1395,7 +1420,7 @@ var DstoneAiWorkflowAdmin = (function () {
 		}
 		rewindStatusEl.textContent = "요청 중입니다...";
 		rewindRunBtn.disabled = true;
-		DstoneAi.api("POST", DstoneAi.executionUrl(activeExecutionId, "/rewind"), { fromStep: point.fromStep, clearState: clear })
+		DstoneAi.api("POST", DstoneAi.executionUrl(activeExecutionId, "/rewind"), { fromStep: point.fromStep, clearState: clear, latestDefinition: latest })
 			.then(function (detail) {
 				closeRewind();
 				renderDetail(detail);

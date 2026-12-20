@@ -57,6 +57,13 @@ public final class WorkFlowContext {
 	 * @param context 실행 컨텍스트
 	 */
 	@SuppressWarnings("unchecked")
+	public static void setDefinitionVersion(Map<String, Object> context, String version) {
+		Object definition = context.get(Context.DEFINITION);
+		if (definition instanceof Map) {
+			((Map<String, Object>) definition).put("version", version);
+		}
+	}
+
 	public static String definitionVersion(Map<String, Object> context) {
 		Object definition = context.get(Context.DEFINITION);
 		Object version = definition instanceof Map ? ((Map<String, Object>) definition).get("version") : null;

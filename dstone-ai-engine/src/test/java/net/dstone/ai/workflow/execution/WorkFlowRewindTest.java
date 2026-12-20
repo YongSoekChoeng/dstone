@@ -9,7 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -19,6 +22,8 @@ import org.springframework.web.server.ResponseStatusException;
 import net.dstone.ai.api.dto.RewindPoint;
 import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
+import net.dstone.ai.runtime.definitionset.DefinitionSet;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowContext;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileEntry;
@@ -39,6 +44,9 @@ public class WorkFlowRewindTest extends WorkflowTestBase {
 
 	@Autowired
 	private WorkFlowFileStore workFlowFileStore;
+
+	@Autowired
+	private DefinitionSets definitionSets;
 
 	@TempDir
 	Path workDir;
@@ -219,6 +227,110 @@ public class WorkFlowRewindTest extends WorkflowTestBase {
 		java.util.Set<?> keys = ((java.util.Map<?, ?>) after).keySet();
 		assertThat(keys.contains("validate")).isTrue();
 		assertThat(keys.contains("now")).isFalse();
+	}
+
+	@Test
+	void 지금_정의가_바뀌어도_기본_되감기와_재개는_시작할_때의_묶음이다() throws Exception {
+		DefinitionSet before = this.definitionSets.current();
+		WorkFlowExecution done = this.run(TOOL_WORKFLOW, "SELECT 1 FROM dual");
+		WorkFlowExecution failed = this.run(TOOL_WORKFLOW, "SELEC 1 FROM dual");
+		try {
+			this.definitionSets.publish(this.changedToolChain(addedStep()));
+
+			assertThat(this.workFlowExecutionService.rewindPoint(done, "now").warnings()).contains("이 실행은 시작할 때의 정의(1.0.0)로 돕니다. 지금 정의는 1.1.0입니다.");
+			this.workFlowExecutionService.rewind(done.executionId(), "now", false);
+			WorkFlowExecution again = this.await(done.executionId());
+			assertThat(again.definitionSetId()).isEqualTo(before.id());
+			assertThat(this.stepIds(again)).containsExactly("validate", "now", "now");
+
+			this.workFlowExecutionService.resume(failed.executionId());
+			assertThat(this.await(failed.executionId()).definitionSetId()).isEqualTo(before.id());
+		} finally {
+			this.definitionSets.publish(before);
+		}
+	}
+
+	@Test
+	void 지금_정의로_다시_시작하면_묶음과_버전이_바뀌고_새_step이_돈다() throws Exception {
+		DefinitionSet before = this.definitionSets.current();
+		WorkFlowExecution done = this.run(TOOL_WORKFLOW, "SELECT 1 FROM dual");
+		try {
+			DefinitionSet changed = this.changedToolChain(addedStep());
+			this.definitionSets.publish(changed);
+			assertThat(this.workFlowExecutionService.definitionState(done).definitionLatest()).isFalse();
+
+			RewindPoint point = this.workFlowExecutionService.rewindPoint(done, "now", true);
+			assertThat(point.rewindable()).isTrue();
+			assertThat(point.warnings()).anyMatch(containing("checkedAgain"));
+
+			this.workFlowExecutionService.rewind(done.executionId(), "now", false, true);
+			WorkFlowExecution again = this.await(done.executionId());
+
+			assertThat(again.status()).isEqualTo(WorkFlowExecutionStatus.DONE);
+			assertThat(again.definitionSetId()).isEqualTo(changed.id());
+			assertThat(WorkFlowContext.definitionVersion(again.context())).isEqualTo("1.1.0");
+			assertThat(this.stepIds(again)).containsExactly("validate", "now", "now", "again");
+			assertThat(this.workFlowExecutionService.definitionState(again).definitionLatest()).isTrue();
+		} finally {
+			this.definitionSets.publish(before);
+		}
+	}
+
+	@Test
+	void 지금_정의에_없는_step으로는_다시_시작하지_않는다() {
+		DefinitionSet before = this.definitionSets.current();
+		WorkFlowExecution done = this.run(TOOL_WORKFLOW, "SELECT 1 FROM dual");
+		try {
+			Map<String, String> renamed = new HashMap<String, String>();
+			renamed.put("next: now", "next: later");
+			renamed.put("  - id: now", "  - id: later");
+			this.definitionSets.publish(this.changedToolChain(renamed));
+
+			assertThat(this.workFlowExecutionService.rewindPoint(done, "now", true).problem()).contains("지금 정의에 없어");
+			assertThatThrownBy(new org.assertj.core.api.ThrowableAssert.ThrowingCallable() {
+				@Override
+				public void call() {
+					WorkFlowRewindTest.this.workFlowExecutionService.rewind(done.executionId(), "now", true, true);
+				}
+			}).isInstanceOf(ResponseStatusException.class);
+			WorkFlowExecution stored = this.workFlowExecutionStore.find(done.executionId());
+			assertThat(stored.status()).isEqualTo(WorkFlowExecutionStatus.DONE);
+			assertThat(stored.definitionSetId()).isEqualTo(before.id());
+			assertThat(WorkFlowContext.state(stored.context())).containsKeys("validation", "checkedAt");
+		} finally {
+			this.definitionSets.publish(before);
+		}
+	}
+
+	/** now 뒤에 step 하나(again)를 더하고 버전을 올리는 고침입니다. */
+	private static Map<String, String> addedStep() {
+		Map<String, String> edits = new LinkedHashMap<String, String>();
+		edits.put("    save: checkedAt\n    next: END", "    save: checkedAt\n    next: again");
+		edits.put("  checkedAt:  now step의 결과", "  checkedAt:  now step의 결과\n  checkedAgain: again step의 결과");
+		edits.put("steps:\n", "steps:\n\n  - id: again\n    type: TOOL\n    tool: getCurrentDateTime\n    save: checkedAgain\n    next: END\n    onFailure: FAIL\n");
+		return edits;
+	}
+
+	/** sample-tool-chain-basic을 고쳐 버전 1.1.0인 묶음을 만듭니다(파일은 건드리지 않습니다). */
+	private DefinitionSet changedToolChain(Map<String, String> edits) {
+		String path = "workflows/sample/sample-tool-chain-basic.yml";
+		String text = this.definitionSets.current().files().get(path).replace("\r\n", "\n").replace("version: 1.0.0", "version: 1.1.0");
+		for (Map.Entry<String, String> edit : edits.entrySet()) {
+			assertThat(text).contains(edit.getKey());
+			text = text.replace(edit.getKey(), edit.getValue());
+		}
+		Map<String, String> changes = new HashMap<String, String>();
+		changes.put(path, text);
+		return this.definitionSets.build(changes, "DESIGNER", "되감기 시험");
+	}
+
+	private static java.util.function.Predicate<String> containing(final String part) {
+		return new java.util.function.Predicate<String>() {
+			@Override
+			public boolean test(String text) {
+				return text.contains(part);
+			}
+		};
 	}
 
 	private File touch(String name) throws Exception {

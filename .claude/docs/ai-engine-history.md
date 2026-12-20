@@ -202,3 +202,17 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 ## 2026-12-20 시나리오 지시 되돌림 (scenario-write 1.3.0)
 - 1.1.0·1.2.0 적용 뒤 첫 실행(REQ-20261218-001): 495초 뒤 `{"rows":[]}`. 3만·6만 토큰 생각이 두 번 끊겼고, 마지막 답은 "Here is the test scenario." 한 줄, DB 조회 0번.
 - 지시와 '시험 데이터' 표를 되돌렸다. 지난 생각을 빼고 보내는 것(ReasoningStrip) 때문에 표가 사라진다는 것은 추정이다. 이 변경이 원인인지도 비교 실행으로 확인하지 않았다.
+
+## 2026-12-20 정정: 위 4.5.0·4.6.0의 실행 측정은 옛 정의의 것
+- REQ-20261218-001 본 실행은 정의 묶음 `66435b316cb23543`(sm-workflow 4.3.0)에 고정돼 재개·되돌리기 뒤에도 옛 정의로 돌았다. 빈 표를 낸 것은 scenario-write 1.0.0이며 1.1.0·1.2.0은 실행된 적이 없다.
+- 분석과 설계안: `ai-engine-verify-redesign.md`.
+
+## 2026-12-20 동작 검증 재설계 작업 1·2 (엔진, AI 비용 없음)
+- 되돌리기에 "지금 정의로 다시 시작"(`latestDefinition`)을 더했고, 실행 상세에 정의 버전·묶음을 보인다. "지금 정의로 돕니다"라던 사실과 다른 주석·경고를 고쳤다.
+- `judgeLines`에 `prepareField`/`prepareValue`·`expected`, sequential forEach에 `dependsOn`, `readMarkdownTable`에 `optionalColumns`.
+- 그날 38줄 기록에 구분을 붙여 확인: 건너뛸 줄 11개(15·16·18·19·22·23·29·30·32·34·35), FAIL 0건(B-02 셋과 B-04 셋은 BLOCKED).
+
+## 2026-12-20 동작 검증 재설계 작업 3·4 (정의)
+- `sm-workflow` 4.7.0, `sm-scenario-run` 1.1.0: 순서표에 `구분`(준비·확인) 열, 시험 데이터 표, `dependsOn`(done·matched), `judgeLines`의 `prepareField`.
+- `sm-scenario-write-agent` 1.4.0(DB 조회로 시험 데이터 정하기), `sm-scenario-line-agent` 1.2.0(저장되지 않은 입력은 다시 넣음), `sm-verifier-agent` 3.7.0(`expected`는 요구 명세 원문).
+- 측정값은 `ai-engine-verify-redesign-plan.md` 진행 기록. 개발 승인 화면은 검증 근거를 그리지 않아 `expected`를 보이는 화면은 만들지 않았다.

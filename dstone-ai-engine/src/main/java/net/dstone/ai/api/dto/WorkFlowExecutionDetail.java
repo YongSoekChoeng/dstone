@@ -32,10 +32,15 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
  * @param pauseRequested   일시정지를 요청했고 지금 step이 끝나기를 기다리는 중이면 true입니다.
  * @param resumePoint      일시정지(PAUSED)나 실패(FAILED)일 때, 이어 가면 어느 step부터 도는지입니다. 그 밖의 상태면 null입니다.
  * @param requestedBy      이 실행을 시작한 사용자(dstone-boot 로그인 id)입니다. API로 직접 시작했으면 null입니다.
+ * @param definitionSetId  실행이 고정한 정의 묶음 id입니다(옛 실행은 null).
+ * @param definitionVersion 실행이 고정한 Workflow 버전입니다.
+ * @param currentDefinitionVersion 지금 등록된 Workflow 버전입니다.
+ * @param definitionLatest 실행의 묶음이 지금 묶음과 같으면 true입니다.
  * @param approvalMap      Workflow의 승인 step을 정의 순서대로 늘어놓은 지도입니다(몇 번 결정했는지, 지금 기다리는 곳). 승인 step이 없으면 빈 목록입니다.
  */
 public record WorkFlowExecutionDetail(String executionId, String workflowId, String caller, String status, int currentStepIndex, Map<String, Object> context, Object output, String errorMessage, Instant createdAt, Instant updatedAt,
-	List<StepHistoryEntry> history, PendingApproval pendingApproval, boolean pauseRequested, ResumePoint resumePoint, String requestedBy, List<ApprovalGate> approvalMap) {
+	List<StepHistoryEntry> history, PendingApproval pendingApproval, boolean pauseRequested, ResumePoint resumePoint, String requestedBy, List<ApprovalGate> approvalMap,
+	String definitionSetId, String definitionVersion, String currentDefinitionVersion, boolean definitionLatest) {
 
 	/**
 	 * WorkFlowExecution(실행 상태)과 스텝별 이력을 받아, 응답으로 내려줄 상세 정보 하나로 합쳐줍니다.
@@ -47,12 +52,14 @@ public record WorkFlowExecutionDetail(String executionId, String workflowId, Str
 	 * @param resumePoint 이어 가면 어느 step부터 도는지입니다(이어 갈 상태가 아니면 null).
 	 * @param maxValueChars 컨텍스트 안의 글자 하나를 몇 자까지 그대로 담을지입니다. 0 이하면 줄이지 않고 전부 담습니다.
 	 * @param approvalMap 승인 지도입니다.
+	 * @param definition 실행이 도는 정의 정보입니다.
 	 */
 	public static WorkFlowExecutionDetail from(WorkFlowExecution execution, List<StepHistoryEntry> history, PendingApproval pendingApproval, boolean pauseRequested, ResumePoint resumePoint, int maxValueChars,
-		List<ApprovalGate> approvalMap) {
+		List<ApprovalGate> approvalMap, DefinitionState definition) {
 		Map<String, Object> context = ContextShortener.shortenContext(execution.context(), maxValueChars);
 		return new WorkFlowExecutionDetail(execution.executionId(), execution.workflowId(), execution.caller(), execution.status().name(), execution.currentStepIndex(), context, execution.output(), execution.errorMessage(),
-			execution.createdAt(), execution.updatedAt(), history, pendingApproval, pauseRequested, resumePoint, execution.requestedBy(), approvalMap);
+			execution.createdAt(), execution.updatedAt(), history, pendingApproval, pauseRequested, resumePoint, execution.requestedBy(), approvalMap,
+			definition.definitionSetId(), definition.definitionVersion(), definition.currentDefinitionVersion(), definition.definitionLatest());
 	}
 
 }

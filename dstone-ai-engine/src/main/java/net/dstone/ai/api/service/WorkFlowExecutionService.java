@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import net.dstone.ai.common.expression.ContextResolver;
 import net.dstone.ai.api.dto.ApprovalGate;
+import net.dstone.ai.api.dto.DefinitionState;
 import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.api.dto.ResumePoint;
 import net.dstone.ai.api.dto.RewindPoint;
@@ -313,7 +314,7 @@ public class WorkFlowExecutionService extends BaseService {
 
 	/**
 	 * <pre>
-	 * 일시정지했거나 실패한 실행을 멈춘 step부터 이어 갑니다. 현재 등록된 정의로 돕니다.
+	 * 일시정지했거나 실패한 실행을 멈춘 step부터 이어 갑니다. 실행을 시작할 때의 정의 묶음으로 돕니다.
 	 * 남은 step이 오래 걸릴 수 있어 끝날 때까지 기다리지 않습니다. 진행 상황은 상세 조회로 확인합니다.
 	 * </pre>
 	 *
@@ -345,7 +346,7 @@ public class WorkFlowExecutionService extends BaseService {
 	 * 실행을 이어 가면 어느 step부터 도는지 알려 줍니다. 일시정지나 실패 상태가 아니면 null입니다.
 	 * step은 순번이 아니라 id로 찾습니다. 멈춘 사이 step을 끼워 넣어도 엉뚱한 step이 돌지 않게 하기 위해서입니다.
 	 * 아래 두 경우는 막지 않고 warnings로 알립니다.
-	 * - 정의 버전이 시작할 때와 다를 때: step id를 다시 매겼다면 같은 id가 다른 일을 할 수 있습니다.
+	 * - 지금 정의가 실행의 정의와 다를 때: 이 실행은 시작할 때의 정의로 이어 갑니다.
 	 * - 실패한 TOOL이나 forEach step을 다시 돌릴 때: 앞선 시도에서 일부가 이미 끝났을 수 있습니다.
 	 * </pre>
 	 *
@@ -375,9 +376,9 @@ public class WorkFlowExecutionService extends BaseService {
 			warnings.add("step id 기록이 없는 예전 실행이라 순번으로 찾았습니다. 정의가 바뀌었다면 다른 step일 수 있습니다.");
 		}
 		StepDefinition step = steps.get(index);
-		String startedVersion = WorkFlowContext.definitionVersion(execution.context());
-		if (startedVersion != null && !startedVersion.equals(workflow.version())) {
-			warnings.add("정의 버전이 시작할 때(" + startedVersion + ")와 다릅니다(지금 " + workflow.version() + "). 지금 정의로 이어 가므로, step id를 다시 매겼다면 다른 일을 하는 step일 수 있습니다.");
+		String pinned = this.pinnedWarning(execution, workflow);
+		if (pinned != null) {
+			warnings.add(pinned);
 		}
 		if (execution.status() == WorkFlowExecutionStatus.FAILED && (step instanceof ToolStepDefinition || StepDefinition.forEachOf(step) != null)) {
 			warnings.add("이 step은 앞선 시도에서 일부가 이미 끝났을 수 있습니다. 파일을 고치는 일이면 다시 실패하거나 같은 일을 두 번 할 수 있습니다.");
@@ -387,7 +388,8 @@ public class WorkFlowExecutionService extends BaseService {
 
 	/**
 	 * <pre>
-	 * 실행을 지난 step으로 되돌려 그 step부터 다시 돌립니다. 현재 등록된 정의로 돕니다.
+	 * 실행을 지난 step으로 되돌려 그 step부터 다시 돌립니다. 실행을 시작할 때의 정의 묶음으로 돕니다.
+	 * latestDefinition이 true면 정의 묶음을 지금 것으로 바꿔 달고 다시 돕니다(그 뒤의 재개·되감기도 새 묶음입니다).
 	 * 실행 기록에 있는 step만 고를 수 있고, 돌고 있는 실행은 되돌릴 수 없습니다.
 	 *
 	 * clearState가 true면 그 step이 마지막으로 돈 자리부터 뒤에서 저장한 state 이름을 지우고 시작합니다.
@@ -402,19 +404,26 @@ public class WorkFlowExecutionService extends BaseService {
 	 * @param executionId 되돌릴 실행의 id입니다.
 	 * @param fromStep    다시 시작할 step의 id입니다.
 	 * @param clearState  true면 그 구간에서 저장한 state 값을 지웁니다.
+	 * @param latestDefinition true면 지금 정의로 다시 시작합니다.
 	 * @return QUEUED(대기열에 들어감)로 바뀐 실행 상태입니다.
 	 * @throws ResponseStatusException 되돌릴 수 없을 때(409), fromStep이 비었을 때(400)
 	 */
 	public WorkFlowExecution rewind(String executionId, String fromStep, boolean clearState) {
+		return this.rewind(executionId, fromStep, clearState, false);
+	}
+
+	public WorkFlowExecution rewind(String executionId, String fromStep, boolean clearState, boolean latestDefinition) {
 		if (StringUtil.isEmpty(fromStep)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다시 시작할 step(fromStep)을 보내십시오.");
 		}
 		WorkFlowExecution execution = this.executionStore.find(executionId);
-		RewindPoint point = this.rewindPoint(execution, fromStep);
+		RewindPoint point = this.rewindPoint(execution, fromStep, latestDefinition);
 		if (!point.rewindable()) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, point.problem());
 		}
-		WorkFlowDefinition workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
+		DefinitionSet set = latestDefinition ? this.definitionSets.current() : this.definitionSets.of(execution);
+		boolean changesSet = latestDefinition && !set.id().equals(execution.definitionSetId());
+		WorkFlowDefinition workflow = set.resolveWorkflow(execution.workflowId(), execution.caller());
 		this.checkRoom();
 		if (!this.executionStore.markQueued(execution, point.stepIndex())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "실행[" + executionId + "]의 상태가 그사이 바뀌었습니다. 다시 조회하십시오.");
@@ -439,8 +448,18 @@ public class WorkFlowExecutionService extends BaseService {
 			// 실행 이력에 되감기로 이 step에 왔다고 남깁니다(앞 step에서 이어진 것이 아닙니다).
 			WorkFlowContext.setArrivedFrom(context, null, "rewind");
 			rewound = execution.rewound(point.stepIndex());
-			this.executionStore.update(rewound);
+			if (changesSet) {
+				WorkFlowContext.setDefinitionVersion(context, workflow.version());
+				rewound = rewound.withDefinitionSet(set.id());
+				this.executionStore.updateWithDefinitionSet(rewound);
+			} else {
+				this.executionStore.update(rewound);
+			}
 		} catch (RuntimeException e) {
+			// 저장에 실패하면 묶음 id는 DB의 옛것이 그대로 남으므로, 컨텍스트의 버전도 옛것으로 돌려 놓습니다.
+			if (changesSet) {
+				WorkFlowContext.setDefinitionVersion(context, this.versionOf(execution));
+			}
 			this.executionStore.update(execution.failed("되감기를 저장하지 못했습니다: " + e.getMessage()));
 			throw e;
 		}
@@ -453,6 +472,7 @@ public class WorkFlowExecutionService extends BaseService {
 		}
 		this.info("workflow[" + workflow.id() + "] 실행[" + executionId + "]을 step[" + point.fromStep() + "]으로 되돌려 다시 돌립니다"
 			+ (clearState ? "(지운 state: " + point.savedNames() + ")" : "(state는 그대로 둡니다)")
+			+ (changesSet ? " - 정의 묶음 " + execution.definitionSetId() + " -> " + set.id() + "(버전 " + workflow.version() + ")" : "")
 			+ " - 지운 파일 " + deleted.size() + "개: " + deleted);
 		this.enqueue(workflow, rewound, false);
 		return this.afterEnqueue(executionId);
@@ -464,21 +484,32 @@ public class WorkFlowExecutionService extends BaseService {
 	 *
 	 * 되돌리는 구간은 fromStep이 실행 기록에서 마지막으로 돈 자리부터 기록 끝까지입니다.
 	 * (forEach step은 "step17[0]", "step17[1]"처럼 여러 줄이라, 마지막으로 이어진 줄 묶음의 첫 줄부터입니다.)
-	 * 막는 경우: 실행 중이거나 대기 중, 기록에 없는 step, 지금 정의에 없는 step.
-	 * 알리는 경우: 그 구간에서 저장한 state가 남아 있음, 그 구간의 step이 쓴 파일, 정의 버전이 다름,
-	 *             구간의 step 중 지금 정의에 없는 것(그 step이 저장한 이름은 알 수 없음).
+	 * 막는 경우: 실행 중이거나 대기 중, 기록에 없는 step, 쓸 정의에 없는 step, 지금 정의로 바꿀 때 step 종류가 다른 것.
+	 * 알리는 경우: 그 구간에서 저장한 state가 남아 있음, 그 구간의 step이 쓴 파일, 지금 정의가 실행의 정의와 다름,
+	 *             구간의 step 중 쓸 정의에 없는 것(그 step이 저장한 이름은 알 수 없음),
+	 *             지금 정의로 바꿀 때 새로 생긴 state 이름(앞에서 저장되지 않아 비어 있음).
 	 * </pre>
 	 *
 	 * @param execution 확인할 실행입니다.
 	 * @param fromStep  다시 시작할 step의 id입니다.
 	 */
 	public RewindPoint rewindPoint(WorkFlowExecution execution, String fromStep) {
+		return this.rewindPoint(execution, fromStep, false);
+	}
+
+	public RewindPoint rewindPoint(WorkFlowExecution execution, String fromStep, boolean latestDefinition) {
 		if (execution.status() == WorkFlowExecutionStatus.RUNNING || execution.status() == WorkFlowExecutionStatus.QUEUED) {
 			return RewindPoint.blocked(fromStep, "돌고 있는 실행이나 차례를 기다리는 실행은 되돌릴 수 없습니다. 먼저 일시정지하십시오.");
 		}
 		WorkFlowDefinition workflow;
+		// 옛 정의입니다. 지금 정의로 바꿀 때만 따로 씁니다(지울 state 이름과 step 종류를 비교합니다).
+		WorkFlowDefinition before = null;
 		try {
 			workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
+			if (latestDefinition) {
+				before = workflow;
+				workflow = this.definitionSets.current().resolveWorkflow(execution.workflowId(), execution.caller());
+			}
 		} catch (RuntimeException e) {
 			return RewindPoint.blocked(fromStep, "Workflow[" + execution.workflowId() + "] 정의를 찾지 못해 되돌릴 수 없습니다: " + e.getMessage());
 		}
@@ -511,7 +542,13 @@ public class WorkFlowExecutionService extends BaseService {
 			}
 		}
 		if (index < 0) {
-			return RewindPoint.blocked(fromStep, "step[" + fromStep + "]이 지금 정의에 없어 되돌릴 수 없습니다.");
+			return RewindPoint.blocked(fromStep, "step[" + fromStep + "]이 " + (latestDefinition ? "지금 정의" : "이 실행의 정의") + "에 없어 되돌릴 수 없습니다.");
+		}
+		if (before != null) {
+			StepDefinition old = this.stepOf(before.steps(), fromStep);
+			if (old != null && old.type() != definitionSteps.get(index).type()) {
+				return RewindPoint.blocked(fromStep, "step[" + fromStep + "]의 종류가 지금 정의에서 바뀌어(" + old.type().name() + " -> " + definitionSteps.get(index).type().name() + ") 되돌릴 수 없습니다.");
+			}
 		}
 
 		// 3) 그 자리부터 기록 끝까지 돈 step들과, 그 step들이 저장해 지금 state에 남아 있는 이름을 모읍니다.
@@ -535,12 +572,13 @@ public class WorkFlowExecutionService extends BaseService {
 			StepDefinition step = this.stepOf(definitionSteps, stepId);
 			if (step == null) {
 				unknownSteps.add(stepId);
-				continue;
+			} else {
+				addSavedNames(step, state, savedNames);
 			}
-			for (String name : step.output().values()) {
-				if (state.containsKey(name) && !savedNames.contains(name)) {
-					savedNames.add(name);
-				}
+			// 정의를 바꿀 때는 새 정의에서 사라진 step이 저장한 값도 지울 수 있게 옛 정의에서도 모읍니다.
+			StepDefinition old = before == null ? null : this.stepOf(before.steps(), stepId);
+			if (old != null) {
+				addSavedNames(old, state, savedNames);
 			}
 		}
 		if (!savedNames.isEmpty()) {
@@ -548,7 +586,8 @@ public class WorkFlowExecutionService extends BaseService {
 				+ ". 지우지 않으면 다시 돌 때 경로가 달라질 경우 예전 값을 읽을 수 있습니다.");
 		}
 		if (!unknownSteps.isEmpty()) {
-			warnings.add("step " + unknownSteps + "은 지금 정의에 없어, 그 step이 저장한 state 이름은 알 수 없습니다(지우지 못합니다).");
+			warnings.add("step " + unknownSteps + "은 " + (latestDefinition ? "지금 정의" : "이 실행의 정의") + "에 없어"
+				+ (latestDefinition ? " 새 정의로는 다시 돌지 않습니다." : ", 그 step이 저장한 state 이름은 알 수 없습니다(지우지 못합니다)."));
 		}
 
 		// 4) 그 구간의 step이 쓴 파일. 새로 만든 파일은 지우고, 원래 있던 파일을 고친 것은 그대로 둡니다.
@@ -581,12 +620,70 @@ public class WorkFlowExecutionService extends BaseService {
 				+ "기록이 오래되어 새로 만든 것인지 알 수 없는 파일입니다. 원래대로 돌아가지도 않으므로, 고친 파일을 다시 고치는 step은 원문을 찾지 못해 실패할 수 있습니다.");
 		}
 
-		String startedVersion = WorkFlowContext.definitionVersion(execution.context());
-		if (startedVersion != null && !startedVersion.equals(workflow.version())) {
-			warnings.add("정의 버전이 시작할 때(" + startedVersion + ")와 다릅니다(지금 " + workflow.version() + "). 지금 정의로 다시 돕니다.");
+		if (before == null) {
+			String pinned = this.pinnedWarning(execution, workflow);
+			if (pinned != null) {
+				warnings.add(pinned);
+			}
+		} else {
+			List<String> added = new ArrayList<>(workflow.stateNames().keySet());
+			added.removeAll(before.stateNames().keySet());
+			added.removeAll(state.keySet());
+			if (!added.isEmpty()) {
+				warnings.add("지금 정의에 새로 생긴 state " + added + "는 앞 step에서 저장된 적이 없어 비어 있습니다.");
+			}
 		}
 		StepDefinition step = definitionSteps.get(index);
 		return new RewindPoint(fromStep, step.type().name(), index, true, null, rangeSteps, savedNames, deleteFiles, keptFiles, warnings, since);
+	}
+
+	/** step이 저장하는 이름 중 지금 state에 남아 있는 것을 모읍니다. */
+	private static void addSavedNames(StepDefinition step, Map<String, Object> state, List<String> savedNames) {
+		for (String name : step.output().values()) {
+			if (state.containsKey(name) && !savedNames.contains(name)) {
+				savedNames.add(name);
+			}
+		}
+	}
+
+	/** 지금 정의가 실행이 고정한 정의와 다르면 알릴 글을 돌려줍니다. 같으면 null입니다. */
+	private String pinnedWarning(WorkFlowExecution execution, WorkFlowDefinition pinned) {
+		DefinitionSet current = this.definitionSets.current();
+		if (execution.definitionSetId() == null || current.id().equals(execution.definitionSetId())) {
+			return null;
+		}
+		WorkFlowDefinition latest;
+		try {
+			latest = current.resolveWorkflow(execution.workflowId(), execution.caller());
+		} catch (RuntimeException e) {
+			return "이 실행은 시작할 때의 정의(" + pinned.version() + ")로 돕니다. 지금 정의에는 이 Workflow가 없습니다.";
+		}
+		return "이 실행은 시작할 때의 정의(" + pinned.version() + ")로 돕니다. 지금 정의는 " + latest.version() + "입니다.";
+	}
+
+	/** 실행이 고정한 정의의 Workflow 버전입니다. */
+	private String versionOf(WorkFlowExecution execution) {
+		return this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller()).version();
+	}
+
+	/**
+	 * <pre>
+	 * 실행 화면에 보일 정의 정보입니다. 실행이 고정한 버전, 지금 버전, 지금 묶음과 같은지를 담습니다.
+	 * 버전을 안 올리고 Agent만 고쳐도 묶음은 달라지므로, 최신인지는 묶음 id로 봅니다.
+	 * </pre>
+	 */
+	public DefinitionState definitionState(WorkFlowExecution execution) {
+		DefinitionSet current = this.definitionSets.current();
+		String setId = execution.definitionSetId();
+		boolean latest = setId == null || current.id().equals(setId);
+		String version = WorkFlowContext.definitionVersion(execution.context());
+		String currentVersion = null;
+		try {
+			currentVersion = current.resolveWorkflow(execution.workflowId(), execution.caller()).version();
+		} catch (RuntimeException e) {
+			this.debug("지금 정의에서 Workflow[" + execution.workflowId() + "]를 찾지 못했습니다 - " + e.getMessage());
+		}
+		return new DefinitionState(setId, version, currentVersion, latest);
 	}
 
 	/** 구간이 시작된 뒤에 이 기록의 파일을 건드렸는지(마지막으로 건드린 때가 구간 시작 이후인지) 봅니다. 시각을 모르면 건드린 것으로 봅니다. */

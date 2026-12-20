@@ -1352,7 +1352,7 @@ ${state.walkCheck.feedback}
 <h5>왜 필요한가</h5>
 <p>여러 화면을 거쳐야 확인되는 규칙은, 어떤 순서로 눌러야 하는지를 먼저 정해 두어야 한다.</p>
 </div></details>
-<div class="what">행동마다 확인에 쓸 재료가 어느 화면 조작으로 만들어지는지 소스에서 조사해 순서표를 쓴다.</div>
+<div class="what">행동마다 확인에 쓸 재료가 어느 화면 조작으로 만들어지는지 소스에서 조사해 순서표를 쓴다. 이미 있어야 하는 데이터는 개발 DB에서 키를 좁혀 정해 '시험 데이터' 표로 남기고, 줄마다 <code>구분</code>(준비·확인)을 적는다.</div>
 <div class="meta">save <code>scenario</code> · 다음 step150 · 실패하면 시나리오 없이 설계 승인(step13)</div>
 </div>
 <div class="card k-TOOL" id="step150" data-q="step150 49-테스트 시나리오 모양 확인 checksequencerows">
@@ -1361,7 +1361,7 @@ ${state.walkCheck.feedback}
 <h5>왜 필요한가</h5>
 <p>줄 번호가 끊기거나 앞 줄이 뒤를 가리키면 한 줄씩 실행할 수 없다.</p>
 </div></details>
-<div class="what">줄 번호, 앞 줄, 빈 칸을 검사하고 걸리면 한 번 고쳐 쓰게 한다.</div>
+<div class="what">줄 번호, 앞 줄, 빈 칸(구분 포함)을 검사하고 걸리면 한 번 고쳐 쓰게 한다.</div>
 <div class="meta">save <code>scenarioCheck</code> · 통과 step151 · 문제 step13</div>
 </div>
 <div class="card k-TOOL" id="step151" data-q="step151 49-테스트 시나리오 문서 그리기 rendertemplate">
@@ -1949,14 +1949,14 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 <h5>왜 필요한가</h5>
 <p>검증 Agent에게 여러 화면의 순서를 글로 주면 끝까지 지키지 못했다. 순서는 엔진이 쥐고 한 줄씩 준다.</p>
 </div></details>
-<div class="what">줄 번호 순서대로 테스트 서버의 화면에서 한 줄씩 처리한다(<code>forEach</code> + <code>sequential</code>).</div>
+<div class="what">줄 번호 순서대로 테스트 서버의 화면에서 한 줄씩 처리한다(<code>forEach</code> + <code>sequential</code>). 기대는 앞 줄이 어긋난 줄은 AI를 부르지 않고 건너뛴다(<code>dependsOn</code>).</div>
 <div class="meta">save <code>scenarioAnswers</code> · saveEach <code>scenarioLines</code> · 다음 step155</div>
 </div>
 <div class="card k-TOOL" id="step155" data-q="step155 70-순서표 결과를 행동별 판정으로 모으기 judgelines">
 <div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step155</span><span class="sname">70-순서표 결과를 행동별 판정으로 모으기</span><span class="tgt">judgeLines</span></div>
 <details class="detail"><summary>상세설명</summary><div class="dbody">
 <h5>왜 필요한가</h5>
-<p>줄 결과를 검증 결과와 같은 모양(행동 ID마다 판정)으로 바꾼다.</p>
+<p>줄 결과를 검증 결과와 같은 모양(행동 ID마다 판정)으로 바꾼다. 확인 줄이 어긋나면 FAIL이고, 준비 줄이 어긋나면 BLOCKED다. 판정에는 기대 결과 원문(<code>expected</code>)을 함께 남긴다.</p>
 </div></details>
 <div class="what">다르게 나온 줄이 있으면 FAIL, 모두 맞으면 PASS다. 하지 못한 줄만 있는 BLOCKED 행동은 빼서 검증 Agent가 평소대로 확인한다.</div>
 <div class="meta">save <code>scenarioRecords</code> · 다음 동작 검증(step35)</div>

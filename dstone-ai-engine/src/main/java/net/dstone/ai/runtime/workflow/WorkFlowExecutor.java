@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.definition.workflow.step.AgentStepDefinition;
+import net.dstone.ai.common.definition.workflow.step.ForEachDependsOn;
 import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.RouterStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
@@ -441,6 +442,7 @@ public class WorkFlowExecutor extends BaseObject {
 	/**
 	 * <pre>
 	 * forEach가 있는 step을 리스트 항목 개수만큼 동시에 실행합니다.
+	 * dependsOn을 적었으면, 기댄 앞 항목이 어긋난 항목은 LLM 없이 건너뜁니다(require 칸이 false인 결과, record의 skipped: true).
 	 * sequential: true이면 동시에 돌리지 않고 목록 순서대로 하나씩 돌립니다. 앞 반복이 실패하면 거기서 멈추고 나머지는 실행하지 않으며(기록에는 실패로 남깁니다),
 	 * 각 반복은 앞 반복들의 결과를 ${previous}로 읽습니다.
 	 *
@@ -483,6 +485,9 @@ public class WorkFlowExecutor extends BaseObject {
 		}
 
 		boolean allSuccess = true;
+		ForEachDependsOn dependsOn = StepDefinition.dependsOnOf(step);
+		// 어긋난 항목의 순번(1부터) -> 처음 어긋난 항목의 순번. 건너뛴 항목도 담아 뒤 항목이 원인을 바로 알게 합니다.
+		Map<Integer, Integer> broken = new HashMap<>();
 		List<Object> inputs = new ArrayList<>();
 		List<Object> outputs = new ArrayList<>();
 		List<String> errors = new ArrayList<>();
@@ -500,6 +505,26 @@ public class WorkFlowExecutor extends BaseObject {
 				skipped.put("result", null);
 				skipped.put("error", "앞 반복이 실패해 실행하지 않았습니다.");
 				skipped.put("success", Boolean.FALSE);
+				records.add(skipped);
+				continue;
+			}
+			Integer brokenBy = dependsOn == null ? null : brokenNeed(items.get(i), dependsOn, broken);
+			if (brokenBy != null) {
+				// 기댄 앞 항목이 어긋났습니다. LLM도 실행 이력도 없이 require 칸이 모두 false인 결과만 남깁니다.
+				Map<String, Object> result = new LinkedHashMap<>();
+				for (String name : dependsOn.require()) {
+					result.put(name, Boolean.FALSE);
+				}
+				broken.put(Integer.valueOf(i + 1), brokenBy);
+				inputs.add(null);
+				outputs.add(result);
+				Map<String, Object> skipped = new LinkedHashMap<>();
+				skipped.put("item", items.get(i));
+				skipped.put("input", null);
+				skipped.put("result", result);
+				skipped.put("error", "앞 " + brokenBy + "번째 항목이 어긋나 실행하지 않았습니다.");
+				skipped.put("success", Boolean.TRUE);
+				skipped.put("skipped", Boolean.TRUE);
 				records.add(skipped);
 				continue;
 			}
@@ -526,6 +551,9 @@ public class WorkFlowExecutor extends BaseObject {
 				allSuccess = false;
 				errors.add(historyId + ": " + outcome.error());
 			}
+			if (dependsOn != null && !(outcome.success() && allTrue(outcome.output(), dependsOn.require()))) {
+				broken.put(Integer.valueOf(i + 1), Integer.valueOf(i + 1));
+			}
 			inputs.add(outcome.input());
 			outputs.add(outcome.output());
 			Map<String, Object> record = new LinkedHashMap<>();
@@ -538,6 +566,44 @@ public class WorkFlowExecutor extends BaseObject {
 		}
 		String error = errors.isEmpty() ? null : String.join("\n", errors);
 		return StepOutcome.forEach(allSuccess, inputs, outputs, error, (System.nanoTime() - start) / 1_000_000, records);
+	}
+
+	/**
+	 * <pre>
+	 * item이 기대는 앞 항목 가운데 어긋난 것이 있으면, 처음 어긋난 항목의 순번(1부터)을 돌려줍니다. 없으면 null입니다.
+	 * 순번 칸이 없거나 빈칸이거나 숫자로 읽지 못하면 기대는 것이 없는 것으로 봅니다(건너뛰지 않고 실행합니다).
+	 * </pre>
+	 */
+	private static Integer brokenNeed(Object item, ForEachDependsOn dependsOn, Map<Integer, Integer> broken) {
+		Object value = item instanceof Map<?, ?> map ? map.get(dependsOn.field()) : null;
+		if (value == null) {
+			return null;
+		}
+		Integer first = null;
+		for (String token : String.valueOf(value).split(",")) {
+			String number = token.strip();
+			if (!number.matches("[0-9]{1,9}")) {
+				return null;
+			}
+			Integer cause = broken.get(Integer.valueOf(number));
+			if (cause != null && (first == null || cause.intValue() < first.intValue())) {
+				first = cause;
+			}
+		}
+		return first;
+	}
+
+	/** 결과 맵의 names 칸이 모두 true인지 봅니다. */
+	private static boolean allTrue(Object output, List<String> names) {
+		if (!(output instanceof Map<?, ?> map)) {
+			return false;
+		}
+		for (String name : names) {
+			if (!"true".equals(String.valueOf(map.get(name)))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
