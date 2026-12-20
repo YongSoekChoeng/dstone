@@ -83,6 +83,28 @@ class DecisionSectionToolTest {
 	}
 
 	@Test
+	void 항목_아래에_답을_적으면_확정하고_줄만_지우면_되살린다() throws Exception {
+		this.write("## 결정 필요 사항\n\n- (B-02) 한 건이 막힐 때 어떻게: 가\n");
+		this.sync(null);
+		String asked = this.read();
+
+		this.write("## 결정 필요 사항\n\n없음\n");
+		this.sync(null);
+		assertThat(this.read()).isEqualTo(asked);
+
+		this.write(asked.stripTrailing() + "\n  ==>> 막힌 건만 뺀다(근거: B-06)\n");
+		this.sync(null);
+		String answered = this.read();
+		assertThat(answered).contains("## 결정 필요 사항\n\n없음").contains("[D-01] (B-02) 한 건이 막힐 때 어떻게: 가\n  - 답: 막힌 건만 뺀다(근거: B-06) (문서에 적힌 답)");
+		this.sync(null);
+		assertThat(this.read()).isEqualTo(answered);
+
+		// 사람이 답하면 그 답이 이긴다
+		this.sync(history("- [D-01] (B-02) 한 건이 막힐 때 어떻게\n  ==>> 전체를 멈춘다"));
+		assertThat(this.read()).contains("답: 전체를 멈춘다 (arch1)").doesNotContain("막힌 건만 뺀다");
+	}
+
+	@Test
 	void 직접_고른_답이_있으면_같은_대상의_기본안은_확정하지_않는다() throws Exception {
 		this.write("## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 어떻게**: 가\n- (임시안) (B-02) 지급 차단 단위: 에러 반환\n");
 		this.sync(null);

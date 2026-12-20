@@ -197,6 +197,8 @@ public class DocumentCheckTool {
 	 * 짝마다 before(기준으로 삼았던 사본)와 after(지금 문서)를 줄 단위로 비교해 {route, changed, missing, text, message, warning}을 돌려줍니다.
 	 *   route: same(모두 같음) | changed(하나라도 다름) | unknown(before나 after를 읽지 못해 판단할 수 없음)
 	 *   text: 바뀐 짝마다 "===== 이름" 머리와 unified diff(-지난 줄, +지금 줄)
+	 *   items: 같은 차이를 고칠 항목 목록으로 적은 글(RowChanges). 표의 줄은 첫 칸(ID)으로 짝지어 바뀐 칸만 "전 → 후"로 적습니다.
+	 *     LLM에게 맞추라고 넘길 때는 이것을 씁니다. diff를 주면 어느 칸이 바뀌었는지부터 다시 따지느라 생각이 길어집니다.
 	 *   warning: route가 unknown일 때만 message와 같고 나머지는 빈 글자(승인 화면 안내처럼 문제가 있을 때만 보일 곳에 쓴다)
 	 *
 	 * 왜 필요한가:
@@ -219,7 +221,7 @@ public class DocumentCheckTool {
 	 * </pre>
 	 */
 	@ReplaySafe(read = { "pairs" })
-	@Tool(description = "짝마다 before(기준 사본)와 after(지금 문서)를 줄 단위로 비교해 {route(same|changed|unknown), changed(바뀐 짝 이름), missing(읽지 못한 경로), text(unified diff), message, warning(unknown일 때만 채움)}을 돌려준다. "
+	@Tool(description = "짝마다 before(기준 사본)와 after(지금 문서)를 줄 단위로 비교해 {route(same|changed|unknown), changed(바뀐 짝 이름), missing(읽지 못한 경로), text(unified diff), items(바뀐 항목 목록. 표는 바뀐 칸만), message, warning(unknown일 때만 채움)}을 돌려준다. "
 		+ "ignoreSections에 적은 제목의 절은 비교에서 뺀다. 뒤 문서를 앞 문서에 맞출 때 앞 문서에서 바뀐 곳만 알아내려고 쓴다.")
 	public Map<String, Object> diffFiles(
 			@ToolParam(description = "비교할 짝 목록. 항목마다 {before: 기준 사본의 절대경로, after: 지금 문서의 절대경로, label: 결과에 보일 이름(없으면 after 파일 이름)}") List<Object> pairs,
@@ -228,6 +230,7 @@ public class DocumentCheckTool {
 		List<String> changed = new ArrayList<String>();
 		List<String> missing = new ArrayList<String>();
 		StringBuilder text = new StringBuilder();
+		StringBuilder items = new StringBuilder();
 		if (pairs == null || pairs.isEmpty()) {
 			missing.add("(pairs가 비었습니다)");
 		} else {
@@ -254,17 +257,19 @@ public class DocumentCheckTool {
 				if (beforeText == null || afterText == null) {
 					continue;
 				}
-				String diff = LineDiff.diff(withoutSections(beforeText, ignoreSections), withoutSections(afterText, ignoreSections));
+				String beforeKept = withoutSections(beforeText, ignoreSections);
+				String afterKept = withoutSections(afterText, ignoreSections);
+				String diff = LineDiff.diff(beforeKept, afterKept);
 				if (!diff.isEmpty()) {
 					changed.add(label);
 					text.append("===== ").append(label).append('\n').append(diff);
+					String rows = RowChanges.list(beforeKept, afterKept);
+					items.append("===== ").append(label).append('\n').append(rows.isEmpty() ? diff : rows);
 				}
 			}
 		}
-		if (text.length() > MAX_DIFF_CHARS) {
-			text.setLength(MAX_DIFF_CHARS);
-			text.append("\n...(바뀐 곳이 많아 ").append(MAX_DIFF_CHARS).append("자에서 잘랐습니다. 나머지는 파일을 직접 읽어 보십시오)\n");
-		}
+		cut(text);
+		cut(items);
 		String route;
 		String message;
 		if (!missing.isEmpty()) {
@@ -281,9 +286,17 @@ public class DocumentCheckTool {
 		result.put("changed", changed);
 		result.put("missing", missing);
 		result.put("text", text.toString());
+		result.put("items", items.toString());
 		result.put("message", message);
 		result.put("warning", DIFF_UNKNOWN.equals(route) ? message : "");
 		return result;
+	}
+
+	private static void cut(StringBuilder text) {
+		if (text.length() > MAX_DIFF_CHARS) {
+			text.setLength(MAX_DIFF_CHARS);
+			text.append("\n...(바뀐 곳이 많아 ").append(MAX_DIFF_CHARS).append("자에서 잘랐습니다. 나머지는 파일을 직접 읽어 보십시오)\n");
+		}
 	}
 
 	/** ignoreSections에 적은 제목의 절을 뺀 글입니다. 제목은 '#'과 꾸밈과 공백을 떼고 견줍니다. */

@@ -28,6 +28,9 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *
  * - 절에 적힌 항목을 목록에 합칩니다. 같은 질문(같은 대상 + 같은 종류)은 한 항목이 됩니다.
  * - 승인 의견의 "- 항목 / ==>> 답"을 읽어 답을 적습니다. 나중 답이 앞선 답을 바꿉니다.
+ * - 절의 항목 아래에 "  ==>> 답"이 적혀 있으면 문서를 고친 쪽이 앞 문서에서 답을 찾은 것으로 보고 확정합니다(사람의 답이 있으면 그것이 이깁니다).
+ *   줄만 지운 항목은 왜 지웠는지 알 수 없어, 종류가 있는 질문이면 다시 그립니다(2026-12-20 실행 bdc3c189: 지운 질문이 되살아나고,
+ *   '지웠다'는 수정 이력과 어긋난 문서를 받은 Agent가 출력 한도까지 맴돌았습니다).
  * - 답한 항목은 '확정한 결정' 절로 옮깁니다. Agent가 다시 질문으로 적어도 같은 항목이면 돌아오지 않습니다.
  * - 같은 대상에 사람이 직접 고른 답이 있으면, 다른 항목의 '기본안대로'는 확정하지 않고 열어 둡니다(서로 어긋날 수 있어서).
  *
@@ -45,6 +48,8 @@ public class DecisionSectionTool {
 	private static final Pattern ITEM_START = Pattern.compile("^(?:[-*]|\\d+[.)])\\s+(.*)$");
 	private static final Pattern ANSWER = Pattern.compile("^\\s*==>>\\s*(.*)$");
 	private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s+(.*?)\\s*$");
+	/** 문서에 적힌 답을 확정했을 때 답한 사람 자리에 적는 말입니다 */
+	private static final String BY_DOCUMENT = "문서에 적힌 답";
 	private static final String CONFLICT_NOTE = "  - 같은 대상에 직접 고른 답이 있어 기본안은 확정하지 않았습니다. 앞선 답과 맞는지 정해 주세요.";
 
 	@Autowired
@@ -52,7 +57,7 @@ public class DecisionSectionTool {
 
 	@ReplaySafe(read = { "filePath", "ledgerPath" }, write = { "filePath", "ledgerPath" })
 	@Tool(description = "마크다운 문서 filePath의 '결정 필요 사항' 절(heading)을 결정 목록 ledgerPath(JSON)와 맞춘다. 절의 항목을 목록에 합치고(같은 대상·종류는 하나), "
-		+ "history(승인 결정 목록)의 답을 반영한 뒤, 열린 항목은 그 절에 답한 항목은 confirmedHeading 절에 다시 그린다. 목록의 항목을 글로 돌려준다(omitOtherOpen이 true면 topics에 들지 않는 열린 항목은 뺀다). 문서가 없으면 목록만 돌려준다.")
+		+ "항목 아래 '==>> 답' 줄과 history(승인 결정 목록)의 답을 반영한 뒤, 열린 항목은 그 절에 답한 항목은 confirmedHeading 절에 다시 그린다. 목록의 항목을 글로 돌려준다(omitOtherOpen이 true면 topics에 들지 않는 열린 항목은 뺀다). 문서가 없으면 목록만 돌려준다.")
 	public String syncDecisions(
 			@ToolParam(description = "마크다운 문서의 절대경로") String filePath,
 			@ToolParam(description = "결정 목록 JSON 파일의 절대경로") String ledgerPath,
@@ -94,7 +99,9 @@ public class DecisionSectionTool {
 			}
 			for (String text : section.records) {
 				Map<String, Object> entry = byId(ledger, merge(ledger, keys, text, document));
-				entry.put("status", "기록");
+				if ("열림".equals(entry.get("status"))) {
+					entry.put("status", "기록");
+				}
 			}
 			dropGone(ledger, document, present);
 		}
@@ -142,6 +149,10 @@ public class DecisionSectionTool {
 			text = text.substring(matcher.end());
 		}
 		text = text.replace("\n" + CONFLICT_NOTE, "");
+		String answer = answerIn(text);
+		if (answer != null) {
+			text = text.substring(0, text.indexOf("==>>")).stripTrailing();
+		}
 		String key = keys.key(text);
 		String note = keys.note(text);
 		if (note != null && !text.contains(note)) {
@@ -168,7 +179,27 @@ public class DecisionSectionTool {
 		if (!documents.contains(document)) {
 			documents.add(document);
 		}
+		if (answer != null && "열림".equals(entry.get("status"))) {
+			entry.put("status", "답함");
+			entry.put("answer", answer);
+			entry.put("by", BY_DOCUMENT);
+			entry.remove("conflict");
+		}
 		return String.valueOf(entry.get("id"));
+	}
+
+	/** 항목 글 아래에 적힌 "==>> 답"입니다. 여러 줄이면 한 줄로 잇습니다. 없거나 비었으면 null */
+	private static String answerIn(String text) {
+		StringBuilder answer = null;
+		for (String line : text.split("\n")) {
+			Matcher matcher = ANSWER.matcher(line);
+			if (answer == null && matcher.matches()) {
+				answer = new StringBuilder(matcher.group(1).trim());
+			} else if (answer != null) {
+				answer.append(' ').append(line.trim());
+			}
+		}
+		return answer == null || answer.toString().isBlank() ? null : answer.toString().trim();
 	}
 
 	/** 대상·종류로 알아볼 수 없는 항목은 문서에서 사라지면 함께 지운다(다시 쓴 글은 같은 것인지 알 수 없어서) */

@@ -19,6 +19,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
 
 /**
  * <pre>
@@ -211,14 +212,53 @@ public class RunawayRetryAdvisorTest {
 		FakeChain chain = new FakeChain(List.of(looping(), toolCall(), runaway(), toolCall()));
 		advisor.adviseCall(requestWithOptions(), chain);
 		assertThat(chain.requests).hasSize(2);
-		assertThat(maxTokensOf(chain.requests.get(1))).isNull();
+		assertThat(maxTokensOf(chain.requests.get(1))).isEqualTo(Integer.valueOf(30000));
 		String note = chain.requests.get(1).prompt().getInstructions().get(1).getText();
 		assertThat(note).startsWith("[엔진 안내]").contains("The code table insert for status 40");
 		assertThat(note.split("accumulated month", -1)).hasSize(2);
-		// 뒤 라운드에서 맴돌면 쓸 한 번은 남아 있다
+		// 뒤 라운드는 다시 작은 상한부터 쓴다. 반복이 보이지 않으면 안내 없이 원래 상한으로 올린다
 		advisor.adviseCall(requestWithOptions(), chain);
 		assertThat(chain.requests).hasSize(4);
-		assertThat(chain.requests.get(3).prompt().getInstructions()).hasSize(2);
+		assertThat(maxTokensOf(chain.requests.get(2))).isEqualTo(Integer.valueOf(30000));
+		assertThat(maxTokensOf(chain.requests.get(3))).isNull();
+		assertThat(chain.requests.get(3).prompt().getInstructions()).hasSize(1);
+	}
+
+	private static ChatClientRequest requestWithEffort(String effort) {
+		OpenAiChatOptions options = OpenAiChatOptions.builder().model("m").reasoningEffort(effort).build();
+		return ChatClientRequest.builder().prompt(new Prompt(List.<Message>of(new UserMessage("판정해 주세요")), options)).build();
+	}
+
+	private static String effortOf(ChatClientRequest request) {
+		return ((OpenAiChatOptions) request.prompt().getOptions()).getReasoningEffort();
+	}
+
+	@Test
+	void 되풀이하면_추론_세기를_한_단계_낮춰_작은_상한_다음_원래_상한으로_한_번씩만_부른다() {
+		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a", Integer.valueOf(30000));
+		FakeChain chain = new FakeChain(List.of(looping(), looping(), looping(), toolCall()));
+		ChatClientResponse response = advisor.adviseCall(requestWithEffort("high"), chain);
+		assertThat(chain.requests).hasSize(3);
+		assertThat(RunawayRetryAdvisor.isRunaway(response.chatResponse())).isTrue();
+		assertThat(effortOf(chain.requests.get(0))).isEqualTo("high");
+		assertThat(effortOf(chain.requests.get(1))).isEqualTo("medium");
+		assertThat(maxTokensOf(chain.requests.get(1))).isEqualTo(Integer.valueOf(30000));
+		assertThat(effortOf(chain.requests.get(2))).isEqualTo("medium");
+		assertThat(maxTokensOf(chain.requests.get(2))).isNotEqualTo(Integer.valueOf(30000));
+		// 다음 라운드는 원래 세기다
+		advisor.adviseCall(requestWithEffort("high"), chain);
+		assertThat(effortOf(chain.requests.get(3))).isEqualTo("high");
+	}
+
+	@Test
+	void 작은_상한이_없어도_되풀이하면_세기를_낮추고_반복이_아니면_그대로_둔다() {
+		FakeChain loop = new FakeChain(List.of(looping(), toolCall()));
+		new RunawayRetryAdvisor("a").adviseCall(requestWithEffort("medium"), loop);
+		assertThat(effortOf(loop.requests.get(1))).isEqualTo("low");
+
+		FakeChain deep = new FakeChain(List.of(runaway(), toolCall()));
+		new RunawayRetryAdvisor("a").adviseCall(requestWithEffort("high"), deep);
+		assertThat(effortOf(deep.requests.get(1))).isEqualTo("high");
 	}
 
 	@Test

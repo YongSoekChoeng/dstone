@@ -96,6 +96,17 @@ class DocumentCheckToolTest {
 	}
 
 	@Test
+	void 표의_줄은_같은_ID끼리_바뀐_칸만_적는다() throws Exception {
+		Path before = this.write("basis.md", "## 행동\n| ID | 하는 일 | 기준 |\n|---|---|---|\n| B-01 | 저장 | 되는가 |\n| B-02 | 삭제 | 되는가 |\n| B-03 | 보기 | 보이는가 |\n본문\n");
+		Path after = this.write("now.md", "## 행동\n| ID | 하는 일 | 기준 |\n|---|---|---|\n| B-02 | 묻고 삭제 | 되는가 |\n| B-01 | 저장 | 되는가 |\n| B-04 | 인쇄 | 나오는가 |\n새 본문\n");
+
+		String items = (String) this.tool.diffFiles(List.<Object>of(pair(before, after, "명세")), null).get("items");
+
+		assertThat(items).isEqualTo("===== 명세\n- [행동] B-02\n  - 하는 일: 삭제 → 묻고 삭제\n- [행동] 새로 생김: | B-04 | 인쇄 | 나오는가 |\n"
+			+ "- [행동] 지금 줄: 새 본문\n- [행동] 없어짐: | B-03 | 보기 | 보이는가 |\n- [행동] 지난 줄(없어짐): 본문\n");
+	}
+
+	@Test
 	void 기준_사본이_없으면_알_수_없다고_답한다() throws Exception {
 		Path after = this.write("now.md", "## 행동\n");
 

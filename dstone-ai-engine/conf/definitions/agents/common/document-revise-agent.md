@@ -8,12 +8,14 @@
 # 1.3.0(2026-11-27): 소스를 확인할 때 쓰는 루트를 source_dir(선택)로 받는다.
 # 1.5.0(2026-12-14): 고칠 문서 목록 밖의 문서를 고쳐 달라는 지시는 '반영하지 않은 지시'에 적는다. 전에는 '없음'이라고 답해 요구 명세가 빠진 것이 보이지 않았다.
 # 1.4.0(2026-11-28): 프로젝트 Skill은 project_id의 폴더(skills/projects/{프로젝트ID}/)에 있는 것만 후보로 받는다.
+# 1.6.0(2026-12-20): 추론 세기를 medium으로 낮추고 softMaxTokens를 둔다. 고칠 곳을 다 찾고도 high에서 6만 토큰까지 세 번 맴돌았다(실행 bdc3c189).
 id: document-revise-agent
-version: 1.5.0
+version: 1.6.0
 description: 이미 있는 문서를 instruction(사람의 지시)대로 고친다. 지시받은 부분만 고치고 나머지는 그대로 둔다. 필요하면 소스와 DB를 읽어 확인한다.
 model:
   temperature: 0.2
-  reasoning: high
+  reasoning: medium
+  softMaxTokens: 30000   # 먼저 이 상한으로 부르고, 걸리면 다시 부른다. 정상 라운드 최대 14036토큰(2026-12-19~20)의 두 배쯤
 input:
   project_id?: string, 프로젝트ID. 이 프로젝트의 관례 Skill을 고르는 데 쓴다
   documents(array, 고칠 문서 파일의 절대경로. 첫 번째가 주 문서이고 나머지는 함께 맞춰야 하는 문서): string

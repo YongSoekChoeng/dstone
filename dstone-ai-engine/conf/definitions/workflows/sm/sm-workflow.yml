@@ -215,7 +215,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.7.0
+version: 4.8.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -694,8 +694,13 @@ steps:
         - label: 요구사항분석서
           before: ${input}/${state.now}/02.impact.basis/01.customer_requirement.md
           after: ${input}/${state.now}/01.customer_requirement.md
+      # 근거·데이터 범위·질문은 행동을 정하는 재료다. 정해지면 행동 표가 바뀌므로 행동 표로 본다(질문의 기본안도 따르는 행동이 있다. step89).
+      # 함께 넘겼더니 답이 없는 질문을 이 문서에 옮겨야 하는지 따지다 맴돌았다(2026-12-20)
       ignoreSections:
         - 수정 이력
+        - 행동의 근거
+        - 규칙 행동의 데이터 범위
+        - 질문(결정 필요 사항)
     save: impactSpecDiff
     routes:
       same: step78
@@ -1303,6 +1308,9 @@ steps:
           after: ${input}/${state.now}/02.impact.md
       ignoreSections:
         - 수정 이력
+        - 행동의 근거
+        - 규칙 행동의 데이터 범위
+        - 질문(결정 필요 사항)
     save: designBasisDiff
     routes:
       same: step117
@@ -1990,10 +1998,11 @@ steps:
       request: ${state.request}
       source_dir: ${state.projectRevision.sourceRoot}
       instruction: |-
-        설계 문서를 쓴(또는 마지막으로 맞춘) 뒤 요구사항분석서와 영향도분석서에서 바뀐 줄은 아래와 같다(-는 그때, +는 지금. 수정 이력 절은 뺐다. 비어 있으면 바뀐 줄이 없다).
-        바뀐 줄과 맨 아래 결정의 의견에 걸린 곳만 설계 문서에 반영한다. 그 밖의 부분은 이미 맞춰 둔 내용이라 다시 대조하지 않는다.
-        재개발과 자동 수정으로 고친 내용('## 수정 이력')은 바뀐 줄과 어긋나지 않는 한 그대로 둔다.
-        ${state.designBasisDiff.text}
+        설계 문서를 쓴(또는 마지막으로 맞춘) 뒤 요구사항분석서와 영향도분석서에서 바뀐 항목은 아래와 같다(그때 → 지금. 비어 있으면 바뀐 것이 없다).
+        바뀐 항목과 맨 아래 결정의 의견에 걸린 곳만 설계 문서에 반영한다. 그 밖의 부분은 이미 맞춰 둔 내용이라 다시 대조하지 않는다.
+        재개발과 자동 수정으로 고친 내용('## 수정 이력')은 바뀐 항목과 어긋나지 않는 한 그대로 둔다.
+        설계와 상관없는 항목은 고치지 않고 넘어간다. '결정 필요 사항'의 항목이 묻는 것을 요구사항분석서의 행동(B-)이 이미 정했으면, 바뀐 항목이 아니어도 그 항목 아래에 답을 적는다. 요구사항분석서의 질문(Q-)은 거기서 따로 물으므로 옮겨 적지 않는다.
+        ${state.designBasisDiff.items}
         아래는 이 일로 오게 한 결정이다. 의견이 있으면 함께 반영한다.
         ${arrival:}
       history: ${decisions:}
@@ -2017,9 +2026,10 @@ steps:
       request: ${state.request}
       source_dir: ${state.projectRevision.sourceRoot}
       instruction: |-
-        영향도분석서를 쓴(또는 마지막으로 맞춘) 뒤 요구사항분석서가 아래처럼 바뀌었다(-는 그때, +는 지금. 수정 이력 절은 뺐다).
-        바뀐 줄에 걸린 곳만 영향도분석서에 반영한다. 바뀌지 않은 부분은 이미 맞춰 둔 내용이라 다시 대조하지 않는다.
-        ${state.impactSpecDiff.text}
+        영향도분석서를 쓴(또는 마지막으로 맞춘) 뒤 요구사항분석서에서 아래 항목이 바뀌었다(그때 → 지금).
+        항목마다 걸린 곳만 영향도분석서에 반영한다. 나머지는 이미 맞춰 둔 내용이라 다시 대조하지 않는다. 영향도와 상관없는 항목은 고치지 않고 넘어간다.
+        '결정 필요 사항'의 항목이 묻는 것을 요구사항분석서의 행동(B-)이 이미 정했으면, 바뀐 항목이 아니어도 그 항목 아래에 답을 적는다. 요구사항분석서의 질문(Q-)은 거기서 따로 물으므로 옮겨 적지 않는다.
+        ${state.impactSpecDiff.items}
         아래는 이 일로 오게 한 결정이다. 의견이 있으면 함께 반영한다.
         ${arrival:}
       history: ${decisions:}
@@ -2617,7 +2627,7 @@ state:
   scenarioFixError: 테스트 시나리오 고쳐 쓰기(step150의 fix)가 실패한 사유
   designFixError: 설계 문서 형식 고치기(step50의 fix)가 실패한 사유. 실패하면 설계 승인으로 가서 화면에 보인다
   devFixError: 개발 결과 형식 오류 고치기·설계서 크기 줄이기(step53·86의 fix)가 실패한 사유. 개발완료 승인 화면에 보인다
-  impactSpecDiff: 기존 영향도분석서의 기준 사본(02.impact.basis/)과 지금 요구 명세의 차이(step111, diffFiles의 답 {route, text, warning …}). route가 changed일 때만 step38이 맞춘다
+  impactSpecDiff: 기존 영향도분석서의 기준 사본(02.impact.basis/)과 지금 요구 명세의 차이(step111, diffFiles의 답 {route, items, warning …}). route가 changed일 때만 step38이 맞춘다
   designBasisDiff: 기존 설계서의 기준 사본(03-1.design.basis/)과 지금 요구사항분석서·영향도분석서의 차이(step115, diffFiles의 답). route가 changed일 때만 step37이 맞춘다
   impactTargets: 영향도분석서 '## 변경 대상' 표의 줄들(step98, readMarkdownTable)
   impactTargetCheck: 변경 대상을 분석 결과에 비춘 검사(step104, knowledgeCheckTargets의 답 {ok, problems, hints, feedback})

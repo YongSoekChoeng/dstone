@@ -16,6 +16,7 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
 
 /**
  * <pre>
@@ -58,6 +59,12 @@ import org.springframework.ai.chat.prompt.Prompt;
  * 결론을 앞에서 이미 내고도 되풀이했고, 똑같이 다시 보낸 라운드가 178초와 6만 토큰을 더 쓰고 버려졌습니다.
  * 이것은 위의 "안내 붙여 한 번 더"를 쓴 것으로 치지 않아, 뒤 라운드에서 또 맴돌면 그 한 번이 남아 있습니다.
  * 반복이 보이지 않으면 깊게 생각하던 중일 수 있으므로 전처럼 안내 없이 다시 부릅니다.
+ *
+ * 되풀이한 라운드는 조건도 바꿔 부릅니다(2026-12-20):
+ * 안내만 붙이고 추론 세기와 상한을 그대로 두었더니 또 맴돌아 6만 토큰을 더 썼습니다(실행 bdc3c189, 137초씩 세 번).
+ * 그래서 되풀이가 보이면 추론 세기를 한 단계 낮추고(high → medium → low), 작은 상한이 있으면 그 상한으로 한 번 더 부릅니다.
+ * 거기서도 걸리면 원래 상한으로 올려 마지막으로 한 번 부릅니다. 낮추는 것은 다시 부르는 요청뿐이고 다음 라운드는 원래 세기입니다.
+ * 추론 세기를 단계로 받는 openai 옵션에서만 낮춥니다. 반복이 보이지 않는 라운드는 깊게 생각하던 중일 수 있어 세기를 바꾸지 않습니다.
  *
  * 빈 답으로 끝나 버린 라운드는 "-SILENT.log"로 남기고, 추론 글 안에 Tool 호출 모양(<tool_call>, "name"/"arguments")이 몇 곳 있는지 적습니다.
  * 생각 칸에 Tool 호출을 적고 끝냈는지, 결론만 적고 끝냈는지 가리려는 것입니다(2026-12-14 영향도 분석에서 138초짜리 라운드를 버렸지만
@@ -220,19 +227,31 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 			if (!isLength(softResponse)) {
 				return soft;
 			}
-			// 작은 상한에 걸렸다. 이 라운드는 버리고 원래 상한으로 다시 부른다. 이 호출에서는 다시 작은 상한을 쓰지 않는다.
-			// 반복이 보이지 않으면 안내 없이 받은 요청 그대로 보낸다. 깊게 생각하던 중이었다면 "생각은 짧게"가 추론을 얕게 만들기 때문이다.
-			this.raised = true;
+			// 작은 상한에 걸렸다. 이 라운드는 버린다. 반복이 보이지 않으면 안내 없이 받은 요청 그대로 원래 상한으로 보낸다.
+			// 깊게 생각하던 중이었다면 "생각은 짧게"가 추론을 얕게 만들기 때문이다.
 			boolean runaway = isRunaway(softResponse);
 			boolean looping = runaway && isRepetitive(reasoningOf(softResponse));
-			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에 걸린 라운드를 버리고 원래 상한으로 다시 부릅니다"
-				+ (looping ? "(같은 생각을 되풀이해 안내를 붙임)" : runaway ? "(답도 Tool 호출도 없었음)" : "(답이나 Tool 인자가 잘림)"));
+			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에 걸린 라운드를 버리고 다시 부릅니다"
+				+ (looping ? "(같은 생각을 되풀이해 안내를 붙이고 추론 세기를 낮춤)" : runaway ? "(답도 Tool 호출도 없었음)" : "(답이나 Tool 인자가 잘림)"));
 			if (runaway) {
 				LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, softResponse));
 			}
 			if (looping) {
-				roundRequest = withNote(chatClientRequest, NOTE, LOOP_LABEL, distinctTail(reasoningOf(softResponse)));
+				roundRequest = withLowerReasoning(withNote(chatClientRequest, NOTE, LOOP_LABEL, distinctTail(reasoningOf(softResponse))));
+				ChatClientResponse calm = callAdvisorChain.copy(this).nextCall(withMaxTokens(roundRequest, this.softMaxTokens));
+				ChatResponse calmResponse = calm == null ? null : calm.chatResponse();
+				if (!isLength(calmResponse)) {
+					return calm;
+				}
+				LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 다시 부른 라운드도 작은 상한에 걸려 원래 상한으로 올립니다");
+				if (isRunaway(calmResponse)) {
+					LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, calmResponse));
+					// 안내를 붙여 다시 부르는 것은 이것이 마지막이다. 또 맴돌면 더 부르지 않는다
+					this.retried = true;
+				}
 			}
+			// 이 호출에서는 다시 작은 상한을 쓰지 않는다
+			this.raised = true;
 		}
 		ChatClientResponse response = callAdvisorChain.copy(this).nextCall(roundRequest);
 		if (this.retried || !isRunaway(response == null ? null : response.chatResponse())) {
@@ -245,7 +264,8 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		String attached = looping ? distinctTail(reasoning) : reasoningHead(response.chatResponse());
 		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를 버리고 한 번 다시 부릅니다");
 		LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, response.chatResponse()));
-		return callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, NOTE, label, attached));
+		ChatClientRequest again = withNote(chatClientRequest, NOTE, label, attached);
+		return callAdvisorChain.copy(this).nextCall(looping ? withLowerReasoning(again) : again);
 	}
 
 	/**
@@ -344,6 +364,20 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		}
 		Prompt prompt = request.prompt();
 		return request.mutate().prompt(new Prompt(prompt.getInstructions(), prompt.getOptions().mutate().maxTokens(maxTokens).build())).build();
+	}
+
+	/** 추론 세기를 한 단계 낮춘 요청 사본입니다. openai 옵션이 아니거나, 세기를 적지 않았거나, 더 낮출 수 없으면 받은 요청 그대로입니다. */
+	static ChatClientRequest withLowerReasoning(ChatClientRequest request) {
+		Prompt prompt = request.prompt();
+		if (!(prompt.getOptions() instanceof OpenAiChatOptions)) {
+			return request;
+		}
+		OpenAiChatOptions options = (OpenAiChatOptions) prompt.getOptions();
+		String lower = "high".equals(options.getReasoningEffort()) ? "medium" : "medium".equals(options.getReasoningEffort()) ? "low" : null;
+		if (lower == null) {
+			return request;
+		}
+		return request.mutate().prompt(new Prompt(prompt.getInstructions(), options.mutate().reasoningEffort(lower).build())).build();
 	}
 
 	/** 응답의 추론 글입니다. 없으면 빈 글자입니다. */

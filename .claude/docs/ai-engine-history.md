@@ -216,3 +216,8 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - `sm-workflow` 4.7.0, `sm-scenario-run` 1.1.0: 순서표에 `구분`(준비·확인) 열, 시험 데이터 표, `dependsOn`(done·matched), `judgeLines`의 `prepareField`.
 - `sm-scenario-write-agent` 1.4.0(DB 조회로 시험 데이터 정하기), `sm-scenario-line-agent` 1.2.0(저장되지 않은 입력은 다시 넣음), `sm-verifier-agent` 3.7.0(`expected`는 요구 명세 원문).
 - 측정값은 `ai-engine-verify-redesign-plan.md` 진행 기록. 개발 승인 화면은 검증 근거를 그리지 않아 `expected`를 보이는 화면은 만들지 않았다.
+
+## 2026-12-20 문서 맞춤의 맴돎 줄이기 (sm-workflow 4.8.0, document-revise 1.6.0)
+- `syncDecisions`가 항목 아래의 `==>> 답`을 읽어 확정한다. `diffFiles`에 `items`(바뀐 항목 목록)를 더했다. step37·38은 diff 대신 이것을 받고, 근거·데이터 범위·질문 절은 비교하지 않는다.
+- `RunawayRetryAdvisor`: 되풀이한 라운드는 추론 세기를 한 단계 낮춰 작은 상한 → 원래 상한 순서로 한 번씩 다시 부른다(openai 옵션만).
+- 원인과 재현 결과는 `ai-engine-tuning.md` 같은 날짜 절. 전체 테스트 668건 실패 0(건너뜀 60).
