@@ -198,3 +198,7 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - `startTestServer`는 덮어쓸 파일이 그대로면 컴파일 없이 바로 답한다(줄마다 평균 4.2초). Agent의 호출 자체는 남긴다(브라우저·DB를 테스트 서버로 묶는 잠금이 이 호출에 걸림).
 - Playwright MCP(0.0.86)는 조작 뒤 화면을 파일로만 남긴다(`--snapshot-mode`로 못 바꿈). MCP 정의 `inlineFileLinks`로 결과에 넣어 `browser_snapshot` 호출(104번)을 줄인다. 링크 모양은 WSL에서 실제 MCP를 띄워 확인했다.
 - 확인하지 못한 것: 실제 LLM 실행의 시간 변화, Windows의 링크 모양. 조작 결과에 화면이 들어가 대화가 길어지는 영향.
+
+## 2026-12-20 시나리오 지시 되돌림 (scenario-write 1.3.0)
+- 1.1.0·1.2.0 적용 뒤 첫 실행(REQ-20261218-001): 495초 뒤 `{"rows":[]}`. 3만·6만 토큰 생각이 두 번 끊겼고, 마지막 답은 "Here is the test scenario." 한 줄, DB 조회 0번.
+- 지시와 '시험 데이터' 표를 되돌렸다. 지난 생각을 빼고 보내는 것(ReasoningStrip) 때문에 표가 사라진다는 것은 추정이다. 이 변경이 원인인지도 비교 실행으로 확인하지 않았다.
