@@ -13,6 +13,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import net.dstone.ai.tools.file.FileSetTool;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
 import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
 import net.dstone.ai.support.ScriptedChatModel;
@@ -280,6 +281,25 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step19");
 
 		assertThat(this.pendingApproval(flow.execution()).notes()).containsEntry("환경 때문에 확인하지 못함(마지막 서버 검증)", List.of("로그인 화면이 500"));
+	}
+
+	@Test
+	void 자동_수정이_문서만_고쳤으면_다시_검증하지_않는다() throws Exception {
+		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300/dev-resources")).getParent();
+		Files.writeString(runDir.resolve("dev-resources/A.java"), "class A {}", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서", StandardCharsets.UTF_8);
+		Map<String, Object> before = new FileSetTool().fileChanges(runDir.toString(), null, null);
+
+		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서\n- 자동 수정: 고칠 것 없음", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step162");
+		flow.put("workChanges", before);
+		flow.step("step162");
+		assertThat(flow.currentStepId()).isEqualTo("step19");
+
+		Files.writeString(runDir.resolve("dev-resources/A.java"), "class A { int a; }", StandardCharsets.UTF_8);
+		flow.jumpTo("step162");
+		flow.step("step162");
+		assertThat(flow.currentStepId()).isEqualTo("step18");
 	}
 
 	/** 그 step의 마지막 실행 이력입니다. */

@@ -179,3 +179,10 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - `sm-data-scope-agent` 1.2.0: 안 보인 값을 "없음"으로 쓰지 않고, NULL 허용 컬럼에서 빈 값이 안 보이면 `dbValueExists`로 확인하며, `values` 앞에 `[통계]`/`[표본 N건]`을 남긴다. 문서 문구(sm-workflow 4.1.1)도 "정확한 전체 숫자가 아님"으로 고쳤다.
 - 확인한 것: H2 단위 테스트(`DbQueryToolTest` 11건, `DbDialectTest` 12건), 전체 630건 통과. 로컬 PostgreSQL에서 통계 머리말·값 목록·행 수 추정 SQL을 읽기 전용으로 실행해 값과 비율이 나오는 것을 봤다. 로컬 MySQL 8.4.13에서는 임시 스키마(끝나고 삭제)에 히스토그램을 만들어 같은 세 SQL을 실행했다. 이 서버에는 기존 히스토그램이 하나도 없었다(MySQL 히스토그램은 사람이 `ANALYZE TABLE … UPDATE HISTOGRAM`을 해야 생긴다). 처음 만든 값 목록 SQL은 `JSON_TABLE(cs.HISTOGRAM, '$.buckets[*]' …)`가 "Incorrect arguments to JSON_TABLE"로 실패해서 `JSON_TABLE(JSON_EXTRACT(cs.HISTOGRAM, '$.buckets'), '$[*]' …)`로 고쳤다. `JSON_TABLE`이 주는 문자열 값은 이미 풀려 있어(`base64:type254:` 모양이 아님) 해독 함수는 안전장치로만 남았다.
 - **확인하지 못한 것**: Oracle의 통계 SQL(문법과 값 해석, 특히 글자 컬럼의 `ENDPOINT_ACTUAL_VALUE`)은 실제 DB에서 돌려 보지 못했다. 실패하면 표본으로 가므로 결과가 틀리진 않지만 통계 경로가 안 쓰인다. 바뀐 Agent 지침은 실제 LLM으로 같은 입력을 3회 이상 돌려 보지 않았다(`ai-engine-agent-principles.md`). 빈 값 확인이 모름 질문을 늘릴 수 있다.
+
+## 2026-12-20 자동 수정 뒤 재검증 생략, 부작용 점검 답 양식 (sm-workflow 4.5.0, side-effect-check 1.0.1)
+- 계기: REQ-20261218-001. 승인부터 승인 대기까지 기계 시간 46분. 자동 수정이 코드를 고치지 않고 설계서 수정 이력만 남겼는데 부작용 점검·서버 검증을 처음부터 다시 돌았다.
+- step162: 자동 수정 뒤 `dev-resources/`와 DDL이 그대로면 개발 승인으로 간다. `fileChanges`에 비교 대상을 좁히는 `only` 인자를 더했다.
+- 부작용 점검: `guards`는 원본에 있던 조건만 적는다. 새로 넣은 조건에는 적을 원본 조건이 없어 출력 한도(60,000토큰)까지 두 번 맴돌았다.
+- 재현 3회(같은 입력): 출력 한도 0회, 181·121·68초. 송금 건이 '승인됨'으로 남는 부작용은 3회 모두 알리지 않았다(고치기 전 실행은 2번 중 1번 알림). 관찰 필요.
+- 남은 것: 자동 수정이 아무것도 쓰지 않으면(requiredWrites) 코드가 그대로여도 '확인하지 않았습니다' 경고가 붙는다.

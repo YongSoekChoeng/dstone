@@ -155,6 +155,7 @@
 #     자동 수정과 다음 검증은 이 누적 결과를 받습니다. 회차마다 덮어쓰면 한 번 짧게 답했을 때 지난 PASS가 사라져 전부 다시 확인하게 됩니다.
 #     테스트 환경 탓인 실패는 BLOCKED로 내고 고치지 않습니다(Skill test-environment).
 #   자동 수정(step34): FAIL이 있으면 고칩니다. 사람의 결정 하나마다 최대 2번이고, 사람이 새로 시키면 다시 2번입니다(step34의 limit).
+#     코드(dev-resources)도 DDL도 바꾸지 않았으면 다시 검증하지 않고 개발 승인으로 갑니다(step162).
 #   개발(step17, 57, 68, step53의 fix)은 누적 결과 가운데 PASS가 아닌 것만 받습니다(step65의 filterList). 재개발이 검증이 이미 찾은 원인을 보고 고치게 하되,
 #     지난 PASS를 보고 "이미 처리됐다"고 판단하지 않게 하려는 것입니다.
 #   수정 없는 재개발(step66, 67): 개발 전(step70)과 뒤의 dev-resources를 fileChanges로 비교합니다. 바뀐 파일이 없으면 사람의 결정 하나마다 한 번
@@ -214,7 +215,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.4.0
+version: 4.5.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1833,8 +1834,25 @@ steps:
       history: ${decisions:}
       recent_changes: ${state.workChanges.diff:}
     save: autoFix
-    next: step18
+    next: step162
     onFailure: step131
+
+  # 자동 수정은 고칠 것이 없어도 설계서 '수정 이력'에 한 줄을 남깁니다. 그 줄만으로는 결과가 달라지지 않으므로, 코드와 DDL이 그대로면
+  # 컴파일·부작용 점검·서버 검증을 되풀이하지 않고 개발 승인으로 갑니다(4.5.0, REQ-20261218-001에서 같은 코드를 한 번 더 검증함).
+  - id: step162
+    name: 76-자동 수정이 코드를 바꿨는지
+    type: TOOL
+    tool: fileChanges
+    with:
+      basePath: ${input}/${state.now}
+      previous: ${state.workChanges.snapshot:}
+      only: dev-resources/,03-3.ddl(데이터베이스).md
+    save: fixChanges
+    routes:
+      first: step18
+      changed: step18
+      unchanged: step19
+    onFailure: step18
 
   - id: step35
     name: 71-동작 검증
@@ -2516,6 +2534,7 @@ state:
   verificationAll: 기준마다 마지막 판정을 모은 동작 검증 결과(step62. carried가 true면 마지막 회차에 다시 보지 않은 것. 개발 폴더를 새로 만들 때 step16의 clear가 비움)
   verificationError: 동작 검증 Agent가 끝내지 못한 이유
   autoFix: 자동 수정(step34)이 돌려준 답
+  fixChanges: 자동 수정이 코드(dev-resources)나 DDL을 바꿨는지(step162, fileChanges 결과)
   workChanges: 지난 동작 검증 뒤로 작업 폴더에서 바뀐 파일(step40, {first, changed, snapshot, summary, diff})
   request: 고객 요청서 내용
   requirement: 요구 명세 문서(01.customer_requirement.md, step92가 spec에서 그린 것) 내용

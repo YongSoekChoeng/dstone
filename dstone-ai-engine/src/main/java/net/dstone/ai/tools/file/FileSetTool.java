@@ -10,9 +10,11 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import org.springframework.ai.tool.annotation.Tool;
@@ -299,6 +301,8 @@ public class FileSetTool {
 	 * Agent의 자기 설명이 아니라 실제로 바뀐 줄을 다음 Agent에게 넘기려는 것입니다(지난 수정이 무엇을 되돌렸는지 보임).
 	 * copyDir이 basePath 안에 있으면 스냅샷에서 뺍니다. Agent가 작업 폴더를 뒤지다 옛 사본을 읽지 않게 basePath 밖에 두기를 권합니다.
 	 *
+	 * only를 주면 그 파일들만 비교합니다(지난 스냅샷에서도 그것만 봄). 큰 폴더를 본 스냅샷을 그대로 두고 "코드만 바뀌었는가"처럼 좁혀 물을 때 씁니다.
+	 *
 	 * YAML 예: 지난 검증 뒤로 작업 폴더에서 바뀐 파일
 	 *   tool: fileChanges
 	 *   with: { basePath: "${input}/work", previous: "${state.workChanges.snapshot:}", excludeDirs: compile-check }
@@ -310,7 +314,12 @@ public class FileSetTool {
 	 * @param excludeDirs 보지 않을 폴더 이름(쉼표로 여럿). 빌드 결과처럼 매번 바뀌는 폴더를 뺀다
 	 */
 	public Map<String, Object> fileChanges(String basePath, Object previous, String excludeDirs) {
-		return this.fileChanges(basePath, previous, excludeDirs, null);
+		return this.fileChanges(basePath, previous, excludeDirs, null, null);
+	}
+
+	/** 볼 파일을 좁히지 않는 호출입니다. */
+	public Map<String, Object> fileChanges(String basePath, Object previous, String excludeDirs, String copyDir) {
+		return this.fileChanges(basePath, previous, excludeDirs, copyDir, null);
 	}
 
 	@ReplaySafe(read = { "basePath" }, write = { "copyDir" })
@@ -319,7 +328,8 @@ public class FileSetTool {
 			@ToolParam(description = "볼 폴더의 절대경로") String basePath,
 			@ToolParam(required = false, description = "지난번 결과의 snapshot({상대경로: 해시}). 처음이면 비움") Object previous,
 			@ToolParam(required = false, description = "보지 않을 폴더 이름. 쉼표로 여럿") String excludeDirs,
-			@ToolParam(required = false, description = "지난 내용의 사본을 둘 폴더의 절대경로. 주면 바뀐 파일의 diff를 만든다") String copyDir) {
+			@ToolParam(required = false, description = "지난 내용의 사본을 둘 폴더의 절대경로. 주면 바뀐 파일의 diff를 만든다") String copyDir,
+			@ToolParam(required = false, description = "이것만 비교한다. basePath 기준 상대경로(폴더는 /로 끝)를 쉼표로 여럿. 비우면 모두") String only) {
 		if (basePath == null || basePath.isBlank() || !new File(basePath.trim()).isDirectory()) {
 			return this.fail("폴더가 없습니다: " + basePath);
 		}
@@ -341,8 +351,10 @@ public class FileSetTool {
 		}
 		boolean first = !(previous instanceof Map) || ((Map<?, ?>) previous).isEmpty();
 		List<String> changed = new ArrayList<>();
+		keepSelected(snapshot.keySet(), only);
 		if (!first) {
-			Map<?, ?> before = (Map<?, ?>) previous;
+			Map<?, ?> before = new LinkedHashMap<>((Map<?, ?>) previous);
+			keepSelected(before.keySet(), only);
 			for (Map.Entry<String, String> entry : snapshot.entrySet()) {
 				Object old = before.get(entry.getKey());
 				if (old == null || !old.toString().equals(entry.getValue())) {
@@ -547,6 +559,28 @@ public class FileSetTool {
 	}
 
 	/** 폴더 아래 파일을 "상대경로 → 해시"로 모읍니다. 뺄 폴더는 들어가지 않습니다. */
+	/** only에 걸리지 않는 경로를 뺍니다. only가 비었거나, 적힌 파일이거나 적힌 폴더(/로 끝) 아래면 남깁니다. */
+	private static void keepSelected(Set<?> paths, String only) {
+		for (Iterator<?> it = paths.iterator(); it.hasNext();) {
+			if (!selected(String.valueOf(it.next()), only)) {
+				it.remove();
+			}
+		}
+	}
+
+	private static boolean selected(String path, String only) {
+		if (only == null || only.isBlank()) {
+			return true;
+		}
+		for (String item : only.split(",")) {
+			String name = item.trim();
+			if (name.endsWith("/") ? path.startsWith(name) : path.equals(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static void collect(File root, File dir, List<String> excluded, File copyRoot, Map<String, String> snapshot) throws IOException {
 		File[] children = dir.listFiles();
 		if (children == null) {

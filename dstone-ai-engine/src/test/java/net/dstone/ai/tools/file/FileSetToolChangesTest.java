@@ -105,4 +105,23 @@ public class FileSetToolChangesTest {
 		assertThat(result.get("success")).isEqualTo(Boolean.FALSE);
 	}
 
+	@Test
+	void only를_주면_그_파일과_폴더만_비교한다() throws IOException {
+		FileSetTool tool = new FileSetTool();
+		Path work = Files.createDirectories(this.dir.resolve("only"));
+		Files.createDirectories(work.resolve("dev-resources"));
+		Files.writeString(work.resolve("dev-resources/A.java"), "a", StandardCharsets.UTF_8);
+		Files.writeString(work.resolve("design.md"), "설계", StandardCharsets.UTF_8);
+		Map<String, Object> first = tool.fileChanges(work.toString(), null, null);
+
+		Files.writeString(work.resolve("design.md"), "설계 + 수정 이력", StandardCharsets.UTF_8);
+		Map<String, Object> docOnly = tool.fileChanges(work.toString(), first.get("snapshot"), null, null, "dev-resources/,ddl.md");
+		assertThat(docOnly.get("route")).isEqualTo("unchanged");
+
+		Files.writeString(work.resolve("dev-resources/A.java"), "b", StandardCharsets.UTF_8);
+		Files.writeString(work.resolve("ddl.md"), "create", StandardCharsets.UTF_8);
+		Map<String, Object> code = tool.fileChanges(work.toString(), first.get("snapshot"), null, null, "dev-resources/,ddl.md");
+		assertThat((List<?>) code.get("changed")).isEqualTo(List.of("ddl.md", "dev-resources/A.java"));
+	}
+
 }
