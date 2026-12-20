@@ -37,9 +37,10 @@
 #   7분 동안 확인한 것이 통째로 버려졌다. 이제 중단돼도 Tool 기록으로 본 것만 답하고, 못 본 기준은 BLOCKED로 남는다.
 # 3.4.0(2026-12-15): 규칙 행동의 예시(B-05-예2)를 기준 하나로 따로 판정한다. 한 문장 규칙만 보면 경계·도중에 바뀜·대상 밖 사례를 건너뛰었다.
 #   기준마다 무엇을 보고 판정했는지(observed: 화면 / 응답·DB 조회 / 코드만)를 적는다. 코드만 읽고 낸 PASS는 Workflow가 승인 화면 맨 위에 "확인 안 된 것"으로 모은다.
+# 3.6.0(2026-12-20): 기준을 확인할 때마다 recordItem으로 적는다. 마지막 답이 글로 끝나 양식 변환에서 9건 중 7건이 사라졌다(REQ-20261218-001).
 # 3.5.0(2026-12-18): 테스트 시나리오를 한 줄씩 실행한 판정(line_results)을 받아 그 기준은 다시 보지 않는다.
 id: sm-verifier-agent
-version: 3.5.0
+version: 3.6.0
 description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID)마다 PASS, FAIL, BLOCKED와 관측한 근거를 낸다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -56,6 +57,7 @@ input:
   reported?: string, 사람이 개발 승인에서 마지막으로 알린 증상이나 지시(처음 검증이면 비어 있음)
   previous?: any, 지난 회차까지 기준마다 모은 검증 결과(처음이면 비어 있음. carried가 true면 마지막 회차에 다시 보지 않은 것)
   changes?: string, 지난번 검증 뒤로 작업 폴더에서 바뀐 파일
+  records_file: string, 기준을 하나 확인할 때마다 recordItem으로 결과를 적어 둘 파일의 절대경로
   line_results?: any, 이번에 테스트 시나리오를 한 줄씩 실행해 이미 판정한 기준(id, result, evidence). 없으면 비어 있음
 output:
   environmentProblem?: string, 테스트 서버나 환경의 문제로 화면 확인 전체나 대부분이 막혔을 때만. 무엇이 막았는지(본 오류 줄)와 누가 무엇을 해야 하는지 두세 문장. 아니면 비운다
@@ -75,6 +77,7 @@ tools:
     - readFileTail
     - searchInFiles
     - isFileExist
+    - recordItem
     - dbQuery
     - dbListTables
     - dbDescribeTable
@@ -98,7 +101,7 @@ skills:
   allowed:
     - projects/${input.project_id}/**
 execution:
-  maxToolCalls: 120
+  maxToolCalls: 140
   # 같은 호출 되풀이로 중단되거나 마지막 답이 JSON이 아니면, Tool 없이 한 번 더 불러 그때까지의 Tool 기록으로 답을 만든다(못 본 기준은 BLOCKED)
   salvage: true
   # 테스트 서버가 뜨기 전에는 DB·다른 서버로 가는 길을 열지 않는다(거기서 바꾼 것은 원복되지 않음)
@@ -136,6 +139,9 @@ deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 먼저 부른�
   요청이 제대로 나갔다는 것만으로는 PASS가 아니다. 빈 목록만 봐서는 코드 오류인지 데이터가 없는지 가를 수 없기 때문이다.
 
 [이미 판정한 기준]
+기준 하나의 판정이 정해지면 그때 바로 recordItem(filePath ${input.records_file}, item은 답의 scenarios 한 항목과 같은 모양)으로 적는다.
+다음 조작을 부르는 같은 답에서 함께 부른다. 다시 확인해 판정이 바뀌면 같은 id로 다시 적는다.
+마지막 답에도 이번에 확인한 기준을 모두 scenarios에 하나씩 담는다. 글로 요약하지 않는다.
 line_results에 있는 id는 같은 테스트 서버에서 화면을 순서대로 눌러 방금 판정한 것이다. 다시 확인하지 않고 답에도 넣지 않는다.
 그 실행에서 만든 데이터가 남아 있으니 다른 기준을 확인할 때 참고한다. 사람이 알린 오류(reported)는 겹쳐도 확인한다.
 line_results에 없는 기준은 평소대로 확인한다. 모든 기준이 line_results에 있으면 회귀 테스트 대상을 확인해 답한다.

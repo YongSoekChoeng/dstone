@@ -200,10 +200,13 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.put("verification", Map.of("scenarios", List.of(Map.of("id", "TASK-02①", "result", "PASS"))));
 		flow.step("step62");
 
-		assertThat(flow.currentStepId()).isEqualTo("step156");
+		assertThat(flow.currentStepId()).isEqualTo("step163");
 		assertThat(flow.state("verificationAll")).isEqualTo(List.of(Map.of("id", "TASK-01 ①", "result", "PASS", "carried", true),
 			Map.of("id", "TASK-02①", "result", "PASS", "carried", false)));
-		// 순서표 판정이 없으면 겹치기 step은 검증 결과를 그대로 둔다
+		// 검증 중 적어 둔 기록과 순서표 판정이 없으면 겹치기 step들은 검증 결과를 그대로 둔다
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
+		flow.step("step163");
+		flow.step("step164");
 		flow.step("step156");
 		flow.step("step124");
 		flow.step("step36");
@@ -213,6 +216,21 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step16");
 		assertThat(flow.currentStepId()).isEqualTo("step65");
 		assertThat(flow.state("verificationAll")).isNull();
+	}
+
+	/** 마지막 답에서 빠진 기준도 확인할 때 적어 둔 기록이 있으면 남고, 기록 파일은 가져가면서 비웁니다(4.6.0). */
+	@Test
+	void 검증_중_적어_둔_결과는_마지막_답에서_빠져도_남는다() throws Exception {
+		Path records = Files.createDirectories(this.workDir.resolve("20261122-2300")).resolve("verification-records.json");
+		Files.writeString(records, "[{\"id\":\"B-02\",\"result\":\"PASS\"}]", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step163");
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "PASS"), Map.of("id", "B-02", "result", "FAIL")));
+		flow.step("step163");
+		flow.step("step164");
+
+		assertThat(flow.state("verificationAll")).isEqualTo(List.of(Map.of("id", "B-01", "result", "PASS"), Map.of("id", "B-02", "result", "PASS")));
+		assertThat(records).doesNotExist();
 	}
 
 	/**

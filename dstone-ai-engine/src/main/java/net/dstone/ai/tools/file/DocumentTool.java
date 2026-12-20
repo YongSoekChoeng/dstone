@@ -318,6 +318,29 @@ public class DocumentTool {
 	}
 
 	/** ToolOutcome 모양의 실패입니다(TOOL step이 실패로 판정합니다). */
+	/**
+	 * <pre>
+	 * recordItem으로 적어 둔 목록을 읽고 파일을 지웁니다. 다음 회차에 지난 기록이 섞이지 않게 가져가면서 비웁니다.
+	 * 파일이 없으면 빈 목록입니다(적은 것이 없는 것도 정상). JSON 목록이 아니면 실패이고 파일은 남겨 둡니다.
+	 * </pre>
+	 */
+	@ReplaySafe(read = { "filePath" }, write = { "filePath" })
+	@Tool(description = "filePath의 기록 목록(JSON)을 돌려주고 파일을 지운다. 파일이 없으면 빈 목록이다.")
+	public Object takeRecords(@ToolParam(description = "기록 파일의 절대경로") String filePath) {
+		File file = new File(filePath == null ? "" : filePath.trim());
+		if (!file.isFile()) {
+			return new ArrayList<Object>();
+		}
+		Object records = this.readJson(file.getPath());
+		if (!(records instanceof List)) {
+			return records;
+		}
+		if (!file.delete()) {
+			return failure("기록 파일을 지우지 못했습니다: " + filePath);
+		}
+		return records;
+	}
+
 	private static Map<String, Object> failure(String message) {
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
 		result.put("success", false);

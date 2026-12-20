@@ -260,6 +260,14 @@
       "x" : 2090,
       "y" : 374
     },
+    "step163" : {
+      "x" : 1802,
+      "y" : 374
+    },
+    "step164" : {
+      "x" : 1802,
+      "y" : 460
+    },
     "step124" : {
       "x" : 2090,
       "y" : 460
@@ -1141,13 +1149,6 @@
       "x" : 2324,
       "y" : 1475
     } ],
-    "step35|onFailure|" : [ {
-      "x" : 2334,
-      "y" : 313
-    }, {
-      "x" : 2334,
-      "y" : 1475
-    } ],
     "step62|onFailure|" : [ {
       "x" : 2334,
       "y" : 399
@@ -2017,14 +2018,6 @@
       "source" : "out",
       "target" : "in"
     },
-    "step35|onFailure|" : {
-      "source" : "right",
-      "target" : "right"
-    },
-    "step62|next|" : {
-      "source" : "out",
-      "target" : "in"
-    },
     "step62|onFailure|" : {
       "source" : "right",
       "target" : "right"
@@ -2289,7 +2282,7 @@
   }, {
     "title" : "서버 검증",
     "color" : "orange",
-    "steps" : [ "step40", "step29", "step35", "step62", "step36", "step30", "step34", "step162", "step124" ]
+    "steps" : [ "step40", "step29", "step35", "step62", "step163", "step164", "step36", "step30", "step34", "step162", "step124" ]
   }, {
     "title" : "변경 검토",
     "color" : "pink",

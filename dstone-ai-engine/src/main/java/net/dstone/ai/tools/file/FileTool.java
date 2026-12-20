@@ -24,6 +24,8 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.config.ConfigTool;
 import net.dstone.ai.common.consts.Constants;
@@ -48,6 +50,9 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  */
 @AiTool
 public class FileTool {
+
+	/** recordItem의 기록 파일을 읽고 씁니다. */
+	private static final ObjectMapper RECORDS = new ObjectMapper();
 
 	/** 설정이 없을 때 쓰는 읽기 상한입니다(대략 1만 토큰 안팎). */
 	private static final int DEFAULT_MAX_READ_CHARS = 30000;
@@ -718,6 +723,50 @@ public class FileTool {
 		}
 	}
 	
+	/**
+	 * <pre>
+	 * JSON 목록 파일에 항목 하나를 넣습니다. key 필드 값이 같은 항목이 있으면 바꾸고, 없으면 뒤에 붙입니다.
+	 * 여러 건을 차례로 확인하는 Agent가 하나를 확인할 때마다 적어 두는 용도입니다. 마지막 답 하나에만 결과를 담으면,
+	 * 그 답이 글로 끝나거나 실패할 때 확인한 것이 모두 사라집니다(REQ-20261218-001: 통과 9건 가운데 2건만 남음).
+	 * 한 답에서 여러 번 불러도 서로 덮어쓰지 않도록 한 번에 하나씩 처리합니다.
+	 * </pre>
+	 */
+	@ReplaySafe(write = { "filePath" })
+	@Tool(description = "filePath의 JSON 목록에 item 하나를 적는다. key 필드(기본 id) 값이 같은 항목이 있으면 바꾼다. 항목을 하나 확인할 때마다 바로 적어 둔다. 저장 결과 안내 문구를 돌려준다.")
+	public synchronized String recordItem(@ToolParam(description = "기록 파일의 절대경로(파일명 포함)") String filePath,
+			@ToolParam(description = "적을 항목(필드: 값)") Map<String, Object> item,
+			@ToolParam(required = false, description = "같은 항목인지 가리는 필드. 비우면 id") String key) {
+		String name = key == null || key.isBlank() ? "id" : key.trim();
+		if (filePath == null || filePath.isBlank() || item == null || item.get(name) == null) {
+			return "실패: filePath와 " + name + " 필드가 있는 item이 필요합니다.";
+		}
+		File file = new File(filePath.trim());
+		try {
+			List<Object> items = new ArrayList<>();
+			if (file.isFile()) {
+				items.addAll(RECORDS.readValue(Files.readString(file.toPath(), StandardCharsets.UTF_8), List.class));
+			}
+			int at = -1;
+			for (int i = 0; i < items.size(); i++) {
+				if (items.get(i) instanceof Map && String.valueOf(item.get(name)).equals(String.valueOf(((Map<?, ?>) items.get(i)).get(name)))) {
+					at = i;
+				}
+			}
+			if (at < 0) {
+				items.add(item);
+			} else {
+				items.set(at, item);
+			}
+			if (file.getParentFile() != null) {
+				Files.createDirectories(file.getParentFile().toPath());
+			}
+			Files.writeString(file.toPath(), RECORDS.writerWithDefaultPrettyPrinter().writeValueAsString(items), StandardCharsets.UTF_8);
+			return "기록했습니다(모두 " + items.size() + "건): " + item.get(name);
+		} catch (Exception e) {
+			return "실패: 기록하지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + filePath;
+		}
+	}
+
 	/**
 	 * <pre>
 	 * 파일 끝에 내용을 이어 붙입니다.
