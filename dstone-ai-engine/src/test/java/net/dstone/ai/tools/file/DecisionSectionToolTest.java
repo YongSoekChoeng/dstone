@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import net.dstone.ai.common.expression.DecisionText;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -157,4 +158,21 @@ class DecisionSectionToolTest {
 		this.sync(null);
 		assertThat(this.read()).isEqualTo(table);
 	}
+
+	@Test
+	void 글로_풀린_결정에서도_답을_읽는다() throws Exception {
+		this.write("# 문서\n\n## 결정 필요 사항\n\n- (B-02) 한 건이 막힐 때 어떻게: 가\n- (B-03) 이름: 나(임시안)\n");
+		this.sync(null);
+		List<Object> records = new ArrayList<Object>();
+		records.add(Map.of("step", "step05", "name", "리뷰", "kind", "SUPERVISOR", "decision", "통과", "comment", "모두 맞다"));
+		records.add(Map.of("step", "step09", "name", "영향도 승인", "kind", "APPROVAL", "decision", "승인(설계진행)", "approver", "arch1",
+			"comment", "[결정 필요 사항에 대한 답 - 02.impact.md]\n- [D-01] (B-02) 한 건이 막힐 때 어떻게: 가\n  ==>> (b) 막힌 건만 뺀다\n"
+				+ "- [D-02] (B-03) 이름: 나(임시안)\n  ==>> (답하지 않음) 문서에 적힌 기본안(임시안)대로 진행합니다."));
+		// Workflow에서 ${decisions}로 넘기면 Tool은 목록이 아니라 이 글을 받는다
+		String text = DecisionText.of(records);
+		String listing = this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", text, ABOUT, TOPICS, null);
+		assertThat(listing).contains("[D-01] (답함: (b) 막힌 건만 뺀다)").contains("[D-02] (기본안");
+		assertThat(this.read()).contains("## 확정한 결정").contains("답: (b) 막힌 건만 뺀다 (arch1)");
+	}
+
 }

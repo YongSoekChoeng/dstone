@@ -1,5 +1,6 @@
 package net.dstone.ai.tools.knowledge;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
@@ -89,6 +90,14 @@ public class KnowledgeImpactToolTest {
 				if (path.endsWith("/methods")) {
 					return MAPPER.readTree("{\"methods\":[{\"methodId\":\"t1\",\"ownerFqn\":\"a.OrderService\"},{\"methodId\":\"zz\",\"ownerFqn\":\"other.OrderService2\"}]}");
 				}
+				if (path.endsWith("/column-conditions")) {
+					return MAPPER.readTree("{\"sql\":[{\"statement\":\"Settle.selectOrders\",\"methodIds\":[\"s2\"],\"path\":\"sql/Settle.xml\",\"line\":12,\"text\":\"AND O.STATUS = '30'\"}],"
+						+ "\"java\":[{\"methodId\":\"s1\",\"path\":\"src/b/SettleController.java\",\"line\":4,\"text\":\"String s = o.getStatus();\",\"compares\":false},"
+						+ "{\"methodId\":\"other\",\"path\":\"src/z/Other.java\",\"line\":9,\"text\":\"if (x.getStatus() == null)\",\"compares\":true}],\"truncated\":false}");
+				}
+				if ("TB_ORDER.STATUS".equals(params.get("column"))) {
+					return MAPPER.readTree(TABLE_IMPACT);
+				}
 				if (params.containsKey("methodId")) {
 					return MAPPER.readTree(METHOD_IMPACT);
 				}
@@ -144,10 +153,10 @@ public class KnowledgeImpactToolTest {
 		// 정산 DAO(거리 0)는 정산 진입점 묶음에 합쳐져 그 묶음이 맨 앞. 그다음 주문 진입점(1, HIGH) → 배치(1, LOW)
 		assertThat(titles).containsExactly("C-01 SettleController", "C-02 OrderController", "C-03 NightBatch");
 		String settle = (String) candidates.get(0).get("brief");
-		assertThat(settle).contains("b.SettleDao#countOrders() (src/b/SettleDao.java:9)").contains("T-01이 쓰는 테이블 TB_ORDER을 읽는 곳");
+		assertThat(settle).contains("b.SettleDao (src/b/SettleDao.java): selectOrders():5, countOrders():9").contains("T-01이 쓰는 테이블 TB_ORDER을 읽는 곳");
 		String order = (String) candidates.get(1).get("brief");
 		assertThat(order).contains("POST /order/save.do ← a.OrderController#save(Vo)").contains("web/order.jsp (주문)")
-			.doesNotContain("a.OrderService#save(Vo) (");
+			.doesNotContain("a.OrderService (");
 		assertThat(result.get("gaps")).isEqualTo(Integer.valueOf(1));
 		assertThat((String) result.get("changeText")).contains("- T-01 METHOD a.OrderService#save: 증액도 남은 회차에 반영 (/src/app/src/a/OrderService.java)");
 
@@ -175,6 +184,31 @@ public class KnowledgeImpactToolTest {
 		assertThat(result.get("unjudged")).isEqualTo(Integer.valueOf(1));
 		assertThat(result.get("unjudgedLow")).isEqualTo(Integer.valueOf(1));
 		assertThat((String) result.get("summary")).contains("판정 0, 미판정 1(LOW 1), 이미 변경 대상 1");
+	}
+
+	@Test
+	void 메소드가_많아도_줄이지_않고_가까운_것부터_클래스마다_한_줄로_적는다() throws Exception {
+		ImpactCandidates candidates = new ImpactCandidates();
+		StringBuilder methods = new StringBuilder("{\"methodId\":\"a\",\"method\":\"x.A#a()\",\"path\":\"A.java\",\"lineStart\":1,\"depth\":2,\"confidence\":\"HIGH\"}");
+		StringBuilder chain = new StringBuilder("{\"id\":\"a\"}");
+		for (int i = 1; i <= 30; i++) {
+			methods.append(",{\"methodId\":\"s").append(i).append("\",\"method\":\"x.Service#run").append(i).append("(String)\",\"path\":\"Service.java\",\"lineStart\":")
+				.append(i).append(",\"depth\":1,\"confidence\":\"HIGH\"}");
+			chain.append(",{\"id\":\"s").append(i).append("\"}");
+		}
+		methods.append(",{\"methodId\":\"d\",\"method\":\"x.Dao#find()\",\"path\":\"Dao.java\",\"lineStart\":7,\"depth\":0,\"confidence\":\"HIGH\"}");
+		String impact = "{\"endpoints\":[{\"path\":\"/a\",\"handler\":\"x.A#a()\",\"methodId\":\"a\",\"depth\":2,\"confidence\":\"HIGH\",\"chain\":[" + chain
+			+ ",{\"id\":\"d\"}]}],\"screens\":[],\"methods\":[" + methods + "],\"nodes\":{}}";
+		candidates.add("T-01", "T-01 TABLE T", MAPPER.readTree(impact));
+		List<ImpactCandidates.Group> groups = candidates.finish(new LinkedHashSet<String>(), 10, 10);
+		assertThat(groups).hasSize(1);
+		String brief = ImpactCandidates.brief(groups.get(0));
+		for (int i = 1; i <= 30; i++) {
+			assertThat(brief).contains("run" + i + "(String):" + i);
+		}
+		assertThat(brief).doesNotContain(" 외 ");
+		assertThat(brief.indexOf("x.Dao (Dao.java): find():7")).isPositive().isLessThan(brief.indexOf("x.Service (Service.java): run1(String):1, run2(String):2"));
+		assertThat(brief.indexOf("x.Service (Service.java)")).isLessThan(brief.indexOf("x.A (A.java): a():1"));
 	}
 
 	@Test
@@ -306,4 +340,22 @@ public class KnowledgeImpactToolTest {
 		assertThat(result.get("overLimit")).isEqualTo(Boolean.TRUE);
 		assertThat((String) result.get("notice")).startsWith("변경 대상이 2줄입니다(FILE 제외, 상한 1줄).");
 	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void 바뀌는_칸을_고정값과_견주는_줄을_후보에_적는다() throws Exception {
+		List<Map<String, Object>> targets = new ArrayList<Map<String, Object>>();
+		targets.add(target("T-01", "COLUMN", "TB_ORDER.STATUS", "", "새 코드값 '40' 추가"));
+		Map<String, Object> result = this.tool(new FakeClient()).knowledgeImpactAll("app", targets, this.dir.resolve("c.md").toString(), null, null, null, null);
+		StringBuilder all = new StringBuilder();
+		List<Map<String, Object>> candidates = (List<Map<String, Object>>) result.get("candidates");
+		for (int i = 0; i < candidates.size(); i++) {
+			all.append(candidates.get(i).get("brief"));
+		}
+		assertTrue(all.indexOf("- 바뀌는 칸의 값에 따라 동작이 갈리는 곳:\n  - Settle.xml:12 `AND O.STATUS = '30'` (sql/Settle.xml) ← T-01 COLUMN TB_ORDER.STATUS") > 0, all.toString());
+		assertTrue(all.indexOf("SettleController.java:4 `String s = o.getStatus();`") > 0, all.toString());
+		// 영향도에 나오지 않은 메소드의 줄은 이름만 같은 다른 값이다
+		assertTrue(all.indexOf("Other.java") < 0, all.toString());
+	}
+
 }

@@ -10,6 +10,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -42,8 +44,8 @@ final class ImpactCandidates {
 	static final int MEDIUM = 2;
 	static final int LOW = 1;
 
-	/** 묶음 하나에 적는 메소드 수. 넘으면 "외 n개"로 줄입니다 */
-	private static final int MAX_METHODS_IN_BRIEF = 12;
+	/** 메소드 한 줄: 클래스#메소드(인자) (경로:줄) */
+	private static final Pattern METHOD_TEXT = Pattern.compile("^([^#]+)#(.+) \\((.+):(\\d+)\\)$");
 
 	/** 후보 묶음 하나 */
 	static final class Group {
@@ -58,6 +60,11 @@ final class ImpactCandidates {
 		final Set<String> screens = new LinkedHashSet<String>();
 		final Set<String> methods = new LinkedHashSet<String>();
 		final Set<String> files = new LinkedHashSet<String>();
+		/** 변경 대상을 직접 쓰는 메소드와 그 까닭(finish에서 채움) */
+		final Set<String> directs = new LinkedHashSet<String>();
+		/** 바뀌는 칸의 값에 따라 동작이 갈리는 줄과, 값을 읽기만 하는 줄(finish에서 채움) */
+		final Set<String> conditions = new LinkedHashSet<String>();
+		final Set<String> valueReads = new LinkedHashSet<String>();
 		/** 이 묶음에 든 메소드 ID. methods·files는 finish에서 이것으로 채웁니다 */
 		final Set<String> methodIds = new LinkedHashSet<String>();
 		/** 화면 파일 */
@@ -120,6 +127,18 @@ final class ImpactCandidates {
 	private final Map<String, Integer> methodDepth = new HashMap<String, Integer>();
 	private final Map<String, Integer> methodConf = new HashMap<String, Integer>();
 
+	/** 판정 Agent가 이 이름으로 찾아 하나씩 답한다(sm-impact-judge-agent의 conditions) */
+	static final String CONDITION_TITLE = "바뀌는 칸의 값에 따라 동작이 갈리는 곳";
+
+	/** 메소드 ID → 어느 변경 대상을 어떻게 직접 쓰는지. 예) T-02 COLUMN T.STATUS: a.Dao.find 실행 · 테이블 읽기 */
+	private final Map<String, Set<String>> directUses = new HashMap<String, Set<String>>();
+
+	/** 메소드 ID → 바뀌는 칸의 값에 따라 동작이 갈리는 줄. 예) PersonMapper.xml:13 `AND D.STATUS = '30'` ← T-02 COLUMN T.STATUS */
+	private final Map<String, Set<String>> conditions = new HashMap<String, Set<String>>();
+
+	/** 메소드 ID → 바뀌는 칸의 값을 읽는 줄(그 줄에서 견주지는 않는다) */
+	private final Map<String, Set<String>> valueReads = new HashMap<String, Set<String>>();
+
 	/** 변경 대상인 메소드 ID. 후보에서 뺍니다 */
 	private final Set<String> targetMethodIds = new LinkedHashSet<String>();
 
@@ -154,6 +173,15 @@ final class ImpactCandidates {
 		for (int i = 0; i < methods.size(); i++) {
 			JsonNode row = methods.get(i);
 			methodRows.put(row.path("methodId").asText(), row);
+			String startVia = row.path("startVia").asText("");
+			if (row.path("depth").asInt(-1) == 0 && startVia.length() > 0) {
+				Set<String> uses = this.directUses.get(row.path("methodId").asText());
+				if (uses == null) {
+					uses = new LinkedHashSet<String>();
+					this.directUses.put(row.path("methodId").asText(), uses);
+				}
+				uses.add(viaText + ": " + startVia);
+			}
 			if (!names.containsKey(row.path("methodId").asText())) {
 				names.put(row.path("methodId").asText(), row.path("method").asText(""));
 			}
@@ -238,6 +266,47 @@ final class ImpactCandidates {
 
 	/**
 	 * <pre>
+	 * 바뀌는 칸의 값에 따라 동작이 갈리는 곳(GET /api/revisions/{리비전}/column-conditions 의 답)을 더합니다.
+	 * 이름이 같은 다른 클래스의 값을 읽는 곳이 섞여 오므로, 같은 칸의 영향도에 나온 메소드의 것만 받습니다.
+	 * </pre>
+	 *
+	 * @param impact 같은 칸의 영향도 결과
+	 */
+	void addConditions(String viaText, JsonNode impact, JsonNode found) {
+		Set<String> reached = new LinkedHashSet<String>();
+		JsonNode methods = impact.path("methods");
+		for (int i = 0; i < methods.size(); i++) {
+			reached.add(methods.get(i).path("methodId").asText());
+		}
+		JsonNode sql = found.path("sql");
+		for (int i = 0; i < sql.size(); i++) {
+			JsonNode ids = sql.get(i).path("methodIds");
+			for (int k = 0; k < ids.size(); k++) {
+				keepLine(this.conditions, reached, ids.get(k).asText(), sql.get(i), viaText);
+			}
+		}
+		JsonNode java = found.path("java");
+		for (int i = 0; i < java.size(); i++) {
+			JsonNode row = java.get(i);
+			keepLine(row.path("compares").asBoolean() ? this.conditions : this.valueReads, reached, row.path("methodId").asText(), row, viaText);
+		}
+	}
+
+	private static void keepLine(Map<String, Set<String>> map, Set<String> reached, String methodId, JsonNode row, String viaText) {
+		if (!reached.contains(methodId)) {
+			return;
+		}
+		Set<String> lines = map.get(methodId);
+		if (lines == null) {
+			lines = new LinkedHashSet<String>();
+			map.put(methodId, lines);
+		}
+		String path = row.path("path").asText("");
+		lines.add(path.substring(path.lastIndexOf('/') + 1) + ":" + row.path("line").asText() + " `" + row.path("text").asText("") + "` (" + path + ") ← " + viaText);
+	}
+
+	/**
+	 * <pre>
 	 * 묶음에 ID를 매기고 판정할 것을 고릅니다.
 	 * </pre>
 	 *
@@ -301,14 +370,18 @@ final class ImpactCandidates {
 		sb.append("### ").append(group.id).append(' ').append(group.title).append(" (").append(kindName(group.kind)).append(", 거리 ")
 			.append(group.depth).append(", 신뢰도 ").append(confName(group.conf)).append(")\n");
 		sb.append("- 닿은 길: ").append(String.join(" / ", group.via)).append('\n');
-		appendList(sb, "진입점", group.endpoints, MAX_METHODS_IN_BRIEF);
-		appendList(sb, "화면", group.screens, MAX_METHODS_IN_BRIEF);
-		appendList(sb, "메소드", group.methods, MAX_METHODS_IN_BRIEF);
+		// 분석이 이미 아는 사실이다. 메소드 목록에만 섞어 두었더니 판정 Agent가 진입점만 읽고 끝냈다(2026-12-20)
+		appendList(sb, CONDITION_TITLE, group.conditions);
+		appendList(sb, "바뀌는 칸의 값을 읽는 줄(그 줄에서 견주지는 않음)", group.valueReads);
+		appendList(sb, "변경 대상을 직접 쓰는 메소드", group.directs);
+		appendList(sb, "진입점", group.endpoints);
+		appendList(sb, "화면", group.screens);
+		appendList(sb, "메소드(클래스마다 한 줄, 변경 대상에 가까운 것부터. 이름 뒤 숫자는 줄)", byOwner(group.methods));
 		if (!group.sharedRefs.isEmpty()) {
 			sb.append("- 거치는 공통 메소드(따로 판정하는 묶음): ").append(String.join(", ", group.sharedRefs)).append('\n');
 		}
 		if (!group.usedByRefs.isEmpty()) {
-			sb.append("- 이 공통 메소드를 거치는 묶음: ").append(joinLimited(group.usedByRefs, MAX_METHODS_IN_BRIEF)).append('\n');
+			sb.append("- 이 공통 메소드를 거치는 묶음: ").append(String.join(", ", group.usedByRefs)).append('\n');
 		}
 		if (group.chain != null) {
 			sb.append("- 근거 길(가장 가까운 것): ").append(group.chain).append('\n');
@@ -453,9 +526,21 @@ final class ImpactCandidates {
 		for (Group group : this.groups.values()) {
 			group.methods.clear();
 			group.files.clear();
+			group.directs.clear();
+			group.conditions.clear();
+			group.valueReads.clear();
 			group.files.addAll(group.screenFiles);
-			for (String id : group.methodIds) {
+			for (String id : this.nearestFirst(group.methodIds)) {
 				group.methods.add(this.methodText.get(id));
+				if (this.directUses.containsKey(id)) {
+					group.directs.add(this.methodText.get(id) + " ← " + String.join(" / ", this.directUses.get(id)));
+				}
+				if (this.conditions.containsKey(id)) {
+					group.conditions.addAll(this.conditions.get(id));
+				}
+				if (this.valueReads.containsKey(id)) {
+					group.valueReads.addAll(this.valueReads.get(id));
+				}
 				String path = this.methodPath.get(id);
 				if (path != null && path.length() > 0) {
 					group.files.add(path);
@@ -464,17 +549,58 @@ final class ImpactCandidates {
 		}
 	}
 
+	/** 변경 대상에 가까운 메소드부터. 거리가 같으면 들어온 차례 그대로입니다 */
+	private List<String> nearestFirst(Set<String> methodIds) {
+		final Map<String, Integer> depths = this.methodDepth;
+		List<String> sorted = new ArrayList<String>(methodIds);
+		Collections.sort(sorted, new Comparator<String>() {
+			@Override
+			public int compare(String a, String b) {
+				return depths.get(a).compareTo(depths.get(b));
+			}
+		});
+		return sorted;
+	}
+
 	/** 묶음 key → "C-03 이름" */
 	private String refOf(String key) {
 		Group group = this.groups.get(key);
 		return group == null ? key : group.id + " " + group.title;
 	}
 
-	private static String joinLimited(List<String> values, int max) {
-		if (values.size() <= max) {
-			return String.join(", ", values);
+	/**
+	 * <pre>
+	 * 메소드를 클래스(파일)마다 한 줄로 모읍니다. 하나도 빼지 않습니다.
+	 * 앞쪽 12개만 적고 "외 n개"로 줄였더니, 새 상태값을 거르는 SQL이 잘린 쪽에 있어 판정 Agent가 보지 못했습니다(2026-12-20).
+	 * 경로를 한 번만 적어 전부 적어도 글이 크게 길어지지 않습니다.
+	 *
+	 * "a.B#run(String) (src/a/B.java:12)" 둘 → "a.B (src/a/B.java): run(String):12, stop():30"
+	 * </pre>
+	 */
+	private static Set<String> byOwner(Set<String> methods) {
+		Map<String, StringBuilder> lines = new LinkedHashMap<String, StringBuilder>();
+		for (String method : methods) {
+			Matcher matcher = METHOD_TEXT.matcher(method);
+			String head = matcher.matches() ? matcher.group(1) + " (" + matcher.group(3) + ")" : method;
+			StringBuilder line = lines.get(head);
+			if (line == null) {
+				line = new StringBuilder(head);
+				lines.put(head, line);
+				if (matcher.matches()) {
+					line.append(": ");
+				}
+			} else {
+				line.append(", ");
+			}
+			if (matcher.matches()) {
+				line.append(matcher.group(2)).append(':').append(matcher.group(4));
+			}
 		}
-		return String.join(", ", values.subList(0, max)) + " 외 " + (values.size() - max) + "개";
+		Set<String> result = new LinkedHashSet<String>();
+		for (StringBuilder line : lines.values()) {
+			result.add(line.toString());
+		}
+		return result;
 	}
 
 	/* ---------------- 안쪽 도우미 ---------------- */
@@ -568,19 +694,13 @@ final class ImpactCandidates {
 		return "ENTRY".equals(kind) ? "진입점 묶음" : "SCREEN".equals(kind) ? "화면" : "SHARED".equals(kind) ? "공통 메소드 묶음" : "클래스";
 	}
 
-	private static void appendList(StringBuilder sb, String label, Set<String> values, int max) {
+	private static void appendList(StringBuilder sb, String label, Set<String> values) {
 		if (values.isEmpty()) {
 			return;
 		}
 		sb.append("- ").append(label).append(":\n");
-		int i = 0;
 		for (String value : values) {
-			if (i == max) {
-				sb.append("  - 외 ").append(values.size() - max).append("개\n");
-				break;
-			}
 			sb.append("  - ").append(value).append('\n');
-			i++;
 		}
 	}
 

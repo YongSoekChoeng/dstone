@@ -11,12 +11,13 @@
 # 1.5.0(2026-12-18): 추론 강도를 medium에서 low로 낮췄다. 같은 입력 3회에서 회차 시간 656·160·157초 → 249·78·46초, 되풀이 6번 → 1번.
 #   깊은 지적 하나('지급 완료 표시 빠짐', medium 1/3)는 low에서 0/3이었다. 표본이 작아 낮춘 탓인지는 모른다(.claude/docs/ai-engine-tuning.md).
 id: sm-scenario-walk-agent
-version: 1.5.0
+# 1.5.1(2026-12-20): 같은 생각을 되풀이하다 출력 한도까지 가는 라운드를 일찍 끊으려고 1차 상한(softMaxTokens)을 4만에서 낮춤.
+version: 1.5.1
 description: 행동 하나 또는 완료 조건 하나를, 계획대로 고친 뒤 돌려 보면 어떻게 되는지 받은 관점 하나로 코드를 읽어 따라가 보고 판정과 근거를 낸다. 고치지 않는다.
 model:
   temperature: 0.2
   reasoning: low
-  softMaxTokens: 40000
+  softMaxTokens: 22000   # 먼저 이 상한으로 부르고, 걸리면 원래 상한(6만)으로 다시 부른다. 정상 라운드 최대 10780토큰(174회, 2026-12)의 두 배쯤
 input:
   project_id?: string, 프로젝트ID. knowledge Tool에 넘기고, 이 프로젝트의 관례 Skill을 고르는 데 쓴다
   source_dir: string, 원본 소스 루트의 절대경로

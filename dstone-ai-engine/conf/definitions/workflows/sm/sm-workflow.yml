@@ -22,7 +22,7 @@
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
 #                개발 뒤에 이 표를 한 줄씩 실행하는 Workflow는 sm-scenario-run입니다(동작 검증 앞에서 같은 방식으로 실행함).
 #   51~65  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86). 형식과 크기는 걸리면 같은 step의 fix로 고칩니다
-#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 순서표 한 줄씩 실행(step152~step155) → 동작 검증(step35) → 결과 누적(step62) → 검증 중 적어 둔 결과 겹치기(step163, 164) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
+#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 순서표 한 줄씩 실행(step152~step155) → 동작 검증(step35) → 결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
 #   75~76  자동 수정      기동 실패 원인 확인(step30), 자동 수정(step34)
 #   77~81  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #   85     개발 승인(step19). [승인]이면 끝
@@ -215,7 +215,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.9.0
+version: 4.11.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1545,7 +1545,7 @@ steps:
       links:
         테스트 서버(마지막으로 반영한 코드): ${state.serverCheck.url:}
       notes:
-        전에 하지 않던 처리를 하거나 하던 처리를 하지 않게 된 경우(그래도 되는지 확인하고, 아니면 재개발): ${state.sideEffectScope:}
+        전에 하지 않던 처리를 하거나, 하던 처리를 하지 않거나, 새 코드가 기존 처리의 일을 빠뜨린 경우(그래도 되는지 확인하고, 아니면 재개발): ${state.sideEffectScope:}
         요청에 없는데 처리 내용이 달라진 경우: ${state.sideEffectContent:}
         요청하지 않은 동작 변화를 확인하지 못했습니다(사유): ${state.sideEffectError:}
         확인 안 된 것(마지막 서버 검증 기준. 승인하기 전에 직접 확인하세요): ${state.verifyGaps.notices:}
@@ -1951,6 +1951,8 @@ steps:
       previous: ${state.verificationAll:}
       changes: ${state.workChanges.summary:}
       line_results: ${state.scenarioRecords:}
+      # cases만 넘기면 안 됩니다. 빠진 처리를 대조표(copies)에만 적고 cases로 옮기지 않은 답이 있었습니다(4.11.0, 4번 중 1번).
+      code_findings: ${state.sideEffect:}
       records_file: ${input}/${state.now}/verification-records.json
     save: verification
     saveError: verificationError
@@ -1979,8 +1981,22 @@ steps:
     with:
       filePath: ${input}/${state.now}/verification-records.json
     save: verificationRecords
-    next: step164
+    next: step156
     onFailure: step156
+
+  # 순서표를 한 줄씩 실행해 나온 판정은 검증 Agent의 답(글을 양식으로 옮긴 것)보다 앞섭니다. 검증 Agent가 다시 해 보고 적어 둔 것(step164)은
+  # 이 판정보다 앞서므로 그 앞에 겹칩니다(4.10.0). 반대 순서였을 때 다시 확인한 PASS가 지난 FAIL로 덮였습니다.
+  - id: step156
+    name: 72-순서표 판정 겹치기
+    type: TOOL
+    tool: mergeByKey
+    with:
+      previous: ${state.verificationAll:}
+      current: ${state.scenarioRecords:}
+      key: id
+    save: verificationAll
+    next: step164
+    onFailure: step164
 
   - id: step164
     name: 72-적어 둔 결과 겹치기
@@ -1989,19 +2005,6 @@ steps:
     with:
       previous: ${state.verificationAll:}
       current: ${state.verificationRecords}
-      key: id
-    save: verificationAll
-    next: step156
-    onFailure: step156
-
-  # 순서표를 한 줄씩 실행해 나온 판정은 검증 Agent의 답보다 앞섭니다(순서를 엔진이 지켰기 때문). 다음 회차에 남지 않게 여기서 비웁니다.
-  - id: step156
-    name: 72-순서표 판정 겹치기
-    type: TOOL
-    tool: mergeByKey
-    with:
-      previous: ${state.verificationAll:}
-      current: ${state.scenarioRecords:}
       key: id
     save: verificationAll
     next: step124
@@ -2013,6 +2016,7 @@ steps:
     tool: checkData
     clear:
       - scenarioRecords
+      - verificationRecords
     with:
       rules:
         - rule: none
@@ -2697,8 +2701,8 @@ state:
   dataScope: 규칙 행동이 거르는 컬럼의 실제 값 분포와 대상 여부(step125, sm-data-scope-agent의 답 {columns, questions, note}). 명세 문서의 데이터 범위 절과 영향도 승인의 질문에 보인다
   dataScopeError: 데이터 범위 확인 Agent(step125)가 실패한 사유. 실패해도 명세 문서는 데이터 범위 없이 그린다
   sourceDiff: 개발 결과가 원본의 기존 파일을 바꾼 줄(step126, overlayDiff의 답 {route, changed, added, deleted, diff})
-  sideEffect: 요청하지 않은 동작 변화 확인(step127, sm-side-effect-check-agent의 답 {guards, cases}. 개발할 때마다 step126의 clear가 비움)
-  sideEffectScope: 전에 하지 않던 처리를 하거나 하던 처리를 하지 않게 된 경우의 안내(step128). 개발완료 승인 화면에 보인다
+  sideEffect: 요청하지 않은 동작 변화 확인(step127, sm-side-effect-check-agent의 답 {guards, copies, cases}. 동작 검증도 받는다. 개발할 때마다 step126의 clear가 비움)
+  sideEffectScope: 전에 하지 않던 처리를 하거나, 하던 처리를 하지 않거나, 기존 처리의 일을 빠뜨린 경우의 안내(step128). 개발완료 승인 화면에 보인다
   sideEffectContent: 요청에 없이 처리 내용이 달라진 경우의 안내(step129). 개발완료 승인 화면에 보인다
   sideEffectError: 요청하지 않은 동작 변화를 확인하지 못한 사유(step126·127의 실패, 또는 step131). 개발완료 승인 화면에 보인다
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다

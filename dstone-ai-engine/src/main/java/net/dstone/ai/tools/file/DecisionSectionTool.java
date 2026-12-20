@@ -19,6 +19,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
+import net.dstone.ai.common.expression.DecisionText;
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.annotation.ReplaySafe;
 
@@ -63,7 +64,7 @@ public class DecisionSectionTool {
 			@ToolParam(description = "결정 목록 JSON 파일의 절대경로") String ledgerPath,
 			@ToolParam(description = "열린 결정이 있는 절의 제목('#' 제외)") String heading,
 			@ToolParam(description = "답한 결정을 모으는 절의 제목('#' 제외)") String confirmedHeading,
-			@ToolParam(required = false, description = "승인 결정 목록. 각 항목의 comment에서 답을 읽는다. 아직 없으면 비운다") Object history,
+			@ToolParam(required = false, description = "승인 결정 목록 또는 그것을 푼 글(${decisions}). 각 결정의 의견(comment)에서 답을 읽는다. 아직 없으면 비운다") Object history,
 			@ToolParam(required = false, description = "항목 글에서 대상을 읽는 정규식(첫 묶음이 대상)") String aboutPattern,
 			@ToolParam(required = false, description = "{name, pattern, note} 목록. pattern이 맞으면 종류가 name이고 첫 묶음이 같은 질문을 가르는 값. note를 적으면 그 종류 항목의 첫 줄 끝에 붙인다") List<Map<String, Object>> topics,
 			@ToolParam(required = false, description = "true면 돌려주는 글에서 topics에 들지 않는 열린 항목(문서를 쓴 쪽의 임시안 등 사람이 정하지 않은 것)을 뺀다") Boolean omitOtherOpen) {
@@ -105,7 +106,8 @@ public class DecisionSectionTool {
 			}
 			dropGone(ledger, document, present);
 		}
-		applyAnswers(ledger, keys, history instanceof List ? (List<?>) history : null);
+		// ${decisions}는 글로 풀려서 온다
+		applyAnswers(ledger, keys, history instanceof List ? (List<?>) history : history instanceof String ? DecisionText.parse((String) history) : null);
 
 		try {
 			String saved = this.fileTool.writeFile(ledgerPath, mapper.writeValueAsString(ledger));

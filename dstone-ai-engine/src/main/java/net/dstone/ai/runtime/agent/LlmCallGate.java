@@ -58,6 +58,9 @@ public class LlmCallGate extends BaseObject {
 	private static final long DEFAULT_BACKOFF_MAX_MILLIS = 30000L;
 	private static final int DEFAULT_READ_TIMEOUT_RETRIES = 1;
 
+	/** 시간 초과 뒤 다시 보낼 때 기다리는 시간의 배수 */
+	private static final int DEFAULT_READ_TIMEOUT_RETRY_FACTOR = 3;
+
 	@Autowired
 	private Environment environment;
 
@@ -104,6 +107,11 @@ public class LlmCallGate extends BaseObject {
 	/** 응답을 기다리다 시간 초과로 끊겼을 때 다시 보내는 횟수입니다. */
 	public int readTimeoutRetries() {
 		return Math.max(this.intProperty("read-timeout-retries", DEFAULT_READ_TIMEOUT_RETRIES), 0);
+	}
+
+	/** 시간 초과로 끊긴 요청을 다시 보낼 때 기다리는 시간을 몇 배로 늘릴지입니다. 1이면 늘리지 않습니다. */
+	public int readTimeoutRetryFactor() {
+		return Math.max(this.intProperty("read-timeout-retry-factor", DEFAULT_READ_TIMEOUT_RETRY_FACTOR), 1);
 	}
 
 	/**

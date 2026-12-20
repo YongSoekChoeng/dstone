@@ -36,7 +36,13 @@ import reactor.core.publisher.Flux;
  * ToolResultCompactionAdvisor와 같이 ToolCallingAdvisor보다 안쪽에 있어서, Tool 루프의 매 라운드 LLM에 가기 직전에 돕니다.
  * 바꾸는 것은 "이번에 LLM에게 보내는 사본"뿐이고, 대화 기억(Redis)과 Tool 루프가 들고 있는 원래 대화는 그대로입니다.
  *
- * 설정 dstone.ai.agent.keep-reasoning이 true면 붙이지 않습니다(AgentExecutor).
+ * 긴 생각은 끝부분만 남깁니다(2026-12-21):
+ * 생각을 모두 빼면 모델은 앞에서 무엇을 정했는지 모릅니다. 테스트 시나리오를 쓰는 Agent가 Tool 결과를 받을 때마다 1~2만 토큰을 들여
+ * 계획을 처음부터 다시 세웠고, 정한 것을 답 글에 적으라는 지시는 25라운드에 한 번만 지켰습니다(실행 2baef675).
+ * 그래서 답 글 없이 Tool만 부른 라운드의 생각이 길었으면, 그 끝부분(carryChars자)을 그 메시지의 글로 남깁니다. 결론은 끝에 있습니다.
+ * 모두 남기는 것(keep-reasoning)은 출력이 1.5배로 늘어 쓰지 않습니다. 남긴 글은 뒤 라운드에서도 바뀌지 않아 provider의 입력 캐시가 깨지지 않습니다.
+ *
+ * 설정 dstone.ai.agent.keep-reasoning이 true면 붙이지 않습니다(AgentExecutor). 끝부분의 길이는 dstone.ai.agent.carry-reasoning-chars입니다(0은 끔).
  * Spring 빈으로 만들지 않는 이유는 ToolResultCompactionAdvisor와 같습니다.
  * </pre>
  */
@@ -53,13 +59,31 @@ public class ReasoningStripAdvisor implements CallAdvisor, StreamAdvisor {
 	 */
 	public static final int ORDER = -110;
 
+	/** 생각이 이 글자 수보다 길 때만 끝부분을 남깁니다. 짧은 생각은 다시 해도 얼마 걸리지 않습니다. */
+	static final int CARRY_MIN_CHARS = 3000;
+
+	/** 남긴 생각 앞에 붙이는 머리말입니다. */
+	static final String CARRY_LABEL = "(이때 생각한 것의 끝부분. 여기서 정한 것은 다시 따지지 않고 이어서 한다)\n";
+
 	private final String agentId;
+
+	/** 남길 생각의 끝부분 글자 수입니다. 0이면 남기지 않습니다. */
+	private final int carryChars;
 
 	/**
 	 * @param agentId 이 호출의 Agent id입니다(로그용).
 	 */
 	public ReasoningStripAdvisor(String agentId) {
+		this(agentId, 0);
+	}
+
+	/**
+	 * @param agentId    이 호출의 Agent id입니다(로그용).
+	 * @param carryChars 긴 생각에서 남길 끝부분의 글자 수입니다. 0이면 남기지 않습니다.
+	 */
+	public ReasoningStripAdvisor(String agentId, int carryChars) {
 		this.agentId = agentId;
+		this.carryChars = carryChars;
 	}
 
 	@Override
@@ -87,7 +111,7 @@ public class ReasoningStripAdvisor implements CallAdvisor, StreamAdvisor {
 		Prompt prompt = chatClientRequest.prompt();
 		List<Message> messages = prompt.getInstructions();
 		long[] removedChars = new long[1];
-		List<Message> result = strip(messages, removedChars);
+		List<Message> result = strip(messages, removedChars, this.carryChars);
 		if (result == messages) {
 			return chatClientRequest;
 		}
@@ -105,6 +129,15 @@ public class ReasoningStripAdvisor implements CallAdvisor, StreamAdvisor {
 	 * @param removedChars 뺀 글자 수를 [0]에 더해 줍니다(로그용). null이면 세지 않습니다.
 	 */
 	public static List<Message> strip(List<Message> messages, long[] removedChars) {
+		return strip(messages, removedChars, 0);
+	}
+
+	/**
+	 * strip()과 같되, 답 글 없이 Tool만 부른 메시지의 생각이 길었으면 끝부분을 그 메시지의 글로 남깁니다.
+	 *
+	 * @param carryChars 남길 글자 수. 0이면 남기지 않습니다
+	 */
+	static List<Message> strip(List<Message> messages, long[] removedChars, int carryChars) {
 		if (messages == null) {
 			return null;
 		}
@@ -130,7 +163,7 @@ public class ReasoningStripAdvisor implements CallAdvisor, StreamAdvisor {
 			Map<String, Object> kept = new LinkedHashMap<String, Object>(metadata);
 			kept.remove(REASONING_CONTENT);
 			AssistantMessage rebuilt = AssistantMessage.builder()
-				.content(assistant.getText())
+				.content(textOf(assistant, reasoning, carryChars))
 				.properties(kept)
 				.toolCalls(assistant.getToolCalls())
 				.media(assistant.getMedia())
@@ -141,6 +174,21 @@ public class ReasoningStripAdvisor implements CallAdvisor, StreamAdvisor {
 			result.set(i, rebuilt);
 		}
 		return result == null ? messages : result;
+	}
+
+	/** 메시지에 남길 글입니다. 답 글이 있으면 그대로 두고, 없으면 긴 생각의 끝부분입니다. */
+	private static String textOf(AssistantMessage message, Object reasoning, int carryChars) {
+		String text = message.getText();
+		boolean hasToolCalls = message.getToolCalls() != null && !message.getToolCalls().isEmpty();
+		if (carryChars <= 0 || !hasToolCalls || (text != null && !text.isBlank()) || reasoning == null) {
+			return text;
+		}
+		String thought = String.valueOf(reasoning);
+		if (thought.length() < CARRY_MIN_CHARS) {
+			return text;
+		}
+		String tail = RunawayRetryAdvisor.distinctTail(thought);
+		return CARRY_LABEL + (tail.length() <= carryChars ? tail : "… " + tail.substring(tail.length() - carryChars));
 	}
 
 }

@@ -588,7 +588,7 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <tr><th>상황</th><th>동작</th><th>설정</th></tr>
 <tr><td>동시에 너무 많이 보냄</td><td>provider별 동시 요청 수를 묶고 차례를 기다린다</td><td><code>dstone.ai.llm.gate.max-concurrent</code>, <code>providers.{provider}.max-concurrent</code></td></tr>
 <tr><td>429(요청 한도 초과)</td><td>2초, 4초, 8초…로 쉬었다가 그 요청만 다시 보낸다</td><td><code>rate-limit-retries</code>, <code>backoff-*</code></td></tr>
-<tr><td>응답을 기다리다 시간 초과</td><td>그 요청만 바로 한 번 더 보낸다</td><td><code>read-timeout-retries</code></td></tr>
+<tr><td>응답을 기다리다 시간 초과</td><td>그 요청만 바로 한 번 더 보낸다. 기다리는 시간은 세 배로 늘린다</td><td><code>read-timeout-retries</code></td></tr>
 <tr><td>그래도 실패</td><td>예외가 올라가 step이 실패한다 → 실행 전체 <code>FAILED</code>(4.6)</td><td>—</td></tr>
 </table></div>
 <hr>
@@ -702,7 +702,7 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <p><strong>Agent 호출 한 번의 한도</strong></p>
 <div class="wrap"><table>
 <tr><th>항목</th><th>값</th><th>뜻</th></tr>
-<tr><td><code>dstone.ai.agent.keep-reasoning</code></td><td><code>false</code></td><td>앞 라운드의 추론 글을 다음 라운드에 보내지 않는다</td></tr>
+<tr><td><code>dstone.ai.agent.keep-reasoning</code></td><td><code>false</code></td><td>앞 라운드의 추론 글을 다음 라운드에 보내지 않는다. 답 글 없이 Tool만 부른 긴 생각은 끝부분만 남긴다(<code>carry-reasoning-chars</code>, 기본 1500자)</td></tr>
 <tr><td><code>dstone.ai.agent.runaway-retry</code></td><td><code>true</code></td><td>출력 한도에 걸려 아무것도 못 한 라운드를 한 번 다시 부른다</td></tr>
 <tr><td><code>dstone.ai.agent.redundant-tool-end</code></td><td><code>true</code></td><td>본문과 함께 또 불러도 달라질 것이 없는 Tool(이미 받은 Skill, 같은 결과가 이미 두 번 나온 같은 호출)만 덧붙인 응답을 끝내고 본문을 최종 답으로 삼는다</td></tr>
 <tr><td><code>dstone.ai.agent.sub-agent.max-calls</code></td><td><code>10</code></td><td>Agent 호출 한 번에 Sub Agent를 부를 수 있는 횟수</td></tr>

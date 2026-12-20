@@ -72,6 +72,9 @@ public class KnowledgeImpactTool extends BaseObject {
 	/** 문서에 적는 "놓쳤을 수 있는 곳" 예시 수 */
 	private static final int MAX_GAP_SAMPLES = 10;
 
+	/** 분석 서버가 조회 상한에 걸려 일부만 주었을 때 대상 표에 덧붙이는 글 */
+	private static final String CUT_STATUS = "(조회 상한에 걸려 일부만 모음)";
+
 	@Autowired
 	private KnowledgeClient knowledgeClient;
 
@@ -114,6 +117,8 @@ public class KnowledgeImpactTool extends BaseObject {
 		Map<String, String> writtenTables = new LinkedHashMap<String, String>();
 		int gapCount = 0;
 		List<String> gapSamples = new ArrayList<String>();
+		// 조회 상한에 걸려 일부만 온 대상
+		List<String> truncated = new ArrayList<String>();
 
 		// 1) METHOD 대상은 먼저 메소드 ID로 풀어 후보에서 뺄 목록에 넣는다(다른 대상의 결과에서도 빠지게)
 		Map<String, List<String>> methodIdsOf = new LinkedHashMap<String, List<String>>();
@@ -173,6 +178,7 @@ public class KnowledgeImpactTool extends BaseObject {
 			int screens = 0;
 			int methods = 0;
 			String status = "ok";
+			boolean cut = false;
 			for (int k = 0; k < calls.size(); k++) {
 				Map<String, String> params = new LinkedHashMap<String, String>();
 				params.put(calls.get(k)[0], calls.get(k)[1]);
@@ -185,6 +191,12 @@ public class KnowledgeImpactTool extends BaseObject {
 				try {
 					JsonNode impact = this.knowledgeClient.get("/api/revisions/" + revisionId + "/impact", params);
 					candidates.add(id, id + " " + kind + " " + name, impact);
+					cut = cut || impact.path("truncated").asBoolean();
+					if ("COLUMN".equals(kind)) {
+						JsonNode conditions = this.knowledgeClient.get("/api/revisions/" + revisionId + "/column-conditions", params);
+						candidates.addConditions(id + " " + kind + " " + name, impact, conditions);
+						cut = cut || conditions.path("truncated").asBoolean();
+					}
 					endpoints += impact.path("summary").path("endpoints").asInt();
 					screens += impact.path("summary").path("screens").asInt();
 					methods += impact.path("summary").path("methods").asInt();
@@ -193,6 +205,10 @@ public class KnowledgeImpactTool extends BaseObject {
 				} catch (KnowledgeCallException e) {
 					status = e.getMessage();
 				}
+			}
+			if (cut) {
+				truncated.add(id + " " + name);
+				status = status + CUT_STATUS;
 			}
 			report.put("status", status);
 			report.put("endpoints", Integer.valueOf(endpoints));
@@ -226,7 +242,11 @@ public class KnowledgeImpactTool extends BaseObject {
 					JsonNode impact = this.knowledgeClient.get("/api/revisions/" + revisionId + "/impact", params);
 					candidates.add(entry.getValue(), entry.getValue() + "이 쓰는 테이블 " + table + "을 읽는 곳", impact);
 					report.put("endpoints", Integer.valueOf(impact.path("summary").path("endpoints").asInt()));
-					report.put("status", "ok");
+					boolean cut = impact.path("truncated").asBoolean();
+					if (cut) {
+						truncated.add(entry.getValue() + "이 쓰는 테이블 " + table);
+					}
+					report.put("status", cut ? "ok" + CUT_STATUS : "ok");
 				} catch (KnowledgeCallException e) {
 					// 그 테이블을 읽는 SQL이 없으면 "없음"으로 답한다. 실패가 아니다
 					report.put("status", e.getMessage());
@@ -265,7 +285,8 @@ public class KnowledgeImpactTool extends BaseObject {
 
 		String changeText = changeText(targetList);
 		String summary = "영향 후보 " + groups.size() + "묶음: 판정 " + judge.size() + ", 미판정 " + unjudged + (unjudgedLow > 0 ? "(LOW " + unjudgedLow + ")" : "")
-			+ ", 이미 변경 대상 " + alreadyChanging + ", 분석이 잇지 못했을 수 있는 곳 " + gapCount + "건";
+			+ ", 이미 변경 대상 " + alreadyChanging + ", 분석이 잇지 못했을 수 있는 곳 " + gapCount + "건"
+			+ (truncated.isEmpty() ? "" : ", 조회 상한에 걸려 일부만 모은 대상: " + String.join(", ", truncated));
 		String document = document(projectId, revisionId, targetReports, followed, notFollowed, groups, gapCount, gapSamples, summary, groupLimit, lowLimit);
 		String saved = this.fileTool.writeFile(outputFile, document);
 		if (saved != null && saved.startsWith("실패")) {

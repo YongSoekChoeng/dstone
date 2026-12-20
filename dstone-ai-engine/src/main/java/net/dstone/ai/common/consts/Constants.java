@@ -112,6 +112,10 @@ public final class Constants {
 		 * false면 보내기 직전에 뺍니다(common.advisors.ReasoningStripAdvisor).
 		 */
 		public final static String KEEP_REASONING = "dstone.ai.agent.keep-reasoning";
+		/** 추론 글을 뺄 때, 긴 생각에서 다음 라운드에 남길 끝부분의 글자 수를 정하는 설정 키입니다(dstone.ai.agent.carry-reasoning-chars, 0은 끔). */
+		public final static String CARRY_REASONING_CHARS = "dstone.ai.agent.carry-reasoning-chars";
+		/** carry-reasoning-chars를 적지 않았을 때의 값입니다. */
+		public final static int DEFAULT_CARRY_REASONING_CHARS = 1500;
 		/** 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를 한 번 다시 부를지(기본 true, common.advisors.RunawayRetryAdvisor)입니다. */
 		public final static String RUNAWAY_RETRY = "dstone.ai.agent.runaway-retry";
 		/** 본문과 함께 또 불러도 달라질 것이 없는 Tool 호출만 덧붙인 응답을 그 자리에서 끝낼지(기본 true, common.advisors.RedundantToolCallAdvisor)입니다. */

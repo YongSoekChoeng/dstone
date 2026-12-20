@@ -59,4 +59,25 @@ public class ReasoningStripAdvisorTest {
 		assertThat(ReasoningStripAdvisor.strip(messages, null)).isSameAs(messages);
 	}
 
+	@Test
+	void 답_글_없이_Tool만_부른_긴_생각은_끝부분을_남긴다() {
+		StringBuilder thought = new StringBuilder();
+		for (int i = 0; i < 300; i++) {
+			thought.append("살펴본 것 ").append(i).append("번째 줄이다.\n");
+		}
+		thought.append("대표 대상은 A-1로 정한다.");
+		AssistantMessage silent = AssistantMessage.builder().content("").properties(Map.<String, Object>of(ReasoningStripAdvisor.REASONING_CONTENT, thought.toString()))
+			.toolCalls(List.of(new AssistantMessage.ToolCall("call-1", "function", "dbQuery", "{}"))).build();
+		List<Message> messages = new ArrayList<Message>();
+		messages.add(silent);
+
+		String kept = ((AssistantMessage) ReasoningStripAdvisor.strip(messages, null, 1500).get(0)).getText();
+		assertThat(kept).startsWith(ReasoningStripAdvisor.CARRY_LABEL).endsWith("대표 대상은 A-1로 정한다.").doesNotContain("살펴본 것 1번째");
+		assertThat(kept.length()).isLessThan(1700);
+		// 0이면 남기지 않고, 답 글이 있거나 생각이 짧으면 그대로 둔다
+		assertThat(((AssistantMessage) ReasoningStripAdvisor.strip(messages, null, 0).get(0)).getText()).isEmpty();
+		List<Message> spoken = List.of(this.assistant(Map.<String, Object>of(ReasoningStripAdvisor.REASONING_CONTENT, thought.toString())));
+		assertThat(((AssistantMessage) ReasoningStripAdvisor.strip(spoken, null, 1500).get(0)).getText()).isEqualTo("파일을 읽겠습니다");
+	}
+
 }

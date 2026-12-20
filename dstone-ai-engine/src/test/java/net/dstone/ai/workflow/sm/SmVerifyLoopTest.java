@@ -206,8 +206,8 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		// 검증 중 적어 둔 기록과 순서표 판정이 없으면 겹치기 step들은 검증 결과를 그대로 둔다
 		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
 		flow.step("step163");
-		flow.step("step164");
 		flow.step("step156");
+		flow.step("step164");
 		flow.step("step124");
 		flow.step("step36");
 		assertThat(flow.currentStepId()).isEqualTo("step19");
@@ -227,10 +227,35 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
 		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "PASS"), Map.of("id", "B-02", "result", "FAIL")));
 		flow.step("step163");
+		flow.step("step156");
 		flow.step("step164");
 
 		assertThat(flow.state("verificationAll")).isEqualTo(List.of(Map.of("id", "B-01", "result", "PASS"), Map.of("id", "B-02", "result", "PASS")));
 		assertThat(records).doesNotExist();
+	}
+
+	/**
+	 * <pre>
+	 * 순서표에서 FAIL이 난 기준을 검증 Agent가 맞는 데이터로 다시 확인해 적었으면 그 판정이 남는지 봅니다(4.10.0).
+	 * 다시 확인하지 않은 기준은 순서표 판정이 그대로 남고, 쓴 기록은 다음 회차에 섞이지 않게 비웁니다.
+	 * </pre>
+	 */
+	@Test
+	void 검증_Agent가_다시_확인해_적은_것은_순서표_판정을_대신한다() throws Exception {
+		Path records = Files.createDirectories(this.workDir.resolve("20261122-2300")).resolve("verification-records.json");
+		Files.writeString(records, "[{\"id\":\"B-05\",\"result\":\"PASS\"}]", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step163");
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
+		flow.put("verificationAll", List.of(Map.of("id", "B-03", "result", "PASS")));
+		flow.put("scenarioRecords", List.of(Map.of("id", "B-03", "result", "FAIL"), Map.of("id", "B-05", "result", "FAIL")));
+		flow.step("step163");
+		flow.step("step156");
+		flow.step("step164");
+
+		assertThat(flow.state("verificationAll")).isEqualTo(List.of(Map.of("id", "B-03", "result", "FAIL"), Map.of("id", "B-05", "result", "PASS")));
+		flow.step("step124");
+		assertThat(flow.state("scenarioRecords")).isNull();
+		assertThat(flow.state("verificationRecords")).isNull();
 	}
 
 	/**

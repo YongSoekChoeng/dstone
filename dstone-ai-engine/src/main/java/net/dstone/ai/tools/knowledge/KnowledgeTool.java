@@ -64,7 +64,10 @@ public class KnowledgeTool extends BaseObject {
 	private static final int DEFAULT_TOP_K = 5;
 
 	/** 목록 하나에서 돌려주는 최대 줄 수. 넘으면 몇 건이 더 있는지만 알린다 */
-	private static final int MAX_LINES = 60;
+	private static final int MAX_LINES = 200;
+
+	/** 호출 관계를 따라가는 최대 단계(dstone-knowledge의 상한과 같습니다) */
+	private static final int MAX_DEPTH = 50;
 
 	@Autowired
 	private KnowledgeClient knowledgeClient;
@@ -177,7 +180,7 @@ public class KnowledgeTool extends BaseObject {
 	@Tool(description = "이 메소드를 부르는 쪽을 거슬러 올라가며 돌려준다(부르는 메소드, 그 주소를 요청하는 화면). 인터페이스를 통해 부르는 호출도 포함한다. "
 		+ "신뢰도가 LOW인 줄은 이름만 보고 짐작한 것이니 참고로만 본다.")
 	public String knowledgeCallers(@ToolParam(description = "프로젝트 ID") String projectId, @ToolParam(description = "메소드 ID(knowledgeFindMethods나 knowledgeSearch 결과에 있다)") String methodId,
-		@ToolParam(description = "몇 단계까지 거슬러 올라갈지(기본 2, 최대 5)", required = false) Integer depth) {
+		@ToolParam(description = "몇 단계까지 거슬러 올라갈지. 비우면 끝까지", required = false) Integer depth) {
 		return this.callGraph(projectId, methodId, depth, "callers");
 	}
 
@@ -185,7 +188,7 @@ public class KnowledgeTool extends BaseObject {
 	@Tool(description = "이 메소드가 부르는 쪽을 따라 내려가며 돌려준다. 부르는 메소드뿐 아니라 실행하는 SQL, 그 SQL이 읽고 쓰는 테이블, 여는 화면(JSP)까지 나온다. "
 		+ "신뢰도가 LOW인 줄은 이름만 보고 짐작한 것이니 참고로만 본다.")
 	public String knowledgeCallees(@ToolParam(description = "프로젝트 ID") String projectId, @ToolParam(description = "메소드 ID(knowledgeFindMethods나 knowledgeSearch 결과에 있다)") String methodId,
-		@ToolParam(description = "몇 단계까지 따라 내려갈지(기본 2, 최대 5)", required = false) Integer depth) {
+		@ToolParam(description = "몇 단계까지 따라 내려갈지. 비우면 끝까지", required = false) Integer depth) {
 		return this.callGraph(projectId, methodId, depth, "callees");
 	}
 
@@ -533,7 +536,7 @@ public class KnowledgeTool extends BaseObject {
 	private String callGraph(String projectId, String methodId, Integer depth, String direction) {
 		try {
 			Map<String, String> params = new LinkedHashMap<String, String>();
-			params.put("depth", String.valueOf(depth == null ? 2 : Math.max(1, Math.min(depth.intValue(), 5))));
+			params.put("depth", String.valueOf(depth == null ? MAX_DEPTH : Math.max(1, Math.min(depth.intValue(), MAX_DEPTH))));
 			JsonNode result = this.get("/api/revisions/" + this.latestRevision(projectId) + "/methods/" + methodId + "/" + direction, params);
 			JsonNode rows = result.path(direction);
 			JsonNode method = result.path("method");
@@ -555,7 +558,14 @@ public class KnowledgeTool extends BaseObject {
 				}
 				sb.append('\n');
 			}
+			if (rows.size() > MAX_LINES) {
+				// 가까운 것부터 오므로 어디부터 빠졌는지 알려 준다
+				sb.append("거리 ").append(text(rows.get(MAX_LINES), "depth")).append("부터 다 적지 못했습니다.\n");
+			}
 			this.appendMore(sb, rows.size(), Math.min(rows.size(), MAX_LINES));
+			if (result.path("truncated").asBoolean()) {
+				sb.append("분석 서버의 조회 상한에 걸려 이보다 더 있습니다.\n");
+			}
 			return sb.toString();
 		} catch (KnowledgeCallException e) {
 			return e.getMessage();

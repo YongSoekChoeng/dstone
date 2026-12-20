@@ -118,7 +118,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step35");
 		flow.jumpTo("step156");
 		flow.step("step156");
-		assertThat(flow.currentStepId()).isEqualTo("step124");
+		assertThat(flow.currentStepId()).isEqualTo("step164");
 
 		List<?> all = (List<?>) flow.state("verificationAll");
 		assertThat(all).hasSize(2);

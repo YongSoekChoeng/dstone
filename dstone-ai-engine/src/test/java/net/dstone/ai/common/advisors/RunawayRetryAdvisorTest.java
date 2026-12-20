@@ -15,6 +15,8 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -105,16 +107,20 @@ public class RunawayRetryAdvisorTest {
 	}
 
 	@Test
-	void 다시_불러도_같으면_그대로_넘기고_더_부르지_않는다() {
+	void 다시_불러도_같으면_그대로_넘기고_호출당_세_번까지만_다시_부른다() {
 		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a");
-		FakeChain chain = new FakeChain(List.of(runaway(), runaway(), runaway()));
+		FakeChain chain = new FakeChain(List.of(runaway(), runaway(), runaway(), toolCall(), runaway(), toolCall(), runaway()));
 		ChatClientResponse response = advisor.adviseCall(request(), chain);
 		assertThat(chain.requests).hasSize(2);
 		assertThat(RunawayRetryAdvisor.isRunaway(response.chatResponse())).isTrue();
 
-		// 같은 Agent 호출의 다음 라운드에서는 다시 부르지 않는다(호출 한 번에 한 번)
+		// 다음 라운드가 맴돌면 그 라운드도 한 번 다시 부른다. 세 번을 쓴 뒤에는 부르지 않는다
 		advisor.adviseCall(request(), chain);
-		assertThat(chain.requests).hasSize(3);
+		assertThat(chain.requests).hasSize(4);
+		advisor.adviseCall(request(), chain);
+		assertThat(chain.requests).hasSize(6);
+		advisor.adviseCall(request(), chain);
+		assertThat(chain.requests).hasSize(7);
 	}
 
 	@Test
@@ -152,18 +158,32 @@ public class RunawayRetryAdvisorTest {
 	}
 
 	@Test
-	void 작은_상한에서_맴돌면_안내_없이_원래_상한으로_다시_부르고_그_뒤로는_원래_상한이다() {
+	void 작은_상한에서_생각이_끊기면_그_끝을_붙여_원래_상한으로_다시_부르고_다음_라운드는_다시_작은_상한이다() {
 		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a", Integer.valueOf(30000));
 		FakeChain chain = new FakeChain(List.of(runaway(), toolCall(), answer("끝")));
 		advisor.adviseCall(requestWithOptions(), chain);
 		assertThat(chain.requests).hasSize(2);
 		assertThat(maxTokensOf(chain.requests.get(0))).isEqualTo(Integer.valueOf(30000));
-		// 원래 상한(받은 요청의 값, 여기서는 provider 설정을 뜻하는 null)으로, 안내 없이 같은 요청을 다시 보낸다.
+		// 원래 상한(받은 요청의 값, 여기서는 provider 설정을 뜻하는 null)으로, 끊긴 생각의 끝을 붙여 다시 보낸다.
 		// 작은 상한에서는 깊은 추론과 맴돎을 가릴 수 없어 "생각은 짧게"를 붙이지 않는다
 		assertThat(maxTokensOf(chain.requests.get(1))).isNull();
-		assertThat(chain.requests.get(1).prompt().getInstructions()).hasSize(1);
-		// 같은 Agent 호출의 다음 라운드는 처음부터 원래 상한이다
+		assertThat(chain.requests.get(1).prompt().getInstructions().get(1).getText()).isEqualTo(RunawayRetryAdvisor.CONTINUE_NOTE + "\n끊긴 생각의 끝부분:\n"
+			+ "세션 설정이 빠져 있다. 이것이 원인이다. 세션 설정이 빠져 있다. 이것이 원인이다.");
+		// 짧게 정상으로 끝났으니 작은 상한이 모자란 것이 아니었다. 다음 라운드도 작은 상한부터 쓴다
 		advisor.adviseCall(requestWithOptions(), chain);
+		assertThat(maxTokensOf(chain.requests.get(2))).isEqualTo(Integer.valueOf(30000));
+	}
+
+	@Test
+	void 원래_상한에서_작은_상한보다_긴_답이_나왔으면_뒤로는_원래_상한이다() {
+		ChatResponse longAnswer = new ChatResponse(List.of(new Generation(AssistantMessage.builder().content("긴 답").build(),
+			ChatGenerationMetadata.builder().finishReason("STOP").build())),
+			ChatResponseMetadata.builder().usage(new DefaultUsage(Integer.valueOf(100), Integer.valueOf(41000))).build());
+		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a", Integer.valueOf(30000));
+		FakeChain chain = new FakeChain(List.of(runaway(), longAnswer, answer("끝")));
+		advisor.adviseCall(requestWithOptions(), chain);
+		advisor.adviseCall(requestWithOptions(), chain);
+		assertThat(chain.requests).hasSize(3);
 		assertThat(maxTokensOf(chain.requests.get(2))).isNull();
 	}
 
@@ -173,7 +193,8 @@ public class RunawayRetryAdvisorTest {
 		ChatClientResponse response = new RunawayRetryAdvisor("a", Integer.valueOf(30000)).adviseCall(requestWithOptions(), chain);
 		assertThat(chain.requests).hasSize(3);
 		assertThat(maxTokensOf(chain.requests.get(1))).isNull();
-		assertThat(chain.requests.get(1).prompt().getInstructions()).hasSize(1);
+		assertThat(chain.requests.get(1).prompt().getInstructions().get(1).getText()).isEqualTo(RunawayRetryAdvisor.CONTINUE_NOTE + "\n끊긴 생각의 끝부분:\n"
+			+ "세션 설정이 빠져 있다. 이것이 원인이다. 세션 설정이 빠져 있다. 이것이 원인이다.");
 		assertThat(maxTokensOf(chain.requests.get(2))).isNull();
 		assertThat(chain.requests.get(2).prompt().getInstructions().get(1).getText()).startsWith("[엔진 안내]");
 		assertThat(response.chatResponse().getResult().getOutput().getToolCalls()).hasSize(1);
@@ -216,17 +237,22 @@ public class RunawayRetryAdvisorTest {
 		String note = chain.requests.get(1).prompt().getInstructions().get(1).getText();
 		assertThat(note).startsWith("[엔진 안내]").contains("The code table insert for status 40");
 		assertThat(note.split("accumulated month", -1)).hasSize(2);
-		// 뒤 라운드는 다시 작은 상한부터 쓴다. 반복이 보이지 않으면 안내 없이 원래 상한으로 올린다
+		// 뒤 라운드는 다시 작은 상한부터 쓴다. 반복이 보이지 않으면 끊긴 생각의 끝을 붙여 원래 상한으로 올린다
 		advisor.adviseCall(requestWithOptions(), chain);
 		assertThat(chain.requests).hasSize(4);
 		assertThat(maxTokensOf(chain.requests.get(2))).isEqualTo(Integer.valueOf(30000));
 		assertThat(maxTokensOf(chain.requests.get(3))).isNull();
-		assertThat(chain.requests.get(3).prompt().getInstructions()).hasSize(1);
+		assertThat(chain.requests.get(3).prompt().getInstructions().get(1).getText()).isEqualTo(RunawayRetryAdvisor.CONTINUE_NOTE + "\n끊긴 생각의 끝부분:\n"
+			+ "세션 설정이 빠져 있다. 이것이 원인이다. 세션 설정이 빠져 있다. 이것이 원인이다.");
 	}
 
 	private static ChatClientRequest requestWithEffort(String effort) {
-		OpenAiChatOptions options = OpenAiChatOptions.builder().model("m").reasoningEffort(effort).build();
+		OpenAiChatOptions options = OpenAiChatOptions.builder().model("m").temperature(Double.valueOf(0.2)).reasoningEffort(effort).build();
 		return ChatClientRequest.builder().prompt(new Prompt(List.<Message>of(new UserMessage("판정해 주세요")), options)).build();
+	}
+
+	private static Double temperatureOf(ChatClientRequest request) {
+		return request.prompt().getOptions().getTemperature();
 	}
 
 	private static String effortOf(ChatClientRequest request) {
@@ -245,9 +271,25 @@ public class RunawayRetryAdvisorTest {
 		assertThat(maxTokensOf(chain.requests.get(1))).isEqualTo(Integer.valueOf(30000));
 		assertThat(effortOf(chain.requests.get(2))).isEqualTo("medium");
 		assertThat(maxTokensOf(chain.requests.get(2))).isNotEqualTo(Integer.valueOf(30000));
-		// 다음 라운드는 원래 세기다
+		// 맴돈 라운드를 다시 부를 때 온도를 올린다
+		assertThat(temperatureOf(chain.requests.get(0))).isEqualTo(Double.valueOf(0.2));
+		assertThat(temperatureOf(chain.requests.get(1))).isEqualTo(Double.valueOf(1.0));
+		// 다음 라운드는 원래 세기지만 온도는 올린 채로 둔다
 		advisor.adviseCall(requestWithEffort("high"), chain);
+		assertThat(temperatureOf(chain.requests.get(3))).isEqualTo(Double.valueOf(1.0));
 		assertThat(effortOf(chain.requests.get(3))).isEqualTo("high");
+	}
+
+	@Test
+	void 같은_호출에서_또_되풀이하면_추론을_끄고_다시_부른다() {
+		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a", Integer.valueOf(30000));
+		FakeChain chain = new FakeChain(List.of(looping(), toolCall(), looping(), answer("끝")));
+		advisor.adviseCall(requestWithEffort("medium"), chain);
+		advisor.adviseCall(requestWithEffort("medium"), chain);
+		assertThat(effortOf(chain.requests.get(1))).isEqualTo("low");
+		assertThat(effortOf(chain.requests.get(2))).isEqualTo("medium");
+		assertThat(effortOf(chain.requests.get(3))).isEqualTo("none");
+		assertThat(chain.requests.get(3).prompt().getInstructions().get(1).getText()).contains("The code table insert for status 40");
 	}
 
 	@Test
@@ -256,9 +298,16 @@ public class RunawayRetryAdvisorTest {
 		new RunawayRetryAdvisor("a").adviseCall(requestWithEffort("medium"), loop);
 		assertThat(effortOf(loop.requests.get(1))).isEqualTo("low");
 
+		// 더 낮출 세기가 없어도 온도는 올린다
+		FakeChain lowest = new FakeChain(List.of(looping(), toolCall()));
+		new RunawayRetryAdvisor("a").adviseCall(requestWithEffort("low"), lowest);
+		assertThat(effortOf(lowest.requests.get(1))).isEqualTo("low");
+		assertThat(temperatureOf(lowest.requests.get(1))).isEqualTo(Double.valueOf(1.0));
+
 		FakeChain deep = new FakeChain(List.of(runaway(), toolCall()));
 		new RunawayRetryAdvisor("a").adviseCall(requestWithEffort("high"), deep);
 		assertThat(effortOf(deep.requests.get(1))).isEqualTo("high");
+		assertThat(temperatureOf(deep.requests.get(1))).isEqualTo(Double.valueOf(0.2));
 	}
 
 	@Test

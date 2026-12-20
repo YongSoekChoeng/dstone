@@ -18,6 +18,8 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
 
+import net.dstone.ai.common.definition.agent.AgentDefinition;
+
 /**
  * <pre>
  * 모델이 같은 생각을 되풀이하다 출력 한도에 걸려 아무것도 못 하고 끝난 라운드를, 그 자리에서 한 번 다시 부르는 Advisor입니다.
@@ -32,8 +34,8 @@ import org.springframework.ai.openai.OpenAiChatOptions;
  * Tool 고리(ToolCallingAdvisor) 안쪽에서 라운드마다 돕니다. 모델의 답이 "LENGTH + 답 글 없음 + Tool 호출 없음"이면
  * 그 답을 Tool 고리에 넘기지 않고 버린 뒤, 같은 대화(앞 라운드의 Tool 결과 그대로)에 엔진 안내 한 줄을 붙여 한 번 더 부릅니다.
  * 안내에는 버린 생각의 앞부분을 짧게 붙입니다. 거기에 이미 찾은 내용이 있는 경우가 많기 때문입니다.
- * 다시 부르는 것은 Agent 호출 한 번에 한 번뿐입니다(이 Advisor는 호출마다 새로 만듭니다). 다시 불러도 같으면 그 답을 그대로 넘기고,
- * 지금처럼 AgentExecutor가 실패로 처리합니다.
+ * 안내를 붙여 다시 부르는 것은 라운드마다 한 번, Agent 호출 한 번에 세 번까지입니다(이 Advisor는 호출마다 새로 만듭니다).
+ * 다시 불러도 같으면 그 답을 그대로 넘기고, 지금처럼 AgentExecutor가 실패로 처리합니다.
  * 안내 줄은 다시 부르는 이번 요청에만 붙습니다. Tool 고리가 들고 있는 대화와 대화 기억(Redis)은 바꾸지 않습니다.
  *
  * 생각만 하고 빈 답으로 끝난 라운드(2026-12-11):
@@ -44,10 +46,12 @@ import org.springframework.ai.openai.OpenAiChatOptions;
  * 추론 글이 없으면 하지 않습니다(이어 쓸 내용이 없으므로 지금처럼 AgentExecutor가 처리합니다).
  *
  * 작은 상한부터 써 보기(model.softMaxTokens, 2026-12-10):
- * Agent에 softMaxTokens가 있으면 라운드를 그 상한으로 부릅니다. 한 번이라도 그 상한에 걸리면(LENGTH) 그 라운드는 버리고
- * 원래 상한(model.maxTokens, 없으면 provider 설정)으로 다시 부르며, 그 뒤 라운드는 계속 원래 상한입니다.
- * 다시 부를 때는 안내를 붙이지 않고 같은 요청을 원래 상한으로 보냅니다. 작은 상한에서는 맴돈 것인지 깊게 생각하던 중인지
- * 가릴 수 없어서, "생각은 짧게" 안내가 깊은 추론을 얕게 만들지 않게 하려는 것입니다. 원래 상한에서도 맴돌면 그때 위의
+ * Agent에 softMaxTokens가 있으면 라운드를 그 상한으로 부릅니다. 그 상한에 걸리면(LENGTH) 그 라운드는 버리고
+ * 원래 상한(model.maxTokens, 없으면 provider 설정)으로 다시 부릅니다.
+ * 다시 부를 때는 "생각은 짧게" 안내를 붙이지 않습니다. 작은 상한에서는 맴돈 것인지 깊게 생각하던 중인지 가릴 수 없어, 깊은 추론을
+ * 얕게 만들 수 있기 때문입니다. 대신 버린 생각의 끝부분을 붙여 거기서 이어 가게 합니다(2026-12-21). 같은 요청만 다시 보내면 1~2만 토큰을
+ * 들인 생각을 처음부터 다시 했습니다(실행 2baef675: 시나리오 쓰기 25라운드 가운데 7라운드가 이렇게 버려져 12분이 넘었습니다).
+ * 원래 상한에서도 맴돌면 그때 위의
  * "안내 붙여 한 번 더"가 지금처럼 돕니다. 답이나 Tool 호출 인자를 쓰다 잘린 것도 잘린 답을 쓰지 않고 같은 방식으로 다시 부릅니다.
  * 정상 답은 늘 원래 상한 안에서, 지금과 같은 조건으로 받으므로 답의 품질은 그대로입니다. 판정·리뷰 Agent는 정상 라운드가 1.5만 토큰 안팎인데
  * 맴돌면 6만 토큰을 다 쓸 때까지 3분 넘게 기다렸습니다(2026-12-10 하루 6만 토큰 라운드 20번, 58분).
@@ -58,13 +62,26 @@ import org.springframework.ai.openai.OpenAiChatOptions;
  * 안내와 "반복을 뺀 추론 글의 끝"을 붙여 부릅니다. 반복이 시작되기 전에 낸 결론이 거기에 있습니다. 2026-12-18 따라가 보기 Agent는
  * 결론을 앞에서 이미 내고도 되풀이했고, 똑같이 다시 보낸 라운드가 178초와 6만 토큰을 더 쓰고 버려졌습니다.
  * 이것은 위의 "안내 붙여 한 번 더"를 쓴 것으로 치지 않아, 뒤 라운드에서 또 맴돌면 그 한 번이 남아 있습니다.
- * 반복이 보이지 않으면 깊게 생각하던 중일 수 있으므로 전처럼 안내 없이 다시 부릅니다.
+ * 반복이 보이지 않으면 깊게 생각하던 중일 수 있으므로 생각의 끝만 붙여 이어 가게 합니다.
  *
  * 되풀이한 라운드는 조건도 바꿔 부릅니다(2026-12-20):
  * 안내만 붙이고 추론 세기와 상한을 그대로 두었더니 또 맴돌아 6만 토큰을 더 썼습니다(실행 bdc3c189, 137초씩 세 번).
  * 그래서 되풀이가 보이면 추론 세기를 한 단계 낮추고(high → medium → low), 작은 상한이 있으면 그 상한으로 한 번 더 부릅니다.
  * 거기서도 걸리면 원래 상한으로 올려 마지막으로 한 번 부릅니다. 낮추는 것은 다시 부르는 요청뿐이고 다음 라운드는 원래 세기입니다.
  * 추론 세기를 단계로 받는 openai 옵션에서만 낮춥니다. 반복이 보이지 않는 라운드는 깊게 생각하던 중일 수 있어 세기를 바꾸지 않습니다.
+ *
+ * 맴돎은 우연히 걸립니다(2026-12-21):
+ * 맴돈 요청 넷을 그대로 세 번씩 다시 보냈더니 12번 중 9번이 정상으로 끝났고, 온도(temperature)를 1.0으로 올려 보낸 24번은 모두 정상이었습니다.
+ * 그래서 맴돈 라운드를 다시 부를 때 온도를 1.0으로 올리고, 그 Agent 호출의 남은 라운드도 1.0으로 부릅니다. 다시 부른 라운드만 올렸더니
+ * 다음 라운드가 낮은 온도로 돌아가 같은 고민에서 또 맴돌았습니다. 추론 세기는 다시 부르는 요청만 낮춥니다.
+ * 맴돌지 않은 호출은 올리지 않습니다(생각이 길어져 전체 시간이 줄지 않았습니다).
+ * 같은 호출에서 또 맴돌면 다시 부르는 요청은 추론을 끕니다(none). 조사와 생각은 앞에서 했고, 반복을 뺀 생각의 끝이 안내에 붙으므로
+ * 남은 일은 그 결론으로 답을 쓰거나 Tool을 부르는 것입니다. 추론을 끄고 다시 보낸 12번은 맴돌지 않았습니다.
+ * 처음부터 끄지는 않습니다(확인하지 않은 값으로 답을 채웠습니다).
+ * 또 한 번 맴돌았다고 남은 라운드까지 원래 상한으로
+ * 올리지 않습니다. 전에는 올린 뒤에 또 맴돌 때마다 6만 토큰(약 3분)을 다 썼고, 다시 부를 기회도 호출에 한 번뿐이라 두 번째에는 실패했습니다.
+ * 뒤 라운드를 원래 상한으로 부르는 것은 작은 상한이 실제로 모자랐을 때뿐입니다. 곧, 답이나 Tool 인자를 쓰다 잘렸거나,
+ * 원래 상한으로 다시 부른 라운드가 작은 상한보다 긴 출력으로 정상으로 끝났을 때입니다.
  *
  * 빈 답으로 끝나 버린 라운드는 "-SILENT.log"로 남기고, 추론 글 안에 Tool 호출 모양(<tool_call>, "name"/"arguments")이 몇 곳 있는지 적습니다.
  * 생각 칸에 Tool 호출을 적고 끝냈는지, 결론만 적고 끝냈는지 가리려는 것입니다(2026-12-14 영향도 분석에서 138초짜리 라운드를 버렸지만
@@ -100,6 +117,10 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		+ "이미 내린 결론을 다시 쓰지 마십시오. 지금 필요한 Tool을 부르거나(파일 수정, 조회 등), 할 일이 끝났으면 답을 쓰십시오. "
 		+ "생각은 짧게 하십시오.";
 
+	/** 작은 상한에서 생각하던 중에 잘렸을 때 붙이는 엔진 안내입니다. 생각을 줄이라고 하지 않습니다. */
+	static final String CONTINUE_NOTE = "[엔진 안내] 바로 앞 응답은 생각하던 중에 길이 제한으로 끊겼습니다. 아래는 그 생각의 끝부분입니다. "
+		+ "처음부터 다시 하지 말고 거기서 이어서 마무리한 뒤, 필요한 Tool을 부르거나 답을 쓰십시오.";
+
 	/** 반복을 뺀 추론 글을 안내에 붙일 때의 머리말입니다. */
 	static final String LOOP_LABEL = "버린 생각에서 반복을 뺀 끝부분(참고)";
 
@@ -120,6 +141,12 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 
 	/** 빈 답 때문에 다시 부르는 최대 횟수(Agent 호출 한 번에) */
 	static final int MAX_SILENT_RETRIES = 3;
+
+	/** 맴돈 라운드에 안내를 붙여 다시 부르는 최대 횟수(Agent 호출 한 번에) */
+	static final int MAX_RUNAWAY_RETRIES = 3;
+
+	/** 되풀이한 라운드를 다시 부를 때의 온도입니다. */
+	static final Double LOOP_BREAK_TEMPERATURE = Double.valueOf(1.0);
 
 	/** 생각만 하고 빈 답으로 끝났을 때 붙이는 엔진 안내입니다. */
 	static final String SILENT_NOTE = "[엔진 안내] 바로 앞 응답은 생각만 하고 답 글도 Tool 호출도 없이 끝났습니다. 생각에 적은 것은 전달되지 않습니다. "
@@ -144,10 +171,13 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	/** 먼저 써 보는 작은 출력 토큰 상한입니다. null이면 처음부터 원래 상한입니다. */
 	private final Integer softMaxTokens;
 
-	/** 이 Agent 호출에서 이미 다시 불렀는가 */
-	private boolean retried;
+	/** 맴돈 라운드에 안내를 붙여 다시 부른 횟수 */
+	private int runawayRetries;
 
-	/** 작은 상한에 한 번 걸려 원래 상한으로 올렸는가. 올린 뒤로는 작은 상한을 쓰지 않습니다 */
+	/** 이 Agent 호출에서 되풀이를 본 적이 있는가. 참이면 남은 라운드도 온도를 올려 부릅니다 */
+	private boolean looped;
+
+	/** 작은 상한이 모자란 Agent 호출인가. 참이면 뒤 라운드는 작은 상한을 쓰지 않습니다 */
 	private boolean raised;
 
 	/**
@@ -218,26 +248,29 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	}
 
 	/** 한 라운드를 부릅니다. 출력 한도에 걸린 라운드는 여기에서 다시 부릅니다. */
-	private ChatClientResponse callRound(ChatClientRequest chatClientRequest, CallAdvisorChain callAdvisorChain) {
+	private ChatClientResponse callRound(ChatClientRequest received, CallAdvisorChain callAdvisorChain) {
+		ChatClientRequest chatClientRequest = this.looped ? withLoopBreak(received, false) : received;
 		ChatClientRequest softRequest = this.raised ? null : withMaxTokens(chatClientRequest, this.softMaxTokens);
 		ChatClientRequest roundRequest = chatClientRequest;
+		// 이 라운드에서 안내를 붙인 요청까지 맴돌았는가. 그러면 원래 상한으로 한 번만 더 부르고 끝낸다
+		boolean notedAlready = false;
 		if (softRequest != null) {
 			ChatClientResponse soft = callAdvisorChain.copy(this).nextCall(softRequest);
 			ChatResponse softResponse = soft == null ? null : soft.chatResponse();
 			if (!isLength(softResponse)) {
 				return soft;
 			}
-			// 작은 상한에 걸렸다. 이 라운드는 버린다. 반복이 보이지 않으면 안내 없이 받은 요청 그대로 원래 상한으로 보낸다.
-			// 깊게 생각하던 중이었다면 "생각은 짧게"가 추론을 얕게 만들기 때문이다.
+			// 작은 상한에 걸렸다. 이 라운드는 버린다. 반복이 보이지 않으면 생각의 끝을 붙여 원래 상한으로 보낸다.
+			// 깊게 생각하던 중이었을 수 있어 "생각은 짧게"는 붙이지 않는다.
 			boolean runaway = isRunaway(softResponse);
 			boolean looping = runaway && isRepetitive(reasoningOf(softResponse));
 			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에 걸린 라운드를 버리고 다시 부릅니다"
-				+ (looping ? "(같은 생각을 되풀이해 안내를 붙이고 추론 세기를 낮춤)" : runaway ? "(답도 Tool 호출도 없었음)" : "(답이나 Tool 인자가 잘림)"));
+				+ (looping ? "(같은 생각을 되풀이해 안내를 붙이고 온도를 올리고 추론을 줄임)" : runaway ? "(답도 Tool 호출도 없었음)" : "(답이나 Tool 인자가 잘림)"));
 			if (runaway) {
 				LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, softResponse));
 			}
 			if (looping) {
-				roundRequest = withLowerReasoning(withNote(chatClientRequest, NOTE, LOOP_LABEL, distinctTail(reasoningOf(softResponse))));
+				roundRequest = this.loopRetryRequest(chatClientRequest, reasoningOf(softResponse));
 				ChatClientResponse calm = callAdvisorChain.copy(this).nextCall(withMaxTokens(roundRequest, this.softMaxTokens));
 				ChatResponse calmResponse = calm == null ? null : calm.chatResponse();
 				if (!isLength(calmResponse)) {
@@ -246,18 +279,28 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 				LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 다시 부른 라운드도 작은 상한에 걸려 원래 상한으로 올립니다");
 				if (isRunaway(calmResponse)) {
 					LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, calmResponse));
-					// 안내를 붙여 다시 부르는 것은 이것이 마지막이다. 또 맴돌면 더 부르지 않는다
-					this.retried = true;
+					notedAlready = true;
 				}
 			}
-			// 이 호출에서는 다시 작은 상한을 쓰지 않는다
-			this.raised = true;
+			if (runaway && !looping && !reasoningOf(softResponse).isEmpty()) {
+				roundRequest = withNote(chatClientRequest, CONTINUE_NOTE, "끊긴 생각의 끝부분", reasoningTail(softResponse));
+			}
+			if (!runaway) {
+				// 답이나 Tool 인자를 쓰다 잘렸다. 이 Agent의 답이 작은 상한보다 길다
+				this.raised = true;
+			}
 		}
 		ChatClientResponse response = callAdvisorChain.copy(this).nextCall(roundRequest);
-		if (this.retried || !isRunaway(response == null ? null : response.chatResponse())) {
+		if (!isRunaway(response == null ? null : response.chatResponse())) {
+			if (softRequest != null && isLongerThan(response, this.softMaxTokens.intValue())) {
+				this.raised = true;
+			}
 			return response;
 		}
-		this.retried = true;
+		if (notedAlready || this.runawayRetries >= MAX_RUNAWAY_RETRIES) {
+			return response;
+		}
+		this.runawayRetries++;
 		String reasoning = reasoningOf(response.chatResponse());
 		boolean looping = isRepetitive(reasoning);
 		String label = looping ? LOOP_LABEL : "버린 생각의 앞부분(참고)";
@@ -265,7 +308,25 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를 버리고 한 번 다시 부릅니다");
 		LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, response.chatResponse()));
 		ChatClientRequest again = withNote(chatClientRequest, NOTE, label, attached);
-		return callAdvisorChain.copy(this).nextCall(looping ? withLowerReasoning(again) : again);
+		return callAdvisorChain.copy(this).nextCall(looping ? this.loopRetryRequest(chatClientRequest, reasoning) : again);
+	}
+
+	/** 되풀이한 라운드를 다시 부를 요청입니다. 이 호출에서 처음이면 추론 세기를 한 단계 낮추고, 또 맴돈 것이면 추론을 끕니다. */
+	private ChatClientRequest loopRetryRequest(ChatClientRequest request, String reasoning) {
+		ChatClientRequest noted = withNote(request, NOTE, LOOP_LABEL, distinctTail(reasoning));
+		boolean again = this.looped;
+		this.looped = true;
+		return again ? withEffort(withLoopBreak(noted, false), AgentDefinition.REASONING_NONE) : withLoopBreak(noted, true);
+	}
+
+	/** 추론 세기를 바꾼 요청 사본입니다. openai 옵션이 아니거나 세기를 적지 않은 요청이면 그대로입니다. */
+	private static ChatClientRequest withEffort(ChatClientRequest request, String effort) {
+		Prompt prompt = request.prompt();
+		if (!(prompt.getOptions() instanceof OpenAiChatOptions) || ((OpenAiChatOptions) prompt.getOptions()).getReasoningEffort() == null) {
+			return request;
+		}
+		OpenAiChatOptions options = (OpenAiChatOptions) prompt.getOptions();
+		return request.mutate().prompt(new Prompt(prompt.getInstructions(), options.mutate().reasoningEffort(effort).build())).build();
 	}
 
 	/**
@@ -290,6 +351,16 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 			}
 		}
 		return total >= REPEAT_MIN_CHARS && repeated * 2 >= total;
+	}
+
+	/** 응답의 출력 토큰이 tokens보다 많은가. 토큰 수를 모르면 거짓입니다 */
+	private static boolean isLongerThan(ChatClientResponse response, int tokens) {
+		ChatResponse chatResponse = response == null ? null : response.chatResponse();
+		if (chatResponse == null || chatResponse.getMetadata() == null || chatResponse.getMetadata().getUsage() == null) {
+			return false;
+		}
+		Integer completion = chatResponse.getMetadata().getUsage().getCompletionTokens();
+		return completion != null && completion.intValue() > tokens;
 	}
 
 	/** 추론 글에서 되풀이된 문장을 처음 것만 남기고, 그 끝부분을 돌려줍니다. */
@@ -366,18 +437,25 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		return request.mutate().prompt(new Prompt(prompt.getInstructions(), prompt.getOptions().mutate().maxTokens(maxTokens).build())).build();
 	}
 
-	/** 추론 세기를 한 단계 낮춘 요청 사본입니다. openai 옵션이 아니거나, 세기를 적지 않았거나, 더 낮출 수 없으면 받은 요청 그대로입니다. */
-	static ChatClientRequest withLowerReasoning(ChatClientRequest request) {
+	/**
+	 * <pre>
+	 * 되풀이를 끊으려고 조건을 바꾼 요청 사본입니다. 온도를 1.0으로 올리고, lowerEffort면 추론 세기도 한 단계 낮춥니다.
+	 * 세기를 적지 않았거나 더 낮출 수 없으면 온도만 올립니다. openai 옵션이 아니면 받은 요청 그대로입니다.
+	 * </pre>
+	 */
+	static ChatClientRequest withLoopBreak(ChatClientRequest request, boolean lowerEffort) {
 		Prompt prompt = request.prompt();
 		if (!(prompt.getOptions() instanceof OpenAiChatOptions)) {
 			return request;
 		}
 		OpenAiChatOptions options = (OpenAiChatOptions) prompt.getOptions();
 		String lower = "high".equals(options.getReasoningEffort()) ? "medium" : "medium".equals(options.getReasoningEffort()) ? "low" : null;
-		if (lower == null) {
-			return request;
+		OpenAiChatOptions.Builder changed = options.mutate();
+		changed.temperature(LOOP_BREAK_TEMPERATURE);
+		if (lowerEffort && lower != null) {
+			changed.reasoningEffort(lower);
 		}
-		return request.mutate().prompt(new Prompt(prompt.getInstructions(), options.mutate().reasoningEffort(lower).build())).build();
+		return request.mutate().prompt(new Prompt(prompt.getInstructions(), changed.build())).build();
 	}
 
 	/** 응답의 추론 글입니다. 없으면 빈 글자입니다. */

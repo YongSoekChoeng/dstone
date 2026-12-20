@@ -163,4 +163,19 @@ public class StaticCheckToolTest {
 		assertThat(result.get("skipped").toString()).contains("none.md(없음)");
 	}
 
+	@Test
+	void 코드_표시가_어긋나도_멀쩡한_표는_통과하고_감싸지_않은_세로줄은_잡는다() {
+		// 여는 `가 빠진 조각
+		assertThat(StaticCheckTool.fitsCells("| A | `f() {`<br>}` | `f() {`<br>}`<br>`g();` | 이유 |", 4)).isTrue();
+		assertThat(StaticCheckTool.fitsCells("| A | `x`<br>}` | `f() {`<br>`k = a + \"|\" + b;`<br>}` | 이유 |", 4)).isTrue();
+		// 코드 안의 \`
+		assertThat(StaticCheckTool.fitsCells("| A | `put(\\`/a/${id}\\`, x)` | `put(\\`/b\\`) || y` | 이유 |", 4)).isTrue();
+		// \로 끝나는 코드
+		assertThat(StaticCheckTool.fitsCells("| A | `C:\\` | `b` |", 3)).isTrue();
+		// 정말 어긋난 줄
+		assertThat(StaticCheckTool.fitsCells("| A | a | b | c |", 3)).isFalse();
+		assertThat(StaticCheckTool.fitsCells("| A | `f() {`<br>}` | x || y | 이유 |", 4)).isFalse();
+		assertThat(StaticCheckTool.fitsCells("| A | `b` |", 3)).isFalse();
+	}
+
 }

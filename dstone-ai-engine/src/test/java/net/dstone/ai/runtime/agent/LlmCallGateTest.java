@@ -12,6 +12,9 @@ import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
+import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -178,6 +181,24 @@ public class LlmCallGateTest {
 			}
 		}).hasMessageContaining("Error reading response");
 		assertThat(always.calls.get()).isEqualTo(2);
+	}
+
+	@Test
+	void 끊겨서_다시_보낼_때는_더_오래_기다린다() {
+		ChatClientRequest request = ChatClientRequest.builder().prompt(new Prompt("긴 문서를 써 줘",
+			OpenAiChatOptions.builder().model("m").reasoningEffort("medium").maxTokens(60000).timeout(java.time.Duration.ofMinutes(5)).build())).build();
+		ChatClientRequest longer = LlmCallGateAdvisor.withLongerTimeout(request, 3);
+		OpenAiChatOptions options = (OpenAiChatOptions) longer.prompt().getOptions();
+		assertThat(options.getTimeout()).isEqualTo(java.time.Duration.ofMinutes(15));
+		// 다른 값은 그대로다
+		assertThat(options.getModel()).isEqualTo("m");
+		assertThat(options.getReasoningEffort()).isEqualTo("medium");
+		assertThat(options.getMaxTokens()).isEqualTo(60000);
+		assertThat(longer.prompt().getContents()).isEqualTo(request.prompt().getContents());
+		assertThat(((OpenAiChatOptions) request.prompt().getOptions()).getTimeout()).isEqualTo(java.time.Duration.ofMinutes(5));
+		assertThat(LlmCallGateAdvisor.withLongerTimeout(request, 1)).isSameAs(request);
+		ChatClientRequest other = ChatClientRequest.builder().prompt(new Prompt("x", ChatOptions.builder().model("m").build())).build();
+		assertThat(LlmCallGateAdvisor.withLongerTimeout(other, 3)).isSameAs(other);
 	}
 
 	@Test

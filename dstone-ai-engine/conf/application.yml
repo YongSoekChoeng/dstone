@@ -241,6 +241,7 @@ dstone:
         # rate-limit-retries / backoff-*: 429를 받았을 때 다시 보내는 횟수와 쉬는 시간(재시도마다 두 배, 상한 backoff-max-millis).
         # read-timeout-retries: 응답을 기다리다 시간 초과(spring.ai.*.timeout)로 끊긴 요청을 바로 다시 보내는 횟수.
         #           OpenRouter는 헤더를 먼저 보내서 이 경우를 SDK가 다시 보내지 않는다. 0이면 다시 보내지 않고 step이 실패한다.
+        # read-timeout-retry-factor: 그때 기다리는 시간을 몇 배로 늘릴지(5m이면 15m). provider가 느린 때에 긴 문서를 쓰던 요청은 같은 시간으로는 또 끊긴다.
         ##########################################################################################
         llm:
             gate:
@@ -251,6 +252,7 @@ dstone:
                 backoff-initial-millis: 2000
                 backoff-max-millis: 30000
                 read-timeout-retries: 1
+                read-timeout-retry-factor: 3
                 providers:
                     openai:
                         max-concurrent: 10
@@ -274,7 +276,11 @@ dstone:
         ##########################################################################################
         agent:
             keep-reasoning: false
+            # 긴 생각(3000자 이상) 뒤에 답 글 없이 Tool만 부른 라운드는, 생각의 끝부분을 이 글자 수만큼 남긴다(0은 끔).
+            # 모두 빼면 앞에서 정한 것을 몰라 라운드마다 계획을 처음부터 다시 세운다(2026-12-21).
+            carry-reasoning-chars: 1500
             # 같은 생각을 되풀이하다 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를, 대화를 그대로 두고 한 번 다시 부른다(RunawayRetryAdvisor).
+            # 되풀이를 본 호출은 남은 라운드도 온도 1.0으로 부르고, 같은 호출에서 또 맴돌면 추론을 끄고 다시 부른다(openai 옵션만).
             runaway-retry: true
             # 최종 답을 본문에 쓰면서 또 불러도 달라질 것이 없는 Tool(이미 받은 Skill, 같은 결과가 이미 두 번 나온 같은 호출)을 덧붙인 응답은,
             # 그 본문을 최종 답으로 삼고 Tool 고리를 끝낸다(RedundantToolCallAdvisor).

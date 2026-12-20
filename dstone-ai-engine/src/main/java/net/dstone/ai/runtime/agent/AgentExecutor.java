@@ -751,7 +751,7 @@ public class AgentExecutor extends BaseObject {
 			  기다리는 용도의 Tool(@RepeatableTool, MCP 정의의 repeatableTools)과 Sub Agent는 세지 않습니다.
 			- Tool이나 Sub Agent가 하나라도 붙으면, 쌓인 Tool 결과가 너무 커졌을 때 오래된 것부터 줄이는 Advisor도 함께 붙입니다
 			  (ToolResultCompactionAdvisor. dstone.ai.agent.tool.keep-result-chars가 0이면 붙이지 않습니다).
-			- 앞 라운드 답에 붙은 추론 글(reasoning)은 다음 라운드에 다시 보내지 않습니다
+			- 앞 라운드 답에 붙은 추론 글(reasoning)은 다음 라운드에 다시 보내지 않습니다. 답 글 없이 Tool만 부른 긴 생각은 끝부분만 남깁니다
 			  (ReasoningStripAdvisor. dstone.ai.agent.keep-reasoning이 true면 붙이지 않습니다).
 			- 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드는 같은 대화로 한 번 다시 부릅니다
 			  (RunawayRetryAdvisor. dstone.ai.agent.runaway-retry가 false면 붙이지 않습니다).
@@ -806,9 +806,9 @@ public class AgentExecutor extends BaseObject {
 			}
 		}
 
-		// 앞 라운드 답에 붙은 추론 글은 다음 라운드에 다시 보내지 않습니다(ReasoningStripAdvisor). 대화 기억에서 온 앞 답에도 적용됩니다.
+		// 앞 라운드 답에 붙은 추론 글은 긴 것의 끝부분만 남기고 다음 라운드에 다시 보내지 않습니다(ReasoningStripAdvisor). 대화 기억에서 온 앞 답에도 적용됩니다.
 		if (!this.environment.getProperty(Constants.Agent.KEEP_REASONING, Boolean.class, Boolean.FALSE).booleanValue()) {
-			spec = spec.advisors(new ReasoningStripAdvisor(agent.id()));
+			spec = spec.advisors(new ReasoningStripAdvisor(agent.id(), this.intProperty(Constants.Agent.CARRY_REASONING_CHARS, Constants.Agent.DEFAULT_CARRY_REASONING_CHARS)));
 		}
 
 		// 일을 마치고 최종 답을 본문에 쓰면서 또 불러도 달라질 것이 없는 Tool(이미 받은 Skill, 같은 결과가 이미 두 번 나온 같은 호출)을 덧붙인 응답은

@@ -300,7 +300,7 @@ public class StaticCheckTool extends BaseObject {
 			boolean separator = trimmed.matches("^\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?$");
 			if (headerCells < 0) {
 				headerCells = cells;
-			} else if (!separator && cells != headerCells && report.problems.size() - before < MAX_PROBLEMS_PER_FILE) {
+			} else if (!separator && !fitsCells(trimmed, headerCells) && report.problems.size() - before < MAX_PROBLEMS_PER_FILE) {
 				report.add(name, i + 1, "표의 칸 수가 머리줄(" + headerCells + "칸)과 다름(" + cells + "칸). 칸 안의 |는 \\|로 쓰거나 `코드`로 감싼다");
 			}
 		}
@@ -309,8 +309,33 @@ public class StaticCheckTool extends BaseObject {
 		}
 	}
 
+	/**
+	 * <pre>
+	 * 표 한 줄이 머리줄과 같은 칸 수로 읽히는지 봅니다. 코드 표시(`)를 읽는 방법 네 가지 중 하나라도 맞으면 맞는 줄로 봅니다.
+	 *
+	 * 코드를 <br>로 이어 적을 때 여는 `가 하나 빠지거나(`<br>}`<br>`), 코드 안의 `를 \`로 적는 일이 있습니다. 한 가지로만 읽으면 멀쩡한 표가
+	 * 어긋났다고 나오고, 문서 수정 Agent가 고칠 것 없는 칸을 7분 넘게 셌습니다(실행 2baef675, 80a15caf).
+	 * 감싸지 않은 |가 정말로 있는 줄은 어느 방법으로 읽어도 칸이 남으므로 그대로 잡힙니다.
+	 * </pre>
+	 */
+	static boolean fitsCells(String row, int headerCells) {
+		return countCells(row, false, true) == headerCells || countCells(row, true, true) == headerCells
+				|| countCells(row, false, false) == headerCells || countCells(row, true, false) == headerCells;
+	}
+
 	/** 표 한 줄의 칸 수. \| 와 `코드` 안의 |는 칸을 나누지 않는다 */
 	static int cellsOf(String row) {
+		return countCells(row, false, true);
+	}
+
+	/**
+	 * <pre>
+	 * 표 한 줄의 칸 수를 셉니다.
+	 * byPiece        true면 <br>로 나눈 조각마다 `의 짝을 맞추고, 짝이 맞지 않는 조각의 `는 글자로 봅니다.
+	 * escapeInCode   true면 `코드` 안의 \`를 코드의 끝이 아니라 글자로 봅니다.
+	 * </pre>
+	 */
+	private static int countCells(String row, boolean byPiece, boolean escapeInCode) {
 		String value = row.trim();
 		if (value.startsWith("|")) {
 			value = value.substring(1);
@@ -319,15 +344,20 @@ public class StaticCheckTool extends BaseObject {
 			value = value.substring(0, value.length() - 1);
 		}
 		int cells = 1;
-		boolean code = false;
-		for (int i = 0; i < value.length(); i++) {
-			char c = value.charAt(i);
-			if (c == '\\') {
-				i++;
-			} else if (c == '`') {
-				code = !code;
-			} else if (c == '|' && !code) {
-				cells++;
+		String[] pieces = byPiece ? value.split("<br\\s*/?>", -1) : new String[] { value };
+		for (String piece : pieces) {
+			String marks = escapeInCode ? piece.replace("\\`", "") : piece;
+			boolean paired = !byPiece || (marks.length() - marks.replace("`", "").length()) % 2 == 0;
+			boolean code = false;
+			for (int i = 0; i < piece.length(); i++) {
+				char c = piece.charAt(i);
+				if (c == '\\' && (escapeInCode || !code)) {
+					i++;
+				} else if (c == '`' && paired) {
+					code = !code;
+				} else if (c == '|' && !code) {
+					cells++;
+				}
 			}
 		}
 		return cells;
