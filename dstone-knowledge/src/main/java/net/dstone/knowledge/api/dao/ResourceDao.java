@@ -291,4 +291,35 @@ public class ResourceDao extends BaseDao {
 		return sqlSessionCommon.selectList(NS + "selectDictionaryNames", param);
 	}
 
+	/* ---------- 컬럼의 값에 따라 동작이 갈리는 곳(ColumnConditionService) ---------- */
+
+	/** 그 컬럼을 쓰는 statement 와 본문, 그것을 실행하는 메소드 ID(쉼표로 이음) */
+	public List<Map<String, Object>> selectColumnStatements(long revisionId, String table, String column, int limit) {
+		Map<String, Object> condition = new HashMap<String, Object>();
+		condition.put("revisionId", revisionId);
+		condition.put("table", table);
+		condition.put("column", column);
+		condition.put("limit", limit);
+		return sqlSessionCommon.selectList(NS + "selectColumnStatements", condition);
+	}
+
+	/** 다른 SQL이 끼워 넣는 조각 전부와 본문 */
+	public List<Map<String, Object>> selectSqlFragments(long revisionId) {
+		return sqlSessionCommon.selectList(NS + "selectSqlFragments", revisionId);
+	}
+
+	/**
+	 * <pre>
+	 * 값을 읽는 메소드와 그 줄: getters 가운데 하나를 부르는 곳과, keys 가운데 하나를 첫 글자 인자로 주고 get... 을 부르는 곳
+	 * </pre>
+	 */
+	public List<Map<String, Object>> selectColumnReaders(long revisionId, List<String> getters, List<String> keys, int limit) {
+		Map<String, Object> condition = new HashMap<String, Object>();
+		condition.put("revisionId", revisionId);
+		condition.put("getters", getters);
+		condition.put("keys", keys);
+		condition.put("limit", limit);
+		return sqlSessionCommon.selectList(NS + "selectColumnReaders", condition);
+	}
+
 }

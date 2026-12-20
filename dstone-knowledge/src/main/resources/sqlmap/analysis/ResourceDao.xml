@@ -502,4 +502,69 @@
          ORDER BY r.resource_id
     </select>
 
+    <!-- ================= 컬럼의 값에 따라 동작이 갈리는 곳(ColumnConditionService) ================= -->
+
+    <!-- 그 테이블을 건드리는 statement 가운데 그 컬럼을 쓴다고 적혀 있거나, 컬럼을 읽지 못한 것(본문에서 이름을 찾아 거르므로 넣어도 된다) -->
+    <select id="selectColumnStatements" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT COALESCE(NULLIF(m.namespace, '') || '.', '') || m.statement_id AS "statement"
+             , m.namespace AS "namespace"
+             , m.sql_body AS "sqlBody"
+             , f.path AS "path"
+             , COALESCE(m.line_start, 1) AS "lineStart"
+             , (SELECT string_agg(DISTINCT e.from_id, ',') FROM analysis_relation e
+                 WHERE e.revision_id = m.revision_id AND e.relation_type = 'EXECUTES_SQL' AND e.to_id = 'S' || m.mapper_id) AS "methodIds"
+          FROM analysis_mapper m
+          JOIN analysis_file f ON f.file_id = m.file_id
+         WHERE m.revision_id = #{revisionId}
+           AND m.statement_type &lt;&gt; 'SQL_FRAGMENT'
+           AND EXISTS (SELECT 1 FROM analysis_relation t
+                        WHERE t.revision_id = m.revision_id AND t.from_id = 'S' || m.mapper_id
+                          AND t.relation_type IN ('READS_TABLE', 'WRITES_TABLE') AND t.to_external = #{table}
+                          AND (COALESCE(t.properties_json->'columns' @&gt; jsonb_build_array(CAST(#{column} AS text)), FALSE)
+                               OR t.properties_json->'columns' IS NULL
+                               OR jsonb_array_length(t.properties_json->'columns') = 0
+                               OR t.properties_json->>'allColumns' = 'UNKNOWN'))
+         ORDER BY 1, m.mapper_id
+         LIMIT #{limit}
+    </select>
+
+    <select id="selectSqlFragments" parameterType="long" resultType="java.util.LinkedHashMap">
+        SELECT COALESCE(NULLIF(m.namespace, '') || '.', '') || m.statement_id AS "statement"
+             , m.namespace AS "namespace"
+             , m.sql_body AS "sqlBody"
+             , f.path AS "path"
+             , COALESCE(m.line_start, 1) AS "lineStart"
+          FROM analysis_mapper m
+          JOIN analysis_file f ON f.file_id = m.file_id
+         WHERE m.revision_id = #{revisionId}
+           AND m.statement_type = 'SQL_FRAGMENT'
+    </select>
+
+    <select id="selectColumnReaders" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
+        SELECT x.method_id AS "methodId", s.fqn || '#' || m.signature AS "method", f.path AS "path", x.line_start AS "line"
+          FROM (
+                SELECT r.from_id AS method_id, r.file_id, r.line_start
+                  FROM analysis_method g
+                  JOIN analysis_relation r ON r.revision_id = g.revision_id AND r.to_id = g.method_id AND r.relation_type = 'CALLS' AND r.from_kind = 'METHOD'
+                 WHERE g.revision_id = #{revisionId}
+                   AND g.param_count = 0
+                   AND g.name IN
+            <foreach collection="getters" item="name" open="(" separator="," close=")">#{name}</foreach>
+                UNION
+                SELECT a.from_id, a.file_id, a.line_start
+                  FROM analysis_reference a
+                 WHERE a.revision_id = #{revisionId}
+                   AND a.ref_kind = 'CALL' AND a.from_kind = 'METHOD'
+                   AND a.name LIKE 'get%'
+                   AND a.arg_text IN
+            <foreach collection="keys" item="key" open="(" separator="," close=")">#{key}</foreach>
+               ) x
+          JOIN analysis_method m ON m.revision_id = #{revisionId} AND m.method_id = x.method_id
+          JOIN analysis_symbol s ON s.revision_id = m.revision_id AND s.symbol_id = m.owner_symbol_id
+          JOIN analysis_file f ON f.file_id = x.file_id
+         WHERE x.line_start IS NOT NULL
+         ORDER BY f.path, x.line_start
+         LIMIT #{limit}
+    </select>
+
 </mapper>

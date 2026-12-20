@@ -25,8 +25,11 @@ public class CallGraphService extends BaseObject {
 
 	private static final int MAX_PAGE_SIZE = 500;
 
-	/** 몇 단계까지 따라갈 수 있는지. 깊이 들어갈수록 결과가 급격히 늘어서 상한을 둡니다. */
-	private static final int MAX_DEPTH = 5;
+	/**
+	 * 몇 단계까지 따라갈 수 있는지. 영향도(ImpactService)와 같습니다.
+	 * 5였을 때는 호출이 깊은 애플리케이션에서 먼 쪽이 말없이 빠졌습니다(2026-12-20). 결과 크기는 MAX_ROWS가 묶고, 가까운 것부터 돌려줍니다.
+	 */
+	private static final int MAX_DEPTH = 50;
 
 	/** 한 번에 돌려주는 최대 행 수 */
 	private static final int MAX_ROWS = 2000;

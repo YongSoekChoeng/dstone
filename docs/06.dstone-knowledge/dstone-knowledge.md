@@ -665,7 +665,7 @@ RESOURCE 단계가 매퍼 XML에서 꺼내 둔 SQL을 JSQLParser로 읽어 테�
 
 따라갈 때는 안전장치가 있다.
 
-- **깊이 제한**: `/callees`, `/callers`는 최대 5칸까지만 간다(`/impact`는 진입점까지 끝까지 간다). 한 번에 2,000행까지 돌려준다.
+- **깊이 제한**: `/callees`, `/callers`는 `depth`만큼 간다(기본 1, 최대 50). `/impact`는 진입점까지 끝까지 간다. 한 번에 2,000행까지 가까운 것부터 돌려준다.
 - **순환 호출**: `a → b → a`처럼 서로 부르는 메소드가 있어도 끝난다. 이미 담은 행은 다시 담지 않고(`UNION`), 같은 선이 여러 깊이에서 나오면 가장 얕은 것 하나만 남긴다.
 - **프로젝트 밖**: JDK나 라이브러리로 나가는 호출은 거기서 멈춘다. 그 안까지는 소스가 없어서 따라갈 수 없다.
 
@@ -3939,8 +3939,9 @@ curl http://localhost:4081/api/system/health
 | 품질 | `GET /revisions/{id}/unresolved/groups`, `/unresolved`, `/diagnostics` | 풀지 못한 참조(조건 `status`, `refKind`, `reasonKey` — `/revisions/{id}`의 `unresolvedReasons` 줄에 있는 이유 키, `causeKey`, `name`, `fileId`, `path`), 적용 진단 |
 | 프로그램 · CRUD | `GET /revisions/{id}/programs`, `/programs/tables` | 4.4절 |
 | 미사용 | `GET /revisions/{id}/unused`, `/unused/{kind}` | 종류별 건수(확실 / 추정), 한 종류의 목록(`grade`, `q`, `area`, `page`, `size`; 행마다 `area`, 응답에 영역별 건수 `areas`). 4.5절 |
-| 호출 관계 | `GET /revisions/{id}/methods/{methodId}/callers`, `/callees` | `depth`(최대 5), `includePossible`, `includeExternal` |
+| 호출 관계 | `GET /revisions/{id}/methods/{methodId}/callers`, `/callees` | `depth`(기본 1, 최대 50), `includePossible`, `includeExternal` |
 | 기능 한 묶음 | `GET /revisions/{id}/feature?entry=` | 화면 파일 경로(앞부분 생략 가능)나 주소에서 시작해 그 기능의 화면·주소·메소드·SQL을 모은다(`entry`는 여러 개, 쉼표로도). 응답 `{entries, screens, endpoints, methods, statements, shared, models, truncated, notes}`. 여러 화면(3개 이상)이 함께 넣는 공통 스크립트 안의 요청, MODEL·UTIL 계층과 세 줄 이하 get/set은 따라가지 않는다. 화면 8개·메소드 80개·SQL 40개에서 멈추고 `truncated`. `api.service.FeatureService`, SQL `FeatureDao.xml`. dstone-ai-engine의 `knowledgeFeatureCode`가 쓴다. 코드 원문은 `/source`로 받는다 |
+| 값에 따라 갈리는 곳 | `GET /revisions/{id}/column-conditions?column=테이블.컬럼` | 코드값이 새로 생길 때 그 값이 빠지거나 막히는 자리를 찾는다. `sql`은 그 컬럼을 고정값과 견주는 SQL 줄(include 조각 안의 것 포함, `methodIds`는 그 SQL을 실행하는 메소드), `java`는 그 값을 읽는 줄(getter 호출, `get("컬럼")`)이고 같은 줄에서 견주면 `compares = true`다. 파라미터와 견주는 조건과 `UPDATE`의 `SET`은 넣지 않는다. 못 하는 것: 이름이 다른 프로퍼티, 화면 스크립트, 프로시저 안의 조건. 이름이 같은 다른 클래스의 값도 나오므로 `/impact`의 메소드로 거른다. `api.service.ColumnConditionService` |
 | 영향도 · 비교 | `GET /revisions/{id}/impact`, `/diff` | 4.1절, 5.2절 |
 | 노드 맵 | `GET /revisions/{id}/graph`, `/graph/neighborhood`, `/graph/node` | 4.2절 |
 | 검색 · 문서 | `POST /search`, `GET /revisions/{id}/rag`, `POST /documents`, `GET /documents`, `GET /documents/collections`, `GET /documents/chunks`, `DELETE /documents?sourceId=` | 검색(프로젝트를 주면 코드, 없으면 올린 문서), RAG 상태, 일반 문서 올리기·묶음·앞뒤 조각 읽기(호출자별로 격리) |

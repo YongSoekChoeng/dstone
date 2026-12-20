@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import net.dstone.knowledge.common.exception.ApiException;
 import net.dstone.knowledge.api.service.CallGraphService;
+import net.dstone.knowledge.api.service.ColumnConditionService;
 import net.dstone.knowledge.api.service.DiagnosticService;
 import net.dstone.knowledge.api.service.DiffService;
 import net.dstone.knowledge.api.service.FeatureService;
@@ -48,6 +49,9 @@ public class RevisionController {
 
 	@Autowired
 	private FeatureService featureService;
+
+	@Autowired
+	private ColumnConditionService columnConditionService;
 
 	@Autowired
 	private SourceService sourceService;
@@ -246,7 +250,7 @@ public class RevisionController {
 		return callGraphService.getMethodList(revisionId, owner, name, page, size);
 	}
 
-	/** 이 메소드를 부르는 쪽. depth만큼 거슬러 올라갑니다(최대 5). */
+	/** 이 메소드를 부르는 쪽. depth만큼 거슬러 올라갑니다(최대 50). */
 	@GetMapping("/{revisionId}/methods/{methodId}/callers")
 	public Map<String, Object> getCallers(@PathVariable("revisionId") long revisionId, @PathVariable("methodId") String methodId
 			, @RequestParam(name = "depth", defaultValue = "1") int depth
@@ -254,13 +258,23 @@ public class RevisionController {
 		return callGraphService.getCallers(revisionId, methodId, depth, includePossible);
 	}
 
-	/** 이 메소드가 부르는 쪽. depth만큼 따라 내려갑니다(최대 5). */
+	/** 이 메소드가 부르는 쪽. depth만큼 따라 내려갑니다(최대 50). */
 	@GetMapping("/{revisionId}/methods/{methodId}/callees")
 	public Map<String, Object> getCallees(@PathVariable("revisionId") long revisionId, @PathVariable("methodId") String methodId
 			, @RequestParam(name = "depth", defaultValue = "1") int depth
 			, @RequestParam(name = "includePossible", defaultValue = "true") boolean includePossible
 			, @RequestParam(name = "includeExternal", defaultValue = "false") boolean includeExternal) {
 		return callGraphService.getCallees(revisionId, methodId, depth, includePossible, includeExternal);
+	}
+
+	/**
+	 * <pre>
+	 * 컬럼 하나의 값에 따라 동작이 갈리는 곳: 그 컬럼을 고정값과 견주는 SQL 줄과, 그 값을 읽는 Java 줄. column 은 테이블.컬럼
+	 * </pre>
+	 */
+	@GetMapping("/{revisionId}/column-conditions")
+	public Map<String, Object> getColumnConditions(@PathVariable("revisionId") long revisionId, @RequestParam(name = "column") String column) {
+		return columnConditionService.getConditions(revisionId, column);
 	}
 
 	/**

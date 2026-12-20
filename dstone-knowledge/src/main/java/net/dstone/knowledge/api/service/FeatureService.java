@@ -43,7 +43,7 @@ public class FeatureService extends BaseObject {
 	private static final int MAX_SCREEN_HOPS = 2;
 
 	/** 메소드를 따라 내려가는 최대 단계(처리 메소드가 1) */
-	private static final int MAX_METHOD_DEPTH = 6;
+	private static final int MAX_METHOD_DEPTH = 50;
 
 	/** 결과가 한없이 커지지 않게 묶는 상한. 넘으면 truncated = true */
 	private static final int MAX_SCREENS = 8;
