@@ -1638,6 +1638,7 @@ curl -X POST http://localhost:8081/api/ai/workflow/executions/9294e45d-.../decis
 <tr><td><code>dstone.ai.tool.test-server.tomcat-home-{9,10,11}</code></td><td>(없음)</td><td>WAR 앱을 올릴 설치된 Tomcat(<code>TOMCAT_HOME_{버전}</code>). javax 앱은 9, jakarta 앱은 10·11</td></tr>
 <tr><td><code>dstone.ai.tool.test-server.java-home-{6,7,8,11,17,21,25}</code></td><td>(없음)</td><td>버전별 JDK(<code>JAVA_HOME_{버전}</code>). 빌드와 테스트 서버가 프로젝트의 Java 버전으로 고른다</td></tr>
 <tr><td><code>dstone.ai.tool.test-server.allow-hosts</code> / <code>trusted-libs</code></td><td>(없음)</td><td>예외. <code>프로젝트ID=값</code>을 쉼표로(11.2절)</td></tr>
+<tr><td><code>dstone.ai.tool.test-server.replay-timeout-ms</code> / <code>replay-timeout-restore-ms</code></td><td>5000 / 30000</td><td><code>replayChecks</code>의 브라우저 조작이 요소를 기다리는 시간(ms)과, 재생이 끝난 뒤 브라우저 기본 대기 시간으로 되돌릴 값(Playwright는 현재 값을 읽을 수 없어 설정으로 받음)</td></tr>
 <tr><td><code>dstone.ai.tool.test-server.vendor-api-prefixes</code></td><td><code>weblogic.,com.bea.,com.ibm.websphere.,com.ibm.ws.,jeus.,tmax.</code></td><td>이 패키지를 import한 앱은 띄우지 않는다</td></tr>
 <tr><td><code>dstone.ai.tool.test-server.max-servers</code> / <code>idle-minutes</code> / <code>db-hold-minutes</code> / <code>db-lock-wait-seconds</code></td><td>4 / 10 / 60 / 30</td><td>동시 서버 수, 승인 대기 중 서버를 두는 시간, 루프 안 DB 연결 점유 상한, 테스트 DB 연결 차례 대기</td></tr>
 <tr><td><code>dstone.ai.tool.test-server.build-timeout-minutes</code> / <code>keep-revisions</code> / <code>keep-failed-days</code></td><td>30 / 3 / 7</td><td>빌드 한 번의 시간 상한, 남길 리비전 수(실행이 쓰는 것은 따로 남김), 실패한 실행의 리비전을 남기는 날수</td></tr>

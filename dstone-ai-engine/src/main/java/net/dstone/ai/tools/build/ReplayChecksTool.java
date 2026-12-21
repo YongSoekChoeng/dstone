@@ -13,6 +13,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.core.env.Environment;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -57,6 +58,11 @@ public class ReplayChecksTool extends BaseObject {
 
 	private static final String RUN_CODE = "browser_run_code_unsafe";
 
+	/** 설정(test-server.replay-timeout-ms)이 없을 때, 재생하는 동안 요소를 기다리는 시간(ms) */
+	static final int DEFAULT_REPLAY_TIMEOUT_MS = 5000;
+	/** 설정(test-server.replay-timeout-restore-ms)이 없을 때, 재생이 끝나면 되돌릴 기본 대기 시간(ms). Playwright 기본값 */
+	static final int DEFAULT_REPLAY_TIMEOUT_RESTORE_MS = 30000;
+
 	private static final Pattern URL_TEXT = Pattern.compile("(?i)(?:https?|file|ftp|wss?)://[^\\s'\"`)\\\\<>]+");
 	private static final Pattern GOTO_CALL = Pattern.compile("\\.goto\\s*\\(\\s*([^)]*)\\)");
 	private static final Pattern GOTO_LITERAL = Pattern.compile("^\\s*(['\"`])([^'\"`]*)\\1\\s*(?:,.*)?$", Pattern.DOTALL);
@@ -71,6 +77,9 @@ public class ReplayChecksTool extends BaseObject {
 
 	@Autowired
 	private DbQueryTool dbQueryTool;
+
+	@Autowired
+	private Environment environment;
 
 	/** TOOL step용 Tool 실행기는 ConfigTool을 거쳐 이 Tool이 든 목록으로 되돌아오므로(순환), 처음 쓸 때 가져옵니다. */
 	@Lazy
@@ -305,7 +314,7 @@ public class ReplayChecksTool extends BaseObject {
 		}
 		String wrapped;
 		try {
-			wrapped = "async (page) => {\n" + dialogPrelude(dialogs) + code + "\n}";
+			wrapped = this.wrapWithTimeout(dialogPrelude(dialogs) + code);
 		} catch (JsonProcessingException e) {
 			return "대화 상자 응답을 코드로 만들지 못했습니다: " + e.getOriginalMessage();
 		}
@@ -329,6 +338,28 @@ public class ReplayChecksTool extends BaseObject {
 			this.registry.recordDialog(home, Boolean.TRUE.equals(dialog.get("accept")), dialog.get("promptText") == null ? null : String.valueOf(dialog.get("promptText")), stepRef);
 		}
 		return null;
+	}
+
+	/**
+	 * <pre>
+	 * 기록 코드(앞에 대화 상자 응답이 붙을 수 있음)를 (page) 함수로 감쌉니다.
+	 * 맨 앞에 기본 대기 시간을 짧게 거는 줄을 붙여, 선택자가 안 맞을 때 기본 30초를 다 기다리지 않고 빨리 실패하게 합니다.
+	 * 끝(실패 때도)에는 다른 브라우저 Tool이 같은 page를 쓰므로 대기 시간을 되돌립니다.
+	 * Playwright에는 지금 기본값을 읽는 방법이 없어서, 되돌릴 값은 설정으로 받습니다.
+	 * 붙이는 줄은 이 클래스가 만든 것이라 codeProblem 검사에는 걸리지 않습니다(검사는 기록 코드에만 합니다).
+	 * </pre>
+	 */
+	String wrapWithTimeout(String body) {
+		return "async (page) => {\n"
+			+ "page.setDefaultTimeout(" + this.intProperty("replay-timeout-ms", DEFAULT_REPLAY_TIMEOUT_MS) + ");\n"
+			+ "try {\n" + body + "\n} finally {\n"
+			+ "page.setDefaultTimeout(" + this.intProperty("replay-timeout-restore-ms", DEFAULT_REPLAY_TIMEOUT_RESTORE_MS) + ");\n"
+			+ "}\n}";
+	}
+
+	private int intProperty(String name, int defaultValue) {
+		Integer value = this.environment == null ? null : this.environment.getProperty(Constants.Tool.TestServer.PREFIX + "." + name, Integer.class);
+		return value == null || value.intValue() < 1 ? defaultValue : value.intValue();
 	}
 
 	/**

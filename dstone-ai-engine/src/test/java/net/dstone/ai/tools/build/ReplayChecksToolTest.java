@@ -175,6 +175,18 @@ public class ReplayChecksToolTest {
 	}
 
 	@Test
+	void 기본_대기_시간을_거는_코드가_기록_코드_앞에_붙고_끝에_되돌린다() throws Exception {
+		this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, this.context);
+		String code = this.codeInputs.get(1);
+		int set = code.indexOf("page.setDefaultTimeout(5000)");
+		assertThat(set).isGreaterThanOrEqualTo(0);
+		assertThat(set).isLessThan(code.indexOf("page.on('dialog'"));
+		assertThat(set).isLessThan(code.indexOf("click()"));
+		assertThat(code).contains("finally").contains("page.setDefaultTimeout(30000)");
+		assertThat(code.lastIndexOf("page.setDefaultTimeout(30000)")).isGreaterThan(code.indexOf("click()"));
+	}
+
+	@Test
 	void 기록을_차례로_모두_다시_실행하고_마지막_화면을_돌려준다() throws Exception {
 		Map<String, Object> result = this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, this.context);
 		assertThat(result.get("found")).isEqualTo(true);

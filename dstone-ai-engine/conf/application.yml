@@ -343,6 +343,10 @@ dstone:
                 upload-sample-large-mb: 11
                 # Maven 실행 파일(리비전 빌드). Windows는 cmd.exe /c 로 감싸 부른다.
                 maven-command: ${TEST_SERVER_MAVEN_COMMAND:mvn}
+                # 지난 확인 절차 재생(replayChecks)에서 브라우저 조작이 요소를 기다리는 시간(ms). 선택자가 안 맞으면 이 시간 뒤에 바로 실패한다(Playwright 기본은 30초)
+                replay-timeout-ms: 5000
+                # 재생이 끝나면 브라우저의 기본 대기 시간을 이 값(ms)으로 되돌린다. Playwright는 지금 값을 읽을 수 없어 설정으로 받는다
+                replay-timeout-restore-ms: 30000
                 # 서버 기동·다시 올리기를 기다리는 시간
                 start-timeout-seconds: 600
                 # 동시에 띄울 테스트 서버 수와, 자리가 없을 때 순서대로 기다리는 시간(초). 기다리는 쪽이 있으면 쉬는 서버(승인 대기·일시정지)를
