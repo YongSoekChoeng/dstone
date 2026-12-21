@@ -207,7 +207,47 @@ public class ReplayChecksTool extends BaseObject {
 			: failedAt == 0
 			? "기록 " + records.size() + "단계를 모두 다시 실행했습니다. 조회 결과와 마지막 화면(snapshot)을 이번 관측으로 판정하세요. 기준을 판정하기에 모자라면 그 부분만 평소대로 확인하세요."
 			: failedAt + "번째 단계에서 멈췄습니다. 앞 단계는 실행됐으니 거기까지는 다시 하지 말고 이 지점부터 평소대로 이어서 확인하세요(화면은 마지막 상태 그대로입니다).");
+		this.logSummary(item.trim(), records, steps, Boolean.TRUE.equals(result.get("ok")), result.get("failedAt"));
 		return result;
+	}
+
+	/**
+	 * <pre>
+	 * 재실행 결과를 INFO 로그 한 줄로 남깁니다.
+	 * 오류 글은 결과(steps)에 이미 가림 처리·길이 제한을 거쳐 담긴 값만 씁니다.
+	 * 브라우저 코드는 기록 그대로(비밀값은 ${secret:...} 자리표시자) 앞부분만 적습니다.
+	 * </pre>
+	 */
+	private void logSummary(String item, List<Map<String, Object>> records, List<Map<String, Object>> steps, boolean ok, Object failedAt) {
+		StringBuilder line = new StringBuilder();
+		line.append("dstone-ai-engine tool: replayChecks item=").append(item)
+			.append(" steps=").append(records.size())
+			.append(" ok=").append(ok)
+			.append(" failedAt=").append(failedAt);
+		for (Map<String, Object> done : steps) {
+			if (!Boolean.FALSE.equals(done.get("ok"))) {
+				continue;
+			}
+			int number = ((Integer) done.get("n")).intValue();
+			String kind = String.valueOf(done.get("kind"));
+			line.append(" | ").append(number).append("번 ").append(kind).append(" ")
+				.append(this.oneLine(this.cut(String.valueOf(done.get("error")), 200)));
+			if (TestServerRegistry.KIND_BROWSER.equals(kind) && number - 1 < records.size()) {
+				Object code = records.get(number - 1).get("code");
+				if (code != null) {
+					line.append(" code=").append(this.oneLine(this.cut(String.valueOf(code), 150)));
+				}
+			}
+		}
+		this.info(line.toString());
+	}
+
+	private String cut(String text, int max) {
+		return text.length() <= max ? text : text.substring(0, max);
+	}
+
+	private String oneLine(String text) {
+		return text.replace('\r', ' ').replace('\n', ' ');
 	}
 
 	/** 쓰기 하나를 다시 합니다. 성공하면 null, 실패하면 이유입니다. */
