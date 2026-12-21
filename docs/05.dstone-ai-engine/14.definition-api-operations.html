@@ -523,7 +523,7 @@
 <tr><td><code>LlmCallGateAdvisor</code></td><td>요청마다 <code>LlmCallGate</code>를 지나게 한다(provider별 동시 요청 수, 429 재시도)</td></tr>
 <tr><td><code>ReasoningStripAdvisor</code></td><td>앞 라운드 답의 추론 글을 다음 라운드에 다시 보내지 않는다(입력 토큰 절약)</td></tr>
 <tr><td><code>RedundantToolCallAdvisor</code></td><td>마무리 본문과 함께 &quot;또 불러도 달라질 것이 없는 Tool&quot;만 부른 응답을 그 자리에서 끝낸다. 이미 받은 Skill을 안내를 받고도 연달아 2번째 부를 때, 또는 바로 앞 호출과 같은 호출이 같은 결과로 이미 두 번 끝난 뒤 또 부를 때다. 호출을 떼고 본문(연속된 것 중 가장 긴 것. 구간 바로 앞 라운드가 본문과 처음 부르는 Skill뿐이었으면 그 본문도 후보)을 최종 답으로 삼아 계약 검사를 거친다. 본문 없이 같은 호출만 한 라운드도 연속에 넣고, 본문이 한 번도 없었으면 본문이 나올 때까지 끊지 않는다. Tool 호출 한도(<code>maxToolCalls</code>)를 다 쓴 뒤에 횟수를 세는 Tool을 본문과 함께 부르는 것도 바로 끊는다(실행되지 않고 거절이 쌓이면 Agent 호출이 실패해 처음부터 다시 하므로)</td></tr>
-<tr><td><code>ToolResultCompactionAdvisor</code></td><td>쌓인 Tool 결과가 <code>keep-result-chars</code>를 넘으면 오래된 것부터 앞부분만 남긴다</td></tr>
+<tr><td><code>ToolResultCompactionAdvisor</code></td><td>쌓인 Tool 결과가 <code>keep-result-chars</code>를 넘으면 오래된 것부터 앞부분만 남긴다. 넘을 때 그 값의 60%까지 한 번에 줄이고, 줄인 것은 호출이 끝날 때까지 그대로 둔다(대화 앞부분이 라운드마다 바뀌지 않게)</td></tr>
 </table></div>
 <h4 id="보안-security">보안 (security)</h4>
 <ul>
@@ -1602,7 +1602,7 @@ curl -X POST http://localhost:8081/api/ai/workflow/executions/9294e45d-.../decis
 <tr><td><code>dstone.ai.agent.sub-agent.max-calls</code></td><td><code>10</code></td><td>부모 호출 한 번 안에서 Sub Agent 호출 상한</td></tr>
 <tr><td><code>dstone.ai.agent.sub-agent.background-threads</code></td><td><code>4</code></td><td>백그라운드 Sub Agent 스레드 수</td></tr>
 <tr><td><code>dstone.ai.agent.tool.max-calls</code></td><td><code>100</code></td><td>Agent 호출 한 번의 Tool 호출 상한(Agent의 <code>maxToolCalls</code>가 우선)</td></tr>
-<tr><td><code>dstone.ai.agent.tool.keep-result-chars</code></td><td><code>200000</code></td><td>쌓인 Tool 결과가 이보다 크면 오래된 것부터 줄인다(0은 끔)</td></tr>
+<tr><td><code>dstone.ai.agent.tool.keep-result-chars</code></td><td><code>200000</code></td><td>쌓인 Tool 결과가 이보다 크면 오래된 것부터 이 값의 60%까지 한 번에 줄인다(0은 끔)</td></tr>
 <tr><td><code>dstone.ai.agent.tool.reread-guard</code></td><td><code>true</code></td><td>이미 읽은 파일 범위를 또 읽거나 이미 받은 Skill을 또 부르면 실행하지 않고 안내만</td></tr>
 <tr><td><code>dstone.ai.agent.tool.repeat-guard.notice-at</code> / <code>fail-at</code></td><td><code>3</code> / <code>5</code></td><td>같은 Tool을 같은 인자로 연달아 불러 결과까지 같으면 notice-at번째부터 결과 대신 안내, fail-at번째에 &quot;반복 호출&quot;로 중단(0은 끔). 결과가 바뀌거나 다른 Tool이 끼면 다시 센다. <code>@RepeatableTool</code>·MCP <code>repeatableTools</code>·Sub Agent는 세지 않는다. 결과가 달라도 같은 호출이 20번 이어지면 중단한다(횟수 고정, 0이면 함께 꺼진다)</td></tr>
 </table></div>

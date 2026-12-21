@@ -3228,7 +3228,8 @@ Tool 결과는 대화에 쌓여서 그 뒤의 LLM 호출마다 다시 보내집�
   Agent의 execution.maxToolCalls가 있으면 그 값, 없으면 dstone.ai.agent.tool.max-calls(기본 100)입니다.
 - 다시 읽기: 이번 호출에서 이미 읽은 파일 범위를 또 읽으면 Tool을 실행하지 않고 안내만 돌려줍니다(RereadGuardCallback).
 - 분량: 쌓인 Tool 결과가 dstone.ai.agent.tool.keep-result-chars(기본 200,000자)를 넘으면 오래된 것부터
-  앞부분만 남깁니다(ToolResultCompactionAdvisor). 평소의 호출은 이 기준에 닿지 않습니다.
+  앞부분만 남깁니다(ToolResultCompactionAdvisor). 넘을 때 그 값의 60%까지 한 번에 줄이고, 줄인 것은 호출이 끝날 때까지
+  그대로 둡니다. 대화 앞부분이 라운드마다 바뀌면 LLM 서버가 앞에서 읽어 둔 부분을 다시 쓰지 못합니다.
 
 LLM을 부르는 방법은 세 가지입니다.
 - call(): Agent의 output 계약대로 답을 받습니다. 채팅 API와 AGENT step이 씁니다.
