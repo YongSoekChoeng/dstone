@@ -91,7 +91,11 @@ public final class FileAccessRule {
 				}
 				break;
 			case "readJson":
+			case "testServerWritesWithRecord":
 				add(result, args.get("filePath"), READ);
+				break;
+			case "saveTestServerWrites":
+				add(result, args.get("filePath"), WRITE);
 				break;
 			case "writeJson":
 				add(result, args.get("filePath"), WRITE);

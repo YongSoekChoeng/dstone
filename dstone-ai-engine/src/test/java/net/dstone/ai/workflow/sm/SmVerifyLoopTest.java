@@ -174,9 +174,6 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat(((Map<?, ?>) scenarios.get(1)).get("result")).isEqualTo("FAIL");
 		// 테스트 서버가 없으면 재료 기록은 빈 목록이고, 그래도 결과 누적으로 이어진다
 		flow.step("step178");
-		flow.step("step179");
-		flow.step("step180");
-		flow.step("step181");
 		assertThat(flow.currentStepId()).isEqualTo("step62");
 		flow.step("step62");
 		assertThat(((List<?>) flow.state("verificationAll"))).hasSize(2);
@@ -184,47 +181,42 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 
 	/**
 	 * <pre>
-	 * 이번 회차에 행동별 호출이 만든 재료 SQL을 지난 기록과 합쳐 test-writes.json에 남기고, 다음 회차가 그 파일을 읽는지 봅니다(4.15.0).
-	 * 이번에 만든 행동은 이번 기록으로 바뀌고, 만들지 않은 행동의 지난 기록은 남고, 다른 step이 만든 재료는 들어가지 않습니다.
+	 * 지난 기록 파일을 읽어 prepared로 두고, 이번 회차에 만든 재료가 없으면(테스트 서버가 없음) 저장해도 지난 기록이 그대로 남는지 봅니다(4.16.0).
+	 * 합치기 규칙 자체는 TestServerWritesToolTest가 봅니다.
 	 * </pre>
 	 */
 	@Test
-	void 확인용_재료_SQL은_행동별로_합쳐_파일에_남고_다음_회차가_읽는다() throws Exception {
+	void 지난_재료_기록은_읽어_넘기고_이번_재료가_없으면_저장해도_그대로_남는다() throws Exception {
 		Path dir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
-		WorkflowStepper flow = this.atStep("step179");
-		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
-		flow.put("roundWrites", List.of(
-			Map.of("alias", "test-a", "sql", "UPDATE t SET c = 2 WHERE id = 1", "step", "step35", "item", "B-02"),
-			Map.of("alias", "test-a", "sql", "UPDATE t SET c = 9 WHERE id = 7", "step", "step154", "item", "B-02")));
-		flow.put("preparedPrev", List.of(
-			Map.of("alias", "test-a", "sql", "INSERT INTO t SELECT * FROM u WHERE id = 5", "step", "step35", "item", "B-01"),
-			Map.of("alias", "test-a", "sql", "UPDATE t SET c = 1 WHERE id = 1", "step", "step35", "item", "B-02")));
-		flow.step("step179");
-		flow.step("step180");
-		flow.step("step181");
+		Files.writeString(dir.resolve("test-writes.json"),
+			"[{\"alias\":\"test-a\",\"sql\":\"INSERT INTO t SELECT * FROM u WHERE id = 5\",\"step\":\"step35\",\"item\":\"B-01\"},"
+			+ "{\"alias\":\"test-a\",\"sql\":\"UPDATE t SET c = 1 WHERE id = 1\",\"step\":\"step35\",\"item\":\"B-02\"}]", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step176");
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString()).put("projectId", "myApp");
+		flow.step("step176");
+		assertThat(flow.currentStepId()).isEqualTo("step35");
+		Map<?, ?> before = (Map<?, ?>) flow.state("testWritesBefore");
+		assertThat((List<?>) before.get("prepared")).hasSize(2);
+		assertThat((List<?>) before.get("applied")).isEmpty();
 
+		WorkflowStepper save = this.atStep("step178");
+		save.put("now", "20261122-2300").put("input", this.workDir.toString()).put("projectId", "myApp");
+		save.step("step178");
+		assertThat(save.currentStepId()).isEqualTo("step62");
 		String saved = Files.readString(dir.resolve("test-writes.json"), StandardCharsets.UTF_8);
-		assertThat(saved).contains("INSERT INTO t SELECT * FROM u WHERE id = 5").contains("UPDATE t SET c = 2 WHERE id = 1")
-			.doesNotContain("UPDATE t SET c = 1 WHERE id = 1").doesNotContain("c = 9");
-
-		WorkflowStepper next = this.atStep("step176");
-		next.put("now", "20261122-2300").put("input", this.workDir.toString());
-		next.step("step176");
-		next.step("step185");
-		assertThat((List<?>) next.state("preparedPrev")).hasSize(2);
-		assertThat(next.currentStepId()).isEqualTo("step177");
+		assertThat(saved).contains("INSERT INTO t SELECT * FROM u WHERE id = 5").contains("UPDATE t SET c = 1 WHERE id = 1");
 	}
 
 	/** 지난 기록 파일이 없으면(처음) 지난 재료 없이 이어 갑니다. */
 	@Test
 	void 지난_재료_기록_파일이_없으면_빈_값으로_이어_간다() {
 		WorkflowStepper flow = this.atStep("step176");
-		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
-		flow.put("preparedPrev", List.of(Map.of("sql", "남은 값")));
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString()).put("projectId", "myApp");
 		flow.step("step176");
-		flow.step("step185");
-		assertThat(flow.currentStepId()).isEqualTo("step177");
-		assertThat((List<?>) flow.state("preparedPrev")).isEmpty();
+		assertThat(flow.currentStepId()).isEqualTo("step35");
+		Map<?, ?> before = (Map<?, ?>) flow.state("testWritesBefore");
+		assertThat((List<?>) before.get("prepared")).isEmpty();
+		assertThat(before.get("recordProblem")).isEqualTo("");
 	}
 
 	/**

@@ -2030,41 +2030,19 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 </div></details>
 <div class="what">다르게 나온 줄이 있으면 FAIL, 모두 맞으면 PASS다. 하지 못한 줄만 있는 BLOCKED 행동은 빼서 검증 Agent가 평소대로 확인한다.</div>
 <div class="meta">save <code>scenarioRecords</code> · 다음 지난 회차 확인용 재료 읽기(step176)</div>
-</div><div class="card k-TOOL" id="step176" data-q="step176 70-지난 회차 확인용 재료 기록 읽기 readjson">
-<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step176</span><span class="sname">70-지난 회차 확인용 재료 기록 읽기</span><span class="tgt">readJson</span></div>
+</div><div class="card k-TOOL" id="step176" data-q="step176 70-지난 회차 재료 기록과 지금 적용된 재료 읽기 testserverwriteswithrecord">
+<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step176</span><span class="sname">70-지난 회차 재료 기록과 지금 적용된 재료 읽기</span><span class="tgt">testServerWritesWithRecord</span></div>
 <details class="detail"><summary>상세설명</summary><div class="dbody">
 <h5>왜 필요한가</h5>
 <p>확인용 데이터를 만드는 조사(조회와 소스 검색)가 검증 시간을 가장 많이 썼다. 지난 회차가 성공한 SQL을 남겨 두었다가 이번 회차가 먼저 그대로 실행하게 한다(sm-workflow 4.15.0).</p>
+<p>테스트 서버의 데이터는 사람의 승인을 기다릴 때만 되돌아간다. 자동 수정 뒤 바로 다시 검증하면 앞 회차가 만든 재료가 DB에 그대로 있어서, 같은 SQL을 또 실행하면 INSERT가 중복된다. 그래서 지금 적용된 재료도 함께 읽는다.</p>
+<p>4.16.0에서 기록 파일 읽기, 목록만 남기기, 적용된 재료 읽기 세 step을 이 step 하나로 묶었다.</p>
 <h5>하는 일</h5>
-<ol><li>작업 폴더의 <code>test-writes.json</code>을 읽어 <code>state.preparedRaw</code>에 둔다. 처음이라 파일이 없으면 실패 값이 들어가고 그대로 이어 간다.</li></ol>
+<ol><li>작업 폴더의 <code>test-writes.json</code>을 목록으로 읽어 <code>prepared</code>에 둔다. 처음이라 파일이 없으면 빈 목록이다. 파일이 깨졌으면 빈 목록과 함께 <code>recordProblem</code>에 이유를 적는다.</li><li>지금 테스트 DB에 남은 재료 문장을 <code>applied</code>에 둔다. 행동별 호출은 <code>prepared</code> 가운데 <code>applied</code>에 같은 문장이 있는 것은 다시 실행하지 않는다.</li></ol>
 </div></details>
-<div class="what">지난 회차가 만든 확인용 데이터의 SQL 기록 파일을 읽는다.</div>
-<div class="meta">save <code>preparedRaw</code> · 다음 step185 · 실패 step185</div>
+<div class="what">지난 회차가 만든 확인용 데이터의 SQL 기록과 지금 DB에 적용된 재료 문장을 한 번에 읽는다.</div>
+<div class="meta">save <code>testWritesBefore</code> · 다음 동작 검증(step35) · 실패 step35</div>
 <div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step155" title="70-순서표 결과를 행동별 판정으로 모으기">70-순서표 결과를 행동별 판정으로 모으기 <small>step155</small></a></li></ul></div>
-<div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step185" title="70-지난 회차 재료 기록 목록만 남기기">70-지난 회차 재료 기록 목록만 남기기 <small>step185</small></a></li></ul></div>
-</div><div class="card k-TOOL" id="step185" data-q="step185 70-지난 회차 재료 기록 목록만 남기기 joinlists">
-<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step185</span><span class="sname">70-지난 회차 재료 기록 목록만 남기기</span><span class="tgt">joinLists</span></div>
-<details class="detail"><summary>상세설명</summary><div class="dbody">
-<h5>왜 필요한가</h5>
-<p>파일이 없으면 읽기 Tool이 실패 값({success:false})을 돌려준다. 그 값이 Agent 입력으로 가지 않게 목록만 남긴다.</p>
-<h5>하는 일</h5>
-<ol><li><code>preparedRaw</code>가 목록이면 그대로, 아니면 빈 목록으로 <code>state.preparedPrev</code>에 둔다.</li></ol>
-</div></details>
-<div class="what">지난 기록을 목록으로 정리한다(없으면 빈 목록).</div>
-<div class="meta">save <code>preparedPrev</code> · 다음 step177</div>
-<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step176" title="70-지난 회차 확인용 재료 기록 읽기">70-지난 회차 확인용 재료 기록 읽기 <small>step176</small></a></li></ul></div>
-<div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step177" title="70-지금 DB에 적용된 재료 읽기">70-지금 DB에 적용된 재료 읽기 <small>step177</small></a></li></ul></div>
-</div><div class="card k-TOOL" id="step177" data-q="step177 70-지금 DB에 적용된 재료 읽기 testserverwrites">
-<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step177</span><span class="sname">70-지금 DB에 적용된 재료 읽기</span><span class="tgt">testServerWrites</span></div>
-<details class="detail"><summary>상세설명</summary><div class="dbody">
-<h5>왜 필요한가</h5>
-<p>테스트 서버의 데이터는 사람의 승인을 기다릴 때만 되돌아간다. 자동 수정 뒤 바로 다시 검증하면 앞 회차가 만든 재료가 DB에 그대로 있어서, 같은 SQL을 또 실행하면 INSERT가 중복된다.</p>
-<h5>하는 일</h5>
-<ol><li>엔진이 지금 테스트 DB에 남은 재료 문장을 읽어 <code>state.appliedWrites</code>에 둔다. 행동별 호출은 <code>prepared</code> 가운데 이 목록에 같은 문장이 있는 것은 다시 실행하지 않는다.</li></ol>
-</div></details>
-<div class="what">지금 DB에 이미 적용돼 있는 재료 문장을 읽는다.</div>
-<div class="meta">save <code>appliedWrites</code> · 다음 동작 검증(step35)</div>
-<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step185" title="70-지난 회차 재료 기록 목록만 남기기">70-지난 회차 재료 기록 목록만 남기기 <small>step185</small></a></li></ul></div>
 <div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-AGENT" href="#step35" title="71-동작 검증(행동별)">71-동작 검증(행동별) <small>step35</small></a></li></ul></div>
 </div><div class="card k-AGENT" id="step35" data-q="step35 71-동작 검증(행동별) sm-verifier-agent">
 <div class="ch"><span class="badge k-AGENT">AGENT</span><span class="sid">step35</span><span class="sname">71-동작 검증(행동별)</span><span class="tgt">sm-verifier-agent</span></div>
@@ -2072,7 +2050,7 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 <h5>왜 필요한가</h5>
 <p>컴파일이 되고 코드가 그럴듯해 보이는 것과 <b>실제로 동작하는 것</b>은 다르다. 사람이 개발완료 승인에서 가장 많이 돌려보내는 것이 "눌러 보니 안 되더라"였다. 검증 Agent(<code>sm-verifier-agent</code>)가 테스트 담당자처럼 직접 눌러 본다.</p>
 <p>예전에는 한 대화가 모든 기준을 봤다. 라운드마다 앞 대화 전체를 다시 읽어 끝 무렵에는 한 라운드가 13만 토큰까지 커졌고, 앞에서 정한 것을 놓쳐 다시 고민했다. 그래서 요구 명세의 <b>행동 하나마다 짧은 호출</b>로 나눈다(sm-workflow 4.14.0).</p>
-<p>확인에 필요한 데이터를 만드는 조사(조회와 소스 검색)가 시간을 가장 많이 썼다. 그래서 지난 회차가 성공한 재료 SQL을 작업 폴더(<code>test-writes.json</code>)에 남겨 두었다가 같은 행동의 다음 호출이 먼저 그대로 실행한다(4.15.0, step176~185).</p>
+<p>확인에 필요한 데이터를 만드는 조사(조회와 소스 검색)가 시간을 가장 많이 썼다. 그래서 지난 회차가 성공한 재료 SQL을 작업 폴더(<code>test-writes.json</code>)에 남겨 두었다가 같은 행동의 다음 호출이 먼저 그대로 실행한다(4.15.0, step176·178).</p>
 <h5>하는 일</h5>
 <ol><li>요구 명세 원본의 행동(<code>state.spec.behaviors</code>)을 하나씩 차례로(<code>sequential</code>) 맡긴다. 테스트 서버의 DB와 브라우저가 하나라 동시에 돌리지 않는다.</li><li>한 호출은 행동 하나(<code>target</code>)의 확인 기준과 예시만 설계서의 "행동별 확인 방법"대로 <b>브라우저로 화면을 사람처럼 누른다</b>. 설계서와 명세는 내용이 아니라 파일 경로로 받아 필요한 곳만 읽는다.</li><li>화면이 있는 기준은 사용자가 화면에서 보는 것(안내 글, 목록, 입력 칸의 값)으로 판정한다. 네트워크 응답, 서버 로그, 소스는 원인을 찾는 근거일 뿐이다.</li><li>데이터를 바꾸는 기능은 <b>세 가지</b>를 본다: 화면의 반응, 다시 조회한 화면, 테스트 DB 별칭(<code>test-…</code>)으로 직접 조회한 행.</li><li>새로 등록하는 기능은 값을 바꿔 <b>두 번</b> 등록하고 두 건이 모두 남는지 본다.</li><li>규칙 행동의 예시(B-05-예1 …)는 예시마다 그 데이터를 만들거나 골라서 따로 확인한다. <b>행동 자체의 기준(행동 id)은 예시가 있어도 따로 판정한다</b>(4.15.0). 한 번도 판정되지 않은 기준은 뒤의 step182~184가 BLOCKED로 채운다.</li><li>지난 회차의 재료 SQL(<code>prepared</code>, 이 행동의 것만)이 있으면 조사하기 전에 먼저 그대로 <code>dbWrite</code>로 실행한다. 모두 성공하면 데이터를 다시 조사하지 않고 확인으로 넘어가고, 실패한 것이 있으면 평소대로 만든다. 지금 DB에 이미 있는 문장(<code>applied</code>)은 다시 실행하지 않는다.</li><li>순서표가 이미 판정한 기준(<code>line_results</code>)은 다시 열지 않는다. 맡은 기준이 모두 판정돼 있거나 지난 PASS이고 바뀐 파일과 무관하면 화면을 열지 않고 빈 목록으로 바로 답한다.</li><li>앞 호출들의 답(<code>earlier</code> = <code>${previous}</code>)에서 앞 호출이 만든 재료와 환경 문제를 읽는다. 앞 기준을 다시 확인하지는 않는다.</li></ol>
 <h5>판정 세 가지</h5>
@@ -2082,7 +2060,7 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 </div></details>
 <div class="what">행동 하나마다 짧은 호출로 검증 Agent가 사람처럼 브라우저로 화면을 눌러 보고 DB를 조회해, 확인 기준마다 통과(PASS), 실패(FAIL), 확인 불가(BLOCKED)와 그 근거를 남긴다.</div><ul class="more"><li>입력: 행동 하나(<code>target</code>), 명세·설계서의 파일 경로, 순서표 판정(<code>line_results</code>), 지난 누적 결과(<code>previous</code>), 바뀐 파일(<code>changes</code>), 앞 호출들의 답(<code>earlier</code>), 지난 회차의 재료 SQL(<code>prepared</code>)과 지금 적용된 재료(<code>applied</code>).</li><li>화면 조작은 브라우저 Tool로, 데이터 확인은 테스트 서버의 DB 별칭으로 한다.</li><li>저장: <code>state.verifyAnswers</code>(행동마다 한 답). 사람이 알린 증상·회귀·코드 확인에서 찾은 것은 다음 step174가 맡는다.</li></ul><div class="why">💡 대화가 짧아 빠르고 흔들림이 적다. 환경 문제로 확인하지 못한 것은 '확인 불가'로 남긴다.</div>
 <div class="meta">save <code>verifyAnswers</code> · saveError <code>verificationError</code> · 다음 step174 · 실패 step163</div>
-<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step177" title="70-지금 DB에 적용된 재료 읽기">지금 DB에 적용된 재료 읽기 <small>step177</small></a><span class="via">다음</span></li></ul></div>
+<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step176" title="70-지난 회차 재료 기록과 지금 적용된 재료 읽기">지난 회차 재료 기록과 지금 적용된 재료 읽기 <small>step176</small></a><span class="via">다음</span></li></ul></div>
 <details class="args"><summary>넘기는 값 (15)</summary><table><tr><td><code>base_dir</code></td><td><code>${input}/${state.now}</code></td></tr><tr><td><code>source_dir</code></td><td><code>${state.projectRevision.sourceRoot}</code></td></tr><tr><td><code>project_id</code></td><td><code>${state.projectId}</code></td></tr><tr><td><code>revision</code></td><td><code>${state.projectRevision.revision:}</code></td></tr><tr><td><code>requirement_file</code></td><td><code>${input}/${state.now}/01.customer_requirement.md</code></td></tr><tr><td><code>design_file</code></td><td><code>${input}/${state.now}/03-1.design.md</code></td></tr><tr><td><code>history</code></td><td><code>${decisions:}</code></td></tr><tr><td><code>target</code></td><td><code>${item}</code></td></tr><tr><td><code>previous</code></td><td><code>${state.verificationAll:}</code></td></tr><tr><td><code>changes</code></td><td><code>${state.workChanges.summary:}</code></td></tr><tr><td><code>line_results</code></td><td><code>${state.scenarioRecords:}</code></td></tr><tr><td><code>earlier</code></td><td><code>${previous}</code></td></tr><tr><td><code>records_file</code></td><td><code>${input}/${state.now}/verification-records.json</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.AgentStepExecutor</code> <code class="m">run()</code></td><td class="note">common.registry.AgentRegistry.resolve()로 정의를 찾음</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.agent.AgentExecutor</code> <code class="m">call() → buildSpec() → ask()</code></td><td class="note">Skill preload, Tool 예산, 출력 계약 검사, LLM 호출</td></tr><tr><td class="who">정의</td><td><code>conf/definitions/agents/sm/sm-verifier-agent.md</code></td><td class="note">프롬프트와 쓸 Tool·Skill</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
 <div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-AGENT" href="#step174" title="71-동작 검증(나머지)">동작 검증(나머지) <small>step174</small></a></li><li><span class="lbl f">실패</span><a class="chip k-TOOL" href="#step163" title="72-검증 중 적어 둔 결과 가져오기">검증 중 적어 둔 결과 가져오기 <small>step163</small></a></li></ul></div>
@@ -2113,54 +2091,19 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 <div class="go in"><b class="dir">From</b><ul><li><a class="chip k-AGENT" href="#step174" title="71-동작 검증(나머지)">동작 검증(나머지) <small>step174</small></a><span class="via">다음</span></li></ul></div>
 <details class="args"><summary>넘기는 값 (2)</summary><table><tr><td><code>parts[0]</code></td><td><code>list ${state.verifyAnswers:}, pick scenarios, spread true</code></td></tr><tr><td><code>parts[1]</code></td><td><code>list ${state.verification.scenarios:}</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.ToolStepExecutor</code> <code class="m">run()</code></td><td class="note">인자를 JSON으로 바꿔 Tool을 부르고 success·route로 결과를 판정</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.tool.ToolExecutor</code> <code class="m">call()</code></td><td class="note">common.config.ConfigTool.findByName()으로 Tool을 찾아 직접 호출</td></tr><tr><td class="who">Tool</td><td><code>net.dstone.ai.tools.data.DataTool</code> <code class="m">joinLists()</code></td><td class="note">DataLogic.joinLists</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
-<div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step178" title="71-이번 회차 확인용 재료 읽기">이번 회차 확인용 재료 읽기 <small>step178</small></a></li><li><span class="lbl f">실패</span><a class="chip k-TOOL" href="#step163" title="72-검증 중 적어 둔 결과 가져오기">검증 중 적어 둔 결과 가져오기 <small>step163</small></a></li></ul></div>
-</div><div class="card k-TOOL" id="step178" data-q="step178 71-이번 회차 확인용 재료 읽기 testserverwrites">
-<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step178</span><span class="sname">71-이번 회차 확인용 재료 읽기</span><span class="tgt">testServerWrites</span></div>
+<div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step178" title="71-이번 회차 확인용 재료를 지난 기록과 합쳐 저장">이번 회차 확인용 재료를 지난 기록과 합쳐 저장 <small>step178</small></a></li><li><span class="lbl f">실패</span><a class="chip k-TOOL" href="#step163" title="72-검증 중 적어 둔 결과 가져오기">검증 중 적어 둔 결과 가져오기 <small>step163</small></a></li></ul></div>
+</div><div class="card k-TOOL" id="step178" data-q="step178 71-이번 회차 확인용 재료를 지난 기록과 합쳐 저장 savetestserverwrites">
+<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step178</span><span class="sname">71-이번 회차 확인용 재료를 지난 기록과 합쳐 저장</span><span class="tgt">saveTestServerWrites</span></div>
 <details class="detail"><summary>상세설명</summary><div class="dbody">
 <h5>왜 필요한가</h5>
-<p>테스트 서버는 승인을 기다릴 때 DB를 되돌리므로, 이번 회차에 만든 재료 SQL은 그 전에 적어 둬야 다음 회차가 쓴다.</p>
+<p>테스트 서버는 승인을 기다릴 때 DB를 되돌리므로, 이번 회차에 만든 재료 SQL은 그 전에 적어 둬야 다음 회차가 쓴다. 순서표 한 줄씩 실행(step154)도 재료를 만들지만 다음 회차에 쓰는 것은 행동 id로 찾는 행동별 호출(step35)의 것뿐이다. 이번 회차에 다시 보지 않은 행동(지난 PASS)의 기록도 잃지 않아야 한다.</p>
+<p>4.16.0에서 재료 읽기, step 고르기, 지난 기록과 합치기, 파일 저장 네 step을 이 step 하나로 묶었다.</p>
 <h5>하는 일</h5>
-<ol><li>엔진이 적어 둔 재료 문장을 읽는다. 각 문장에는 부른 step id(<code>step</code>)와 forEach 항목 id(<code>item</code>, 여기서는 행동 id)가 함께 있다. 성공한 쓰기만 기록되어 있다.</li></ol>
+<ol><li>엔진이 적어 둔 재료 문장을 읽는다. 각 문장에는 부른 step id(<code>step</code>)와 forEach 항목 id(<code>item</code>, 여기서는 행동 id)가 함께 있다. 성공한 쓰기만 기록되어 있다.</li><li><code>stepIds</code>(여기서는 step35)에서 나온 문장만 고른다.</li><li>지난 기록 가운데 이번에 같은 <code>item</code>의 재료가 없는 것은 그대로 두고 이번 것을 뒤에 붙인다. 이번에 다시 만든 항목은 이번 기록으로 바뀐다.</li><li>합친 목록을 <code>test-writes.json</code>으로 저장한다. 이 step이 실패해도 검증은 이어 간다.</li></ol>
 </div></details>
-<div class="what">이번 회차까지 DB에 남은 재료 문장을 읽는다.</div>
-<div class="meta">save <code>roundWrites</code> · 다음 step179 · 실패 step62</div>
-<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step175" title="71-동작 검증 답 잇기">71-동작 검증 답 잇기 <small>step175</small></a></li></ul></div>
-<div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step179" title="71-행동별 호출이 만든 재료만 고르기">71-행동별 호출이 만든 재료만 고르기 <small>step179</small></a></li></ul></div>
-</div><div class="card k-TOOL" id="step179" data-q="step179 71-행동별 호출이 만든 재료만 고르기 filterlist">
-<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step179</span><span class="sname">71-행동별 호출이 만든 재료만 고르기</span><span class="tgt">filterList</span></div>
-<details class="detail"><summary>상세설명</summary><div class="dbody">
-<h5>왜 필요한가</h5>
-<p>순서표 한 줄씩 실행(step154)도 재료를 만든다. 다음 회차에 쓰는 것은 행동 id로 찾는 행동별 호출(step35)의 것뿐이다.</p>
-<h5>하는 일</h5>
-<ol><li><code>step</code>이 step35인 문장만 <code>state.roundPrepared</code>에 둔다.</li></ol>
-</div></details>
-<div class="what">행동별 검증 호출이 만든 재료만 고른다.</div>
-<div class="meta">save <code>roundPrepared</code> · 다음 step180 · 실패 step62</div>
-<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step178" title="71-이번 회차 확인용 재료 읽기">71-이번 회차 확인용 재료 읽기 <small>step178</small></a></li></ul></div>
-<div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step180" title="71-지난 기록과 합치기">71-지난 기록과 합치기 <small>step180</small></a></li></ul></div>
-</div><div class="card k-TOOL" id="step180" data-q="step180 71-지난 기록과 합치기 joinlists">
-<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step180</span><span class="sname">71-지난 기록과 합치기</span><span class="tgt">joinLists</span></div>
-<details class="detail"><summary>상세설명</summary><div class="dbody">
-<h5>왜 필요한가</h5>
-<p>이번 회차에 다시 보지 않은 행동(지난 PASS)의 재료 기록을 잃지 않아야 다음 회차에도 쓸 수 있다.</p>
-<h5>하는 일</h5>
-<ol><li>지난 기록 가운데 이번에 같은 행동(<code>item</code>)의 재료가 없는 것은 그대로 두고, 이번 기록을 뒤에 붙인다. 이번에 만든 행동은 이번 기록으로 바뀐다.</li></ol>
-</div></details>
-<div class="what">지난 기록과 이번 기록을 행동별로 합친다.</div>
-<div class="meta">save <code>preparedMerged</code> · 다음 step181 · 실패 step62</div>
-<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step179" title="71-행동별 호출이 만든 재료만 고르기">71-행동별 호출이 만든 재료만 고르기 <small>step179</small></a></li></ul></div>
-<div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step181" title="71-확인용 재료 기록 저장">71-확인용 재료 기록 저장 <small>step181</small></a></li></ul></div>
-</div><div class="card k-TOOL" id="step181" data-q="step181 71-확인용 재료 기록 저장 writejson">
-<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step181</span><span class="sname">71-확인용 재료 기록 저장</span><span class="tgt">writeJson</span></div>
-<details class="detail"><summary>상세설명</summary><div class="dbody">
-<h5>왜 필요한가</h5>
-<p>다음 회차가 읽을 수 있게 작업 폴더에 남긴다.</p>
-<h5>하는 일</h5>
-<ol><li>합친 목록을 <code>test-writes.json</code>으로 저장한다. 이 네 step(step178~181)이 실패해도 검증은 이어 간다.</li></ol>
-</div></details>
-<div class="what">확인용 재료 SQL 기록을 작업 폴더에 저장한다.</div>
+<div class="what">이번 회차 확인용 재료 SQL 가운데 행동별 호출이 만든 것을 지난 기록과 행동별로 합쳐 작업 폴더에 저장한다.</div>
 <div class="meta">다음 step62 · 실패 step62</div>
-<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step180" title="71-지난 기록과 합치기">71-지난 기록과 합치기 <small>step180</small></a></li></ul></div>
+<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step175" title="71-동작 검증 답 잇기">71-동작 검증 답 잇기 <small>step175</small></a></li></ul></div>
 <div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step62" title="72-검증 결과 누적">72-검증 결과 누적 <small>step62</small></a></li></ul></div>
 </div><div class="card k-TOOL" id="step62" data-q="step62 70-검증 결과 누적 mergebykey">
 <div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step62</span><span class="sname">70-검증 결과 누적</span><span class="tgt">mergeByKey</span></div>
@@ -2174,7 +2117,7 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 </div></details>
 <div class="what">이번 검증 결과를 지난 결과 위에 겹쳐 쌓는다. 이번에 다시 보지 않은 항목은 지난 판정을 '이어받음' 표시와 함께 남긴다.</div><ul class="more"><li>합치는 것: 지난 <code>verificationAll</code>과 이번 <code>verifyScenarios</code>, 기준 <code>id</code>로 겹친다.</li><li>이번에 보지 않은 항목에는 <code>carried</code> 표시가 붙는다.</li><li>저장: <code>state.verificationAll</code>.</li></ul><div class="why">💡 한 번에 다 확인하지 않아도 전체 상태를 잃지 않는다.</div>
 <div class="meta">save <code>verificationAll</code></div>
-<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step181" title="71-확인용 재료 기록 저장">확인용 재료 기록 저장 <small>step181</small></a><span class="via">다음</span></li></ul></div>
+<div class="go in"><b class="dir">From</b><ul><li><a class="chip k-TOOL" href="#step178" title="71-이번 회차 확인용 재료를 지난 기록과 합쳐 저장">이번 회차 확인용 재료를 지난 기록과 합쳐 저장 <small>step178</small></a><span class="via">다음</span></li></ul></div>
 <details class="args"><summary>넘기는 값 (4)</summary><table><tr><td><code>previous</code></td><td><code>${state.verificationAll:}</code></td></tr><tr><td><code>current</code></td><td><code>${state.verifyScenarios}</code></td></tr><tr><td><code>key</code></td><td><code>id</code></td></tr><tr><td><code>mark</code></td><td><code>carried</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.ToolStepExecutor</code> <code class="m">run()</code></td><td class="note">인자를 JSON으로 바꿔 Tool을 부르고 success·route로 결과를 판정</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.tool.ToolExecutor</code> <code class="m">call()</code></td><td class="note">common.config.ConfigTool.findByName()으로 Tool을 찾아 직접 호출</td></tr><tr><td class="who">Tool</td><td><code>net.dstone.ai.tools.data.DataTool</code> <code class="m">mergeByKey()</code></td><td class="note">DataLogic.mergeByKey</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
 <div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step156" title="71-동작 검증에서 확인 안 된 것 모으기">동작 검증에서 확인 안 된 것 모으기 <small>step124</small></a></li><li><span class="lbl f">실패</span><a class="chip k-APPROVAL" href="#step19" title="83-개발완료 승인">개발완료 승인 <small>step19</small></a></li></ul></div>

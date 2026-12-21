@@ -22,7 +22,7 @@
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
 #                개발 뒤에 이 표를 한 줄씩 실행하는 Workflow는 sm-scenario-run입니다(동작 검증 앞에서 같은 방식으로 실행함).
 #   51~65  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86). 형식과 크기는 걸리면 같은 step의 fix로 고칩니다
-#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 순서표 한 줄씩 실행(step152~step155) → 지난 회차 확인용 재료 읽기(step176, 185, 177) → 동작 검증(행동별 step35, 나머지 step174, 답 잇기 step175) → 이번 회차 재료 적기(step178~181) → 결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 판정 없는 기준 채우기(step182~184) → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
+#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 순서표 한 줄씩 실행(step152~step155) → 지난 회차 확인용 재료 읽기(step176) → 동작 검증(행동별 step35, 나머지 step174, 답 잇기 step175) → 이번 회차 재료 적기(step178) → 결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 판정 없는 기준 채우기(step182~184) → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
 #   75~76  자동 수정      기동 실패 원인 확인(step30), 자동 수정(step34)
 #   77~81  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #   85     개발 승인(step19). [승인]이면 끝
@@ -156,9 +156,10 @@
 #       설계서의 회귀 테스트 대상, 개발 뒤 코드 확인에서 찾은 것(code_findings), 환경 문제(environmentProblem)를 봅니다. 알릴 것이 없으면 빈 목록으로 답합니다.
 #       항상 부릅니다(건너뛰는 갈림을 기존 Tool로 만들 수 없음: reported는 글, code_findings는 객체, 회귀 대상은 설계서 속 절이고, 환경 문제는 행동별 답을 읽어야 압니다).
 #     답 잇기(step175): 행동별 답의 scenarios와 나머지의 scenarios를 한 목록(state.verifyScenarios)으로 이어 step62가 받습니다. environmentProblem은 나머지의 답(state.verification)에서 읽습니다.
-#     확인용 데이터 다시 쓰기(step176~181, 185, 4.15.0): 행동 호출이 확인에 필요한 데이터를 dbWrite로 만들면 엔진이 그 문장을 부른 step id와 행동 id(forEach 항목의 id)와 함께 적어 둡니다.
-#       step178~181이 이번 회차 것을 작업 폴더의 test-writes.json에 남기고(이번에 만들지 않은 행동의 지난 기록은 그대로 둠, 테스트 서버가 되돌아가기 전에), 다음 회차는 step176이 읽어 행동 호출에 prepared로 넘깁니다.
-#       행동 호출은 자기 행동의 prepared를 먼저 그대로 실행하고 모두 성공하면 데이터를 다시 조사하지 않습니다. 자동 수정 뒤처럼 서버가 되돌아가지 않은 채 다시 검증하면 이미 DB에 있는 문장은 또 실행하지 않도록 지금 적용된 재료(applied, step177)도 넘깁니다.
+#     확인용 데이터 다시 쓰기(step176, 178, 4.15.0): 행동 호출이 확인에 필요한 데이터를 dbWrite로 만들면 엔진이 그 문장을 부른 step id와 행동 id(forEach 항목의 id)와 함께 적어 둡니다.
+#       step178이 이번 회차 것을 작업 폴더의 test-writes.json에 남기고(이번에 만들지 않은 행동의 지난 기록은 그대로 둠, 테스트 서버가 되돌아가기 전에), 다음 회차는 step176이 읽어 행동 호출에 prepared로 넘깁니다.
+#       행동 호출은 자기 행동의 prepared를 먼저 그대로 실행하고 모두 성공하면 데이터를 다시 조사하지 않습니다. 자동 수정 뒤처럼 서버가 되돌아가지 않은 채 다시 검증하면 이미 DB에 있는 문장은 또 실행하지 않도록 지금 적용된 재료(applied, step176)도 넘깁니다.
+#     step 묶기(4.16.0): 앞의 세 step(기록 파일 읽기, 목록만 남기기, 적용된 재료 읽기)을 testServerWritesWithRecord 하나(step176)로, 뒤의 네 step(이번 재료 읽기, step 고르기, 지난 기록과 합치기, 저장)을 saveTestServerWrites 하나(step178)로 줄였습니다. 하는 일은 같고 파일 경로·고를 step id·프로젝트와 리비전은 모두 인자입니다.
 #     판정 없는 기준 채우기(step182~184, 4.15.0): 모든 겹치기가 끝난 뒤 요구 명세의 행동과 예시 가운데 누적(verificationAll)에 한 번도 오르지 않은 id를 addMissing이 BLOCKED("판정하지 않았습니다")로 채웁니다.
 #       행동 호출이 예시만 답하고 행동 자체의 기준을 빼먹어도 기준이 사라지지 않게 하려는 것입니다(4.14.0 측정에서 3건).
 #     step40(fileChanges)이 지난 검증 뒤로 바뀐 파일을 알려 주어, 행동마다 바뀐 파일과 관계있는 기준 → 지난번에 안 된 기준 순으로 봅니다. 관계없는 지난 PASS는 열지 않습니다.
@@ -234,7 +235,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.15.0
+version: 4.16.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1954,43 +1955,21 @@ steps:
       unchanged: step19
     onFailure: step18
 
-  # 지난 회차가 확인용 데이터를 만든 SQL을 읽습니다(4.15.0). 파일은 동작 검증이 끝난 뒤 step181이 적습니다. 처음이라 파일이 없으면 빈 값으로 두고 이어 갑니다.
+  # 지난 회차가 확인용 데이터를 만든 SQL(파일)과 지금 테스트 서버 DB에 적용된 재료를 한 번에 읽습니다(4.16.0: 앞의 세 step을 하나로 묶음).
+  # 처음이라 파일이 없으면 prepared는 빈 목록입니다. 파일은 동작 검증이 끝난 뒤 step178이 적습니다.
+  # 테스트 서버의 데이터는 승인을 기다릴 때만 되돌아가므로, 자동 수정 뒤 바로 다시 검증하면 앞 회차가 만든 재료가 DB에 그대로 있습니다.
+  # 이미 적용된 문장을 또 실행하지 않도록 지금 남은 재료(applied)를 함께 넘깁니다.
   - id: step176
-    name: 70-지난 회차 확인용 재료 기록 읽기
+    name: 70-지난 회차 재료 기록과 지금 적용된 재료 읽기
     type: TOOL
-    tool: readJson
+    tool: testServerWritesWithRecord
     clear:
-      - preparedRaw
+      - testWritesBefore
     with:
       filePath: ${input}/${state.now}/test-writes.json
-    save: preparedRaw
-    next: step185
-    onFailure: step185
-
-  # readJson은 파일이 없으면 실패 값({success: false, message})을 돌려줍니다. 목록만 남겨 Agent에게 실패 값이 가지 않게 합니다.
-  - id: step185
-    name: 70-지난 회차 재료 기록 목록만 남기기
-    type: TOOL
-    tool: joinLists
-    with:
-      parts:
-        - list: ${state.preparedRaw:}
-    save: preparedPrev
-    next: step177
-    onFailure: step177
-
-  # 테스트 서버의 데이터는 승인을 기다릴 때만 되돌아가므로, 자동 수정 뒤 바로 다시 검증하면 앞 회차가 만든 재료가 DB에 그대로 있습니다.
-  # 이미 적용된 문장을 또 실행하지 않도록 지금 남은 재료를 함께 넘깁니다.
-  - id: step177
-    name: 70-지금 DB에 적용된 재료 읽기
-    type: TOOL
-    tool: testServerWrites
-    clear:
-      - appliedWrites
-    with:
       projectId: ${state.projectId}
       revision: ${state.projectRevision.revision:}
-    save: appliedWrites
+    save: testWritesBefore
     next: step35
     onFailure: step35
 
@@ -2020,8 +1999,8 @@ steps:
       changes: ${state.workChanges.summary:}
       line_results: ${state.scenarioRecords:}
       earlier: ${previous}
-      prepared: ${state.preparedPrev:}
-      applied: ${state.appliedWrites:}
+      prepared: ${state.testWritesBefore.prepared:}
+      applied: ${state.testWritesBefore.applied:}
       records_file: ${input}/${state.now}/verification-records.json
     save: verifyAnswers
     saveError: verificationError
@@ -2070,55 +2049,20 @@ steps:
     onFailure: step163
 
  
-  # 이번 회차에 행동별 호출(step35)이 만든 재료 SQL을 작업 폴더에 남깁니다(4.15.0). 테스트 서버는 승인을 기다릴 때 되돌아가므로 그 전에 적어야 합니다.
+  # 이번 회차에 행동별 호출(step35)이 만든 재료 SQL을 작업 폴더에 남깁니다(4.15.0, 4.16.0에 네 step을 하나로 묶음). 테스트 서버는 승인을 기다릴 때 되돌아가므로 그 전에 적어야 합니다.
   # 다음 회차의 같은 행동 호출이 이 SQL을 먼저 그대로 실행해, 데이터를 다시 조사하지 않게 하려는 것입니다.
-  # 이번 회차에 만들지 않은 행동의 지난 기록은 그대로 두고, 이번에 만든 행동은 이번 기록으로 바꿉니다. 실패한 쓰기는 기록에 없습니다.
-  # 이 네 step이 실패해도 검증은 이어 갑니다.
+  # 이번에 만든 행동은 이번 기록으로 바뀌고, 이번에 만들지 않은 행동의 지난 기록은 그대로 둡니다. 실패한 쓰기는 기록에 없습니다.
+  # 이 step이 실패해도 검증은 이어 갑니다.
   - id: step178
-    name: 71-이번 회차 확인용 재료 읽기
+    name: 71-이번 회차 확인용 재료를 지난 기록과 합쳐 저장
     type: TOOL
-    tool: testServerWrites
-    with:
-      projectId: ${state.projectId}
-      revision: ${state.projectRevision.revision:}
-    save: roundWrites
-    next: step179
-    onFailure: step62
-
-  - id: step179
-    name: 71-행동별 호출이 만든 재료만 고르기
-    type: TOOL
-    tool: filterList
-    with:
-      list: ${state.roundWrites:}
-      where:
-        step: step35
-    save: roundPrepared
-    next: step180
-    onFailure: step62
-
-  - id: step180
-    name: 71-지난 기록과 합치기
-    type: TOOL
-    tool: joinLists
-    with:
-      parts:
-        - list: ${state.preparedPrev:}
-          notIn:
-            item: ${state.roundPrepared:}
-          notInField: item
-        - list: ${state.roundPrepared:}
-    save: preparedMerged
-    next: step181
-    onFailure: step62
-
-  - id: step181
-    name: 71-확인용 재료 기록 저장
-    type: TOOL
-    tool: writeJson
+    tool: saveTestServerWrites
     with:
       filePath: ${input}/${state.now}/test-writes.json
-      data: ${state.preparedMerged}
+      projectId: ${state.projectId}
+      revision: ${state.projectRevision.revision:}
+      stepIds:
+        - step35
     next: step62
     onFailure: step62
 
@@ -2951,12 +2895,7 @@ state:
   noChangeApproval: 코드 수정 없음 승인(step69)의 결정
   verificationAll: 기준마다 마지막 판정을 모은 동작 검증 결과(step62. carried가 true면 마지막 회차에 다시 보지 않은 것. 개발 폴더를 새로 만들 때 step16의 clear가 비움)
   verificationError: 동작 검증 Agent(행동별 step35 또는 나머지 step174)가 끝내지 못한 이유
-  preparedRaw: 작업 폴더의 test-writes.json을 읽은 그대로(step176. 파일이 없으면 실패 값)
-  preparedPrev: 지난 회차가 확인용 데이터를 만든 SQL 기록 목록(step185. 파일이 없으면 빈 목록)
-  appliedWrites: 지금 테스트 서버 DB에 이미 적용돼 있는 재료 문장(step177, testServerWrites)
-  roundWrites: 이번 회차까지 테스트 서버 DB에 남은 재료 문장(step178)
-  roundPrepared: 그 가운데 행동별 호출(step35)이 만든 것({alias, sql, rows, at, step, item}, step179)
-  preparedMerged: 지난 기록에 이번 기록을 합친 목록(step180). step181이 test-writes.json에 적음
+  testWritesBefore: 지난 회차 재료 기록과 지금 적용된 재료({prepared, applied, recordProblem}, step176). prepared는 작업 폴더의 test-writes.json 내용(없으면 빈 목록)
   expectedExamples: 요구 명세 행동의 예시를 한 목록으로 편 것(step182). 판정 없는 기준 채우기(step184)가 씀
   autoFix: 자동 수정(step34)이 돌려준 답
   verificationRecords: 검증 Agent가 확인할 때마다 적어 둔 결과(step163, takeRecords)

@@ -366,7 +366,7 @@ LLM 호출: 이 단계 전체 28(1.0.0) + 28(중간) + 56 = 112회, 모두 짧�
 통과 기준: 동작 검증 구간(행동별 호출 합 + 나머지 호출) 10분 이하, 입력 토큰 400만 이하, 판정 다시 보기 뒤 근거 없는 PASS 0건, 손으로 지은 머리 행 0건, 기준 누락 0건.
 
 ### 이번에 다루지 않는 것
-- 결정으로 동작이 바뀌었는데 요구 명세의 예시 기대 결과가 옛 문장으로 남는 일(이번 실행의 '차단 문구' 기준). 동작 검증의 문제가 아니라 결정 반영의 문제라 따로 본다.
+- (정정 2026-12-21) 처음에는 '차단 문구' 기준이 결정 반영이 안 된 옛 문장이라고 봤으나 틀렸다. 그 요청의 결정 기록에 관련 결정이 없고 요구 명세 수정 이력도 비어 있다. 요구 명세는 처음부터 '문구 표시'와 '묶음 처리에서는 제외만'을 함께 요구했고, 개발 결과는 문구를 어디서도 보이지 않는다. 동작 검증이 낸 FAIL이 맞고, 고치는 것은 자동 수정·개발의 몫이다.
 - 확인용 데이터를 만든 SQL 다시 쓰기(거시 계획의 다섯째)는 이 단계를 잰 뒤에 한다.
 
 ### 6단계 구현 (2026-12-21)
@@ -435,3 +435,11 @@ LLM 호출: 이 단계 전체 28(1.0.0) + 28(중간) + 56 = 112회, 모두 짧�
 - 기록 다시 쓰기는 확인용 데이터가 많은 행동 하나에서만 크게 효과가 있었다(그 행동의 라운드 50여 회 → 38회, 데이터 조사 거의 없음). 판단이 애매한 기준을 가진 행동은 데이터를 다시 쓴 뒤에도 코드를 계속 찾았다.
 - 빠진 기준 0건. 판정 다시 보기가 PASS 셋을 BLOCKED로 내렸고 모두 이유가 맞았다(관리자 행을 복사해 이름 칸만 바꾼 사용자, 다른 조건의 대상, 정지 기간 0일).
 - 결론: 행동별 호출로 나눈 뒤 라운드가 약 두 배(93 → 200)가 됐다. 호출마다 같은 조사(테이블 구조, 소스 위치, 로그인)를 다시 하기 때문이다. 시간·토큰 목표(10분, 400만)에 못 미친다.
+
+### 7단계 정리(step 묶기) — sm-workflow 4.16.0 (2026-12-21)
+- 동작은 그대로 두고 일곱 step을 둘로 줄였다. 범용 Tool 동작 둘은 `TestServerWritesTool`에 더했다(둘 다 `stepOnly`, 파일 경로·프로젝트·리비전·고를 step id는 모두 인자).
+  - `testServerWritesWithRecord(filePath, projectId, revision)` → `{prepared, applied, recordProblem}`. 기록 파일 읽기(없으면 빈 목록, 깨졌으면 빈 목록 + `recordProblem`)와 지금 적용된 재료를 한 번에. `@ReplaySafe(read = filePath)`.
+  - `saveTestServerWrites(filePath, projectId, revision, stepIds)` → 저장 결과 글(`실패: ...`이면 실패). 이번 재료 중 `step`이 `stepIds`에 든 것만 골라 지난 기록 가운데 이번에 같은 `item`의 재료가 없는 것과 합쳐 저장한다. `@ReplaySafe(write = filePath)`. 합치기는 정적 메소드 `merge`.
+- step 구성: step176(읽기, `testWritesBefore`) → step35 …, step175 → step178(저장) → step62. 없어진 step id: 177, 179, 180, 181, 185(다시 쓰지 않음). state 이름 `preparedRaw`·`preparedPrev`·`appliedWrites`·`roundWrites`·`roundPrepared`·`preparedMerged`를 지우고 `testWritesBefore`를 더했다. `sm-verifier-agent` 입력 이름(`prepared`, `applied`)은 그대로다.
+- 이전과 다른 점 둘: 저장이 지난 기록을 state가 아니라 저장할 때 파일에서 다시 읽는다(같은 회차 안에서는 같은 파일). 깨진 지난 기록은 예전에 목록이 아닌 값이 Agent에 갈 수 있었으나 이제 빈 목록과 `recordProblem`이다.
+- 시험: `TestServerWritesToolTest`(파일 없음·깨진 파일·합치기·step 거르기·저장), `SmVerifyLoopTest`·`SmScenarioDesignTest`를 새 step에 맞췄다.

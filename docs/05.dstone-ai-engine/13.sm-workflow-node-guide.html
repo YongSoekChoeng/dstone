@@ -330,16 +330,11 @@ end
 subgraph I[&quot;I. 자동 검증·수정&quot;]
 step40[&quot;step40 · 69&lt;br/&gt;검증 전 바뀐 파일 확인(서버 기동 전)&lt;br/&gt;fileChanges&quot;]:::tool
 step29[&quot;step29 · 70&lt;br/&gt;테스트 서버 기동 확인&lt;br/&gt;startTestServer&quot;]:::tool
-step176[&quot;step176 · 70&lt;br/&gt;지난 회차 확인용 재료 기록 읽기&lt;br/&gt;readJson&quot;]:::tool
-step185[&quot;step185 · 70&lt;br/&gt;지난 회차 재료 기록 목록만 남기기&lt;br/&gt;joinLists&quot;]:::tool
-step177[&quot;step177 · 70&lt;br/&gt;지금 DB에 적용된 재료 읽기&lt;br/&gt;testServerWrites&quot;]:::tool
+step176[&quot;step176 · 70&lt;br/&gt;지난 회차 재료 기록과 지금 적용된 재료 읽기&lt;br/&gt;testServerWritesWithRecord&quot;]:::tool
 step35(&quot;step35 · 71&lt;br/&gt;동작 검증(행동별)&lt;br/&gt;sm-verifier-agent&quot;):::agent
 step174(&quot;step174 · 71&lt;br/&gt;동작 검증(나머지)&lt;br/&gt;sm-verifier-agent&quot;):::agent
 step175[&quot;step175 · 71&lt;br/&gt;동작 검증 답 잇기&lt;br/&gt;joinLists&quot;]:::tool
-step178[&quot;step178 · 71&lt;br/&gt;이번 회차 확인용 재료 읽기&lt;br/&gt;testServerWrites&quot;]:::tool
-step179[&quot;step179 · 71&lt;br/&gt;행동별 호출이 만든 재료만 고르기&lt;br/&gt;filterList&quot;]:::tool
-step180[&quot;step180 · 71&lt;br/&gt;지난 기록과 합치기&lt;br/&gt;joinLists&quot;]:::tool
-step181[&quot;step181 · 71&lt;br/&gt;확인용 재료 기록 저장&lt;br/&gt;writeJson&quot;]:::tool
+step178[&quot;step178 · 71&lt;br/&gt;이번 회차 확인용 재료를 지난 기록과 합쳐 저장&lt;br/&gt;saveTestServerWrites&quot;]:::tool
 step182[&quot;step182 · 72&lt;br/&gt;기대 기준 가운데 예시 모으기&lt;br/&gt;joinLists&quot;]:::tool
 step183[&quot;step183 · 72&lt;br/&gt;판정 없는 행동 기준 채우기&lt;br/&gt;addMissing&quot;]:::tool
 step184[&quot;step184 · 72&lt;br/&gt;판정 없는 예시 기준 채우기&lt;br/&gt;addMissing&quot;]:::tool
@@ -476,10 +471,8 @@ step64 --&gt;|&quot;승인(개발진행, 서버 검증)&quot;| step40
 step64 --&gt;|&quot;승인(개발진행, 기본 검증)&quot;| step19
 step64 -.-&gt;|&quot;실패&quot;| step40
 step29 --&gt; step176
-step176 --&gt; step185
-step176 -.-&gt;|&quot;실패&quot;| step185
-step185 --&gt; step177
-step177 --&gt; step35
+step176 --&gt; step35
+step176 -.-&gt;|&quot;실패&quot;| step35
 step29 -.-&gt;|&quot;실패&quot;| step30
 step30 --&gt;|&quot;true&quot;| step34
 step30 --&gt;|&quot;false&quot;| step19
@@ -490,10 +483,7 @@ step34 -.-&gt;|&quot;한도 초과&quot;| step19
 step35 --&gt; step174
 step174 --&gt; step175
 step175 --&gt; step178
-step178 --&gt; step179
-step179 --&gt; step180
-step180 --&gt; step181
-step181 --&gt; step62
+step178 --&gt; step62
 step182 --&gt; step183
 step183 --&gt; step184
 step35 -.-&gt;|&quot;실패&quot;| step19
@@ -1580,16 +1570,11 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <div class="diagram"><pre class="mermaid">flowchart TD
 step40[&quot;step40 · 69&lt;br/&gt;검증 전 바뀐 파일 확인(서버 기동 전)&lt;br/&gt;fileChanges&quot;]:::tool
 step29[&quot;step29 · 70&lt;br/&gt;테스트 서버 기동 확인&lt;br/&gt;startTestServer&quot;]:::tool
-step176[&quot;step176 · 70&lt;br/&gt;지난 회차 확인용 재료 기록 읽기&lt;br/&gt;readJson&quot;]:::tool
-step185[&quot;step185 · 70&lt;br/&gt;지난 회차 재료 기록 목록만 남기기&lt;br/&gt;joinLists&quot;]:::tool
-step177[&quot;step177 · 70&lt;br/&gt;지금 DB에 적용된 재료 읽기&lt;br/&gt;testServerWrites&quot;]:::tool
+step176[&quot;step176 · 70&lt;br/&gt;지난 회차 재료 기록과 지금 적용된 재료 읽기&lt;br/&gt;testServerWritesWithRecord&quot;]:::tool
 step35(&quot;step35 · 71&lt;br/&gt;동작 검증(행동별)&lt;br/&gt;sm-verifier-agent&quot;):::agent
 step174(&quot;step174 · 71&lt;br/&gt;동작 검증(나머지)&lt;br/&gt;sm-verifier-agent&quot;):::agent
 step175[&quot;step175 · 71&lt;br/&gt;동작 검증 답 잇기&lt;br/&gt;joinLists&quot;]:::tool
-step178[&quot;step178 · 71&lt;br/&gt;이번 회차 확인용 재료 읽기&lt;br/&gt;testServerWrites&quot;]:::tool
-step179[&quot;step179 · 71&lt;br/&gt;행동별 호출이 만든 재료만 고르기&lt;br/&gt;filterList&quot;]:::tool
-step180[&quot;step180 · 71&lt;br/&gt;지난 기록과 합치기&lt;br/&gt;joinLists&quot;]:::tool
-step181[&quot;step181 · 71&lt;br/&gt;확인용 재료 기록 저장&lt;br/&gt;writeJson&quot;]:::tool
+step178[&quot;step178 · 71&lt;br/&gt;이번 회차 확인용 재료를 지난 기록과 합쳐 저장&lt;br/&gt;saveTestServerWrites&quot;]:::tool
 step182[&quot;step182 · 72&lt;br/&gt;기대 기준 가운데 예시 모으기&lt;br/&gt;joinLists&quot;]:::tool
 step183[&quot;step183 · 72&lt;br/&gt;판정 없는 행동 기준 채우기&lt;br/&gt;addMissing&quot;]:::tool
 step184[&quot;step184 · 72&lt;br/&gt;판정 없는 예시 기준 채우기&lt;br/&gt;addMissing&quot;]:::tool
@@ -1600,18 +1585,13 @@ step30[[&quot;step30 · 75&lt;br/&gt;기동 실패가 개발 결과 탓인지&lt
 step34(&quot;step34 · 76&lt;br/&gt;자동 수정&lt;br/&gt;sm-auto-fix-agent&quot;):::agent
 step40 --&gt; step29
 step29 --&gt; step176
-step176 --&gt; step185
-step176 -.-&gt;|&quot;실패&quot;| step185
-step185 --&gt; step177
-step177 --&gt; step35
+step176 --&gt; step35
+step176 -.-&gt;|&quot;실패&quot;| step35
 step29 -.-&gt;|&quot;실패&quot;| step30
 step35 --&gt; step174
 step174 --&gt; step175
 step175 --&gt; step178
-step178 --&gt; step179
-step179 --&gt; step180
-step180 --&gt; step181
-step181 --&gt; step62
+step178 --&gt; step62
 step182 --&gt; step183
 step183 --&gt; step184
 step35 -.-&gt;|&quot;실패&quot;| x_step19
@@ -1719,14 +1699,13 @@ step34의 <code>limit</code>이 <strong>사람의 결정 하나마다 최대 2�
 <tr><td>남기는 값</td><td><code>verifyScenarios</code></td></tr>
 <tr><td>다음</td><td>step178 / 실패 → step163</td></tr>
 </table></div>
-<h4 id="step178-71-확인용-재료-sql-남기기">step176·185·177, step178~181 · 확인용 재료 SQL 읽기와 남기기 (4.15.0)</h4>
+<h4 id="step178-71-확인용-재료-sql-남기기">step176, step178 · 확인용 재료 SQL 읽기와 남기기 (4.15.0, 4.16.0에 일곱 step을 둘로 묶음)</h4>
 <div class="wrap"><table>
 <tr><th>항목</th><th>내용</th></tr>
 <tr><td>왜</td><td>확인용 데이터를 만드는 조사(조회와 소스 검색)가 동작 검증 시간을 가장 많이 썼다. 지난 회차가 성공한 SQL을 남겨 두었다가 이번 회차의 같은 행동 호출이 먼저 그대로 실행한다</td></tr>
 <tr><td>기록하는 것</td><td>엔진이 <code>dbWrite</code>가 성공한 문장을 <code>{alias, sql, rows, at, step, item}</code>로 적는다. <code>step</code>은 부른 step id, <code>item</code>은 forEach 항목이 맵이고 <code>id</code>가 있을 때 그 값(여기서는 행동 id)이다. 실패한 쓰기는 기록에 없다</td></tr>
-<tr><td>step176·185</td><td>동작 검증 앞에서 작업 폴더의 <code>test-writes.json</code>을 읽어 <code>preparedPrev</code>(목록)에 둔다. 파일이 없으면 빈 목록이다</td></tr>
-<tr><td>step177</td><td>지금 DB에 이미 적용된 재료 문장을 <code>appliedWrites</code>로 읽는다. 테스트 서버는 승인을 기다릴 때만 되돌아가므로 자동 수정 뒤 바로 다시 검증하면 앞 회차의 재료가 그대로 있다. 행동 호출은 이 목록에 있는 문장을 다시 실행하지 않는다</td></tr>
-<tr><td>step178~181</td><td>답 잇기 뒤, 서버가 되돌아가기 전에 이번 회차의 재료 문장을 읽고(178) 행동별 호출(step35)이 만든 것만 골라(179) 지난 기록과 합쳐(180, 이번에 만들지 않은 행동의 지난 기록은 남김) 파일에 적는다(181). 모두 실패해도 검증은 이어 간다(step62로)</td></tr>
+<tr><td>step176</td><td>동작 검증 앞에서 <code>testServerWritesWithRecord</code> 하나로 작업 폴더의 <code>test-writes.json</code>(<code>prepared</code>, 파일이 없으면 빈 목록, 깨졌으면 빈 목록과 <code>recordProblem</code>)과 지금 DB에 이미 적용된 재료 문장(<code>applied</code>)을 함께 읽어 <code>testWritesBefore</code>에 둔다. 테스트 서버는 승인을 기다릴 때만 되돌아가므로 자동 수정 뒤 바로 다시 검증하면 앞 회차의 재료가 그대로 있다. 행동 호출은 <code>applied</code>에 있는 문장을 다시 실행하지 않는다</td></tr>
+<tr><td>step178</td><td>답 잇기 뒤, 서버가 되돌아가기 전에 <code>saveTestServerWrites</code> 하나로 이번 회차의 재료 문장 가운데 <code>stepIds</code>(step35)에서 나온 것만 골라 지난 기록과 합쳐(이번에 만들지 않은 행동의 지난 기록은 남김) 파일에 적는다. 실패해도 검증은 이어 간다(step62로)</td></tr>
 <tr><td>행동 호출이 하는 일</td><td><code>prepared</code>(이 행동의 것)를 조사 전에 쓴 순서대로 <code>dbWrite</code>로 실행한다. 모두 성공하면 데이터를 다시 조사하지 않는다. 하나라도 실패하면 평소대로 만든다</td></tr>
 </table></div>
 <h4 id="step182-72-판정-없는-기준-채우기">step182~184 · 판정 없는 기준 채우기 (4.15.0)</h4>
@@ -2002,6 +1981,8 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td><code>pickByKey</code></td><td>step166</td><td>같은 key의 항목 가운데 <code>order</code>에서 앞선 값 하나씩(후보마다 판정 하나)</td></tr>
 <tr><td><code>mergeByKey</code></td><td>step62, 63, 71, 72, 173</td><td>지난 목록에 이번 목록을 key로 겹친 목록(넘기는 것이 없으면 빈 목록). <code>overlay: true</code>면 같은 key의 항목에서 이번 항목에 적힌 필드만 덮어씀(step173)</td></tr>
 <tr><td><code>testServerWrites</code></td><td>step170</td><td>테스트 서버 DB에 지금 남아 있는 재료 문장 목록(없으면 빈 목록)</td></tr>
+<tr><td><code>testServerWritesWithRecord</code></td><td>step176</td><td>지난 회차 재료 기록 파일(<code>prepared</code>)과 지금 적용된 재료(<code>applied</code>)를 한 번에 읽음</td></tr>
+<tr><td><code>saveTestServerWrites</code></td><td>step178</td><td>이번 회차 재료 가운데 지정한 step에서 나온 것을 지난 기록과 item 기준으로 합쳐 파일로 저장</td></tr>
 <tr><td><code>routeValue</code></td><td>step43, 64</td><td>값 그대로(승인의 결정) → <code>routes</code>가 고름</td></tr>
 <tr><td><code>checkBuild</code></td><td>step18, 77</td><td>Java 컴파일 → JSP 컴파일 → 화면 빌드를 차례로 보고 <code>{java, jsp, front}</code>, 실패하면 처음 실패한 확인의 오류</td></tr>
 <tr><td><code>copyFiles</code></td><td>step80, 113</td><td>파일 목록을 같은 상대경로로 복사. <code>optional</code>이면 없는 파일은 건너뜀 <code>{copied, missing}</code></td></tr>
@@ -2058,12 +2039,7 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td><code>verification</code></td><td>step174</td><td>19의 안내(<code>environmentProblem</code>), step175 (<code>scenarios</code>)</td><td>동작 검증 나머지 호출의 답</td></tr>
 <tr><td><code>verifyAnswers</code></td><td>step35</td><td>step174 (<code>earlier</code>), step175</td><td>행동마다 한 답 목록</td></tr>
 <tr><td><code>verifyScenarios</code></td><td>step175</td><td>step62</td><td>이번 회차에 확인한 기준의 판정(행동별과 나머지를 이은 것)</td></tr>
-<tr><td><code>preparedRaw</code></td><td>step176</td><td>step185</td><td>작업 폴더 <code>test-writes.json</code>을 읽은 그대로(없으면 실패 값)</td></tr>
-<tr><td><code>preparedPrev</code></td><td>step185</td><td>step35 (<code>prepared</code>), step180</td><td>지난 회차가 확인용 데이터를 만든 SQL 기록 목록</td></tr>
-<tr><td><code>appliedWrites</code></td><td>step177</td><td>step35 (<code>applied</code>)</td><td>지금 DB에 이미 적용된 재료 문장</td></tr>
-<tr><td><code>roundWrites</code></td><td>step178</td><td>step179</td><td>이번 회차까지 DB에 남은 재료 문장(<code>step</code>, <code>item</code> 포함)</td></tr>
-<tr><td><code>roundPrepared</code></td><td>step179</td><td>step180</td><td>그 가운데 행동별 호출(step35)이 만든 것</td></tr>
-<tr><td><code>preparedMerged</code></td><td>step180</td><td>step181</td><td>지난 기록에 이번 기록을 합친 목록</td></tr>
+<tr><td><code>testWritesBefore</code></td><td>step176</td><td>step35 (<code>prepared</code>, <code>applied</code>)</td><td>지난 회차 재료 기록(작업 폴더 <code>test-writes.json</code>, 없으면 빈 목록)과 지금 DB에 이미 적용된 재료 문장 <code>{prepared, applied, recordProblem}</code></td></tr>
 <tr><td><code>expectedExamples</code></td><td>step182</td><td>step184</td><td>요구 명세 행동의 예시를 한 목록으로 편 것</td></tr>
 <tr><td><code>verificationAll</code></td><td>step62 (step16이 비움)</td><td>65, 34, 35 (<code>previous</code>), 36, 62</td><td>기준마다 마지막 판정(<code>carried</code>)</td></tr>
 <tr><td><code>verificationOpen</code></td><td>step65</td><td>17, 68, 57, 58 (<code>verification</code>)</td><td><code>verificationAll</code> 가운데 PASS가 아닌 것</td></tr>
@@ -2210,13 +2186,8 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step35</td><td>71-동작 검증(행동별)</td><td>AGENT</td><td><code>sm-verifier-agent</code> (forEach, sequential)</td><td>I</td><td>step174</td><td>step163</td></tr>
 <tr><td>step174</td><td>71-동작 검증(나머지)</td><td>AGENT</td><td><code>sm-verifier-agent</code></td><td>I</td><td>step175</td><td>step175</td></tr>
 <tr><td>step175</td><td>71-동작 검증 답 잇기</td><td>TOOL</td><td><code>joinLists</code></td><td>I</td><td>step178</td><td>step163</td></tr>
-<tr><td>step176</td><td>70-지난 회차 확인용 재료 기록 읽기</td><td>TOOL</td><td><code>readJson</code></td><td>I</td><td>step185</td><td>step185</td></tr>
-<tr><td>step185</td><td>70-지난 회차 재료 기록 목록만 남기기</td><td>TOOL</td><td><code>joinLists</code></td><td>I</td><td>step177</td><td>step177</td></tr>
-<tr><td>step177</td><td>70-지금 DB에 적용된 재료 읽기</td><td>TOOL</td><td><code>testServerWrites</code></td><td>I</td><td>step35</td><td>step35</td></tr>
-<tr><td>step178</td><td>71-이번 회차 확인용 재료 읽기</td><td>TOOL</td><td><code>testServerWrites</code></td><td>I</td><td>step179</td><td>step62</td></tr>
-<tr><td>step179</td><td>71-행동별 호출이 만든 재료만 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>I</td><td>step180</td><td>step62</td></tr>
-<tr><td>step180</td><td>71-지난 기록과 합치기</td><td>TOOL</td><td><code>joinLists</code></td><td>I</td><td>step181</td><td>step62</td></tr>
-<tr><td>step181</td><td>71-확인용 재료 기록 저장</td><td>TOOL</td><td><code>writeJson</code></td><td>I</td><td>step62</td><td>step62</td></tr>
+<tr><td>step176</td><td>70-지난 회차 재료 기록과 지금 적용된 재료 읽기</td><td>TOOL</td><td><code>testServerWritesWithRecord</code></td><td>I</td><td>step35</td><td>step35</td></tr>
+<tr><td>step178</td><td>71-이번 회차 확인용 재료를 지난 기록과 합쳐 저장</td><td>TOOL</td><td><code>saveTestServerWrites</code></td><td>I</td><td>step62</td><td>step62</td></tr>
 <tr><td>step182</td><td>72-기대 기준 가운데 예시 모으기</td><td>TOOL</td><td><code>joinLists</code></td><td>I</td><td>step183</td><td>step169</td></tr>
 <tr><td>step183</td><td>72-판정 없는 행동 기준 채우기</td><td>TOOL</td><td><code>addMissing</code></td><td>I</td><td>step184</td><td>step169</td></tr>
 <tr><td>step184</td><td>72-판정 없는 예시 기준 채우기</td><td>TOOL</td><td><code>addMissing</code></td><td>I</td><td>step169</td><td>step169</td></tr>
