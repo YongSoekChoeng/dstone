@@ -115,7 +115,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		flow.put("scenarioLines", lines).put("verificationAll", verification);
 
 		flow.step("step155");
-		assertThat(flow.currentStepId()).isEqualTo("step35");
+		assertThat(flow.currentStepId()).isEqualTo("step176");
 		flow.jumpTo("step156");
 		flow.step("step156");
 		assertThat(flow.currentStepId()).isEqualTo("step164");
@@ -131,7 +131,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 	void 순서표가_없으면_바로_동작_검증으로_간다() {
 		WorkflowStepper flow = this.atStep("step152");
 		flow.step("step152");
-		assertThat(flow.currentStepId()).isEqualTo("step35");
+		assertThat(flow.currentStepId()).isEqualTo("step176");
 	}
 
 }

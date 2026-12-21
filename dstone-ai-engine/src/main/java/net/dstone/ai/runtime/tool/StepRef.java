@@ -21,8 +21,10 @@ import net.dstone.ai.common.consts.Constants;
  * @param executionId Workflow 실행 id(재현 실행이면 "replay-"로 시작)
  * @param stepId      step id
  * @param iteration   forEach 반복 순번(forEach가 아니면 null)
+ * @param itemId      forEach 항목이 맵이고 id 필드가 있을 때 그 값(없으면 null). 어느 항목을 맡은 호출인지 기록에 남기려는 값이라
+ *                    같은 step인지 가리는 equals·hashCode에는 넣지 않습니다
  */
-public record StepRef(String executionId, String stepId, Integer iteration) {
+public record StepRef(String executionId, String stepId, Integer iteration, String itemId) {
 
 	/** 재현 실행(runtime.replay)의 실행 id 앞에 붙는 말입니다. 이 호출은 격리 사본에서만 파일을 씁니다. */
 	public static final String REPLAY_PREFIX = "replay-";
@@ -30,21 +32,51 @@ public record StepRef(String executionId, String stepId, Integer iteration) {
 	/** forEach 반복을 도는 스레드가 지금 몇 번째인지 */
 	private static final ThreadLocal<Integer> ITERATION = new ThreadLocal<Integer>();
 
+	/** forEach 반복을 도는 스레드가 맡은 항목의 id(항목에 id가 없으면 비어 있음) */
+	private static final ThreadLocal<String> ITEM_ID = new ThreadLocal<String>();
+
+	public StepRef(String executionId, String stepId, Integer iteration) {
+		this(executionId, stepId, iteration, null);
+	}
+
 	public StepRef(String executionId, String stepId) {
-		this(executionId, stepId, null);
+		this(executionId, stepId, null, null);
+	}
+
+	/** 같은 실행·step·반복이면 같은 StepRef입니다(itemId는 덧붙인 정보라 견주지 않음). */
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof StepRef that && java.util.Objects.equals(this.executionId, that.executionId)
+			&& java.util.Objects.equals(this.stepId, that.stepId) && java.util.Objects.equals(this.iteration, that.iteration);
+	}
+
+	@Override
+	public int hashCode() {
+		return java.util.Objects.hash(this.executionId, this.stepId, this.iteration);
 	}
 
 	/** 지금 스레드의 forEach 순번을 담은 StepRef입니다. step 실행기가 씁니다. */
 	public static StepRef of(String executionId, String stepId) {
-		return new StepRef(executionId, stepId, ITERATION.get());
+		return new StepRef(executionId, stepId, ITERATION.get(), ITEM_ID.get());
 	}
 
 	/** 이 스레드가 forEach의 몇 번째 반복을 도는지 둡니다. null이면 지웁니다. */
 	public static void iterationOfThread(Integer iteration) {
+		iterationOfThread(iteration, null);
+	}
+
+	/** 순번과 함께 이번 항목의 id도 둡니다(항목에 id가 없으면 null). 순번이 null이면 둘 다 지웁니다. */
+	public static void iterationOfThread(Integer iteration, String itemId) {
 		if (iteration == null) {
 			ITERATION.remove();
+			ITEM_ID.remove();
+			return;
+		}
+		ITERATION.set(iteration);
+		if (itemId == null || itemId.isBlank()) {
+			ITEM_ID.remove();
 		} else {
-			ITERATION.set(iteration);
+			ITEM_ID.set(itemId);
 		}
 	}
 
@@ -76,6 +108,9 @@ public record StepRef(String executionId, String stepId, Integer iteration) {
 			if (stepRef.iteration() != null) {
 				context.put(Constants.Tool.CONTEXT_ITERATION, stepRef.iteration());
 			}
+			if (stepRef.itemId() != null) {
+				context.put(Constants.Tool.CONTEXT_ITEM_ID, stepRef.itemId());
+			}
 		}
 		return context;
 	}
@@ -95,7 +130,8 @@ public record StepRef(String executionId, String stepId, Integer iteration) {
 			return null;
 		}
 		Object iteration = toolContext.getContext().get(Constants.Tool.CONTEXT_ITERATION);
-		return new StepRef(executionId.toString(), stepId.toString(), iteration instanceof Integer number ? number : null);
+		Object itemId = toolContext.getContext().get(Constants.Tool.CONTEXT_ITEM_ID);
+		return new StepRef(executionId.toString(), stepId.toString(), iteration instanceof Integer number ? number : null, itemId == null ? null : itemId.toString());
 	}
 
 }

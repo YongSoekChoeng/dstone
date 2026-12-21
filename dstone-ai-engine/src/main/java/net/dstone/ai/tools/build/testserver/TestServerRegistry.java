@@ -30,7 +30,7 @@ import net.dstone.ai.runtime.tool.ToolCallCheck;
  *   값: {url, username, password, schema, description, control(테스트 드라이버 제어 파일)}
  *   별칭은 서버마다 다릅니다. 같은 이름의 DB를 다른 실행의 서버가 이미 쓰면 test-이름-2처럼 번호를 붙입니다.
  *   이름을 함께 쓰면 한 실행의 조회가 다른 실행의 서버로 갑니다.
- * - 테스트 DB에 dbWrite가 만든 재료(성공한 문장, 바뀐 행 수, 시각)를 별칭마다 쌓아 둡니다. 되돌리기(rollback)가 성공하면 비우므로
+ * - 테스트 DB에 dbWrite가 만든 재료(성공한 문장, 바뀐 행 수, 시각, 부른 step id와 forEach 항목 id)를 별칭마다 쌓아 둡니다. 되돌리기(rollback)가 성공하면 비우므로
  *   목록은 지금 DB에 남아 있는 재료입니다. 판정이 손으로 넣은 값 위에서 났는지 보는 쪽(testServerWrites)이 읽습니다.
  * - 테스트 서버를 띄운(또는 다시 받은) step은 그 step이 끝날 때까지 테스트 DB와 테스트 서버 화면만 보게 막습니다.
  *   원래 개발 DB에는 이번 테스트의 결과가 없고, 다른 서버 화면에서 누르면 원복되지 않기 때문입니다.
@@ -110,11 +110,29 @@ public class TestServerRegistry implements ToolCallCheck {
 	 * @param rows  바뀐 행 수(드라이버가 알려 준 글자 그대로)
 	 */
 	public void recordWrite(String alias, String sql, String rows) {
+		this.recordWrite(alias, sql, rows, null);
+	}
+
+	/**
+	 * <pre>
+	 * 성공한 쓰기 문장 하나를 그것을 부른 step과 함께 적어 둡니다.
+	 * step(step id)과, forEach 항목이 맵이고 id가 있으면 item(그 id)을 함께 남깁니다. 다음 회차가 같은 항목의 문장을 찾아 쓰게 하려는 것입니다.
+	 * </pre>
+	 *
+	 * @param stepRef 부른 step. Workflow 밖이면 null(step·item 없이 적음)
+	 */
+	public void recordWrite(String alias, String sql, String rows, StepRef stepRef) {
 		Map<String, Object> entry = new LinkedHashMap<String, Object>();
 		entry.put("alias", alias);
 		entry.put("sql", sql);
 		entry.put("rows", rows);
 		entry.put("at", OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString());
+		if (stepRef != null) {
+			entry.put("step", stepRef.stepId());
+			if (stepRef.itemId() != null) {
+				entry.put("item", stepRef.itemId());
+			}
+		}
 		this.writes.computeIfAbsent(alias, new java.util.function.Function<String, List<Map<String, Object>>>() {
 			@Override
 			public List<Map<String, Object>> apply(String key) {

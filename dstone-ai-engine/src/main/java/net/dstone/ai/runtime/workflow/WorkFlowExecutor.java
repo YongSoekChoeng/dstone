@@ -617,10 +617,11 @@ public class WorkFlowExecutor extends BaseObject {
 	 */
 	private CompletableFuture<StepOutcome> startIteration(StepDefinition step, WorkFlowExecution execution, Map<String, Object> variables, int index) {
 		final Integer iteration = Integer.valueOf(index);
+		final String itemId = variables != null && variables.get(StepDefinition.itemKeyOf(step)) instanceof Map<?, ?> item && item.get("id") != null ? String.valueOf(item.get("id")) : null;
 		return CompletableFuture.supplyAsync(new Supplier<StepOutcome>() {
 			@Override
 			public StepOutcome get() {
-				StepRef.iterationOfThread(iteration);
+				StepRef.iterationOfThread(iteration, itemId);
 				try {
 					return WorkFlowExecutor.this.call(step, execution, variables, NO_INPUT);
 				} finally {

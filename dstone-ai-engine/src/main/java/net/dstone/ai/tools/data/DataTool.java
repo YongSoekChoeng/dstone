@@ -21,6 +21,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   containsValue 목록에 그 값인 항목이 있으면 true, 없으면 false(routes로 길을 가를 때)
  *   countUp      되풀이 횟수를 센다. route가 한도 안이면 within, 다 쓰면 over(자동으로 고쳐 다시 시험하는 고리를 멈출 때)
  *   mergeByKey   지난 목록에 이번 목록을 key로 겹쳐 쌓는다(이번에 다시 보지 않은 항목은 지난 것이 남는다)
+ *   addMissing   기대 목록에는 있는데 대상 목록에 없는 key마다 기본 항목을 더한다(빠진 것을 빈칸으로 두지 않고 채울 때)
  *   checkData    값을 서로 맞춰 본다(중복, 빠진 것, 파일이 있는지). Agent가 낸 데이터가 앞뒤가 맞는지 사람에게 보이기 전에 확인할 때
  *
  * "없음", "한도를 다 씀"은 정상 결과라서 실패로 돌려주지 않습니다. 실패로 나누면 실행 이력에 실패가 남아 진짜 오류와 섞입니다.
@@ -176,6 +177,35 @@ public class DataTool {
 			throw new IllegalArgumentException("current는 목록이어야 합니다: " + current);
 		}
 		return DataLogic.mergeByKey(previous, items, key, mark, Boolean.TRUE.equals(overlay));
+	}
+
+	/**
+	 * <pre>
+	 * 기대 목록에는 있는데 대상 목록에 없는 key마다 기본 항목을 더해 돌려줍니다(규칙은 DataLogic.addMissing 참고).
+	 * 어느 항목이 빠졌는지 사람이나 Agent가 고르지 않고, 빠진 것을 기계로 채울 때 씁니다.
+	 *
+	 * YAML 예: 판정이 하나도 없는 기준을 '확인하지 않음'으로 채운다
+	 *   tool: addMissing
+	 *   with:
+	 *     list: ${state.results:}
+	 *     expected: ${state.criteria}
+	 *     key: id
+	 *     template: { result: BLOCKED }
+	 *     copy: { task: text }
+	 *   save: results
+	 * </pre>
+	 */
+	@ReplaySafe
+	@Tool(description = "expected(기대 목록)의 항목 가운데 list(대상 목록)에 같은 key가 없는 것마다 기본 항목을 더해 돌려준다. 대상 항목은 그대로 앞에 두고 빠진 항목을 뒤에 붙인다. "
+		+ "기본 항목은 key 필드(값은 기대 항목의 값), template(고정 필드 → 값), copy(대상필드 → 기대필드)로 만든다. expectedKey를 적으면 기대 항목에서 그 필드로 key 값을 읽는다. 목록이 비었으면 빈 목록으로 본다.")
+	public List<Object> addMissing(
+			@ToolParam(required = false, description = "대상 목록. 처음이면 비움") Object list,
+			@ToolParam(required = false, description = "기대 목록(이 key들이 대상 목록에 있어야 함)") Object expected,
+			@ToolParam(description = "대상 항목에서 같은 항목인지 가리는 필드") String key,
+			@ToolParam(required = false, description = "기대 항목에서 key에 해당하는 필드. 비우면 key와 같음") String expectedKey,
+			@ToolParam(required = false, description = "더하는 항목에 적을 고정 필드(필드 → 값)") Map<String, Object> template,
+			@ToolParam(required = false, description = "기대 항목에서 옮겨 올 필드(대상필드 → 기대필드)") Map<String, Object> copy) {
+		return DataLogic.addMissing(list, expected, key, expectedKey, template, copy);
 	}
 
 	/** 같은 것을 여러 번 판정한 목록에서 key마다 하나만 남깁니다(DataLogic.pickByKey). */

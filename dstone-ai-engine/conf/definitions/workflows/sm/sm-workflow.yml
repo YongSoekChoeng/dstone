@@ -22,7 +22,7 @@
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
 #                개발 뒤에 이 표를 한 줄씩 실행하는 Workflow는 sm-scenario-run입니다(동작 검증 앞에서 같은 방식으로 실행함).
 #   51~65  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86). 형식과 크기는 걸리면 같은 step의 fix로 고칩니다
-#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 순서표 한 줄씩 실행(step152~step155) → 동작 검증(step35) → 결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
+#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 순서표 한 줄씩 실행(step152~step155) → 지난 회차 확인용 재료 읽기(step176, 185, 177) → 동작 검증(행동별 step35, 나머지 step174, 답 잇기 step175) → 이번 회차 재료 적기(step178~181) → 결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 판정 없는 기준 채우기(step182~184) → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
 #   75~76  자동 수정      기동 실패 원인 확인(step30), 자동 수정(step34)
 #   77~81  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #   85     개발 승인(step19). [승인]이면 끝
@@ -59,11 +59,11 @@
 #   파일이 없으면 TOOL step이 실패하므로, 앞 step이 문서를 저장하지 못한 채 다음으로 넘어가지 않습니다.
 #   maxChars보다 큰 문서는 잘라 넘기지 않고 실패합니다. readFiles의 maxChars는 max-result-chars에 묶이지 않고,
 #   readFile step(step04, 10, 49)은 둘 중 작은 값까지입니다. 요구 명세 원본(JSON)은 state.spec에 값으로 있어 읽지 않습니다.
-#   상한: 설계서 100000, 나머지 60000. 설계서는 개발·자동 수정·검증 Agent의 입력에 통째로 들어가므로 모델의 컨텍스트에 맞춰 둔 값입니다.
-#   설계 뒤(step50)에 넘은 것을 먼저 잡고(fix가 한 번 줄임), 그래도 넘으면 읽기가 실패합니다(step14는 설계 승인으로, 자동 수정·검증은 개발 승인으로, 개발 step17은 실행 실패).
+#   상한: 설계서 100000, 나머지 60000. 설계서는 개발·자동 수정 Agent의 입력에 통째로 들어가므로 모델의 컨텍스트에 맞춰 둔 값입니다.
+#   설계 뒤(step50)에 넘은 것을 먼저 잡고(fix가 한 번 줄임), 그래도 넘으면 읽기가 실패합니다(step14는 설계 승인으로, 자동 수정은 개발 승인으로, 개발 step17은 실행 실패).
 #   재개발로 설계서가 커져도 읽기가 실패하지 않게, 개발 뒤(step86)에 크기를 보고 넘으면 한 번 줄입니다(step86의 fix, 결정마다 1번).
 #   설계서와 태스크아이템 목록은 files:의 묶음 docs입니다. 설계 승인 뒤 step14가 읽고, Agent가 문서를 고칠 수 있는 고리의 Agent step
-#   (개발 step17, 자동 수정 step34, 검증 step35)은 read: docs로 실행 직전에 다시 읽어 최신 내용을 받습니다(진행 기록의 "step id.read").
+#   (개발 step17, 자동 수정 step34)은 read: docs로 실행 직전에 다시 읽어 최신 내용을 받습니다(진행 기록의 "step id.read"). 검증(step35, 174)은 설계서를 내용이 아니라 파일 경로로 받아 Agent가 필요한 곳만 읽습니다.
 #
 # [사람의 결정] 승인 의견과 리뷰 판정은 엔진이 전달합니다. 읽는 법은 Skill handling-instructions에 있습니다.
 #   instruction: ${arrival:}    이 step으로 오게 만든 마지막 결정(승인 결정과 의견, 또는 리뷰 판정과 사유)
@@ -145,13 +145,24 @@
 #   DDL: 테스트 서버는 DDL을 실행하지 않습니다. step60이 DDL 문서의 테이블·컬럼과 INSERT(초기 데이터) 행이 개발 DB에 있는지 보고,
 #     없으면 step61에서 사람이 개발 DB에 반영한 뒤 승인합니다. 데이터가 없으면 화면 목록이 비어 검증이 아무것도 볼 수 없습니다.
 #   테스트 서버(step29): 리비전 + 개발 결과로 띄우고, 고객사 개발 DB는 커밋하지 않는 연결로 써서 실행이 멈추면 원복합니다.
-#     실행마다 하나라 step35·step34가 같은 서버를 받고, 다시 부르면 바뀐 파일만 반영합니다.
+#     실행마다 하나라 step35·step174·step34가 같은 서버를 받고, 다시 부르면 바뀐 파일만 반영합니다.
 #     기동 실패 원인이 개발 결과(code)면 자동 수정, 환경(environment)이면 사람에게 갑니다.
 #     띄울 수 없는 프로젝트(빌드된 리비전 없음, EJB·벤더 전용 기능, Tomcat·JDK 없음)는 통과로 치지 않고 이유(serverError)와 함께 개발 승인으로 갑니다.
-#   검증(step35): 요구 명세의 행동(B-ID)마다 확인 기준으로 PASS/FAIL/BLOCKED를 냅니다. 기준 id가 행동 ID라 결과 누적(step62)도 그것으로 쌓입니다. 사람이 개발 승인에서 알린 증상(developApproval.comment)은
-#     reported로 따로 넘겨 "사람이 알린 오류:" 기준으로 재현합니다. 결정 기록 전체(history) 속에서는 놓치기 쉽기 때문입니다.
-#     step40(fileChanges)이 지난 검증 뒤로 바뀐 파일을 알려 주어, 알린 증상 → 바뀐 파일의 기준 → 지난번에 안 된 기준 순으로 봅니다.
-#     결과 누적(step62): 검증 Agent는 이번에 확인한 기준만 답하고, mergeByKey가 기준 id로 state.verificationAll에 겹쳐 쌓습니다.
+#   검증(step35, 174, 175, 4.14.0): 한 대화가 모든 기준을 보지 않고 짧은 호출로 나눕니다. 같은 Agent(sm-verifier-agent)를 입력으로 두 모양으로 부릅니다.
+#     행동별(step35, forEach, sequential): 요구 명세 원본의 행동(state.spec.behaviors) 하나와 그 예시를 target으로 받아 확인 기준마다 PASS/FAIL/BLOCKED를 냅니다.
+#       기준 id가 행동 ID(예시는 예시 ID)라 결과 누적(step62)도 그것으로 쌓입니다. 순서표가 이미 판정한 기준(line_results)은 다시 열지 않고, 앞 호출들의 답은 earlier(${previous})로 받습니다.
+#       테스트 서버의 DB와 브라우저가 하나라 차례로 돕니다. 한 호출이 실패하면 거기서 멈추고 step163으로 갑니다.
+#     나머지(step174): target 없이 부릅니다. 사람이 개발 승인에서 알린 증상(developApproval.comment, reported)을 "사람이 알린 오류:" 기준으로 재현하고,
+#       설계서의 회귀 테스트 대상, 개발 뒤 코드 확인에서 찾은 것(code_findings), 환경 문제(environmentProblem)를 봅니다. 알릴 것이 없으면 빈 목록으로 답합니다.
+#       항상 부릅니다(건너뛰는 갈림을 기존 Tool로 만들 수 없음: reported는 글, code_findings는 객체, 회귀 대상은 설계서 속 절이고, 환경 문제는 행동별 답을 읽어야 압니다).
+#     답 잇기(step175): 행동별 답의 scenarios와 나머지의 scenarios를 한 목록(state.verifyScenarios)으로 이어 step62가 받습니다. environmentProblem은 나머지의 답(state.verification)에서 읽습니다.
+#     확인용 데이터 다시 쓰기(step176~181, 185, 4.15.0): 행동 호출이 확인에 필요한 데이터를 dbWrite로 만들면 엔진이 그 문장을 부른 step id와 행동 id(forEach 항목의 id)와 함께 적어 둡니다.
+#       step178~181이 이번 회차 것을 작업 폴더의 test-writes.json에 남기고(이번에 만들지 않은 행동의 지난 기록은 그대로 둠, 테스트 서버가 되돌아가기 전에), 다음 회차는 step176이 읽어 행동 호출에 prepared로 넘깁니다.
+#       행동 호출은 자기 행동의 prepared를 먼저 그대로 실행하고 모두 성공하면 데이터를 다시 조사하지 않습니다. 자동 수정 뒤처럼 서버가 되돌아가지 않은 채 다시 검증하면 이미 DB에 있는 문장은 또 실행하지 않도록 지금 적용된 재료(applied, step177)도 넘깁니다.
+#     판정 없는 기준 채우기(step182~184, 4.15.0): 모든 겹치기가 끝난 뒤 요구 명세의 행동과 예시 가운데 누적(verificationAll)에 한 번도 오르지 않은 id를 addMissing이 BLOCKED("판정하지 않았습니다")로 채웁니다.
+#       행동 호출이 예시만 답하고 행동 자체의 기준을 빼먹어도 기준이 사라지지 않게 하려는 것입니다(4.14.0 측정에서 3건).
+#     step40(fileChanges)이 지난 검증 뒤로 바뀐 파일을 알려 주어, 행동마다 바뀐 파일과 관계있는 기준 → 지난번에 안 된 기준 순으로 봅니다. 관계없는 지난 PASS는 열지 않습니다.
+#     결과 누적(step62): 검증 Agent의 호출들은 이번에 확인한 기준만 답하고, mergeByKey가 기준 id로 state.verificationAll에 겹쳐 쌓습니다.
 #     자동 수정과 다음 검증은 이 누적 결과를 받습니다. 회차마다 덮어쓰면 한 번 짧게 답했을 때 지난 PASS가 사라져 전부 다시 확인하게 됩니다.
 #     테스트 환경 탓인 실패는 BLOCKED로 내고 고치지 않습니다(Skill test-environment).
 #   자동 수정(step34): FAIL이 있으면 고칩니다. 사람의 결정 하나마다 최대 2번이고, 사람이 새로 시키면 다시 2번입니다(step34의 limit).
@@ -223,7 +234,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.13.0
+version: 4.15.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1557,7 +1568,7 @@ steps:
         요청에 없는데 처리 내용이 달라진 경우: ${state.sideEffectContent:}
         요청하지 않은 동작 변화를 확인하지 못했습니다(사유): ${state.sideEffectError:}
         확인 안 된 것(마지막 서버 검증 기준. 승인하기 전에 직접 확인하세요): ${state.verifyGaps.notices:}
-        동작 검증을 끝내지 못함(이번 개발 결과를 확인한 것이 없습니다): ${state.verificationError:}
+        동작 검증을 끝내지 못함(끝내지 못한 부분은 확인한 결과가 없습니다): ${state.verificationError:}
         환경 때문에 확인하지 못함(마지막 서버 검증): ${state.verification.environmentProblem:}
         테스트 서버 기동 실패(마지막 시도): ${state.serverError:}
         컴파일 오류: ${state.compileError:}
@@ -1809,7 +1820,7 @@ steps:
     limit:
       max: 1
       scope: ${decisions:}
-      over: step35
+      over: step176
     with:
       fileFullPath: ${input}/${state.now}/03-4.testscenario.md
       heading: 확인 순서표
@@ -1829,7 +1840,7 @@ steps:
     clear:
       - scenarioRecords
     next: step153
-    onFailure: step35
+    onFailure: step176
 
   - id: step153
     name: 70-확인 순서표 모양 확인
@@ -1847,8 +1858,8 @@ steps:
     save: scenarioRowsCheck
     routes:
       ok: step154
-      problem: step35
-    onFailure: step35
+      problem: step176
+    onFailure: step176
 
   - id: step154
     name: 70-확인 순서표 한 줄씩 실행
@@ -1886,8 +1897,8 @@ steps:
       prepareField: item.kind
       prepareValue: 준비
     save: scenarioRecords
-    next: step35
-    onFailure: step35
+    next: step176
+    onFailure: step176
 
   - id: step30
     name: 75-기동 실패가 개발 결과 탓인지
@@ -1943,30 +1954,173 @@ steps:
       unchanged: step19
     onFailure: step18
 
+  # 지난 회차가 확인용 데이터를 만든 SQL을 읽습니다(4.15.0). 파일은 동작 검증이 끝난 뒤 step181이 적습니다. 처음이라 파일이 없으면 빈 값으로 두고 이어 갑니다.
+  - id: step176
+    name: 70-지난 회차 확인용 재료 기록 읽기
+    type: TOOL
+    tool: readJson
+    clear:
+      - preparedRaw
+    with:
+      filePath: ${input}/${state.now}/test-writes.json
+    save: preparedRaw
+    next: step185
+    onFailure: step185
+
+  # readJson은 파일이 없으면 실패 값({success: false, message})을 돌려줍니다. 목록만 남겨 Agent에게 실패 값이 가지 않게 합니다.
+  - id: step185
+    name: 70-지난 회차 재료 기록 목록만 남기기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.preparedRaw:}
+    save: preparedPrev
+    next: step177
+    onFailure: step177
+
+  # 테스트 서버의 데이터는 승인을 기다릴 때만 되돌아가므로, 자동 수정 뒤 바로 다시 검증하면 앞 회차가 만든 재료가 DB에 그대로 있습니다.
+  # 이미 적용된 문장을 또 실행하지 않도록 지금 남은 재료를 함께 넘깁니다.
+  - id: step177
+    name: 70-지금 DB에 적용된 재료 읽기
+    type: TOOL
+    tool: testServerWrites
+    clear:
+      - appliedWrites
+    with:
+      projectId: ${state.projectId}
+      revision: ${state.projectRevision.revision:}
+    save: appliedWrites
+    next: step35
+    onFailure: step35
+
+  # 동작 검증은 행동 하나마다 짧은 호출로 차례로 돕니다(4.14.0). 한 대화가 모든 기준을 보면 라운드마다 앞 대화를 다시 읽어 끝 무렵에는 한 라운드가
+  # 13만 토큰이 되고, 앞에서 정한 것을 놓쳐 맴돌았습니다. 테스트 서버의 DB와 브라우저는 하나라 sequential입니다.
+  # 앞 호출들의 답(${previous})으로 앞 호출이 만든 재료와 환경 문제를 압니다. 순서표 판정(line_results)은 행동 구분 없이 모두 넘기고, Agent가 자기 행동과 예시 것만 봅니다.
+  # 설계서와 요구 명세는 내용이 아니라 파일 경로로 넘기고 Agent가 필요한 곳만 읽습니다.
+  # 한 호출이라도 실패하면 거기서 멈추고 step163으로 갑니다(검증 중 적어 둔 결과만 건짐).
   - id: step35
-    name: 71-동작 검증
+    name: 71-동작 검증(행동별)
     type: AGENT
     agent: sm-verifier-agent
-    read: docs
+    forEach: ${state.spec.behaviors}
+    sequential: true
+    clear:
+      - verification
     with:
       base_dir: ${input}/${state.now}
       source_dir: ${state.projectRevision.sourceRoot}
       project_id: ${state.projectId}
       revision: ${state.projectRevision.revision:}
-      requirement: ${state.requirement}
-      design: ${state.docs.design}
+      requirement_file: ${input}/${state.now}/01.customer_requirement.md
+      design_file: ${input}/${state.now}/03-1.design.md
+      target: ${item}
+      history: ${decisions:}
+      previous: ${state.verificationAll:}
+      changes: ${state.workChanges.summary:}
+      line_results: ${state.scenarioRecords:}
+      earlier: ${previous}
+      prepared: ${state.preparedPrev:}
+      applied: ${state.appliedWrites:}
+      records_file: ${input}/${state.now}/verification-records.json
+    save: verifyAnswers
+    saveError: verificationError
+    next: step174
+    onFailure: step163
+
+  # 행동으로 나눌 수 없는 것(사람이 알린 오류, 회귀 테스트 대상, 코드 확인에서 찾은 것, 환경 문제)을 한 번 봅니다.
+  # 알릴 것이 없으면 빈 목록으로 바로 답합니다. 실패해도 행동별 답은 남기고 이어 갑니다.
+  - id: step174
+    name: 71-동작 검증(나머지)
+    type: AGENT
+    agent: sm-verifier-agent
+    with:
+      base_dir: ${input}/${state.now}
+      source_dir: ${state.projectRevision.sourceRoot}
+      project_id: ${state.projectId}
+      revision: ${state.projectRevision.revision:}
+      requirement_file: ${input}/${state.now}/01.customer_requirement.md
+      design_file: ${input}/${state.now}/03-1.design.md
       history: ${decisions:}
       reported: ${state.developApproval.comment:}
       previous: ${state.verificationAll:}
       changes: ${state.workChanges.summary:}
-      line_results: ${state.scenarioRecords:}
+      earlier: ${state.verifyAnswers:}
       # cases만 넘기면 안 됩니다. 빠진 처리를 대조표(copies)에만 적고 cases로 옮기지 않은 답이 있었습니다(4.11.0, 4번 중 1번).
       code_findings: ${state.sideEffect:}
       records_file: ${input}/${state.now}/verification-records.json
     save: verification
     saveError: verificationError
-    next: step62
+    next: step175
+    onFailure: step175
+
+  # 행동별 답의 scenarios와 나머지의 scenarios를 한 목록으로 잇습니다. 결과 누적(step62)이 이 목록을 받습니다.
+  - id: step175
+    name: 71-동작 검증 답 잇기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.verifyAnswers:}
+          pick: scenarios
+          spread: true
+        - list: ${state.verification.scenarios:}
+    save: verifyScenarios
+    next: step178
     onFailure: step163
+
+ 
+  # 이번 회차에 행동별 호출(step35)이 만든 재료 SQL을 작업 폴더에 남깁니다(4.15.0). 테스트 서버는 승인을 기다릴 때 되돌아가므로 그 전에 적어야 합니다.
+  # 다음 회차의 같은 행동 호출이 이 SQL을 먼저 그대로 실행해, 데이터를 다시 조사하지 않게 하려는 것입니다.
+  # 이번 회차에 만들지 않은 행동의 지난 기록은 그대로 두고, 이번에 만든 행동은 이번 기록으로 바꿉니다. 실패한 쓰기는 기록에 없습니다.
+  # 이 네 step이 실패해도 검증은 이어 갑니다.
+  - id: step178
+    name: 71-이번 회차 확인용 재료 읽기
+    type: TOOL
+    tool: testServerWrites
+    with:
+      projectId: ${state.projectId}
+      revision: ${state.projectRevision.revision:}
+    save: roundWrites
+    next: step179
+    onFailure: step62
+
+  - id: step179
+    name: 71-행동별 호출이 만든 재료만 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.roundWrites:}
+      where:
+        step: step35
+    save: roundPrepared
+    next: step180
+    onFailure: step62
+
+  - id: step180
+    name: 71-지난 기록과 합치기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.preparedPrev:}
+          notIn:
+            item: ${state.roundPrepared:}
+          notInField: item
+        - list: ${state.roundPrepared:}
+    save: preparedMerged
+    next: step181
+    onFailure: step62
+
+  - id: step181
+    name: 71-확인용 재료 기록 저장
+    type: TOOL
+    tool: writeJson
+    with:
+      filePath: ${input}/${state.now}/test-writes.json
+      data: ${state.preparedMerged}
+    next: step62
+    onFailure: step62
 
   - id: step62
     name: 72-검증 결과 누적
@@ -1974,7 +2128,7 @@ steps:
     tool: mergeByKey
     with:
       previous: ${state.verificationAll:}
-      current: ${state.verification.scenarios}
+      current: ${state.verifyScenarios}
       key: id
       mark: carried
     save: verificationAll
@@ -2015,6 +2169,58 @@ steps:
       previous: ${state.verificationAll:}
       current: ${state.verificationRecords}
       key: id
+    save: verificationAll
+    next: step182
+    onFailure: step182
+
+  # 어느 판정에도 오른 적 없는 기준을 BLOCKED로 채웁니다(4.15.0). 행동 호출이 예시만 답하고 행동 자체의 기준을 빼먹어도
+  # 기준이 조용히 사라지지 않게 합니다. 기대 기준은 요구 명세의 행동(id, check)과 그 예시(id, expect)입니다.
+  # 다시 검증하는 회차는 지난 결과가 누적에 있으므로 정말 한 번도 판정되지 않은 것만 채워집니다.
+  - id: step182
+    name: 72-기대 기준 가운데 예시 모으기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.spec.behaviors:}
+          pick: examples
+          spread: true
+    save: expectedExamples
+    next: step183
+    onFailure: step169
+
+  - id: step183
+    name: 72-판정 없는 행동 기준 채우기
+    type: TOOL
+    tool: addMissing
+    with:
+      list: ${state.verificationAll:}
+      expected: ${state.spec.behaviors:}
+      key: id
+      template:
+        result: BLOCKED
+        blockedReason: 동작 검증이 이 기준을 판정하지 않았습니다
+        remedy: 다시 검증하거나 사람이 직접 확인해야 합니다
+      copy:
+        task: check
+    save: verificationAll
+    next: step184
+    onFailure: step169
+
+  - id: step184
+    name: 72-판정 없는 예시 기준 채우기
+    type: TOOL
+    tool: addMissing
+    with:
+      list: ${state.verificationAll:}
+      expected: ${state.expectedExamples:}
+      key: id
+      template:
+        result: BLOCKED
+        blockedReason: 동작 검증이 이 기준을 판정하지 않았습니다
+        remedy: 다시 검증하거나 사람이 직접 확인해야 합니다
+      copy:
+        task: expect
     save: verificationAll
     next: step169
     onFailure: step169
@@ -2736,13 +2942,22 @@ state:
   scenarioAnswers: 줄마다 줄 Agent의 답(step154)
   scenarioLines: 줄마다 {item, input, result, error, success}(step154)
   scenarioRecords: 순서표 결과를 행동마다 모은 판정(step155. 누적에 겹친 뒤 step124가 비움)
-  verification: 이번 동작 검증(step35)의 답(이번에 확인한 기준만)
+  verification: 이번 동작 검증 나머지 호출(step174)의 답({scenarios, environmentProblem}. 환경 문제는 개발 승인 화면에 보임)
+  verifyAnswers: 동작 검증 행동별 호출(step35)의 답 목록(행동마다 {scenarios, environmentProblem})
+  verifyScenarios: 행동별 답과 나머지 답의 scenarios를 이은 목록(step175). 결과 누적(step62)이 받음
   verificationOpen: verificationAll 가운데 PASS가 아닌 것(step65). 개발 Agent에 넘긴다
   devBefore: 개발 전 dev-resources의 파일 상태(step70, fileChanges 결과)
   devChanges: 개발이 바꾼 dev-resources 파일(step66, fileChanges 결과. route는 first, changed, unchanged)
   noChangeApproval: 코드 수정 없음 승인(step69)의 결정
   verificationAll: 기준마다 마지막 판정을 모은 동작 검증 결과(step62. carried가 true면 마지막 회차에 다시 보지 않은 것. 개발 폴더를 새로 만들 때 step16의 clear가 비움)
-  verificationError: 동작 검증 Agent가 끝내지 못한 이유
+  verificationError: 동작 검증 Agent(행동별 step35 또는 나머지 step174)가 끝내지 못한 이유
+  preparedRaw: 작업 폴더의 test-writes.json을 읽은 그대로(step176. 파일이 없으면 실패 값)
+  preparedPrev: 지난 회차가 확인용 데이터를 만든 SQL 기록 목록(step185. 파일이 없으면 빈 목록)
+  appliedWrites: 지금 테스트 서버 DB에 이미 적용돼 있는 재료 문장(step177, testServerWrites)
+  roundWrites: 이번 회차까지 테스트 서버 DB에 남은 재료 문장(step178)
+  roundPrepared: 그 가운데 행동별 호출(step35)이 만든 것({alias, sql, rows, at, step, item}, step179)
+  preparedMerged: 지난 기록에 이번 기록을 합친 목록(step180). step181이 test-writes.json에 적음
+  expectedExamples: 요구 명세 행동의 예시를 한 목록으로 편 것(step182). 판정 없는 기준 채우기(step184)가 씀
   autoFix: 자동 수정(step34)이 돌려준 답
   verificationRecords: 검증 Agent가 확인할 때마다 적어 둔 결과(step163, takeRecords)
   reviewTargets: 이번 회차에 PASS로 판정된 기준(step169. 지난 회차에서 넘어온 PASS는 뺌)

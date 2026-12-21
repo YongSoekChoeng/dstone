@@ -330,7 +330,19 @@ end
 subgraph I[&quot;I. 자동 검증·수정&quot;]
 step40[&quot;step40 · 69&lt;br/&gt;검증 전 바뀐 파일 확인(서버 기동 전)&lt;br/&gt;fileChanges&quot;]:::tool
 step29[&quot;step29 · 70&lt;br/&gt;테스트 서버 기동 확인&lt;br/&gt;startTestServer&quot;]:::tool
-step35(&quot;step35 · 71&lt;br/&gt;동작 검증&lt;br/&gt;sm-verifier-agent&quot;):::agent
+step176[&quot;step176 · 70&lt;br/&gt;지난 회차 확인용 재료 기록 읽기&lt;br/&gt;readJson&quot;]:::tool
+step185[&quot;step185 · 70&lt;br/&gt;지난 회차 재료 기록 목록만 남기기&lt;br/&gt;joinLists&quot;]:::tool
+step177[&quot;step177 · 70&lt;br/&gt;지금 DB에 적용된 재료 읽기&lt;br/&gt;testServerWrites&quot;]:::tool
+step35(&quot;step35 · 71&lt;br/&gt;동작 검증(행동별)&lt;br/&gt;sm-verifier-agent&quot;):::agent
+step174(&quot;step174 · 71&lt;br/&gt;동작 검증(나머지)&lt;br/&gt;sm-verifier-agent&quot;):::agent
+step175[&quot;step175 · 71&lt;br/&gt;동작 검증 답 잇기&lt;br/&gt;joinLists&quot;]:::tool
+step178[&quot;step178 · 71&lt;br/&gt;이번 회차 확인용 재료 읽기&lt;br/&gt;testServerWrites&quot;]:::tool
+step179[&quot;step179 · 71&lt;br/&gt;행동별 호출이 만든 재료만 고르기&lt;br/&gt;filterList&quot;]:::tool
+step180[&quot;step180 · 71&lt;br/&gt;지난 기록과 합치기&lt;br/&gt;joinLists&quot;]:::tool
+step181[&quot;step181 · 71&lt;br/&gt;확인용 재료 기록 저장&lt;br/&gt;writeJson&quot;]:::tool
+step182[&quot;step182 · 72&lt;br/&gt;기대 기준 가운데 예시 모으기&lt;br/&gt;joinLists&quot;]:::tool
+step183[&quot;step183 · 72&lt;br/&gt;판정 없는 행동 기준 채우기&lt;br/&gt;addMissing&quot;]:::tool
+step184[&quot;step184 · 72&lt;br/&gt;판정 없는 예시 기준 채우기&lt;br/&gt;addMissing&quot;]:::tool
 step62[&quot;step62 · 72&lt;br/&gt;검증 결과 누적&lt;br/&gt;mergeByKey&quot;]:::tool
 step124[&quot;step124&lt;br/&gt;동작 검증에서 확인 안 된 것 모으기&lt;br/&gt;checkData&quot;]:::tool
 step36[[&quot;step36 · 74&lt;br/&gt;실패한 완료 기준이 있는지&lt;br/&gt;containsValue&quot;]]:::route
@@ -463,7 +475,11 @@ step43 -.-&gt;|&quot;실패 · 한도 초과&quot;| step40
 step64 --&gt;|&quot;승인(개발진행, 서버 검증)&quot;| step40
 step64 --&gt;|&quot;승인(개발진행, 기본 검증)&quot;| step19
 step64 -.-&gt;|&quot;실패&quot;| step40
-step29 --&gt; step35
+step29 --&gt; step176
+step176 --&gt; step185
+step176 -.-&gt;|&quot;실패&quot;| step185
+step185 --&gt; step177
+step177 --&gt; step35
 step29 -.-&gt;|&quot;실패&quot;| step30
 step30 --&gt;|&quot;true&quot;| step34
 step30 --&gt;|&quot;false&quot;| step19
@@ -471,7 +487,15 @@ step30 -.-&gt;|&quot;실패&quot;| step19
 step34 --&gt; step18
 step34 -.-&gt;|&quot;실패&quot;| step131
 step34 -.-&gt;|&quot;한도 초과&quot;| step19
-step35 --&gt; step62
+step35 --&gt; step174
+step174 --&gt; step175
+step175 --&gt; step178
+step178 --&gt; step179
+step179 --&gt; step180
+step180 --&gt; step181
+step181 --&gt; step62
+step182 --&gt; step183
+step183 --&gt; step184
 step35 -.-&gt;|&quot;실패&quot;| step19
 step62 --&gt; step124
 step62 -.-&gt;|&quot;실패&quot;| step19
@@ -1556,16 +1580,40 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <div class="diagram"><pre class="mermaid">flowchart TD
 step40[&quot;step40 · 69&lt;br/&gt;검증 전 바뀐 파일 확인(서버 기동 전)&lt;br/&gt;fileChanges&quot;]:::tool
 step29[&quot;step29 · 70&lt;br/&gt;테스트 서버 기동 확인&lt;br/&gt;startTestServer&quot;]:::tool
-step35(&quot;step35 · 71&lt;br/&gt;동작 검증&lt;br/&gt;sm-verifier-agent&quot;):::agent
+step176[&quot;step176 · 70&lt;br/&gt;지난 회차 확인용 재료 기록 읽기&lt;br/&gt;readJson&quot;]:::tool
+step185[&quot;step185 · 70&lt;br/&gt;지난 회차 재료 기록 목록만 남기기&lt;br/&gt;joinLists&quot;]:::tool
+step177[&quot;step177 · 70&lt;br/&gt;지금 DB에 적용된 재료 읽기&lt;br/&gt;testServerWrites&quot;]:::tool
+step35(&quot;step35 · 71&lt;br/&gt;동작 검증(행동별)&lt;br/&gt;sm-verifier-agent&quot;):::agent
+step174(&quot;step174 · 71&lt;br/&gt;동작 검증(나머지)&lt;br/&gt;sm-verifier-agent&quot;):::agent
+step175[&quot;step175 · 71&lt;br/&gt;동작 검증 답 잇기&lt;br/&gt;joinLists&quot;]:::tool
+step178[&quot;step178 · 71&lt;br/&gt;이번 회차 확인용 재료 읽기&lt;br/&gt;testServerWrites&quot;]:::tool
+step179[&quot;step179 · 71&lt;br/&gt;행동별 호출이 만든 재료만 고르기&lt;br/&gt;filterList&quot;]:::tool
+step180[&quot;step180 · 71&lt;br/&gt;지난 기록과 합치기&lt;br/&gt;joinLists&quot;]:::tool
+step181[&quot;step181 · 71&lt;br/&gt;확인용 재료 기록 저장&lt;br/&gt;writeJson&quot;]:::tool
+step182[&quot;step182 · 72&lt;br/&gt;기대 기준 가운데 예시 모으기&lt;br/&gt;joinLists&quot;]:::tool
+step183[&quot;step183 · 72&lt;br/&gt;판정 없는 행동 기준 채우기&lt;br/&gt;addMissing&quot;]:::tool
+step184[&quot;step184 · 72&lt;br/&gt;판정 없는 예시 기준 채우기&lt;br/&gt;addMissing&quot;]:::tool
 step62[&quot;step62 · 72&lt;br/&gt;검증 결과 누적&lt;br/&gt;mergeByKey&quot;]:::tool
 step124[&quot;step124&lt;br/&gt;동작 검증에서 확인 안 된 것 모으기&lt;br/&gt;checkData&quot;]:::tool
 step36[[&quot;step36 · 74&lt;br/&gt;실패한 완료 기준이 있는지&lt;br/&gt;containsValue&quot;]]:::route
 step30[[&quot;step30 · 75&lt;br/&gt;기동 실패가 개발 결과 탓인지&lt;br/&gt;containsValue&quot;]]:::route
 step34(&quot;step34 · 76&lt;br/&gt;자동 수정&lt;br/&gt;sm-auto-fix-agent&quot;):::agent
 step40 --&gt; step29
-step29 --&gt; step35
+step29 --&gt; step176
+step176 --&gt; step185
+step176 -.-&gt;|&quot;실패&quot;| step185
+step185 --&gt; step177
+step177 --&gt; step35
 step29 -.-&gt;|&quot;실패&quot;| step30
-step35 --&gt; step62
+step35 --&gt; step174
+step174 --&gt; step175
+step175 --&gt; step178
+step178 --&gt; step179
+step179 --&gt; step180
+step180 --&gt; step181
+step181 --&gt; step62
+step182 --&gt; step183
+step183 --&gt; step184
 step35 -.-&gt;|&quot;실패&quot;| x_step19
 step62 --&gt; step124
 step62 -.-&gt;|&quot;실패&quot;| x_step19
@@ -1640,19 +1688,54 @@ step34의 <code>limit</code>이 <strong>사람의 결정 하나마다 최대 2�
 <tr><td><code>code</code></td><td>개발 결과 때문에 빌드·기동 실패 (컴파일 오류, 잘못된 DDL, 빈 설정 등)</td><td>자동 수정</td></tr>
 <tr><td><code>environment</code></td><td>EJB·벤더 전용 기능, Tomcat·JDK 없음, DB URL을 찾지 못함 등</td><td>사람에게 (이유는 <code>serverError</code>)</td></tr>
 </table></div>
-<h4 id="step35--41-동작-검증">step35 · <code>71-동작 검증</code></h4>
+<h4 id="step35--41-동작-검증">step35 · <code>71-동작 검증(행동별)</code></h4>
 <div class="wrap"><table>
 <tr><th>항목</th><th>내용</th></tr>
-<tr><td>종류</td><td>AGENT — <code>sm-verifier-agent</code> (3.10.0), <code>reasoning: medium</code>, Tool 한도 120</td></tr>
-<tr><td>받는 값</td><td><code>base_dir</code>, <code>source_dir</code>, <code>project_id</code>, <code>revision</code>, <code>requirement</code>(완료 기준), <code>design</code>(확인 방법), <code>history</code>, <code>reported: ${state.developApproval.comment:}</code>, <code>previous: ${state.verificationAll:}</code>, <code>changes: ${state.workChanges.summary:}</code>, <code>line_results: ${state.scenarioRecords:}</code>, <code>code_findings: ${state.sideEffect:}</code>(개발 뒤 코드 확인에서 찾은 것), <code>records_file</code></td></tr>
-<tr><td>남기는 값</td><td><code>verification</code> (<code>scenarios[]</code>: <code>{id, task, result, steps, evidence}</code>, BLOCKED면 <code>blockedReason</code>·<code>remedy</code>도 내고 <code>evidence</code>는 비울 수 있다. 이번에 확인한 기준만. 환경 문제로 확인이 거의 막히면 <code>environmentProblem</code>) / 실패하면 <code>verificationError</code></td></tr>
-<tr><td>다음</td><td>step62 / 실패 → step19</td></tr>
+<tr><td>종류</td><td>AGENT(<code>forEach: ${state.spec.behaviors}</code>, <code>sequential: true</code>) — <code>sm-verifier-agent</code> (4.1.0), <code>reasoning: medium</code>, Tool 한도 140. 행동 하나마다 한 번 부른다. 테스트 서버의 DB와 브라우저가 하나라 차례로 돌고, 한 호출이 실패하면 거기서 멈춘다</td></tr>
+<tr><td>받는 값</td><td><code>base_dir</code>, <code>source_dir</code>, <code>project_id</code>, <code>revision</code>, <code>requirement_file</code>(명세 문서 경로), <code>design_file</code>(설계서 경로. 필요한 곳만 읽는다), <code>target: ${item}</code>(행동 하나), <code>history</code>, <code>previous: ${state.verificationAll:}</code>, <code>changes: ${state.workChanges.summary:}</code>, <code>line_results: ${state.scenarioRecords:}</code>(순서표 판정. 자기 행동과 예시의 것만 본다), <code>earlier: ${previous}</code>(앞 호출들의 답), <code>prepared: ${state.preparedPrev:}</code>(지난 회차의 재료 SQL. 자기 행동의 것만 본다), <code>applied: ${state.appliedWrites:}</code>(지금 DB에 이미 있는 재료), <code>records_file</code></td></tr>
+<tr><td>남기는 값</td><td><code>verifyAnswers</code> (행동마다 한 답 <code>{scenarios[], environmentProblem}</code>. <code>scenarios[]</code>: <code>{id, task, result, steps, evidence}</code>, BLOCKED면 <code>blockedReason</code>·<code>remedy</code>도 내고 <code>evidence</code>는 비울 수 있다. 다시 확인할 기준이 없으면 빈 목록) / 실패하면 <code>verificationError</code></td></tr>
+<tr><td>다음</td><td>step174 / 실패 → step163</td></tr>
 <tr><td>중단됐을 때</td><td><code>execution.salvage: true</code>. 같은 호출 되풀이로 중단되거나 마지막 답이 JSON이 아니면, Tool 없이 한 번 더 불러 그때까지의 Tool 기록으로 답을 만든다. 못 본 기준은 BLOCKED로 남는다</td></tr>
 <tr><td>쓸 수 있는 Tool</td><td><code>startTestServer</code>, 파일 읽기·검색(<code>readFileTail</code> 포함), DB 조회 3종, 재료 쓰기 <code>dbWrite</code>(테스트 서버 DB에만, 커밋하지 않음), <code>browser_*</code> 13종 (Playwright MCP). <code>stopTestServer</code>는 주지 않는다(서버는 엔진이 내림)</td></tr>
-<tr><td>꼭 해야 하는 것</td><td><code>startTestServer</code>를 부르고, 화면을 실제로 열어야 한다(<code>requiredTools</code>). 서버를 띄우기 전에는 DB 조회와 브라우저가 막힌다(<code>toolPrerequisites</code>)</td></tr>
+<tr><td>꼭 해야 하는 것</td><td>서버를 띄우기 전에는 DB 조회와 브라우저가 막힌다(<code>toolPrerequisites</code>). 순서표가 이미 판정한 행동은 화면을 열지 않고 바로 답하므로 <code>requiredTools</code>는 두지 않는다(4.0.0)</td></tr>
 <tr><td>Skill</td><td>preload <code>test-environment</code>, <code>browser-testing</code> / allowed <code>projects/${input.project_id}/**</code></td></tr>
 </table></div>
 <p><code>reported</code>(사람이 개발 승인에서 마지막으로 알린 증상)가 있으면 scenarios 맨 앞에 알린 것 한 건마다 &quot;사람이 알린 오류: …&quot; 기준(id <code>알린 오류-1</code>, <code>알린 오류-2</code> …)을 두고 가장 먼저 재현한다. 다른 기준이 PASS라는 것만으로 이 줄을 PASS로 내지 않는다. 목록·조회 기준은 화면에 행이 보여야 PASS이고, 비었으면 테스트 DB와 견줘 DB에도 없으면 BLOCKED(데이터 없음), DB에는 있는데 화면에 없으면 FAIL이다(2.2.0, 실행 0fb4c669).</p>
+<h4 id="step174-71-동작-검증-나머지">step174 · <code>71-동작 검증(나머지)</code></h4>
+<div class="wrap"><table>
+<tr><th>항목</th><th>내용</th></tr>
+<tr><td>종류</td><td>AGENT — <code>sm-verifier-agent</code>를 <code>target</code> 없이 한 번 부른다</td></tr>
+<tr><td>맡는 것</td><td>사람이 알린 오류(<code>reported</code>, id <code>알린 오류-n</code>), 설계서의 회귀 테스트 대상(<code>회귀-n</code>), 코드 확인에서 찾은 것(<code>code_findings</code>, <code>발견-n</code>), 환경 문제(<code>environmentProblem</code>). 알릴 것이 없으면 빈 목록</td></tr>
+<tr><td>받는 값</td><td>step35의 값 가운데 <code>target</code>·<code>line_results</code> 없이, <code>reported: ${state.developApproval.comment:}</code>, <code>code_findings: ${state.sideEffect:}</code>, <code>earlier: ${state.verifyAnswers:}</code></td></tr>
+<tr><td>남기는 값</td><td><code>verification</code> (<code>{scenarios[], environmentProblem}</code>) / 실패하면 <code>verificationError</code></td></tr>
+<tr><td>다음</td><td>step175 / 실패 → step175 (행동별 답은 남긴다)</td></tr>
+<tr><td>항상 부르는 이유</td><td>건너뛰는 갈림을 기존 Tool로 만들 수 없다. 알린 증상은 글, 코드 확인은 객체, 회귀 대상은 설계서 속 절이고, 환경 문제는 행동별 답을 읽어야 안다</td></tr>
+</table></div>
+<h4 id="step175-71-동작-검증-답-잇기">step175 · <code>71-동작 검증 답 잇기</code></h4>
+<div class="wrap"><table>
+<tr><th>항목</th><th>내용</th></tr>
+<tr><td>종류</td><td>TOOL — <code>joinLists</code></td></tr>
+<tr><td>하는 일</td><td>행동별 답(<code>verifyAnswers</code>)의 <code>scenarios</code>를 펼쳐 잇고 뒤에 나머지의 <code>verification.scenarios</code>를 붙인다</td></tr>
+<tr><td>남기는 값</td><td><code>verifyScenarios</code></td></tr>
+<tr><td>다음</td><td>step178 / 실패 → step163</td></tr>
+</table></div>
+<h4 id="step178-71-확인용-재료-sql-남기기">step176·185·177, step178~181 · 확인용 재료 SQL 읽기와 남기기 (4.15.0)</h4>
+<div class="wrap"><table>
+<tr><th>항목</th><th>내용</th></tr>
+<tr><td>왜</td><td>확인용 데이터를 만드는 조사(조회와 소스 검색)가 동작 검증 시간을 가장 많이 썼다. 지난 회차가 성공한 SQL을 남겨 두었다가 이번 회차의 같은 행동 호출이 먼저 그대로 실행한다</td></tr>
+<tr><td>기록하는 것</td><td>엔진이 <code>dbWrite</code>가 성공한 문장을 <code>{alias, sql, rows, at, step, item}</code>로 적는다. <code>step</code>은 부른 step id, <code>item</code>은 forEach 항목이 맵이고 <code>id</code>가 있을 때 그 값(여기서는 행동 id)이다. 실패한 쓰기는 기록에 없다</td></tr>
+<tr><td>step176·185</td><td>동작 검증 앞에서 작업 폴더의 <code>test-writes.json</code>을 읽어 <code>preparedPrev</code>(목록)에 둔다. 파일이 없으면 빈 목록이다</td></tr>
+<tr><td>step177</td><td>지금 DB에 이미 적용된 재료 문장을 <code>appliedWrites</code>로 읽는다. 테스트 서버는 승인을 기다릴 때만 되돌아가므로 자동 수정 뒤 바로 다시 검증하면 앞 회차의 재료가 그대로 있다. 행동 호출은 이 목록에 있는 문장을 다시 실행하지 않는다</td></tr>
+<tr><td>step178~181</td><td>답 잇기 뒤, 서버가 되돌아가기 전에 이번 회차의 재료 문장을 읽고(178) 행동별 호출(step35)이 만든 것만 골라(179) 지난 기록과 합쳐(180, 이번에 만들지 않은 행동의 지난 기록은 남김) 파일에 적는다(181). 모두 실패해도 검증은 이어 간다(step62로)</td></tr>
+<tr><td>행동 호출이 하는 일</td><td><code>prepared</code>(이 행동의 것)를 조사 전에 쓴 순서대로 <code>dbWrite</code>로 실행한다. 모두 성공하면 데이터를 다시 조사하지 않는다. 하나라도 실패하면 평소대로 만든다</td></tr>
+</table></div>
+<h4 id="step182-72-판정-없는-기준-채우기">step182~184 · 판정 없는 기준 채우기 (4.15.0)</h4>
+<div class="wrap"><table>
+<tr><th>항목</th><th>내용</th></tr>
+<tr><td>왜</td><td>행동 호출이 예시만 답하고 행동 자체의 기준을 빼면 그 기준이 판정 없이 사라졌다(4.14.0 측정에서 3건)</td></tr>
+<tr><td>하는 일</td><td>순서표 판정과 적어 둔 결과를 모두 겹친 뒤(step164 다음, PASS 판정 다시 보기 앞) 요구 명세의 행동 id와 예시 id 가운데 누적(<code>verificationAll</code>)에 없는 것을 <code>addMissing</code>이 BLOCKED(<code>blockedReason</code>: 판정하지 않았습니다)로 더한다. <code>task</code>는 행동이면 <code>check</code>, 예시면 <code>expect</code>. 예시를 한 목록으로 펴는 것이 step182다</td></tr>
+<tr><td>다음</td><td>step169 / 실패 → step169</td></tr>
+</table></div>
 <p>화면이 있는 기준은 <strong>사용자가 화면에서 본 것</strong>(안내 글, 목록, 입력 값)으로 판정한다. 응답 본문, 로그, 소스는 원인을 찾는 근거일 뿐이다. 화면에 들어가는 순서는 Skill <code>browser-testing</code>과 프로젝트의 항상 읽는 Skill, 테스트 서버 결과의 화면 들어가는 법(프로젝트 설정 <code>TEST_ENTRY_GUIDE</code>)을 따른다. 안쪽 화면의 주소를 바로 열지 않는다.</p>
 <p>완료 기준을 하나씩, 설계서의 &#39;TASK별 확인 방법&#39; 순서대로 <strong>사람처럼 누른다.</strong> 데이터를 바꾸는 기능은 화면 반응 · 다시 조회한 화면 · 테스트 DB의 행 세 가지를 본다. 자동 수정을 거쳐 다시 검증할 때는 서버를 내리지 않으므로 앞 회차의 테스트 데이터가 남아 있다(승인 대기에 들어가거나 실행이 끝날 때 원복).</p>
 <div class="wrap"><table>
@@ -1884,7 +1967,7 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td><code>sm-developer-agent</code></td><td>2.17.0</td><td>step17, 68, 53의 fix, 57, 76</td><td>medium</td><td>120</td><td>설계서대로 dev-resources에</td></tr>
 <tr><td><code>sm-side-effect-check-agent</code></td><td>1.1.0</td><td>step127</td><td>medium</td><td>24</td><td>고친 코드 때문에 요청하지 않은 동작이 바뀌는지, 새 코드가 기존 처리의 일을 빠뜨렸는지</td></tr>
 <tr><td><code>sm-change-reviewer-agent</code></td><td>1.0.1</td><td>step74</td><td>medium</td><td>15</td><td>바뀐 코드가 의견을 해결하는지 검토</td></tr>
-<tr><td><code>sm-verifier-agent</code></td><td>3.10.0</td><td>step35</td><td>medium</td><td>120</td><td>테스트 서버에서 행동마다 눌러 보고 판정</td></tr>
+<tr><td><code>sm-verifier-agent</code></td><td>4.1.0</td><td>step35, step174</td><td>medium</td><td>140</td><td>테스트 서버에서 행동 하나(<code>target</code>)마다 눌러 보고 판정. <code>target</code> 없이 한 번 더 불러 알린 오류·회귀·코드 확인에서 찾은 것·환경 문제를 본다</td></tr>
 <tr><td><code>sm-auto-fix-agent</code></td><td>2.12.1</td><td>step34</td><td>high</td><td>120</td><td>사람 없이 FAIL 고치기</td></tr>
 <tr><td><code>document-revise-agent</code> (공용)</td><td>1.5.0</td><td>step98의 fix, 104의 fix, 145의 fix, 25, 26, 37, 38, 50의 fix, 86의 fix</td><td>high</td><td>40</td><td>지시받은 곳만 고치는 편집자</td></tr>
 </table></div>
@@ -1972,13 +2055,22 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td><code>workChanges</code></td><td>step40</td><td>40 (<code>snapshot</code>), 35 (<code>summary</code>), 17·34 (<code>diff</code>)</td><td>지난 검증 뒤 바뀐 파일과 바뀐 줄</td></tr>
 <tr><td><code>serverCheck</code></td><td>step29</td><td>step30 (<code>serverCheck.cause</code>), step19 (<code>serverCheck.url</code>)</td><td>테스트 서버 기동 결과 <code>{success, cause, message, url, dbAliases}</code></td></tr>
 <tr><td><code>serverError</code></td><td>step29</td><td>step34 (<code>boot_error</code>)</td><td>테스트 서버 기동 실패 이유</td></tr>
-<tr><td><code>verification</code></td><td>step35</td><td>step62 (<code>scenarios</code>)</td><td>이번 회차에 확인한 기준의 판정</td></tr>
+<tr><td><code>verification</code></td><td>step174</td><td>19의 안내(<code>environmentProblem</code>), step175 (<code>scenarios</code>)</td><td>동작 검증 나머지 호출의 답</td></tr>
+<tr><td><code>verifyAnswers</code></td><td>step35</td><td>step174 (<code>earlier</code>), step175</td><td>행동마다 한 답 목록</td></tr>
+<tr><td><code>verifyScenarios</code></td><td>step175</td><td>step62</td><td>이번 회차에 확인한 기준의 판정(행동별과 나머지를 이은 것)</td></tr>
+<tr><td><code>preparedRaw</code></td><td>step176</td><td>step185</td><td>작업 폴더 <code>test-writes.json</code>을 읽은 그대로(없으면 실패 값)</td></tr>
+<tr><td><code>preparedPrev</code></td><td>step185</td><td>step35 (<code>prepared</code>), step180</td><td>지난 회차가 확인용 데이터를 만든 SQL 기록 목록</td></tr>
+<tr><td><code>appliedWrites</code></td><td>step177</td><td>step35 (<code>applied</code>)</td><td>지금 DB에 이미 적용된 재료 문장</td></tr>
+<tr><td><code>roundWrites</code></td><td>step178</td><td>step179</td><td>이번 회차까지 DB에 남은 재료 문장(<code>step</code>, <code>item</code> 포함)</td></tr>
+<tr><td><code>roundPrepared</code></td><td>step179</td><td>step180</td><td>그 가운데 행동별 호출(step35)이 만든 것</td></tr>
+<tr><td><code>preparedMerged</code></td><td>step180</td><td>step181</td><td>지난 기록에 이번 기록을 합친 목록</td></tr>
+<tr><td><code>expectedExamples</code></td><td>step182</td><td>step184</td><td>요구 명세 행동의 예시를 한 목록으로 편 것</td></tr>
 <tr><td><code>verificationAll</code></td><td>step62 (step16이 비움)</td><td>65, 34, 35 (<code>previous</code>), 36, 62</td><td>기준마다 마지막 판정(<code>carried</code>)</td></tr>
 <tr><td><code>verificationOpen</code></td><td>step65</td><td>17, 68, 57, 58 (<code>verification</code>)</td><td><code>verificationAll</code> 가운데 PASS가 아닌 것</td></tr>
 <tr><td><code>devBefore</code></td><td>step70</td><td>step66, 73 (<code>snapshot</code>)</td><td>개발 전 <code>dev-resources</code>의 파일 상태</td></tr>
 <tr><td><code>devChanges</code></td><td>step66</td><td>step66 (<code>route</code>)</td><td>개발이 바꾼 파일</td></tr>
 <tr><td><code>noChangeApproval</code></td><td>step69</td><td>—</td><td>코드 수정 없음 승인의 결정</td></tr>
-<tr><td><code>verificationError</code></td><td>step35</td><td>(승인 화면)</td><td>검증 Agent가 끝내지 못한 이유</td></tr>
+<tr><td><code>verificationError</code></td><td>step35, step174</td><td>(승인 화면)</td><td>검증 Agent가 끝내지 못한 이유</td></tr>
 <tr><td><code>autoFix</code></td><td>step34</td><td>—</td><td>자동 수정 Agent의 답</td></tr>
 <tr><td><code>reviewChanges</code></td><td>step73</td><td>step74, 76</td><td>재개발(기본 검증)에서 바뀐 파일과 줄</td></tr>
 <tr><td><code>changeReview</code></td><td>step74 (step65가 비움)</td><td>75, 76, 19</td><td>검토 답 <code>{report, howToCheck, notFixed}</code></td></tr>
@@ -2115,7 +2207,19 @@ id는 한 번 정하면 바꾸지 않고, 새 step은 그때까지의 최댓값 
 <tr><td>step29</td><td>70-테스트 서버 기동 확인</td><td>TOOL</td><td><code>startTestServer</code></td><td>I</td><td>step35</td><td>step30</td></tr>
 <tr><td>step30</td><td>75-기동 실패가 개발 결과 탓인지</td><td>TOOL+routes</td><td><code>containsValue</code></td><td>I</td><td>true step34 / false step19</td><td>step19</td></tr>
 <tr><td>step34</td><td>76-자동 수정</td><td>AGENT</td><td><code>sm-auto-fix-agent</code></td><td>I</td><td>step18</td><td>step131 (한도 초과 step19)</td></tr>
-<tr><td>step35</td><td>71-동작 검증</td><td>AGENT</td><td><code>sm-verifier-agent</code></td><td>I</td><td>step62</td><td>step19</td></tr>
+<tr><td>step35</td><td>71-동작 검증(행동별)</td><td>AGENT</td><td><code>sm-verifier-agent</code> (forEach, sequential)</td><td>I</td><td>step174</td><td>step163</td></tr>
+<tr><td>step174</td><td>71-동작 검증(나머지)</td><td>AGENT</td><td><code>sm-verifier-agent</code></td><td>I</td><td>step175</td><td>step175</td></tr>
+<tr><td>step175</td><td>71-동작 검증 답 잇기</td><td>TOOL</td><td><code>joinLists</code></td><td>I</td><td>step178</td><td>step163</td></tr>
+<tr><td>step176</td><td>70-지난 회차 확인용 재료 기록 읽기</td><td>TOOL</td><td><code>readJson</code></td><td>I</td><td>step185</td><td>step185</td></tr>
+<tr><td>step185</td><td>70-지난 회차 재료 기록 목록만 남기기</td><td>TOOL</td><td><code>joinLists</code></td><td>I</td><td>step177</td><td>step177</td></tr>
+<tr><td>step177</td><td>70-지금 DB에 적용된 재료 읽기</td><td>TOOL</td><td><code>testServerWrites</code></td><td>I</td><td>step35</td><td>step35</td></tr>
+<tr><td>step178</td><td>71-이번 회차 확인용 재료 읽기</td><td>TOOL</td><td><code>testServerWrites</code></td><td>I</td><td>step179</td><td>step62</td></tr>
+<tr><td>step179</td><td>71-행동별 호출이 만든 재료만 고르기</td><td>TOOL</td><td><code>filterList</code></td><td>I</td><td>step180</td><td>step62</td></tr>
+<tr><td>step180</td><td>71-지난 기록과 합치기</td><td>TOOL</td><td><code>joinLists</code></td><td>I</td><td>step181</td><td>step62</td></tr>
+<tr><td>step181</td><td>71-확인용 재료 기록 저장</td><td>TOOL</td><td><code>writeJson</code></td><td>I</td><td>step62</td><td>step62</td></tr>
+<tr><td>step182</td><td>72-기대 기준 가운데 예시 모으기</td><td>TOOL</td><td><code>joinLists</code></td><td>I</td><td>step183</td><td>step169</td></tr>
+<tr><td>step183</td><td>72-판정 없는 행동 기준 채우기</td><td>TOOL</td><td><code>addMissing</code></td><td>I</td><td>step184</td><td>step169</td></tr>
+<tr><td>step184</td><td>72-판정 없는 예시 기준 채우기</td><td>TOOL</td><td><code>addMissing</code></td><td>I</td><td>step169</td><td>step169</td></tr>
 <tr><td>step36</td><td>74-실패한 완료 기준이 있는지</td><td>TOOL+routes</td><td><code>containsValue</code></td><td>I</td><td>true step34 / false step19</td><td>step19</td></tr>
 <tr><td>step37</td><td>46-기존 설계서 맞춤</td><td>AGENT</td><td><code>document-revise-agent</code></td><td>E</td><td>step113</td><td></td></tr>
 <tr><td>step38</td><td>92-기존 영향도분석서 맞춤</td><td>AGENT</td><td><code>document-revise-agent</code></td><td>C</td><td>step108</td><td></td></tr>

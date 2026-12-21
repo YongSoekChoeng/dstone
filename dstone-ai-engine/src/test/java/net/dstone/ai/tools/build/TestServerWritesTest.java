@@ -40,6 +40,28 @@ public class TestServerWritesTest {
 	}
 
 	@Test
+	void 쓴_문장에_부른_step과_forEach_항목_id가_함께_남는다() {
+		TestServerRegistry registry = new TestServerRegistry();
+		String a = registry.register("main", connection());
+		registry.recordWrite(a, "UPDATE t SET c = 1 WHERE id = 1", "1", new net.dstone.ai.runtime.tool.StepRef("run", "step35", 2, "B-02"));
+		registry.recordWrite(a, "UPDATE t SET c = 2 WHERE id = 1", "1", new net.dstone.ai.runtime.tool.StepRef("run", "step35", 3, null));
+		registry.recordWrite(a, "UPDATE t SET c = 3 WHERE id = 1", "1", null);
+		List<Map<String, Object>> all = registry.writes(List.of(a));
+		assertThat(all.get(0)).containsEntry("step", "step35").containsEntry("item", "B-02");
+		assertThat(all.get(1)).containsEntry("step", "step35").doesNotContainKey("item");
+		assertThat(all.get(2)).doesNotContainKeys("step", "item");
+	}
+
+	@Test
+	void 항목_id는_ToolContext로_전해지고_StepRef_비교에는_쓰지_않는다() {
+		net.dstone.ai.runtime.tool.StepRef ref = new net.dstone.ai.runtime.tool.StepRef("run", "step35", 1, "B-07");
+		org.springframework.ai.chat.model.ToolContext context = new org.springframework.ai.chat.model.ToolContext(net.dstone.ai.runtime.tool.StepRef.toolContextOf("", ref));
+		net.dstone.ai.runtime.tool.StepRef back = net.dstone.ai.runtime.tool.StepRef.from(context);
+		assertThat(back.itemId()).isEqualTo("B-07");
+		assertThat(back).isEqualTo(new net.dstone.ai.runtime.tool.StepRef("run", "step35", 1));
+	}
+
+	@Test
 	void 되돌리기가_성공하면_비우고_다른_별칭은_그대로_둔다() {
 		TestServerRegistry registry = new TestServerRegistry();
 		String a = registry.register("main", connection());

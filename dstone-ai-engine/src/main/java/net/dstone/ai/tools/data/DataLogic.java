@@ -639,6 +639,63 @@ public final class DataLogic {
 		return result;
 	}
 
+	/**
+	 * <pre>
+	 * 기대 목록(expected)의 항목 가운데 대상 목록(list)에 같은 key가 없는 것마다 기본 항목을 더해 돌려줍니다.
+	 *   - 대상 목록의 항목은 그대로 앞에 두고, 빠진 항목은 기대 목록의 순서대로 뒤에 붙입니다.
+	 *   - 기본 항목은 key 필드(대상 목록의 key 이름, 값은 기대 항목의 값), template(고정 필드 → 값), copy(대상필드 → 기대필드)로 만듭니다.
+	 *     기대 항목에 그 필드가 없으면 copy 필드는 적지 않습니다. template과 copy가 같은 필드를 적으면 copy가 앞섭니다.
+	 *   - key 값은 빈칸을 빼고 견줍니다(mergeByKey와 같음). 기대 항목의 key가 비었거나 기대 목록에 같은 key가 또 나오면 더하지 않습니다.
+	 * </pre>
+	 *
+	 * @param list        대상 목록. 목록이 아니면 빈 목록으로 봅니다
+	 * @param expected    기대 목록. 목록이 아니면 빈 목록으로 봅니다
+	 * @param key         대상 항목에서 같은 항목인지 가리는 필드(a.b처럼 안쪽도 됨). 더하는 항목에는 이 이름 그대로(점 포함) 적습니다
+	 * @param expectedKey 기대 항목에서 key에 해당하는 필드. 비었으면 key와 같습니다
+	 * @param template    더하는 항목에 적을 고정 필드(필드 → 값). 없어도 됩니다
+	 * @param copy        기대 항목에서 옮겨 올 필드(대상필드 → 기대필드). 없어도 됩니다
+	 */
+	public static List<Object> addMissing(Object list, Object expected, String key, String expectedKey, Map<String, Object> template, Map<String, Object> copy) {
+		if (key == null || key.isBlank()) {
+			throw new IllegalArgumentException("key를 적어야 합니다");
+		}
+		String expectedField = expectedKey == null || expectedKey.isBlank() ? key : expectedKey;
+		List<Object> result = new ArrayList<>();
+		Set<String> have = new LinkedHashSet<>();
+		for (Object item : list instanceof List<?> items ? items : List.of()) {
+			if (item == null) {
+				continue;
+			}
+			result.add(item);
+			String id = keyOf(item, key);
+			if (!id.isEmpty()) {
+				have.add(id);
+			}
+		}
+		for (Object wanted : expected instanceof List<?> items ? items : List.of()) {
+			String id = keyOf(wanted, expectedField);
+			if (wanted == null || id.isEmpty() || !have.add(id)) {
+				continue;
+			}
+			Map<String, Object> made = new LinkedHashMap<>();
+			made.put(key, get(wanted, expectedField));
+			if (template != null) {
+				made.putAll(template);
+			}
+			if (copy != null) {
+				for (Map.Entry<String, Object> entry : copy.entrySet()) {
+					Object value = get(wanted, String.valueOf(entry.getValue()));
+					if (value != null) {
+						made.put(entry.getKey(), value);
+					}
+				}
+			}
+			made.put(key, get(wanted, expectedField));
+			result.add(made);
+		}
+		return result;
+	}
+
 	/** 항목의 key 값을 빈칸 없이 돌려줍니다. 없으면 빈 글자입니다. */
 	private static String keyOf(Object item, String key) {
 		return text(get(item, key)).replaceAll("\\s+", "");

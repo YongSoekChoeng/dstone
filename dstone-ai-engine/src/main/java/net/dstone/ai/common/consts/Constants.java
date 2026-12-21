@@ -142,6 +142,8 @@ public final class Constants {
 		public final static String CONTEXT_DIRECT_CALL = "net.dstone.ai.tool.directCall";
 		/** ToolContext에 실리는 forEach 반복 순번(forEach 반복에서만) */
 		public final static String CONTEXT_ITERATION = "net.dstone.ai.workflow.iteration";
+		/** forEach 항목의 id(항목이 맵이고 id 필드가 있을 때) */
+		public final static String CONTEXT_ITEM_ID = "net.dstone.ai.workflow.itemId";
 
 		/** 셸 스크립트를 실행하는 Tool(tools.shell.ShellExecTool)의 설정 키 접두사입니다. */
 		public static final class Shell {
