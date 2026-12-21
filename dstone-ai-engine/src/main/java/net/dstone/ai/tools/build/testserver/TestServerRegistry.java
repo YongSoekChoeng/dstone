@@ -325,7 +325,7 @@ public class TestServerRegistry implements ToolCallCheck, ToolCallObserver {
 	 */
 	@Override
 	public void after(String toolName, String toolInput, String result, StepRef stepRef) {
-		if (stepRef == null || result == null || result.startsWith("실패") || RUN_CODE.equals(toolName)) {
+		if (stepRef == null || result == null || isFailure(result) || RUN_CODE.equals(toolName)) {
 			return;
 		}
 		View view = this.views.get(stepRef);
@@ -347,9 +347,6 @@ public class TestServerRegistry implements ToolCallCheck, ToolCallObserver {
 			return;
 		}
 		String text = resultText(result);
-		if (text.contains("### Error")) {
-			return;
-		}
 		if (HANDLE_DIALOG.equals(toolName)) {
 			JsonNode args = readArgs(toolInput);
 			if (args != null && args.has("accept")) {
@@ -368,6 +365,21 @@ public class TestServerRegistry implements ToolCallCheck, ToolCallObserver {
 			return;
 		}
 		this.recordBrowser(home, toolName, stored, null, stepRef);
+	}
+
+	/**
+	 * <pre>
+	 * Tool 결과가 실패를 뜻하는지 봅니다. 기록할지 말지(after)와 다시 실행한 결과 판정이 같은 기준을 쓰도록 여기 한 곳에 모았습니다.
+	 * - 결과 글(JSON 문자열이나 MCP 글 묶음으로 감싸져 있어도 풀어서 봄)이 "실패"로 시작하면 실패입니다(dbQuery, dbWrite 등이 실패 때 돌려주는 글).
+	 * - 결과 글에 Playwright MCP의 오류 표시 "### Error"가 있으면 실패입니다.
+	 * </pre>
+	 */
+	public static boolean isFailure(String result) {
+		if (result == null) {
+			return false;
+		}
+		String text = resultText(result).stripLeading();
+		return text.startsWith("실패") || text.contains("### Error");
 	}
 
 	/** 인자 JSON을 읽습니다. 읽을 수 없으면 null입니다. */

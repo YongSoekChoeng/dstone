@@ -131,6 +131,7 @@ public class ReplayChecksTool extends BaseObject {
 
 		boolean browserRan = false;
 		int failedAt = 0;
+		int readFailures = 0;
 		int consumedUntil = -1;
 		List<Map<String, Object>> pendingDialogs = new ArrayList<Map<String, Object>>();
 		for (int index = 0; index < records.size() && failedAt == 0; index++) {
@@ -176,18 +177,34 @@ public class ReplayChecksTool extends BaseObject {
 			}
 			if (error == null) {
 				step.put("ok", Boolean.TRUE);
+			} else if (TestServerRegistry.KIND_READ.equals(kind)) {
+				// 읽기는 상태를 바꾸지 않으므로 실패해도 그 단계만 실패로 적고 다음 단계로 갑니다.
+				step.put("ok", Boolean.FALSE);
+				step.put("error", error);
+				readFailures++;
 			} else {
 				step.put("ok", Boolean.FALSE);
 				step.put("error", error);
 				failedAt = number;
 			}
 		}
-		result.put("ok", Boolean.valueOf(failedAt == 0));
-		result.put("failedAt", failedAt == 0 ? null : Integer.valueOf(failedAt));
+		result.put("ok", Boolean.valueOf(failedAt == 0 && readFailures == 0));
+		int firstFailure = failedAt;
+		if (firstFailure == 0 && readFailures > 0) {
+			for (Map<String, Object> done : steps) {
+				if (Boolean.FALSE.equals(done.get("ok"))) {
+					firstFailure = ((Integer) done.get("n")).intValue();
+					break;
+				}
+			}
+		}
+		result.put("failedAt", firstFailure == 0 ? null : Integer.valueOf(firstFailure));
 		if (browserRan) {
 			result.put("snapshot", this.snapshot(caller, stepRef));
 		}
-		result.put("message", failedAt == 0
+		result.put("message", failedAt == 0 && readFailures > 0
+			? "기록 " + records.size() + "단계를 끝까지 다시 실행했지만 조회 " + readFailures + "건이 실패했습니다(steps의 ok:false). 읽기는 상태를 바꾸지 않아 멈추지 않고 이어 갔습니다. 성공한 단계의 결과는 이번 관측으로 쓰고, 실패한 조회만 평소대로 다시 확인하세요."
+			: failedAt == 0
 			? "기록 " + records.size() + "단계를 모두 다시 실행했습니다. 조회 결과와 마지막 화면(snapshot)을 이번 관측으로 판정하세요. 기준을 판정하기에 모자라면 그 부분만 평소대로 확인하세요."
 			: failedAt + "번째 단계에서 멈췄습니다. 앞 단계는 실행됐으니 거기까지는 다시 하지 말고 이 지점부터 평소대로 이어서 확인하세요(화면은 마지막 상태 그대로입니다).");
 		return result;
@@ -206,7 +223,7 @@ public class ReplayChecksTool extends BaseObject {
 			return null;
 		}
 		String answer = this.dbQueryTool.dbWrite(alias, sql, toolContext);
-		if (answer == null || answer.startsWith("실패")) {
+		if (answer == null || TestServerRegistry.isFailure(answer)) {
 			return this.shorten(answer == null ? "쓰기 실패" : answer, MAX_ERROR_CHARS);
 		}
 		appliedSql.add(sql);
@@ -223,7 +240,7 @@ public class ReplayChecksTool extends BaseObject {
 		}
 		Integer maxRows = record.get("maxRows") instanceof Number number ? Integer.valueOf(number.intValue()) : null;
 		String answer = this.dbQueryTool.dbQuery(alias, sql, maxRows);
-		if (answer == null || answer.startsWith("실패")) {
+		if (answer == null || TestServerRegistry.isFailure(answer)) {
 			return this.shorten(answer == null ? "조회 실패" : answer, MAX_ERROR_CHARS);
 		}
 		step.put("rows", this.shorten(answer, MAX_ROWS_CHARS));
@@ -263,7 +280,7 @@ public class ReplayChecksTool extends BaseObject {
 				: this.shorten("브라우저 코드 실행 실패: " + String.valueOf(e.getMessage()), MAX_ERROR_CHARS);
 		}
 		String body = TestServerRegistry.resultText(text);
-		if (body.startsWith("실패") || body.contains("### Error")) {
+		if (TestServerRegistry.isFailure(text)) {
 			return withSecret ? "비밀값을 넣는 단계가 실패했습니다(오류 글에 비밀값이 섞일 수 있어 적지 않습니다)."
 				: this.shorten(this.firstErrorLines(body), MAX_ERROR_CHARS);
 		}

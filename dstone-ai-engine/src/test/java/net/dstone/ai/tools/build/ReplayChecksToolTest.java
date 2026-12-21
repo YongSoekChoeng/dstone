@@ -212,6 +212,25 @@ public class ReplayChecksToolTest {
 	}
 
 	@Test
+	void 읽기가_실패해도_멈추지_않고_다음_단계로_간다() throws Exception {
+		when(this.db.dbQuery(anyString(), anyString(), any())).thenReturn("\"실패: 테스트 서버에서 조회하지 못했습니다 - Table 'x' doesn't exist\"");
+		List<Map<String, Object>> records = new ArrayList<Map<String, Object>>();
+		records.add(entry("read", "B-07", "sql", "SELECT * FROM 없는테이블", "maxRows", 3));
+		records.add(entry("write", "B-07", "sql", "UPDATE t SET c = 1 WHERE id = 1", "rows", "1"));
+		records.add(entry("browser", "B-07", "tool", "browser_navigate", "code", "await page.goto('" + TestServerRegistry.SERVER_TOKEN + "/home');"));
+		Map<String, Object> result = this.tool.replayChecks(this.file(records), "B-07", "P", null, this.context);
+		assertThat(result.get("ok")).isEqualTo(false);
+		List<Map<String, Object>> steps = stepsOf(result);
+		assertThat(steps).hasSize(3);
+		assertThat(steps.get(0)).containsEntry("kind", "read").containsEntry("ok", false);
+		assertThat(steps.get(1)).containsEntry("ok", true);
+		assertThat(steps.get(2)).containsEntry("ok", true);
+		assertThat(result.get("failedAt")).isEqualTo(1);
+		assertThat((String) result.get("message")).contains("멈추지 않고");
+		verify(this.db).dbWrite(this.alias, "UPDATE t SET c = 1 WHERE id = 1", this.context);
+	}
+
+	@Test
 	void 이미_적용된_재료_문장은_건너뛴다() throws Exception {
 		Map<String, Object> done = new LinkedHashMap<String, Object>();
 		done.put("sql", "UPDATE t SET c = 1 WHERE id = 1");

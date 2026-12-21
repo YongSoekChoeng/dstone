@@ -84,6 +84,22 @@ public class TestServerRecordsTest {
 	}
 
 	@Test
+	void 실패_결과_글은_JSON_문자열로_감싸져_있어도_조회_쓰기_브라우저_모두_적지_않는다() {
+		this.open(true);
+		String query = "{\"alias\":\"" + this.alias + "\",\"sql\":\"SELECT * FROM 없는테이블\"}";
+		this.registry.after("dbQuery", query, quote("실패: 테스트 서버에서 조회하지 못했습니다 - Table 'x' doesn't exist"), this.step);
+		this.registry.after("dbQuery", query, "  실패: 쿼리 실행 오류", this.step);
+		this.registry.after("dbWrite", query, quote("실패: 쓰기는 테스트 서버 별칭에만 합니다."), this.step);
+		this.registry.after("browser_click", "{}", mcp("### Error\nTimeout\n### Ran Playwright code\n```js\nawait page.click('x');\n```"), this.step);
+		this.registry.after("browser_handle_dialog", "{\"accept\":true}", mcp("### Error\nno dialog"), this.step);
+		assertThat(this.registry.records(List.of(this.alias))).isEmpty();
+		assertThat(TestServerRegistry.isFailure(quote("실패: x"))).isTrue();
+		assertThat(TestServerRegistry.isFailure(mcp("### Error\nx"))).isTrue();
+		assertThat(TestServerRegistry.isFailure(quote("STATUS\nDONE"))).isFalse();
+		assertThat(TestServerRegistry.isFailure(null)).isFalse();
+	}
+
+	@Test
 	void 실패한_조작과_코드_없는_결과와_열기_전_조작은_적지_않는다() {
 		this.open(false);
 		this.registry.after("browser_click", "{}", mcp("### Ran Playwright code\n```js\nawait page.click('x');\n```"), this.step);
