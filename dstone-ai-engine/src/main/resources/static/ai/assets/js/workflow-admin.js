@@ -407,7 +407,7 @@ var DstoneAiWorkflowAdmin = (function () {
 			var li = document.createElement("li");
 			li.className = (gate.current ? "is-now" : gate.rounds > 0 ? "is-done" : "") + (gate.optional ? " is-optional" : "");
 			var name = document.createElement("b");
-			name.textContent = String(gate.name || gate.stepId).replace(/^\d+-/, "");
+			name.textContent = String(gate.name || gate.stepId).replace(/^\d+(-\d+)*-/, "");
 			li.title = gate.stepId + (gate.optional ? " · 경우에 따라서만 오는 승인" : "");
 			li.appendChild(name);
 			var note = gate.current ? (gate.rounds > 0 ? (gate.rounds + 1) + "번째 · 지금" : "지금") : gate.rounds > 0 ? gate.rounds + "번 결정" : "";
@@ -1539,10 +1539,10 @@ var DstoneAiWorkflowAdmin = (function () {
 		line.className = "wa-choice-path wa-path-" + String(outcome.kind || "").toLowerCase();
 		var parts = [OUTCOME_TEXT[outcome.kind] || outcome.kind];
 		if ((outcome.aiSteps || []).length) {
-			parts.push("AI: " + outcome.aiSteps.map(function (name) { return String(name).replace(/^\d+-/, ""); }).join(" → "));
+			parts.push("AI: " + outcome.aiSteps.map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); }).join(" → "));
 		}
 		if (outcome.nextApproval && outcome.kind !== "LOOP") {
-			parts.push("다음 승인: " + String(outcome.nextApprovalName || outcome.nextApproval).replace(/^\d+-/, "") + " (" + outcome.nextApproval + ")");
+			parts.push("다음 승인: " + String(outcome.nextApprovalName || outcome.nextApproval).replace(/^\d+(-\d+)*-/, "") + " (" + outcome.nextApproval + ")");
 		}
 		if (outcome.typicalMinutes) {
 			parts.push("보통 약 " + outcome.typicalMinutes + "분");

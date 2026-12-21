@@ -1210,11 +1210,38 @@ var DstoneAiDesigner = (function () {
 		return ordered;
 	}
 
-	/** 이름 앞의 순번 모양("01-", "123-"). 다시 맞출 때 떼어 냅니다. */
-	var NAME_NUMBER = /^\d{2,3}-/;
+	/** 이름 앞의 순번 모양("01-", "123-", 구간을 쓰면 "07-3-"). 다시 맞출 때 떼어 냅니다. */
+	var NAME_NUMBER = /^\d{2,3}(-\d+)*-/;
+
+	/**
+	 * 모든 step이 구간에 들어 있으면 "구간번호-구간 안 순서"("07-3")를 돌려줍니다.
+	 * 구간번호는 구간 목록의 순서, 구간 안 순서는 그 구간의 steps 순서입니다. 하나라도 구간 밖이면 null(흐름 순서 한 줄 번호를 씁니다).
+	 */
+	function groupNumbers(ordered) {
+		if (groups.length === 0) {
+			return null;
+		}
+		var numbers = {};
+		groups.forEach(function (group, gi) {
+			var head = String(gi + 1);
+			if (head.length < 2) {
+				head = "0" + head;
+			}
+			(group.steps || []).forEach(function (stepId, si) {
+				numbers[stepId] = head + "-" + (si + 1);
+			});
+		});
+		for (var i = 0; i < ordered.length; i++) {
+			if (!numbers[ordered[i].id]) {
+				return null;
+			}
+		}
+		return numbers;
+	}
 
 	/**
 	 * step 이름 앞에 흐름 순서대로 순번("01-", "02-" ...)을 붙입니다. [검사]와 [저장] 직전에 부릅니다.
+	 * 모든 step이 구간에 들어 있으면 "구간번호-구간 안 순서-"("07-3-")를 붙입니다(groupNumbers).
 	 * step id와 steps 목록의 순서는 바꾸지 않습니다. id는 한 번 정하면 불변이라, 테스트·실행 중인 작업이 가리키는 step이 흔들리지 않습니다.
 	 * 순서는 flowOrderSteps(자동 배치와 같은 순서)입니다.
 	 * 이미 붙어 있던 순번은 떼고 새로 붙입니다. 이름이 없는 step은 "NN-step id"가 됩니다.
@@ -1227,11 +1254,15 @@ var DstoneAiDesigner = (function () {
 			return "";
 		}
 		var width = ordered.length >= 100 ? 3 : 2;
+		var byGroup = groupNumbers(ordered);
 		var plan = [];
 		ordered.forEach(function (step, i) {
 			var number = String(i + 1);
 			while (number.length < width) {
 				number = "0" + number;
+			}
+			if (byGroup) {
+				number = byGroup[step.id];
 			}
 			var current = step.name === undefined || step.name === null ? "" : String(step.name);
 			var base = current.replace(NAME_NUMBER, "").trim();

@@ -374,13 +374,13 @@ public class SmRunService extends BaseObject {
 	}
 
 	/** <pre>
-	 * 화면에 보일 step 이름입니다. 정의의 name에서 흐름 순번(NN-)은 뗍니다. name이 없으면 null입니다.
+	 * 화면에 보일 step 이름입니다. 정의의 name에서 흐름 순번(NN- 또는 NN-M-)은 뗍니다. name이 없으면 null입니다.
 	 * </pre> */
 	private String stepNameOf(WorkFlowExecution execution, String stepId) {
 		WorkFlowDefinition workflow = this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller());
 		for (StepDefinition step : workflow.steps()) {
 			if (step.id().equals(stepId) && step.name() != null) {
-				return step.name().replaceFirst("^\\d+-", "");
+				return step.name().replaceFirst("^\\d+(-\\d+)*-", "");
 			}
 		}
 		return null;

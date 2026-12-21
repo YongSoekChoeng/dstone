@@ -148,7 +148,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			var names = stepNames[detail.workflowId] ? Promise.resolve() : Sm.api("GET", "/api/ai/workflow/" + encodeURIComponent(detail.workflowId) + "/steps")
 				.then(function (overview) {
 					var map = {};
-					(overview.steps || []).forEach(function addStep(step) { map[step.id] = String(step.name || step.id).replace(/^\d+-/, ""); });
+					(overview.steps || []).forEach(function addStep(step) { map[step.id] = String(step.name || step.id).replace(/^\d+(-\d+)*-/, ""); });
 					stepNames[detail.workflowId] = map;
 				}).catch(function () { stepNames[detail.workflowId] = {}; });
 			return names.then(function () {
@@ -348,7 +348,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		return el("div", { "class": "sm-gates", "aria-label": "결정 단계" }, [el("span", { "class": "sm-muted sm-gates-label", text: "결정 단계" }),
 			el("ol", {}, gates.map(function (gate) {
-				var name = String(gate.name || gate.stepId).replace(/^\d+-/, "");
+				var name = String(gate.name || gate.stepId).replace(/^\d+(-\d+)*-/, "");
 				var state = gate.current ? "sm-gate-now" : gate.rounds > 0 ? "sm-gate-done" : "";
 				var note = gate.current ? (gate.rounds > 0 ? (gate.rounds + 1) + "번째 · 지금" : "지금") : gate.rounds > 1 ? gate.rounds + "번 결정" : gate.rounds === 1 ? "지남" : "";
 				return el("li", { "class": state + (gate.optional ? " sm-gate-opt" : "") }, [el("b", { text: name }), note ? el("span", { text: note }) : null]);
@@ -427,7 +427,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		var blocked = waitingFor(pending.approverRole);
 		var review = run.runType === "REVIEW";
 		var panel = el("div", { "class": "ai-panel sm-run-now" }, [
-			el("div", { "class": "sm-between" }, [el("h3", { text: stepName(pending.stepId).replace(/^\d+-/, "") }),
+			el("div", { "class": "sm-between" }, [el("h3", { text: stepName(pending.stepId).replace(/^\d+(-\d+)*-/, "") }),
 				el("span", { "class": "sm-tag sm-tag-warn", text: blocked ? "다른 담당자의 차례" : review ? "검토용 분석" : "내 결정이 필요합니다" })])]);
 		if (pending.artifact) {
 			panel.appendChild(el("p", { "class": "sm-muted", text: pending.artifact }));
@@ -518,7 +518,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			check.push(el("section", { "class": "sm-referred", "aria-label": "다른 단계에서 온 의견" }, [el("h4", { text: "다른 단계에서 이 결정으로 보낸 의견" })]
 				.concat(referred.map(function (one) {
 					return el("div", { "class": "sm-decision" }, [
-						el("div", {}, [el("b", { text: stepName(one.stepId).replace(/^\d+-/, "") }), el("span", { "class": "sm-tag sm-tag-warn", text: one.decision }),
+						el("div", {}, [el("b", { text: stepName(one.stepId).replace(/^\d+(-\d+)*-/, "") }), el("span", { "class": "sm-tag sm-tag-warn", text: one.decision }),
 							el("span", { "class": "sm-muted", text: "  " + one.approver + " · " + Sm.time(one.executedAt) })]),
 						one.comment ? el("div", { "class": "sm-pre" }, [Sm.markdown(one.comment)]) : el("p", { "class": "sm-muted", text: "(적은 의견 없음)" })]);
 				}))));
@@ -1202,12 +1202,12 @@ document.addEventListener("DOMContentLoaded", function () {
 	function outcomeLines(outcome) {
 		var info = OUTCOME[outcome.kind] || OUTCOME.FORWARD;
 		var lines = [el("span", { "class": "sm-out " + info[1], text: info[0] })];
-		var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+-/, ""); });
+		var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); });
 		if (ai.length) {
 			lines.push(el("span", { text: "AI가 할 일: " + ai.join(" → ") }));
 		}
 		if (outcome.nextApprovalName && outcome.kind !== "LOOP") {
-			lines.push(el("span", { text: "그다음 결정: " + String(outcome.nextApprovalName).replace(/^\d+-/, "") }));
+			lines.push(el("span", { text: "그다음 결정: " + String(outcome.nextApprovalName).replace(/^\d+(-\d+)*-/, "") }));
 		}
 		if (outcome.typicalMinutes) {
 			lines.push(el("span", { "class": "sm-muted", text: "보통 약 " + outcome.typicalMinutes + "분 걸렸습니다" }));
@@ -1278,7 +1278,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		/** 끝나면 어디서 다시 확인하는지. 엔진이 계산한 다음 승인을 씁니다 */
 		function returnLine(outcome) {
-			var next = String(outcome.nextApprovalName || "").replace(/^\d+-/, "");
+			var next = String(outcome.nextApprovalName || "").replace(/^\d+(-\d+)*-/, "");
 			if (outcome.kind === "LOOP") {
 				return "끝나면 이 승인으로 다시 옵니다";
 			}
@@ -1291,8 +1291,8 @@ document.addEventListener("DOMContentLoaded", function () {
 				return ["작업을 여기서 끝냅니다.", "만든 문서는 남습니다."];
 			}
 			if (!fix) {
-				var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+-/, ""); });
-				var next = String(outcome.nextApprovalName || "").replace(/^\d+-/, "");
+				var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); });
+				var next = String(outcome.nextApprovalName || "").replace(/^\d+(-\d+)*-/, "");
 				return [hints[route] || "",
 					ai.length ? "AI가 할 일: " + ai.join(" → ") : "",
 					next ? "다음 확인: " + next : outcome.kind === "END" ? "작업을 마칩니다." : ""];
@@ -1356,7 +1356,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		function drawComment() {
 			var chosen = routes.indexOf(input.choice) >= 0 ? outcomeOf(pending, input.choice) : null;
 			var receiver = chosen ? String(receivers[input.choice] || "").replace(/^step\d+\s*/, "").replace(/\s*·.*$/, "") : "";
-			Sm.fill(commentBox, editable ? [commentSection(chosen, receiver.replace(/^\d+-/, ""), fixRoutes.length ? "고치거나 전할 내용이 있으면 먼저 적어 주세요" : null)] : []);
+			Sm.fill(commentBox, editable ? [commentSection(chosen, receiver.replace(/^\d+(-\d+)*-/, ""), fixRoutes.length ? "고치거나 전할 내용이 있으면 먼저 적어 주세요" : null)] : []);
 		}
 		/** 적은 글을 읽고 추천을 받습니다. 받지 못하면 null(화면은 그대로 씁니다) */
 		function askAdvice(text) {
