@@ -378,4 +378,49 @@ public class RunawayRetryAdvisorTest {
 		assertThat(log).contains("----- 앞부분 -----\n앞").contains("(가운데 2자 생략)").endsWith("가끝");
 	}
 
+	@Test
+	void 빈_답_첫_재시도는_온도를_올리고_세기를_낮추며_두_번째는_추론을_끄고_다음_라운드도_온도를_올린다() {
+		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a");
+		FakeChain chain = new FakeChain(List.of(silent(), silent(), answer("끝"), answer("다음")));
+		advisor.adviseCall(requestWithEffort("high"), chain);
+		assertThat(chain.requests).hasSize(3);
+		assertThat(temperatureOf(chain.requests.get(0))).isEqualTo(Double.valueOf(0.2));
+		assertThat(effortOf(chain.requests.get(0))).isEqualTo("high");
+		assertThat(temperatureOf(chain.requests.get(1))).isEqualTo(Double.valueOf(1.0));
+		assertThat(effortOf(chain.requests.get(1))).isEqualTo("medium");
+		assertThat(temperatureOf(chain.requests.get(2))).isEqualTo(Double.valueOf(1.0));
+		assertThat(effortOf(chain.requests.get(2))).isEqualTo("none");
+		// 같은 호출의 다음 라운드: 온도는 1.0, 세기는 원래대로
+		advisor.adviseCall(requestWithEffort("high"), chain);
+		assertThat(temperatureOf(chain.requests.get(3))).isEqualTo(Double.valueOf(1.0));
+		assertThat(effortOf(chain.requests.get(3))).isEqualTo("high");
+	}
+
+	@Test
+	void 앞에서_맴돈_적이_있으면_첫_빈_답_재시도부터_추론을_끈다() {
+		RunawayRetryAdvisor advisor = new RunawayRetryAdvisor("a");
+		FakeChain chain = new FakeChain(List.of(looping(), toolCall(), silent(), answer("끝")));
+		advisor.adviseCall(requestWithEffort("medium"), chain);
+		advisor.adviseCall(requestWithEffort("medium"), chain);
+		assertThat(effortOf(chain.requests.get(3))).isEqualTo("none");
+		assertThat(temperatureOf(chain.requests.get(3))).isEqualTo(Double.valueOf(1.0));
+	}
+
+	@Test
+	void 요청_기록은_메시지와_옵션을_담고_Tool_호출도_예외없이_직렬화한다() {
+		List<Message> messages = new ArrayList<Message>();
+		messages.add(new UserMessage("확인해 주세요"));
+		messages.add(AssistantMessage.builder().content("")
+			.toolCalls(List.of(new AssistantMessage.ToolCall("1", "function", "readFile", "{\"p\":1}"))).build());
+		messages.add(org.springframework.ai.chat.messages.ToolResponseMessage.builder()
+			.responses(List.of(new org.springframework.ai.chat.messages.ToolResponseMessage.ToolResponse("1", "readFile", "결과"))).build());
+		OpenAiChatOptions options = OpenAiChatOptions.builder().model("m").temperature(Double.valueOf(0.2)).reasoningEffort("high").maxTokens(100).build();
+		String json = RunawayRetryAdvisor.requestJson(ChatClientRequest.builder().prompt(new Prompt(messages, options)).build());
+		assertThat(json).contains("확인해 주세요").contains("readFile").contains("결과").contains("\"reasoningEffort\"").contains("high").contains("0.2");
+		assertThat(json).doesNotContain("Authorization");
+		assertThat(RunawayRetryAdvisor.requestJson(null)).isNull();
+		// 파일 쓰기(스프링 없음)는 예외 없이 지나간다
+		new RunawayRetryAdvisor("a").adviseCall(requestWithEffort("high"), new FakeChain(List.of(silent(), answer("끝"))));
+	}
+
 }

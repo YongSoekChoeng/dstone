@@ -71,7 +71,7 @@ public class LlmLoggerAdvisor extends BaseObject implements CallAdvisor, StreamA
 		if(configProperty == null) {
 			configProperty = (ConfigProperty)SpringUtil.getBean(ConfigProperty.class);
 		}
-		write(configProperty, reqRes, msg);
+		write(configProperty, reqRes, ".log", msg);
 	}
 
 	/**
@@ -86,14 +86,31 @@ public class LlmLoggerAdvisor extends BaseObject implements CallAdvisor, StreamA
 	 */
 	public static void writeExtra(String kind, String msg) {
 		try {
-			write((ConfigProperty) SpringUtil.getBean(ConfigProperty.class), kind, msg);
+			write((ConfigProperty) SpringUtil.getBean(ConfigProperty.class), kind, ".log", msg);
 		} catch (RuntimeException e) {
 			// 기록은 덤입니다. 못 남겨도 LLM 호출은 그대로 갑니다.
 		}
 	}
 
+	/**
+	 * <pre>
+	 * writeExtra와 같은 폴더·이름 규칙으로, 확장자만 ".json"인 파일을 하나 남깁니다. 파일 이름 끝이 "-{kind}.json"입니다
+	 * (예: 버린 라운드의 요청 "-SILENT-request.json"). 기록에 실패해도 호출을 막지 않습니다.
+	 * </pre>
+	 *
+	 * @param kind 파일 이름 끝에 붙일 종류(예: SILENT-request)
+	 * @param json 남길 내용
+	 */
+	public static void writeExtraJson(String kind, String json) {
+		try {
+			write((ConfigProperty) SpringUtil.getBean(ConfigProperty.class), kind, ".json", json);
+		} catch (RuntimeException e) {
+			// 기록은 덤입니다.
+		}
+	}
+
 	/** 실행·step·Agent별 LLM 로그 폴더에 파일 하나를 씁니다. */
-	private static void write(ConfigProperty configProperty, String reqRes, String msg) {
+	private static void write(ConfigProperty configProperty, String reqRes, String ext, String msg) {
 		String logPath = configProperty.getProperty("APP_HOME") + "/LOGS/" + configProperty.getProperty("APP_NAME") + "/llm/"+DateUtil.getToDate("yyyyMMdd");
 		String logFile =  DateUtil.getToDate("yyyyMMddHHmmss") + "-" + StringUtil.getRandomNumber(6);
 		
@@ -118,7 +135,7 @@ public class LlmLoggerAdvisor extends BaseObject implements CallAdvisor, StreamA
 				}
 			}
 		}
-		logFile = logFile + "-" + reqRes + ".log";
+		logFile = logFile + "-" + reqRes + ext;
 		FileUtil.writeFile(logPath, logFile, msg);
 	}
 

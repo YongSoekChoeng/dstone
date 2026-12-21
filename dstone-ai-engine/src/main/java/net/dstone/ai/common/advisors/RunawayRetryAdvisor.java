@@ -2,8 +2,10 @@ package net.dstone.ai.common.advisors;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.ai.chat.client.ChatClientRequest;
@@ -12,13 +14,16 @@ import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
 
 import net.dstone.ai.common.definition.agent.AgentDefinition;
+import net.dstone.common.utils.ConvertUtil;
 
 /**
  * <pre>
@@ -44,6 +49,13 @@ import net.dstone.ai.common.definition.agent.AgentDefinition;
  * (2026-12-11 실행 c55b2e25). 그래서 같은 대화에 추론 글의 끝부분을 붙여 한 번 더 부릅니다. Tool을 수십 번 부르는 긴 작업에서는 이런 라운드가 여러 번 나올 수 있어
  * Agent 호출 한 번에 세 번까지이고(검증 Agent가 한 번 살아난 뒤 90초 만에 다시 빈 답을 냈습니다. 실행 361f91f5),
  * 추론 글이 없으면 하지 않습니다(이어 쓸 내용이 없으므로 지금처럼 AgentExecutor가 처리합니다).
+ *
+ * 빈 답도 조건을 바꿔 다시 부릅니다(2026-12-21):
+ * 안내만 붙이고 같은 온도·같은 추론 세기로 다시 불렀더니 같은 고민으로 또 빈 답이 나왔습니다(하루 14번, 실행 2baef675).
+ * 그래서 맴돎과 같은 방법을 씁니다. 첫 재시도는 온도를 1.0으로 올리고 추론 세기를 한 단계 낮추며, 그 Agent 호출의 남은 라운드도 온도 1.0으로 부릅니다.
+ * 같은 호출의 두 번째부터는 추론을 끕니다(생각의 끝부분은 안내에 붙어 있어 결론은 남습니다). 앞에서 맴돈 적이 있으면 첫 재시도부터 끕니다.
+ * 버린 빈 답·맴돈 라운드의 요청(메시지와 옵션)은 "-SILENT-request.json"·"-RUNAWAY-request.json"으로 같은 폴더에 남겨,
+ * 실제 실행 없이 같은 요청을 다시 보내 비교할 수 있게 합니다. 머리말·키는 넣지 않습니다.
  *
  * 작은 상한부터 써 보기(model.softMaxTokens, 2026-12-10):
  * Agent에 softMaxTokens가 있으면 라운드를 그 상한으로 부릅니다. 그 상한에 걸리면(LENGTH) 그 라운드는 버리고
@@ -177,6 +189,9 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	/** 이 Agent 호출에서 되풀이를 본 적이 있는가. 참이면 남은 라운드도 온도를 올려 부릅니다 */
 	private boolean looped;
 
+	/** 가장 최근에 체인으로 보낸 요청입니다. 버린 라운드의 요청을 남길 때 씁니다 */
+	private ChatClientRequest lastSent;
+
 	/** 작은 상한이 모자란 Agent 호출인가. 참이면 뒤 라운드는 작은 상한을 쓰지 않습니다 */
 	private boolean raised;
 
@@ -211,17 +226,19 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		ChatClientResponse response = this.callRound(chatClientRequest, callAdvisorChain);
 		while (this.silentRetries < MAX_SILENT_RETRIES && isSilentStop(response == null ? null : response.chatResponse())) {
 			this.silentRetries++;
+			ChatClientRequest lastSent = this.lastSent;
 			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 생각만 하고 빈 답으로 끝난 라운드를 버리고 다시 부릅니다("
 				+ this.silentRetries + "/" + MAX_SILENT_RETRIES + ")");
 			LlmLoggerAdvisor.writeExtra("SILENT", discardedLog(this.agentId, response.chatResponse(), "STOP"));
-			response = callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, SILENT_NOTE, "버린 생각의 끝부분(참고)", reasoningTail(response.chatResponse())));
+			writeRequestFile("SILENT", lastSent);
+			response = this.send(callAdvisorChain, this.silentRetryRequest(chatClientRequest, response.chatResponse()));
 		}
 		if (!this.proseRetried && isProseInsteadOfJson(chatClientRequest, response == null ? null : response.chatResponse())) {
 			this.proseRetried = true;
 			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] JSON 대신 글로 끝나 같은 대화로 한 번 다시 부릅니다");
 			String text = response.chatResponse().getResult().getOutput().getText();
 			String tail = text.length() <= REASONING_TAIL_CHARS ? text : "… " + text.substring(text.length() - REASONING_TAIL_CHARS);
-			response = callAdvisorChain.copy(this).nextCall(withNote(chatClientRequest, PROSE_NOTE, "바로 앞 응답(참고)", tail));
+			response = this.send(callAdvisorChain, withNote(chatClientRequest, PROSE_NOTE, "바로 앞 응답(참고)", tail));
 		}
 		return response;
 	}
@@ -255,7 +272,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		// 이 라운드에서 안내를 붙인 요청까지 맴돌았는가. 그러면 원래 상한으로 한 번만 더 부르고 끝낸다
 		boolean notedAlready = false;
 		if (softRequest != null) {
-			ChatClientResponse soft = callAdvisorChain.copy(this).nextCall(softRequest);
+			ChatClientResponse soft = this.send(callAdvisorChain, softRequest);
 			ChatResponse softResponse = soft == null ? null : soft.chatResponse();
 			if (!isLength(softResponse)) {
 				return soft;
@@ -268,10 +285,12 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 				+ (looping ? "(같은 생각을 되풀이해 안내를 붙이고 온도를 올리고 추론을 줄임)" : runaway ? "(답도 Tool 호출도 없었음)" : "(답이나 Tool 인자가 잘림)"));
 			if (runaway) {
 				LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, softResponse));
+				writeRequestFile("RUNAWAY", softRequest);
 			}
 			if (looping) {
 				roundRequest = this.loopRetryRequest(chatClientRequest, reasoningOf(softResponse));
-				ChatClientResponse calm = callAdvisorChain.copy(this).nextCall(withMaxTokens(roundRequest, this.softMaxTokens));
+				ChatClientRequest calmRequest = withMaxTokens(roundRequest, this.softMaxTokens);
+				ChatClientResponse calm = this.send(callAdvisorChain, calmRequest);
 				ChatResponse calmResponse = calm == null ? null : calm.chatResponse();
 				if (!isLength(calmResponse)) {
 					return calm;
@@ -279,6 +298,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 				LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 다시 부른 라운드도 작은 상한에 걸려 원래 상한으로 올립니다");
 				if (isRunaway(calmResponse)) {
 					LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, calmResponse));
+					writeRequestFile("RUNAWAY", calmRequest);
 					notedAlready = true;
 				}
 			}
@@ -290,7 +310,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 				this.raised = true;
 			}
 		}
-		ChatClientResponse response = callAdvisorChain.copy(this).nextCall(roundRequest);
+		ChatClientResponse response = this.send(callAdvisorChain, roundRequest);
 		if (!isRunaway(response == null ? null : response.chatResponse())) {
 			if (softRequest != null && isLongerThan(response, this.softMaxTokens.intValue())) {
 				this.raised = true;
@@ -307,8 +327,100 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		String attached = looping ? distinctTail(reasoning) : reasoningHead(response.chatResponse());
 		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를 버리고 한 번 다시 부릅니다");
 		LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, response.chatResponse()));
+		writeRequestFile("RUNAWAY", roundRequest);
 		ChatClientRequest again = withNote(chatClientRequest, NOTE, label, attached);
-		return callAdvisorChain.copy(this).nextCall(looping ? this.loopRetryRequest(chatClientRequest, reasoning) : again);
+		return this.send(callAdvisorChain, looping ? this.loopRetryRequest(chatClientRequest, reasoning) : again);
+	}
+
+	/** 체인에 요청을 보내고, 보낸 요청을 적어 둡니다. */
+	private ChatClientResponse send(CallAdvisorChain chain, ChatClientRequest request) {
+		this.lastSent = request;
+		return chain.copy(this).nextCall(request);
+	}
+
+	/**
+	 * <pre>
+	 * 빈 답을 다시 부를 요청입니다(2026-12-21). 안내를 붙이고 온도를 1.0으로 올리며, 첫 재시도는 추론 세기를 한 단계 낮춥니다.
+	 * 같은 호출의 두 번째 이후 재시도이거나 앞에서 이미 맴돈 적이 있으면 추론을 끕니다. 온도는 남은 라운드에도 이어집니다(looped).
+	 * </pre>
+	 */
+	private ChatClientRequest silentRetryRequest(ChatClientRequest request, ChatResponse discarded) {
+		ChatClientRequest noted = withNote(request, SILENT_NOTE, "버린 생각의 끝부분(참고)", reasoningTail(discarded));
+		boolean off = this.looped || this.silentRetries >= 2;
+		this.looped = true;
+		return off ? withEffort(withLoopBreak(noted, false), AgentDefinition.REASONING_NONE) : withLoopBreak(noted, true);
+	}
+
+	/** 요청 기록 파일의 최대 크기(글자 수)입니다. 넘으면 남기지 않습니다. */
+	static final int MAX_REQUEST_FILE_CHARS = 8 * 1024 * 1024;
+
+	/** 버린 라운드의 요청을 "-{kind}-request.json"으로 남깁니다. 기록은 덤이라 실패하면 삼킵니다. */
+	private static void writeRequestFile(String kind, ChatClientRequest request) {
+		String json = requestJson(request);
+		if (json != null) {
+			LlmLoggerAdvisor.writeExtraJson(kind + "-request", json);
+		}
+	}
+
+	/**
+	 * <pre>
+	 * 요청의 메시지 목록(역할, 글, Tool 호출·결과)과 옵션(모델, 온도, 추론 세기, max tokens)을 JSON 글로 만듭니다.
+	 * HTTP 머리말과 키는 요청에 없으므로 담기지 않습니다. 직렬화에 실패하거나 너무 크면 null입니다.
+	 * </pre>
+	 */
+	static String requestJson(ChatClientRequest request) {
+		try {
+			if (request == null || request.prompt() == null) {
+				return null;
+			}
+			Map<String, Object> root = new LinkedHashMap<String, Object>();
+			List<Object> messages = new ArrayList<Object>();
+			for (Message message : request.prompt().getInstructions()) {
+				Map<String, Object> item = new LinkedHashMap<String, Object>();
+				item.put("role", String.valueOf(message.getMessageType()));
+				item.put("text", message.getText());
+				if (message instanceof AssistantMessage && ((AssistantMessage) message).hasToolCalls()) {
+					List<Object> calls = new ArrayList<Object>();
+					for (AssistantMessage.ToolCall call : ((AssistantMessage) message).getToolCalls()) {
+						Map<String, Object> c = new LinkedHashMap<String, Object>();
+						c.put("id", call.id());
+						c.put("type", call.type());
+						c.put("name", call.name());
+						c.put("arguments", call.arguments());
+						calls.add(c);
+					}
+					item.put("toolCalls", calls);
+				}
+				if (message instanceof ToolResponseMessage) {
+					List<Object> results = new ArrayList<Object>();
+					for (ToolResponseMessage.ToolResponse r : ((ToolResponseMessage) message).getResponses()) {
+						Map<String, Object> c = new LinkedHashMap<String, Object>();
+						c.put("id", r.id());
+						c.put("name", r.name());
+						c.put("responseData", r.responseData());
+						results.add(c);
+					}
+					item.put("toolResponses", results);
+				}
+				messages.add(item);
+			}
+			root.put("messages", messages);
+			Map<String, Object> options = new LinkedHashMap<String, Object>();
+			ChatOptions chatOptions = request.prompt().getOptions();
+			if (chatOptions != null) {
+				options.put("model", chatOptions.getModel());
+				options.put("temperature", chatOptions.getTemperature());
+				options.put("maxTokens", chatOptions.getMaxTokens());
+				if (chatOptions instanceof OpenAiChatOptions) {
+					options.put("reasoningEffort", ((OpenAiChatOptions) chatOptions).getReasoningEffort());
+				}
+			}
+			root.put("options", options);
+			String json = ConvertUtil.convertToJson(root);
+			return json == null || json.length() > MAX_REQUEST_FILE_CHARS ? null : json;
+		} catch (RuntimeException e) {
+			return null;
+		}
 	}
 
 	/** 되풀이한 라운드를 다시 부를 요청입니다. 이 호출에서 처음이면 추론 세기를 한 단계 낮추고, 또 맴돈 것이면 추론을 끕니다. */
