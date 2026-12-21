@@ -1676,7 +1676,7 @@ step34의 <code>limit</code>이 <strong>사람의 결정 하나마다 최대 2�
 <tr><td>남기는 값</td><td><code>verifyAnswers</code> (행동마다 한 답 <code>{scenarios[], environmentProblem}</code>. <code>scenarios[]</code>: <code>{id, task, result, steps, evidence}</code>, BLOCKED면 <code>blockedReason</code>·<code>remedy</code>도 내고 <code>evidence</code>는 비울 수 있다. 다시 확인할 기준이 없으면 빈 목록) / 실패하면 <code>verificationError</code></td></tr>
 <tr><td>다음</td><td>step174 / 실패 → step163</td></tr>
 <tr><td>중단됐을 때</td><td><code>execution.salvage: true</code>. 같은 호출 되풀이로 중단되거나 마지막 답이 JSON이 아니면, Tool 없이 한 번 더 불러 그때까지의 Tool 기록으로 답을 만든다. 못 본 기준은 BLOCKED로 남는다</td></tr>
-<tr><td>쓸 수 있는 Tool</td><td><code>startTestServer</code>, 파일 읽기·검색(<code>readFileTail</code> 포함), DB 조회 3종, 재료 쓰기 <code>dbWrite</code>(테스트 서버 DB에만, 커밋하지 않음), <code>browser_*</code> 13종 (Playwright MCP). <code>stopTestServer</code>는 주지 않는다(서버는 엔진이 내림)</td></tr>
+<tr><td>쓸 수 있는 Tool</td><td><code>startTestServer</code>, 파일 읽기·검색(<code>readFileTail</code> 포함), DB 조회 3종, 재료 쓰기 <code>dbWrite</code>(테스트 서버 DB에만, 커밋하지 않음), 지난 확인 절차 다시 하기 <code>replayChecks</code>, <code>browser_*</code> 13종 (Playwright MCP). <code>stopTestServer</code>는 주지 않는다(서버는 엔진이 내림)</td></tr>
 <tr><td>꼭 해야 하는 것</td><td>서버를 띄우기 전에는 DB 조회와 브라우저가 막힌다(<code>toolPrerequisites</code>). 순서표가 이미 판정한 행동은 화면을 열지 않고 바로 답하므로 <code>requiredTools</code>는 두지 않는다(4.0.0)</td></tr>
 <tr><td>Skill</td><td>preload <code>test-environment</code>, <code>browser-testing</code> / allowed <code>projects/${input.project_id}/**</code></td></tr>
 </table></div>
@@ -1703,10 +1703,10 @@ step34의 <code>limit</code>이 <strong>사람의 결정 하나마다 최대 2�
 <div class="wrap"><table>
 <tr><th>항목</th><th>내용</th></tr>
 <tr><td>왜</td><td>확인용 데이터를 만드는 조사(조회와 소스 검색)가 동작 검증 시간을 가장 많이 썼다. 지난 회차가 성공한 SQL을 남겨 두었다가 이번 회차의 같은 행동 호출이 먼저 그대로 실행한다</td></tr>
-<tr><td>기록하는 것</td><td>엔진이 <code>dbWrite</code>가 성공한 문장을 <code>{alias, sql, rows, at, step, item}</code>로 적는다. <code>step</code>은 부른 step id, <code>item</code>은 forEach 항목이 맵이고 <code>id</code>가 있을 때 그 값(여기서는 행동 id)이다. 실패한 쓰기는 기록에 없다</td></tr>
+<tr><td>기록하는 것</td><td>엔진이 테스트 서버에서 성공한 호출을 차례대로 적는다(4.17.0 넓힘). <code>kind</code>가 <code>write</code>(<code>dbWrite</code>, <code>{alias, sql, rows}</code>), <code>read</code>(<code>dbQuery</code>의 SQL), <code>browser</code>(브라우저 Tool 결과의 Playwright 코드. 테스트 서버 주소는 <code>{{testServer}}</code>로 적음), <code>dialog</code>(<code>browser_handle_dialog</code>의 수락 여부·입력값)다. 모두 <code>at</code>, <code>step</code>(부른 step id), <code>item</code>(forEach 항목이 맵이고 <code>id</code>가 있을 때 그 값, 여기서는 행동 id)를 갖는다. 실패한 호출은 기록에 없다. 비밀값을 넣은 조작인데 코드에 자리표시자가 남아 있지 않으면 코드를 적지 않고 재생 불가로 표시한다</td></tr>
 <tr><td>step176</td><td>동작 검증 앞에서 <code>testServerWritesWithRecord</code> 하나로 작업 폴더의 <code>test-writes.json</code>(<code>prepared</code>, 파일이 없으면 빈 목록, 깨졌으면 빈 목록과 <code>recordProblem</code>)과 지금 DB에 이미 적용된 재료 문장(<code>applied</code>)을 함께 읽어 <code>testWritesBefore</code>에 둔다. 테스트 서버는 승인을 기다릴 때만 되돌아가므로 자동 수정 뒤 바로 다시 검증하면 앞 회차의 재료가 그대로 있다. 행동 호출은 <code>applied</code>에 있는 문장을 다시 실행하지 않는다</td></tr>
 <tr><td>step178</td><td>답 잇기 뒤, 서버가 되돌아가기 전에 <code>saveTestServerWrites</code> 하나로 이번 회차의 재료 문장 가운데 <code>stepIds</code>(step35)에서 나온 것만 골라 지난 기록과 합쳐(이번에 만들지 않은 행동의 지난 기록은 남김) 파일에 적는다. 실패해도 검증은 이어 간다(step62로)</td></tr>
-<tr><td>행동 호출이 하는 일</td><td><code>prepared</code>(이 행동의 것)를 조사 전에 쓴 순서대로 <code>dbWrite</code>로 실행한다. 모두 성공하면 데이터를 다시 조사하지 않는다. 하나라도 실패하면 평소대로 만든다</td></tr>
+<tr><td>행동 호출이 하는 일</td><td>이 행동의 기록(<code>prepared</code>)이 있으면 <code>startTestServer</code> 바로 다음에 <code>replayChecks</code>(<code>filePath</code>는 step35의 입력 <code>replay_file</code>)를 한 번 부른다. 이 Tool이 기록을 차례대로 한 번에 다시 실행한다: 쓰기는 <code>dbWrite</code>와 같은 검사로(이미 적용된 문장은 건너뜀), 조회는 <code>dbQuery</code>와 같은 길로, 브라우저 조작은 기록한 코드를 브라우저 MCP의 코드 실행 Tool(<code>browser_run_code_unsafe</code>, Agent에게는 보이지 않고 이 Tool 안에서만 부름)로 같은 실행의 브라우저에서, 대화 상자 응답은 그 앞 조작 코드에 미리 걸어서. 테스트 서버가 아닌 주소가 코드에 있으면 그 단계는 실행하지 않고 실패로 돌려준다. 첫 실패에서 멈추고 조회 결과와 마지막 화면(<code>snapshot</code>)을 돌려준다. 행동 호출은 그 관측으로 판정하고, 실패했거나 모자라면 그 지점부터 평소대로 이어 확인한다</td></tr>
 </table></div>
 <h4 id="step182-72-판정-없는-기준-채우기">step182~184 · 판정 없는 기준 채우기 (4.15.0)</h4>
 <div class="wrap"><table>
@@ -1982,7 +1982,8 @@ classDef bad fill:#7f1d1d,stroke:#450a0a,color:#ffffff</pre><div class="hint">�
 <tr><td><code>mergeByKey</code></td><td>step62, 63, 71, 72, 173</td><td>지난 목록에 이번 목록을 key로 겹친 목록(넘기는 것이 없으면 빈 목록). <code>overlay: true</code>면 같은 key의 항목에서 이번 항목에 적힌 필드만 덮어씀(step173)</td></tr>
 <tr><td><code>testServerWrites</code></td><td>step170</td><td>테스트 서버 DB에 지금 남아 있는 재료 문장 목록(없으면 빈 목록)</td></tr>
 <tr><td><code>testServerWritesWithRecord</code></td><td>step176</td><td>지난 회차 재료 기록 파일(<code>prepared</code>)과 지금 적용된 재료(<code>applied</code>)를 한 번에 읽음</td></tr>
-<tr><td><code>saveTestServerWrites</code></td><td>step178</td><td>이번 회차 재료 가운데 지정한 step에서 나온 것을 지난 기록과 item 기준으로 합쳐 파일로 저장</td></tr>
+<tr><td><code>saveTestServerWrites</code></td><td>step178</td><td>이번 회차 기록(쓰기·조회·브라우저 조작·대화 상자) 가운데 지정한 step에서 나온 것을 지난 기록과 item 기준으로 합쳐 파일로 저장</td></tr>
+<tr><td><code>replayChecks</code></td><td>step35의 sm-verifier-agent가 호출(Agent에게 보이는 Tool)</td><td>기록 파일에서 한 행동(item)의 쓰기·조회·브라우저 조작·대화 상자 응답을 차례대로 다시 실행하고 단계별 결과, 첫 실패 지점, 마지막 화면을 돌려줌(4.17.0)</td></tr>
 <tr><td><code>routeValue</code></td><td>step43, 64</td><td>값 그대로(승인의 결정) → <code>routes</code>가 고름</td></tr>
 <tr><td><code>checkBuild</code></td><td>step18, 77</td><td>Java 컴파일 → JSP 컴파일 → 화면 빌드를 차례로 보고 <code>{java, jsp, front}</code>, 실패하면 처음 실패한 확인의 오류</td></tr>
 <tr><td><code>copyFiles</code></td><td>step80, 113</td><td>파일 목록을 같은 상대경로로 복사. <code>optional</code>이면 없는 파일은 건너뜀 <code>{copied, missing}</code></td></tr>

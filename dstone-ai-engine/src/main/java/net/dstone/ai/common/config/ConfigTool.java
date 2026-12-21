@@ -145,6 +145,8 @@ public class ConfigTool extends BaseObject {
 				stepOnlyNames.add(callback.getToolDefinition().name());
 			}
 		}
+		// 엔진 안에서만 부르는 MCP Tool(정의의 engineOnlyTools)도 같이 숨깁니다. 이미 위 목록(limited)에 들어 있으므로 이름만 더합니다.
+		stepOnlyNames.addAll(this.configMcp.engineOnlyToolNames());
 		this.stepOnlyToolNames = stepOnlyNames;
 
 		this.toolCallbackProvider = ToolCallbackProvider.from(limited.toArray(new ToolCallback[0]));

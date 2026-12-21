@@ -835,6 +835,38 @@ public class TestServerService extends BaseObject implements StepEndListener {
 		return this.registry.writes(run.aliases.keySet());
 	}
 
+	/**
+	 * 이 키의 테스트 서버에 남아 있는 모든 종류의 기록(쓰기, 조회, 브라우저 조작, 대화 상자)을 일어난 순서대로 돌려줍니다.
+	 * 서버가 없거나 revision이 다르면 빈 목록입니다.
+	 *
+	 * @param key      keyOf로 얻은 서버 키
+	 * @param revision 띄운 리비전. 비우면 거르지 않음
+	 */
+	public List<Map<String, Object>> records(String key, String revision) {
+		Run run = this.runs.get(key);
+		if (run == null || (!isBlank(revision) && !revision.trim().equals(run.revision))) {
+			return new ArrayList<Map<String, Object>>();
+		}
+		return this.registry.records(run.aliases.keySet());
+	}
+
+	/**
+	 * 이 키의 테스트 서버가 떠 있으면 {url, aliases(테스트 DB 별칭 목록)}를 돌려줍니다. 없거나 revision이 다르면 null입니다.
+	 *
+	 * @param key      keyOf로 얻은 서버 키
+	 * @param revision 띄운 리비전. 비우면 거르지 않음
+	 */
+	public Map<String, Object> endpoint(String key, String revision) {
+		Run run = this.runs.get(key);
+		if (run == null || run.url == null || (!isBlank(revision) && !revision.trim().equals(run.revision))) {
+			return null;
+		}
+		Map<String, Object> endpoint = new LinkedHashMap<String, Object>();
+		endpoint.put("url", run.url);
+		endpoint.put("aliases", new ArrayList<String>(run.aliases.keySet()));
+		return endpoint;
+	}
+
 	/** 서버를 내리고 DB를 원복합니다. 원복 문제가 있으면 그 이유(연결이 끊기면 DB가 되돌림). */
 	private String stop(Run run) {
 		if (run == null) {

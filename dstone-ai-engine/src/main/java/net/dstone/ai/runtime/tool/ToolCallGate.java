@@ -51,6 +51,9 @@ import net.dstone.common.core.BaseObject;
  * ## 재현 실행
  * 실행 관리의 [재현테스트]가 부른 호출은 ReplayGate가 먼저 봅니다. 허용한 Tool만, 파일은 격리 사본에만 씁니다.
  *
+ * ## 실행 뒤 알림
+ * ToolCallObserver bean들은 실행을 마친 호출(결과는 비밀값을 가린 뒤의 글)을 받아 읽기만 합니다.
+ *
  * ## 실행 전 확인
  * ToolCallCheck bean들이 "지금은 안 된다"고 하면 실행하지 않고 그 이유를 실패로 돌려줍니다(예: 격리 시험 중 원래 DB 조회).
  *
@@ -80,6 +83,9 @@ public class ToolCallGate extends BaseObject {
 
 	@Autowired
 	private List<ToolCallCheck> toolCallChecks;
+
+	@Autowired
+	private List<ToolCallObserver> toolCallObservers;
 
 	/** 이제까지 넣은 비밀값(JSON 안에 들어간 모양 포함) → 그 값의 자리표시자. 결과를 가릴 때 씁니다. 메모리에만 둡니다. */
 	private final Map<String, String> usedSecrets = new ConcurrentHashMap<String, String>();
@@ -129,7 +135,18 @@ public class ToolCallGate extends BaseObject {
 		if (replay != null) {
 			result = replay.sandbox().restore(result);
 		}
-		return this.mask(result);
+		String masked = this.mask(result);
+		// 재현 실행의 호출은 실제 기록이 아니므로 알리지 않습니다.
+		if (replay == null && (stepRef == null || !stepRef.replay())) {
+			for (ToolCallObserver observer : this.toolCallObservers) {
+				try {
+					observer.after(toolName, toolInput, masked, stepRef);
+				} catch (RuntimeException e) {
+					this.error("Tool 호출 관찰 중 오류(무시함): " + toolName + " " + e);
+				}
+			}
+		}
+		return masked;
 	}
 
 	/** TOOL step이 부른 호출인지 봅니다(ToolExecutor가 표시합니다). */

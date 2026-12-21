@@ -443,3 +443,42 @@ LLM 호출: 이 단계 전체 28(1.0.0) + 28(중간) + 56 = 112회, 모두 짧�
 - step 구성: step176(읽기, `testWritesBefore`) → step35 …, step175 → step178(저장) → step62. 없어진 step id: 177, 179, 180, 181, 185(다시 쓰지 않음). state 이름 `preparedRaw`·`preparedPrev`·`appliedWrites`·`roundWrites`·`roundPrepared`·`preparedMerged`를 지우고 `testWritesBefore`를 더했다. `sm-verifier-agent` 입력 이름(`prepared`, `applied`)은 그대로다.
 - 이전과 다른 점 둘: 저장이 지난 기록을 state가 아니라 저장할 때 파일에서 다시 읽는다(같은 회차 안에서는 같은 파일). 깨진 지난 기록은 예전에 목록이 아닌 값이 Agent에 갈 수 있었으나 이제 빈 목록과 `recordProblem`이다.
 - 시험: `TestServerWritesToolTest`(파일 없음·깨진 파일·합치기·step 거르기·저장), `SmVerifyLoopTest`·`SmScenarioDesignTest`를 새 step에 맞췄다.
+
+## 8단계: 다시 검증하는 회차를 지난 확인 절차 재생으로 (설계 2026-12-21 밤, 속도)
+
+### 왜
+동작 검증 시간은 Agent가 직접 하는 일(데이터 조사·만들기, 화면을 한 번에 하나씩 누르기)에서 나온다. 행동 하나에 30~50라운드다. 7단계에서 SQL만 다시 써도 데이터가 많은 행동은 라운드가 크게 줄었다. 화면 조작과 관측까지 한 번에 다시 돌리면 다시 검증하는 회차의 라운드가 몇 개로 준다.
+
+### 구조 (모두 범용)
+1. **기록(엔진)**: 테스트 서버에 묶인 Tool 호출 가운데 성공한 것을 forEach 항목(item id)별로 차례대로 남긴다. 지금의 쓰기 기록(`TestServerRegistry`)을 넓힌다.
+   - 쓰기(`dbWrite`): SQL.
+   - 읽기(`dbQuery`): SQL(관측으로 다시 읽기 위해).
+   - 브라우저 조작: 브라우저 MCP가 결과에 적어 주는 실행 코드("Ran Playwright code" 아래 코드 블록). 역할·이름으로 요소를 찾는 코드라 ref가 바뀌어도 다시 돌릴 수 있다. 대화 상자 처리(`browser_handle_dialog`)는 수락/거절과 입력값을 남긴다.
+   - 비밀값 자리(`${secret:…}`)는 치환 전 글을 남긴다.
+   - 저장은 7단계 `saveTestServerWrites`와 같은 자리·같은 방식(지정 step의 것만, 다시 만든 item은 새 것으로)으로 파일 하나에.
+2. **재생 Tool(새 범용 Tool, Agent에 보임)**: `replayChecks(filePath, item)` — 그 item의 기록을 차례대로 실행한다. SQL은 테스트 서버 연결로(쓰기는 `dbWrite`와 같은 검사·상한), 브라우저 코드는 브라우저 MCP의 코드 실행 Tool로 같은 실행 접속에서. 대화 상자는 기록한 순서대로 미리 응답을 건다. 돌려주는 것: 단계마다 성공/실패, 실패한 첫 단계와 오류, 읽기 SQL의 결과, 마지막 화면의 접근성 스냅샷(길이 상한).
+   - 브라우저 코드 실행 Tool은 Agent에게 직접 주지 않는다(임의 코드 실행). 재생 Tool 안에서만 엔진이 부른다. 실행하는 코드는 브라우저 MCP가 스스로 만들어 기록한 것뿐이다.
+   - 이미 DB에 적용된 쓰기(applied)는 건너뛴다(7단계와 같음).
+3. **Agent(`sm-verifier-agent`)**: 행동 호출에서 `prepared` 대신 `replay?`(그 행동의 기록이 있는지와 단계 수)를 받는다. 있으면 첫 Tool로 `replayChecks`를 부르고, 돌려받은 관측(읽기 결과, 마지막 화면)으로 판정한다. 재생이 중간에 실패했거나 관측이 기준을 판정하기에 모자라면 그 지점부터 평소대로 이어서 확인한다. 판정 규칙(화면으로 본 것만 PASS, 기대 원문, 판정 다시 보기)은 그대로.
+4. Workflow: 새 step 없음. 7단계의 읽기(step176)·저장(step178) Tool이 브라우저 기록까지 다루도록 넓힌다.
+
+### 품질이 떨어지지 않는 이유
+판정은 여전히 Agent가 이번 회차에 다시 본 관측(재생 결과)으로 한다. 재생이 어긋나면 평소 확인으로 돌아간다. 바뀌는 것은 같은 조작을 한 번에 다시 하는 것뿐이다.
+
+### 측정
+- LLM 없이: 오늘 실행의 기록으로 재생 Tool 단위 시험(브라우저 코드 실행, 대화 상자, 실패 지점).
+- 실제: 같은 작업 폴더로 다시 검증하는 회차 1회. 동작 검증 시간·라운드·비용을 첫 회와 비교, 판정이 첫 회와 같은지.
+
+### 8단계 구현 (2026-12-21)
+
+- 기록(엔진): `TestServerRegistry`가 `ToolCallObserver`(새 인터페이스, `ToolCallGate`가 Tool 실행 뒤 비밀값을 가린 결과와 함께 알림)를 받아, 테스트 서버에 묶인 step에서 성공한 호출을 `kind`와 함께 차례대로 적는다: `write`(`dbWrite`가 직접 적음), `read`(`dbQuery`의 SQL·maxRows), `browser`(브라우저 Tool 결과 "### Ran Playwright code" 아래 코드 블록, 테스트 서버 주소는 `{{testServer}}`로 바꿔 적음), `dialog`(`browser_handle_dialog`의 accept·promptText). 화면을 열기 전, `### Error`가 있는 결과, 코드 블록이 없는 결과는 적지 않는다. 차례는 시각(초 단위)이 아니라 `seq`로 센다. `writes()`는 쓰기만(`testServerWrites`·`applied`), `records()`는 모두(저장용).
+- 비밀값: 결과는 이미 `ToolCallGate`가 자리표시자(`${secret:…}`)로 되돌린 뒤라 기록에 실제 값이 없다. 입력에 자리표시자가 있는데 코드에 남아 있지 않으면(가려지지 않았을 수 있음) 코드를 적지 않고 `replayable: false`로 표시하고 재생은 그 단계에서 멈춘다. 비밀값 치환 전 글을 그대로 남기는 길은 쓰지 않았다(결과의 자리표시자 글이 곧 치환 전 글이다).
+- 저장·읽기: 두 Tool 이름·파일 이름(`test-writes.json`)·Workflow 인자는 그대로다. `saveTestServerWrites`는 모든 종류를 저장하고(`seq`는 뺌), `testServerWritesWithRecord`의 `prepared`는 모든 종류, `applied`는 쓰기만이다. 합치기(`merge`)는 item 기준 그대로.
+- 재생 Tool `replayChecks(filePath, item, projectId, revision)`(`tools.build.ReplayChecksTool`, Agent에게 보임, `@ReplaySafe` 없음). 그 item의 기록을 차례로 실행하고 첫 실패에서 멈춘다. 쓰기는 `DbQueryTool.dbWrite` 직접 호출(같은 검사·상한, applied에 같은 SQL이 있으면 건너뜀), 읽기는 `dbQuery` 직접 호출(행 상한 유지, 단계별 결과 5천 자까지), 브라우저는 `async (page) => { <코드> }`로 감싸 `ToolExecutor.call`로 `browser_run_code_unsafe`를 부른다(같은 `ToolContext`·실행 접속). 마지막에 `browser_snapshot`(1만 2천 자까지). 서버가 없거나 기록이 없으면 `found:false`와 이유.
+- 코드 실행 Tool 숨기기: MCP 정의에 새 키 `engineOnlyTools`(`McpServerDefinition`)를 더했다. 거기 적은 Tool은 `allowedTools`에 없어도 등록되고 `ConfigTool`이 step 전용 Tool처럼 다뤄(`isStepOnly`) Agent·LLM에게 보이지 않으며 Agent 정의에도 적을 수 없다(AgentRegistry 검증). `browser.yml`의 `allowedTools`에는 넣지 않고 `engineOnlyTools: [browser_run_code_unsafe]`로 둔다. 비밀값 자리표시자가 든 코드를 엔진이 부를 수 있게 `dstone.ai.tool.secret.allowed-tools`에 `browser_run_code_unsafe`를 더했다(LLM은 이 Tool을 못 부른다).
+- 안전: 실행 전 코드를 검사한다. 테스트 서버 주소(스킴·호스트·포트가 같은 것) 말고 다른 URL 글자, 리터럴이 아니거나 다른 주소인 `goto`, `require(`·`import(`·`process.`·`eval(`·`new Function`·`globalThis`·`.constructor`가 있으면 그 단계는 실행하지 않고 실패다. `TestServerRegistry.check`는 `browser_run_code_unsafe`에 대해 "주소 이동부터" 요구를 건너뛰고(위 검사가 대신함), 재생이 성공하면 `markOpened`로 화면을 열었다고 표시한다(이어서 누르는 Agent가 주소 이동부터 다시 하지 않게). 비밀값이 든 단계가 실패하면 오류 글에 비밀값이 섞일 수 있어 이유를 적지 않는다.
+- 재생한 단계는 이번 회차 기록으로 다시 적는다: 재생 시작 때 그 step·item의 레지스트리 기록을 떼어 내고(`detachItem`), 실행한 단계(건너뛴 쓰기 포함)를 차례대로 다시 적는다. 안 그러면 같은 서버가 살아 있는 채 다시 검증할 때 이전 회차 기록과 재생 기록이 겹쳐 저장된다. 실패 지점 뒤의 이전 기록은 레지스트리에서 빠진다(DB에 이미 있는 재료여도).
+- Agent `sm-verifier-agent` 4.2.0: 입력 `replay_file`(기록 파일 경로)를 더하고, 본문 `[지난 회차에 만든 재료]`를 `[지난 회차의 확인 절차 다시 하기]`로 바꿨다(`startTestServer` 바로 다음에 `replayChecks`, 성공하면 그 관측으로 판정, 실패·모자람이면 그 지점부터 평소대로). tools에 `replayChecks`, `toolPrerequisites`에도 더했다. sm-workflow 4.17.0: 새 step 없이 step35에 `replay_file`만 더했다.
+- 설계와 다르게 한 점: (1) 대화 상자 응답은 기록 순서가 "조작 → 응답"이라 그 앞 조작 코드에 미리 걸었다(설계의 "바로 다음 조작 전"으로는 조작이 띄우는 상자를 놓친다). 앞 조작이 없으면 다음 조작에 건다. (2) `replayChecks`를 부를 때 서버 주소·별칭은 `TestServerService.endpoint`(실행 키)로 얻는다(`startTestServer`를 먼저 부른 step이어야 화면 Tool 검사가 풀림). (3) `replay?`(단계 수) 대신 `prepared` 전체와 `replay_file`을 넘기고 본문이 item으로 거른다(설계가 허락한 방법).
+- 알려진 위험: 기록한 Playwright 코드는 `getByRole` 같은 역할·이름 locator라 화면 문구가 바뀌면 그 단계에서 실패한다(그러면 평소대로 이어 감). 비밀값이 JS 문자열 안에 들어가므로 따옴표·역슬래시가 든 비밀번호는 깨질 수 있다. 대화 상자 응답 코드는 실제 브라우저로 시험하지 못했다(가짜 Tool로만 검증). 시험하지 않은 것: 실제 `browser_run_code_unsafe` 호출(MCP 서버를 띄우지 않음).
+- 시험: `TestServerRecordsTest`(기록 모으기 6), `ReplayChecksToolTest`(7: 성공, 중간 실패, 적용된 재료 건너뛰기, 다른 주소 거부, 재생 불가 단계, 비밀값 오류 가림, 기록·서버 없음), `ConfigToolEngineOnlyTest`(Agent 목록에서 숨김), `ToolCallGateSecretTest` 보강. 측정은 하지 않았다(실제 LLM 호출 금지). 사람이 이어서 할 것: 위 "측정"의 실제 1회(같은 작업 폴더로 다시 검증), 그 전에 정의 다시 읽기 또는 엔진 재기동.

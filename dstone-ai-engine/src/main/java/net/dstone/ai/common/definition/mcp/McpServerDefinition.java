@@ -40,6 +40,8 @@ import net.dstone.ai.common.consts.McpTransport;
  * @param workingDir      transport가 STDIO일 때 서버 프로세스를 띄울 작업 폴더입니다(없으면 만듭니다). 비워두면 엔진의 작업 폴더를 물려받습니다.
  *                     상대 경로로 파일을 저장하는 서버가 엔진 폴더에 파일을 남기지 않게 할 때 씁니다
  * @param inlineFileLinks Tool 결과의 [이름](파일) 링크 가운데 파일 내용으로 바꿔 넣을 이름들입니다. 작업 폴더 안의 파일만 읽습니다
+ * @param engineOnlyTools 엔진 안에서만 부르는 Tool의 이름 목록입니다. 등록은 되지만 step 전용 Tool처럼 Agent·LLM에게는 보이지 않습니다(allowedTools에 적지 않아도 등록됩니다).
+ *                     임의 코드를 실행하는 Tool처럼 엔진이 정해진 글만 넣어 부를 때 씁니다
  */
 public record McpServerDefinition(
 	String id
@@ -53,5 +55,6 @@ public record McpServerDefinition(
 	, McpIsolation isolation
 	, String workingDir
 	, List<String> inlineFileLinks
+	, List<String> engineOnlyTools
 	) {
 }

@@ -32,8 +32,10 @@ import net.dstone.common.core.BaseObject;
  * 결과: [{alias, sql, rows(바뀐 행 수), at(시각)}] 쓴 순서대로. 그 문장을 부른 step id가 있으면 step, forEach 항목에 id가 있으면 item도 들어 있습니다.
  *
  * 지난 회차에 만든 재료를 파일로 남겨 다음 회차가 다시 쓰게 하는 두 동작도 있습니다.
- *   testServerWritesWithRecord  지난 기록 파일(prepared)과 지금 적용된 재료(applied)를 한 번에 돌려준다
- *   saveTestServerWrites        이번 회차 재료 가운데 지정한 step에서 나온 것만 지난 기록과 합쳐 파일로 저장한다
+ *   testServerWritesWithRecord  지난 기록 파일(prepared)과 지금 적용된 재료(applied, 쓰기만)를 한 번에 돌려준다
+ *   saveTestServerWrites        이번 회차 기록 가운데 지정한 step에서 나온 것만 지난 기록과 합쳐 파일로 저장한다
+ * 파일(과 prepared)에는 재료 SQL(kind write)뿐 아니라 그 회차에 성공한 조회(read), 브라우저 조작(browser), 대화 상자 응답(dialog)도 차례대로 들어 있습니다.
+ * 같은 항목(item)의 기록은 한 벌로 바뀝니다. 이 기록을 다시 실행하는 것은 ReplayChecksTool(replayChecks)입니다.
  * 파일 경로, 고를 step id, 프로젝트·리비전은 모두 인자입니다. 어느 Workflow가 쓰는지는 이 Tool이 모릅니다.
  * </pre>
  */
@@ -86,7 +88,7 @@ public class TestServerWritesTool extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 이번 회차의 재료 가운데 stepIds에 든 step에서 나온 것만 골라, 파일에 있던 지난 기록과 합쳐 파일로 저장합니다.
+	 * 이번 회차의 기록(쓰기, 조회, 브라우저 조작, 대화 상자) 가운데 stepIds에 든 step에서 나온 것만 골라, 파일에 있던 지난 기록과 합쳐 파일로 저장합니다.
 	 * 지난 기록 가운데 이번에 다시 만든 항목(item 값이 같은 것)은 빠지고 이번 것으로 바뀌며, 다시 만들지 않은 항목은 그대로 남습니다.
 	 * 파일이 없으면 이번 것만 저장합니다. 파일이 깨졌으면 지난 기록 없이 이번 것으로 덮어쓰고 그 사실을 답에 적습니다.
 	 * 테스트 서버가 되돌아가면 재료 기록이 사라지므로 그 전에 불러야 합니다.
@@ -110,8 +112,8 @@ public class TestServerWritesTool extends BaseObject {
 		}
 		String[] problem = new String[] { "" };
 		List<Object> prior = readRecord(filePath, problem);
-		List<Map<String, Object>> round = this.service.writes(TestServerService.keyOf(StepRef.from(toolContext), projectId), revision);
-		List<Object> merged = merge(prior, round, stepIds);
+		List<Map<String, Object>> round = this.service.records(TestServerService.keyOf(StepRef.from(toolContext), projectId), revision);
+		List<Object> merged = withoutSequence(merge(prior, round, stepIds));
 		String saved;
 		try {
 			saved = this.fileTool.writeFile(filePath, MAPPER.writeValueAsString(merged));
@@ -122,6 +124,21 @@ public class TestServerWritesTool extends BaseObject {
 			return saved;
 		}
 		return problem[0].isEmpty() ? saved : saved + " (지난 기록 파일이 깨져 이번 것만 저장함: " + problem[0] + ")";
+	}
+
+	/** 저장할 기록에서 엔진 안의 정렬용 차례(seq)를 뺍니다. 파일의 차례는 목록 순서입니다. */
+	private static List<Object> withoutSequence(List<Object> merged) {
+		List<Object> clean = new ArrayList<Object>();
+		for (Object one : merged) {
+			if (one instanceof Map) {
+				Map<Object, Object> copy = new LinkedHashMap<Object, Object>((Map<?, ?>) one);
+				copy.remove("seq");
+				clean.add(copy);
+			} else {
+				clean.add(one);
+			}
+		}
+		return clean;
 	}
 
 	/**

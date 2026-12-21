@@ -44,6 +44,7 @@ class ToolCallGateSecretTest {
 		ReflectionTestUtils.setField(configProperty, "env", env);
 		ReflectionTestUtils.setField(this.gate, "configProperty", configProperty);
 		ReflectionTestUtils.setField(this.gate, "toolCallChecks", new ArrayList<ToolCallCheck>());
+		ReflectionTestUtils.setField(this.gate, "toolCallObservers", new ArrayList<ToolCallObserver>());
 		ReflectionTestUtils.setField(this.gate, "secretSource", new SecretSource() {
 			@Override
 			public String secret(String reference) {

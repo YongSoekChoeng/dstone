@@ -63,6 +63,9 @@ public class ConfigMcp extends BaseObject implements StepEndListener {
 	/** 정의 파일의 repeatableTools에 적혀 있고 실제로 등록된 Tool 이름들입니다(반복 호출 감지에서 빠집니다). */
 	private final Set<String> repeatableToolNames = new HashSet<>();
 
+	/** 정의 파일의 engineOnlyTools에 적혀 있고 실제로 등록된 Tool 이름들입니다(Agent에게는 보이지 않고 엔진 안에서만 부릅니다). */
+	private final Set<String> engineOnlyToolNames = new HashSet<>();
+
 	/** 접속에 성공한 서버마다의 접속 관리자입니다. */
 	private final List<McpServerSessions> sessions = new ArrayList<>();
 
@@ -138,6 +141,9 @@ public class ConfigMcp extends BaseObject implements StepEndListener {
 				if (this.isAllowed(definition, callback)) {
 					this.toolCallbacks.add(new SessionToolCallback(callback, server));
 					added++;
+					if (this.isEngineOnly(definition, callback)) {
+						this.engineOnlyToolNames.add(callback.getToolDefinition().name());
+					}
 					if (definition.repeatableTools() != null && definition.repeatableTools().contains(callback.getToolDefinition().name())) {
 						this.repeatableToolNames.add(callback.getToolDefinition().name());
 					}
@@ -270,7 +276,12 @@ public class ConfigMcp extends BaseObject implements StepEndListener {
 		if (allowedTools == null || allowedTools.isEmpty()) {
 			return true;
 		}
-		return allowedTools.contains(callback.getToolDefinition().name());
+		return allowedTools.contains(callback.getToolDefinition().name()) || this.isEngineOnly(definition, callback);
+	}
+
+	/** 이 Tool이 정의의 engineOnlyTools(엔진 안에서만 부르는 Tool)에 든 것인지 봅니다. */
+	private boolean isEngineOnly(McpServerDefinition definition, ToolCallback callback) {
+		return definition.engineOnlyTools() != null && definition.engineOnlyTools().contains(callback.getToolDefinition().name());
 	}
 
 	/**
@@ -326,6 +337,16 @@ public class ConfigMcp extends BaseObject implements StepEndListener {
 	 */
 	public Set<String> repeatableToolNames() {
 		return Set.copyOf(this.repeatableToolNames);
+	}
+
+	/**
+	 * <pre>
+	 * 정의 파일의 engineOnlyTools에 적혀 있고 실제로 등록된 MCP Tool 이름들입니다.
+	 * common.config.ConfigTool이 step 전용 Tool처럼 다뤄 Agent·LLM에게 보이지 않게 합니다.
+	 * </pre>
+	 */
+	public Set<String> engineOnlyToolNames() {
+		return Set.copyOf(this.engineOnlyToolNames);
 	}
 
 }

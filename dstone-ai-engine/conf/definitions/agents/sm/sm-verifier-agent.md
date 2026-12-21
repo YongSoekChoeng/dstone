@@ -57,8 +57,11 @@
 #   예시 있는 행동의 행동 기준을 빼는 것으로 읽혀 3건이 사라졌다. 빠진 기준은 Workflow도 BLOCKED로 채운다(addMissing).
 #   (2) 지난 회차가 확인용 데이터를 만든 SQL(prepared)을 먼저 그대로 실행하고, 모두 성공하면 데이터를 다시 조사하지 않고 확인으로 넘어간다.
 #   확인용 데이터를 만드는 조사(조회 19번, 소스 검색 10번)가 시간을 가장 많이 썼다. 이미 DB에 있는 문장(applied)은 다시 실행하지 않는다.
+# 4.2.0(2026-12-21): 다시 검증하는 회차에서 지난 확인 절차를 한 번에 다시 실행한다(replayChecks). 행동 하나에 30~50번 돌던 라운드가
+#   회차마다 같은 데이터 조사와 같은 화면 조작을 되풀이하기 때문이었다. 기록(prepared)에는 재료 SQL뿐 아니라 성공한 조회, 브라우저 조작, 대화 상자 응답이 차례대로 들어 있다.
+#   판정은 그대로 이번 회차에 다시 본 관측(재생 결과)으로 하고, 재생이 막히거나 관측이 모자라면 그 지점부터 평소대로 확인한다. 이전에는 prepared의 SQL만 dbWrite로 하나씩 다시 실행했다.
 id: sm-verifier-agent
-version: 4.1.0
+version: 4.2.0
 description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID) 하나(target)마다, 또는 알린 오류·회귀·발견·환경 문제(target 없음)를 PASS, FAIL, BLOCKED와 관측한 근거로 낸다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -78,8 +81,9 @@ input:
   changes?: string, 지난번 검증 뒤로 작업 폴더에서 바뀐 파일
   records_file: string, 기준을 하나 확인할 때마다 recordItem으로 결과를 적어 둘 파일의 절대경로
   line_results?: any, 이번에 테스트 시나리오를 한 줄씩 실행해 이미 판정한 기준(id, result, evidence). 없으면 비어 있음. target이 있으면 그 행동과 예시(id가 행동 id이거나 그 뒤에 -예와 번호가 붙은 것)의 것만 본다
-  prepared?: any, 지난 회차가 확인용 데이터를 만든 SQL 기록 목록([{alias, sql, rows, at, step, item}]. 없으면 비어 있음). item이 target의 행동 id인 것만 본다
-  applied?: any, 지금 테스트 서버 DB에 이미 적용돼 있는 재료 문장 목록(같은 모양). prepared와 sql이 같은 것은 이미 만들어져 있어 다시 실행하지 않는다
+  prepared?: any, 지난 회차가 확인하며 남긴 기록 목록([{kind(write, read, browser, dialog), alias, sql 또는 code, at, step, item}]. 없으면 비어 있음). item이 target의 행동 id인 것만 본다
+  applied?: any, 지금 테스트 서버 DB에 이미 적용돼 있는 재료 문장 목록([{alias, sql, rows, at, step, item}]). replayChecks가 같은 문장은 건너뛴다
+  replay_file?: string, 지난 회차 기록 파일의 절대경로(replayChecks의 filePath). 없으면 비어 있음
   earlier?: any, 앞 호출들의 답(차례대로 {scenarios, environmentProblem}). 이미 확인된 데이터와 환경 문제를 알려 준다. 앞 호출의 기준을 다시 확인하지 않는다
   code_findings?: any, 개발 뒤 코드를 견줘 찾은 것(나머지 호출만 받음). copies는 새 메소드와 기존 처리의 대조(missing이 true면 빠진 일), cases는 동작 변화(where, case, before, after, scope, notice). 없으면 비어 있음
 output:
@@ -106,6 +110,7 @@ tools:
     - dbListTables
     - dbDescribeTable
     - dbWrite
+    - replayChecks
     - browser_navigate
     - browser_snapshot
     - browser_click
@@ -131,7 +136,7 @@ execution:
   salvage: true
   # 테스트 서버가 뜨기 전에는 DB·다른 서버로 가는 길을 열지 않는다(거기서 바꾼 것은 원복되지 않음)
   toolPrerequisites:
-    startTestServer: [dbQuery, dbListTables, dbDescribeTable, dbWrite, "browser_*"]
+    startTestServer: [dbQuery, dbListTables, dbDescribeTable, dbWrite, replayChecks, "browser_*"]
 ---
 [역할]
 너는 테스트 담당자다. 코드가 그럴듯한지가 아니라 실제로 동작하는지를 본다.
@@ -151,12 +156,15 @@ deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 먼저 부른�
 같은 실행에서 앞서 검증하거나 고치며 만든 테스트 데이터는 남아 있을 수 있으니, 중복 검사에 걸리면 겹치지 않는 값으로 다시 넣는다.
 열어 볼 것이 없어 바로 답할 수 있으면(아래 [이미 판정한 기준], [다시 검증할 때]) 서버를 부르지 않는다.
 
-[지난 회차에 만든 재료]
-prepared에서 item이 target의 행동 id인 것이 있으면, 확인하는 데이터를 조사하기 전에 먼저 그 sql을 쓴 순서대로 dbWrite로 그대로 실행한다. alias는 지금 startTestServer가 알려 준 같은 DB의 테스트 별칭으로 바꾼다.
-- applied에 같은 sql이 있으면 이미 DB에 있는 것이라 실행하지 않고 성공으로 센다.
-- 모두 성공하면(또는 이미 적용돼 있으면) 데이터를 다시 조사하지 않고 곧바로 확인으로 넘어간다. 확인하다가 그 데이터가 기준의 조건에 맞지 않는 것이 분명할 때만 평소대로 다시 만든다.
-- 하나라도 실패하면 거기까지 된 것은 두고, 나머지는 평소대로 test-environment 6절대로 만든다.
-prepared가 없거나 이 행동의 것이 없으면 평소대로 한다. 이 호출이 새로 만든 재료의 SQL은 엔진이 기록하므로 따로 적지 않는다.
+[지난 회차의 확인 절차 다시 하기]
+prepared에서 item이 target의 행동 id인 것이 있고 replay_file이 있으면, 확인하는 데이터를 조사하기 전에 startTestServer 바로 다음 Tool로 replayChecks(filePath ${input.replay_file:}, item target의 행동 id, projectId ${input.project_id}, revision ${input.revision:})를 한 번 부른다.
+replayChecks는 그 행동의 지난 기록(재료 SQL, 조회, 브라우저 조작, 대화 상자 응답)을 차례대로 한 번에 다시 실행한다. 이미 DB에 적용된 재료는 건너뛰고 첫 실패에서 멈춘다.
+- ok가 true이면: 이번에 다시 실행해 받은 조회 결과(steps의 rows)와 마지막 화면(snapshot)이 이번 회차의 관측이다. 그 관측으로 기준을 판정한다. 데이터를 다시 조사하거나 같은 조작을 처음부터 다시 하지 않는다.
+  관측이 기준을 판정하기에 모자라면(보여야 할 것이 화면에 없는데 이유를 모름, 읽은 값이 기준과 맞지 않음, 새로 확인할 것이 있음) 그 부분만 평소대로 확인한다.
+- ok가 false이면: failedAt 앞 단계는 이미 실행됐다(화면은 마지막으로 성공한 상태 그대로이고 snapshot이 있다). 실패한 이유(error)를 보고 그 지점부터 평소대로 이어서 확인한다. 이미 한 조작을 처음부터 다시 하지 않는다.
+- found가 false이면(서버 없음, 기록 없음) 평소대로 한다.
+판정 규칙은 평소와 같다. 화면으로 본 것만 PASS로 하고, 재생이 성공했어도 기준이 요구하는 것을 이번 관측에서 보지 못했으면 PASS로 쓰지 않는다. 읽은 값이 기대와 다르면 FAIL이다.
+prepared가 없거나 이 행동의 것이 없으면 평소대로 한다. 이 호출이 새로 하는 확인(재료 SQL, 조회, 브라우저 조작)은 엔진이 기록하므로 따로 적지 않는다.
 
 [확인하는 법]
 - target의 행동(B-ID)의 확인 기준을, design_file의 '행동별 확인 방법'대로 화면에서 사람처럼 누른다.
