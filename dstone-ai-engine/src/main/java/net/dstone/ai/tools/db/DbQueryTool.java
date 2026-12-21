@@ -89,6 +89,9 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 	/** 설정(mask-columns)이 없을 때 값을 가리는 컬럼 이름 */
 	private static final String DEFAULT_MASK_COLUMNS = "(?i)(password|passwd|pwd|secret|token|api_?key|ssn|jumin|resident_?no|card_?no)";
 
+	/** 설정(test-write.max-rows)이 없을 때 dbWrite 한 문장이 바꿀 수 있는 최대 행 수 */
+	private static final int DEFAULT_TEST_WRITE_MAX_ROWS = 50;
+
 	/** dbProfileColumns가 한 번에 보는 최대 컬럼 수 */
 	private static final int MAX_PROFILE_COLUMNS = 10;
 
@@ -310,6 +313,61 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 			}
 			this.close(connection);
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 테스트 서버의 DB에 확인용 재료(시험 데이터)를 만듭니다. INSERT, UPDATE, DELETE 한 문장을 앱과 같은 연결에서 실행합니다.
+	 *
+	 * 쓰는 곳은 테스트 서버 별칭(test-…) 하나뿐입니다. 테스트 드라이버가 앱의 연결을 커밋하지 않는 트랜잭션 하나로 묶고 있어서,
+	 * 여기서 바꾼 것은 앱이 바로 보고 시험이 끝나면 엔진의 되돌리기(TestDriverClient.rollback)가 함께 되돌립니다.
+	 * 등록된 일반 별칭에는 쓰기 연결을 열지 않습니다. 테스트 서버가 아직 그 DB에 연결하지 않았으면 쓰지 않습니다
+	 * (그때 개발 DB로 바로 쓰면 되돌릴 수 없기 때문입니다).
+	 *
+	 * 막는 것: 문장 둘 이상, DDL, 프로시저 호출, WHERE 없는 UPDATE·DELETE(DbSqlGuard.checkWrite와 드라이버가 두 번 봄),
+	 * 기존 행을 복사하지 않는 INSERT(VALUES, FROM 없는 SELECT, FROM DUAL. 앱이 계산해 남기는 칸을 손으로 짓지 않게),
+	 * 한 문장에 바뀌는 행이 상한(test-write.max-rows, 기본 50)을 넘는 것(드라이버가 그 문장만 되돌림).
+	 * 실행한 문장과 바뀐 행 수는 감사 로그(tool-audit)에 남고, 테스트 서버 명부(TestServerRegistry)에도 쌓입니다.
+ * 명부의 기록은 되돌리기가 성공하면 비워지며 testServerWrites Tool이 읽습니다.
+	 * 바깥(DB)을 바꾸므로 @ReplaySafe를 붙이지 않습니다.
+	 * </pre>
+	 */
+	@Tool(description = "테스트 서버의 DB에 확인에 필요한 재료(시험 데이터)를 만든다. INSERT, UPDATE, DELETE 한 문장을 앱과 같은 연결에서 실행하고 바뀐 행 수를 돌려준다. "
+		+ "테스트 서버 별칭(test-…)에만 쓸 수 있고, 커밋하지 않으므로 시험이 끝나면 모두 되돌려진다. "
+		+ "INSERT는 기존 행을 복사하는 INSERT ... SELECT ... FROM 테이블만 받는다(VALUES로 값을 지어 넣지 않는다). "
+		+ "WHERE 없는 UPDATE·DELETE, 여러 문장, DDL은 실행하지 않고, 한 문장에 바뀌는 행이 상한을 넘으면 그 문장을 되돌린다. "
+		+ "확인할 조작 자체(버튼을 눌러 상태가 바뀌는 것 등)는 이것으로 만들지 말고 화면에서 한다.")
+	public String dbWrite(@ToolParam(description = "테스트 서버 DB 별칭(startTestServer 결과의 test-…)") String alias,
+		@ToolParam(description = "실행할 INSERT, UPDATE, DELETE 문장 하나. 기존 행을 복사할 때는 INSERT ... SELECT를 쓴다") String sql) {
+		String name = nvl(alias).trim();
+		String trimmed = trimSql(sql);
+		if (this.sandboxRegistry == null || !name.startsWith(TestServerRegistry.ALIAS_PREFIX)) {
+			this.audit(name, nvl(trimmed), "쓰기 거부 테스트 서버 별칭이 아님");
+			return "실패: 쓰기는 테스트 서버 별칭(" + TestServerRegistry.ALIAS_PREFIX + "…)에만 합니다. startTestServer 결과의 테스트 DB 별칭을 쓰세요.";
+		}
+		Map<String, String> setting = this.sandboxRegistry.connections().get(name);
+		if (setting == null || setting.get("control") == null) {
+			this.audit(name, nvl(trimmed), "쓰기 거부 떠 있는 테스트 서버 없음");
+			return "실패: 떠 있는 테스트 서버의 별칭이 아닙니다: " + name + ". startTestServer를 먼저 부르세요.";
+		}
+		String problem = DbSqlGuard.checkWrite(trimmed);
+		if (problem != null) {
+			this.audit(name, nvl(trimmed), "쓰기 거부 " + problem);
+			return "실패: " + problem;
+		}
+		int limit = this.intProperty("test-write.max-rows", DEFAULT_TEST_WRITE_MAX_ROWS);
+		TestDriverClient.QueryResult result = new TestDriverClient(new java.io.File(setting.get("control"))).write(setting.get("url"), setting.get("username"), trimmed, limit);
+		if ("NOCONN".equals(result.status)) {
+			this.audit(name, trimmed, "쓰기 거부 앱이 아직 DB에 연결하지 않음");
+			return "실패: 테스트 서버의 앱이 아직 이 DB에 연결하지 않았습니다. 화면을 한 번 열어 앱이 DB를 쓰게 한 뒤 다시 실행하세요.";
+		}
+		if (!"OK".equals(result.status)) {
+			this.audit(name, trimmed, "쓰기 실패 " + result.message);
+			return "실패: " + oneLine(result.message);
+		}
+		this.audit(name, trimmed, "쓰기 " + result.message + "행(테스트 서버 연결, 커밋 안 함)");
+		this.sandboxRegistry.recordWrite(name, trimmed, result.message);
+		return result.message + "행을 바꿨습니다(테스트 서버 연결, 시험이 끝나면 되돌림). 조건대로 됐는지 dbQuery로 확인하세요.";
 	}
 
 	/**

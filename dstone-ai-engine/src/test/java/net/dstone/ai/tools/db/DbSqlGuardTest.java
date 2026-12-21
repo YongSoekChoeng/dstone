@@ -42,6 +42,28 @@ class DbSqlGuardTest {
 	}
 
 	@Test
+	void 쓰기는_INSERT_UPDATE_DELETE_한_문장만_받는다() {
+		assertThat(DbSqlGuard.checkWrite("INSERT INTO T1 (A, B) SELECT A + 100, 'X' FROM T1 WHERE A = 1")).isNull();
+		assertThat(DbSqlGuard.checkWrite("UPDATE T1 SET B = 'X' WHERE A = 1")).isNull();
+		assertThat(DbSqlGuard.checkWrite("DELETE FROM T1 WHERE A = 1")).isNull();
+		assertThat(DbSqlGuard.checkWrite("UPDATE T1 SET B = 'X'")).startsWith("WHERE 없는 UPDATE");
+		assertThat(DbSqlGuard.checkWrite("DELETE FROM T1")).startsWith("WHERE 없는 DELETE");
+		assertThat(DbSqlGuard.checkWrite("DROP TABLE T1")).startsWith("INSERT, UPDATE, DELETE 문장만");
+		assertThat(DbSqlGuard.checkWrite("SELECT * FROM T1")).startsWith("INSERT, UPDATE, DELETE 문장만");
+		assertThat(DbSqlGuard.checkWrite("DELETE FROM T1 WHERE A = 1; DELETE FROM T1 WHERE A = 2")).startsWith("한 번에 SQL 문장 하나만");
+	}
+
+	@Test
+	void 쓰기의_INSERT는_기존_행_복사만_받는다() {
+		assertThat(DbSqlGuard.checkWrite("INSERT INTO T1 (A, B) SELECT A + 100, B FROM T1 WHERE A = 1")).isNull();
+		assertThat(DbSqlGuard.checkWrite("INSERT INTO T1 (A, B) (SELECT A + 100, B FROM T1 WHERE A = 1)")).isNull();
+		assertThat(DbSqlGuard.checkWrite("INSERT INTO T1 (A, B) VALUES (1, 'X')")).startsWith("INSERT는 기존 행을 복사하는");
+		assertThat(DbSqlGuard.checkWrite("INSERT INTO T1 (A, B) SELECT 1, 'X' FROM DUAL")).startsWith("INSERT는 기존 행을 복사하는");
+		assertThat(DbSqlGuard.checkWrite("INSERT INTO T1 (A, B) SELECT 1, 'X'")).startsWith("INSERT는 기존 행을 복사하는");
+		assertThat(DbSqlGuard.checkWrite("INSERT INTO T1 (A) SELECT A FROM T1 UNION SELECT 9")).startsWith("INSERT는 기존 행을 복사하는");
+	}
+
+	@Test
 	void 끝의_세미콜론은_뗀다() {
 		assertThat(DbQueryTool.trimSql("SELECT 1 ; ")).isEqualTo("SELECT 1");
 	}

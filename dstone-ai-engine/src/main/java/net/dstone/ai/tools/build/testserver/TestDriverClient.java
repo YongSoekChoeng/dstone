@@ -127,6 +127,40 @@ public final class TestDriverClient {
 		return result;
 	}
 
+	/**
+	 * <pre>
+	 * 앱과 같은 연결에서 INSERT, UPDATE, DELETE 한 문장을 실행합니다. 커밋하지 않고 트랜잭션에 남겨 앱이 바로 봅니다.
+	 * 시험이 끝나면 rollback()이 다른 것과 함께 되돌립니다. 바뀐 행이 maxRows를 넘으면 드라이버가 그 문장만 되돌립니다.
+	 * </pre>
+	 *
+	 * @return status는 OK(바뀐 행 수는 message), NOCONN, FAIL(이유는 message)
+	 */
+	public QueryResult write(String url, String user, String sql, int maxRows) {
+		QueryResult result = new QueryResult();
+		if (!this.ready()) {
+			result.status = "NOCONN";
+			return result;
+		}
+		String answer;
+		try {
+			answer = this.send("WRITE", url + "\n" + (user == null ? "" : user) + "\n" + maxRows + "\n" + sql, 120000).trim();
+		} catch (IOException e) {
+			result.status = "FAIL";
+			result.message = "테스트 드라이버에 닿지 못했습니다: " + e.getMessage();
+			return result;
+		}
+		if (answer.startsWith("NOCONN")) {
+			result.status = "NOCONN";
+		} else if (answer.startsWith("OK")) {
+			result.status = "OK";
+			result.message = answer.substring(2).trim();
+		} else {
+			result.status = "FAIL";
+			result.message = answer.startsWith("FAIL ") ? answer.substring(5).trim() : answer;
+		}
+		return result;
+	}
+
 	private String send(String command, String body, int timeoutMillis) throws IOException {
 		int port = 0;
 		String token = null;

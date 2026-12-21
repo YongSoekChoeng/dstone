@@ -150,6 +150,8 @@ public class DataTool {
 	 * 지난 목록에 이번 목록을 key 필드 값으로 겹쳐 돌려줍니다(규칙은 DataLogic.mergeByKey 참고).
 	 * Agent가 이번에 확인한 것만 답해도 지난 결과가 사라지지 않게, 저장해 둔 목록에 쌓을 때 씁니다.
 	 * 아무것도 넘기지 않으면 빈 목록이라, 쌓아 둔 것을 비울 때도 씁니다.
+	 * overlay가 true면 같은 key의 항목을 통째로 바꾸지 않고, 이번 항목에 적힌 필드만 지난 항목 위에 덮어씁니다(나머지 필드는 지난 값이 남음).
+	 * 항목 일부(예: 판정 칸)만 고칠 때 쓰고, 안 적으면 전처럼 통째로 바꿉니다.
 	 *
 	 * YAML 예: 이번 검증 결과를 지난 결과에 쌓는다
 	 *   tool: mergeByKey
@@ -159,12 +161,13 @@ public class DataTool {
 	 */
 	@ReplaySafe
 	@Tool(description = "previous 목록에 current 목록을 key 필드 값으로 겹쳐 돌려준다. 같은 key는 current 항목으로 바뀌고, current에 없는 항목은 남고, 새 key는 뒤에 붙는다. "
-		+ "mark를 적으면 항목마다 이번에 없어서 남긴 것인지 true/false로 적는다. 아무것도 넘기지 않으면 빈 목록이다.")
+		+ "mark를 적으면 항목마다 이번에 없어서 남긴 것인지 true/false로 적는다. overlay가 true면 같은 key의 항목을 통째로 바꾸지 않고 이번 항목에 적힌 필드만 지난 항목 위에 덮어쓴다. 아무것도 넘기지 않으면 빈 목록이다.")
 	public List<Object> mergeByKey(
 			@ToolParam(required = false, description = "지난 목록. 처음이면 비움") Object previous,
 			@ToolParam(required = false, description = "이번 목록") Object current,
 			@ToolParam(description = "같은 항목인지 가리는 필드(a.b처럼 안쪽도 됨)") String key,
-			@ToolParam(required = false, description = "지난 것을 남겼는지 적을 필드 이름") String mark) {
+			@ToolParam(required = false, description = "지난 것을 남겼는지 적을 필드 이름") String mark,
+			@ToolParam(required = false, description = "true면 같은 key의 항목에서 이번 항목에 적힌 필드만 덮어쓴다(나머지는 지난 값이 남음). 기본은 통째로 바꿈") Boolean overlay) {
 		// 값이 없으면 Workflow에서 빈 글자로 오므로, 목록이 아닌 빈 값은 빈 목록으로 봅니다.
 		List<Object> items = new ArrayList<>();
 		if (current instanceof List<?> list) {
@@ -172,7 +175,7 @@ public class DataTool {
 		} else if (current != null && !current.toString().isBlank()) {
 			throw new IllegalArgumentException("current는 목록이어야 합니다: " + current);
 		}
-		return DataLogic.mergeByKey(previous, items, key, mark);
+		return DataLogic.mergeByKey(previous, items, key, mark, Boolean.TRUE.equals(overlay));
 	}
 
 	/** 같은 것을 여러 번 판정한 목록에서 key마다 하나만 남깁니다(DataLogic.pickByKey). */

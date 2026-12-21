@@ -105,6 +105,20 @@ class DbQueryToolTest {
 	}
 
 	@Test
+	void 재료_쓰기는_떠_있는_테스트_서버_별칭에만_한다() throws Exception {
+		// 등록된 일반 별칭이면 이름이 test-로 시작해도 쓰지 않는다(떠 있는 테스트 서버가 없다)
+		assertThat(this.tool.dbWrite("test-db", "DELETE FROM TB_USER WHERE USER_ID = 1")).startsWith("실패: 쓰기는 테스트 서버 별칭");
+		assertThat(this.tool.dbWrite("other", "DELETE FROM TB_USER WHERE USER_ID = 1")).startsWith("실패: 쓰기는 테스트 서버 별칭");
+
+		Statement st = this.keeper.createStatement();
+		java.sql.ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM TB_USER");
+		rs.next();
+		assertThat(rs.getInt(1)).isEqualTo(5);
+		rs.close();
+		st.close();
+	}
+
+	@Test
 	void SQL_오류는_실패_문구로_돌려준다() {
 		assertThat(this.tool.dbQuery("test-db", "SELECT NO_SUCH_COLUMN FROM TB_USER", null)).startsWith("실패: 쿼리 실행 오류");
 	}

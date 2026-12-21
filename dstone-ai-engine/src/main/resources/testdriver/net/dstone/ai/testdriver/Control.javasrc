@@ -23,6 +23,8 @@ import java.util.Iterator;
  *   QUERY                           다음 줄 URL, 계정, 최대 행 수, 나머지는 SQL(SELECT·WITH만).
  *                                   OK 다음 줄에 칼럼 이름(탭 구분), 그다음 행들(\t \n \\ 는 이스케이프, NULL은 \N), 잘렸으면 MORE
  *                                   그 DB에 앱이 아직 연결하지 않았으면 NOCONN
+ *   WRITE                           다음 줄 URL, 계정, 바뀔 수 있는 최대 행 수, 나머지는 SQL(INSERT·UPDATE·DELETE 하나).
+ *                                   커밋하지 않고 트랜잭션에 남긴다. OK 바뀐 행 수, FAIL 이유, NOCONN
  * </pre>
  */
 final class Control {
@@ -129,6 +131,18 @@ final class Control {
 				}
 				Holder holder = TestDriver.find(url, user == null ? "" : user);
 				answer = holder == null ? "NOCONN\n" : holder.query(sql.toString().trim(), maxRows);
+			} else if ("WRITE".equals(command)) {
+				String url = in.readLine();
+				String user = in.readLine();
+				int maxRows = Integer.parseInt(in.readLine().trim());
+				StringBuilder sql = new StringBuilder();
+				char[] buffer = new char[4096];
+				int read;
+				while ((read = in.read(buffer)) > 0) {
+					sql.append(buffer, 0, read);
+				}
+				Holder holder = TestDriver.find(url, user == null ? "" : user);
+				answer = holder == null ? "NOCONN\n" : holder.write(sql.toString().trim(), maxRows) + "\n";
 			} else {
 				answer = "FAIL 모르는 명령입니다: " + command;
 			}

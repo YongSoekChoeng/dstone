@@ -1958,7 +1958,7 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.ApprovalStepExecutor</code> <code class="m">run()</code></td><td class="note">결정이 없으면 대기(WAITING_APPROVAL), 있으면 고른 이름을 route로</td></tr><tr><td class="who">API</td><td><code>net.dstone.ai.api.controller.WorkFlowExecutionController</code> <code class="m">decision()</code></td><td class="note">POST /api/ai/workflow/executions/{id}/decision</td></tr><tr><td class="who">권한</td><td><code>common.security.ExecutionAccess → sm.security.SmAccessPolicy</code> <code class="m">denyDecide() / decided()</code></td><td class="note">담당 설계자·개발자만 결정</td></tr><tr><td class="who">서비스</td><td><code>net.dstone.ai.api.service.WorkFlowExecutionService</code> <code class="m">decide()</code></td><td class="note">markQueued() → recordApproval() → enqueue()</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
 <div class="go to"><b class="dir">To</b><ul><li><span class="lbl r">DDL 반영함</span><a class="chip k-ROUTE" href="#step60" title="65-DDL 반영 확인">DDL 반영 확인 <small>step60</small></a></li><li><span class="lbl r">테스트 없이 진행</span><a class="chip k-APPROVAL" href="#step19" title="83-개발완료 승인">개발완료 승인 <small>step19</small></a></li><li><span class="lbl r">중지</span><span class="chip fail">FAIL</span></li></ul></div>
-</div></div></section><section class="sec" id="sec-L" style="--sc:#be185d"><h2><span class="sk">L</span>서버 검증·자동 수정 <small>step 8개</small></h2><p class="ssum">테스트 서버를 띄워 행동마다 눌러 보고, FAIL이면 Agent가 고쳐 컴파일부터 다시 돈다.</p><div class="strip"><a class="node k-TOOL" href="#step40"><small>step40</small>검증 전 바뀐 파일 확인(서버 기동 전)</a><span class="arr">→</span><a class="node k-TOOL" href="#step29"><small>step29</small>테스트 서버 기동 확인</a><span class="arr">→</span><a class="node k-TOOL" href="#step152"><small>step152</small>확인 순서표 읽기</a><span class="arr">→</span><a class="node k-AGENT" href="#step154"><small>step154</small>확인 순서표 한 줄씩 실행</a><span class="arr">→</span><a class="node k-TOOL" href="#step155"><small>step155</small>행동별 판정으로 모으기</a><span class="arr">→</span><a class="node k-AGENT" href="#step35"><small>step35</small>동작 검증</a><span class="arr">→</span><a class="node k-TOOL" href="#step62"><small>step62</small>검증 결과 누적</a><span class="arr">→</span><a class="node k-TOOL" href="#step156"><small>step156</small>순서표 판정 겹치기</a><span class="arr">→</span><a class="node k-TOOL" href="#step124"><small>step124</small>동작 검증에서 확인 안 된 것 모으기</a><span class="arr">→</span><a class="node k-ROUTE" href="#step36"><small>step36</small>실패한 완료 기준이 있는지</a><span class="arr">→</span><a class="node k-ROUTE" href="#step30"><small>step30</small>기동 실패가 개발 결과 탓인지</a><span class="arr">→</span><a class="node k-AGENT" href="#step34"><small>step34</small>자동 수정</a></div><div class="cards"><div class="card k-TOOL" id="step40" data-q="step40 67-검증 전 바뀐 파일 확인(서버 기동 전) filechanges">
+</div></div></section><section class="sec" id="sec-L" style="--sc:#be185d"><h2><span class="sk">L</span>서버 검증·자동 수정 <small>step 13개</small></h2><p class="ssum">테스트 서버를 띄워 행동마다 눌러 보고, FAIL이면 Agent가 고쳐 컴파일부터 다시 돈다.</p><div class="strip"><a class="node k-TOOL" href="#step40"><small>step40</small>검증 전 바뀐 파일 확인(서버 기동 전)</a><span class="arr">→</span><a class="node k-TOOL" href="#step29"><small>step29</small>테스트 서버 기동 확인</a><span class="arr">→</span><a class="node k-TOOL" href="#step152"><small>step152</small>확인 순서표 읽기</a><span class="arr">→</span><a class="node k-AGENT" href="#step154"><small>step154</small>확인 순서표 한 줄씩 실행</a><span class="arr">→</span><a class="node k-TOOL" href="#step155"><small>step155</small>행동별 판정으로 모으기</a><span class="arr">→</span><a class="node k-AGENT" href="#step35"><small>step35</small>동작 검증</a><span class="arr">→</span><a class="node k-TOOL" href="#step62"><small>step62</small>검증 결과 누적</a><span class="arr">→</span><a class="node k-TOOL" href="#step156"><small>step156</small>순서표 판정 겹치기</a><span class="arr">→</span><a class="node k-TOOL" href="#step124"><small>step124</small>동작 검증에서 확인 안 된 것 모으기</a><span class="arr">→</span><a class="node k-ROUTE" href="#step36"><small>step36</small>실패한 완료 기준이 있는지</a><span class="arr">→</span><a class="node k-ROUTE" href="#step30"><small>step30</small>기동 실패가 개발 결과 탓인지</a><span class="arr">→</span><a class="node k-AGENT" href="#step34"><small>step34</small>자동 수정</a></div><div class="cards"><div class="card k-TOOL" id="step40" data-q="step40 67-검증 전 바뀐 파일 확인(서버 기동 전) filechanges">
 <div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step40</span><span class="sname">67-검증 전 바뀐 파일 확인(서버 기동 전)</span><span class="tgt">fileChanges</span></div>
 <details class="detail"><summary>상세설명</summary><div class="dbody">
 <h5>왜 필요한가</h5>
@@ -2019,7 +2019,7 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 <h5>왜 필요한가</h5>
 <p>검증 Agent에게 여러 화면의 순서를 글로 주면 끝까지 지키지 못했다. 순서는 엔진이 쥐고 한 줄씩 준다.</p>
 </div></details>
-<div class="what">줄 번호 순서대로 테스트 서버의 화면에서 한 줄씩 처리한다(<code>forEach</code> + <code>sequential</code>). 기대는 앞 줄이 어긋난 줄은 AI를 부르지 않고 건너뛴다(<code>dependsOn</code>).</div>
+<div class="what">줄 번호 순서대로 테스트 서버의 화면에서 한 줄씩 처리한다(<code>forEach</code> + <code>sequential</code>). 기대는 앞 줄이 어긋난 줄은 AI를 부르지 않고 건너뛴다(<code>dependsOn</code>). 줄의 <code>kind</code>(준비/확인)도 함께 넘기며, 화면이 DB인 준비 줄만 <code>dbWrite</code>로 재료를 만든다(sm-workflow 4.12.0).</div>
 <div class="meta">save <code>scenarioAnswers</code> · saveEach <code>scenarioLines</code> · 다음 step155</div>
 </div>
 <div class="card k-TOOL" id="step155" data-q="step155 70-순서표 결과를 행동별 판정으로 모으기 judgelines">
@@ -2074,6 +2074,46 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 </div></details>
 <div class="what">순서표 판정을 누적 검증 결과에 행동 ID로 겹친다. 검증 Agent가 실패해도 이 판정은 남는다.</div>
 <div class="meta">save <code>verificationAll</code> · 다음 step124</div>
+</div><div class="card k-TOOL" id="step169" data-q="step169 72-이번 회차 PASS 기준 고르기 filterlist">
+<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step169</span><span class="sname">72-이번 회차 PASS 기준 고르기</span><span class="tgt">filterList</span></div>
+<details class="detail"><summary>상세설명</summary><div class="dbody">
+<h5>왜 필요한가</h5>
+<p>긴 검증 대화 한가운데서 낸 PASS는 근거와 어긋날 수 있다. 다시 볼 대상은 이번 회차에 새로 PASS가 된 기준뿐이다(비용).</p>
+</div></details>
+<div class="what">누적 결과에서 PASS이면서 지난 회차에서 넘어온 것(<code>carried</code>)이 아닌 기준만 고른다.</div>
+<div class="meta">save <code>reviewTargets</code> · 다음 step170 · 실패 step124</div>
+</div><div class="card k-TOOL" id="step170" data-q="step170 72-테스트 서버에 만든 재료 읽기 testserverwrites">
+<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step170</span><span class="sname">72-테스트 서버에 만든 재료 읽기</span><span class="tgt">testServerWrites</span></div>
+<details class="detail"><summary>상세설명</summary><div class="dbody">
+<h5>왜 필요한가</h5>
+<p>판정이 시험 재료를 만들 때 손으로 적은 값(건수, 금액) 위에서 났는지 보려면 어떤 재료가 남아 있는지 알아야 한다.</p>
+</div></details>
+<div class="what">이 실행의 테스트 서버 DB에 남아 있는 <code>dbWrite</code> 문장(SQL, 바뀐 행 수, 시각)을 읽는다. 서버가 없거나 쓴 것이 없으면 빈 목록이다.</div>
+<div class="meta">save <code>reviewWrites</code> · 다음 step171 · 실패 step124</div>
+</div><div class="card k-AGENT" id="step171" data-q="step171 72-PASS 판정 다시 보기 sm-verdict-review-agent">
+<div class="ch"><span class="badge k-AGENT">AGENT</span><span class="sid">step171</span><span class="sname">72-PASS 판정 다시 보기</span><span class="tgt">sm-verdict-review-agent</span></div>
+<details class="detail"><summary>상세설명</summary><div class="dbody">
+<h5>왜 필요한가</h5>
+<p>기준 하나를 짧은 대화에서 따로 보는 편이 긴 검증 대화 한가운데서보다 안정적이다.</p>
+</div></details>
+<div class="what">기준마다(<code>forEach</code>) 요구 명세, 그 기준의 판정 항목, 재료 문장을 주고 keep이나 BLOCKED를 받는다. 대상 조건을 본 관측이 없거나, 기대와 다른 관측을 적었거나, 손으로 넣은 값 위에서 확인했으면 BLOCKED. 올리거나 FAIL로 바꾸지 않는다.</div>
+<div class="meta">save <code>reviewAnswers</code> · 다음 step172 · 실패 step124</div>
+</div><div class="card k-TOOL" id="step172" data-q="step172 72-근거가 모자란 것만 고르기 joinlists">
+<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step172</span><span class="sname">72-근거가 모자란 것만 고르기</span><span class="tgt">joinLists</span></div>
+<details class="detail"><summary>상세설명</summary><div class="dbody">
+<h5>왜 필요한가</h5>
+<p>keep은 판정을 바꾸지 않으므로 겹칠 대상에서 뺀다.</p>
+</div></details>
+<div class="what">답 가운데 BLOCKED만 골라 <code>result: BLOCKED</code>를 붙인다.</div>
+<div class="meta">save <code>reviewBlocked</code> · 다음 step173 · 실패 step124</div>
+</div><div class="card k-TOOL" id="step173" data-q="step173 72-BLOCKED로 내릴 기준 겹치기 mergebykey">
+<div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step173</span><span class="sname">72-BLOCKED로 내릴 기준 겹치기</span><span class="tgt">mergeByKey</span></div>
+<details class="detail"><summary>상세설명</summary><div class="dbody">
+<h5>왜 필요한가</h5>
+<p>그냥 겹치면 항목이 통째로 바뀌어 task·steps·evidence가 사라진다.</p>
+</div></details>
+<div class="what"><code>overlay: true</code>로 판정 칸(result, blockedReason, remedy)만 누적 결과에 덮어쓴다. 확인 안 된 것 모으기(step124)가 개발완료 승인 화면에 보인다.</div>
+<div class="meta">save <code>verificationAll</code> · 다음 step124 · 실패 step124</div>
 </div><div class="card k-TOOL" id="step124" data-q="step124 71-동작 검증에서 확인 안 된 것 모으기 checkdata">
 <div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step124</span><span class="sname">71-동작 검증에서 확인 안 된 것 모으기</span><span class="tgt">checkData</span></div>
 <details class="detail"><summary>상세설명</summary><div class="dbody">

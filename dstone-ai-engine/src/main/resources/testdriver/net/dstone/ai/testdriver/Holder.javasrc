@@ -45,6 +45,12 @@ final class Holder {
 	/** 엔진의 조회 창구에서 받는 문장 */
 	private static final Pattern READ_ONLY = Pattern.compile("(?is)^(\\s|--[^\\n]*\\n|/\\*.*?\\*/)*(SELECT|WITH)\\b.*");
 
+	/** 엔진의 쓰기 창구에서 받는 문장(INSERT, UPDATE, DELETE 하나) */
+	private static final Pattern WRITE = Pattern.compile("(?is)^(\\s|--[^\\n]*\\n|/\\*.*?\\*/)*(INSERT|UPDATE|DELETE)\\b.*");
+
+	/** WHERE가 들어 있는가(UPDATE, DELETE가 테이블 전체를 바꾸지 않게) */
+	private static final Pattern HAS_WHERE = Pattern.compile("(?is).*\\bWHERE\\b.*");
+
 	/** 원래 드라이버를 찾지 못할 때 이름으로 불러 볼 클래스(URL 종류별) */
 	private static final String[][] KNOWN_DRIVERS = {
 		{ "jdbc:log4jdbc:", "net.sf.log4jdbc.sql.jdbcapi.DriverSpy" }, { "jdbc:log4jdbc:", "net.sf.log4jdbc.DriverSpy" },
@@ -225,6 +231,71 @@ final class Holder {
 			} catch (SQLException e) {
 				// 조회는 바꾼 것이 없다
 			}
+			this.lock.unlock();
+		}
+	}
+
+	/**
+	 * 엔진의 쓰기. 확인에 필요한 재료를 앱과 같은 연결에 만듭니다(INSERT, UPDATE, DELETE 하나).
+	 * 커밋하지 않고 트랜잭션에 남기므로 앱이 바로 보고, 시험이 끝나면 ROLLBACK이 다른 것과 함께 되돌립니다.
+	 * 바뀐 행이 maxRows를 넘거나 오류가 나면 이 문장만 되돌립니다(savepoint).
+	 * 응답: "OK 바뀐 행 수" 또는 "FAIL 이유"
+	 */
+	String write(String sql, int maxRows) {
+		if (!WRITE.matcher(sql).matches()) {
+			return "FAIL INSERT, UPDATE, DELETE 문장만 실행합니다.";
+		}
+		if (sql.indexOf(';') >= 0) {
+			return "FAIL 문장 하나만 실행합니다(세미콜론으로 잇지 않습니다).";
+		}
+		String head = sql.replaceFirst("(?is)^(\\s|--[^\\n]*\\n|/\\*.*?\\*/)*", "").toUpperCase();
+		if ((head.startsWith("UPDATE") || head.startsWith("DELETE")) && !HAS_WHERE.matcher(sql).matches()) {
+			return "FAIL WHERE 없는 UPDATE, DELETE는 실행하지 않습니다.";
+		}
+		int wait = TestDriver.intProperty("dstone.testdriver.lockWaitSeconds", 30);
+		boolean got;
+		try {
+			got = this.lock.tryLock(wait, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return "FAIL 중단됨";
+		}
+		if (!got) {
+			return "FAIL 앱이 이 연결을 쓰고 있어 실행하지 못했습니다(잠금 대기 " + wait + "초).";
+		}
+		Savepoint savepoint = null;
+		try {
+			Connection connection = this.physical();
+			savepoint = connection.setSavepoint();
+			Statement statement = connection.createStatement();
+			int count;
+			try {
+				count = statement.executeUpdate(sql);
+			} finally {
+				statement.close();
+			}
+			if (count > maxRows) {
+				connection.rollback(savepoint);
+				savepoint = null;
+				return "FAIL 바뀌는 행이 " + count + "개라 되돌렸습니다(한 문장에 " + maxRows + "개까지). 조건을 좁혀 다시 실행하세요.";
+			}
+			try {
+				connection.releaseSavepoint(savepoint);
+			} catch (SQLException e) {
+				// savepoint를 풀지 못하는 DB도 있다. 내용은 트랜잭션에 남는다
+			}
+			savepoint = null;
+			return "OK " + count;
+		} catch (SQLException e) {
+			try {
+				if (savepoint != null) {
+					this.physical().rollback(savepoint);
+				}
+			} catch (SQLException ignored) {
+				// 되돌리지 못해도 시험이 끝날 때 ROLLBACK이 모두 되돌린다
+			}
+			return "FAIL " + e.getMessage();
+		} finally {
 			this.lock.unlock();
 		}
 	}

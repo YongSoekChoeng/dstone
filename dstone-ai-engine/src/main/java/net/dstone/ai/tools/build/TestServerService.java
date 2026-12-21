@@ -289,7 +289,7 @@ public class TestServerService extends BaseObject implements StepEndListener {
 			this.stop(run);
 			return;
 		}
-		String problem = run.driver.rollback();
+		String problem = this.rollback(run);
 		run.dbSince = System.currentTimeMillis();
 		run.idleSince = System.currentTimeMillis();
 		if (problem != null) {
@@ -591,7 +591,7 @@ public class TestServerService extends BaseObject implements StepEndListener {
 			String problem = run.boot ? "Spring Boot" : this.reload(run);
 			if (problem != null) {
 				// reload가 안 되면(또는 Boot면) JVM을 다시 띄운다. 연결이 끊기므로 DB의 테스트 데이터도 원복된다
-				run.driver.rollback();
+				this.rollback(run);
 				killTree(run.process.toHandle());
 				Files.deleteIfExists(new File(run.dir, CONTROL_FILE).toPath());
 				run.guard.resetWatchedCount();
@@ -806,6 +806,35 @@ public class TestServerService extends BaseObject implements StepEndListener {
 		return null;
 	}
 
+	/**
+	 * 드라이버로 DB를 되돌리고, 성공하면 그 서버의 재료 기록(dbWrite가 만든 것)도 비웁니다.
+	 * 되돌리기에 실패하면 재료가 DB에 남아 있을 수 있으므로 기록도 그대로 둡니다.
+	 *
+	 * @return 성공이면 null, 실패면 이유
+	 */
+	private String rollback(Run run) {
+		String problem = run.driver.rollback();
+		if (problem == null) {
+			this.registry.clearWrites(run.aliases.keySet());
+		}
+		return problem;
+	}
+
+	/**
+	 * 이 키의 테스트 서버 DB에 남아 있는 재료 문장({alias, sql, rows, at})을 쓴 순서대로 돌려줍니다.
+	 * 서버가 없거나 revision이 다르거나 쓴 것이 없으면 빈 목록입니다.
+	 *
+	 * @param key      keyOf로 얻은 서버 키
+	 * @param revision 띄운 리비전. 비우면 거르지 않음
+	 */
+	public List<Map<String, Object>> writes(String key, String revision) {
+		Run run = this.runs.get(key);
+		if (run == null || (!isBlank(revision) && !revision.trim().equals(run.revision))) {
+			return new ArrayList<Map<String, Object>>();
+		}
+		return this.registry.writes(run.aliases.keySet());
+	}
+
 	/** 서버를 내리고 DB를 원복합니다. 원복 문제가 있으면 그 이유(연결이 끊기면 DB가 되돌림). */
 	private String stop(Run run) {
 		if (run == null) {
@@ -813,7 +842,7 @@ public class TestServerService extends BaseObject implements StepEndListener {
 		}
 		String problem = null;
 		if (run.driver != null) {
-			problem = run.driver.rollback();
+			problem = this.rollback(run);
 		}
 		if (run.process != null) {
 			killTree(run.process.toHandle());

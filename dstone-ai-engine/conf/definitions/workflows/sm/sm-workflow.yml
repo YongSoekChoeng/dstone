@@ -22,7 +22,7 @@
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
 #                개발 뒤에 이 표를 한 줄씩 실행하는 Workflow는 sm-scenario-run입니다(동작 검증 앞에서 같은 방식으로 실행함).
 #   51~65  개발          문서 읽기(step14) → 개발 폴더와 지난 결과 비우기 → 개발(step17) → 바뀐 파일·보류 확인 → 컴파일(step18, Java·JSP·화면 빌드) → 형식 확인(step53) → 설계서 크기 확인(step86). 형식과 크기는 걸리면 같은 step의 fix로 고칩니다
-#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 순서표 한 줄씩 실행(step152~step155) → 동작 검증(step35) → 결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
+#   66~74  서버 검증      리비전·DDL 확인 → 검증 수준 고르기(step43) → 테스트 서버(step29) → 순서표 한 줄씩 실행(step152~step155) → 동작 검증(step35) → 결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124) → FAIL 확인(step36)
 #   75~76  자동 수정      기동 실패 원인 확인(step30), 자동 수정(step34)
 #   77~81  변경 검토      재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #   85     개발 승인(step19). [승인]이면 끝
@@ -207,6 +207,14 @@
 #   영향도 승인(step09) 앞에서도 같은 일을 합니다(step78, 79). 승인하는 사람과 SM 화면의 검토용 실행이 02-1을 볼 수 있게 하려는 것입니다.
 #   여기서는 본뜰 기능이 없는 것도 정상이라(optional) 실패로 남기지 않습니다. 실패로 보이는 것은 분석 서버에 닿지 못하는 것 같은 오류뿐입니다.
 #
+# [PASS 판정 다시 보기] 동작 검증 결과를 다 겹친 뒤(step164), 이번 회차에 PASS로 나온 기준마다 sm-verdict-review-agent가 근거만 보고 한 번 더 봅니다(step169~173, 4.13.0).
+#   긴 검증 대화 한가운데서는 대상 조건을 갖췄는지 보지 않고, 기대한 문구가 안 보였다고 적고도, 시험 재료를 만들 때 손으로 적은 값을 읽고도 PASS가 나왔습니다.
+#   기준 하나를 짧은 대화에서 따로 보는 편이 더 안정적이라 그렇게 합니다. Tool은 쓰지 않습니다. 입력은 요구 명세, 그 기준의 판정 항목, 테스트 서버에 만든 재료 문장(step170, testServerWrites)입니다.
+#   답은 keep(그대로)이나 BLOCKED입니다. 올리거나 FAIL로 바꾸지 않습니다(FAIL은 자동 수정을 부르므로 사람이 정할 일입니다). BLOCKED만 누적 결과에 덮어쓰고(step173, mergeByKey overlay),
+#   확인 안 된 것 모으기(step124)가 개발완료 승인 화면에 보입니다. 이 단계가 실패하면 겹치지 않고 그대로 step124로 갑니다.
+#
+# [시나리오 줄의 구분] 순서표의 줄은 구분(kind: 준비/확인)을 가집니다. 줄 실행(step154)이 kind를 받아, 화면이 DB인 준비 줄만 dbWrite로 재료를 만듭니다(4.12.0).
+#
 # [승인 담당] approverRole은 설계 쪽 승인(step06, 09, 13)이 ARCHITECT, 개발 쪽 승인(step61, 69, 19)이 DEVELOPER입니다.
 #   SM 화면에서 시작한 실행은 그 역할의 담당자(와 관리자)만 결정할 수 있습니다(dstone.ai.sm.*-role).
 #
@@ -215,7 +223,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.11.0
+version: 4.13.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1857,6 +1865,7 @@ steps:
       revision: ${state.projectRevision.revision:}
       line_no: ${item.line}
       screen: ${item.screen}
+      kind: ${item.kind:}
       task: ${item.task}
       expect: ${item.expect}
       needs: ${item.needs}
@@ -2006,6 +2015,81 @@ steps:
       previous: ${state.verificationAll:}
       current: ${state.verificationRecords}
       key: id
+    save: verificationAll
+    next: step169
+    onFailure: step169
+
+  # PASS로 나온 기준을 짧은 대화에서 한 번 더 봅니다(4.13.0). 긴 검증 대화 한가운데서는 근거와 판정이 어긋난 PASS가 나왔습니다.
+  # 이번 회차에 새로 PASS가 된 기준만 봅니다(carried가 true인 것은 지난 회차에서 넘어온 PASS라 뺌).
+  # 확인 단계가 실패하면 겹치지 않고 그대로 step124로 갑니다. 확인이 검증을 망치지 않게 하려는 것입니다.
+  - id: step169
+    name: 72-이번 회차 PASS 기준 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.verificationAll:}
+      where:
+        result: PASS
+      whereNot:
+        carried: true
+    save: reviewTargets
+    next: step170
+    onFailure: step124
+
+  - id: step170
+    name: 72-테스트 서버에 만든 재료 읽기
+    type: TOOL
+    tool: testServerWrites
+    with:
+      projectId: ${state.projectId}
+      revision: ${state.projectRevision.revision:}
+    save: reviewWrites
+    next: step171
+    onFailure: step124
+
+  - id: step171
+    name: 72-PASS 판정 다시 보기
+    type: AGENT
+    agent: sm-verdict-review-agent
+    forEach: ${state.reviewTargets}
+    with:
+      id: ${item.id}
+      requirement: ${state.requirement}
+      task: ${item.task:}
+      steps: ${item.steps:}
+      evidence: ${item.evidence:}
+      observed: ${item.observed:}
+      expected: ${item.expected:}
+      writes: ${state.reviewWrites:}
+    save: reviewAnswers
+    next: step172
+    onFailure: step124
+
+  - id: step172
+    name: 72-근거가 모자란 것만 고르기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.reviewAnswers:}
+          where:
+            verdict: BLOCKED
+          add:
+            result: BLOCKED
+    save: reviewBlocked
+    next: step173
+    onFailure: step124
+
+  # 이름 그대로 겹치면 항목이 통째로 바뀌어 task·steps·evidence가 사라집니다. overlay로 판정 칸만 덮어씁니다.
+  - id: step173
+    name: 72-BLOCKED로 내릴 기준 겹치기
+    type: TOOL
+    tool: mergeByKey
+    with:
+      previous: ${state.verificationAll:}
+      current: ${state.reviewBlocked:}
+      key: id
+      overlay: true
     save: verificationAll
     next: step124
     onFailure: step124
@@ -2661,6 +2745,10 @@ state:
   verificationError: 동작 검증 Agent가 끝내지 못한 이유
   autoFix: 자동 수정(step34)이 돌려준 답
   verificationRecords: 검증 Agent가 확인할 때마다 적어 둔 결과(step163, takeRecords)
+  reviewTargets: 이번 회차에 PASS로 판정된 기준(step169. 지난 회차에서 넘어온 PASS는 뺌)
+  reviewWrites: 테스트 서버 DB에 지금 남아 있는 재료 문장(step170, testServerWrites)
+  reviewAnswers: PASS 기준마다 판정을 다시 본 답({id, verdict(keep|BLOCKED), blockedReason, remedy}, step171)
+  reviewBlocked: 다시 보고 BLOCKED로 내린 것만 모은 목록(step172)
   fixChanges: 자동 수정이 코드(dev-resources)나 DDL을 바꿨는지(step162, fileChanges 결과)
   workChanges: 지난 동작 검증 뒤로 작업 폴더에서 바뀐 파일(step40, {first, changed, snapshot, summary, diff})
   request: 고객 요청서 내용

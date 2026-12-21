@@ -412,12 +412,16 @@ dstone:
             #   대용량 테이블을 훑지 않으려고 값 분포는 DB 통계를 먼저 읽고, 못 읽으면 앞쪽 이만큼만 읽어 센다(MySQL/PostgreSQL은 LIMIT, Oracle은 ROWNUM).
             #   작을수록 DB 부담이 적지만 드문 값을 놓칠 수 있다. MySQL, PostgreSQL, Oracle이 아닌 DB에서는 값을 보지 않는다.
             # mask-columns: 이 정규식에 맞는 이름의 컬럼은 값 대신 ****를 준다(기본: password, token, ssn, card_no 등).
+            # test-write.max-rows: dbWrite 한 문장이 바꿀 수 있는 최대 행 수(기본 50). 넘으면 테스트 드라이버가 그 문장만 되돌린다.
+            #   dbWrite는 떠 있는 테스트 서버의 별칭(test-…)에만, 커밋하지 않는 연결로 쓴다(시험이 끝나면 되돌림). 등록된 일반 별칭에는 쓰지 않는다.
             # Pod(k8s)에서 돌 때는 DB 주소가 Pod에서 닿아야 한다(localhost가 아니다. KNOWLEDGE_HOST처럼 172.18.0.1 등).
             db:
                 max-rows: 100
                 max-cell-chars: 200
                 query-timeout-seconds: 30
                 profile-sample-rows: 10000
+                test-write:
+                    max-rows: 50
                 # 조회할 DB는 관리자 > 프로젝트관리에 등록한다(ai_management_project_db, 별칭 "프로젝트ID.DB이름").
                 # 프로젝트에 묶이지 않는 DB를 더 두려면 connections.{별칭}: {url, username, password: ENC(...), schema, description}을 적는다(선택).
             # max-result-chars: 어떤 Tool이든(로컬 @AiTool, MCP 공통) 결과 한 건이 이 글자 수를 넘으면 앞부분만 남기고

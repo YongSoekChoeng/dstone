@@ -439,6 +439,19 @@ public final class DataLogic {
 	 * @param mark     적으면, 항목(맵)에 이 이름으로 "이번에 없어서 지난 것을 남겼는지"를 true/false로 적습니다.
 	 */
 	public static List<Object> mergeByKey(Object previous, List<Object> current, String key, String mark) {
+		return mergeByKey(previous, current, key, mark, false);
+	}
+
+	/**
+	 * <pre>
+	 * mergeByKey에 overlay를 더한 것입니다. overlay가 true면 같은 key의 지난 항목(맵)을 통째로 바꾸지 않고,
+	 * 이번 항목에 적힌 필드만 그 위에 덮어씁니다(이번 항목에 없는 필드는 지난 값이 남음). 항목 일부(예: 판정만)를 고칠 때 씁니다.
+	 * 지난 항목이나 이번 항목이 맵이 아니면 이번 항목으로 바꿉니다.
+	 * </pre>
+	 *
+	 * @param overlay true면 필드 단위로 덮어씁니다.
+	 */
+	public static List<Object> mergeByKey(Object previous, List<Object> current, String key, String mark, boolean overlay) {
 		Map<String, List<Object>> fresh = new LinkedHashMap<>();
 		List<Object> keyless = new ArrayList<>();
 		for (Object item : current == null ? List.of() : current) {
@@ -466,7 +479,7 @@ public final class DataLogic {
 				// 지난 목록에 같은 key가 두 번 있어도 이번 항목은 한 번만 넣습니다.
 				if (replaced.add(id)) {
 					for (Object one : fresh.get(id)) {
-						result.add(marked(one, mark, false));
+						result.add(marked(overlay ? overlaid(item, one) : one, mark, false));
 					}
 				}
 			} else {
@@ -632,6 +645,16 @@ public final class DataLogic {
 	}
 
 	/** mark 이름이 있고 항목이 맵이면, 원래 것은 두고 표시를 더한 사본을 돌려줍니다. */
+	/** 지난 항목 위에 이번 항목의 필드를 덮어쓴 사본. 둘 중 하나가 맵이 아니면 이번 항목. */
+	private static Object overlaid(Object previous, Object current) {
+		if (!(previous instanceof Map<?, ?> before) || !(current instanceof Map<?, ?> after)) {
+			return current;
+		}
+		Map<Object, Object> copy = new LinkedHashMap<>(before);
+		copy.putAll(after);
+		return copy;
+	}
+
 	private static Object marked(Object item, String mark, boolean carried) {
 		if (mark == null || mark.isBlank() || !(item instanceof Map<?, ?> map)) {
 			return item;

@@ -29,7 +29,8 @@
 id: sm-auto-fix-agent
 # 2.11.0(2026-12-11): 화면 소스를 고쳤으면 buildFrontend로 확인한다.
 # 2.12.0(2026-12-11): 작업 폴더에 잘못 만든 파일을 지우는 deleteWorkFile을 받는다. 경로를 잘못 적어 만든 파일이 결과물에 12개 남았다.
-version: 2.12.0
+# 2.12.1(2026-12-21): 본문은 그대로다. test-environment Skill에 6절(확인 재료 만들기)이 생겨 전후를 가르려고 버전을 올린다. dbWrite는 받지 않는다.
+version: 2.12.1
 description: 동작 검증에서 실패한 것의 원인을 테스트 서버에서 찾아 개발 결과와 설계서를 고친다.
 model:
   temperature: 0.2

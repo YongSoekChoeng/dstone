@@ -2,10 +2,16 @@ package net.dstone.ai.tools.build.testserver;
 
 import java.io.IOException;
 import java.net.URI;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.stereotype.Component;
@@ -24,6 +30,8 @@ import net.dstone.ai.runtime.tool.ToolCallCheck;
  *   값: {url, username, password, schema, description, control(테스트 드라이버 제어 파일)}
  *   별칭은 서버마다 다릅니다. 같은 이름의 DB를 다른 실행의 서버가 이미 쓰면 test-이름-2처럼 번호를 붙입니다.
  *   이름을 함께 쓰면 한 실행의 조회가 다른 실행의 서버로 갑니다.
+ * - 테스트 DB에 dbWrite가 만든 재료(성공한 문장, 바뀐 행 수, 시각)를 별칭마다 쌓아 둡니다. 되돌리기(rollback)가 성공하면 비우므로
+ *   목록은 지금 DB에 남아 있는 재료입니다. 판정이 손으로 넣은 값 위에서 났는지 보는 쪽(testServerWrites)이 읽습니다.
  * - 테스트 서버를 띄운(또는 다시 받은) step은 그 step이 끝날 때까지 테스트 DB와 테스트 서버 화면만 보게 막습니다.
  *   원래 개발 DB에는 이번 테스트의 결과가 없고, 다른 서버 화면에서 누르면 원복되지 않기 때문입니다.
  * </pre>
@@ -51,6 +59,9 @@ public class TestServerRegistry implements ToolCallCheck {
 
 	private final Map<StepRef, View> views = new ConcurrentHashMap<StepRef, View>();
 	private final Map<String, Map<String, String>> connections = new ConcurrentHashMap<String, Map<String, String>>();
+
+	/** 별칭 → 그 테스트 DB에 남아 있는 재료 문장 */
+	private final Map<String, List<Map<String, Object>>> writes = new ConcurrentHashMap<String, List<Map<String, Object>>>();
 
 	/**
 	 * <pre>
@@ -85,8 +96,55 @@ public class TestServerRegistry implements ToolCallCheck {
 
 	/** 테스트 서버를 내렸을 때 별칭을 뺍니다. 그 사이 다른 서버가 같은 별칭을 받았으면 그대로 둡니다. */
 	public void closed(Map<String, Map<String, String>> connections) {
+		this.clearWrites(connections.keySet());
 		for (Map.Entry<String, Map<String, String>> entry : connections.entrySet()) {
 			this.connections.remove(entry.getKey(), entry.getValue());
+		}
+	}
+
+	/**
+	 * 성공한 쓰기 문장 하나를 적어 둡니다.
+	 *
+	 * @param alias 테스트 DB 별칭
+	 * @param sql   실행한 문장
+	 * @param rows  바뀐 행 수(드라이버가 알려 준 글자 그대로)
+	 */
+	public void recordWrite(String alias, String sql, String rows) {
+		Map<String, Object> entry = new LinkedHashMap<String, Object>();
+		entry.put("alias", alias);
+		entry.put("sql", sql);
+		entry.put("rows", rows);
+		entry.put("at", OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString());
+		this.writes.computeIfAbsent(alias, new java.util.function.Function<String, List<Map<String, Object>>>() {
+			@Override
+			public List<Map<String, Object>> apply(String key) {
+				return new CopyOnWriteArrayList<Map<String, Object>>();
+			}
+		}).add(entry);
+	}
+
+	/** 별칭들에 남아 있는 재료 문장을 쓴 순서대로 돌려줍니다(없으면 빈 목록). */
+	public List<Map<String, Object>> writes(Collection<String> aliases) {
+		List<Map<String, Object>> all = new ArrayList<Map<String, Object>>();
+		for (String alias : aliases) {
+			List<Map<String, Object>> one = this.writes.get(alias);
+			if (one != null) {
+				all.addAll(one);
+			}
+		}
+		all.sort(new java.util.Comparator<Map<String, Object>>() {
+			@Override
+			public int compare(Map<String, Object> left, Map<String, Object> right) {
+				return String.valueOf(left.get("at")).compareTo(String.valueOf(right.get("at")));
+			}
+		});
+		return all;
+	}
+
+	/** 되돌리기가 성공했거나 서버를 내렸을 때 그 별칭들의 재료 기록을 비웁니다. */
+	public void clearWrites(Collection<String> aliases) {
+		for (String alias : aliases) {
+			this.writes.remove(alias);
 		}
 	}
 
