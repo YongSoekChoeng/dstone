@@ -516,3 +516,27 @@ LLM 호출: 이 단계 전체 28(1.0.0) + 28(중간) + 56 = 112회, 모두 짧�
 - 재생: 여러 화면을 거치는 행동의 7번째 단계가 이번엔 5초 만에 실패하고 넘어갔다. 동작 검증은 행동 둘 32초·93초로, 처음(행동 둘 151초·186초) 대비 크게 줄었다.
 - 빈틈: 나머지 호출(step174)이 설계서를 열어 보지 않고 "회귀 대상 없음"이라며 빈 목록으로 답했다(앞선 다섯 회는 회귀 2건을 확인). 회귀 대상은 설계서 속 절이라 판정 없는 기준 채우기(addMissing)가 대상 목록을 몰라 막지 못했다. 재생과는 관계없는 Agent 선택 문제다.
 - 구조 제안(사용자와 합의 뒤 진행): 영향도 판정의 '회귀만' 후보(impactJudgeRecords, 이미 구조 데이터)를 filterList로 뽑아 (가) 행동처럼 forEach 대상에 잇거나 (나) 나머지 호출에 목록으로 넘기고, 어느 쪽이든 addMissing으로 판정 없는 회귀 대상을 BLOCKED로 채운다. (가)는 기준 id가 후보 id로 고정돼 지키기 쉽고 재생도 그대로 쓰인다.
+
+## 회귀 대상 구조화 (2026-12-22, sm-workflow 4.18.0 · sm-verifier-agent 4.3.0)
+
+### 설계
+- 문제: 나머지 호출(step174)이 설계서의 회귀 테스트 대상을 열어 보지 않고 빈 목록으로 답하면 회귀 확인이 통째로 빠졌다. 회귀 대상이 설계서 본문에만 있어 판정 없는 기준 채우기(addMissing)도 막지 못했다.
+- 방향: 영향도 판정이 이미 구조 데이터로 낸 '회귀만' 후보(`impactJudgeRecords`, step166의 `pickByKey` 결과 `{item, result, success}`)를 Agent의 기억이 아니라 데이터로 확인 대상에 올린다. 행동과 같은 모양이라 행동처럼 한 건씩 돌고, 재생 기록도 그대로 쓴다.
+
+### 구현
+- step185(`joinLists`, 새): `result.verdict`가 '회귀만'인 기록을 `{id: 회귀-후보ID, kind: 회귀, candidate, title, check(= 판정 이유), evidence, brief}`로 바꿔 `regressionTargets`에 둔다. 기준 id가 후보 ID에서 정해져 Agent가 번호를 매기지 않는다. `impactJudgeRecords`가 없으면(영향도 단계를 거치지 않은 경로) 빈 목록이다. 지난 바퀴의 목록이 남지 않게 `clear`한다.
+- step186(`joinLists`, 새): 요구 명세의 행동 뒤에 `regressionTargets`를 이어 `verifyTargets`. step35의 forEach가 `${state.verifyTargets}`로 바뀌었다. 위치는 step176 다음, step35 앞.
+- step187(`addMissing`, 새): step184 다음. `verificationAll`에 없는 회귀 대상을 BLOCKED로 채운다(`blockedReason`·`remedy`는 step183·184와 같은 글, `task`는 `check`). step184의 다음이 step169에서 step187로 바뀌었다.
+- 범용 Tool 옵션: `DataLogic.joinLists`의 부분에 `fields`(새 필드 → 원래 필드 경로로 항목을 새 맵으로 만듦, 값이 없는 필드는 적지 않음)와 `prefix`(필드 값 앞에 글 붙임, 값이 비면 붙이지 않음)를 더했다. 적용 순서는 거르기 → 펼치기 → fields → prefix → wrap → add. `DataTool.joinLists` 설명과 `DataLogicJoinListsTest`에 반영했다. `check`에는 prefix로 `회귀 확인: `을 붙여 BLOCKED로 채운 줄의 `task`도 뜻이 읽히게 했다.
+- step174에 입력 `regression_targets`(= `${state.regressionTargets:}`)를 더했다.
+- `sm-verifier-agent`: target이 `kind: 회귀`이면 [회귀 확인 대상] 절을 따른다(바뀐 것을 쓰지만 동작은 그대로인지 테스트 서버에서 확인, 기준 id는 target.id 그대로 한 건, 코드만 읽고 PASS 금지). 나머지 호출은 `regression_targets`에 든 후보 ID를 설계서에서 건너뛰고 설계서에만 있는 회귀 대상만 '회귀-1'처럼 본다. 상충하던 문장(두 가지 모양, 사람이 알린 오류 끝 문장, output id 설명, description)을 모두 맞췄다.
+- 재생 기록: 기록의 item은 `WorkFlowExecutor`가 forEach 항목 맵의 `id`로 정하므로(`StepRef.itemId`) 회귀 대상 id(`회귀-C-01`)가 그대로 item이 된다. 코드 변경 없음.
+- 한계: 판정이 '수정 필요'인 후보도 설계서 회귀 대상에 오르지만 이번 구조화는 '회귀만'만 다룬다. 그것들과 설계서가 따로 더한 대상은 나머지 호출이 설계서에서 읽는다(Agent 선택에 기대는 부분이 남음).
+
+### 시험(LLM 없음)
+- `SmVerifyLoopTest`: 회귀만 후보 2건이 있으면 step35가 행동 수 + 2번 도는지와 나머지 호출이 그 목록을 받는지, Agent가 회귀 하나를 빼먹으면 step187이 BLOCKED로 채우는지, 영향도 기록이 없어도 흐름이 그대로 도는지. `DataLogicJoinListsTest`: `fields`·`prefix`.
+- 전체 `mvn -o test -DskipTests=false`: 실패·오류 0.
+
+### 남은 확인 (사람이)
+- 엔진 재기동(정의 다시 읽기) 뒤 실제 실행 1회로 회귀 대상이 행동처럼 한 건씩 도는지, 회귀 target에서 Agent가 기준 id를 `회귀-C-01` 그대로 내는지.
+- 회귀 target의 `brief`가 큰 후보에서 입력이 얼마나 커지는지.

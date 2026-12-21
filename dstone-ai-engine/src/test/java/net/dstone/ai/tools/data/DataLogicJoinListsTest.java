@@ -64,6 +64,27 @@ class DataLogicJoinListsTest {
 		assertThat(DataLogic.pickByKey(null, "id", "v", List.of())).isEmpty();
 	}
 
+	@Test
+	void 항목을_필요한_필드만_가진_새_맵으로_바꾸고_앞붙이기와_값을_붙인다() {
+		List<Object> records = List.of(
+			Map.of("item", Map.of("id", "C-01", "title", "가"), "result", Map.of("verdict", "회귀만", "reason", "그대로다")),
+			Map.of("item", Map.of("id", "C-02", "title", "나"), "result", Map.of("verdict", "무관", "reason", "상관없다")),
+			Map.of("item", Map.of("id", "C-03", "title", "다"), "result", Map.of("verdict", "회귀만")));
+		Map<String, Object> fields = new LinkedHashMap<>();
+		fields.put("id", "item.id");
+		fields.put("check", "result.reason");
+		fields.put("candidate", "item.id");
+		List<Map<String, Object>> parts = List.of(part("list", records, "where", Map.of("result.verdict", "회귀만"), "fields", fields,
+			"prefix", Map.of("id", "회귀-"), "add", Map.of("kind", "회귀")));
+
+		List<Object> joined = DataLogic.joinLists(parts);
+
+		assertThat(joined).hasSize(2);
+		assertThat(joined.get(0)).isEqualTo(Map.of("id", "회귀-C-01", "check", "그대로다", "candidate", "C-01", "kind", "회귀"));
+		// 값이 없는 필드는 적지 않고, 앞붙이기는 값이 있을 때만 한다
+		assertThat(joined.get(1)).isEqualTo(Map.of("id", "회귀-C-03", "candidate", "C-03", "kind", "회귀"));
+	}
+
 	private static Map<String, Object> behavior(String id, String kind) {
 		Map<String, Object> map = new LinkedHashMap<>();
 		map.put("id", id);

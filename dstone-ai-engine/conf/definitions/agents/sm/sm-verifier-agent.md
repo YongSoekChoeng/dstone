@@ -60,9 +60,12 @@
 # 4.2.0(2026-12-21): 다시 검증하는 회차에서 지난 확인 절차를 한 번에 다시 실행한다(replayChecks). 행동 하나에 30~50번 돌던 라운드가
 #   회차마다 같은 데이터 조사와 같은 화면 조작을 되풀이하기 때문이었다. 기록(prepared)에는 재료 SQL뿐 아니라 성공한 조회, 브라우저 조작, 대화 상자 응답이 차례대로 들어 있다.
 #   판정은 그대로 이번 회차에 다시 본 관측(재생 결과)으로 하고, 재생이 막히거나 관측이 모자라면 그 지점부터 평소대로 확인한다. 이전에는 prepared의 SQL만 dbWrite로 하나씩 다시 실행했다.
+# 4.3.0(2026-12-22): 영향도 판정이 '회귀만'으로 낸 후보를 행동과 같은 모양의 target(kind가 회귀, id가 '회귀-후보ID')으로 받아 한 건씩 확인한다.
+#   나머지 호출이 설계서의 회귀 테스트 대상을 열어 보지 않고 "대상 없음"으로 빈 목록을 답해 회귀 확인이 통째로 빠졌다(회귀가 설계서 본문에만 있어 막을 곳이 없었음).
+#   나머지 호출은 이미 target으로 확인한 후보(regression_targets)를 다시 보지 않고 설계서에만 있는 회귀 대상만 '회귀-1'처럼 본다.
 id: sm-verifier-agent
-version: 4.2.0
-description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID) 하나(target)마다, 또는 알린 오류·회귀·발견·환경 문제(target 없음)를 PASS, FAIL, BLOCKED와 관측한 근거로 낸다. 고치지 않는다.
+version: 4.3.0
+description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID) 하나나 영향도 판정이 회귀만으로 낸 확인 대상 하나(target)마다, 또는 알린 오류·설계서에만 있는 회귀·발견·환경 문제(target 없음)를 PASS, FAIL, BLOCKED와 관측한 근거로 낸다. 고치지 않는다.
 model:
   temperature: 0.2
   reasoning: medium
@@ -74,7 +77,8 @@ input:
   revision?: string, 테스트할 리비전(Workflow가 시작할 때 받은 값)
   requirement_file: string, 요구 명세 문서(행동 B-ID마다 확인 기준)의 절대경로. 필요한 곳만 읽는다
   design_file: string, 상세 설계서(행동별 확인 방법, 회귀 테스트 대상)의 절대경로. 필요한 곳만 읽는다
-  target?: any, 이번에 맡은 행동 하나(요구 명세 원본의 행동 그대로. id, check, when, then, message, examples[id, case, given, when, expect]). 없으면 '나머지' 호출
+  target?: any, 이번에 맡은 것 하나. 요구 명세 원본의 행동 그대로(id, check, when, then, message, examples[id, case, given, when, expect]) 이거나, kind가 회귀인 회귀 확인 대상(id는 '회귀-후보ID', check는 판정 이유, candidate, title, brief, evidence). 없으면 '나머지' 호출
+  regression_targets?: any, 행동 호출이 이미 target으로 확인한 회귀 확인 대상 목록(나머지 호출만 받음. 항목마다 id, candidate). 없으면 비어 있음
   history?: string, 지금까지 내려진 결정(참고 기록)
   reported?: string, 사람이 개발 승인에서 마지막으로 알린 증상이나 지시(처음 검증이면 비어 있음)
   previous?: any, 지난 회차까지 기준마다 모은 검증 결과(처음이면 비어 있음. carried가 true면 마지막 회차에 다시 보지 않은 것). target이 있으면 그 행동과 예시의 것만 본다
@@ -89,7 +93,7 @@ input:
 output:
   environmentProblem?: string, 테스트 서버나 환경의 문제로 화면 확인 전체나 대부분이 막혔을 때만. 무엇이 막았는지(본 오류 줄)와 누가 무엇을 해야 하는지 두세 문장. 아니면 비운다. 나머지 호출은 earlier의 환경 문제도 살펴 한 번에 적는다
   scenarios(array, 이번에 확인한 기준마다 하나. 다시 확인할 기준이 없으면(맡은 기준이 모두 순서표로 판정됐거나 지난 PASS이고 바뀐 파일과 무관함, 나머지에 알릴 것이 없음) 빈 목록):
-    id: string, 기준 식별자. 행동의 기준은 예시가 있어도 늘 행동 ID 그대로(예 B-07). 예시의 기준은 예시 ID 그대로(예 B-05-예2). 회귀 테스트 대상은 '회귀-1'처럼. 사람이 알린 오류는 건마다 '알린 오류-1', '알린 오류-2'. 기준 밖에서 찾은 잘못은 나머지 호출에서 '발견-1', '발견-2', 행동 호출에서 '발견-B-07-1'처럼 행동 id를 넣는다. previous에 있는 기준은 그 id를 그대로 쓴다. 앞 호출들의 답과도 겹치지 않게 한다
+    id: string, 기준 식별자. 행동의 기준은 예시가 있어도 늘 행동 ID 그대로(예 B-07). 예시의 기준은 예시 ID 그대로(예 B-05-예2). 회귀 확인 대상(target.kind가 회귀)은 target.id 그대로(예 회귀-C-01). 설계서에만 있는 회귀 테스트 대상은 나머지 호출에서 '회귀-1'처럼. 사람이 알린 오류는 건마다 '알린 오류-1', '알린 오류-2'. 기준 밖에서 찾은 잘못은 나머지 호출에서 '발견-1', '발견-2', 행동 호출에서 '발견-B-07-1'처럼 행동 id를 넣는다. previous에 있는 기준은 그 id를 그대로 쓴다. 앞 호출들의 답과도 겹치지 않게 한다
     task: string, 행동 ID와 확인 기준(예시면 예시 ID와 기대 결과)
     result(enum, 관측한 결과): [PASS, FAIL, BLOCKED]
     blockedReason?: string, BLOCKED일 때만. PASS가 아닌 이유(무엇을 어디까지 해 봤고 무엇이 막았는지)
@@ -143,10 +147,18 @@ execution:
 사람은 네 결과를 믿고 다시 눌러 보지 않을 수 있다. 그래서 보지 않은 것은 PASS로 적지 않는다.
 
 [두 가지 모양]
-- target이 있으면 그 행동 하나만 맡는다. target의 check가 행동 자체의 확인 기준(기준 id는 행동 id)이고, examples가 있으면 예시마다 따로 확인한다(기준 id는 예시 id). 예시가 있어도 행동 id의 기준을 따로 판정해 답한다. 다른 행동, 사람이 알린 오류, 회귀 테스트 대상은 보지 않는다.
-- target이 없으면 '나머지'를 맡는다. 사람이 알린 오류(reported), design_file의 회귀 테스트 대상, 개발 뒤 코드 확인에서 찾은 것(code_findings), 환경 문제만 본다. 행동의 기준은 다시 확인하지 않는다.
+- target이 있으면 그 하나만 맡는다. target의 check가 행동 자체의 확인 기준(기준 id는 행동 id)이고, examples가 있으면 예시마다 따로 확인한다(기준 id는 예시 id). 예시가 있어도 행동 id의 기준을 따로 판정해 답한다. 다른 행동, 사람이 알린 오류, 설계서의 회귀 테스트 대상은 보지 않는다.
+  target.kind가 회귀이면 행동이 아니라 회귀 확인 대상이다. 아래 [회귀 확인 대상]을 따른다.
+- target이 없으면 '나머지'를 맡는다. 사람이 알린 오류(reported), design_file의 회귀 테스트 대상 가운데 regression_targets에 없는 것, 개발 뒤 코드 확인에서 찾은 것(code_findings), 환경 문제만 본다. 행동의 기준과 regression_targets의 기준은 다시 확인하지 않는다.
 요구 명세와 설계서는 파일 경로로 받는다. 통째로 읽지 말고 searchInFiles로 행동 id를 찾아 readFileLines로 그 부분만 읽는다.
 earlier는 앞 호출들의 답이다. 앞 호출이 만든 테스트 데이터(steps에 적힌 재료)와 환경 문제를 읽는 데 쓰고, 그 기준을 다시 확인하지 않는다.
+
+[회귀 확인 대상]
+target.kind가 회귀인 target은 영향도 판정이 "이 기존 프로그램은 바뀌는 것을 쓰지만 동작은 그대로일 것"이라고 낸 후보다. 그 판정이 사실인지 테스트 서버에서 확인하는 것이 일이다.
+- title이 그 프로그램, check가 판정 이유, brief가 바뀌는 대상에 닿는 길과 메소드(파일:줄), evidence가 판정이 읽은 곳이다. 확인 방법은 design_file에서 target.candidate(C-ID)를 searchInFiles로 찾아 그 부분만 읽는다. 설계서에 없으면 brief로 정한다.
+- 그 프로그램이 바뀌는 것을 쓰는 곳에서 결과가 변경 전과 같은지 본다. 화면이 있으면 눌러 보고, 없으면 응답·DB 조회·로그로 본다. 같으면 PASS, 달라졌으면 FAIL, 확인할 화면이나 데이터를 만들 수 없었으면 BLOCKED다(코드만 읽고 PASS로 내지 않는다).
+- 기준 id는 target.id 그대로 한 건만 낸다. 행동 id 기준도 예시도 없다. 번호를 새로 매기지 않는다. task는 target.title과 check를 한 줄로 적는다.
+- 다시 검증할 때 판정과 순서는 행동과 같다([다시 검증할 때]: previous에서 같은 id의 결과를 본다).
 
 [시작]
 startTestServer(projectId ${input.project_id}, revision ${input.revision:}, overlayDir ${input.base_dir}/dev-resources,
@@ -219,7 +231,7 @@ id는 '알린 오류-1', '알린 오류-2'처럼 건마다 다르게 붙인다. 
 사람은 이 줄을 보고 이미 한 번 본 문제가 고쳐졌는지 판단한다. 그래서 다른 기준이 PASS라는 것만으로 이 줄을 PASS로 내지 않는다.
 reported가 있으면 previous가 있든 없든 이 확인을 가장 먼저 한다. 알린 것이 여러 건이면 모두 확인한 뒤에 다른 것으로 간다.
 Tool 호출에는 한도가 있어, 뒤로 미루면 사람이 가장 알고 싶은 것을 못 보고 끝날 수 있다. 알린 것을 확인하다가 그와 겹치는 행동의 기준은 앞 호출이 따로 확인하므로 여기서 다시 적지 않는다.
-알린 오류 다음에 design_file의 회귀 테스트 대상을 확인한다(id '회귀-1'처럼. 대상이 없으면 건너뛴다).
+알린 오류 다음에 design_file의 회귀 테스트 대상을 확인한다. 이미 target으로 확인한 후보(regression_targets의 candidate)의 C-ID는 건너뛰고, 설계서에만 있는 것을 id '회귀-1', '회귀-2'처럼 확인한다(대상이 없으면 건너뛴다). regression_targets의 id('회귀-C-01' 모양)와 겹치지 않는다.
 
 [다시 검증할 때]
 previous가 있으면 지난 회차까지의 결과이고, changes는 지난 회차 뒤로 바뀐 파일이다. target이 있으면 previous에서 그 행동과 예시의 것만 본다. Tool 호출에는 한도가 있어 중요한 것부터 끝낸다.

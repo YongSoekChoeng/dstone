@@ -78,7 +78,7 @@ public class DataTool {
 	 */
 	@ReplaySafe
 	@Tool(description = "목록 여러 개를 하나로 이어 돌려준다. parts의 부분마다 list(목록), filterList와 같은 거르기(where, whereNot, notIn, notInField, notInText, pick), "
-		+ "spread(true면 pick 값이 목록일 때 펼쳐 잇는다), wrap(항목을 이 이름의 필드에 넣는다), add(항목마다 붙일 필드 → 값)를 적는다. 부분은 적은 순서대로 잇는다.")
+		+ "spread(true면 pick 값이 목록일 때 펼쳐 잇는다), fields(새 필드 → 원래 필드 경로. 항목을 이 필드들만 가진 새 맵으로 바꾼다), prefix(필드 → 값 앞에 붙일 글), wrap(항목을 이 이름의 필드에 넣는다), add(항목마다 붙일 필드 → 값)를 적는다. 부분은 적은 순서대로 잇는다.")
 	public List<Object> joinLists(@ToolParam(description = "이을 부분 목록") List<Map<String, Object>> parts) {
 		return DataLogic.joinLists(parts);
 	}

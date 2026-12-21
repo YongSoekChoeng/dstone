@@ -146,7 +146,8 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall());
 		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
 		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서\nDESIGN_BODY_MARKER", StandardCharsets.UTF_8);
-		WorkflowStepper flow = this.atStep("step35");
+		// 영향도 판정 기록이 없는 경로(영향도 단계를 거치지 않음)도 회귀 대상 없이 행동만 그대로 돈다
+		WorkflowStepper flow = this.atStep("step185");
 		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
 		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "check", "첫째 확인"), Map.of("id", "B-02", "check", "둘째 확인"))));
@@ -155,6 +156,9 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 			"{\"scenarios\":[{\"id\":\"B-02\",\"task\":\"B-02 둘째\",\"result\":\"FAIL\",\"steps\":\"눌렀다\",\"evidence\":\"안 보였다\",\"observed\":\"화면\"}]}",
 			"{\"environmentProblem\":\"\",\"scenarios\":[]}");
 
+		flow.step("step185").step("step186");
+		assertThat((List<?>) flow.state("regressionTargets")).isEmpty();
+		assertThat((List<?>) flow.state("verifyTargets")).hasSize(2);
 		flow.step("step35");
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(2);
 		assertThat(flow.currentStepId()).isEqualTo("step174");
@@ -179,6 +183,106 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat(((List<?>) flow.state("verificationAll"))).hasSize(2);
 	}
 
+	/** 영향도 판정 기록(step166의 모양) 하나입니다. */
+	private static Map<String, Object> judged(String id, String title, String verdict, String reason) {
+		Map<String, Object> record = new java.util.LinkedHashMap<String, Object>();
+		record.put("item", Map.of("id", id, "title", title, "confidence", "HIGH", "brief", "### " + id + " " + title + "\n- 닿은 길: T-01"));
+		record.put("result", Map.of("id", id, "verdict", verdict, "reason", reason, "evidence", "a.java:1"));
+		record.put("success", Boolean.TRUE);
+		return record;
+	}
+
+	/**
+	 * <pre>
+	 * 영향도 판정이 '회귀만'으로 낸 후보가 행동 뒤에 이어져 step35가 행동 수 + 회귀 수만큼 돈다(4.18.0).
+	 * 회귀 대상의 기준 id는 후보 ID에서 정해지고(회귀-C-01), 나머지 호출은 그 목록을 입력(regression_targets)으로 받는다.
+	 * 다른 판정(수정 필요, 무관)은 대상에 들지 않는다.
+	 * </pre>
+	 */
+	@Test
+	void 회귀만_후보는_행동처럼_한_건씩_돌고_나머지_호출은_그_목록을_받는다() throws Exception {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
+		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서\n", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step185");
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "check", "첫째 확인"))));
+		flow.put("impactJudgeRecords", List.of(
+			judged("C-01", "OrderController", "회귀만", "금액을 합쳐 읽을 뿐 값은 그대로다"),
+			judged("C-02", "SettleDao", "수정 필요", "합계를 다시 계산해야 한다"),
+			judged("C-03", "NightBatch", "회귀만", "값을 옮기기만 한다"),
+			judged("C-04", "Report", "무관", "상관없다")));
+		this.chatModel.answer(
+			"{\"scenarios\":[{\"id\":\"B-01\",\"task\":\"B-01\",\"result\":\"PASS\",\"steps\":\"눌렀다\",\"evidence\":\"보였다\",\"observed\":\"화면\"}]}",
+			"{\"scenarios\":[{\"id\":\"회귀-C-01\",\"task\":\"회귀 C-01\",\"result\":\"PASS\",\"steps\":\"눌렀다\",\"evidence\":\"같다\",\"observed\":\"화면\"}]}",
+			"{\"scenarios\":[{\"id\":\"회귀-C-03\",\"task\":\"회귀 C-03\",\"result\":\"PASS\",\"steps\":\"눌렀다\",\"evidence\":\"같다\",\"observed\":\"화면\"}]}",
+			"{\"environmentProblem\":\"\",\"scenarios\":[]}");
+
+		flow.step("step185");
+		List<?> regression = (List<?>) flow.state("regressionTargets");
+		assertThat(regression).hasSize(2);
+		Map<?, ?> first = (Map<?, ?>) regression.get(0);
+		assertThat(first.get("id")).isEqualTo("회귀-C-01");
+		assertThat(first.get("kind")).isEqualTo("회귀");
+		assertThat(first.get("candidate")).isEqualTo("C-01");
+		assertThat(first.get("title")).isEqualTo("OrderController");
+		assertThat((String) first.get("check")).contains("값은 그대로다");
+		assertThat(((Map<?, ?>) regression.get(1)).get("id")).isEqualTo("회귀-C-03");
+		flow.step("step186");
+		assertThat((List<?>) flow.state("verifyTargets")).hasSize(3);
+
+		flow.step("step35");
+		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(3);
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("회귀-C-01").contains("OrderController");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(2))).contains("회귀-C-03");
+		flow.step("step174");
+		String rest = ScriptedChatModel.textOf(this.chatModel.prompts().get(3));
+		assertThat(rest).contains("회귀-C-01").contains("회귀-C-03").doesNotContain("회귀-C-02");
+		flow.step("step175");
+		assertThat((List<?>) flow.state("verifyScenarios")).hasSize(3);
+	}
+
+	/** Agent가 회귀 대상 하나를 빼먹어도 판정 없는 기준 채우기가 BLOCKED로 채우고, 행동과 판정이 있는 회귀 대상은 건드리지 않는다. */
+	@Test
+	void 판정이_없는_회귀_대상은_BLOCKED로_채운다() {
+		WorkflowStepper flow = this.atStep("step185");
+		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "check", "첫째 확인"))));
+		flow.put("impactJudgeRecords", List.of(
+			judged("C-01", "OrderController", "회귀만", "값은 그대로다"),
+			judged("C-03", "NightBatch", "회귀만", "값을 옮기기만 한다")));
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "PASS"), Map.of("id", "회귀-C-01", "result", "PASS")));
+		flow.step("step185");
+		flow.jumpTo("step184");
+		flow.put("expectedExamples", List.of());
+		flow.step("step184");
+		assertThat(flow.currentStepId()).isEqualTo("step187");
+		flow.step("step187");
+
+		assertThat(flow.currentStepId()).isEqualTo("step169");
+		List<?> all = (List<?>) flow.state("verificationAll");
+		assertThat(all).hasSize(3);
+		assertThat(all.get(1)).isEqualTo(Map.of("id", "회귀-C-01", "result", "PASS"));
+		Map<?, ?> filled = (Map<?, ?>) all.get(2);
+		assertThat(filled.get("id")).isEqualTo("회귀-C-03");
+		assertThat(filled.get("result")).isEqualTo("BLOCKED");
+		assertThat(filled.get("blockedReason")).isNotNull();
+		assertThat((String) filled.get("task")).contains("값을 옮기기만 한다");
+	}
+
+	/** 영향도 판정 기록이 없으면(영향도 단계를 거치지 않은 경로) 회귀 대상 채우기는 아무것도 더하지 않는다. */
+	@Test
+	void 영향도_기록이_없으면_회귀_대상_채우기는_그대로_지나간다() {
+		WorkflowStepper flow = this.atStep("step185");
+		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "check", "첫째 확인"))));
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "PASS")));
+		flow.step("step185");
+		flow.jumpTo("step187");
+		flow.step("step187");
+		assertThat(flow.currentStepId()).isEqualTo("step169");
+		assertThat((List<?>) flow.state("verificationAll")).hasSize(1);
+	}
+
 	/**
 	 * <pre>
 	 * 지난 기록 파일을 읽어 prepared로 두고, 이번 회차에 만든 재료가 없으면(테스트 서버가 없음) 저장해도 지난 기록이 그대로 남는지 봅니다(4.16.0).
@@ -194,7 +298,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step176");
 		flow.put("now", "20261122-2300").put("input", this.workDir.toString()).put("projectId", "myApp");
 		flow.step("step176");
-		assertThat(flow.currentStepId()).isEqualTo("step35");
+		assertThat(flow.currentStepId()).isEqualTo("step185");
 		Map<?, ?> before = (Map<?, ?>) flow.state("testWritesBefore");
 		assertThat((List<?>) before.get("prepared")).hasSize(2);
 		assertThat((List<?>) before.get("applied")).isEmpty();
@@ -213,7 +317,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step176");
 		flow.put("now", "20261122-2300").put("input", this.workDir.toString()).put("projectId", "myApp");
 		flow.step("step176");
-		assertThat(flow.currentStepId()).isEqualTo("step35");
+		assertThat(flow.currentStepId()).isEqualTo("step185");
 		Map<?, ?> before = (Map<?, ?>) flow.state("testWritesBefore");
 		assertThat((List<?>) before.get("prepared")).isEmpty();
 		assertThat(before.get("recordProblem")).isEqualTo("");
@@ -236,7 +340,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step183");
 		flow.step("step184");
 
-		assertThat(flow.currentStepId()).isEqualTo("step169");
+		assertThat(flow.currentStepId()).isEqualTo("step187");
 		List<?> all = (List<?>) flow.state("verificationAll");
 		assertThat(all).hasSize(4);
 		assertThat(all.get(0)).isEqualTo(Map.of("id", "B-01", "result", "PASS"));

@@ -125,8 +125,11 @@ public final class DataLogic {
 	 *   list                                   이을 목록(비었으면 그 부분은 없음)
 	 *   where, whereNot, notIn, notInField, notInText, pick   filterList와 같음
 	 *   spread   true면 pick으로 고른 값이 목록일 때 그 항목들을 펼쳐 잇습니다(목록 안의 목록을 한 줄로)
+	 *   fields   항목을 이 필드들만 가진 새 맵으로 바꿉니다(새 필드 → 원래 항목의 필드 경로, a.b처럼 안쪽도 됨). 값이 없는 필드는 적지 않습니다
+	 *   prefix   맵 항목의 필드 값 앞에 글을 붙입니다(필드 → 앞붙일 글). 값이 비었으면 붙이지 않습니다. fields 다음에 합니다
 	 *   wrap     항목을 이 이름의 필드에 넣은 맵을 만듭니다(예: behavior → {behavior: 항목})
 	 *   add      항목마다 붙일 값(필드 → 값). 항목이 맵이거나 wrap을 적었을 때 붙습니다
+	 *   적용 순서: 거르기 → 펼치기 → fields → prefix → wrap → add
 	 * 예: 행동 목록에서 두 갈래로 골라 관점 이름을 붙여 한 목록으로 만든다
 	 *   parts:
 	 *     - { list: 행동들, notIn: {id: 변경 대상}, notInField: behavior, wrap: behavior, add: {lens: 그대로 되나} }
@@ -155,8 +158,30 @@ public final class DataLogic {
 			}
 			String wrap = (String) part.get("wrap");
 			Map<String, Object> add = (Map<String, Object>) part.get("add");
+			Map<String, Object> fields = (Map<String, Object>) part.get("fields");
+			Map<String, Object> prefix = (Map<String, Object>) part.get("prefix");
 			for (Object item : items) {
 				Object made = item;
+				if (fields != null && !fields.isEmpty()) {
+					Map<String, Object> shaped = new LinkedHashMap<>();
+					for (Map.Entry<String, Object> entry : fields.entrySet()) {
+						Object value = get(item, String.valueOf(entry.getValue()));
+						if (value != null) {
+							shaped.put(entry.getKey(), value);
+						}
+					}
+					made = shaped;
+				}
+				if (prefix != null && !prefix.isEmpty() && made instanceof Map) {
+					Map<String, Object> prefixed = new LinkedHashMap<>((Map<String, Object>) made);
+					for (Map.Entry<String, Object> entry : prefix.entrySet()) {
+						Object value = prefixed.get(entry.getKey());
+						if (!isEmpty(value)) {
+							prefixed.put(entry.getKey(), String.valueOf(entry.getValue()) + text(value));
+						}
+					}
+					made = prefixed;
+				}
 				if (wrap != null && !wrap.isBlank()) {
 					Map<String, Object> wrapped = new LinkedHashMap<>();
 					wrapped.put(wrap, item);
