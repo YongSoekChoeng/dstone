@@ -170,10 +170,55 @@ var DstoneSm = (function () {
 		return append(node, children);
 	}
 
-	/** 단추. kind: "plain"(흰 바탕), "link"(글자만), 없으면 대표 색 */
+	/** 단추. kind: "plain"(흰 바탕), "optional"(흰 바탕 + '선택' 표시), "link"(글자만), 없으면 대표 색 */
 	function button(label, action, kind, disabled) {
-		return el("button", { type: "button", text: label, onclick: action, disabled: disabled,
-			"class": kind === "plain" ? "kn-plain" : kind === "link" ? "sm-link" : kind === "danger" ? "sm-danger" : null });
+		var cls = kind === "plain" ? "kn-plain" : kind === "optional" ? "kn-plain sm-opt" : kind === "link" ? "sm-link" : kind === "danger" ? "sm-danger" : null;
+		var node = el("button", { type: "button", onclick: action, disabled: disabled, "class": cls });
+		if (kind === "optional") {
+			node.appendChild(el("span", { "class": "sm-opt-badge", text: "선택" }));
+			node.appendChild(document.createTextNode(label));
+		} else {
+			node.textContent = label;
+		}
+		return node;
+	}
+
+	/**
+	 * <pre>
+	 * "지금 할 일" 카드. 이 화면 상태에서 할 일을 한 곳에 모읍니다.
+	 * spec: { title(필수), text, primary(단추 하나 또는 배열), alternative({button, text}), extra([노드]),
+	 *         optional([{button, when, minutes}]), rare([단추]) }
+	 * 대표 단추는 상태마다 하나만 넘깁니다. optional의 단추는 kind "optional"로 만든 것을 넘깁니다.
+	 * </pre>
+	 */
+	function todoCard(spec) {
+		var card = el("section", { "class": "sm-todo", "aria-label": "지금 할 일" }, [
+			el("div", { "class": "sm-todo-title", text: "지금 할 일 · " + spec.title })]);
+		if (spec.text) {
+			card.appendChild(el("p", { "class": "sm-todo-text", text: spec.text }));
+		}
+		var main = [].concat(spec.extra || [], spec.primary || []);
+		if (spec.alternative) {
+			main.push(el("span", { "class": "sm-muted", text: spec.alternative.text || "또는" }));
+			main.push(spec.alternative.button);
+		}
+		if (main.length) {
+			card.appendChild(el("div", { "class": "sm-todo-main" }, main));
+		}
+		if (spec.optional && spec.optional.length) {
+			card.appendChild(el("div", { "class": "sm-todo-optional" }, [
+				el("div", { "class": "sm-todo-sub", text: "필요할 때만" })].concat(spec.optional.map(function (one) {
+				var when = one.when || "";
+				if (one.minutes) {
+					when += (when ? " · " : "") + one.minutes;
+				}
+				return el("div", { "class": "sm-todo-line" }, [one.button, when ? el("span", { "class": "sm-muted", text: when }) : null]);
+			}))));
+		}
+		if (spec.rare && spec.rare.length) {
+			card.appendChild(el("div", { "class": "sm-todo-rare" }, spec.rare));
+		}
+		return card;
 	}
 
 	function statusTag(status, forStaff) {
@@ -387,7 +432,7 @@ var DstoneSm = (function () {
 	 * fold가 true면(일을 이미 시작한 뒤) 직접 펼치지 않은 한 접는다.
 	 */
 	function guide(key, steps, tip, fold) {
-		var stored = "sm-guide-v4|" + key;
+		var stored = "sm-guide-v5|" + key;
 		if (!(key in guideOpen)) {
 			guideOpen[key] = true;
 			try {
@@ -437,6 +482,7 @@ var DstoneSm = (function () {
 		el: el,
 		fill: fill,
 		button: button,
+		todoCard: todoCard,
 		statusTag: statusTag,
 		turnOf: turnOf,
 		stageBar: stageBar,

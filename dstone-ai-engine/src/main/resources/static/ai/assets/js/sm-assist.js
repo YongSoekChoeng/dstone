@@ -11,7 +11,7 @@
  *   재개발 뒤 같은 승인에 다시 오면, 이번에 도착하기 전의 말도 이전 대화다(arrivedAt).
  *   다른 사람·단계의 대화도 인수인계에 쓰도록 지우지 않는다.
  *   이번 단계 안에서도 마지막 주고받음만 펼치고 앞의 것은 한 줄로 접는다(sm-helper.js conversation).
- * - 도우미는 사람이 부를 때만 일한다. 점검 요청 단추는 지금 단계를 통째로 살피고, [보내기]는 물은 것에 답한다.
+ * - 도우미는 사람이 부를 때만 일한다. 점검 요청 단추는 지금 단계를 통째로 살피는 '선택' 기능이고(안 해도 결정할 수 있다), [보내기]는 물은 것에 답한다.
  *   저절로 점검하지 않는 이유: 한 번에 1~5분이 걸려, 화면에 올 때마다 하면 읽지 않는 점검에 시간과 비용을 쓴다.
  *   답은 서버가 뒤에서 만들어 busy가 풀릴 때까지 다시 읽는다.
  *   다시 읽은 내용이 같으면 다시 그리지 않는다(그리면 스크롤·펼친 근거·입력 포커스가 풀려 화면이 흔들려 보인다).
@@ -233,15 +233,15 @@ var DstoneSmAssist = (function () {
 		if (view.canTalk && options.noCheck) {
 			parts.push(el("div", { "class": "sm-note", text: options.noCheck }));
 		} else if (view.canTalk) {
-			// 점검 요청은 도우미를 가장 잘 쓰는 방법이라 크게 둔다.
-			// 다만 화면이 먼저 할 일을 알려 주면(options.first) 그 일을 마친 뒤에 점검하도록 작게 두고 이유를 붙인다
-			var check = button(waiting ? "도우미가 확인하는 중…" : stage[2], recheck, options.first ? "plain" : null, waiting);
+			// 점검 요청은 안 해도 결정할 수 있는 '선택'이라 흰 바탕 단추로 두고, 걸리는 시간과 쓸 때를 단추 아래에 적는다.
+			// 화면이 먼저 할 일을 알려 주면(options.first) 그 안내를 단추 앞에 둔다
+			var check = button(waiting ? "도우미가 확인하는 중…" : stage[2], recheck, "optional", waiting);
+			check.className += " sm-check-btn";
 			if (options.first) {
 				parts.push(el("div", { "class": "sm-note", text: options.first }));
-			} else {
-				check.className = "sm-check-btn";
 			}
 			parts.push(check);
+			parts.push(el("p", { "class": "sm-muted sm-check-help", text: "보통 1~5분 걸립니다. 안 해도 결정할 수 있습니다. 문서에서 미심쩍은 곳이 있을 때 쓰세요." }));
 		}
 		parts.push(statsNode(now));
 		parts.push(log);
@@ -364,7 +364,7 @@ var DstoneSmAssist = (function () {
 
 	function recheck() {
 		Sm.confirmBox("도우미 점검", ["지금 단계를 도우미가 처음부터 살펴, 확인한 것과 걸리는 점을 알려 드립니다.",
-			"몇십 초에서 몇 분 걸립니다. 그동안 다른 일을 하셔도 되고, 끝나면 알려 드립니다."], "점검 시작").then(function (ok) {
+			"보통 1~5분 걸립니다. 그동안 다른 일을 하셔도 되고, 끝나면 알려 드립니다. 점검은 선택입니다."], "점검 시작").then(function (ok) {
 			if (!ok) {
 				return;
 			}

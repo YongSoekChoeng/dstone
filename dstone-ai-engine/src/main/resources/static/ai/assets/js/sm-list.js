@@ -249,6 +249,7 @@
 			var note = el("textarea", { rows: 2, maxlength: 1000, placeholder: "더 고칠 내용이 있으면 적어 주십시오", "aria-label": "수정할 내용" });
 			parts.push(el("div", { "class": "sm-warn" }, [
 				el("div", { text: "전산팀과 협의가 끝났습니다. 확정하면 이 내용으로 설계를 시작하며, 이후 변경은 전산팀에 다시 요청해야 합니다." }), note,
+				el("p", { "class": "sm-muted", text: "둘 중 하나를 눌러 주세요. 고칠 것이 없으면 확정하시면 됩니다." }),
 				el("div", { "class": "sm-actions" }, [
 					button("수정할 내용이 있습니다", function () { act("/revise", { note: note.value.trim() }, "전산팀에 알렸습니다."); }, "plain"),
 					button("이 내용으로 확정", function () { act("/confirm", { revision: request.revision }, "확정했습니다."); })])]));
@@ -269,7 +270,7 @@
 						}
 					});
 				}, "link"),
-				el("a", { "class": "cs-btn", href: "/ai/sm/request-write.html?id=" + encodeURIComponent(requestId), text: "요청서 수정" })]));
+				el("a", { "class": request.status === "DRAFT" ? "cs-btn" : "cs-btn sm-nav-link", href: "/ai/sm/request-write.html?id=" + encodeURIComponent(requestId), text: "요청서 수정" })]));
 		}
 		Sm.fill(dialog.body, parts);
 	}

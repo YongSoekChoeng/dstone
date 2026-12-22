@@ -209,6 +209,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 | `ai-engine-decisions.md` | 결정 필요 사항을 항목(`decisions.json`, `syncDecisions`)으로 관리(2026-12-19, sm-workflow 4.4.0). 결정·질문 흐름을 고치기 전에 읽는다 |
 | `ai-engine-verify-redesign-plan.md` | 동작 검증 재설계(정의 묶음 다시 고르기, 줄의 준비/확인 구분, 시험 데이터) 실행 계획과 진행 기록(2026-12-20, Opus 설계 · Sonnet 실행). 이어서 할 때 먼저 읽는다. 근거는 `ai-engine-verify-redesign.md` |
 | `ai-engine-test-data-write.md` | 동작 검증에 필요한 사례를 테스트 서버 연결에서 SQL로 직접 만드는 설계(2026-12-21, 드라이버 `WRITE`·`dbWrite`·Skill). 테스트 데이터·검증 재료를 고치기 전에 읽는다 |
+| `ai-engine-sm-screen-clarity-plan.md` | SM 화면의 단추를 필수·선택·드묾 셋으로 나누고 안내를 '지금 할 일' 카드 하나로 모으는 계획(2026-12-22, Opus 설계 · Sonnet 실행). SM 화면을 고치기 전에 읽는다 |
 | `ai-engine-improve.md` | 반복 평가·학습·진화(관리자 > 엔진개선) 설계. 진행 상태는 `ai-engine-improve-progress.md`. 이어서 할 때는 진행 기록부터 읽는다 |
 
 현재 상태의 전체 설명은 `docs/05.dstone-ai-engine/14.definition-api-operations.html` (1부 개념·API 흐름, 2부 서브 모듈, 3부 정의 파일 레퍼런스·템플릿 10.4절, 4부 API·`application.yml`·운영). 구조를 처음 볼 때는 같은 폴더의 `00.index.html`(이해 가이드 00~17)부터.

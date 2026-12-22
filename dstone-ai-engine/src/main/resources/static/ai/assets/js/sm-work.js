@@ -19,17 +19,15 @@
 	};
 	/** 화면마다 [할 일 순서, 덧붙이는 말] */
 	var GUIDES = {
-		ops: [["목록에서 '처리 필요' 표시가 있는 요청 번호를 눌러 주세요.",
-			"요청서를 읽고, 궁금하면 아래 도우미에게 묻거나 [검토용 분석 시작]으로 영향도를 먼저 확인해 주세요.",
-			"모자란 내용은 '현업에게 질문'으로 물어봅니다.",
-			"내용이 충분하면 [현업에 확정 요청]을 눌러 주세요.",
-			"현업이 확정하면 설계자와 개발자를 고르고 [설계 시작]을 눌러 주세요."], "일이 크면 [작업 나누기]로 여러 단계로 나눌 수 있습니다."],
+		ops: [["'처리 필요' 표시가 있는 요청을 엽니다.",
+			"'지금 할 일' 카드의 대표 단추를 차례로 누릅니다: 검토용 분석 시작 → 현업에 확정 요청 → 설계 시작.",
+			"분석이 질문을 남기면 '현업에게 질문'에서 보내고 답을 기다립니다."], "'선택' 표시가 붙은 기능은 필요할 때만 쓰시면 됩니다."],
 		design: [["목록에서 '처리 필요' 표시가 있는 요청 번호를 눌러 주세요.",
-			"[결정하러 가기]를 눌러 실행 화면에서 문서를 확인합니다.",
-			"실행 화면의 도우미에게 점검을 부탁한 뒤, 결정을 골라 보내 주세요."], "실행 중인 요청은 끝날 때까지 기다리면 화면이 저절로 바뀝니다."],
+			"[결정하러 가기]를 눌러 실행 화면으로 갑니다.",
+			"실행 화면에서 문서를 확인하고 결정을 골라 보냅니다."], "실행 중인 요청은 끝날 때까지 기다리면 화면이 저절로 바뀝니다. 도우미는 필요할 때만 쓰시면 됩니다."],
 		dev: [["목록에서 '처리 필요' 표시가 있는 요청 번호를 눌러 주세요.",
-			"[결정하러 가기]를 눌러 실행 화면에서 개발 결과를 확인합니다.",
-			"실행 화면의 도우미에게 직접 확인할 순서를 물어본 뒤, 승인하거나 의견을 적어 재개발을 보내 주세요."], "개발 결과 파일은 실행 화면의 '개발 결과 받기'에서 내려받습니다."]
+			"[결정하러 가기]를 눌러 실행 화면으로 갑니다.",
+			"실행 화면에서 개발 결과를 확인하고 결정을 골라 보냅니다. 승인하거나, 의견을 적어 재개발을 보낼 수 있습니다."], "개발 결과 파일은 실행 화면의 '개발 결과 받기'에서 내려받습니다. 도우미는 필요할 때만 쓰시면 됩니다."]
 	};
 	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "승인 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패",
 		CANCELLED: "취소됨", UNKNOWN: "확인할 수 없음" };
@@ -246,7 +244,7 @@
 		if (run) {
 			var box = el("div", { "class": run.status === "FAILED" ? "sm-warn" : "sm-note" }, [
 				el("div", { "class": "sm-between" }, [el("div", {}, [el("span", { text: runText(run) + " " }), approvalTag(run), runId(run)]),
-					fixing ? null : el("a", { "class": reviewFailed ? "sm-run-link" : "cs-btn", href: runUrl(requestId, run), text: run.status !== "WAITING_APPROVAL" || !run.canAct || reviewFailed ? "실행 화면 열기" : run.runType === "MAIN" ? "결정하러 가기" : "분석 문서 고치기" })]),
+					fixing ? null : el("a", { "class": reviewFailed ? "sm-run-link" : run.status !== "WAITING_APPROVAL" || !run.canAct ? "cs-btn sm-nav-link" : "cs-btn", href: runUrl(requestId, run), text: run.status !== "WAITING_APPROVAL" || !run.canAct || reviewFailed ? "실행 화면 열기" : run.runType === "MAIN" ? "결정하러 가기" : "분석 문서 고치기" })]),
 				run.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: run.errorMessage }) : null,
 				run.runType === "MAIN" && run.status === "WAITING_APPROVAL" && !run.canAct && run.pendingRole
 					? el("div", { "class": "sm-muted", text: waitingText(run.pendingRole, request) }) : null,
@@ -258,100 +256,74 @@
 			head.appendChild(box);
 		}
 
-		if (busy) {
+		// 검토 단계(ops)에서는 아래 '지금 할 일' 카드가 같은 사정을 알린다
+		var todoStates = scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT", "CONFIRMED"].indexOf(request.status) >= 0;
+		if (busy && !todoStates) {
 			head.appendChild(el("div", { "class": "sm-note", role: "status", text: "실행 중에는 바꿀 수 없습니다. 끝나거나 결정을 기다리면 이 화면이 자동으로 바뀝니다." }));
 		}
 
 		// 현업의 답이나 확정을 기다리는 동안에는 바꾸는 단추를 보이지 않는다(서버도 거절한다). 관리자는 그대로 처리한다
 		var waiting = !options.admin && ["FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;
-		if (scope === "ops" && view.ops && waiting) {
-			head.appendChild(el("div", { "class": "sm-note", role: "status", text: (request.status === "FEEDBACK" ? "현업의 답변" : "현업의 확정")
-				+ "을 기다리고 있어 바꿀 수 없습니다. 현업이 처리하면 다시 할 수 있습니다." }));
-		}
 
-		// 검토 단계의 작업 순서. 지금 할 일 하나만 크게, 나머지는 흐리게 둔다
-		if (scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT", "CONFIRMED"].indexOf(request.status) >= 0) {
-			var analyzedNow = view.analysis === "CURRENT";
-			var at = request.status === "CONFIRMED" ? 4 : request.status === "CONFIRM_WAIT" ? 3 : request.status === "FEEDBACK" ? 2 : analyzedNow ? 2 : 1;
-			// 분석이 남긴 질문 가운데 아직 보내지 않은 것이 있으면 그것을 보내는 것이 지금 할 일이다
-			var left = analyzedNow && request.status === "REVIEW" && !waiting && !busy && !reviewFailed
-				? unsentQuestions(specQuestions(documents), view.feedback) : [];
-			var nowText = run && run.reviewReason && request.status === "REVIEW" ? "분석 리뷰에서 고칠 것이 나왔습니다. 위 내용을 읽고 [고치기]를 누르면 리뷰를 다시 받고 영향도 분석으로 이어집니다."
-				: request.status === "CONFIRMED" ? "설계자와 개발자를 고르고 [설계 시작]을 누르세요."
-				: request.status === "CONFIRM_WAIT" ? "현업이 확정하기를 기다립니다. 확정하면 [설계 시작]을 할 수 있습니다."
-				: request.status === "FEEDBACK" ? "현업이 질문에 답하기를 기다립니다. 답이 오면 요청서에 반영됩니다."
-				: busy ? "검토용 분석이 도는 중입니다. 끝나면 분석 결과를 읽어 보세요."
-				: left.length ? "분석이 남긴 질문 " + left.length + "건이 있습니다. 아래 '현업에게 질문'에서 보내거나, 물을 필요가 없으면 [현업에 확정 요청]을 누르세요."
-				: analyzedNow ? "분석 문서를 읽고 맞으면 [현업에 확정 요청]을 누르세요."
-				: "요청서를 읽은 뒤 [검토용 분석 시작]을 누르세요. 요청 내용이 바뀌었다면 다시 눌러야 합니다.";
-			head.appendChild(el("div", { "class": "sm-work-steps" }, [
-				el("p", { "class": "sm-work-now", text: "지금 할 일: " + nowText }),
-				Sm.steps(["요청서 읽기", "검토용 분석", "질문·답변", "확정 요청", "설계 시작"], at),
-				el("span", { "class": "sm-muted", text: "검토용 분석은 설계 전에 영향 범위를 미리 보는 단계이고, 질문·답변은 현업과 주고받습니다." })]));
-		}
-
+		/* ---------- 지금 할 일 카드(현업요청 검토): 단계 막대 + 카드 하나 ---------- */
+		var todoBox = null;
 		if (scope === "ops" && view.ops) {
 			var reviewing = !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;
-			// 문서를 손보는 일과 요청의 진행을 정하는 일을 나눠 보인다
-			var docActions = el("div", { "class": "sm-actions" });
-			var actions = el("div", { "class": "sm-actions" });
-			// 지금 요청 내용을 분석하기 전에는 [검토용 분석 시작]을 대표 단추로 둔다
 			var analyzed = view.analysis === "CURRENT";
-			if (reviewing && !reviewFailed) {
-				var start = button("검토용 분석 시작", function () {
-					Sm.confirmBox("검토용 분석 시작", ["지금 요청 내용으로 영향도 분석까지 실행합니다. 몇 분 걸립니다.",
-						"앞서 만든 분석 문서가 있으면 이어받아 달라진 부분만 맞춥니다.", "설계로 넘어가지는 않습니다. 끝나면 이 화면에서 분석 문서를 볼 수 있습니다."], "분석 시작").then(function (ok) {
-						if (ok) {
-							act("/review-run", {}, "검토용 분석을 시작했습니다.", start);
-						}
-					});
-				}, analyzed ? "plain" : null, busy);
-				docActions.appendChild(start);
-			}
-			if (request.status === "REVIEW" && !reviewFailed) {
-				var ask = button("현업에 확정 요청", function () {
-					if (analyzed) {
-						Sm.confirmBox("현업에 확정 요청", ["현업에게 지금 내용으로 확정해 달라고 요청합니다.", "현업이 확정하면 설계자와 개발자를 골라 [설계 시작]을 할 수 있습니다."], "확정 요청").then(function (ok) {
-							if (ok) {
-								act("/confirm-request", {}, "확정을 요청했습니다.", ask);
-							}
-						});
-						return;
+			var canRerun = reviewing && !reviewFailed;
+			var unsent = analyzed && request.status === "REVIEW" && !waiting && !busy && !reviewFailed
+				? unsentQuestions(specQuestions(documents), view.feedback) : [];
+
+			// 단추는 상태에 따라 필요한 것만 만들어 쓴다(동작과 확인 창은 예전과 같다)
+			var startAnalysis = function (control) {
+				Sm.confirmBox("검토용 분석 시작", ["지금 요청 내용으로 영향도 분석까지 실행합니다. 몇 분 걸립니다.",
+					"앞서 만든 분석 문서가 있으면 이어받아 달라진 부분만 맞춥니다.", "설계로 넘어가지는 않습니다. 끝나면 이 화면에서 분석 문서를 볼 수 있습니다."], "분석 시작").then(function (ok) {
+					if (ok) {
+						act("/review-run", {}, "검토용 분석을 시작했습니다.", control);
 					}
-					Sm.promptBox("분석 없이 확정 요청", [ANALYSIS_NOTICE[view.analysis], "그래도 확정을 요청하시려면 사유를 적어 주십시오. 요청 이력에 남습니다."],
-						"예: 화면 문구만 바꾸는 요청이라 분석이 필요 없습니다.", "확정 요청").then(function (reason) {
-						if (reason) {
-							act("/confirm-request", { reason: reason }, "확정을 요청했습니다.", ask);
-						}
-					});
-				}, analyzed ? null : "plain", busy);
-				actions.appendChild(ask);
-				if (!analyzed && !busy) {
-					head.appendChild(el("div", { "class": "sm-warn", text: ANALYSIS_NOTICE[view.analysis] + " [검토용 분석 시작]으로 확인한 뒤 확정을 요청하십시오." }));
-				}
-			}
+				});
+			};
+			var start = button("검토용 분석 시작", function () { startAnalysis(start); }, null, busy);
+			var rerun = button("검토용 분석 시작", function () { startAnalysis(rerun); }, "link", busy);
+			var ask = button("현업에 확정 요청", function () {
+				Sm.confirmBox("현업에 확정 요청", ["현업에게 지금 내용으로 확정해 달라고 요청합니다.", "현업이 확정하면 설계자와 개발자를 골라 [설계 시작]을 할 수 있습니다."], "확정 요청").then(function (ok) {
+					if (ok) {
+						act("/confirm-request", {}, "확정을 요청했습니다.", ask);
+					}
+				});
+			}, analyzed && !unsent.length ? null : "plain", busy);
+			var askWithoutAnalysis = button("분석 없이 확정 요청", function () {
+				Sm.promptBox("분석 없이 확정 요청", [ANALYSIS_NOTICE[view.analysis], "그래도 확정을 요청하시려면 사유를 적어 주십시오. 요청 이력에 남습니다."],
+					"예: 화면 문구만 바꾸는 요청이라 분석이 필요 없습니다.", "확정 요청").then(function (reason) {
+					if (reason) {
+						act("/confirm-request", { reason: reason }, "확정을 요청했습니다.", askWithoutAnalysis);
+					}
+				});
+			}, "link", busy);
+			var split = button("작업 나누기", function () { DstoneSmSplit.open(requestId, text, view.attachments); }, "link", busy);
+			var reject = button("진행하지 않음", function () {
+				Sm.promptBox("진행하지 않음", ["이 요청을 진행하지 않고 끝냅니다. 적은 사유는 현업에게 보입니다."], "진행하지 않는 사유", "진행하지 않음").then(function (note) {
+					if (note) {
+						act("/reject", { note: note }, "반려했습니다.");
+					}
+				});
+			}, "link", busy);
+			var askHelper = button("도우미에게 묻기", function () {
+				helperBox.scrollIntoView({ behavior: "smooth", block: "start" });
+			}, "optional");
+			var fixDocument = button("분석 문서 고치기", function () { location.href = runUrl(requestId, run); }, "optional");
+			var helperLine = { button: askHelper, when: "현업에게 무엇을 물을지 막막할 때", minutes: "보통 1~5분" };
+			var rare = [];
 			if (reviewing || request.status === "CONFIRMED") {
-				actions.appendChild(button("작업 나누기", function () { DstoneSmSplit.open(requestId, text, view.attachments); }, "plain", busy));
-				actions.appendChild(button("진행하지 않음", function () {
-					Sm.promptBox("진행하지 않음", ["이 요청을 진행하지 않고 끝냅니다. 적은 사유는 현업에게 보입니다."], "진행하지 않는 사유", "진행하지 않음").then(function (note) {
-						if (note) {
-							act("/reject", { note: note }, "반려했습니다.");
-						}
-					});
-				}, "link", busy));
+				rare = [split, reject];
 			}
-			if (fixing) {
-				docActions.appendChild(button("분석 문서 고치기", function () { location.href = runUrl(requestId, run); }, "plain"));
-			}
-			[["분석 문서", docActions], ["결정하기", actions]].forEach(function (group) {
-				if (group[1].childNodes.length) {
-					head.appendChild(el("div", { "class": "sm-action-group" }, [el("b", { text: group[0] }), group[1]]));
-				}
-			});
+			var spec = null;
 
 			var restart = (request.status === "DESIGN" || request.status === "DEVELOP") && run && run.runType === "MAIN"
 				&& ["FAILED", "CANCELLED", "UNKNOWN"].indexOf(run.status) >= 0;
-			if (request.status === "CONFIRMED" || restart) {
+			if (!todoStates && !restart) {
+				spec = null;
+			} else if (request.status === "CONFIRMED" || restart) {
 				var architect = userSelect("sm-architect", options.architects, request.architectId);
 				var developer = userSelect("sm-developer", options.developers, request.developerId);
 				var begin = button("설계 시작", function () {
@@ -362,8 +334,50 @@
 						}
 					});
 				}, null, busy || !options.architects.length || !options.developers.length);
-				head.appendChild(el("div", { "class": "sm-note sm-row" }, [el("label", { "for": "sm-architect", text: "설계자" }), architect,
-					el("label", { "for": "sm-developer", text: "개발자" }), developer, begin]));
+				spec = { title: "설계자와 개발자를 고르고 설계를 시작하세요", text: restart ? "지난 실행이 끝까지 가지 못했습니다. 처음부터 다시 시작할 수 있습니다." : "현업이 확정했습니다. 설계자와 개발자를 고릅니다.",
+					extra: [el("label", { "for": "sm-architect", text: "설계자" }), architect, el("label", { "for": "sm-developer", text: "개발자" }), developer],
+					primary: begin, rare: rare };
+			} else if (reviewFailed && request.status === "REVIEW") {
+				spec = { title: "분석 리뷰에서 고칠 것이 나왔습니다", text: "위 내용을 읽고 [고치기]를 누르면 리뷰를 다시 받고 영향도 분석으로 이어집니다.", rare: rare };
+			} else if (request.status === "CONFIRM_WAIT" || request.status === "FEEDBACK") {
+				var confirmWait = request.status === "CONFIRM_WAIT";
+				spec = { title: confirmWait ? "현업의 확정을 기다립니다" : "현업의 답변을 기다립니다",
+					text: confirmWait ? "현업이 확정하면 [설계 시작]을 할 수 있습니다." : "현업이 질문에 답하면 요청서에 반영됩니다.",
+					rare: rare };
+				if (waiting) {
+					spec.text += " 그동안은 바꿀 수 없고, 현업이 처리하면 다시 할 수 있습니다.";
+				} else if (canRerun) {
+					spec.rare = [rerun].concat(rare);
+				}
+			} else if (busy) {
+				spec = { title: "검토용 분석이 도는 중입니다", text: "끝나면 이 화면이 저절로 바뀝니다. 실행 중에는 바꿀 수 없습니다.", rare: rare };
+			} else if (!analyzed) {
+				spec = { title: "요청서를 읽고 검토용 분석을 시작하세요",
+					text: (ANALYSIS_NOTICE[view.analysis] ? ANALYSIS_NOTICE[view.analysis] + " " : "") + "요청서를 읽은 뒤 분석을 시작하면 영향 범위를 미리 볼 수 있습니다.",
+					primary: start, optional: [helperLine], rare: [askWithoutAnalysis].concat(rare) };
+			} else if (unsent.length) {
+				spec = { title: "분석이 남긴 질문 " + unsent.length + "건을 확인하세요", text: "아래 '현업에게 질문'에서 보낼 수 있습니다. 질문이 필요 없으면 바로 확정을 요청해도 됩니다.",
+					primary: button("질문 " + unsent.length + "건 보기", function () {
+						if (question) {
+							question.scrollIntoView({ behavior: "smooth", block: "center" });
+							question.classList.add("sm-flash-input");
+							setTimeout(function () { question.classList.remove("sm-flash-input"); }, 1600);
+						}
+					}),
+					alternative: { button: ask, text: "또는" },
+					optional: (fixing ? [{ button: fixDocument, when: "문서가 틀렸을 때" }] : []).concat([helperLine]),
+					rare: [rerun].concat(rare) };
+			} else {
+				spec = { title: "분석 문서를 읽고 맞으면 확정을 요청하세요", text: "맞지 않는 곳은 고치거나 현업에게 물어볼 수 있습니다.",
+					primary: ask, optional: (fixing ? [{ button: fixDocument, when: "문서가 틀렸을 때" }] : []).concat([helperLine]),
+					rare: [rerun].concat(rare) };
+			}
+			if (todoStates) {
+				var at = request.status === "CONFIRMED" ? 4 : request.status === "CONFIRM_WAIT" ? 3 : request.status === "FEEDBACK" ? 2 : analyzed ? 2 : 1;
+				head.appendChild(el("div", { "class": "sm-work-steps" }, [Sm.steps(["요청서 읽기", "검토용 분석", "질문·답변", "확정 요청", "설계 시작"], at)]));
+			}
+			if (spec) {
+				head.appendChild(Sm.todoCard(spec));
 			}
 		}
 
@@ -476,14 +490,14 @@
 					question.value = changed;
 					Sm.toast("바꾼 질문을 확인한 뒤 보내십시오.");
 				}).catch(Sm.fail).then(function () { polish.disabled = false; });
-			}, "plain");
+			}, "optional");
 			var send = button("질문 보내기", function () {
 				if (!question.value.trim()) {
 					Sm.toast("질문을 입력해 주십시오.");
 					return;
 				}
 				act("/feedback", { itemId: itemSelect.value || null, question: question.value }, "질문을 보냈습니다.", send);
-			});
+			}, "plain");
 			questions.appendChild(el("div", { "class": "sm-row" }, [itemSelect, take]));
 			questions.appendChild(question);
 			questions.appendChild(el("div", { "class": "sm-actions" }, [polish, send]));

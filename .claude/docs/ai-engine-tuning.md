@@ -438,3 +438,17 @@ REQ-20261218-001 검토용 분석의 따라가 보기 '요청한 결과' 관점�
 - `RunawayRetryAdvisor.silentRetryRequest`: 빈 답 첫 재시도는 안내 + `withLoopBreak(…, true)`(온도 1.0, 세기 한 단계 낮춤)이고 `looped`를 켠다. 같은 호출의 두 번째 이후 재시도, 또는 앞에서 이미 맴돈 적이 있으면(`looped`) 첫 재시도부터 `withEffort(…, REASONING_NONE)`. 남은 라운드는 `callRound`가 온도 1.0으로 부른다. 맴돎 쪽 로직은 그대로.
 - 버린 라운드의 요청: `RunawayRetryAdvisor.requestJson`(메시지 역할·글·Tool 호출/결과, 모델·온도·세기·maxTokens, 8MB 초과·직렬화 실패는 null)을 `LlmLoggerAdvisor.writeExtraJson`으로 `-SILENT-request.json` / `-RUNAWAY-request.json`에 쓴다. 파일 이름은 `kind`로 정해지고 확장자만 달라 `write`에 확장자 인자를 더했다(기존 `.log` 동작 그대로). 기록 실패는 삼킨다.
 - 시험: `RunawayRetryAdvisorTest`에 세 건(첫·두 번째 재시도 옵션과 다음 라운드 온도, 맴돈 뒤 첫 재시도 추론 끔, 요청 JSON 내용·쓰기 예외 없음). 실제 파일 쓰기는 Spring 없이 확인할 수 없어 예외 없이 지나가는 것까지만 본다.
+
+## 2026-12-22: 도우미 검토가 4~5분 걸림 — 출력 상한만 줄이고 추론 강도는 그대로
+
+**측정.** Windows 엔진 `execution.log`에서 현업요청 검토 화면의 도우미 점검 두 건을 봤다. 한 건은 4분 40초였고 LLM을 7번 불렀다. 둘째 라운드가 같은 생각을 되풀이하다 `softMaxTokens` 4만에 걸려 145초 뒤 버려졌다. 다른 한 건에는 생각만 하고 빈 답으로 끝난 라운드가 있었다. 버려진 라운드의 요청(`llm/20261222/…-RUNAWAY-request.json`)을 그대로 OpenRouter에 다시 보냈다.
+
+| 추론 강도 | 횟수 | 걸린 시간 | 끝난 모양 |
+|---|---|---|---|
+| medium | 2 | 25초, 49초 | Tool 호출 1번, 빈 답 1번 |
+| low | 4 | 66~90초 (생각 9천~1만 4천 토큰) | Tool 호출 2번, 빈 답 2번 |
+| none | 2 | 5초, 126초 | Tool 호출 1번, 답 글이 상한까지 되풀이 1번 |
+
+**결정.** 이 모델에서는 `low`가 더 빠르지 않다. 그래서 `sm-design-assist-agent` 1.9.0은 추론 강도를 medium으로 두고 `softMaxTokens`만 40000에서 22000으로 줄였다. 22000은 정상 라운드 최대 20521보다 조금 크다. 되풀이하는 라운드는 145초가 아니라 80초 안쪽에서 끊긴다.
+
+**남은 것.** 생각만 하고 빈 답으로 끝나는 라운드가 다시 보낸 6번 가운데 3번이었다. 앞 라운드의 생각 끝부분을 다음 라운드에 붙여 보내는 것(`carry-reasoning-chars`)과 관계가 있는지 따로 봐야 한다. 화면 쪽에서는 도우미 점검을 '선택'으로 보이게 바꿨다. 사람이 매번 점검을 거치지 않게 하려는 것이다(`ai-engine-sm-screen-clarity-plan.md`).

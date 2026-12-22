@@ -85,18 +85,18 @@
 				card("화면 개선", "항목 추가, 순서 변경, 내려받기"),
 				card("새 기능 요청", "지금은 수작업으로 하는 업무를 시스템에서"),
 				card("오류 신고", "동작하지 않거나 값이 이상한 경우")]);
-			Sm.fill(free, button("정해진 순서 없이 자유롭게 작성하기", function () { start(null, "free"); }, "plain", !chosen));
+			Sm.fill(free, button("정해진 순서 없이 자유롭게 작성하기", function () { start(null, "free"); }, "optional", !chosen));
 		}
 		draw();
 		Sm.fill(app, [
 			el("section", { "class": "cs-page-head" }, [el("h2", { text: "무엇을 도와드릴까요?" }),
 				el("p", { text: "바꾸고 싶은 시스템을 고르고, 가까운 일을 선택해 주십시오. 한 요청에 여러 사안을 담을 수 있습니다." })]),
-			Sm.guide("write-start", ["① 바꾸고 싶은 시스템을 골라 주세요.",
-				"② 가장 가까운 일을 누르면 도우미와 대화하며 요청서를 씁니다.",
+			Sm.guide("write-start", ["1. 바꾸고 싶은 시스템을 골라 주세요.",
+				"2. 가장 가까운 일을 누르면 도우미와 대화하며 요청서를 씁니다.",
 				"직접 쓰고 싶으면 맨 아래 '자유롭게 작성하기'를 눌러 주세요."], "시스템은 보내기 전까지 바꿀 수 있습니다. 내용도 나중에 자유롭게 고칠 수 있습니다."),
-			el("h3", { "class": "sm-start-step", text: "① 어느 시스템을 바꾸고 싶으신가요?" }),
+			el("h3", { "class": "sm-start-step", text: "1. 어느 시스템을 바꾸고 싶으신가요?" }),
 			systems,
-			el("h3", { "class": "sm-start-step", text: "② 어떤 일인가요?" }),
+			el("h3", { "class": "sm-start-step", text: "2. 어떤 일인가요?" }),
 			kinds,
 			free
 		]);
@@ -454,9 +454,8 @@
 			el("span", { text: "전산팀의 질문이 " + openQuestions().length + "건 있습니다." }),
 			el("a", { href: "/ai/sm/request-list.html?id=" + encodeURIComponent(requestId), text: "답변하러 가기" })]) : null;
 		var guide = Sm.guide("write", ["오른쪽 도우미에게 하고 싶은 일을 말하듯 적어 주세요. 왼쪽 요청서가 채워집니다.",
-			"화면 캡처나 파일이 있으면 [파일 첨부]로 함께 보내 주세요.",
-			"요청서의 '확인 필요' 표시는 맞으면 [맞습니다], 틀리면 [직접 수정]을 눌러 주세요.",
-			"다 되었으면 [전체 확인]을 눌러 보내기로 넘어갑니다."], "내용은 자동으로 저장됩니다. 나중에 이어서 쓰셔도 됩니다.",
+			"'확인 필요' 칸은 맞으면 [맞습니다], 틀리면 [직접 수정]을 눌러 주세요.",
+			"다 되었으면 [전체 확인]을 눌러 보내기로 넘어갑니다."], "파일 첨부, 항목별 정리 맡기기, 칸 추가는 필요할 때만 쓰세요. 내용은 자동으로 저장됩니다.",
 			view.messages.some(function (message) { return message.role === "user"; }));
 		Sm.fill(app, [head(), guide, questions, tabs, el("div", { "class": "sm-cols", "data-tab": state.tab }, [draftPanel(), chatPanel()])]);
 		Helper.follow(app.querySelector(".sm-log"));
@@ -503,7 +502,7 @@
 					upload(event.clipboardData.files);
 				}
 			},
-			lead: button("파일 첨부", function () { file.click(); }, "plain", waiting),
+			lead: button("파일 첨부", function () { file.click(); }, "optional", waiting),
 			above: [started ? null : Helper.examples("이렇게 시작해 보세요", EXAMPLES, function (text) {
 				state.typed = text;
 				messageInput.value = text;
@@ -656,7 +655,7 @@
 					}
 				} });
 			list.appendChild(free);
-			list.appendChild(el("div", { "class": "sm-actions" }, button("도우미에게 항목별 정리 맡기기", organize, "plain", !!state.busy)));
+			list.appendChild(el("div", { "class": "sm-actions" }, button("도우미에게 항목별 정리 맡기기", organize, "optional", !!state.busy)));
 		} else {
 			if ((one.free || "").trim()) {
 				list.appendChild(box("작성한 원문", null, one.free));
@@ -677,7 +676,7 @@
 				view.content.items.length > 1 ? button("항목 삭제", removeItem, "link", !!state.busy) : null])]),
 			tabs, mode, list,
 			el("div", { "class": left.length ? "sm-warn" : "sm-note", text: note }),
-			el("div", { "class": "sm-actions" }, draft()
+			el("div", { "class": draft() ? "sm-actions sm-split-ends" : "sm-actions" }, draft()
 				? [button("삭제", remove, "link", !!state.busy), button("전체 확인", function () { go(2); }, null, !!state.busy)]
 				: [el("a", { "class": "cs-btn", href: "/ai/sm/request-list.html?id=" + encodeURIComponent(requestId), text: "요청 상세 보기" })])]);
 	}

@@ -100,10 +100,10 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		});
 		var deliverable = document.getElementById("wa-deliverable");
-		var guide = Sm.guide("run", ["'확인하기 → 답하기 → 결정하기' 순서로 봅니다. 결정은 하나를 고르고 [결정 보내기]를 누릅니다.",
-				"도우미의 문서 수정 제안은 [문서에 반영]하면 문서의 글만 바뀝니다. 결정은 따로 보냅니다.",
-				"모르는 것은 오른쪽 도우미에게 물어보세요."], "도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
-			Sm.fill(app, [headBox, guide, tipBox, splitBox, docsBox, deliverable, historyBox]);
+		var guide = Sm.guide("run", ["꼭 할 일은 둘입니다. '이번에 볼 문서'를 읽고, 결정 하나를 골라 [결정 보내기]를 누릅니다.",
+				"결정 필요 사항에 답하기, 도우미 점검, 문서에 반영은 선택입니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해집니다.",
+				"모르는 것은 오른쪽 도우미에게 물어보세요."], "'선택' 표시가 붙은 기능은 필요할 때만 쓰시면 됩니다. 도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
+			Sm.fill(app, [headBox, guide, splitBox, docsBox, deliverable, historyBox]);
 		return load();
 	}).catch(function (error) {
 		Sm.fill(app, el("div", { "class": "ai-panel" }, [el("p", { text: error.message }), el("a", { "class": "cs-btn", href: page, text: "목록으로" })]));
@@ -127,9 +127,9 @@ document.addEventListener("DOMContentLoaded", function () {
 		return "작업이 멈춰 있습니다.";
 	}
 
-	/** 지금 승인에서 볼 것 한 줄 */
+	/** 지금 승인에서 볼 것 한 줄. '확인하기' 블록 설명 아래에 놓인다(approvalPanel) */
 	function showTip(stage) {
-		Sm.fill(tipBox, STAGE_TIPS[stage] ? el("div", { "class": "sm-note", text: "이번 결정에서 볼 것: " + STAGE_TIPS[stage] }) : []);
+		Sm.fill(tipBox, STAGE_TIPS[stage] ? el("p", { "class": "sm-muted sm-step-tip", text: "이번 결정에서 볼 것: " + STAGE_TIPS[stage] }) : []);
 	}
 
 	/* ============================== 읽기 ============================== */
@@ -327,7 +327,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			el("div", { "class": "sm-between" }, [
 				el("div", {}, [el("div", { "class": "sm-muted", text: request.requestId + " · " + (request.projectName || request.projectId) }),
 					el("h2", { text: request.title })]),
-				el("a", { "class": "cs-btn", href: listUrl, text: run.runType === "REVIEW" ? "검토 화면으로 돌아가기" : "목록으로" })]),
+				el("a", { "class": "cs-btn sm-nav-link", href: listUrl, text: run.runType === "REVIEW" ? "검토 화면으로 돌아가기" : "목록으로" })]),
 			Sm.flow(request),
 			gateMap(),
 			run.runType === "REVIEW" ? el("div", { "class": "sm-note", text: "여기서는 분석 문서를 읽고 고치기만 합니다. 다 보았으면 [검토 화면으로 돌아가기]를 눌러 현업에게 질문하거나 확정을 요청하세요." }) : null,
@@ -374,7 +374,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				el("h3", { text: detail.status === "QUEUED" ? "실행 차례를 기다리고 있습니다" : "AI가 작업하고 있습니다" }),
 				el("p", { text: current ? "지금 단계: " + stepName(current) : "" }),
 				el("p", { "class": "sm-muted", text: "끝나거나 결정이 필요하면 이 화면이 자동으로 바뀝니다. 화면을 닫아도 작업은 계속됩니다." }),
-				run.canAct ? button(detail.pauseRequested ? "이 단계가 끝나면 멈춥니다" : "일시정지", function () { control("/pause"); }, "plain", detail.pauseRequested) : null]));
+				run.canAct ? el("div", { "class": "sm-todo-rare" }, [button(detail.pauseRequested ? "이 단계가 끝나면 멈춥니다" : "일시정지", function () { control("/pause"); }, "link", detail.pauseRequested)]) : null]));
 		} else if (detail.resumePoint) {
 			var point = detail.resumePoint;
 			Sm.fill(todoBox, el("div", { "class": "ai-panel sm-run-now sm-run-stop" }, [
@@ -449,7 +449,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				+ (decided ? "'" + decided.decision + "'(" + (decided.approver || "-") + ")" : "결정") + "을 " + Sm.time(last.executedAt)
 				+ "에 보냈고, 그 뒤 다시 이 승인으로 돌아왔습니다. 아래에서 이번 내용을 확인해 주세요." }));
 		}
-		// ① 확인하기: 무엇을 결정하는지, 열어 볼 문서, 경고
+		// 확인하기: 무엇을 결정하는지, 열어 볼 문서, 경고
 		var check = [];
 		var primaryFiles = decisions ? decisions.primary.map(function (one) { return one.file; }) : [];
 		if (primaryFiles.length) {
@@ -526,16 +526,25 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (!check.length) {
 			check.push(el("p", { "class": "sm-muted", text: decisions ? "따로 짚을 경고는 없습니다. 아래 '문서'에서 만든 문서를 열어 볼 수 있습니다." : "확인할 것을 읽고 있습니다…" }));
 		}
-		panel.appendChild(stepBlock(1, "확인하기", "무엇을 결정하는지 읽고 문서를 열어 봅니다.", check));
-		// ② 답하기
-		panel.appendChild(stepBlock(2, "답하기", "문서가 묻는 '결정 필요 사항'에 답합니다. 답은 결정과 함께 전달됩니다.", [decisionSection(editable)]));
+		var number = 0;
+		panel.appendChild(stepBlock(++number, "확인하기", "이번에 볼 문서를 열어 읽습니다.", check, "필수", "need", tipBox));
+		// 답하기: 안 해도 기본안대로 진행되는 선택이다. 결정 필요 사항이 하나도 없으면 블록을 그리지 않는다
+		var heldCount = 0;
+		var hasItems = !decisions || decisions.primary.concat(decisions.others).some(function (one) { return one.items.length > 0; });
+		if (decisions && hasItems && editable) {
+			heldCount = splitDefaults(unansweredItems()).held.length;
+		}
+		if (hasItems) {
+			panel.appendChild(stepBlock(++number, "답하기", "문서가 묻는 '결정 필요 사항'에 답합니다. 답은 결정과 함께 전달됩니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해집니다."
+				+ (heldCount ? " 이 가운데 " + heldCount + "건은 같은 행동에 직접 고른 답이 있어 기본안으로 정하지 않고 열어 둡니다. 함께 답해 주세요." : ""), [decisionSection(editable)], heldCount ? "권장" : "선택", heldCount ? "advise" : null));
+		}
 		var fixes = blocked ? null : proposalBox();
 		if (fixes) {
 			panel.appendChild(fixes);
 		}
-		// ③ 결정하기
+		// 결정하기
 		if (!blocked) {
-			panel.appendChild(stepBlock(3, "결정하기", "고칠 것이 있으면 적고, 하나를 골라 보냅니다.", [choiceSection(pending, review, editable)]));
+			panel.appendChild(stepBlock(++number, "결정하기", "고칠 것이 있으면 적고, 하나를 골라 보냅니다.", [choiceSection(pending, review, editable)], "필수", "need"));
 			// 보내기 줄은 결정 상자 전체에서 화면 아래에 붙어, 확인하기·답하기를 보는 중에도 보인다
 			var bar = panel.querySelector(".sm-send-bar");
 			if (bar) {
@@ -601,7 +610,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			return /재개발/.test(one) && /서버 검증/.test(one) && hiddenRoutes(pending).indexOf(one) < 0;
 		})[0];
 		if (editable && route) {
-			actions.push(button("AI에게 확인 맡기기", function () { askToVerify(route, groups); }));
+			actions.push(button("AI에게 확인 맡기기", function () { askToVerify(route, groups); }, "optional"));
+			actions.push(el("span", { "class": "sm-muted", text: "직접 확인하기 어려울 때. 재개발 한 번만큼 시간이 걸립니다." }));
 		}
 		var adminOnly = editable && !route && hiddenRoutes(pending).some(function (one) { return /재개발/.test(one) && /서버 검증/.test(one); });
 		return el("section", { "class": "sm-untested", "aria-label": "아직 확인하지 못한 것" }, [
@@ -676,7 +686,7 @@ document.addEventListener("DOMContentLoaded", function () {
 					applyProposals(open);
 				}
 			});
-		}, "plain");
+		}, "optional");
 		return el("div", { "class": "sm-note" }, [el("strong", { text: "도우미의 문서 수정 제안 " + open.length + "건" }),
 			el("ul", {}, open.map(function (one) { return el("li", { text: one.title }); })),
 			el("p", { "class": "sm-muted", text: "문서의 글만 바꿉니다. 결정은 아래에서 따로 합니다. 바뀌는 문장은 오른쪽 도우미 칸에서 볼 수 있습니다." }), apply]);
@@ -1144,11 +1154,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/* ---------- 단계 상자 ---------- */
 
-	/** ①②③ 단계 하나. 번호, 이름, 한 줄 설명, 내용 */
-	function stepBlock(number, title, help, children) {
+	/** 단계 하나. 번호, 이름, 필수·권장·선택 표시, 한 줄 설명, (있으면) 설명 아래 한 줄, 내용 */
+	function stepBlock(number, title, help, children, tier, tierKind, belowHelp) {
 		return el("section", { "class": "sm-step-block", "aria-label": title }, [
 			el("div", { "class": "sm-step-head" }, [el("span", { "class": "sm-step-no", text: String(number) }), el("h4", { text: title }),
-				el("span", { "class": "sm-muted", text: help })])].concat(children));
+				tier ? el("span", { "class": "sm-tier" + (tierKind ? " sm-tier-" + tierKind : ""), text: tier }) : null,
+				el("span", { "class": "sm-muted", text: help })]), belowHelp || null].concat(children));
 	}
 
 	/** 확인 사항 한 줄을 의견 칸 끝에 붙인다 */
@@ -1501,20 +1512,10 @@ document.addEventListener("DOMContentLoaded", function () {
 		choiceApi = { submit: submit };
 
 		var note = hidden.length ? el("p", { "class": "sm-muted", text: "[" + hidden.join("], [") + "]은 관리자만 보낼 수 있습니다. 필요하면 관리자에게 요청해 주세요." }) : null;
-		var nudge = button("보내기 전에 도우미 점검을 받아 보세요", function () {
-			var check = document.querySelector(".sm-check-btn");
-			if (check) {
-				check.scrollIntoView({ behavior: "smooth", block: "center" });
-				check.classList.add("sm-flash-input");
-				setTimeout(function () { check.classList.remove("sm-flash-input"); }, 1600);
-			} else {
-				Sm.toast("지금은 도우미 점검을 쓸 수 없습니다.");
-			}
-		}, "link");
 		setTimeout(updateSendBar, 0);
 		return el("div", { "class": "sm-choose" }, fixRoutes.length ? [commentBox, list, note,
-			el("div", { "class": "sm-actions sm-send-bar" }, [summary, el("span", { "class": "sm-send-right" }, [editable ? nudge : null, send])])] : [list, note, commentBox,
-			el("div", { "class": "sm-actions sm-send-bar" }, [summary, el("span", { "class": "sm-send-right" }, [editable ? nudge : null, send])])]);
+			el("div", { "class": "sm-actions sm-send-bar" }, [summary, el("span", { "class": "sm-send-right" }, [send])])] : [list, note, commentBox,
+			el("div", { "class": "sm-actions sm-send-bar" }, [summary, el("span", { "class": "sm-send-right" }, [send])])]);
 	}
 
 	/** 도우미의 의견 초안을 의견 칸 끝에 붙이고, 그 결정이 이 승인에 있으면 골라 둔다. 보내는 것은 사람이다 */
