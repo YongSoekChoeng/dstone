@@ -41,6 +41,7 @@
 <tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/WorkFlowStatusResponse.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/WorkFlowStatusResponse.java">WorkFlowStatusResponse</a></td><td><code>executionId, status, output, error</code></td><td><code>/status</code> 응답</td></tr>
 <tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/WorkFlowDecisionRequest.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/WorkFlowDecisionRequest.java">WorkFlowDecisionRequest</a></td><td>결정, 승인자, 의견</td><td>→ <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService.decide()</a></td></tr>
 <tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/WorkFlowExecutionDetail.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/WorkFlowExecutionDetail.java">WorkFlowExecutionDetail</a></td><td>실행, 이력, 승인 대기 정보</td><td>상세 화면</td></tr>
+<tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/DefinitionState.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/DefinitionState.java">DefinitionState</a></td><td><code>definitionSetId, definitionVersion, currentDefinitionVersion, definitionLatest</code></td><td>실행 상세 → 화면(이 실행이 쓰는 정의가 지금 정의와 같은지)</td></tr>
 <tr><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/DefinitionChangeRequest.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/DefinitionChangeRequest.java">DefinitionChangeRequest</a></td><td>경로, 내용</td><td>→ <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/DefinitionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/DefinitionService.java">DefinitionService</a></td></tr>
 </table>
 <p><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/WorkFlowDecisionRequest.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/WorkFlowDecisionRequest.java">WorkFlowDecisionRequest</a> 등 DTO 전체는 <a href="03.package-class-map.html#p-api.dto">api.dto</a>에 있습니다.</p>
@@ -128,7 +129,7 @@
 <p><code>save</code>(결과), <code>saveInput</code>(받은 입력), <code>saveError</code>(실패 사유), <code>saveEach</code>(forEach 항목별 기록), <code>saveNotice</code>(AGENT가 Tool 호출 한도를 다 쓰고 마무리했다는 알림)에 적은 <b>이름만</b> state에 남습니다. 저장하지 않은 결과는 뒤의 step이 읽을 수 없고, 모든 이름은 Workflow의 <code>state:</code>에 선언해야 합니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java">WorkFlowRegistry</a>가 검사). 실패해도 같은 규칙으로 저장하므로 <code>save</code> 이름에 빈 값이나 실패 결과가 들어갈 수 있습니다.</p>
 <p>state에 값이 들어가고 나가는 길이 둘 더 있습니다. step에 <code>read: docs</code>를 적으면 실행 직전에 Workflow <code>files:</code>의 문서 묶음 <code>docs</code>를 읽어 <code>state.docs</code>에 두고, <code>clear: [a, b]</code>를 적으면 실행 직전에 그 이름을 지웁니다.</p>
 <h3 id="expr">표현식 해석</h3>
-<p><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java">ContextResolver.resolve()</a>는 맵·목록을 따라 내려가며 글 안의 <code>${경로:기본값}</code>을 바꿉니다. 글 전체가 표현식 하나면 <b>원래 타입(객체, 목록, 숫자)을 유지</b>하고, 글 중간에 끼어 있으면 문자열로 바꿉니다. 연산이나 함수는 없습니다.</p>
+<p><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java">ContextResolver.resolve()</a>는 맵·목록을 따라 내려가며 글 안의 <code>${경로:기본값}</code>을 바꿉니다. 글 전체가 표현식 하나면 <b>원래 타입(객체, 목록, 숫자)을 유지</b>하고, 글 중간에 끼어 있으면 문자열로 바꿉니다. 연산이나 함수는 없습니다. forEach 안에서는 <code>${item…}</code>(항목)과, <code>sequential: true</code>일 때 <code>${previous}</code>(앞 항목들의 결과)를 더 읽을 수 있습니다.</p>
 <h3 id="ex">예: 값이 바뀌는 과정</h3>
 <table>
 <tr><th>시점</th><th>context 일부</th></tr>
@@ -137,6 +138,24 @@
 <tr><td>fix 성공 후</td><td><code>state: {…, fixed:{sql:"SELECT * FROM member WHERE id = 1"}}</code></td></tr>
 <tr><td>END</td><td><code>output = state.checkedInput.sql</code></td></tr>
 </table>
+<h2 id="decisions">결정 필요 사항 목록</h2>
+<p>사람이 정해야 하는 질문은 문서의 글로만 두면 같은 질문이 두 번 올라오거나 앞선 답과 어긋난 답이 함께 확정되는 일이 생깁니다. 그래서 <b>원본은 작업 폴더의 항목 목록(<code>decisions.json</code>)</b>이고, 문서의 '결정 필요 사항'·'확정한 결정' 절은 목록을 보고 Tool이 다시 그립니다. 이 Tool은 업무를 모릅니다. 대상과 종류를 글에서 어떻게 읽을지는 Workflow 정의가 정규식으로 넘깁니다.</p>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  DOC["문서의 '결정 필요 사항' 절&lt;br/&gt;(Agent가 글로 적음)"] --&gt; SYNC["syncDecisions&lt;br/&gt;(TOOL step)"]
+  APR["승인 의견&lt;br/&gt;'- 항목 / ==&gt;&gt; 답'"] --&gt; SYNC
+  PREV["이어받은 지난 목록"] --&gt; SYNC
+  SYNC --&gt; JSON[("decisions.json")]
+  SYNC --&gt; DRAW["절 다시 그리기&lt;br/&gt;열린 질문 / 확정한 결정"]
+  JSON -- "${decisions}" --&gt; NEXT["다음 Agent의 입력"]</pre></div>
+<table>
+<tr><th>규칙</th><th>뜻</th></tr>
+<tr><td>같은 질문</td><td>같은 대상 + 같은 종류는 한 항목이 됩니다. Agent가 이미 답한 질문을 다시 적어도 돌아오지 않습니다.</td></tr>
+<tr><td>답이 들어오는 길</td><td>승인 의견의 "- 항목 / ==&gt;&gt; 답", 문서를 고친 쪽이 항목 아래에 적은 "==&gt;&gt; 답"입니다. 나중 답이 앞선 답을 바꾸고, 사람의 답이 있으면 그것이 이깁니다. <code>${decisions}</code>는 글로 풀려 오므로 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java">DecisionText.parse()</a>가 목록으로 되돌려 읽습니다.</td></tr>
+<tr><td>기본안</td><td>같은 대상에 사람이 직접 고른 답이 있으면 다른 항목의 '기본안대로'는 확정하지 않고 열어 둡니다(서로 어긋날 수 있어서).</td></tr>
+<tr><td>줄만 지운 항목</td><td>왜 지웠는지 알 수 없어 종류가 있는 질문이면 다시 그립니다. 지운 질문이 되살아나는 것보다, 지운 문서를 받은 Agent가 맴도는 쪽이 비용이 컸던 경험에서 정한 규칙입니다.</td></tr>
+<tr><td>수명</td><td>실행 안에서 쌓이고, 다음 실행이 이어받는 폴더에도 들어갑니다.</td></tr>
+</table>
+<p>소스: <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java">DecisionSectionTool.syncDecisions()</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java">DecisionText</a>.</p>
 <h2 id="prompt">LLM으로 가는 데이터</h2>
 <table>
 <tr><th>부분</th><th>만드는 곳</th></tr>
@@ -161,9 +180,10 @@
 <tr><td><code>AI_BENCH_*</code>, <code>AI_IMPROVE_*</code></td><td>평가 과제·결과, 실패 분석</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchStore.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchStore.java">BenchStore</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchRunStore.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchRunStore.java">BenchRunStore</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/improve/analysis/FailureStore.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/improve/analysis/FailureStore.java">FailureStore</a></td><td>화면에서 삭제</td></tr>
 <tr><td><code>ai_management_*</code></td><td>사용자, 그룹, 메뉴, 프로젝트</td><td>dstone-common 콘솔, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectStore.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/project/ProjectStore.java">ProjectStore</a></td><td>화면에서 삭제</td></tr>
 <tr><td>Redis</td><td>대화 기억, 호출 한도 counter</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/session/RedisChatMemoryRepository.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/session/RedisChatMemoryRepository.java">RedisChatMemoryRepository</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/security/RateLimitFilter.java">RateLimitFilter</a></td><td>TTL(대화 기본 86,400초)</td></tr>
-<tr><td>파일: <code>LOGS/…/llm/</code></td><td>LLM 요청·응답 원문</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmLoggerAdvisor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmLoggerAdvisor.java">LlmLoggerAdvisor</a></td><td>자동 정리 없음(<b>확인 필요</b>)</td></tr>
+<tr><td>파일: <code>LOGS/…/llm/</code></td><td>LLM 요청·응답 원문, 버린 라운드(<code>-RUNAWAY</code>·<code>-SILENT</code>)와 그 요청(<code>-request.json</code>)</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmLoggerAdvisor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmLoggerAdvisor.java">LlmLoggerAdvisor</a></td><td>자동 정리 없음(<b>확인 필요</b>)</td></tr>
+<tr><td>파일: 작업 폴더의 산출물</td><td>문서, <code>decisions.json</code>, 확인 절차 기록(테스트 서버에서 성공한 쓰기·조회·브라우저 조작·대화 상자 응답), 개발 결과</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java">DecisionSectionTool</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerWritesTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerWritesTool.java">TestServerWritesTool.saveTestServerWrites()</a>, 쓰기 Tool들</td><td>실행이 만든 파일은 되감기 때 구간 삭제. 다음 실행이 이어받는 것은 입력 폴더에 따로 넣어 줘야 함</td></tr>
 <tr><td>파일: 스냅숏 폴더</td><td>step 입력, 프롬프트, Tool 호출, 파일 전후</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/snapshot/StepSnapshotRecorder.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/snapshot/StepSnapshotRecorder.java">StepSnapshotRecorder</a></td><td>기본 30일</td></tr>
-<tr><td>메모리</td><td>재현 결과, MCP 세션, 테스트 서버 목록</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/replay/ReplayService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/replay/ReplayService.java">ReplayService</a> 등</td><td>재현 결과 30분, 프로세스 종료 시 모두</td></tr>
+<tr><td>메모리</td><td>재현 결과, MCP 세션, 테스트 서버 목록, 테스트 서버에서 쌓은 재료·조작 기록(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestServerRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestServerRegistry.java">TestServerRegistry</a>)</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/replay/ReplayService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/replay/ReplayService.java">ReplayService</a> 등</td><td>재현 결과 30분, 테스트 서버 기록은 원복 성공이나 서버 종료 때, 그 밖은 프로세스 종료 시 모두</td></tr>
 </table>
 <h2 id="er">주요 테이블 관계</h2>
 <p>컬럼은 일부만 적었습니다. 관계는 컬럼 이름으로 본 논리 관계이며 FK 제약 여부는 <code>schema/02-…sql</code>에서 확인하십시오.</p>
@@ -181,7 +201,8 @@
 <tr><td>LLM</td><td>프롬프트, 메시지, Tool 정의, 옵션</td><td>답, Tool 호출, 토큰 사용량(지표로 저장)</td></tr>
 <tr><td>dstone-knowledge</td><td>검색어, 프로젝트 ID, <code>X-API-Key</code></td><td>JSON. <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/knowledge/KnowledgeClient.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/knowledge/KnowledgeClient.java">KnowledgeClient</a>가 읽어 Tool 결과로</td></tr>
 <tr><td>MCP</td><td>Tool 인자</td><td>content 목록. <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolExecutor.java">ToolExecutor.unwrapMcpContent()</a>가 글로 합침</td></tr>
-<tr><td>대상 DB</td><td>조회 SQL(쓰기는 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbSqlGuard.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbSqlGuard.java">DbSqlGuard</a>가 막음)</td><td>행(최대 100행 설정)</td></tr>
+<tr><td>대상 DB</td><td>조회 SQL 한 문장(쓰기는 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbSqlGuard.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbSqlGuard.java">DbSqlGuard</a>가 막음). 값 분포는 DB 통계를 먼저 읽고, 못 읽으면 앞쪽 N건만 읽어 셉니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbDialect.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbDialect.java">DbDialect</a>). 테이블 전체를 훑지 않습니다.</td><td>행(최대 100행 설정). 결과에 통계인지 표본인지 근거를 적고, 안 보인 값을 "없다"로 읽지 않습니다</td></tr>
+<tr><td>테스트 서버 DB</td><td><code>dbWrite</code>의 INSERT·UPDATE·DELETE 한 문장(별칭 <code>test-…</code>만). 테스트 드라이버의 제어 창구로 보냄</td><td>바뀐 행 수. 시험이 끝나면 드라이버가 모두 되돌림</td></tr>
 </table>
 
 <div class="pager"><a href="04.execution-flow.html">← 04 핵심 기능 실행 흐름</a><a href="06.core-concepts.html">06 핵심 개념 →</a></div>

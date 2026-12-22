@@ -17,7 +17,7 @@
 </nav>
 <main>
 <h1>04 핵심 기능 실행 흐름</h1>
-<p class="lead">요청이 들어와 결과가 나갈 때까지 어떤 메소드가 어떤 순서로 불리는지 기능별로 따라갑니다. 소스 옆 <code>:숫자</code>는 메소드가 선언된 줄입니다.</p>
+<p class="lead">요청이 들어와 결과가 나갈 때까지 어떤 메소드가 어떤 순서로 불리는지 기능별로 따라갑니다. 줄 번호는 자주 바뀌어 적지 않았습니다. 메소드 이름으로 찾으십시오.</p>
 <div class="note">이 문서의 호출 관계는 소스를 직접 읽어 확인한 것만 적었습니다. 설계 의도를 짐작한 부분은 <b>추정</b>, 확인하지 못한 부분은 <b>확인 필요</b>로 표시합니다.</div>
 
 <table>
@@ -33,6 +33,7 @@
 <tr><td><a href="#replay">9. step 재현테스트</a></td><td><code>/api/ai/replay/**</code></td><td><span class="tag IMPORTANT">IMPORTANT</span></td></tr>
 <tr><td><a href="#bench">10. 반복 평가</a></td><td><code>/console/management/improve/runs</code></td><td><span class="tag SUPPORT">SUPPORT</span></td></tr>
 <tr><td><a href="#test">11. 테스트 서버 기동</a></td><td><code>startTestServer</code> Tool</td><td><span class="tag SUPPORT">SUPPORT</span></td></tr>
+<tr><td><a href="#verify">12. 동작 검증: 재료, 기록, 재생, 판정 다시 보기</a></td><td>테스트 서버 안의 <code>dbWrite</code>, <code>replayChecks</code></td><td><span class="tag IMPORTANT">IMPORTANT</span></td></tr>
 </table>
 
 <h2 id="boot">1. 기동: 정의와 Tool 등록</h2>
@@ -119,7 +120,7 @@
 <tr><td>5</td><td>정의 묶음을 이 실행에 묶고, 스레드 문맥에 실행을 넣음. 처음 시작이면 스냅숏 시작</td><td></td><td></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.run()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/definitionset/DefinitionSets.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/definitionset/DefinitionSets.java">DefinitionSets.bind()</a></td></tr>
 <tr><td>6</td><td><code>limit</code>이 있는 step은 횟수를 세고, 넘으면 실행하지 않고 <code>limit.over</code>로</td><td>context의 <code>limits</code></td><td></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.countLimit()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataLogic.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataLogic.java">DataLogic.countUp()</a></td></tr>
 <tr><td>7</td><td><code>with</code>의 <code>${…}</code>를 값으로 바꿈</td><td>context → step input</td><td>step 실패(→ <code>onFailure</code>)</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.call()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/ContextResolver.java">ContextResolver.resolve()</a></td></tr>
-<tr><td>8</td><td>step 종류별 실행기 호출. <code>forEach</code>면 항목마다 별도 풀에서 병렬 실행</td><td>input → <code>StepOutcome</code></td><td>예외는 바로 <code>FAILED</code>(<code>onFailure</code>를 타지 않음)</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.runStep()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.runForEach()</a></td></tr>
+<tr><td>8</td><td>step 종류별 실행기 호출. <code>forEach</code>면 항목마다 별도 풀에서 병렬 실행(<code>sequential: true</code>면 목록 순서대로 하나씩)</td><td>input → <code>StepOutcome</code></td><td>예외는 바로 <code>FAILED</code>(<code>onFailure</code>를 타지 않음)</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.runStep()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.runForEach()</a></td></tr>
 <tr><td>9</td><td><code>save</code>/<code>saveError</code>/<code>saveInput</code>/<code>saveEach</code>에 적은 이름으로 state에 저장</td><td><code>StepOutcome</code> → <code>state</code></td><td></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowContext.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowContext.java">WorkFlowContext.saveOutput()</a></td></tr>
 <tr><td>10</td><td>다음 step 결정</td><td></td><td>정의에 없는 route면 <code>FAILED</code></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.nextStepId()</a></td></tr>
 <tr><td>11</td><td><code>END</code>면 <code>return</code>(없으면 state 전체)을 결과로. 아니면 step 위치를 저장하고 반복</td><td></td><td><code>return</code> 해석 실패 시 <code>FAILED</code></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.run()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionStore.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionStore.java">WorkFlowExecutionStore.update()</a></td></tr>
@@ -233,13 +234,14 @@ steps:
 
 <h3 id="wf-each">forEach</h3>
 <p><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.runForEach()</a>는 목록의 항목마다 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/WorkFlowExecutor.java">WorkFlowExecutor.call()</a>을 <code>forEach</code> 전용 풀에 넣습니다. 실행 풀과 나눈 이유는 실행 스레드가 자식 작업을 기다리며 풀을 다 차지하는 교착을 피하려는 것으로 <b>추정</b>됩니다(풀이 둘인 것과 주석은 확인). 결과는 항목 순서대로 모으고, 이력은 <code>stepId[0]</code>, <code>stepId[1]</code>처럼 남습니다. 항목 하나가 실패해도 나머지는 끝까지 돌고, step 전체는 실패로 판정합니다. 항목에서 예외가 나면 실행이 <code>FAILED</code>가 됩니다.</p>
+<p><b>한 줄씩 도는 forEach</b>: <code>sequential: true</code>를 적으면 항목을 동시에 돌리지 않고 목록 순서대로 하나씩 돌립니다. 이번 항목 앞에서 끝난 항목들의 결과는 <code>${previous}</code>로 읽습니다. 앞 항목이 실패하면 거기서 멈추고 나머지는 실행하지 않습니다. 앞 항목에 기대는 항목은 <code>dependsOn</code>(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/definition/workflow/step/ForEachDependsOn.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/definition/workflow/step/ForEachDependsOn.java">ForEachDependsOn</a>)으로 적습니다. <code>field</code>가 가리키는 앞 항목 순번의 결과에서 <code>require</code>의 칸이 모두 true가 아니면 LLM을 부르지 않고 건너뜁니다. 화면을 차례로 눌러야 하는 확인 절차처럼 "앞 줄이 만든 값을 뒤 줄이 쓰는" 일에 씁니다. 줄 목록은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DocumentTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DocumentTool.java">DocumentTool.readMarkdownTable()</a>이 표에서 읽고, 돌리기 전에 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/TableTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/TableTool.java">TableTool.checkSequenceRows()</a>가 줄 번호와 앞 줄 참조가 맞는지 검사합니다.</p>
 
 <h2 id="agent">3. Agent 한 번 호출</h2>
 <p><b>목적</b>: 정의 파일(프롬프트, 입출력, Tool 목록, 실행 제한)대로 LLM을 부르고, <b>계약에 맞는 답만</b> 돌려줍니다. 모든 <code>ChatClient</code> 호출은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor</a>를 거칩니다.</p>
 <div class="diagram"><pre class="mermaid">flowchart TD
   IN["input 검사(Agent input schema)"] --&gt; B["buildSpec: provider, 프롬프트, Tool, Advisor, 옵션"]
   B --&gt; Q["user 메시지 + 출력 JSON Schema"]
-  Q --&gt; LLM["LLM 호출(Tool 호출 반복 포함)"]
+  Q --&gt; LLM["LLM 호출(Tool 호출 반복 포함)&lt;br/&gt;빈 답·맴도는 라운드는 Advisor가 그 자리에서 다시 부름"]
   LLM --&gt; CV{"답이 schema에 맞는가"}
   CV -- 아니오, 객체 답이 안 끊김 --&gt; RS["reshape: Tool 없이 형식만 변환 1회"]
   CV -- 아니오, 잘렸거나 문자열 답 --&gt; SV
@@ -293,9 +295,9 @@ steps:
 <tr><td>salvage</td><td><code>execution.salvage</code> Agent가 중단됐고 Tool 기록이 있음</td><td>Tool 기록 요약으로 답만 만드는 호출 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.salvage()</a></td></tr>
 <tr><td>처음부터 재시도</td><td><code>onInvalidOutput: RETRY</code>, <code>maxAttempts</code> 남음</td><td>지난 실패 사유와 지난 답을 메시지에 붙임 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.retryNote()</a></td></tr>
 <tr><td>빈 답 추가 1회</td><td>빈 답(<code>EmptyAnswerException</code>)</td><td>시도 횟수를 1 늘림</td></tr>
-<tr><td>출력 폭주 재시도</td><td>답도 Tool 호출도 없이 출력 한도 소진</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/RunawayRetryAdvisor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/RunawayRetryAdvisor.java">RunawayRetryAdvisor</a></td></tr>
+<tr><td>맴돎·빈 답 라운드 다시 부르기</td><td>한 라운드가 출력 한도까지 같은 생각을 되풀이하다 답도 Tool 호출도 없이 끝남, 또는 생각만 하고 빈 답으로 끝남</td><td>그 라운드만 버리고 같은 대화에 엔진 안내 한 줄(버린 생각의 끝부분)을 붙여 다시 부릅니다. 다시 부를 때마다 조건을 바꿉니다(온도를 올리고 추론 세기를 낮추다 끔). 라운드마다 한 번, Agent 호출 한 번에 세 번까지입니다. 대화를 처음부터 다시 하는 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.call()</a>의 재시도와 달리 앞 라운드에서 읽은 파일·DB 결과가 남습니다. <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/RunawayRetryAdvisor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/RunawayRetryAdvisor.java">RunawayRetryAdvisor</a></td></tr>
 </table>
-<p>429와 읽기 timeout 재시도는 따로 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmCallGateAdvisor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmCallGateAdvisor.java">LlmCallGateAdvisor</a>가 맡습니다.</p>
+<p>429와 읽기 timeout 재시도는 따로 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmCallGateAdvisor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/advisors/LlmCallGateAdvisor.java">LlmCallGateAdvisor</a>가 맡습니다(timeout으로 끊긴 요청은 기다리는 시간을 늘려 다시 보냅니다). 버려진 라운드와 그 요청은 LLM 로그에 남습니다(<a href="09-troubleshooting.html#llmlog">09 LLM 로그</a>).</p>
 <div class="codecap"><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">runtime/agent/AgentExecutor.java</a> (발췌)</div><pre><code class="language-java">    int maxAttempts = agent.maxAttempts();
     boolean emptyRetried = false;
     AgentContractException last = null;
@@ -355,12 +357,14 @@ steps:
   C1 --&gt; C2["재현 실행이면 ReplayGate: 허용·경로 치환"]
   C2 --&gt; C3["비밀값 자리표시자 치환(허용 Tool만)"]
   C3 --&gt; D["실제 @Tool 메소드 또는 MCP"]
-  D --&gt; M["결과에서 비밀값 가리기"]</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
+  D --&gt; M["결과에서 비밀값 가리기"]
+  M --&gt; OB["ToolCallObserver beans&lt;br/&gt;결과를 읽기만 함(예: 테스트 서버 조작 기록)"]</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
 <table>
 <tr><th>지점</th><th>확인된 동작</th><th>소스</th></tr>
 <tr><td>이름 찾기</td><td>caller 허용 목록 안에서만 찾음. 없으면 예외 → 실행 <code>FAILED</code></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolExecutor.java">ToolExecutor.call()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java">ConfigTool.findByName()</a></td></tr>
 <tr><td>실패 표현</td><td>Tool은 예외 대신 <code>실패: …</code> 글이나 <code>{success:false}</code>를 돌려줌. 관문에서 막힌 경우도 같음</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java">ToolStepExecutor.run()</a></td></tr>
 <tr><td>결과 제한</td><td>일반 Tool은 <code>maxResultChars</code>(기본 60,000자)로 자름. <code>stepOnly</code>는 제한 없음</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java">ConfigTool.discover()</a></td></tr>
+<tr><td>관찰</td><td>실행이 끝난 호출은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallObserver.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallObserver.java">ToolCallObserver</a> bean이 받아 봅니다. 결과를 바꾸거나 막을 수 없고, 받는 결과는 비밀값을 가린 뒤의 글입니다. 여기서 난 예외는 Tool 호출에 영향을 주지 않습니다.</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallGate.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallGate.java">ToolCallGate.invoke()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestServerRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestServerRegistry.java">TestServerRegistry.after()</a></td></tr>
 <tr><td>비밀값</td><td><code>${secret:…}</code>는 <code>dstone.ai.tool.secret.allowed-tools</code>의 Tool에서만 치환하고, 결과에 섞여 나오면 다시 가림</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallGate.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallGate.java">ToolCallGate.resolveSecrets()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallGate.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallGate.java">ToolCallGate.mask()</a></td></tr>
 </table>
 <p><b>예</b>: 위 루프의 <code>validate</code> step은 <code>ToolExecutor.call(caller, stepRef, "validateSqlSyntax", {"sql":"SELECT * FORM member WHERE id = 1"})</code>이 되고, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/sql/SqlSyntaxTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/sql/SqlSyntaxTool.java">SqlSyntaxTool</a>의 결과 글을 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/step/ToolStepExecutor.java">ToolStepExecutor.run()</a>이 성공·실패로 해석합니다.</p>
@@ -428,6 +432,7 @@ steps:
 <tr><td>재개</td><td><code>PAUSED</code>, <code>FAILED</code></td><td>멈춘 step(순번이 아니라 id로 찾음)</td><td>그대로</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService.resume()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService.resumePoint()</a></td></tr>
 <tr><td>되감기</td><td>돌고 있지 않은 실행</td><td>이력에 있는 step 중 고른 곳</td><td>state 삭제는 선택. 이 구간이 <b>새로 만든</b> 파일만 삭제, 고친 파일은 되돌리지 않음</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService.rewind()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService.rewindPoint()</a></td></tr>
 </table>
+<p>되감기는 기본으로 그 실행이 시작할 때 고정한 정의 묶음으로 다시 돕니다. 관리자는 <code>latestDefinition</code>을 켜서 <b>지금 정의</b>로 바꿔 달고 다시 시작할 수 있습니다(그 뒤의 재개·되감기도 새 묶음). 정의를 고쳤는데 도는 실행에는 안 쓰이는 일을 줄이려고, 실행 상세에 실행이 쓰는 정의 버전과 지금 정의와 같은지(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/DefinitionState.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/dto/DefinitionState.java">DefinitionState</a>)를 보입니다.</p>
 <div class="warn">결정 요청은 큐에 넣은 뒤 결과를 <b>DB에서 다시 읽어</b> 돌려줍니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/service/WorkFlowExecutionService.java">WorkFlowExecutionService.afterEnqueue()</a>). 실행 스레드가 바꾸는 중인 context 객체를 응답 직렬화가 같이 읽으면 <code>ConcurrentModificationException</code>이 납니다.</div>
 
 <h2 id="chat">6. Chat</h2>
@@ -494,27 +499,29 @@ steps:
 <p>작성 대화 한 번은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/chat/SmChatService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/chat/SmChatService.java">SmChatService.turn()</a>이 초안·첨부·관련 문서를 모아 인터뷰 Agent를 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.callWithMedia()</a>로 부릅니다. 실행 시작은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.start()</a>, 검토용 분석은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.startReview()</a>(설계 승인을 하지 않음), 본 실행은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.startMain()</a>, 상태 맞추기는 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.sync()</a>입니다. 상태 이동 규칙은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/request/SmRequestService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/request/SmRequestService.java">SmRequestService.move()</a>를 부르는 메소드들의 <code>requireStatus</code>가 정합니다. 본 실행이 시작된 뒤(<code>DESIGN</code>·<code>DEVELOP</code> 상태)에는 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.sync()</a>가 맞춥니다. 실행이 <code>DONE</code>이면 <code>DONE</code>, 승인 대기 역할이 개발 담당이면 <code>DEVELOP</code>, 설계 담당이면 <code>DESIGN</code>입니다.</p>
 <div class="scn"><b>예</b>: 요청 상태가 <code>REVIEW</code>일 때 전산팀이 <code>POST /console/sm/requests/{requestId}/review-run</code> → <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.startReview()</a>가 작업 폴더에 <code>00.request.md</code>를 쓰고 <code>sm-workflow</code>를 큐에 넣음 → 응답 <code>{"executionId": …}</code> → 분석 결과 문서를 확인 → 작성자 확정(<code>CONFIRMED</code>) 뒤 <code>main-run</code>에 <code>architectId</code> 등을 넣어 본 실행.</div>
 <h3 id="sm-wf">sm-workflow의 큰 흐름</h3>
-<p><a class="src" href="../../dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml">sm-workflow.yml</a>은 90개가 넘는 step으로 된 Workflow입니다. 입력은 <code>00.request.md</code>가 있는 폴더의 절대 경로입니다.</p>
+<p><a class="src" href="../../dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml">sm-workflow.yml</a>은 130개가 넘는 step을 역할(현업·PM·설계자·개발자)별 16개 구간으로 묶은 Workflow입니다. 입력은 <code>00.request.md</code>가 있는 폴더의 절대 경로입니다. step 이름 앞의 <code>구간번호-구간 안 순서-</code>가 흐름 순서이고, step id는 만든 순서라 흐름과 다릅니다. 검사 step의 <code>fix</code>는 따로 step이 아니라 그 검사 step 안에서 돕니다.</p>
 <div class="diagram"><pre class="mermaid">flowchart TD
-  A["요청서 읽기, 프로젝트·리비전 확정"] --&gt; B["요구사항 분석 + 검사·보정"]
-  B --&gt; C["SUPERVISOR 확인 (불통과면 승인 대기)"]
-  C --&gt; D["영향도 분석: 지식 검색 → 후보별 판정(forEach)"]
-  D --&gt; E{"승인: 영향도"}
+  A["[현업] 요청 접수, 앞선 실행 문서 이어받기"] --&gt; B["[현업] 요구 명세 쓰기 + 검사 + 리뷰"]
+  B --&gt; C["[PM] 영향도 분석 → 변경 계획 확인(시나리오 따라가 보기)"]
+  C --&gt; D["[PM] 영향 후보를 세 번 판정해 하나로 모음 → 결정 필요 사항"]
+  D --&gt; E{"승인: 영향도(요구 명세 승인을 겸함)"}
   E -- 요구사항·영향도 수정 --&gt; B
-  E -- 승인 --&gt; F["설계 + 문서 점검"]
-  F --&gt; G{"승인: 설계"}
-  G -- 설계 수정 --&gt; F
-  G -- 승인 --&gt; H["개발: 원본 복사 → 개발 Agent"]
-  H --&gt; I["빌드·정적 검사·DDL 확인"]
-  I --&gt; J{"서버 검증?"}
-  J -- 예 --&gt; K["테스트 서버 기동 → 검증 Agent"]
-  J -- 아니오 --&gt; L["변경 내용 검토"]
-  K -- 실패 --&gt; M["자동 수정(최대 2회)"] --&gt; H
-  K --&gt; N{"승인: 개발 완료"}
-  L --&gt; N
-  N -- 승인(완료) --&gt; END_["END"]
-  N -- 재개발·설계 수정 --&gt; H</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
-<p>step별 상세 지도는 <a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a>에 있습니다. step id는 만든 순서 번호라 흐름 순서와 다릅니다.</p>
+  E -- 승인 --&gt; F["[설계자] 설계 + 형식 확인"]
+  F --&gt; G["테스트 시나리오(확인 순서표) 쓰기"]
+  G --&gt; H{"승인: 설계"}
+  H -- 설계 수정 --&gt; F
+  H -- 승인 --&gt; I["[개발자] 개발 → 컴파일·형식 확인"]
+  I --&gt; J["요청하지 않은 동작 변화 확인"]
+  J --&gt; K["검증 준비: 리비전·DDL 확인, 검증 수준 고르기"]
+  K --&gt; L{"서버 검증?"}
+  L -- 예 --&gt; M["테스트 서버 → 순서표 한 줄씩 → 동작 검증(행동별) → 판정 정리·다시 보기"]
+  L -- 아니오 --&gt; N["변경 내용 검토"]
+  M -- 실패 --&gt; O["자동 수정(최대 2회)"] --&gt; I
+  M --&gt; P{"승인: 개발 완료"}
+  N --&gt; P
+  P -- 승인(완료) --&gt; END_["END"]
+  P -- 재개발·설계 수정 --&gt; I</pre></div>
+<p>step별 상세 지도는 <a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a>와 <a href="13.sm-workflow-node-guide.html">13 노드별 해설</a>에 있습니다. 확인 순서표를 개발 뒤에 한 줄씩 돌리는 일은 같은 폴더의 <code>sm-scenario-run.yml</code>(<code>sequential</code> forEach)이 같은 방식으로 합니다.</p>
 
 <h2 id="replay">9. step 재현테스트</h2>
 <p>지난 실행의 step 하나를 <b>당시 입력 그대로</b>, 지금 정의로 다시 돌립니다. 바깥을 바꾸지 않도록 <code>@ReplaySafe</code> Tool만 허용하고 파일은 사본에 씁니다.</p>
@@ -543,8 +550,32 @@ steps:
 
 <div class="scn"><b>예</b>: <code>POST /console/management/improve/runs</code>에 <code>{"purpose":"BASELINE","projectId":"…","taskIds":["…"],"repeat":3,"tokenLimit":…}</code> → 과제마다 3회씩 순서대로 실행·채점. <code>repeat</code>를 빼면 3입니다. 토큰 합이 <code>tokenLimit</code>을 넘으면 남은 회차를 <code>SKIPPED</code>로 두고 멈춥니다.</div>
 <h2 id="test">11. 테스트 서버 기동</h2>
-<p>검증 Agent가 <code>startTestServer</code>를 부르면 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java">TestServerService.startServer()</a>가 리비전 산출물에 개발 결과를 덧입혀 컴파일하고, 별도 폴더에서 Tomcat이나 Boot를 띄웁니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java">TestServerService.launch()</a>). 띄우지 않는 조건: 빌드된 리비전 없음, 차단할 수 없는 NIO 라이브러리, 컴파일 오류, 등록한 DB의 접속 URL을 찾지 못함. 실행이 step을 벗어나면 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java">StepEndListener</a>를 통해 정리합니다.</p>
+<p>검증 Agent가 <code>startTestServer</code>를 부르면 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java">TestServerService.startServer()</a>가 리비전 산출물에 개발 결과를 덧입혀 컴파일하고, 별도 폴더에서 Tomcat이나 Boot를 띄웁니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java">TestServerService.launch()</a>). 띄우지 않는 조건: 빌드된 리비전 없음, 차단할 수 없는 NIO 라이브러리, 컴파일 오류, 등록한 DB의 접속 URL을 찾지 못함. 실행이 step을 벗어나면 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java">StepEndListener</a>를 통해 정리합니다. 덮어쓸 파일이 그대로면 컴파일 없이 바로 답하고(Agent의 호출 자체는 남깁니다), 앱의 DB 연결은 모두 테스트 드라이버의 커밋하지 않는 연결 하나로 묶여 시험이 끝나면 엔진이 되돌립니다. 이 연결에 확인용 재료를 쓰는 방법은 다음 절입니다.</p>
 <div class="scn"><b>예</b>: sm-workflow의 서버 검증 단계에서 리비전 산출물 + 개발 결과 폴더를 겹쳐 컴파일 → 컴파일 오류면 서버를 띄우지 않고 <code>개발 결과를 컴파일하지 못해…</code>를 돌려줌(원인: 코드) → 자동 수정 step이 고친 뒤 다시 시도. 빌드된 리비전이 없으면 원인은 환경이며 프로젝트 관리에서 Build를 먼저 해야 합니다.</div>
+
+<h2 id="verify">12. 동작 검증: 재료, 기록, 재생, 판정 다시 보기</h2>
+<p><b>목적</b>: 확인할 규칙에 걸리는 데이터가 DB에 없을 때, 화면에서 한 건씩 바꾸지 않고 <b>테스트 서버 연결에 SQL로 재료를 직접 만든 뒤</b> 확인 조작은 화면으로 합니다. 확인한 절차는 기록해 두었다가 다음 회차에 한 번에 다시 해 보고, PASS 판정은 한 번 더 따져 봅니다. 엔진은 이 순서를 모릅니다. 아래 Tool을 어느 Workflow가 어떻게 이을지는 정의 파일이 정합니다.</p>
+<div class="diagram"><pre class="mermaid">flowchart TD
+  A["startTestServer&lt;br/&gt;앱 DB 연결 = 테스트 드라이버(커밋하지 않음)"] --&gt; B["행동 하나씩 짧은 호출&lt;br/&gt;(forEach sequential)"]
+  B --&gt; C["Agent: dbWrite로 재료, 브라우저로 확인"]
+  C --&gt; D["성공한 쓰기·조회·브라우저 조작·대화 상자 응답&lt;br/&gt;ToolCallObserver → TestServerRegistry가 순서대로 기록"]
+  D --&gt; E["saveTestServerWrites&lt;br/&gt;이번 회차 기록을 파일로"]
+  E -. 다음 회차 .-&gt; F["testServerWritesWithRecord: 지난 기록 읽기&lt;br/&gt;replayChecks: 한 번에 재생"]
+  F --&gt; B
+  C --&gt; G["판정 겹치기"]
+  G --&gt; H["PASS 판정 다시 보기&lt;br/&gt;testServerWrites + Tool 없는 판정 Agent"]
+  H --&gt; I["BLOCKED로 바꿀 것만 겹침 → 확인 안 된 것 모으기"]</pre></div>
+<table>
+<tr><th>장치</th><th>하는 일</th><th>소스</th></tr>
+<tr><td>재료 쓰기</td><td><code>dbWrite</code>는 떠 있는 테스트 서버의 별칭(<code>test-…</code>)에만 INSERT·UPDATE·DELETE <b>한 문장</b>을 앱과 같은 연결로 실행합니다. 여러 문장, DDL, WHERE 없는 UPDATE·DELETE는 거절하고, 문장 하나가 바꿀 수 있는 행에는 상한(<code>tool.db.test-write.max-rows</code>)이 있어 넘으면 그 문장만 되돌립니다. 일반 별칭에는 쓰기 연결 자체를 열지 않습니다. 복사 INSERT의 모양은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbSqlGuard.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbSqlGuard.java">DbSqlGuard</a>가 검사합니다. 재현테스트에서는 막힙니다(<code>@ReplaySafe</code> 없음).</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbQueryTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbQueryTool.java">DbQueryTool.dbWrite()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbSqlGuard.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbSqlGuard.java">DbSqlGuard</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestDriverClient.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestDriverClient.java">TestDriverClient</a></td></tr>
+<tr><td>기록 쌓기</td><td>Tool 호출이 끝난 뒤 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallObserver.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/tool/ToolCallObserver.java">ToolCallObserver</a>로 성공한 호출만 종류(<code>write</code>, <code>read</code>, <code>browser</code>, <code>dialog</code>)와 순서를 붙여 쌓습니다. 실패한 호출(결과가 "실패"로 시작하거나 오류 글을 담은 것)은 넣지 않습니다. 드라이버 원복이 성공하거나 서버를 내리면 비웁니다.</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestServerRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestServerRegistry.java">TestServerRegistry.after()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestServerRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/testserver/TestServerRegistry.java">TestServerRegistry.isFailure()</a></td></tr>
+<tr><td>읽기와 남기기</td><td><code>testServerWrites</code>는 지금 남은 재료를, <code>testServerWritesWithRecord</code>는 지난 기록 파일과 지금 적용된 재료를 함께 돌려줍니다. <code>saveTestServerWrites</code>는 지정한 step에서 나온 이번 회차 기록만 지난 기록과 합쳐 파일로 남깁니다. 같은 항목(item)의 기록은 한 벌로 바뀝니다. 모두 TOOL step 전용입니다.</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerWritesTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerWritesTool.java">TestServerWritesTool</a></td></tr>
+<tr><td>재생</td><td><code>replayChecks</code>는 한 항목의 기록을 차례로 다시 합니다. 쓰기는 같은 문장이 이미 적용돼 있으면 건너뛰고, 조회는 <code>dbQuery</code>와 같은 길로 하고, 브라우저 조작은 기록된 Playwright 코드를 검사한 뒤 같은 실행의 브라우저 접속에서 다시 실행합니다(테스트 서버가 아닌 주소나 모듈·프로세스를 부르는 글이 있으면 그 단계는 실패, 기록의 <code>{{testServer}}</code> 자리는 지금 서버 주소로 바꿈). 대화 상자 응답은 그것을 띄운 조작의 코드에 미리 걸어 둡니다. <b>첫 실패에서 멈추고</b>, 실행한 단계는 이번 회차 기록으로 다시 적습니다. 멈춘 단계와 오류는 로그 한 줄로 남습니다(<a href="09-troubleshooting.html#replaychecks">09 replayChecks</a>).</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/ReplayChecksTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/ReplayChecksTool.java">ReplayChecksTool.replayChecks()</a></td></tr>
+<tr><td>행동별 호출</td><td>한 대화로 모든 기준을 보면 라운드마다 앞 대화 전체를 다시 읽어 느려지고 빈 답·맴돎도 이 대화에서 났습니다. 그래서 행동 하나씩 짧은 호출로 나누고, 앞 호출이 바꾼 데이터는 <code>testServerWrites</code>와 앞 답(<code>${previous}</code>)으로 압니다. 어느 답에도 없는 기준은 BLOCKED("확인하지 않음")로 채웁니다.</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java">DataTool.addMissing()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java">DataTool.judgeLines()</a></td></tr>
+<tr><td>판정 다시 보기</td><td>이번 회차에 PASS로 판정된 기준만 기준 하나씩 Tool 없는 짧은 대화에서 따집니다. 근거가 조건·기대를 직접 본 것인지, 근거의 값이 손으로 적은 재료 값 위에서 나온 것은 아닌지 봅니다. <b>BLOCKED로만 바꾸고</b> 올리거나 FAIL로 바꾸지 않습니다(FAIL은 자동 수정을 부르기 때문). 이 확인이 실패하면 겹치지 않고 그대로 다음으로 갑니다.</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java">DataTool.mergeByKey()</a></td></tr>
+</table>
+<div class="note">결정 목록과 문서 비교도 같은 쪽 도구입니다. <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java">DecisionSectionTool.syncDecisions()</a>는 '결정 필요 사항' 절을 항목 목록으로 관리하고(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java">DecisionText</a>), <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/RowChanges.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/RowChanges.java">RowChanges</a>는 문서 두 개의 차이를 바뀐 칸만 적은 항목 목록으로 만들어 문서 맞춤 Agent가 차이부터 다시 따지다 맴도는 것을 줄입니다.</div>
+<div class="scn"><b>예(구조만)</b>: 확인 대상이 '상태 A인 건'인데 그런 건이 없으면 → Agent가 이미 있는 건 한 벌을 복사 INSERT로 만들고 상태 칸만 바꿉니다(<code>dbWrite</code>) → 화면에서 확인 조작을 합니다 → 쓴 SQL과 조작이 기록에 쌓입니다 → 다음 회차는 <code>replayChecks</code>가 한 번에 되풀이해 마지막 화면을 돌려주고, Agent는 그 관측으로 판정합니다. 도중에 멈추면 멈춘 곳부터 평소처럼 이어서 확인합니다.</div>
 
 <div class="pager"><a href="03.package-class-map.html">← 03 패키지·클래스 맵</a><a href="05.data-flow.html">05 데이터 흐름 →</a></div>
 </main>

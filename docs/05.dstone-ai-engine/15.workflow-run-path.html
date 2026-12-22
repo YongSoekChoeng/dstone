@@ -53,7 +53,7 @@ AGENT step은 LLM을 부르고, LLM이 고른 Tool은 엔진이 대신 실행한
     A["화면&lt;br/&gt;/ai/workflow/workflow.html&lt;br/&gt;(workflow.js)"] --&gt;|"POST /api/ai/workflow/{id}/submit"| B["서블릿 필터&lt;br/&gt;ConsoleLoginFilter → ApiKeyAuthFilter → RateLimitFilter"]
     B --&gt; C["WorkFlowController.submit()&lt;br/&gt;Workflow 찾기 · input 검사"]
     C --&gt; D["WorkFlowExecutionService.submitAsync()&lt;br/&gt;실행 1건을 QUEUED로 DB에 저장"]
-    D --&gt; E["WorkFlowThreadPools&lt;br/&gt;실행 풀(동시 8개, 대기 50개)"]
+    D --&gt; E["WorkFlowThreadPools&lt;br/&gt;실행 풀(동시 12개, 대기 50개)"]
     E --&gt;|"슬롯이 나면 RUNNING"| F["WorkFlowExecutor.run()&lt;br/&gt;step을 하나씩 도는 반복문"]
     F --&gt; G{"step 종류"}
     G --&gt;|AGENT| H1["AgentStepExecutor&lt;br/&gt;→ AgentExecutor → LLM"]
@@ -212,11 +212,11 @@ execution:
 <pre><code class="language-java">@PostMapping("/{workflowId}/submit")
 public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @RequestBody WorkFlowRequest request, HttpServletRequest servletRequest) {
     String caller = CallerContext.get(servletRequest);
-    WorkFlowDefinition workflow = this.workFlowRegistry.resolve(workflowId, caller);   // ① 찾기
-    this.checkInput(workflow, request);                                                 // ② input 검사
-    String sessionId = this.resolveSessionId(request);                                  // ③ 세션 id
+    WorkFlowDefinition workflow = this.workFlowRegistry.resolve(workflowId, caller);   // (1) 찾기
+    this.checkInput(workflow, request);                                                 // (2) input 검사
+    String sessionId = this.resolveSessionId(request);                                  // (3) 세션 id
     String executionId = this.workFlowExecutionService.submitAsync(workflow, sessionId, caller, request.input(),
-            RequesterContext.userOf(servletRequest));                                   // ④ 실행 시작
+            RequesterContext.userOf(servletRequest));                                   // (4) 실행 시작
     return ResponseEntity.ok(new WorkFlowSubmitResponse(executionId));
 }
 </code></pre>
@@ -242,7 +242,7 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
   "currentStep": "step01"
 }
 </code></pre>
-그리고 <code>WorkFlowExecution.queue(...)</code>로 상태가 <code>QUEUED</code>인 실행 객체를 만든다. <code>WorkFlowExecution</code>은 불변 record라서 상태가 바뀔 때마다 새 객체가 생긴다(<code>started()</code>, <code>done()</code>, <code>failed()</code> …). 단, 컨텍스트 맵은 같은 맵을 계속 함께 쓴다.</li>
+그리고 <code>WorkFlowExecution.queue(...)</code>로 상태가 <code>QUEUED</code>인 실행 객체를 만들면서, 지금 등록된 정의 묶음의 id(<code>definitionSets.current().id()</code>)를 <code>DEFINITION_SET_ID</code>에 적어 둔다. 이 실행은 끝날 때까지 그 묶음의 정의로 돈다(엔진을 다시 띄워도 같다). <code>WorkFlowExecution</code>은 불변 record라서 상태가 바뀔 때마다 새 객체가 생긴다(<code>started()</code>, <code>done()</code>, <code>failed()</code> …). 단, 컨텍스트 맵은 같은 맵을 계속 함께 쓴다.</li>
 <li><code>executionStore.insert()</code> — DB <code>AI_WORKFLOW_EXECUTION</code>에 한 행을 넣는다. 이때 <code>OWNER_INSTANCE</code>에 이 엔진 인스턴스 id를 적는다(8장의 heartbeat에 쓴다).</li>
 <li><code>enqueue()</code> — <code>WorkFlowThreadPools.submit()</code>으로 실행 풀에 일을 맡긴다.</li>
 <li><code>executionId</code>를 바로 돌려준다. 여기까지 걸리는 시간은 몇 ms다.</li>
@@ -250,7 +250,7 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <h3 id="45-실행-풀-차례가-오면-running">4.5 실행 풀: 차례가 오면 RUNNING</h3>
 <p><code>runtime.workflow.WorkFlowThreadPools</code></p>
 <ul>
-<li>실행 풀은 동시에 도는 Workflow 수를 <code>dstone.ai.workflow.pool.max-running</code>(기본 8)개로 묶는다. 넘치는 실행은 <code>QUEUED</code>로 기다리고, 대기열은 <code>max-queued</code>(기본 50)개까지만 받는다.</li>
+<li>실행 풀은 동시에 도는 Workflow 수를 <code>dstone.ai.workflow.pool.max-running</code>개로 묶는다(코드 기본 8, <code>application.yml</code>은 12). 넘치는 실행은 <code>QUEUED</code>로 기다리고, 대기열은 <code>max-queued</code>(기본 50)개까지만 받는다.</li>
 <li>forEach step의 반복은 별도 풀(<code>for-each-threads</code>)에서 돈다. 반복이 많은 step이 남의 Workflow 슬롯을 차지하지 않게 하려는 것이다.</li>
 </ul>
 <p>차례가 온 스레드는 <code>WorkFlowExecutionService.runQueued()</code>를 부른다.</p>
@@ -259,6 +259,7 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <li><code>WorkFlowExecutor.run(workflow, execution)</code>을 부른다.</li>
 <li>실행기 안에서 예상하지 못한 예외가 나면 <code>FAILED</code>로 저장한다. 그냥 두면 heartbeat가 계속 살아 있어서 <code>RUNNING</code>으로 남기 때문이다.</li>
 </ol>
+<p>풀에 넣는 순간(<code>enqueue()</code>) 대기열이 그사이 꽉 찼으면 <code>RejectedExecutionException</code>이 나고 503으로 돌려준다. 방금 만든 실행이면 저장한 행을 지우고(<code>deleteQueued</code>), 멈춰 있던 실행을 다시 돌리려던 것이면 <code>FAILED</code>로 남겨 실행 관리 화면에서 다시 시도하게 한다.</p>
 <h3 id="46-실행기-step을-하나씩-도는-반복문">4.6 실행기: step을 하나씩 도는 반복문</h3>
 <p><code>runtime.workflow.WorkFlowExecutor.run()</code> — 엔진의 심장이다. 단순한 상태 기계라서, &quot;지금 몇 번째 step → 다음 몇 번째 step&quot;만 계속 따라간다.</p>
 <div class="diagram"><pre class="mermaid">flowchart TD
@@ -266,14 +267,16 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
     S0 --&gt;|없음| S1["1. 실행 횟수가 maxIterations를 넘었나?"]
     S1 --&gt;|넘음| F1["FAILED(무한 루프로 봄)"]
     S1 --&gt;|아님| S2["2. 지금 step 정의 꺼내기"]
-    S2 --&gt; S3["3. clear로 state 비우기, read로 문서 읽기 → step 실행&lt;br/&gt;forEach 없으면 runOne(), 있으면 runForEach()&lt;br/&gt;검사 TOOL step에 fix가 있으면 고치고 다시 검사"]
+    S2 --&gt; S21{"2-1. step에 limit이 있고&lt;br/&gt;한도를 넘었나?"}
+    S21 --&gt;|넘음| S7
+    S21 --&gt;|아님| S3["3. clear로 state 비우기, read로 문서 읽기 → step 실행&lt;br/&gt;forEach 없으면 runOne(), 있으면 runForEach()&lt;br/&gt;검사 TOOL step에 fix가 있으면 고치고 다시 검사"]
     S3 --&gt;|"실행기가 예외를 던짐&lt;br/&gt;(외부 연결 실패 등)"| F2["FAILED&lt;br/&gt;(onFailure로 가지 않음)"]
     S3 --&gt; E["(성공·실패·예외 모두) StepEndListener 알림&lt;br/&gt;예: 테스트 서버 DB 원복·내리기"]
     E --&gt; S4{"4. 승인 대기인가?"}
     S4 --&gt;|예| W["WAITING_APPROVAL로 저장하고 끝"]
     S4 --&gt;|아니오| S5["5. 결과를 save 이름으로 state에 저장"]
     S5 --&gt; S6["6. 다음 갈 곳 정하기 nextStepId()"]
-    S6 --&gt; S61["6-1. 승인·판정을 결정 기록에 남기기"]
+    S6 --&gt; S61["6-1. 승인·판정을 결정 기록에 남기기&lt;br/&gt;6-2. 다음 step에 어디서 왔는지(arrival) 적기"]
     S61 --&gt; S7{"7. 어디로?"}
     S7 --&gt;|END| D["return을 계산해 DONE"]
     S7 --&gt;|FAIL| F3["FAILED"]
@@ -283,13 +286,16 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <tr><th>단계</th><th>하는 일</th><th>코드</th></tr>
 <tr><td>0</td><td>DB의 <code>PAUSE_REQUESTED</code>를 본다. 돌고 있는 step은 멈추지 못하므로 <strong>step 사이에서만</strong> 멈춘다</td><td><code>executionStore.isPauseRequested()</code></td></tr>
 <tr><td>1</td><td>루프 방지. Workflow의 <code>settings.maxIterations</code>(없으면 엔진 기본값)</td><td><code>Constants.WorkFlow.DEFAULT_MAX_ITERATIONS</code></td></tr>
+<tr><td>시작 전</td><td>이 실행의 정의 묶음을 실행 id에 묶고(<code>definitionSets.bind</code>), <code>settings.startTime</code>이 있으면 시작 시각을 state에 넣고, 처음 시작이면 Workflow input을 step 스냅숏 폴더에 남긴다(<code>snapshotRecorder.beginExecution</code>). 루프를 벗어나면 묶음을 풀고 <code>StepEndListener</code>에 알린다(<code>notifyExecutionLeft</code>, 승인 대기·일시정지면 이어질 실행이라고 알린다)</td><td><code>run()</code> 앞뒤</td></tr>
+<tr><td>2-1</td><td>step에 <code>limit</code>가 있으면 먼저 횟수를 센다. 한도를 넘었으면 step을 실행하지 않고 <code>limit.over</code>로 간다. 실행 이력에 "한도로 건너뜀" 한 줄을 남기고 다음 step에는 <code>via=limit</code>으로 왔다고 적는다</td><td><code>countLimit()</code>, <code>appendLimitHistory()</code></td></tr>
 <tr><td>3</td><td>입력을 채우고 step 실행기를 부른다(4.7, 4.8)</td><td><code>call()</code> → <code>resolveInput()</code> → <code>runStep()</code></td></tr>
 <tr><td>3-0</td><td>step에 <code>clear</code>가 있으면 그 state를 지우고, <code>read</code>가 있으면 문서 묶음을 읽는다. 읽지 못하면 step을 실행하지 않고 실패로 본다</td><td><code>readFileSet()</code></td></tr>
 <tr><td>3-1</td><td>TOOL step에 <code>fix</code>가 있고 결과가 <code>fix.when</code>에 들면 Agent가 고치고 다시 검사한다. <code>fix.recheck</code>가 있으면 6 대신 그 step으로 간다</td><td><code>fixIfNeeded()</code></td></tr>
-<tr><td>3</td><td>끝나면 실행 이력을 한 줄 남긴다</td><td><code>appendHistory()</code> → <code>AI_WORKFLOW_EXECUTION_STEP_HISTORY</code></td></tr>
+<tr><td>3</td><td>끝나면 실행 이력을 한 줄 남긴다(step 스냅숏은 <code>runSnapshotted()</code>가 함께 남긴다. 7.4)</td><td><code>appendHistory()</code> → <code>AI_WORKFLOW_EXECUTION_STEP_HISTORY</code></td></tr>
 <tr><td>5</td><td><code>save</code>, <code>saveInput</code>, <code>saveError</code>, <code>saveEach</code>에 적은 이름으로 저장. 성공이든 실패든 저장한다</td><td><code>WorkFlowContext.saveOutput()</code></td></tr>
 <tr><td>6</td><td>다음 갈 곳 규칙은 아래 표</td><td><code>nextStepId()</code></td></tr>
 <tr><td>6-1</td><td>APPROVAL은 고른 결정·의견을, SUPERVISOR는 통과·불통과·사유를 <code>decisions</code>에 쌓고 <code>arrival</code>로 둔다. LLM step이 성공하면 <code>arrival</code>을 비운다</td><td><code>noteDecision()</code></td></tr>
+<tr><td>6-2</td><td>다음 step에 &quot;어디서 어떤 길로 왔는지&quot;(<code>next</code>, <code>routes</code>, <code>fix</code>, <code>limit</code> …)를 적는다. 다음 step의 실행 이력에 함께 남는다</td><td><code>WorkFlowContext.setArrivedFrom()</code>, <code>viaOf()</code></td></tr>
 <tr><td>7</td><td>이동할 때마다 상태를 DB에 저장한다. 그래서 서버가 죽어도 그 step부터 다시 시작할 수 있다</td><td><code>executionStore.update()</code></td></tr>
 </table></div>
 <p><strong>다음 갈 곳을 정하는 규칙</strong> (<code>nextStepId()</code>)</p>
@@ -334,26 +340,26 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
     E --&gt; F["checkRequiredTools()&lt;br/&gt;checkRequiredWrites()"]
     F --&gt; G["StepOutcome.success(answer)"]
     E -.-&gt;|"답 모양이 틀림&lt;br/&gt;(onInvalidOutput: RETRY)"| B</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
-<p><strong>① <code>AgentStepExecutor.run()</code></strong>
+<p><strong>(1) <code>AgentStepExecutor.run()</code></strong>
 <code>AgentRegistry.resolve(agentId, caller)</code>로 Agent 정의를 꺼내고 <code>AgentExecutor.call()</code>을 부른다. 이때 넘기는 값은 다음과 같다.</p>
 <ul>
 <li><code>conversationId</code> — step에 <code>memory: true</code>가 있으면 <code>sessionId:stepId</code>, 없으면 <code>null</code>(대화 기억 없음)</li>
 <li><code>extraTools</code>, <code>modelOverride</code> — Workflow에서는 항상 <code>null</code>. Agent 정의 그대로 쓴다(채팅 화면만 바꿀 수 있다)</li>
 <li><code>StepRef(executionId, stepId)</code> — Tool 호출까지 따라가서 &quot;어느 실행의 어느 step이 어떤 파일을 읽고 썼나&quot;를 기록하는 데 쓴다</li>
 </ul>
-<p><strong>② <code>AgentExecutor.call()</code> — 계약을 지키는 재시도 고리</strong></p>
+<p><strong>(2) <code>AgentExecutor.call()</code> — 계약을 지키는 재시도 고리</strong></p>
 <ul>
 <li><code>toUserMessage()</code>: 입력을 Agent <code>input</code> 스키마로 검사한 뒤 사용자 메시지로 바꾼다(글자면 그대로, 맵이면 JSON 글자).</li>
-<li><code>execution.maxAttempts</code>번까지 돈다. 답 모양이 틀리면(<code>AgentContractException</code>) 지난 시도가 왜 실패했는지와 지난 답을 메시지 끝에 붙여 다시 부른다(<code>retryNote()</code>). 같은 조사를 처음부터 되풀이하지 않게 하려는 것이다. 빈 답은 설정과 상관없이 한 번 더 부른다.</li>
+<li><code>execution.maxAttempts</code>번까지 돈다. 답 모양이 틀리면(<code>AgentContractException</code>) 지난 시도가 왜 실패했는지와 지난 답을 메시지 끝에 붙여 다시 부른다(<code>retryNote()</code>). 같은 조사를 처음부터 되풀이하지 않게 하려는 것이다. 빈 답(<code>EmptyAnswerException</code>)은 설정과 상관없이 한 번 더 부른다. 계약에 맞지 않는 답이 나오면 다시 부르기 전에 <code>salvage()</code>가 이미 한 일(성공한 Tool, 쓴 파일)을 살려 쓸 수 있는지 먼저 본다(<code>execution.salvage</code>).</li>
 <li>외부 연결 오류 같은 예외는 잡지 않고 그대로 올려보낸다(→ 4.6의 &quot;시스템 오류&quot;, 실행 전체 <code>FAILED</code>).</li>
 </ul>
-<p><strong>③ <code>buildSpec()</code> — ChatClient 요청 조립</strong> (코드 안에 1~6번 주석이 있다)</p>
+<p><strong>(3) <code>buildSpec()</code> — ChatClient 요청 조립</strong> (코드 안에 1~6번 주석이 있다)</p>
 <div class="wrap"><table>
 <tr><th>번호</th><th>하는 일</th></tr>
 <tr><td>1</td><td>Agent의 provider에 맞는 ChatClient를 고른다(<code>common.config.ConfigProviders</code>). Agent에 <code>model.provider</code>가 없으면 <code>spring.ai.model.chat</code>의 provider</td></tr>
-<tr><td>2</td><td>대화방 id가 있으면 Redis에서 최근 대화를 불러오는 <code>MessageChatMemoryAdvisor</code>를 붙인다</td></tr>
+<tr><td>2</td><td>대화방 id가 있으면 Redis에서 최근 대화를 불러오는 <code>MessageChatMemoryAdvisor</code>(Spring AI)를 붙인다</td></tr>
 <tr><td>3</td><td>시스템 프롬프트 = <strong>엔진 규칙 + Agent 프롬프트 본문</strong> 순서(<code>runtime.prompt.EnginePrompt</code>). 본문의 <code>${input.필드}</code>, <code>${output.필드}</code> 자리를 채운다(<code>common.expression.PromptText</code>)</td></tr>
-<tr><td>4</td><td>Tool·Skill·Sub Agent를 붙인다. Tool은 Agent의 <code>tools.allowed</code>에 있으면서 caller 화이트리스트도 통과한 것만 붙는다. 이어서 Tool 결과 압축, 추론 글 빼기, 폭주 재시도, 호출 통계 Advisor를 붙이고, 마지막에 LLM 요청 문지기(<code>LlmCallGateAdvisor</code>)를 붙인다</td></tr>
+<tr><td>4</td><td>Tool·Skill·Sub Agent를 붙인다. Tool은 Agent의 <code>tools.allowed</code>에 있으면서 caller 화이트리스트도 통과한 것만 붙는다. 호출 횟수·반복·이미 읽은 범위를 지키는 포장지(아래 안전장치)로 감싸고, <code>preload</code> Skill 본문은 시스템 프롬프트에 미리 넣는다. 이어서 Tool 결과 압축, 추론 글 빼기, 불필요한 Tool 호출 끝내기, 폭주 재시도, 호출 통계 Advisor를 붙이고, 마지막에 LLM 요청 문지기(<code>LlmCallGateAdvisor</code>)를 붙인다</td></tr>
 <tr><td>5</td><td>모델 이름, 추론 세기(<code>model.reasoning</code>), temperature, 응답 대기 시간을 요청 옵션으로 싣는다(<code>ConfigChatClient.requestOptions()</code>)</td></tr>
 <tr><td>6</td><td>(자리만 있음) caller 값을 쓰는 Advisor를 붙일 곳</td></tr>
 </table></div>
@@ -364,13 +370,14 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <tr><td><code>ToolCallingAdvisor</code> (Spring AI)</td><td>LLM이 Tool을 고르면 실행하고, 결과를 붙여 다시 LLM을 부르는 <strong>Tool 루프</strong></td></tr>
 <tr><td><code>ReasoningStripAdvisor</code></td><td>앞 라운드 답의 추론 글을 다음 라운드에 다시 보내지 않는다(입력 토큰 절약)</td></tr>
 <tr><td><code>ToolResultCompactionAdvisor</code></td><td>쌓인 Tool 결과가 너무 크면 오래된 것부터 줄인다</td></tr>
-<tr><td><code>RunawayRetryAdvisor</code></td><td>같은 생각만 되풀이하다 출력 한도에 걸린 라운드를 한 번 다시 부른다</td></tr>
+<tr><td><code>RedundantToolCallAdvisor</code></td><td>일을 마치고 최종 답을 본문에 쓰면서 또 불러도 달라질 것이 없는 Tool(이미 받은 Skill, 같은 결과가 이미 두 번 나온 같은 호출)을 덧붙인 응답은 그 자리에서 끝내고 본문을 최종 답으로 삼는다. Tool 호출 한도를 다 쓴 뒤의 응답도 끝낸다</td></tr>
+<tr><td><code>RunawayRetryAdvisor</code></td><td>쓸모없이 끝난 라운드를 그 자리에서 다시 부른다. (가) 같은 생각을 되풀이하다 출력 한도에 걸려 답도 Tool 호출도 없는 라운드, (나) 추론 글만 있고 답 글도 Tool 호출도 없이 끝난 빈 답 라운드. 다시 부를 때는 안내 한 줄을 붙이고 온도를 1.0으로 올리며 추론 세기를 낮추고, 같은 Agent 호출의 두 번째 재시도부터는 추론을 끈다. 한 Agent 호출에 세 번까지이며, 버린 라운드의 요청은 <code>-RUNAWAY-request.json</code>·<code>-SILENT-request.json</code>으로 남는다</td></tr>
 <tr><td><code>AgentCallStatsAdvisor</code></td><td>LLM 회차, Tool 호출 수, 토큰을 센다</td></tr>
 <tr><td><code>LlmCallGateAdvisor</code></td><td>provider별 동시 요청 수를 묶고, 429와 응답 시간 초과는 그 요청 하나만 다시 보낸다(8장)</td></tr>
 </table></div>
 <div class="note"><p>Advisor를 Spring bean으로 만들지 않는다. bean으로 만들면 <code>defaultAdvisors</code> 목록이 바뀌어 <code>LlmLoggerAdvisor</code>가 빠진다. 새 Advisor는 <code>buildSpec()</code>에서 호출마다 붙인다.</p>
 </div>
-<p><strong>④ <code>ask()</code> — LLM 호출과 Tool 루프</strong></p>
+<p><strong>(4) <code>ask()</code> — LLM 호출과 Tool 루프</strong></p>
 <ol>
 <li>ChatClient가 LLM에 시스템 프롬프트, 사용자 메시지, Tool 목록(이름·설명·인자 스키마)을 보낸다.</li>
 <li>LLM이 &quot;getSystemProperty를 <code>os.name</code>으로 불러 달라&quot;고 답하면 Spring AI의 Tool 루프가 그 Tool을 실행한다(4.9의 길). 결과를 대화에 붙여 LLM을 다시 부른다.</li>
@@ -380,14 +387,17 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <ul>
 <li><code>ToolCallBudgetCallback</code> — Agent 호출 한 번에 Tool을 부를 수 있는 횟수(<code>execution.maxToolCalls</code> 또는 <code>dstone.ai.agent.tool.max-calls</code>)</li>
 <li><code>RereadGuardCallback</code> — 같은 호출 안에서 이미 읽은 파일 범위를 또 읽으면 실행하지 않고 안내만 준다</li>
+<li><code>RepeatCallGuardCallback</code> — 같은 Tool을 같은 인자로 연달아 불러 결과까지 같으면 안내하고, 계속되면 &quot;반복 호출&quot;로 그 Agent 호출을 끝낸다(<code>repeat-guard</code>)</li>
+<li><code>RepeatFailureGuardCallback</code> — 같은 인자로 또 실패할 호출은 실행하지 않고 지난 실패 사유를 바로 돌려준다. 파일 쓰기에 성공하면 기억을 비운다</li>
 <li><code>UnknownToolGuard</code> — 없는 Tool 이름을 부르면 실행하지 않고 고칠 방법을 알려 준다</li>
+<li><code>ToolBudget</code> — 이번 시도의 Tool 호출 장부. 한도(step의 <code>maxToolCalls</code>가 있으면 그 값)를 다 썼는지 <code>RedundantToolCallAdvisor</code>와 <code>AgentExecutor</code>가 함께 본다</li>
 </ul>
-<p><strong>⑤ 계약 확인</strong></p>
+<p><strong>(5) 계약 확인</strong></p>
 <ul>
 <li><code>checkRequiredTools()</code> — <code>execution.requiredTools</code>(예: 문서를 쓰는 Agent의 <code>writeFile</code>)가 한 번 이상 성공했는지</li>
 <li><code>checkRequiredWrites()</code> — 꼭 써야 하는 파일을 실제로 썼는지</li>
 </ul>
-<p><strong>⑥ 결과</strong>: <code>StepOutcome.success(답)</code>. 예시라면 <code>{&quot;outArr&quot;: [&quot;a&quot;,&quot;b&quot;,&quot;c&quot;], &quot;os&quot;: &quot;Linux&quot;}</code>가 <code>state.step01_output</code>에 저장된다.</p>
+<p><strong>(6) 결과</strong>: <code>StepOutcome.success(답)</code>. 예시라면 <code>{&quot;outArr&quot;: [&quot;a&quot;,&quot;b&quot;,&quot;c&quot;], &quot;os&quot;: &quot;Linux&quot;}</code>가 <code>state.step01_output</code>에 저장된다.</p>
 <h4 id="482-supervisorrouter-step-엔진이-답-모양을-정하는-llm-호출">4.8.2 SUPERVISOR·ROUTER step: 엔진이 답 모양을 정하는 LLM 호출</h4>
 <p>예시의 step02가 SUPERVISOR다. 길은 AGENT와 거의 같고 <code>AgentExecutor.callForSchema()</code>를 쓴다는 점이 다르다.</p>
 <ul>
@@ -422,7 +432,7 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <tr><th>클래스</th><th>하는 일</th></tr>
 <tr><td><code>common.config.ConfigTool</code></td><td>엔진이 뜰 때 <code>@AiTool</code>이 붙은 bean과 MCP 서버의 Tool(<code>ConfigMcp</code>)을 모아 하나의 Tool 목록으로 만든다. 모든 Tool을 <code>LimitedToolCallback</code>으로 감싼다</td></tr>
 <tr><td><code>LimitedToolCallback</code> (ConfigTool 안)</td><td>결과가 <code>dstone.ai.tool.max-result-chars</code>를 넘으면 앞부분만 남기고 &quot;범위를 좁혀 다시 부르라&quot;는 안내를 붙인다. Workflow 안의 파일 Tool이면 읽고 쓴 파일을 <code>WorkFlowFileRecorder</code>로 기록한다</td></tr>
-<tr><td><code>runtime.tool.ToolCallGate</code></td><td>모든 Tool 실행이 지나는 문. 인자의 <code>${secret:...}</code>를 허용된 Tool에만 실제 값으로 바꾸고, 결과의 비밀값은 자리표시자로 되돌려 가린다. Agent가 다른 Tool에 자리표시자를 주면 막고, TOOL step의 호출은 글자 그대로 넘긴다. <code>ToolCallCheck</code> bean이 막으면(예: 격리 시험 중 원래 DB 조회) 실행하지 않는다</td></tr>
+<tr><td><code>runtime.tool.ToolCallGate</code></td><td>모든 Tool 실행이 지나는 문. 인자의 <code>${secret:...}</code>를 허용된 Tool에만 실제 값으로 바꾸고, 결과의 비밀값은 자리표시자로 되돌려 가린다. Agent가 다른 Tool에 자리표시자를 주면 막고, TOOL step의 호출은 글자 그대로 넘긴다. <code>ToolCallCheck</code> bean이 막으면(예: 격리 시험 중 원래 DB 조회) 실행하지 않는다. 실행을 마친 호출은 <code>ToolCallObserver</code> bean들에게 알린다(결과는 비밀값을 가린 뒤의 글이고 읽기만 한다. 예: 테스트 서버 등록부가 어느 실행이 무엇을 띄웠는지 안다)</td></tr>
 <tr><td><code>tools.**</code></td><td>실제 기능. 파일(<code>FileTool</code>), DB 조회(<code>DbQueryTool</code>), 컴파일(<code>JavaCompileTool</code>), 테스트 서버(<code>TestServerTool</code>, 구현은 <code>TestServerService</code>), knowledge 검색(<code>KnowledgeTool</code>), 데이터 가공(<code>DataTool</code>) 등</td></tr>
 </table></div>
 <p>예시의 <code>getSystemProperty</code>는 <code>tools.system.SystemTool</code>에 있다.</p>
@@ -493,6 +503,7 @@ public class SystemTool {
 <li>결정은 <code>decide()</code>에서 조건부 UPDATE(<code>markQueued</code>)로 넣는다. 두 사람이 동시에 눌러도 한 번만 이어지고, 늦은 쪽은 409를 받는다.</li>
 <li>결정을 내린 사람은 요청 본문이 아니라 <code>RequesterContext</code>(세션 사용자)로 남긴다.</li>
 <li>결정은 한 번 쓰면 지운다(<code>WorkFlowContext.clearApproval()</code>). 흐름이 다시 이 step으로 돌아오면 사람에게 다시 묻는다.</li>
+<li>실행은 시작할 때 적어 둔 정의 묶음으로 계속 돈다(<code>definitionSets.of(execution)</code>). 승인 대기 중에 정의를 고쳐도 이미 시작한 실행은 그대로이고, 되감기에서만 <code>latestDefinition</code>으로 지금 정의를 고를 수 있다(관리자나 로그인 없는 호출만).</li>
 <li>결정과 의견은 <code>decisions</code>에 쌓이고 <code>arrival</code>이 된다. 다음 AGENT step이 <code>instruction: ${arrival:}</code>로 받아서 &quot;승인자가 이렇게 고치라고 했다&quot;를 반영한다.</li>
 </ul>
 <p><strong>실행 중 사람이 할 수 있는 다른 일</strong> (모두 실행 관리 화면에서)</p>
@@ -500,7 +511,8 @@ public class SystemTool {
 <tr><th>동작</th><th>API</th><th>서비스 메소드</th><th>설명</th></tr>
 <tr><td>일시정지</td><td><code>POST /executions/{id}/pause</code></td><td><code>pause()</code></td><td>지금 step이 끝난 뒤 <code>PAUSED</code>. 대기 중이면 바로 <code>PAUSED</code></td></tr>
 <tr><td>재개</td><td><code>POST /executions/{id}/resume</code></td><td><code>resume()</code></td><td>컨텍스트의 <code>currentStep</code>(step id)부터 다시. <code>FAILED</code>도 같은 방법으로 다시 돌린다</td></tr>
-<tr><td>되감기</td><td><code>GET</code>·<code>POST /executions/{id}/rewind</code></td><td><code>rewindPoint()</code>, <code>rewind()</code></td><td>지난 step부터 다시 돌린다. 그 구간의 step이 새로 만든 파일은 지우고(원래 있던 파일을 고친 것은 그대로), 그 뒤에 저장한 state를 지울지는 <code>clearState</code>로 고른다. GET은 무엇이 지워지는지 미리 보여 준다</td></tr>
+<tr><td>되감기</td><td><code>GET</code>·<code>POST /executions/{id}/rewind</code></td><td><code>rewindPoint()</code>, <code>rewind()</code></td><td>지난 step부터 다시 돌린다(<code>latestDefinition</code>을 주면 지금 정의로). 그 구간의 step이 새로 만든 파일은 지우고(원래 있던 파일을 고친 것은 그대로), 그 뒤에 저장한 state를 지울지는 <code>clearState</code>로 고른다. GET은 무엇이 지워지는지 미리 보여 준다</td></tr>
+<tr><td>결과 파일 받기</td><td><code>GET /executions/{id}/deliverable</code>, <code>/deliverable/zip</code></td><td><code>WorkFlowDeliverableService</code></td><td>승인 step의 <code>approval.deliverable</code>로 정한 파일 목록과 묶음 내려받기(크기 합 상한 <code>file.deliverable-max-bytes</code>)</td></tr>
 <tr><td>문서 보기·고치기</td><td><code>GET /executions/{id}/files</code>, <code>GET</code>·<code>POST /files/content</code></td><td><code>WorkFlowFileService</code></td><td>step이 읽고 쓴 문서를 보고, 승인 전에 직접 고친다(확장자 제한 있음)</td></tr>
 </table></div>
 <p>일시정지·재개·되감기·문서 저장은 그 실행을 시작한 사람이나 관리자만 한다(<code>RequesterContext.checkOwner()</code>).</p>
@@ -545,7 +557,9 @@ public class SystemTool {
 <p>스키마는 <code>src/main/resources/schema/02-create-table-postgresql-dstone-ai.sql</code>, SQL은 <code>src/main/resources/sqlmap/workflow/*.xml</code>(MyBatis)에 있다.</p>
 <div class="wrap"><table>
 <tr><th>테이블</th><th>한 행이 뜻하는 것</th><th>주요 컬럼</th><th>쓰는 클래스</th></tr>
-<tr><td><code>AI_WORKFLOW_EXECUTION</code></td><td>실행 한 건의 <strong>현재</strong> 상태</td><td><code>STATUS</code>, <code>CURRENT_STEP_INDEX</code>, <code>CONTEXT_JSON</code>(input·state·결정 기록 전부), <code>RESULT_TEXT</code>, <code>ERROR_MESSAGE</code>, <code>PAUSE_REQUESTED</code>, <code>REQUESTED_BY</code>, <code>OWNER_INSTANCE</code>, <code>HEARTBEAT_AT</code></td><td><code>WorkFlowExecutionStore</code></td></tr>
+<tr><td><code>AI_WORKFLOW_EXECUTION</code></td><td>실행 한 건의 <strong>현재</strong> 상태</td><td><code>STATUS</code>, <code>CURRENT_STEP_INDEX</code>, <code>CONTEXT_JSON</code>(input·state·결정 기록 전부), <code>RESULT_TEXT</code>, <code>ERROR_MESSAGE</code>, <code>PAUSE_REQUESTED</code>, <code>REQUESTED_BY</code>, <code>OWNER_INSTANCE</code>, <code>HEARTBEAT_AT</code>, <code>DEFINITION_SET_ID</code>(이 실행이 쓰는 정의 묶음)</td><td><code>WorkFlowExecutionStore</code></td></tr>
+<tr><td><code>AI_WORKFLOW_EXECUTION_METRIC</code></td><td>step·Agent별 호출 지표(실행당 여러 행)</td><td><code>EXECUTION_ID</code>, <code>STEP_ID</code>, <code>AGENT_ID</code>, <code>MODEL</code>, <code>CALLS</code>, <code>ROUNDS</code>, <code>PROMPT_TOKENS</code>, <code>COMPLETION_TOKENS</code>, <code>TOOL_CALLS</code>, <code>GUARD_HITS</code>, <code>ELAPSED_MS</code></td><td><code>runtime.metrics.ExecutionMetricStore</code> (<code>AgentCallStatsAdvisor</code>가 채움)</td></tr>
+<tr><td><code>AI_DEFINITION_SET</code>, <code>AI_DEFINITION_SET_FILE</code>, <code>AI_DEFINITION_TEXT</code></td><td>정의 묶음(어느 파일이 어느 글자였나). 파일 글자는 해시로 한 번만 저장</td><td><code>SET_ID</code>, <code>PARENT_SET_ID</code>, <code>SOURCE</code>, <code>PATH</code>, <code>TEXT_HASH</code></td><td><code>runtime.definitionset.DefinitionSets</code>, <code>DefinitionSetStore</code></td></tr>
 <tr><td><code>AI_WORKFLOW_EXECUTION_STEP_HISTORY</code></td><td>step 한 번 실행한 기록. 같은 step을 다시 돌면 또 쌓인다</td><td><code>STEP_ID</code>, <code>STEP_TYPE</code>, <code>STEP_REF</code>, <code>SUCCESS</code>, <code>DURATION_MS</code>, <code>OUTPUT_SUMMARY</code>, <code>FAILURE_REASON</code></td><td><code>WorkFlowExecutionStore.appendHistory()</code></td></tr>
 <tr><td><code>AI_WORKFLOW_EXECUTION_FILE</code></td><td>step이 파일 Tool로 읽고 쓴 파일(내용은 저장하지 않음)</td><td><code>STEP_ID</code>, <code>FILE_PATH</code>, <code>ACTION</code>(READ/WRITE), <code>CREATED</code>(새로 만든 파일인지)</td><td><code>WorkFlowFileRecorder</code>, <code>WorkFlowFileStore</code></td></tr>
 </table></div>
@@ -553,7 +567,7 @@ public class SystemTool {
 <pre><code class="nohighlight">input:       요청 input 그대로
 state:       { save 이름: 값 }                       ← step 사이에 값이 오가는 유일한 길
 approvals:   { stepId: {decision, approver, comment} } ← 아직 쓰지 않은 승인 결정(엔진 내부)
-definition:  { id, version }                         ← 실행을 시작한 정의
+definition:  { id, version }                         ← 실행을 시작한 정의(묶음 id는 DEFINITION_SET_ID 컬럼)
 currentStep: 지금 차례인 step id                       ← 재개할 자리
 decisions:   [ {step, name, kind, decision, approver, comment, to, at} ] ← ${decisions}
 arrival:     마지막 결정 하나                           ← ${arrival}
@@ -565,13 +579,14 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <tr><th>로그</th><th>남기는 곳</th><th>내용</th></tr>
 <tr><td>호출 흐름</td><td><code>common.config.ConfigCallLog</code> (AOP)</td><td>컨트롤러·서비스·Tool(<code>ToolCallGate</code>)의 public 메소드 입출력. <code>@NoAspectLog</code>가 붙은 메소드와 클래스는 빠진다(실행 상태를 자주 묻는 <code>WorkFlowExecutionController</code>·<code>WorkFlowExecutionService</code>, <code>SmController</code>가 해당)</td></tr>
 <tr><td>LLM 입출력</td><td><code>common.advisors.LlmLoggerAdvisor</code></td><td>LLM에 보낸 프롬프트와 받은 답</td></tr>
-<tr><td>버린 LLM 라운드</td><td><code>common.advisors.RunawayRetryAdvisor</code></td><td>LLM 로그 폴더의 <code>-RUNAWAY.log</code>(출력 한도까지 맴돔), <code>-SILENT.log</code>(빈 답으로 끝남)</td></tr>
+<tr><td>버린 LLM 라운드</td><td><code>common.advisors.RunawayRetryAdvisor</code></td><td>LLM 로그 폴더의 <code>-RUNAWAY.log</code>(출력 한도까지 맴돔), <code>-SILENT.log</code>(빈 답으로 끝남)와, 같은 요청을 다시 보내 볼 수 있는 <code>-RUNAWAY-request.json</code>·<code>-SILENT-request.json</code></td></tr>
 <tr><td>LLM 회차 통계</td><td><code>AgentCallStatsAdvisor</code></td><td><code>agent[...] N회차 Xms, 입력 토큰, 출력 토큰, Tool 요청 [...]</code></td></tr>
 <tr><td>SQL</td><td>log4jdbc</td><td>실행한 SQL</td></tr>
 </table></div>
 <p>파일 위치는 <code>conf/log4j2.xml</code>이 정한다. 기본은 <code>${APP_HOME}/LOGS/dstone-ai-engine/execution/execution.log</code>다.</p>
 <h3 id="74-작업-파일">7.4 작업 파일</h3>
 <p>Workflow가 만드는 문서·소스는 Workflow 정의가 정한 폴더(보통 요청 input으로 받은 폴더 아래)에 생긴다. 엔진은 어떤 파일을 읽고 썼는지만 <code>AI_WORKFLOW_EXECUTION_FILE</code>에 남기고, 화면은 열 때마다 파일에서 바로 읽는다.</p>
+<p>step이 실제로 받은 입력, 낸 결과, LLM 프롬프트와 Tool 호출 기록, 바뀐 파일은 <code>runtime.workflow.snapshot.StepSnapshotRecorder</code>가 <code>{snapshot.root}/{workflowId}/{executionId}/{stepId}-{회차}/</code>에 따로 남긴다(<code>dstone.ai.workflow.snapshot.*</code>, 기본 30일 보관). 실행 관리 &gt; 진행 기록 &gt; [재현테스트](<code>runtime.replay.ReplayService</code>, <code>/api/ai/replay</code>)가 이것을 읽어, 원본을 건드리지 않는 격리 사본에서 그 step 하나를 지금 정의로 다시 돌린다. 바깥을 바꿀 수 있는 Tool은 <code>ReplayGate</code>가 막는다(<code>@ReplaySafe</code>를 붙인 Tool만 실행).</p>
 <hr>
 <h2 id="8-서버가-죽거나-llm이-늦을-때">8. 서버가 죽거나 LLM이 늦을 때</h2>
 <h3 id="81-엔진이-내려가면-heartbeat-정리">8.1 엔진이 내려가면: heartbeat 정리</h3>
@@ -588,7 +603,7 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <tr><th>상황</th><th>동작</th><th>설정</th></tr>
 <tr><td>동시에 너무 많이 보냄</td><td>provider별 동시 요청 수를 묶고 차례를 기다린다</td><td><code>dstone.ai.llm.gate.max-concurrent</code>, <code>providers.{provider}.max-concurrent</code></td></tr>
 <tr><td>429(요청 한도 초과)</td><td>2초, 4초, 8초…로 쉬었다가 그 요청만 다시 보낸다</td><td><code>rate-limit-retries</code>, <code>backoff-*</code></td></tr>
-<tr><td>응답을 기다리다 시간 초과</td><td>그 요청만 바로 한 번 더 보낸다. 기다리는 시간은 세 배로 늘린다</td><td><code>read-timeout-retries</code></td></tr>
+<tr><td>응답을 기다리다 시간 초과</td><td>그 요청만 바로 한 번 더 보낸다. 기다리는 시간은 <code>read-timeout-retry-factor</code>배(기본 3)로 늘린다</td><td><code>read-timeout-retries</code>, <code>read-timeout-retry-factor</code></td></tr>
 <tr><td>그래도 실패</td><td>예외가 올라가 step이 실패한다 → 실행 전체 <code>FAILED</code>(4.6)</td><td>—</td></tr>
 </table></div>
 <hr>
@@ -612,18 +627,22 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <tr><td>POST</td><td><code>/executions/{id}/decision</code></td><td>승인 결정. 본문 <code>{decision, comment}</code> (<code>route</code>나 <code>approved: true/false</code>도 받음)</td></tr>
 <tr><td>POST</td><td><code>/executions/{id}/pause</code></td><td>일시정지</td></tr>
 <tr><td>POST</td><td><code>/executions/{id}/resume</code></td><td>재개(PAUSED, FAILED)</td></tr>
-<tr><td>GET</td><td><code>/executions/{id}/rewind?fromStep=</code></td><td>되감기 미리보기(지워질 파일·state)</td></tr>
-<tr><td>POST</td><td><code>/executions/{id}/rewind</code></td><td>되감기. 본문 <code>{fromStep, clearState}</code></td></tr>
+<tr><td>GET</td><td><code>/executions/{id}/rewind?fromStep=</code></td><td>되감기 미리보기(지워질 파일·state). <code>latestDefinition=true</code>는 관리자만</td></tr>
+<tr><td>POST</td><td><code>/executions/{id}/rewind</code></td><td>되감기. 본문 <code>{fromStep, clearState, latestDefinition}</code></td></tr>
 <tr><td>GET</td><td><code>/executions/{id}/files</code></td><td>step이 읽고 쓴 파일 목록</td></tr>
 <tr><td>GET</td><td><code>/executions/{id}/files/content?path=</code></td><td>파일 내용</td></tr>
 <tr><td>POST</td><td><code>/executions/{id}/files/content</code></td><td>파일 저장(승인 전 수정)</td></tr>
+<tr><td>GET</td><td><code>/executions/{id}/deliverable</code>, <code>/deliverable/zip</code></td><td>승인 step이 정한 결과 파일 목록, 묶음(zip) 내려받기</td></tr>
 </table></div>
 <h3 id="93-그-밖">9.3 그 밖</h3>
 <div class="wrap"><table>
 <tr><th>컨트롤러</th><th>URL</th><th>용도</th></tr>
 <tr><td><code>ChatController</code></td><td><code>/api/ai/chat/**</code></td><td>Agent 하나와 채팅(Workflow 밖에서 <code>AgentExecutor</code>를 직접 부름)</td></tr>
 <tr><td><code>DefinitionController</code></td><td><code>/api/ai/definitions/**</code></td><td>디자이너 화면의 정의 파일 읽기·검사·저장·다시 읽기</td></tr>
-<tr><td><code>ProjectController</code></td><td><code>/api/ai/projects/**</code></td><td>프로젝트·프로젝트 DB 관리(DB Tool 별칭)</td></tr>
+<tr><td><code>ProjectController</code></td><td><code>/api/ai/projects/**</code></td><td>프로젝트·프로젝트 DB 관리(DB Tool 별칭), 리비전 빌드 시작·로그</td></tr>
+<tr><td><code>ReplayController</code></td><td><code>/api/ai/replay/executions/{id}</code>, <code>/jobs/{replayId}</code></td><td>step 재현테스트: 당시 IN/OUT 보기, 시작, 결과 조회·삭제(4.5, 7.4)</td></tr>
+<tr><td><code>BenchConfigController</code>, <code>BenchRunController</code></td><td><code>/console/management/improve/**</code></td><td>관리자 &gt; 엔진개선(반복 평가). 실행 경로 밖이며 <code>16.engine-improve.html</code>에서 다룬다</td></tr>
+<tr><td><code>sm.api.SmController</code></td><td><code>/console/sm/**</code></td><td>업무 요청 화면. 엔진은 이것을 모른다. 위 실행 API를 <code>ExecutionAccessPolicy</code>로 이어 쓴다</td></tr>
 <tr><td>(dstone-common) <code>ConsoleController</code></td><td><code>/console/login</code>, <code>/console/session</code> …</td><td>화면 로그인·세션·사용자 관리</td></tr>
 </table></div>
 <hr>
@@ -680,7 +699,10 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <tr><td><code>dstone.ai.workflow.file.edit-enabled</code></td><td><code>true</code></td><td>실행 관리 화면에서 문서 저장 허용</td></tr>
 <tr><td><code>dstone.ai.workflow.file.editable-extensions</code></td><td><code>md</code></td><td>저장할 수 있는 확장자</td></tr>
 <tr><td><code>dstone.ai.workflow.file.max-read-bytes</code></td><td><code>2097152</code></td><td>화면에 여는 파일 크기 상한(2MB)</td></tr>
-<tr><td><code>dstone.ai.workflow.pool.max-running</code></td><td><code>8</code></td><td>동시에 도는 Workflow 수</td></tr>
+<tr><td><code>dstone.ai.workflow.file.deliverable-max-bytes</code></td><td><code>52428800</code></td><td>결과 파일 내려받기의 크기 합 상한(50MB)</td></tr>
+<tr><td><code>dstone.ai.workflow.snapshot.enabled</code>·<code>root</code>·<code>max-step-bytes</code>·<code>max-dir-bytes</code>·<code>max-dir-files</code>·<code>retention-days</code></td><td><code>true</code>·(비움)·50MB·20MB·3000·30일</td><td>step 스냅숏(7.4). root를 비우면 <code>{APP_HOME}/LOGS/dstone-ai-engine/snapshot</code></td></tr>
+<tr><td><code>dstone.ai.workflow.replay.enabled</code>·<code>root</code>·<code>threads</code>·<code>max-jobs</code>·<code>result-ttl-minutes</code></td><td><code>true</code>·(비움)·1·5·30</td><td>step 재현테스트. 사본 폴더, 동시 재현 수, 기다리는 것까지의 상한, 결과를 메모리에 두는 시간</td></tr>
+<tr><td><code>dstone.ai.workflow.pool.max-running</code></td><td><code>12</code>(코드 기본 8)</td><td>동시에 도는 Workflow 수</td></tr>
 <tr><td><code>dstone.ai.workflow.pool.max-queued</code></td><td><code>50</code></td><td>기다릴 수 있는 Workflow 수. 넘치면 503</td></tr>
 <tr><td><code>dstone.ai.workflow.pool.for-each-threads</code></td><td><code>8</code></td><td>forEach 반복용 스레드 수</td></tr>
 <tr><td><code>dstone.ai.workflow.recovery.enabled</code></td><td><code>true</code></td><td>heartbeat와 끊긴 실행 정리</td></tr>
@@ -698,12 +720,13 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <tr><td><code>dstone.ai.llm.gate.rate-limit-retries</code></td><td><code>3</code></td><td>429일 때 다시 보내는 횟수</td></tr>
 <tr><td><code>dstone.ai.llm.gate.backoff-initial-millis</code>·<code>backoff-max-millis</code></td><td><code>2000</code>·<code>30000</code></td><td>429 재시도 전에 쉬는 시간(두 배씩, 상한)</td></tr>
 <tr><td><code>dstone.ai.llm.gate.read-timeout-retries</code></td><td><code>1</code></td><td>응답 시간 초과로 끊긴 요청을 다시 보내는 횟수</td></tr>
+<tr><td><code>dstone.ai.llm.gate.read-timeout-retry-factor</code></td><td><code>3</code></td><td>그때 기다리는 시간을 몇 배로 늘릴지</td></tr>
 </table></div>
 <p><strong>Agent 호출 한 번의 한도</strong></p>
 <div class="wrap"><table>
 <tr><th>항목</th><th>값</th><th>뜻</th></tr>
 <tr><td><code>dstone.ai.agent.keep-reasoning</code></td><td><code>false</code></td><td>앞 라운드의 추론 글을 다음 라운드에 보내지 않는다. 답 글 없이 Tool만 부른 긴 생각은 끝부분만 남긴다(<code>carry-reasoning-chars</code>, 기본 1500자)</td></tr>
-<tr><td><code>dstone.ai.agent.runaway-retry</code></td><td><code>true</code></td><td>출력 한도에 걸려 아무것도 못 한 라운드를 한 번 다시 부른다</td></tr>
+<tr><td><code>dstone.ai.agent.runaway-retry</code></td><td><code>true</code></td><td>출력 한도에 걸리거나 추론만 하고 빈 답으로 끝난 라운드를 그 자리에서 다시 부른다(Agent 호출 한 번에 세 번까지)</td></tr>
 <tr><td><code>dstone.ai.agent.redundant-tool-end</code></td><td><code>true</code></td><td>본문과 함께 또 불러도 달라질 것이 없는 Tool(이미 받은 Skill, 같은 결과가 이미 두 번 나온 같은 호출)만 덧붙인 응답을 끝내고 본문을 최종 답으로 삼는다</td></tr>
 <tr><td><code>dstone.ai.agent.sub-agent.max-calls</code></td><td><code>10</code></td><td>Agent 호출 한 번에 Sub Agent를 부를 수 있는 횟수</td></tr>
 <tr><td><code>dstone.ai.agent.sub-agent.background-threads</code></td><td><code>4</code></td><td>기다리지 않고 맡긴 Sub Agent 일을 돌리는 스레드 수</td></tr>
@@ -720,9 +743,9 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <tr><td><code>dstone.ai.tool.test-server.work-root</code></td><td><code>${TEST_SERVER_WORK_ROOT:}</code></td><td>리비전과 실행 층을 둘 폴더(비우면 <code>~/.dstone-ai-engine</code>)</td></tr>
 <tr><td><code>dstone.ai.tool.test-server.tomcat-home-{9,10,11}</code></td><td>env 값</td><td>WAR 앱을 올릴 설치된 Tomcat(javax 9, jakarta 10·11)</td></tr>
 <tr><td><code>dstone.ai.tool.test-server.allow-hosts</code>·<code>trusted-libs</code></td><td>env 값</td><td>테스트 중에도 접속을 허용할 곳, 사람이 확인한 NIO 라이브러리(프로젝트별)</td></tr>
-<tr><td><code>dstone.ai.tool.test-server.max-servers</code>·<code>idle-minutes</code>·<code>db-hold-minutes</code>·<code>db-lock-wait-seconds</code></td><td>3·30·60·30</td><td>동시 서버, 승인 대기 중 유지, DB 연결 점유 상한, 연결 차례 대기</td></tr>
+<tr><td><code>dstone.ai.tool.test-server.max-servers</code>·<code>idle-minutes</code>·<code>db-hold-minutes</code>·<code>db-lock-wait-seconds</code></td><td>4·10·60·30</td><td>동시 서버(분), 승인 대기 중 유지, DB 연결 점유 상한, 연결 차례 대기</td></tr>
 <tr><td><code>dstone.ai.tool.test-server.tomcat-home</code>·<code>maven-command</code></td><td>env 값</td><td>WAR을 올릴 Tomcat, Maven 실행 파일</td></tr>
-<tr><td><code>dstone.ai.tool.test-server.start-timeout-seconds</code>·<code>lock-wait-seconds</code></td><td><code>600</code>·<code>60</code></td><td>빌드·기동 대기 시간, 같은 프로젝트를 다른 실행이 쓸 때 기다리는 시간</td></tr>
+<tr><td><code>dstone.ai.tool.test-server.start-timeout-seconds</code>·<code>lock-wait-seconds</code></td><td><code>600</code>·<code>1800</code></td><td>기동 대기 시간(초), 동시 서버 자리를 기다리는 시간(초)</td></tr>
 <tr><td><code>dstone.ai.tool.test-server.java-home-8</code>~<code>21</code></td><td>env 값</td><td>Java 버전별 JDK 경로</td></tr>
 <tr><td><code>dstone.ai.tool.jenkins.*</code></td><td>비어 있음</td><td>Jenkins Job 기동 Tool. <code>allowed-jobs</code>가 비면 항상 실패</td></tr>
 <tr><td><code>dstone.ai.tool.knowledge.base-url</code></td><td><code>http://${KNOWLEDGE_HOST}:${KNOWLEDGE_PORT}</code></td><td>dstone-knowledge 주소(코드 분석·문서 검색 Tool). 비우면 그 Tool은 꺼진 것과 같다</td></tr>
@@ -767,6 +790,7 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 │   ├── config                      Spring 설정: ConfigChatClient(LLM), ConfigProviders, ConfigTool(Tool 목록), ConfigMcp, ConfigCallLog(AOP 로그), ConfigConsole(로그인 필터)
 │   ├── security                    ApiKeyAuthFilter, RateLimitFilter, CallerContext, RequesterContext
 │   ├── loader / registry           정의 파일 읽기·검사·등록(WorkFlowRegistry, AgentRegistry, SkillRegistry, DefinitionReloader)
+│   ├── project                     프로젝트·프로젝트 DB 등록부(DB Tool 별칭, 리비전)
 │   ├── definition                  정의 record(WorkFlowDefinition, StepDefinition 다섯 종류, AgentDefinition …)
 │   ├── expression                  ${...} 계산(ContextResolver, PromptText)
 │   ├── advisors                    ChatClient Advisor(로그, 문지기, 압축 …)
@@ -774,11 +798,17 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 ├── runtime
 │   ├── workflow                    WorkFlowExecutor(반복문), WorkFlowThreadPools, StepEndListener
 │   │   ├── execution               WorkFlowExecution(record), WorkFlowContext, WorkFlowExecutionStore, Recovery
-│   │   └── file                    WorkFlowFileRecorder, WorkFlowFileStore
+│   │   ├── file                    WorkFlowFileRecorder, WorkFlowFileStore
+│   │   └── snapshot                StepSnapshotRecorder(step 스냅숏)
 │   ├── step                        AgentStepExecutor, SupervisorStepExecutor, RouterStepExecutor, ToolStepExecutor, ApprovalStepExecutor
 │   ├── agent                       AgentExecutor(LLM 요청 조립), LlmCallGate, Tool 루프 안전장치들
-│   ├── tool                        ToolExecutor(TOOL step), ToolCallGate(모든 Tool 실행의 문)
+│   ├── tool                        ToolExecutor(TOOL step), ToolCallGate(모든 Tool 실행의 문), ToolCallCheck·ToolCallObserver, SecretSource
+│   ├── definitionset               DefinitionSets(정의 묶음: 실행마다 쓰는 정의를 고정)
+│   ├── metrics                     ExecutionMetricStore(step·Agent별 지표)
+│   ├── replay                      ReplayService(step 재현테스트), ReplayGate
 │   └── prompt                      EnginePrompt(엔진 규칙)
+├── improve                         엔진개선(반복 평가, 실패 분석). 실행 경로 밖(16번 문서)
+├── sm                              업무 요청 화면의 코드. 엔진은 SM을 모른다
 └── tools                           실제 Tool(file, db, build, knowledge, data, http, shell …)
 
 src/main/resources
@@ -797,6 +827,7 @@ conf/
 <tr><td>LLM에 무엇이 가는지 알고 싶다</td><td><code>runtime.agent.AgentExecutor.buildSpec()</code>, <code>runtime.prompt.EnginePrompt</code></td></tr>
 <tr><td>새 Tool을 만들고 싶다</td><td><code>tools.**</code>에 <code>@AiTool</code> 클래스 + <code>@Tool</code> 메소드(범용으로, 특정 Workflow 전용 금지)</td></tr>
 <tr><td>새 step 종류가 필요하다</td><td>먼저 기존 Tool·정의 파일로 안 되는지 본다. 정말 필요하면 <code>StepDefinition</code> + <code>runtime.step</code> 실행기 + <code>WorkFlowExecutor.runStep()</code></td></tr>
+<tr><td>어느 step이 어떤 입력으로 무엇을 냈는지 다시 돌려 보고 싶다</td><td>실행 관리 &gt; 진행 기록 &gt; [재현테스트]. 코드는 <code>runtime.replay.ReplayService</code>, 기록은 <code>runtime.workflow.snapshot.StepSnapshotRecorder</code></td></tr>
 <tr><td>실행 상태가 왜 그런지 보고 싶다</td><td>DB <code>AI_WORKFLOW_EXECUTION</code>(CONTEXT_JSON), <code>AI_WORKFLOW_EXECUTION_STEP_HISTORY</code></td></tr>
 <tr><td>서버 없이 Workflow를 시험하고 싶다</td><td><code>src/test</code>의 <code>WorkflowTestBase</code>, <code>WorkflowStepper</code>, <code>ScriptedChatModel</code> (<code>.claude/docs/ai-engine-testing.md</code>)</td></tr>
 </table></div>
@@ -812,6 +843,8 @@ conf/
 <tr><td><code>step[...] 실행 중 예외가 발생했습니다</code></td><td>시스템 오류(LLM 연결, 시간 초과 등). 로그에 스택이 있다. <code>onFailure</code>로 가지 않고 실행이 끝난 것이 정상 동작</td></tr>
 <tr><td>Agent가 Tool을 안 쓰거나 이상하게 쓴다</td><td><code>AgentCallStatsAdvisor</code> 로그의 회차별 Tool 요청. 프롬프트를 고치기 전에 실패를 먼저 분류한다(<code>.claude/docs/ai-engine-agent-principles.md</code>)</td></tr>
 <tr><td>엔진을 재시작했더니 실행이 <code>FAILED</code></td><td>정상. heartbeat 정리(8.1). 실행 관리 화면에서 재개</td></tr>
+<tr><td>같은 Agent가 빈 답을 내고 끝난다</td><td>LLM 로그 폴더의 <code>-SILENT.log</code>·<code>-SILENT-request.json</code>. <code>RunawayRetryAdvisor</code>가 조건을 바꿔 세 번까지 다시 부른 뒤의 결과다</td></tr>
+<tr><td>&quot;반복 호출&quot;로 Agent가 끝났다</td><td><code>RepeatCallGuardCallback</code>(<code>agent.tool.repeat-guard</code>). 같은 Tool을 같은 인자로 연달아 불렀고 결과도 같았다</td></tr>
 <tr><td>승인 버튼이 409</td><td>이미 다른 사람이 결정했거나 상태가 바뀜. 다시 조회</td></tr>
 </table></div>
 <p><strong>더 읽을 문서</strong></p>

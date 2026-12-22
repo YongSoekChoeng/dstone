@@ -21,7 +21,7 @@
 <h2 id="what">무엇을 하는 시스템인가</h2>
 <p>업무 흐름을 파일로 정의하면 엔진이 그대로 실행합니다. 회사 업무에 빗대면 <b>Workflow는 업무 절차서</b>, <b>Step은 절차의 한 단계</b>, <b>Agent는 그 단계를 맡은 담당자</b>(역할 설명과 답 양식을 가진 LLM), <b>Tool은 담당자가 쓰는 도구</b>입니다. 순서를 정하는 사람은 LLM이 아니라 Java입니다.</p>
 <p>모듈 위치: <code>dstone-ai-engine/</code> (Maven JAR, 루트 패키지 <code>net.dstone.ai</code>, 포트 8081, 공용 라이브러리 <code>dstone-common</code>에 의존). 지식 검색은 별도 모듈 <code>dstone-knowledge</code>를 HTTP로 부릅니다.</p>
-<table><tr><th>main 패키지</th><th>main 클래스 파일</th><th>main 줄 수</th><th>테스트 파일</th><th>CORE / IMPORTANT / INFRA / SUPPORT</th></tr><tr><td>64</td><td>258</td><td>56,593</td><td>112</td><td>21 / 45 / 30 / 162</td></tr></table>
+<table><tr><th>main 패키지</th><th>main 클래스 파일</th><th>main 줄 수</th><th>테스트 파일</th><th>CORE / IMPORTANT / INFRA / SUPPORT</th></tr><tr><td>64</td><td>270</td><td>62,530</td><td>138</td><td>21 / 45 / 31 / 173</td></tr></table>
 <h2 id="arch">전체 구조</h2>
 <div class="diagram"><pre class="mermaid">flowchart TB
   subgraph client["사용자"]
@@ -44,6 +44,7 @@
   RD[("Redis&lt;br/&gt;대화 기억, 한도")]
   LLM["LLM provider&lt;br/&gt;anthropic · openai 호환 · ollama"]
   MCP["MCP 서버(브라우저 등)"]
+  TS["테스트 서버(Tomcat/Boot)&lt;br/&gt;+ 테스트 드라이버 DB 연결"]
   KN["dstone-knowledge :4081"]
   UI --&gt; FIL
   EXT --&gt; FIL
@@ -54,6 +55,7 @@
   STEP --&gt; TG
   AG --&gt; TG --&gt; TOOLS
   TG --&gt; MCP
+  TOOLS --&gt; TS
   AG --&gt; LLM
   TOOLS --&gt; KN
   DEF --&gt; REG
@@ -115,6 +117,7 @@
 <tr><td><code>workflow.recovery.*</code></td><td>heartbeat 30초, 120초 끊기면 고아</td></tr>
 <tr><td><code>llm.gate.*</code></td><td>provider별 동시 호출, 429·읽기 timeout 재시도</td></tr>
 <tr><td><code>agent.tool.max-calls</code></td><td>Agent 한 번 호출의 Tool 호출 상한(100)</td></tr>
+<tr><td><code>tool.db.max-rows</code> / <code>tool.db.test-write.max-rows</code></td><td>DB 조회가 돌려주는 최대 행(100) / 테스트 서버 DB에 쓰는 문장 하나가 바꿀 수 있는 최대 행(50)</td></tr>
 <tr><td><code>security.auth.enabled</code> / <code>ratelimit.enabled</code></td><td>API Key 인증(false) / 호출 한도(false)</td></tr>
 <tr><td><code>sm.*</code></td><td>SM 화면이 부를 Workflow·Agent id와 역할</td></tr>
 </table>
