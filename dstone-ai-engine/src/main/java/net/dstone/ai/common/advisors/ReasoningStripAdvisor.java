@@ -42,7 +42,7 @@ import reactor.core.publisher.Flux;
  * 그래서 답 글 없이 Tool만 부른 라운드의 생각이 길었으면, 그 끝부분(carryChars자)을 그 메시지의 글로 남깁니다. 결론은 끝에 있습니다.
  * 모두 남기는 것(keep-reasoning)은 출력이 1.5배로 늘어 쓰지 않습니다. 남긴 글은 뒤 라운드에서도 바뀌지 않아 provider의 입력 캐시가 깨지지 않습니다.
  *
- * 설정 dstone.ai.agent.keep-reasoning이 true면 붙이지 않습니다(AgentExecutor). 끝부분의 길이는 dstone.ai.agent.carry-reasoning-chars입니다(0은 끔).
+ * 설정 dstone.ai.agent.keep-reasoning이 true면 붙이지 않습니다(AgentExecutor). 끝부분의 길이는 dstone.ai.agent.carry-reasoning-chars입니다(0은 끔). Agent의 execution.carryReasoningChars가 있으면 그 값이 이깁니다.
  * Spring 빈으로 만들지 않는 이유는 ToolResultCompactionAdvisor와 같습니다.
  * </pre>
  */

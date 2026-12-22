@@ -131,6 +131,8 @@ import net.dstone.ai.common.definition.SchemaDefinition;
  *   - requiredTools: 한 번 부르는 동안 꼭 성공해야 하는 Tool 이름. 예: [writeFile]
  *     하나라도 부르지 않고(또는 "실패: ..."만 받고) 답을 끝내면 계약 위반이라서, RETRY면 다시 부르고 아니면 실패입니다.
  *     "이제 산출물을 작성합니다"라고 말만 하고 저장 없이 끝나는 경우를 잡으려고 둡니다. tools.allowed에 있는 이름만 적을 수 있습니다.
+ *   - carryReasoningChars: 답 글 없이 Tool만 부른 라운드의 긴 생각에서 다음 라운드에 남길 끝부분 글자 수. 비우면 dstone.ai.agent.carry-reasoning-chars, 0은 남기지 않음.
+ *     짧은 대화형 Agent에서 남긴 끝부분이 결론 전 망설임이면 그 고민을 다시 하다 빈 답으로 끝나는 일이 잦았다(2026-12-22).
  * </pre>
  *
  * @param id             (필수) Agent 이름입니다. 중복될 수 없습니다.
@@ -281,9 +283,11 @@ public record AgentDefinition(
 	 * @param salvage           true면 Tool을 쓰다가 같은 호출 되풀이로 중단되거나 마지막 답이 JSON이 아니어서 실패했을 때, Tool 없이 한 번 더 불러
 	 *                          그때까지 부른 Tool 기록만으로 답을 만들게 합니다. 읽고 확인만 하는 Agent(검증)에만 켭니다.
 	 *                          파일을 고치는 Agent에 켜면 하지 않은 일을 했다고 답할 수 있습니다. 비워두면 false입니다.
+	 * @param carryReasoningChars 답 글 없이 Tool만 부른 라운드의 긴 생각에서 다음 라운드에 남길 끝부분 글자 수입니다. 0은 남기지 않습니다. 비워두면 엔진 공통값을 씁니다.
 	 */
 	public record Execution(Integer maxAttempts, Integer timeoutSeconds, String onInvalidOutput, Integer maxToolCalls, List<String> requiredTools,
-		List<String> requiredWrites, Map<String, List<String>> toolPrerequisites, Boolean salvage) {
+		List<String> requiredWrites, Map<String, List<String>> toolPrerequisites, Boolean salvage,
+		Integer carryReasoningChars) {
 	}
 
 	/** 실패했을 때 지금까지 부른 Tool 기록으로 답을 다시 만드는지입니다(execution.salvage). 적지 않았으면 false입니다. */
@@ -362,6 +366,11 @@ public record AgentDefinition(
 	/** 이 Agent를 한 번 부르는 동안 Tool을 부를 수 있는 최대 횟수입니다. 적지 않았으면 null입니다. */
 	public Integer maxToolCalls() {
 		return this.execution == null ? null : this.execution.maxToolCalls();
+	}
+
+	/** 앞 라운드 생각에서 다음 라운드에 남길 끝부분의 글자 수입니다(execution.carryReasoningChars). 적지 않았으면 null입니다. */
+	public Integer carryReasoningChars() {
+		return this.execution == null ? null : this.execution.carryReasoningChars();
 	}
 
 	/** 한 번 부르는 동안 꼭 써야 하는 파일을 가리키는 표현식입니다(execution.requiredWrites). 적지 않았으면 빈 목록입니다. */

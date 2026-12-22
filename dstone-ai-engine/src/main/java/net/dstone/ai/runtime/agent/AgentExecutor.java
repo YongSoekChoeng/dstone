@@ -808,7 +808,7 @@ public class AgentExecutor extends BaseObject {
 
 		// 앞 라운드 답에 붙은 추론 글은 긴 것의 끝부분만 남기고 다음 라운드에 다시 보내지 않습니다(ReasoningStripAdvisor). 대화 기억에서 온 앞 답에도 적용됩니다.
 		if (!this.environment.getProperty(Constants.Agent.KEEP_REASONING, Boolean.class, Boolean.FALSE).booleanValue()) {
-			spec = spec.advisors(new ReasoningStripAdvisor(agent.id(), this.intProperty(Constants.Agent.CARRY_REASONING_CHARS, Constants.Agent.DEFAULT_CARRY_REASONING_CHARS)));
+			spec = spec.advisors(new ReasoningStripAdvisor(agent.id(), this.carryReasoningChars(agent)));
 		}
 
 		// 일을 마치고 최종 답을 본문에 쓰면서 또 불러도 달라질 것이 없는 Tool(이미 받은 Skill, 같은 결과가 이미 두 번 나온 같은 호출)을 덧붙인 응답은
@@ -1081,6 +1081,14 @@ public class AgentExecutor extends BaseObject {
 	private int maxToolCalls(AgentDefinition agent) {
 		int maxCalls = agent.maxToolCalls() != null ? agent.maxToolCalls().intValue() : this.intProperty(Constants.Agent.TOOL_MAX_CALLS, Constants.Agent.DEFAULT_TOOL_MAX_CALLS);
 		return maxCalls <= 0 ? Constants.Agent.DEFAULT_TOOL_MAX_CALLS : maxCalls;
+	}
+
+	/** 앞 라운드 생각에서 다음 라운드에 남길 끝부분 글자 수입니다. Agent의 execution.carryReasoningChars가 있으면 그 값(0이면 남기지 않음), 없으면 dstone.ai.agent.carry-reasoning-chars입니다. */
+	int carryReasoningChars(AgentDefinition agent) {
+		if (agent.carryReasoningChars() != null && agent.carryReasoningChars().intValue() >= 0) {
+			return agent.carryReasoningChars().intValue();
+		}
+		return this.intProperty(Constants.Agent.CARRY_REASONING_CHARS, Constants.Agent.DEFAULT_CARRY_REASONING_CHARS);
 	}
 
 	/** 숫자 설정값을 읽습니다. 설정이 없거나 음수면 기본값을 씁니다(0은 "끔"을 뜻할 수 있어서 그대로 돌려줍니다). */

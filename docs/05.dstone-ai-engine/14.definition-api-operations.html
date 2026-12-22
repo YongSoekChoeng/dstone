@@ -1175,6 +1175,7 @@ ${input.base_dir}/03-1.design.md 에 저장한다.
 <tr><td><code>subAgents</code></td><td>일을 맡길 Agent id 목록, 또는 <code>{agents: [...], background: true}</code>. 깊이는 한 단계</td></tr>
 <tr><td><code>allowedCallers</code></td><td>호출을 허락할 caller. 비우면 누구나</td></tr>
 <tr><td><code>execution.maxToolCalls</code></td><td>한 번 부를 때 Tool 호출 상한(Skill 포함, Sub Agent 제외). 비우면 <code>dstone.ai.agent.tool.max-calls</code></td></tr>
+<tr><td><code>execution.carryReasoningChars</code></td><td>답 글 없이 Tool만 부른 라운드의 긴 생각에서 다음 라운드에 남길 끝부분 글자 수(0 이상). 0은 남기지 않는다. 비우면 <code>dstone.ai.agent.carry-reasoning-chars</code>. 짧은 대화형 Agent에서 남긴 끝부분이 결론 전 망설임이면 그 고민을 다시 하다 빈 답으로 끝나는 일이 잦아 0으로 둔다(2026-12-22)</td></tr>
 <tr><td><code>execution.requiredTools</code></td><td>꼭 한 번은 성공해야 하는 Tool(예: 문서를 쓰는 Agent의 <code>writeFile</code>). 한 번도 성공하지 못했으면 답이 있어도 계약 위반으로 보고 다시 부른다</td></tr>
 <tr><td><code>execution.toolPrerequisites</code></td><td>Tool을 부르는 순서. <code>{startTestServer: [dbQuery, &quot;browser_*&quot;]}</code>면 앞의 Tool이 성공하기 전에는 뒤의 Tool을 실행하지 않는다(끝의 <code>*</code>는 앞부분 일치). <code>{&quot;success&quot;:false}</code>를 돌려준 것은 성공이 아니다(<code>requiredTools</code>도 같음)</td></tr>
 <tr><td><code>execution.requiredWrites</code></td><td>꼭 써야(고쳐야) 하는 파일. 입력 속 경로를 가리키는 표현식으로 적는다(<code>${input.documents[0]}</code>, <code>${input.base_dir}/01.md</code>). 값이 목록이면 모두. 기동할 때 <code>${input.…}</code> 표현식인지, 그 경로가 input에 있는지 검사한다</td></tr>
@@ -1721,7 +1722,7 @@ curl -X POST http://localhost:8081/api/ai/workflow/executions/9294e45d-.../decis
 <tr><td><code>dstone.ai.llm.gate.read-timeout-retries</code></td><td><code>1</code></td><td>응답을 기다리다 시간 초과로 끊긴 요청을 바로 다시 보내는 횟수. OpenRouter는 헤더를 먼저 보내서 SDK의 <code>max-retries</code>로는 다시 보내지 않는다</td></tr>
 <tr><td><code>dstone.ai.llm.gate.read-timeout-retry-factor</code></td><td><code>3</code></td><td>그때 기다리는 시간을 몇 배로 늘릴지. provider가 느린 때에 긴 문서를 쓰던 요청은 같은 시간으로 다시 보내면 또 끊긴다. 요청마다 대기 시간을 싣는 <code>openai</code>에만 적용된다</td></tr>
 <tr><td><code>dstone.ai.agent.keep-reasoning</code></td><td><code>false</code></td><td>앞 라운드 추론 글을 다음 라운드에 다시 보낼지(false가 토큰 절약)</td></tr>
-<tr><td><code>dstone.ai.agent.carry-reasoning-chars</code></td><td><code>1500</code></td><td>추론 글을 뺄 때, 답 글 없이 Tool만 부른 라운드의 생각이 3000자 이상이면 끝부분을 이 글자 수만큼 남긴다. 0은 끔</td></tr>
+<tr><td><code>dstone.ai.agent.carry-reasoning-chars</code></td><td><code>1500</code></td><td>추론 글을 뺄 때, 답 글 없이 Tool만 부른 라운드의 생각이 3000자 이상이면 끝부분을 이 글자 수만큼 남긴다. 0은 끔. Agent의 <code>execution.carryReasoningChars</code>가 있으면 그 Agent에는 그 값이 우선한다</td></tr>
 <tr><td><code>dstone.ai.agent.runaway-retry</code></td><td><code>true</code></td><td>모델이 같은 생각을 되풀이하다 출력 한도(LENGTH)에 걸려 답도 Tool 호출도 없이 끝난 라운드를, 대화를 그대로 두고 안내 한 줄과 함께 다시 부를지(<code>RunawayRetryAdvisor</code>). 추론만 하고 답 글도 Tool 호출도 없이 정상 종료(STOP)한 빈 답 라운드도 같은 설정으로, 추론 글의 끝부분을 붙이고 온도와 추론 세기를 바꿔 다시 부른다. 어느 쪽이든 Agent 호출 한 번에 세 번까지다. <code>false</code>면 Agent의 <code>model.softMaxTokens</code>도 쓰지 않는다</td></tr>
 <tr><td><code>dstone.ai.agent.redundant-tool-end</code></td><td><code>true</code></td><td>본문과 함께 또 불러도 달라질 것이 없는 Tool 호출(이미 받은 Skill, 같은 결과가 이미 두 번 나온 같은 호출, 한도를 다 쓴 뒤의 호출)만 덧붙인 응답을 그 자리에서 끝낼지(<code>RedundantToolCallAdvisor</code>). 끝난 이유와 상관없이 Tool 호출이 있으면 Tool 고리가 계속 도는 Spring AI의 성질 때문에 필요하다</td></tr>
 <tr><td><code>dstone.ai.agent.sub-agent.max-calls</code></td><td><code>10</code></td><td>부모 호출 한 번 안에서 Sub Agent 호출 상한</td></tr>

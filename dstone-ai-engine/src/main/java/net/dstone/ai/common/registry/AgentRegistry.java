@@ -48,7 +48,7 @@ import net.dstone.common.utils.StringUtil;
  *
  * 정해진 값만 받는 항목도 기동할 때 검사합니다(checkCallOptions()). 오타가 조용히 무시되지 않게 하려는 것입니다.
  *   model.provider, model.reasoning, model.temperature,
- *   execution.onInvalidOutput / maxAttempts / timeoutSeconds / maxToolCalls / requiredTools
+ *   execution.onInvalidOutput / maxAttempts / timeoutSeconds / maxToolCalls / requiredTools / carryReasoningChars
  *
  * Tool 허용 목록(tools)과 Sub Agent(subAgents)도 기동할 때 검사합니다(checkTools(), checkSubAgents()).
  *   오류(기동 실패)                                         경고(로그만)
@@ -275,6 +275,9 @@ public class AgentRegistry extends BaseObject {
 		}
 		if (execution.maxToolCalls() != null && execution.maxToolCalls().intValue() <= 0) {
 			throw new IllegalStateException(where + "execution.maxToolCalls는 1 이상이어야 합니다(Tool을 쓰지 않으려면 tools를 적지 않습니다): " + execution.maxToolCalls());
+		}
+		if (execution.carryReasoningChars() != null && execution.carryReasoningChars().intValue() < 0) {
+			throw new IllegalStateException(where + "execution.carryReasoningChars는 0 이상이어야 합니다(남기지 않으려면 0): " + execution.carryReasoningChars());
 		}
 	}
 
