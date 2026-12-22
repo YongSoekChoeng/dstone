@@ -613,19 +613,9 @@ public class AgentRegistry extends BaseObject {
 
 	/**
 	 * <pre>
-	 * caller가 이 Agent를 쓸 수 있는지만 알려줍니다(없는 Agent면 false). resolve()와 같은 규칙이지만 예외를 던지지 않습니다.
-	 * runtime.agent.AgentExecutor가 Sub Agent를 붙일지 말지 정할 때 씁니다.
+	 * 주어진 맵(id → 정의)에서 caller가 이 Agent를 쓸 수 있는지만 알려줍니다(없는 Agent면 false). resolveIn()과 같은 규칙이지만 예외를 던지지 않습니다.
+	 * 정의 묶음(DefinitionSet.isAgentAllowed)이 Sub Agent를 붙일지 말지 정할 때 씁니다.
 	 * </pre>
-	 *
-	 * @param agentId 확인할 Agent id
-	 * @param caller  호출한 앱/서비스를 나타내는 식별자(tenant)
-	 */
-	public boolean isAllowed(String agentId, String caller) {
-		return isAllowedIn(this.byId, agentId, caller);
-	}
-
-	/**
-	 * 주어진 맵(id → 정의)에서 isAllowed()와 같은 규칙으로 확인합니다(정의 묶음이 같은 규칙을 쓰려고 뺀 것입니다).
 	 *
 	 * @param byId    Agent 맵(id → 정의)
 	 * @param agentId 확인할 Agent id

@@ -12,8 +12,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -90,25 +88,23 @@ class SandboxRulesTest {
 	@Test
 	void 원본_폴더_경로만_사본으로_바꾼다() {
 		SandboxPaths linux = new SandboxPaths("/app/shop", "/work/copy");
-		assertThat(linux.shift("/app/shop/up /app/shop2/up /other/app/shop.bak")).isEqualTo("/work/copy/up /app/shop2/up /other/app/shop.bak");
+		assertThat(linux.shiftRaw("/app/shop/up /app/shop2/up /other/app/shop.bak")).isEqualTo("/work/copy/up /app/shop2/up /other/app/shop.bak");
 
 		SandboxPaths windows = new SandboxPaths("D:/App/shop", "C:/work/copy");
-		assertThat(windows.shift("d:/app/SHOP/up D:\\App\\shop\\up \"D:\\\\App\\\\shop\\\\up\""))
+		assertThat(windows.shiftRaw("d:/app/SHOP/up D:\\App\\shop\\up \"D:\\\\App\\\\shop\\\\up\""))
 			.isEqualTo("C:/work/copy/up C:\\work\\copy\\up \"C:\\\\work\\\\copy\\\\up\"");
 	}
 
 	@Test
 	void 잡지_못하는_라이브러리는_알아본다() throws IOException {
-		Path war = this.dir.resolve("app.war");
-		try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(war))) {
-			for (String name : List.of("WEB-INF/lib/lettuce-core-6.8.jar", "WEB-INF/lib/jedis-5.0.jar")) {
-				out.putNextEntry(new ZipEntry(name));
-				out.closeEntry();
-			}
+		Path lib = this.dir.resolve("WEB-INF/lib");
+		Files.createDirectories(lib);
+		for (String name : List.of("lettuce-core-6.8.jar", "jedis-5.0.jar")) {
+			Files.createFile(lib.resolve(name));
 		}
 
-		assertThat(SandboxArtifact.unguarded(war.toFile(), List.of())).containsExactly("lettuce-core-6.8.jar");
-		assertThat(SandboxArtifact.unguarded(war.toFile(), List.of("lettuce-core"))).isEmpty();
+		assertThat(SandboxArtifact.unguardedJars(lib.toFile(), List.of())).containsExactly("lettuce-core-6.8.jar");
+		assertThat(SandboxArtifact.unguardedJars(lib.toFile(), List.of("lettuce-core"))).isEmpty();
 	}
 
 	@Test

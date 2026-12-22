@@ -946,7 +946,7 @@ public class WorkFlowExecutor extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 횟수 한도(limit)가 있는 step이면 이번 실행을 셉니다. 세는 규칙은 범용 Tool countUp과 같습니다
+	 * 횟수 한도(limit)가 있는 step이면 이번 실행을 셉니다. 세는 규칙은 DataLogic.countUp과 같습니다
 	 * (같은 scope 안에서 max번까지, scope 값이 바뀌면 처음부터). 센 값은 컨텍스트의 limits에 둡니다.
 	 * scope 표현식을 계산하지 못하면 비운 것으로 봅니다(실행 전체에서 셈). 한도 때문에 흐름이 멈추지 않게 하려는 것입니다.
 	 * </pre>
@@ -966,7 +966,7 @@ public class WorkFlowExecutor extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 횟수를 하나 올립니다(limit, fix가 함께 씁니다). 세는 규칙은 범용 Tool countUp과 같고, 센 값은 컨텍스트의 limits에 key로 둡니다.
+	 * 횟수를 하나 올립니다(limit, fix가 함께 씁니다). 세는 규칙은 DataLogic.countUp과 같고, 센 값은 컨텍스트의 limits에 key로 둡니다.
 	 * scope 표현식을 계산하지 못하면 비운 것으로 봅니다(실행 전체에서 셈).
 	 * </pre>
 	 *

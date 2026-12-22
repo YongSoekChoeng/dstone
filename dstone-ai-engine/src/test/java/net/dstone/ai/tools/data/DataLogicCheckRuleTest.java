@@ -34,6 +34,16 @@ public class DataLogicCheckRuleTest {
 		return map;
 	}
 
+	/** 규칙 하나를 checkAll로 돌리고, checkResult가 만든 problems를 돌려줍니다(알림은 비어 있어야 합니다). */
+	@SuppressWarnings("unchecked")
+	private static List<String> problemsOf(Map<String, Object> rule) {
+		List<String> problems = new java.util.ArrayList<String>();
+		List<String> notices = new java.util.ArrayList<String>();
+		DataLogic.checkAll(List.of(rule), NO_FILES, problems, notices);
+		assertThat(notices).isEmpty();
+		return (List<String>) DataLogic.checkResult(problems, notices).get("problems");
+	}
+
 	@Test
 	void notEmpty는_조건에_맞는_항목의_빈_필드를_잡는다() {
 		List<Object> behaviors = List.<Object>of(
@@ -48,7 +58,7 @@ public class DataLogicCheckRuleTest {
 		rule.put("label", "id");
 		rule.put("message", "예시가 없는 규칙 행동입니다");
 
-		assertThat(DataLogic.check(List.of(rule), NO_FILES)).containsExactly("예시가 없는 규칙 행동입니다: B-02");
+		assertThat(problemsOf(rule)).containsExactly("예시가 없는 규칙 행동입니다: B-02");
 	}
 
 	@Test
@@ -67,7 +77,7 @@ public class DataLogicCheckRuleTest {
 		rule.put("label", "id");
 		rule.put("message", "요청서와 결정에 없는 인용입니다");
 
-		assertThat(DataLogic.check(List.of(rule), NO_FILES)).containsExactly("요청서와 결정에 없는 인용입니다: B-02 \"요청서에 없는 말\"");
+		assertThat(problemsOf(rule)).containsExactly("요청서와 결정에 없는 인용입니다: B-02 \"요청서에 없는 말\"");
 	}
 
 	@Test
@@ -77,7 +87,7 @@ public class DataLogicCheckRuleTest {
 		rule.put("list", List.of(Map.of("a", "1"), Map.of("a", "")));
 		rule.put("field", "a");
 
-		assertThat(DataLogic.check(List.of(rule), NO_FILES)).containsExactly("notEmpty: 2번째 항목");
+		assertThat(problemsOf(rule)).containsExactly("notEmpty: 2번째 항목");
 	}
 
 	@Test

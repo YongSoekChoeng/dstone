@@ -4,7 +4,7 @@
 # LLM을 부르지 않아서(TOOL step과 APPROVAL step뿐) 비용 없이 바로 돌려볼 수 있습니다.
 #   - settings.startTime: 시작 시각을 state에 넣습니다(시각을 구하는 TOOL step이 없어도 됨).
 #   - routeValue + routes: 값 그대로 갈 곳을 고릅니다(containsValue step 여러 개 대신 하나).
-#   - limit: step을 몇 번까지 실행할지 엔진이 셉니다(countUp step 없이 되풀이 한도).
+#   - limit: step을 몇 번까지 실행할지 엔진이 셉니다(판정 전용 step 없이 되풀이 한도).
 #
 # 동작 흐름
 # 1) route: input이 again이면 stamp로, done이면 바로 끝납니다. 그 밖의 값은 routes에 없어 실패(FAIL)입니다.

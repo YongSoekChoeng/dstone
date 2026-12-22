@@ -61,7 +61,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *
  * 결과는 {route: ok | problem, problems, warnings, checked, skipped, message}입니다. 걸린 것이 있어도 Tool은 성공이고,
  * warnings는 알리기만 하고 route를 바꾸지 않습니다(화면 관례 가운데 수준을 warn으로 둔 것).
- * Workflow가 routes로 고치는 쪽과 넘어가는 쪽을 나눕니다(DataTool.countUp과 같은 모양).
+ * Workflow가 routes로 고치는 쪽과 넘어가는 쪽을 나눕니다(DataTool.checkData와 같은 모양).
  *
  * 틀렸다고 확신할 수 있는 것만 problem으로 냅니다. 확인할 수 없는 것은 건너뛰고 skipped에 적습니다.
  *   - JSP 안의 <script>는 JSP 코드(<% %>, ${...}, 태그)가 섞이지 않은 블록만 검사한다(섞이면 실행 전에는 JS가 아니다)

@@ -65,12 +65,6 @@ public final class SandboxPaths {
 		return result;
 	}
 
-	/** 보통 글자에서 경로를 바꿉니다. */
-	public String shift(String text) {
-		String raw = new String(text.getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
-		return new String(this.shiftRaw(raw).getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
-	}
-
 	private static String trimSlash(String path) {
 		String result = path.trim();
 		while (result.length() > 1 && result.endsWith("/")) {

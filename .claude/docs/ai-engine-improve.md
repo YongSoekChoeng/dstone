@@ -100,7 +100,7 @@ ALTER TABLE AI_WORKFLOW_EXECUTION ADD COLUMN IF NOT EXISTS DEFINITION_SET_ID VAR
 
 **새 클래스: `runtime.definitionset`**
 
-- `DefinitionSet` (불변): `id()`, `workflows()`, `agents()`, `skills()` (각각 id → 검사를 마친 정의), `baseDir()`(Skill 참고 파일을 읽을 폴더), `resolveWorkflow(id, caller)`, `resolveAgent(id, caller)`, `findSkill(name)`, `isAgentAllowed(id, caller)`. 접근 검사 규칙은 지금 `WorkFlowRegistry.resolve`, `AgentRegistry.resolve/isAllowed`와 같다. 같은 코드를 정적 메서드로 빼서 둘이 함께 쓴다.
+- `DefinitionSet` (불변): `id()`, `workflows()`, `agents()`, `skills()` (각각 id → 검사를 마친 정의), `baseDir()`(Skill 참고 파일을 읽을 폴더), `resolveWorkflow(id, caller)`, `resolveAgent(id, caller)`, `findSkill(name)`, `isAgentAllowed(id, caller)`. 접근 검사 규칙은 지금 `WorkFlowRegistry.resolve`, `AgentRegistry.resolve`와 같다. 같은 코드를 정적 메서드로 빼서 둘이 함께 쓴다.
 - `DefinitionSets` (bean)
   - `current()`: 지금 등록된 묶음.
   - `get(setId)`: 메모리 캐시(최근 20개)에 없으면 DB의 텍스트로 다시 만든다. 순서는 `DefinitionReloader`와 같다(Skill 검사 → Agent → Workflow). 다시 만든 묶음은 `{APP_HOME}/LOGS/dstone-ai-engine/definition-sets/{setId}/`에 파일로 풀어 둔다. Skill의 `baseDir`가 이 폴더를 가리켜야 Agent가 그 시점의 참고 파일을 `readFile`로 읽는다.

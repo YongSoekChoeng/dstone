@@ -288,7 +288,7 @@ public final class DataLogic {
 
 	/**
 	 * <pre>
-	 * 규칙들을 차례로 확인해서 걸린 것을 문장 목록으로 돌려줍니다. 없으면 빈 목록입니다. 문장은 "규칙의 message: 걸린 값" 모양입니다.
+	 * 규칙들을 차례로 확인해서 걸린 문장을 problems에, notice: true인 규칙에 걸린 문장은 notices에 따로 담습니다. 문장은 "규칙의 message: 걸린 값" 모양입니다.
 	 *
 	 * 규칙 하나에 적는 것
 	 *   rule      unique       값이 서로 달라야 한다(두 번 나오는 값이 걸립니다)
@@ -308,22 +308,6 @@ public final class DataLogic {
 	 *   notice    true면 이 규칙에 걸린 것은 문제로 치지 않고 알림으로만 둡니다(checkAll의 notices. route를 problem으로 만들지 않음)
 	 * 비어 있는 값은 보지 않습니다(예: 본뜰 파일이 없는 항목의 빈 경로).
 	 * 모르는 rule이면 IllegalArgumentException을 던집니다.
-	 * </pre>
-	 *
-	 * @param rules     규칙 목록
-	 * @param fileCheck 파일이 있는지 알려 주는 것
-	 */
-	public static List<String> check(List<Map<String, Object>> rules, FileCheck fileCheck) {
-		List<String> problems = new ArrayList<>();
-		List<String> notices = new ArrayList<>();
-		checkAll(rules, fileCheck, problems, notices);
-		problems.addAll(notices);
-		return problems;
-	}
-
-	/**
-	 * <pre>
-	 * check와 같지만, notice: true인 규칙에 걸린 문장은 notices에 따로 담습니다.
 	 * </pre>
 	 *
 	 * @param rules     규칙 목록

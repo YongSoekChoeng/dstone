@@ -30,7 +30,7 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
  *    실패 이유와 받은 입력은 step에 saveError / saveInput으로 이름을 적어 두면 onFailure로 이동한 step이 ${state.이름}으로 읽을 수 있습니다.
  * 5) 갈 곳 고르기: step에 routes가 있고 성공했으면, output(글자·숫자·true/false 하나)을 글자로 바꾼 값이 곧 route입니다.
  *    output이 맵이면 그 안의 route 값으로 고릅니다(ROUTER 결과 {route, reason}과 같은 모양). 맵 전체를 save하면서
- *    갈 곳도 나눠야 하는 Tool(예: countUp의 {route, count, scope})이 이렇게 씁니다.
+ *    갈 곳도 나눠야 하는 Tool(예: checkData의 {route, problems, text})이 이렇게 씁니다.
  *    routes에 없는 값이면 실패로 돌려서 onFailure를 따르게 합니다(Workflow를 예외로 멈추지 않습니다).
  * </pre>
  */

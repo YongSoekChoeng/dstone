@@ -201,52 +201,6 @@ public class FileSetTool {
 	}
 
 	/**
-	 * <pre>
-	 * 목록의 항목마다, 항목이 가리키는 파일을 읽어서 붙여 줍니다. forEach로 Agent를 부르기 전에 "항목 + 그 파일의 내용"을 준비할 때 씁니다.
-	 *
-	 * 예) items: [{path: "/a/Faq.java", referencePath: "/a/Board.java"}], read: {current: path, reference: referencePath}
-	 *   → [{item: {path: ..., referencePath: ...}, current: "(Faq.java의 내용)", reference: "(Board.java의 내용)"}]
-	 *
-	 * 경로가 비어 있거나 파일이 없거나 읽지 못하면 그 내용은 빈 글자입니다(새로 만들 파일처럼 아직 없는 것이 정상일 수 있어서 실패로 보지 않습니다).
-	 * lineNumbers가 true면 "줄번호: 내용" 모양으로 읽습니다(readFileLines Tool과 같습니다).
-	 * </pre>
-	 *
-	 * @param items       항목 목록(맵). 빈 자리(null)는 건너뜁니다.
-	 * @param read        붙일 이름 → 경로가 들어 있는 필드 이름
-	 * @param lineNumbers true면 줄 번호를 붙여 읽습니다.
-	 */
-	@ReplaySafe(read = { "items" })
-	@Tool(description = "목록의 항목마다 항목의 필드가 가리키는 파일을 읽어 [{item: 원래 항목, 이름: 파일 내용}]으로 돌려준다. read에 '붙일 이름: 경로가 든 필드 이름'을 적는다. 없는 파일의 내용은 빈 글자다.")
-	public List<Map<String, Object>> readItemFiles(
-			@ToolParam(description = "항목 목록") List<Object> items,
-			@ToolParam(description = "붙일 이름 → 경로가 들어 있는 필드 이름. 예: {source: path}") Map<String, String> read,
-			@ToolParam(required = false, description = "true면 '줄번호: 내용' 모양으로 읽는다") Boolean lineNumbers) {
-		List<Map<String, Object>> result = new ArrayList<>();
-		for (Object item : items == null ? List.of() : items) {
-			if (item == null) {
-				continue;
-			}
-			Map<String, Object> row = new LinkedHashMap<>();
-			row.put("item", item);
-			for (Map.Entry<String, String> entry : (read == null ? Map.<String, String>of() : read).entrySet()) {
-				Object path = item instanceof Map ? ((Map<?, ?>) item).get(entry.getValue()) : null;
-				row.put(entry.getKey(), this.contentOf(path == null ? "" : path.toString(), Boolean.TRUE.equals(lineNumbers)));
-			}
-			result.add(row);
-		}
-		return result;
-	}
-
-	/** 파일 내용을 돌려줍니다. 경로가 비었거나 파일이 없거나 읽지 못하면 빈 글자입니다. */
-	private String contentOf(String path, boolean lineNumbers) {
-		if (path.isBlank() || !this.fileTool.isFileExist(path)) {
-			return "";
-		}
-		String content = lineNumbers ? this.fileTool.readNumberedLines(path, null, null) : this.fileTool.readFile(path);
-		return content == null || content.startsWith(Constants.Outcome.FAIL_PREFIX) ? "" : content;
-	}
-
-	/**
 	 * 읽어 둔 파일들을 글자 하나로 잇습니다. 파일마다 "===== 파일: 경로 =====" 줄 아래에 내용을 둡니다.
 	 *
 	 * @param contents 경로 → 내용

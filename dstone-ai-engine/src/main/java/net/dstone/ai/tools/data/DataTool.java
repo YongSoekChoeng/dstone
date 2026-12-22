@@ -19,12 +19,11 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *
  *   filterList   목록에서 조건에 맞는 항목만 고른다(forEach로 돌 목록을 만들 때)
  *   containsValue 목록에 그 값인 항목이 있으면 true, 없으면 false(routes로 길을 가를 때)
- *   countUp      되풀이 횟수를 센다. route가 한도 안이면 within, 다 쓰면 over(자동으로 고쳐 다시 시험하는 고리를 멈출 때)
  *   mergeByKey   지난 목록에 이번 목록을 key로 겹쳐 쌓는다(이번에 다시 보지 않은 항목은 지난 것이 남는다)
  *   addMissing   기대 목록에는 있는데 대상 목록에 없는 key마다 기본 항목을 더한다(빠진 것을 빈칸으로 두지 않고 채울 때)
  *   checkData    값을 서로 맞춰 본다(중복, 빠진 것, 파일이 있는지). Agent가 낸 데이터가 앞뒤가 맞는지 사람에게 보이기 전에 확인할 때
  *
- * "없음", "한도를 다 씀"은 정상 결과라서 실패로 돌려주지 않습니다. 실패로 나누면 실행 이력에 실패가 남아 진짜 오류와 섞입니다.
+ * "없음"은 정상 결과라서 실패로 돌려주지 않습니다. 실패로 나누면 실행 이력에 실패가 남아 진짜 오류와 섞입니다.
  * 조건과 규칙은 정해진 몇 가지뿐입니다(DataLogic의 설명 참고). 계산식이나 조건문은 쓸 수 없습니다.
  * stepOnly = true라서 LLM에게는 보이지 않고, 결과 길이 상한도 걸리지 않습니다.
  * </pre>
@@ -127,23 +126,6 @@ public class DataTool {
 			return empty == null ? "" : empty;
 		}
 		return text;
-	}
-
-	/**
-	 * <pre>
-	 * 되풀이 횟수를 하나 올립니다. 결과({route, count, scope, message})를 save해 두었다가 다음에 previous로 넘깁니다.
-	 * route는 한도 안이면 within, max를 다 썼으면 over입니다. 다 쓴 것도 정상 결과라서 실패로 돌려주지 않습니다.
-	 * TOOL step은 route 값으로 갈 곳을 나눕니다(routes: { within: 한번더step, over: 멈추는step }).
-	 * scope가 지난번과 다르면 처음부터 셉니다. 예를 들어 scope에 사람의 결정 기록을 주면, 사람이 새로 시킬 때마다 자동 재시도 횟수가 새로 생깁니다.
-	 * </pre>
-	 */
-	@ReplaySafe
-	@Tool(description = "횟수를 하나 올려 {route, count, scope, message}로 돌려준다. route는 max 안이면 within, 다 썼으면 over다. previous에 지난 결과를 넘기고, scope가 달라지면 처음부터 센다.")
-	public Map<String, Object> countUp(
-			@ToolParam(required = false, description = "지난번 결과(save해 둔 값). 처음이면 비움") Object previous,
-			@ToolParam(description = "허용하는 최대 횟수") Integer max,
-			@ToolParam(required = false, description = "이 값이 바뀌면 처음부터 센다") String scope) {
-		return DataLogic.countUp(previous, max, scope);
 	}
 
 	/**

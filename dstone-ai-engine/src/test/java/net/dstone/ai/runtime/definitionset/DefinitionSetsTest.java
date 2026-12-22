@@ -173,7 +173,7 @@ public class DefinitionSetsTest extends WorkflowTestBase {
 	void 찾는_규칙은_레지스트리와_같다() {
 		DefinitionSet current = this.definitionSets.current();
 		for (String agentId : current.agents().keySet()) {
-			assertThat(current.isAgentAllowed(agentId, "anyone")).isEqualTo(this.agentRegistry.isAllowed(agentId, "anyone"));
+			assertThat(current.isAgentAllowed(agentId, "anyone")).isEqualTo(AgentRegistry.isAllowedIn(this.agentRegistry.all(), agentId, "anyone"));
 		}
 		assertThat(current.isAgentAllowed("no-such-agent", null)).isFalse();
 		assertThatThrownBy(new org.assertj.core.api.ThrowableAssert.ThrowingCallable() {

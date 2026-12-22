@@ -477,7 +477,7 @@ public class FileTool {
 	/**
 	 * <pre>
 	 * 파일을 "줄번호: 그 줄 내용" 모양으로 읽습니다. 범위가 없어도 줄 수로 자르지 않습니다(글자 수 상한만 있습니다).
-	 * readItemFiles처럼 LLM이 아니라 엔진이 파일을 읽어 넘기는 Tool은 이 메서드를 씁니다.
+	 * LLM이 아니라 엔진이 파일을 읽어 넘기는 Tool은 이 메서드를 씁니다.
 	 * </pre>
 	 *
 	 * @param startLine 읽기 시작할 줄 번호(1부터). null이면 첫 줄부터
