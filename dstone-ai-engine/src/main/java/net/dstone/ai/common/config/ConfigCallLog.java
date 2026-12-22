@@ -9,7 +9,6 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
-import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.stereotype.Component;
@@ -441,37 +440,6 @@ public class ConfigCallLog extends BaseObject {
 		return output;
 	}
 	
-	/**
-	 * <pre>
-	 * Tool 호출 로그에 남길 인자 목록을 "이름=[값]" 모양으로 만듭니다.
-	 * ToolCallback은 내부 객체라 통째로 찍으면 읽을 수 없으므로 빼고, ToolContext는 안에 든 값만 찍습니다.
-	 * </pre>
-	 *
-	 * @param paramNames  인자 이름들
-	 * @param paramValues 인자 값들
-	 */
-	private String buildToolParamInfo(String[] paramNames, Object[] paramValues) {
-		StringBuffer info = new StringBuffer();
-		if (paramNames == null || paramValues == null) {
-			return "";
-		}
-		int minLength = Math.min(paramNames.length, paramValues.length);
-		for (int i = 0; i < minLength; i++) {
-			Object value = paramValues[i];
-			if (value instanceof ToolCallback) {
-				continue;
-			}
-			if (info.length() > 0) {
-				info.append(", ");
-			}
-			if (value instanceof ToolContext) {
-				value = ((ToolContext) value).getContext();
-			}
-			info.append(paramNames[i]).append("=[").append(String.valueOf(value)).append("]");
-		}
-		return info.toString();
-	}
-
 	/**
 	 * 로그를 읽는 사람이 "이 호출이 정확히 무엇에 관한 것인지" 한눈에 알아볼 수 있도록, 클래스 이름과
 	 * 메소드 이름에 덧붙일 짧은 식별자를 만들어 줍니다. 예를 들어 인자로 WorkFlowDefinition을

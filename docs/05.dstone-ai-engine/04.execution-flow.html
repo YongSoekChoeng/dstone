@@ -521,7 +521,7 @@ steps:
   N --&gt; P
   P -- 승인(완료) --&gt; END_["END"]
   P -- 재개발·설계 수정 --&gt; I</pre></div>
-<p>step별 상세 지도는 <a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a>와 <a href="13.sm-workflow-node-guide.html">13 노드별 해설</a>에 있습니다. 확인 순서표를 개발 뒤에 한 줄씩 돌리는 일은 같은 폴더의 <code>sm-scenario-run.yml</code>(<code>sequential</code> forEach)이 같은 방식으로 합니다.</p>
+<p>step별 상세 지도는 <a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a>와 <a href="13.sm-workflow-node-guide.html">13 노드별 해설</a>에 있습니다. 확인 순서표를 개발 뒤에 한 줄씩 돌리는 일은 sm-workflow의 동작 검증 구간이 <code>sequential</code> forEach로 합니다.</p>
 
 <h2 id="replay">9. step 재현테스트</h2>
 <p>지난 실행의 step 하나를 <b>당시 입력 그대로</b>, 지금 정의로 다시 돌립니다. 바깥을 바꾸지 않도록 <code>@ReplaySafe</code> Tool만 허용하고 파일은 사본에 씁니다.</p>

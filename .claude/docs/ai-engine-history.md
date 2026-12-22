@@ -261,3 +261,9 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 구간(`sm-workflow.layout.json`의 groups)을 11개에서 16개로 바꿨다. 제목 앞에 [현업]·[PM]·[설계자]·[개발자]를 붙이고 역할마다 색 하나(주황·청록·보라·파랑)를 쓴다. 구간 상자가 겹치지 않게 노드 위치를 다시 놓았고, 화살표의 꺾는 점은 지워 연결점만 남겼다(디자이너가 길을 다시 찾는다).
 - step name 앞 번호를 `구간번호-구간 안 순서-`(예: `13-4-동작 검증(행동별)`)로 다시 매겼다. 구간 안 순서는 본 흐름 뒤에 되돌아와 고치는 step이 온다.
 - 남은 일: 디자이너의 [검사]·[저장]이 하는 이름 앞 순번 맞추기(`numberStepNames`, 앞 번호 한 겹만 떼고 전체 한 줄 번호를 붙임)는 이 모양을 모른다. 이 Workflow를 디자이너에서 저장하면 이름이 다시 바뀐다.
+
+## 2026-12-22 미사용 정리와 sm-workflow 4.19.1 (동작 변화 없음)
+
+- 지운 정의: Workflow `sm-scenario-run`(시험 `SmScenarioRunTest`만 썼음), `test-workflow`와 그 Agent 둘(`input-check-agent`, `test-supervisor-agent`, 서로만 참조).
+- 지운 Java: `AgentCallStats`(begin을 부르는 곳이 없어 `AgentCallStatsAdvisor`의 add는 늘 빈손이었음), `ConfigCallLog.buildToolParamInfo`, `KnowledgeClient.isConfigured`, `ScriptIndex.hasFunctions`, `WorkFlowThreadPools.running`, `SandboxPaths.rewrite`·`unguardedDatabase`(와 그 보조 코드), `KnowledgeCallException`의 `status()`·`reason()`·상태 필드.
+- sm-workflow 4.19.1: 지운 Workflow를 가리키던 머리 주석만 고침.

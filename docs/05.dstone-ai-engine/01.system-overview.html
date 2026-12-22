@@ -21,7 +21,7 @@
 <h2 id="what">무엇을 하는 시스템인가</h2>
 <p>업무 흐름을 파일로 정의하면 엔진이 그대로 실행합니다. 회사 업무에 빗대면 <b>Workflow는 업무 절차서</b>, <b>Step은 절차의 한 단계</b>, <b>Agent는 그 단계를 맡은 담당자</b>(역할 설명과 답 양식을 가진 LLM), <b>Tool은 담당자가 쓰는 도구</b>입니다. 순서를 정하는 사람은 LLM이 아니라 Java입니다.</p>
 <p>모듈 위치: <code>dstone-ai-engine/</code> (Maven JAR, 루트 패키지 <code>net.dstone.ai</code>, 포트 8081, 공용 라이브러리 <code>dstone-common</code>에 의존). 지식 검색은 별도 모듈 <code>dstone-knowledge</code>를 HTTP로 부릅니다.</p>
-<table><tr><th>main 패키지</th><th>main 클래스 파일</th><th>main 줄 수</th><th>테스트 파일</th><th>CORE / IMPORTANT / INFRA / SUPPORT</th></tr><tr><td>64</td><td>270</td><td>62,530</td><td>138</td><td>21 / 45 / 31 / 173</td></tr></table>
+<table><tr><th>main 패키지</th><th>main 클래스 파일</th><th>main 줄 수</th><th>테스트 파일</th><th>CORE / IMPORTANT / INFRA / SUPPORT</th></tr><tr><td>64</td><td>269</td><td>62,288</td><td>137</td><td>21 / 45 / 31 / 172</td></tr></table>
 <h2 id="arch">전체 구조</h2>
 <div class="diagram"><pre class="mermaid">flowchart TB
   subgraph client["사용자"]

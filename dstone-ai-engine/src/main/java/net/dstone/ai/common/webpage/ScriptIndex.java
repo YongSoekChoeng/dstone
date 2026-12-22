@@ -269,10 +269,6 @@ public class ScriptIndex {
 		return texts;
 	}
 
-	public boolean hasFunctions() {
-		return !this.functions.isEmpty();
-	}
-
 	/** 화면 요소의 속성(onclick="fnSave('A')")처럼 짧은 코드가 하는 일 */
 	public Trace traceCode(String code) {
 		Trace trace = new Trace();

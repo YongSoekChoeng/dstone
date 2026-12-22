@@ -21,7 +21,7 @@ import net.dstone.ai.support.WorkflowTestBase;
  * <pre>
  * sm-workflow가 설계 승인 앞에서 테스트 시나리오(03-4.testscenario.md)를 쓰는 길을 봅니다(LLM 없음).
  * - 지난 시나리오 문서가 없어도 멈추지 않고 쓰기로 간다(step148).
- * - 줄 번호와 앞 줄이 맞는 표는 문서로 그리고(step151), 그린 문서는 sm-scenario-run이 읽는 모양이다.
+ * - 줄 번호와 앞 줄이 맞는 표는 문서로 그리고(step151), 그린 문서는 동작 검증이 한 줄씩 읽는 모양이다.
  * 쓰기 Agent의 조사와 도우미의 고치기는 실제 LLM이 필요해서 여기서 다루지 않습니다.
  * </pre>
  */

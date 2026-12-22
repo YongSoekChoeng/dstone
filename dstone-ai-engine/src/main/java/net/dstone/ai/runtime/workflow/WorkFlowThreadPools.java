@@ -98,11 +98,6 @@ public class WorkFlowThreadPools extends BaseObject {
 		return this.forEachPool;
 	}
 
-	/** 지금 돌고 있는 실행 수입니다. */
-	public int running() {
-		return this.runPool.getActiveCount();
-	}
-
 	/** 지금 대기열에서 기다리는 실행 수입니다. */
 	public int queued() {
 		return this.runPool.getQueue().size();

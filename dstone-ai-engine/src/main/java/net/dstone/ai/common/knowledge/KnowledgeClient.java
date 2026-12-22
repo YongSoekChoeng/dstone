@@ -52,11 +52,6 @@ public class KnowledgeClient extends BaseObject {
 	@Autowired
 	private ConfigProperty configProperty;
 
-	/** dstone-knowledge의 주소가 설정돼 있는지. 비어 있으면 어떤 호출도 할 수 없습니다 */
-	public boolean isConfigured() {
-		return !StringUtil.isEmpty(this.configProperty.getProperty(Constants.Tool.Knowledge.PREFIX + ".base-url"));
-	}
-
 	public JsonNode get(String path, Map<String, String> params) throws KnowledgeCallException {
 		return this.exchange("GET " + path, this.webClient().get().uri(this.uriOf(path, params)));
 	}
@@ -125,10 +120,10 @@ public class KnowledgeClient extends BaseObject {
 		try {
 			body = StringUtil.isEmpty(reply[1]) ? this.objectMapper.createObjectNode() : this.objectMapper.readTree(reply[1]);
 		} catch (Exception e) {
-			throw new KnowledgeCallException(status, "실패: dstone-knowledge의 응답을 읽지 못했습니다(HTTP " + reply[0] + ")");
+			throw new KnowledgeCallException("실패: dstone-knowledge의 응답을 읽지 못했습니다(HTTP " + reply[0] + ")");
 		}
 		if (status < 200 || status >= 300) {
-			throw new KnowledgeCallException(status, "실패: " + (body.hasNonNull("message") ? body.get("message").asText() : "HTTP " + reply[0]));
+			throw new KnowledgeCallException("실패: " + (body.hasNonNull("message") ? body.get("message").asText() : "HTTP " + reply[0]));
 		}
 		return body;
 	}

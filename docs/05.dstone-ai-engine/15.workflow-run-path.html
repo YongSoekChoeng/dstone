@@ -97,8 +97,8 @@ AGENT step은 LLM을 부르고, LLM이 고른 Tool은 엔진이 대신 실행한
 </table></div>
 <hr>
 <h2 id="3-예로-쓸-workflow">3. 예로 쓸 Workflow</h2>
-<p>설명은 저장소에 있는 작은 시험용 Workflow <code>test-workflow</code>를 따라간다. AGENT step 하나와 SUPERVISOR step 하나로 되어 있고, AGENT 안에서 LLM이 Tool을 한 번 부른다.</p>
-<p><code>conf/definitions/workflows/test/test-workflow.yml</code></p>
+<p>설명은 작은 예시 Workflow <code>test-workflow</code>를 따라간다. AGENT step 하나와 SUPERVISOR step 하나로 되어 있고, AGENT 안에서 LLM이 Tool을 한 번 부른다. 이 정의는 흐름을 설명하려고 든 예시라서 저장소에는 없다(비슷한 모양의 샘플은 <code>conf/definitions/workflows/sample/</code>에 있다).</p>
+<p>예시 정의(<code>conf/definitions/workflows/</code> 아래에 두는 yml)</p>
 <pre><code class="language-yaml">id: test-workflow
 version: 1.0.0
 input:
@@ -124,7 +124,7 @@ steps:
     next: END                            # 통과하면 끝
     onFailure: FAIL                      # 불통과면 실패로 끝
 </code></pre>
-<p><code>conf/definitions/agents/.../input-check-agent.md</code> (머리말만)</p>
+<p>예시 Agent 정의(<code>conf/definitions/agents/**/input-check-agent.md</code>, 머리말만)</p>
 <pre><code class="language-yaml">id: input-check-agent
 input:
   inputStr: string, 토큰으로 나눌 인풋스트링
@@ -139,7 +139,7 @@ execution:
   maxAttempts: 3
   onInvalidOutput: RETRY         # 답 모양이 틀리면 다시 부른다
 </code></pre>
-<p>화면에서 Workflow <code>test-workflow</code>를 고르고 입력 칸에 <code>{&quot;inputStr&quot;: &quot;a,b,c&quot;, &quot;div&quot;: &quot;,&quot;}</code>을 넣어 [실행]을 눌렀다고 하자.</p>
+<p>예시 Workflow <code>test-workflow</code>가 등록돼 있다고 하고, 화면에서 그것을 고른 뒤 입력 칸에 <code>{&quot;inputStr&quot;: &quot;a,b,c&quot;, &quot;div&quot;: &quot;,&quot;}</code>을 넣어 [실행]을 눌렀다고 하자.</p>
 <hr>
 <h2 id="4-한-단계씩-따라가기">4. 한 단계씩 따라가기</h2>
 <div class="diagram"><pre class="mermaid">sequenceDiagram

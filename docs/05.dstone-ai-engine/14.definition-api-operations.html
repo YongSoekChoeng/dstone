@@ -1385,7 +1385,7 @@ description: &lt;언제 쓰는지 한두 문장&gt;
 <tr><td>09 개발</td><td>개발자</td><td>설계서와 목록을 읽고 개발 폴더를 비운 뒤 개발한다(<code>sm-developer-agent</code>). 바뀐 파일과 보류를 확인하고 컴파일(Java, JSP, 화면 빌드), 형식, 설계서 크기를 확인한다. 걸리면 같은 step의 <code>fix</code>로 고친다</td></tr>
 <tr><td>10 동작 변화 확인</td><td>개발자</td><td>개발이 기존 코드를 바꿨으면 요청하지 않은 동작 변화가 있는지 경우마다 전과 후를 따진다(<code>sm-side-effect-check-agent</code>). 알릴 것은 개발완료 승인 화면에 보이기만 하고 고치게 하지 않는다</td></tr>
 <tr><td>11 검증 준비</td><td>개발자</td><td>리비전과 DDL 반영을 확인하고(안 됐으면 DDL 반영 승인), 검증 수준(서버 검증 또는 기본 검증)에 따라 길을 나눈다</td></tr>
-<tr><td>12 테스트 서버·순서표</td><td>개발자</td><td>테스트 서버를 띄우고(11.2절) 테스트 시나리오의 순서표를 한 줄씩 실행해 행동별 판정으로 모은다(<code>sm-scenario-line-agent</code>). 같은 방식의 단독 Workflow가 <code>sm-scenario-run</code>이다</td></tr>
+<tr><td>12 테스트 서버·순서표</td><td>개발자</td><td>테스트 서버를 띄우고(11.2절) 테스트 시나리오의 순서표를 한 줄씩 실행해 행동별 판정으로 모은다(<code>sm-scenario-line-agent</code>)</td></tr>
 <tr><td>13 동작 검증</td><td>개발자</td><td>지난 회차에 남긴 확인용 재료를 읽고, 행동마다 검증 Agent(<code>sm-verifier-agent</code>)가 화면과 DB로 확인한다. 이번 회차의 재료를 적어 둔다</td></tr>
 <tr><td>14 판정 정리</td><td>개발자</td><td>결과를 누적하고 순서표 판정과 검증 중 적어 둔 결과를 겹친다. 판정이 없는 기준을 채우고, PASS 판정은 손으로 넣은 재료 위에서 났는지 다시 보고(<code>sm-verdict-review-agent</code>), 확인 안 된 것을 모은다</td></tr>
 <tr><td>15 실패 처리·변경 검토</td><td>개발자</td><td>FAIL과 기동 실패의 원인을 확인하고 자동 수정한다(<code>sm-auto-fix-agent</code>, 결정마다 두 번까지). 기본 검증 재개발이면 바뀐 줄을 검토하고(<code>sm-change-reviewer-agent</code>) 한 번 보완한다</td></tr>
@@ -1512,7 +1512,7 @@ myApp
 <tr><td>APPROVAL 승인/반려, <code>requireCommentOnReject</code></td><td><code>sample/sample-approval-pause-resume.yml</code></td><td>string</td></tr>
 <tr><td>APPROVAL 결정 이름(<code>routes</code>)과 같은 승인으로 되돌아오기</td><td><code>sample/sample-approval-routes-loop.yml</code></td><td>string</td></tr>
 </table></div>
-<p>이 밖에 <code>test/test-workflow.yml</code>(AGENT 하나와 SUPERVISOR 하나로 입출력 계약을 시험하는 작은 Workflow, 15번 문서의 예), <code>sm/sm-scenario-run.yml</code>(테스트 시나리오의 순서표를 한 줄씩 실행), <code>improve/improve-failure-analysis.yml</code>(평가에서 실패한 회차의 원인 분류, 16번 문서)가 들어 있다.</p>
+<p>이 밖에 <code>improve/improve-failure-analysis.yml</code>(평가에서 실패한 회차의 원인 분류, 16번 문서)가 들어 있다.</p>
 <p>샘플 Agent는 <code>agents/sample/</code>에 있고(<code>sample-general-chat</code>은 채팅 화면 기본값), MCP 서버 예시는 <code>mcp/common/browser.yml</code>(설치한 Playwright MCP를 STDIO로 띄우고, 설치하지 않은 환경에서는 건너뜀)이다.</p>
 <h3 id="114-결과-파일-받기approvaldeliverable">11.4 결과 파일 받기(<code>approval.deliverable</code>)</h3>
 <p>승인 step에 <code>deliverable</code>을 적으면 실행 상세에 <strong>개발 결과 받기</strong> 칸이 생긴다. 승인 대기 중이거나, 그 승인 step에서 결정한 뒤 멈추거나 끝난 실행에서 보이고, 실행 중에는 숨는다. 경로는 정의 파일이 정하며 화면은 경로를 넘기지 못한다. 심볼릭 링크와 <code>..</code>가 든 삭제 줄은 무시한다.</p>

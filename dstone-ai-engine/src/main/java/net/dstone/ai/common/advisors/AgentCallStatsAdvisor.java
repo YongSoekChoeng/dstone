@@ -143,8 +143,6 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 			this.completionTokens += completion;
 			roundTokens = ", 입력 " + prompt + "토큰, 출력 " + completion + "토큰";
 		}
-		// 숫자를 받아 갈 쪽이 있으면 그쪽에도 더합니다(AgentCallStats.begin()을 부른 스레드만).
-		AgentCallStats.add(requestedNames, prompt, completion);
 		if (this.metrics != null) {
 			// provider가 응답에 모델명을 담아 주면 그것을, 아니면 호출할 때 알려 준 이름(Agent의 모델, 없으면 provider 기본)을 씁니다.
 			String usedModel = this.model;
