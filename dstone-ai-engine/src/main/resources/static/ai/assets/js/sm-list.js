@@ -150,7 +150,8 @@
 		Sm.fill(app, el("div", {}, [
 			el("section", { "class": "cs-page-head sm-between" }, [
 				el("div", {}, [el("h2", { text: "요청목록" }), el("p", { text: "전체 " + result.total + "건" })]),
-				el("a", { "class": "cs-btn", href: "/ai/sm/request-write.html", text: "새 요청 쓰기" })]),
+				// 전산팀이 기다리는 요청이 있으면 그것이 지금 할 일이라, 새 요청 쓰기는 흰 바탕으로 물러난다
+				el("a", { "class": "cs-btn" + (result.waiting && first ? " sm-nav-link" : ""), href: "/ai/sm/request-write.html", text: "새 요청 쓰기" })]),
 			banner,
 			Sm.guide("list", [
 				"새로 부탁할 일이 있으면 [새 요청 쓰기]를 눌러 주세요.",

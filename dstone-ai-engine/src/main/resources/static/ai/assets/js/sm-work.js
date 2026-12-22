@@ -149,7 +149,7 @@
 						el("td", {}, [Sm.statusTag(row.status, true), row.openQuestions ? el("span", { "class": "sm-muted", text: "  질문 " + row.openQuestions }) : null]),
 						el("td", { title: row.run ? "실행ID " + row.run.executionId : null }, [el("span", { text: runText(row.run) + " " }), approvalTag(row.run)]),
 						el("td", {}, [el("span", { text: Sm.time(row.updatedAt) }),
-							todo ? button("처리하기", function () { open(row.requestId); }, null) : null])]);
+							todo ? button("처리하기", function () { open(row.requestId); }, "plain") : null])]);
 				}))]);
 			var first = rows.filter(function (row) { return mine(row) && !isActive(row.run) && !row.assistBusy; })[0];
 			var banner = count && first
@@ -654,7 +654,7 @@
 		});
 		function show(index) {
 			buttons.forEach(function (node, i) {
-				node.className = i === index ? "" : "kn-plain";
+				node.className = i === index ? "kn-plain sm-tab-on" : "kn-plain";
 				node.setAttribute("aria-pressed", i === index ? "true" : "false");
 			});
 			Sm.fill(body, list[index][1]());

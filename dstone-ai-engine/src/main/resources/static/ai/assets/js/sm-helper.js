@@ -253,7 +253,8 @@ var DstoneSmHelper = (function () {
 					settings.onSend(area.value);
 				}
 			} });
-		var send = button(settings.waiting ? "답 기다리는 중" : "보내기", function () { settings.onSend(area.value); }, null, settings.waiting);
+		// 대표색은 화면의 지금 할 일에 양보한다. 보내기는 Enter로도 하므로 흰 바탕으로 둔다
+		var send = button(settings.waiting ? "답 기다리는 중" : "보내기", function () { settings.onSend(area.value); }, "plain", settings.waiting);
 		var node = el("div", { "class": "sm-composer" + (settings.waiting ? " sm-composer-wait" : "") }, (settings.above || []).concat([
 			area,
 			// 입력칸이 대화 창 폭을 다 쓰도록 단추는 아래 줄에 둔다

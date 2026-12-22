@@ -128,6 +128,8 @@
 .sm-note { background: var(--cs-primary-soft); border-radius: var(--cs-radius); padding: 10px 12px; margin: 10px 0; }
 .sm-warn { background: var(--cs-warning-soft); border-radius: var(--cs-radius); padding: 10px 12px; margin: 10px 0; }
 .sm-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+/* 고른 탭. 대표색 단추와 헷갈리지 않게 연한 바탕과 테두리만 쓴다 */
+.ai-body .sm-tabs button.sm-tab-on { background: var(--cs-primary-soft); border-color: var(--cs-primary); color: var(--cs-primary); font-weight: 700; }
 .sm-mobile-tabs { display: none; }
 
 /* ---------- 목록과 상세 ---------- */

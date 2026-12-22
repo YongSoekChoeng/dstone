@@ -448,7 +448,11 @@
 
 	function renderWrite() {
 		var tabs = el("div", { "class": "sm-tabs sm-mobile-tabs" }, [["chat", "대화"], ["draft", "요청서"]].map(function (one) {
-			return button(one[1], function () { state.tab = one[0]; render(); }, state.tab === one[0] ? null : "plain");
+			var tab = button(one[1], function () { state.tab = one[0]; render(); }, "plain");
+			if (state.tab === one[0]) {
+				tab.classList.add("sm-tab-on");
+			}
+			return tab;
 		}));
 		var questions = openQuestions().length ? el("div", { "class": "sm-warn sm-between" }, [
 			el("span", { text: "전산팀의 질문이 " + openQuestions().length + "건 있습니다." }),
