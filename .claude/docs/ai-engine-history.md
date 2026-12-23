@@ -262,6 +262,11 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - step name 앞 번호를 `구간번호-구간 안 순서-`(예: `13-4-동작 검증(행동별)`)로 다시 매겼다. 구간 안 순서는 본 흐름 뒤에 되돌아와 고치는 step이 온다.
 - 남은 일: 디자이너의 [검사]·[저장]이 하는 이름 앞 순번 맞추기(`numberStepNames`, 앞 번호 한 겹만 떼고 전체 한 줄 번호를 붙임)는 이 모양을 모른다. 이 Workflow를 디자이너에서 저장하면 이름이 다시 바뀐다.
 
+## 2026-12-23 sm-workflow 4.19.2 (동작 변화 없음)
+
+- 개발완료 승인(step19)의 [설계 수정]·[요구사항 수정] 선택 카드에 설명을 더했다. 설계 수정은 설계 승인, 요구사항 수정은 영향도 분석 승인과 설계 승인에서 설계자가 이어받고 현업에게는 가지 않는다.
+- 설계 승인(step13)의 [영향도 수정]·[요구사항 수정] 카드에도 같은 설명을 더했다. 둘 다 영향도 분석 승인을 거쳐 설계를 새로 쓰고 이 승인으로 돌아온다.
+
 ## 2026-12-22 미사용 정리와 sm-workflow 4.19.1 (동작 변화 없음)
 
 - 지운 정의: Workflow `sm-scenario-run`(시험 `SmScenarioRunTest`만 썼음), `test-workflow`와 그 Agent 둘(`input-check-agent`, `test-supervisor-agent`, 서로만 참조).
