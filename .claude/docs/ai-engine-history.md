@@ -274,6 +274,12 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - sm-workflow 4.19.1: 지운 Workflow를 가리키던 머리 주석만 고침.
 - 같은 날 이어서(시험에서만 쓰던 사본과 안 부르던 Tool): 지운 사본은 `AgentRegistry.isAllowed`(시험은 `isAllowedIn`으로), `DataLogic.check`(시험은 `checkAll`+`checkResult`로), `SandboxPaths.shift`(시험은 `shiftRaw`로), `SandboxArtifact.unguarded`와 WAR 안 클래스·Oracle 스위치 훑기(시험은 풀린 lib 폴더에 `unguardedJars`로). 시험이 보던 경우는 그대로 옮겼다. 지운 Tool은 `FileSetTool.readItemFiles`, `DataTool.countUp`(step의 `limit`이 대신함, 계산은 `DataLogic.countUp`이 엔진 안에서 계속 씀), `DateTimeTool.getToDate`. 정의·`application.yml`에서 부르는 곳이 없음을 지우기 직전에 다시 확인했다.
 
+## 2026-12-24 sm-workflow 4.21.1 (동작 변화 없음)
+- 4.19.2에서 빠졌던 영향도 분석 승인(step09)의 [영향도 수정]·[영향도 재분석]·[요구사항 수정] 카드에도 언제 고르는지와 누가 이어받는지 설명을 더했다. 셋 다 이 승인으로 돌아와 설계자가 다시 확인하고, 현업에게는 가지 않는다.
+- 리뷰 불통과 처리(step06)는 카드 설명이 하나도 없었다. 네 카드 모두에 더했다. [중지]·[실패] 카드 설명은 모든 승인에서 같은 문장으로 맞췄다. 이제 모든 승인의 모든 결정에 `hints`가 있다.
+- 화면(`sm-run.js`): '고칠 것이 있음' 카드는 `fix-decisions`의 짧은 제목만 보이고 `hints`는 보이지 않았다. 4.19.2에서 넣은 설명이 화면에 안 나온 진짜 이유다(정의 묶음 고정 때문만이 아니었다). 이제 제목 아래에 `hints`를 보인다. 그만두는 결정은 점선 아래 작은 카드였는데, 다른 카드와 같은 모양으로 '작업을 그만두려면' 묶음에 둔다.
+- [영향도 재분석]은 소스부터 다시 조사해 가장 오래 걸린다(12-24 재분석 한 번이 약 7분). 분석서 전체를 믿기 어려울 때만 고르고, 질문에 답하거나 일부만 고칠 때는 [승인(설계진행)]·[영향도 수정]·[요구사항 수정]을 고르도록 안내했다.
+
 ## 2026-12-23 '중지'를 실패가 아니라 '종료'로 (sm-workflow 4.21.0)
 - 승인에서 [중지]를 고른 실행과, SM 화면이 검토용 실행을 끝낼 때(같은 결정)가 `FAILED`로 남아 고장처럼 보였다.
 - 흐름을 끝내는 예약어에 `STOP`을 더했다. 상태는 `CANCELLED`, 화면 이름은 '종료'. 실패처럼 멈춘 step부터 다시 실행·되감기할 수 있고, 프로젝트 리비전 보관 기간도 실패와 같다.

@@ -1306,7 +1306,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		function processLines(route, outcome) {
 			var fix = fixes[route];
 			if (isStopOutcome(outcome)) {
-				return ["작업을 여기서 끝냅니다.", "만든 문서는 남습니다."];
+				return [hints[route] || "작업을 여기서 끝냅니다.", hints[route] ? "" : "만든 문서는 남습니다."];
 			}
 			if (!fix) {
 				var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); });
@@ -1345,16 +1345,17 @@ document.addEventListener("DOMContentLoaded", function () {
 			} });
 			var body;
 			if (fix) {
-				// 고치는 결정은 결정 이름, 사용자 말 설명, 바뀌는 문서를 차례로 보입니다. 긴 설명은 ? 풍선도움말에 둡니다
+				// 고치는 결정은 결정 이름, 사용자 말 제목, 이 승인에서의 설명(정의의 hints), 바뀌는 문서를 차례로 보입니다
 				body = [el("b", {}, [route + " ", recommended ? el("span", { "class": "sm-tag sm-tag-warn", text: "추천" }) : null, tip(route, outcome)]),
 					el("span", { "class": "sm-fit-note", text: "적은 답을 반영하려면 이것을 고르세요" }),
 					el("span", { text: fix.title }),
+					hints[route] ? el("span", { "class": "sm-muted", text: hints[route] }) : null,
 					chips(route),
 					recommended && advice.reason ? el("span", { "class": "sm-advice", text: advice.reason }) : null];
 			} else {
 				body = [el("b", {}, [route + " ", tip(route, outcome)]),
 					el("span", { "class": "sm-muted", text: hints[route] || (stop ? "작업을 여기서 끝냅니다." : outcome.kind === "END" ? "작업을 마칩니다." : "") }),
-					stop ? null : el("span", { "class": "sm-path" }, outcomeLines(outcome))];
+					el("span", { "class": "sm-path" }, outcomeLines(outcome))];
 			}
 			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") + (recommended ? " sm-choice-rec" : ""), "data-route": route }, [radio, el("span", { "class": "sm-choice-body" }, body)]);
 		}
@@ -1368,8 +1369,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			return members.length ? [el("div", { "class": "sm-choice-group", text: title })].concat(members.map(card)) : [];
 		}
 		function drawCards() {
+			// 그만두는 결정도 다른 결정과 같은 모양의 카드로, 맨 아래 묶음에 둡니다
 			Sm.fill(list, (fixRoutes.length ? group("이대로 진행", proceeds).concat(group("고칠 것이 있음", fixRoutes)) : proceeds.map(card))
-				.concat(stops.length ? [el("div", { "class": "sm-choice-stops" }, [el("span", { "class": "sm-muted", text: "작업을 그만두려면" })].concat(stops.map(card)))] : []));
+				.concat(group("작업을 그만두려면", stops)));
 		}
 		function drawComment() {
 			var chosen = routes.indexOf(input.choice) >= 0 ? outcomeOf(pending, input.choice) : null;

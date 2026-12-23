@@ -371,8 +371,6 @@
 .sm-out-loop { color: var(--cs-warning, #b45309); }
 .sm-out-back { color: var(--cs-primary); }
 .sm-out-stop { color: var(--cs-danger); }
-.sm-choice-stops { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--cs-border-strong); }
-.sm-choice-stops .sm-choice { padding: 6px 12px; }
 .sm-comment-need textarea { border-color: var(--cs-warning, #b45309); background: var(--cs-warning-soft); }
 .sm-send-summary { color: var(--cs-muted); font-size: 13px; }
 .sm-send-right { display: inline-flex; align-items: center; gap: 14px; }
