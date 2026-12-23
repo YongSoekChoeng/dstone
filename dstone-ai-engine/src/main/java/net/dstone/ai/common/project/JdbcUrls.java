@@ -3,7 +3,7 @@ package net.dstone.ai.common.project;
 /**
  * <pre>
  * JDBC 주소를 비교하는 도우미입니다.
- * 엔진 자신의 DB(dstone_ai: 실행 기록, 평가 정답)를 Agent의 DB 조회나 평가 DB 초기화가 건드리지 않게 할 때 씁니다(엔진개선 설계 5.7).
+ * 엔진 자신의 DB(dstone_ai: 실행 기록)를 Agent의 DB 조회가 건드리지 않게 할 때 씁니다.
  * log4jdbc 감싸기, ?옵션·;옵션, 127.0.0.1/localhost 표기 차이는 무시합니다.
  * </pre>
  */

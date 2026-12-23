@@ -13,7 +13,7 @@
 <h2><a href="00.index.html">dstone-ai-engine 이해 가이드</a></h2>
 <input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
 <div id="hits"></div>
-<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="13.sm-workflow-node-guide.html">13 sm-workflow 노드별 해설</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="16.engine-improve.html">16 엔진개선(반복 평가)</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="13.sm-workflow-node-guide.html">13 sm-workflow 노드별 해설</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
 </nav>
 <main>
 <h1>01 시스템 개요</h1>
@@ -21,7 +21,7 @@
 <h2 id="what">무엇을 하는 시스템인가</h2>
 <p>업무 흐름을 파일로 정의하면 엔진이 그대로 실행합니다. 회사 업무에 빗대면 <b>Workflow는 업무 절차서</b>, <b>Step은 절차의 한 단계</b>, <b>Agent는 그 단계를 맡은 담당자</b>(역할 설명과 답 양식을 가진 LLM), <b>Tool은 담당자가 쓰는 도구</b>입니다. 순서를 정하는 사람은 LLM이 아니라 Java입니다.</p>
 <p>모듈 위치: <code>dstone-ai-engine/</code> (Maven JAR, 루트 패키지 <code>net.dstone.ai</code>, 포트 8081, 공용 라이브러리 <code>dstone-common</code>에 의존). 지식 검색은 별도 모듈 <code>dstone-knowledge</code>를 HTTP로 부릅니다.</p>
-<table><tr><th>main 패키지</th><th>main 클래스 파일</th><th>main 줄 수</th><th>테스트 파일</th><th>CORE / IMPORTANT / INFRA / SUPPORT</th></tr><tr><td>64</td><td>269</td><td>62,288</td><td>137</td><td>21 / 45 / 31 / 172</td></tr></table>
+<table><tr><th>main 패키지</th><th>main 클래스 파일</th><th>main 줄 수</th><th>테스트 파일</th><th>CORE / IMPORTANT / INFRA / SUPPORT</th></tr><tr><td>61</td><td>247</td><td>58,182</td><td>127</td><td>21 / 42 / 31 / 153</td></tr></table>
 <h2 id="arch">전체 구조</h2>
 <div class="diagram"><pre class="mermaid">flowchart TB
   subgraph client["사용자"]
@@ -30,8 +30,8 @@
   end
   subgraph engine["dstone-ai-engine :8081"]
     FIL["필터: ConsoleLogin, ApiKeyAuth, RateLimit, SmApiGuard"]
-    API["api.controller · sm.api · improve.bench"]
-    SVC["api.service · sm.* · improve.*"]
+    API["api.controller · sm.api"]
+    SVC["api.service · sm.*"]
     WF["runtime.workflow&lt;br/&gt;WorkFlowExecutor"]
     STEP["runtime.step&lt;br/&gt;5종 StepExecutor"]
     AG["runtime.agent&lt;br/&gt;AgentExecutor + 가드 + Advisor"]
@@ -72,7 +72,6 @@
 <tr><td><code>common</code></td><td>정의 record, 검증 registry, 설정, Advisor, 표현식, 보안</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/registry/WorkFlowRegistry.java">WorkFlowRegistry</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/config/ConfigTool.java">ConfigTool</a></td></tr>
 <tr><td><code>tools</code></td><td>LLM과 TOOL step이 쓰는 도구</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/FileTool.java">FileTool</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbQueryTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/db/DbQueryTool.java">DbQueryTool</a></td></tr>
 <tr><td><code>sm</code></td><td>SM 업무 요청 화면(엔진 위에 얹은 업무)</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/api/SmController.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/api/SmController.java">SmController</a></td></tr>
-<tr><td><code>improve</code></td><td>반복 평가, 채점, 실패 분석</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchRunner.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchRunner.java">BenchRunner</a></td></tr>
 </table>
 <p>세부 패키지별 설명은 <a href="03.package-class-map.html">03 패키지·클래스 맵</a>에 있습니다.</p>
 <h2 id="entry">입구(Entry Point)</h2>
@@ -86,7 +85,6 @@
 <tr><td>프로젝트·리비전</td><td><code>/api/ai/projects</code></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/controller/ProjectController.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/controller/ProjectController.java">ProjectController</a></td></tr>
 <tr><td>재현테스트</td><td><code>/api/ai/replay</code></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/api/controller/ReplayController.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/api/controller/ReplayController.java">ReplayController</a></td></tr>
 <tr><td>SM 업무 요청</td><td><code>/console/sm/**</code></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/api/SmController.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/api/SmController.java">SmController</a></td></tr>
-<tr><td>엔진개선(평가)</td><td><code>/console/management/improve/**</code></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchConfigController.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchConfigController.java">BenchConfigController</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchRunController.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/improve/bench/BenchRunController.java">BenchRunController</a></td></tr>
 <tr><td>로그인·사용자 관리</td><td><code>/console/**</code> (dstone-common)</td><td><code>net.dstone.common.web.console</code></td></tr>
 <tr><td>기동 후 작업</td><td><code>ApplicationReadyEvent</code></td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionRecovery.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/execution/WorkFlowExecutionRecovery.java">WorkFlowExecutionRecovery</a></td></tr>
 </table>

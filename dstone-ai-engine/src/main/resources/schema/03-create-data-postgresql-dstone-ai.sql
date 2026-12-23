@@ -45,9 +45,6 @@ INSERT INTO ai_management_menu (MENU_ID, PARENT_ID, MENU_NAME, URL, ICON, SORT_O
     ('WF_TEST',     'ADMIN', 'Workflow 테스트',     '/ai/workflow/workflow.html',          'play',      91, 'Y', 'N'),
     ('WF_EXEC',     'ADMIN', 'Workflow 실행관리',   '/ai/admin/workflow/workflow.html',    'list',      92, 'Y', 'N'),
     ('WF_DESIGNER', 'ADMIN', 'Workflow 디자이너',   '/ai/designer/designer.html',          'flow',      93, 'Y', 'N'),
-    ('IMPROVE',     'ADMIN', '엔진개선',            NULL,                                  NULL,        94, 'Y', 'N'),
-    ('IM_TASK',     'IMPROVE', '평가 과제',         '/ai/admin/improve/task.html',         'list',      941, 'Y', 'N'),
-    ('IM_BENCH',    'IMPROVE', '반복 평가',         '/ai/admin/improve/bench.html',        'list',      942, 'Y', 'N'),
     ('MG_USER',     'ADMIN', '사용자관리',          '/ai/admin/management/user.html',      'user',      95, 'Y', 'N'),
     ('MG_GROUP',    'ADMIN', '사용자그룹관리',      '/ai/admin/management/group.html',     'user',      96, 'Y', 'N'),
     ('MG_MENU',     'ADMIN', '메뉴관리',            '/ai/admin/management/menu.html',      'list',      97, 'Y', 'N'),
@@ -69,16 +66,3 @@ ON CONFLICT DO NOTHING;
 INSERT INTO ai_management_group_user (GROUP_ID, USER_ID) VALUES
     ('ADMIN', 'admin')
 ON CONFLICT DO NOTHING;
-
--- 엔진개선: 실패 분류 코드(FIX_KIND는 이 분류가 기본으로 가는 길)
-INSERT INTO AI_IMPROVE_CATEGORY (CATEGORY_CD, NAME, FIX_KIND, DESCRIPTION) VALUES
-    ('ENGINE',        '엔진이 보장해야 할 것',       'ENGINE_REPORT', '저장, 횟수, 재시도, 값 전달처럼 코드로 보장할 수 있는 것이 빠짐'),
-    ('CHECK',         '확인 항목·채점의 결함',       'ENGINE_REPORT', '개발 결과가 아니라 확인 항목이나 채점이 틀림'),
-    ('INPUT',         '필요한 정보를 못 받음',       'DEFINITION',    'with 입력이나 TOOL step이 넘겨야 할 정보가 빠짐'),
-    ('TOOL',          '도구의 문제',                 'ENGINE_REPORT', '범용 Tool이 쓰기 불편하거나 결과가 틀림'),
-    ('WORKFLOW',      'Workflow 구조',               'DEFINITION',    '성격이 다른 일을 한 Agent가 하거나 확인 step이 없음'),
-    ('SKILL',         '여러 Agent가 같이 쓸 방법',   'DEFINITION',    '기술·방법 지식이 Skill에 없음'),
-    ('SKILL_PROJECT', '프로젝트 지식',               'LEARNING',      '이 프로젝트의 관례·코드값·채번 위치를 몰라 틀림'),
-    ('MODEL',         '모델 능력',                   'NONE',          '정보와 지시가 충분한데 모델이 못 함'),
-    ('PROMPT',        '프롬프트의 판단 기준',        'DEFINITION',    '판단 기준이 모호해 Agent가 다른 쪽을 고름')
-ON CONFLICT (CATEGORY_CD) DO NOTHING;

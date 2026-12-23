@@ -1211,7 +1211,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		for (Map.Entry<String, DbConnectionSetting> entry : configured.entrySet()) {
 			result.putIfAbsent(entry.getKey(), entry.getValue());
 		}
-		// 엔진 자신의 DB(실행 기록, 평가 정답)는 프로젝트나 설정에 잘못 등록돼 있어도 열지 않는다(엔진개선 설계 5.7)
+		// 엔진 자신의 DB(실행 기록)는 프로젝트나 설정에 잘못 등록돼 있어도 열지 않는다
 		String own = this.environment.getProperty("spring.datasource.url");
 		Iterator<Map.Entry<String, DbConnectionSetting>> owned = result.entrySet().iterator();
 		while (owned.hasNext()) {

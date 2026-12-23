@@ -187,15 +187,15 @@ public class TestServerService extends BaseObject implements StepEndListener {
 
 	/**
 	 * <pre>
-	 * 테스트 서버를 띄우고 반영합니다. TestServerService(Agent가 부르는 Tool)과 반복 평가(improve.bench)가 같이 씁니다.
+	 * 테스트 서버를 띄우고 반영합니다. Agent가 부르는 Tool(TestServerTool)이 씁니다.
 	 * </pre>
 	 *
-	 * @param key       서버를 구분하는 키. Tool은 실행 id(없으면 adhoc-프로젝트ID), 평가는 bench:{RUN_ID}:{TASK_ID}:{ROUND}
+	 * @param key       서버를 구분하는 키. 실행 id(없으면 adhoc-프로젝트ID)
 	 * @param projectId 프로젝트ID
 	 * @param revision  쓸 리비전(비우면 프로젝트의 현재 리비전)
 	 * @param overlayDir 개발 결과 폴더(없으면 비움)
 	 * @param deleteList 삭제 목록 파일(없으면 비움)
-	 * @param stepRef   Agent의 step이면 그 정보(TestServerRegistry에 열린 서버를 알림), 평가처럼 step 밖이면 null
+	 * @param stepRef   Agent의 step이면 그 정보(TestServerRegistry에 열린 서버를 알림), step 밖이면 null
 	 */
 	public Result startServer(String key, String projectId, String revision, String overlayDir, String deleteList, StepRef stepRef) {
 		Answer answer = new Answer();

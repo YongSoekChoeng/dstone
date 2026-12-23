@@ -130,7 +130,6 @@ docs/
 | [05.dstone-ai-engine/13.sm-workflow-node-guide.html](05.dstone-ai-engine/13.sm-workflow-node-guide.html) | `sm-workflow` 노드별 해설 — 승인 선택지, 자동 수정 한도, state 사전 |
 | [05.dstone-ai-engine/14.definition-api-operations.html](05.dstone-ai-engine/14.definition-api-operations.html) | 엔진 레퍼런스 — Workflow→Step→Agent→Tool, 정의 파일 키와 템플릿, API, `application.yml`, 운영 |
 | [05.dstone-ai-engine/15.workflow-run-path.html](05.dstone-ai-engine/15.workflow-run-path.html) | Workflow 한 번이 지나가는 길 — [실행]부터 종료까지 요청이 지나는 클래스와 순서 |
-| [05.dstone-ai-engine/16.engine-improve.html](05.dstone-ai-engine/16.engine-improve.html) | 엔진개선(반복 평가·학습·진화) 설명 |
 | [05.dstone-ai-engine/17.class-method-reference.html](05.dstone-ai-engine/17.class-method-reference.html) | 클래스·메소드 사전과 업무·기능 설명서 |
 | [06.dstone-knowledge/00.index.html](06.dstone-knowledge/00.index.html) | 이해 가이드 00~11 (HTML, 오프라인). 구조, 실행 흐름, 데이터 흐름, 확장·장애·변경 영향도, 복잡도 진단 |
 | [06.dstone-knowledge/dstone-knowledge.md](06.dstone-knowledge/dstone-knowledge.md) | Java 애플리케이션 정적 분석 · Knowledge Graph · RAG 데이터 생성 모듈 (0절에 그림으로 보는 안내) |

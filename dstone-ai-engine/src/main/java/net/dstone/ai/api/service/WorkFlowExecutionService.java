@@ -144,7 +144,7 @@ public class WorkFlowExecutionService extends BaseService {
 
 	/**
 	 * <pre>
-	 * submitAsync()와 같지만, 지정한 정의 묶음으로 돌립니다. 평가와 후보 시험이 현재 등록된 정의와 다른 묶음으로 돌릴 때 씁니다.
+	 * submitAsync()와 같지만, 지정한 정의 묶음으로 돌립니다. 현재 등록된 정의와 다른 묶음(후보 정의 등)으로 돌릴 때 씁니다.
 	 * Workflow는 그 묶음에서 찾고, 실행은 끝날 때까지 그 묶음을 씁니다.
 	 * </pre>
 	 *

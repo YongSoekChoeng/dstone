@@ -13,7 +13,7 @@
 <h2><a href="00.index.html">dstone-ai-engine 이해 가이드</a></h2>
 <input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
 <div id="hits"></div>
-<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="13.sm-workflow-node-guide.html">13 sm-workflow 노드별 해설</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="16.engine-improve.html">16 엔진개선(반복 평가)</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="13.sm-workflow-node-guide.html">13 sm-workflow 노드별 해설</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
 </nav>
 <main>
 <h1>11 복잡도·이해도 진단</h1>
@@ -100,7 +100,7 @@ if (count &gt; limit) {
 <tr><td>AgentExecutor, AgentRegistry, ConfigTool, DefinitionSet, DefinitionSetStore, DefinitionSets, FileTool, ReplayGate, RereadGuardCallback, SubAgentToolCallback, ToolCallGate, WorkFlowRegistry</td><td>12개 클래스가 하나의 순환에 묶여 있습니다.</td></tr>
 <tr><td>FrontendBuild ↔ ProjectBuildService ↔ ProjectStore</td><td>3개 순환</td></tr>
 <tr><td>SmAttachmentService ↔ SmChatService ↔ SmRequestService</td><td>3개 순환</td></tr>
-<tr><td>SmAccessPolicy ↔ SmRunService, ExecutionMetricStore ↔ ExecutionMetrics, ScreenCheck ↔ StaticCheckTool, CheckContext ↔ CheckEngine, ReasoningStripAdvisor ↔ RunawayRetryAdvisor</td><td>2개 순환</td></tr>
+<tr><td>SmAccessPolicy ↔ SmRunService, ExecutionMetricStore ↔ ExecutionMetrics, ScreenCheck ↔ StaticCheckTool, ReasoningStripAdvisor ↔ RunawayRetryAdvisor</td><td>2개 순환</td></tr>
 <tr><td>StepDefinition ↔ 다섯 step 정의(Agent·Supervisor·Router·Tool·Approval)</td><td>6개 순환이지만 sealed 선언이라 서로 아는 것이 맞아 문제로 보지 않습니다.</td></tr>
 <tr><td>패키지 <code>common ↔ runtime</code>, <code>runtime ↔ tools</code></td><td>기반 계층이 실행 계층을 앎(<code>common</code>→<code>runtime</code> 24쌍, <code>tools</code>→<code>runtime</code> 23쌍)</td></tr>
 </table>

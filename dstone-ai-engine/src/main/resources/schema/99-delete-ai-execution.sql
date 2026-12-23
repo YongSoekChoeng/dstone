@@ -8,8 +8,7 @@ Workflow 실행 데이터 삭제 (dstone_ai 데이터베이스에서 실행)
   psql -h localhost -U dstone_ai -d dstone_ai -v ON_ERROR_STOP=1 -f 99-delete-ai-execution.sql
 
 지우는 것
-  AI_WORKFLOW_EXECUTION과 step 기록·파일 목록·지표, AI_SM_RUN, AI_SM_ASSIST_MESSAGE(그 실행에서 오간 대화),
-  AI_IMPROVE_FAILURE, AI_BENCH_RUN_TASK와 그 채점 결과
+  AI_WORKFLOW_EXECUTION과 step 기록·파일 목록·지표, AI_SM_RUN, AI_SM_ASSIST_MESSAGE(그 실행에서 오간 대화)
   v_request_id로 지울 때는 현업요청 검토 화면의 도우미 대화(AI_SM_ASSIST_MESSAGE 중 EXECUTION_ID가 '')도 지운다
 되돌리는 것
   본 실행(설계·개발)이 하나도 남지 않은 업무 요청은 상태를 확정(CONFIRMED)으로 되돌리고 이력을 남긴다.
@@ -60,22 +59,6 @@ BEGIN
     IF v_busy IS NOT NULL THEN
         RAISE EXCEPTION '아직 끝나지 않은 실행이 있습니다: %', v_busy;
     END IF;
-
-    -- 반복 평가: 채점 결과는 FK가 없어 RUN_TASK보다 먼저 지운다
-    DELETE FROM AI_BENCH_CHECK_RESULT C
-     USING AI_BENCH_RUN_TASK T
-     WHERE C.RUN_ID = T.RUN_ID AND C.TASK_ID = T.TASK_ID AND C.ROUND = T.ROUND
-       AND T.EXECUTION_ID = ANY (v_ids);
-    GET DIAGNOSTICS v_count = ROW_COUNT;
-    RAISE NOTICE 'AI_BENCH_CHECK_RESULT              : %', v_count;
-
-    DELETE FROM AI_BENCH_RUN_TASK WHERE EXECUTION_ID = ANY (v_ids);
-    GET DIAGNOSTICS v_count = ROW_COUNT;
-    RAISE NOTICE 'AI_BENCH_RUN_TASK                  : %', v_count;
-
-    DELETE FROM AI_IMPROVE_FAILURE WHERE EXECUTION_ID = ANY (v_ids);
-    GET DIAGNOSTICS v_count = ROW_COUNT;
-    RAISE NOTICE 'AI_IMPROVE_FAILURE                 : %', v_count;
 
     DELETE FROM AI_SM_ASSIST_MESSAGE WHERE EXECUTION_ID = ANY (v_ids);
     GET DIAGNOSTICS v_count = ROW_COUNT;

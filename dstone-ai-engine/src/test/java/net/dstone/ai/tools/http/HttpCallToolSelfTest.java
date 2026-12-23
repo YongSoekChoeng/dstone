@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** HTTP Tool이 엔진 자신(같은 컴퓨터의 server.port)을 부르지 못하는지 봅니다(엔진개선 설계 5.7). */
+/** HTTP Tool이 엔진 자신(같은 컴퓨터의 server.port)을 부르지 못하는지 봅니다. */
 class HttpCallToolSelfTest {
 
 	@Test
@@ -19,7 +19,7 @@ class HttpCallToolSelfTest {
 		env.setProperty("dstone.ai.tool.http.allowed-hosts[0]", "localhost");
 		ReflectionTestUtils.setField(tool, "environment", env);
 
-		assertThat(tool.isEngineItself(URI.create("http://localhost:8081/console/management/improve/projects"))).isTrue();
+		assertThat(tool.isEngineItself(URI.create("http://localhost:8081/console/management/users"))).isTrue();
 		assertThat(tool.isEngineItself(URI.create("http://127.0.0.1:8081/api/ai/workflow/executions"))).isTrue();
 		assertThat(tool.isEngineItself(URI.create("http://localhost:9090/app"))).as("테스트 서버 등 다른 포트는 괜찮다").isFalse();
 		assertThat(tool.isEngineItself(URI.create("http://example.com:8081/"))).isFalse();

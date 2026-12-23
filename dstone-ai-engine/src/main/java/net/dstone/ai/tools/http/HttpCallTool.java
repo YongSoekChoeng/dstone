@@ -119,7 +119,7 @@ public class HttpCallTool extends BaseObject {
 	/**
 	 * <pre>
 	 * 이 엔진 자신(같은 컴퓨터의 server.port)을 부르는지 봅니다. 화이트리스트에 있어도 거부합니다.
-	 * 엔진에는 실행 기록과 평가 정보가 있어 Agent가 읽으면 안 됩니다(엔진개선 설계 5.7).
+	 * 엔진에는 실행 기록이 있어 Agent가 읽으면 안 됩니다.
 	 * </pre>
 	 */
 	boolean isEngineItself(URI uri) {
