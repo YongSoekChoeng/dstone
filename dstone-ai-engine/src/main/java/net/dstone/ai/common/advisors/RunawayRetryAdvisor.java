@@ -22,6 +22,7 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
 
+import net.dstone.ai.runtime.metrics.GuardCounter;
 import net.dstone.ai.common.definition.agent.AgentDefinition;
 import net.dstone.common.utils.ConvertUtil;
 
@@ -195,6 +196,10 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	/** 작은 상한이 모자란 Agent 호출인가. 참이면 뒤 라운드는 작은 상한을 쓰지 않습니다 */
 	private boolean raised;
 
+	/** 버린 라운드를 세는 도구(없으면 null)와 가장 최근에 보낸 라운드에 걸린 시간 */
+	private GuardCounter counter;
+	private long lastElapsedMs;
+
 	/**
 	 * @param agentId 이 호출의 Agent id입니다(로그용).
 	 */
@@ -209,6 +214,24 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	public RunawayRetryAdvisor(String agentId, Integer softMaxTokens) {
 		this.agentId = agentId;
 		this.softMaxTokens = softMaxTokens;
+	}
+
+	/**
+	 * 버리고 다시 부른 라운드를 실행 지표에 센다고 알립니다(없으면 세지 않습니다).
+	 *
+	 * @param counter 세는 도구
+	 * @return 자기 자신
+	 */
+	public RunawayRetryAdvisor counter(GuardCounter counter) {
+		this.counter = counter;
+		return this;
+	}
+
+	/** 방금 받은 라운드를 버렸다고 셉니다. */
+	private void discard() {
+		if (this.counter != null) {
+			this.counter.discarded(this.lastElapsedMs);
+		}
 	}
 
 	@Override
@@ -227,6 +250,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		while (this.silentRetries < MAX_SILENT_RETRIES && isSilentStop(response == null ? null : response.chatResponse())) {
 			this.silentRetries++;
 			ChatClientRequest lastSent = this.lastSent;
+			this.discard();
 			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 생각만 하고 빈 답으로 끝난 라운드를 버리고 다시 부릅니다("
 				+ this.silentRetries + "/" + MAX_SILENT_RETRIES + ")");
 			LlmLoggerAdvisor.writeExtra("SILENT", discardedLog(this.agentId, response.chatResponse(), "STOP"));
@@ -235,6 +259,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		}
 		if (!this.proseRetried && isProseInsteadOfJson(chatClientRequest, response == null ? null : response.chatResponse())) {
 			this.proseRetried = true;
+			this.discard();
 			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] JSON 대신 글로 끝나 같은 대화로 한 번 다시 부릅니다");
 			String text = response.chatResponse().getResult().getOutput().getText();
 			String tail = text.length() <= REASONING_TAIL_CHARS ? text : "… " + text.substring(text.length() - REASONING_TAIL_CHARS);
@@ -277,6 +302,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 			if (!isLength(softResponse)) {
 				return soft;
 			}
+			this.discard();
 			// 작은 상한에 걸렸다. 이 라운드는 버린다. 반복이 보이지 않으면 생각의 끝을 붙여 원래 상한으로 보낸다.
 			// 깊게 생각하던 중이었을 수 있어 "생각은 짧게"는 붙이지 않는다.
 			boolean runaway = isRunaway(softResponse);
@@ -295,6 +321,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 				if (!isLength(calmResponse)) {
 					return calm;
 				}
+				this.discard();
 				LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 다시 부른 라운드도 작은 상한에 걸려 원래 상한으로 올립니다");
 				if (isRunaway(calmResponse)) {
 					LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, calmResponse));
@@ -321,6 +348,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 			return response;
 		}
 		this.runawayRetries++;
+		this.discard();
 		String reasoning = reasoningOf(response.chatResponse());
 		boolean looping = isRepetitive(reasoning);
 		String label = looping ? LOOP_LABEL : "버린 생각의 앞부분(참고)";
@@ -335,7 +363,10 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	/** 체인에 요청을 보내고, 보낸 요청을 적어 둡니다. */
 	private ChatClientResponse send(CallAdvisorChain chain, ChatClientRequest request) {
 		this.lastSent = request;
-		return chain.copy(this).nextCall(request);
+		long startedAt = System.currentTimeMillis();
+		ChatClientResponse response = chain.copy(this).nextCall(request);
+		this.lastElapsedMs = System.currentTimeMillis() - startedAt;
+		return response;
 	}
 
 	/**

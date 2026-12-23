@@ -212,7 +212,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 <div class="page">
 <header class="top">
   <h1>sm-workflow 개발자 가이드</h1>
-  <span class="meta">정의 <code style="background:#374151;color:#e5e7eb">sm-workflow.yml</code> version 4.19.0 · step 132개 · TOOL 100(분기 21 포함) · AGENT 25 · SUPERVISOR 1 · APPROVAL 6 · 구간 16개</span>
+  <span class="meta">정의 <code style="background:#374151;color:#e5e7eb">sm-workflow.yml</code> version 4.20.0 · step 132개 · TOOL 100(분기 21 포함) · AGENT 25 · SUPERVISOR 1 · APPROVAL 6 · 구간 16개</span>
   <nav class="tabs">
     <button data-tab="t1" class="on">한눈에 보기</button>
     <button data-tab="t2">step 지도·상세</button>
@@ -229,7 +229,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
   <p>고객의 운영 요청서 한 장(<code>00.request.md</code>)을 받아 <b>요구 명세 → 영향도 → 설계 → 개발 → 컴파일 → 동작 검증</b>까지 이어 가는 SM(운영 유지보수) 업무 Workflow다.
   고비마다 사람이 결정하고, 나머지는 엔진·Agent·Tool이 한다. 기본 결정은 <b>영향도 승인, 설계 승인, 개발완료 승인</b> 세 번이다. 명세 리뷰가 불통과일 때, 개발 DB에 DDL이 없을 때, 두 번 개발해도 바뀐 파일이 없을 때는 결정이 더해진다.</p>
   <p class="note">정의 파일: <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>(구간 상자는 <code>sm-workflow.layout.json</code>) · 노드별 긴 해설: <code>docs/05.dstone-ai-engine/13.sm-workflow-node-guide.html</code> · 엔진 전체: <code>docs/05.dstone-ai-engine/14.definition-api-operations.html</code>.
-  이 페이지의 step 카드와 From·To, 넘기는 값은 정의 파일 4.19.0 기준이다.</p>
+  이 페이지의 step 카드와 From·To, 넘기는 값은 정의 파일 4.20.0 기준이다.</p>
 </div>
 <div class="box">
   <h2>구간 16개와 맡은 역할</h2>
@@ -376,14 +376,15 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 </div>
 <div class="box">
   <h2>버전 이력(요약)</h2>
-  <p>정의는 지금 4.19.0이다. 큰 갈림만 적는다. 바뀐 내용과 이유, 실행 id와 측정은 <code>.claude/docs/ai-engine-history.md</code>의 sm-workflow 절과 <code>sm-workflow.yml</code> 머리 주석에 있다.</p>
+  <p>정의는 지금 4.20.0이다. 큰 갈림만 적는다. 바뀐 내용과 이유, 실행 id와 측정은 <code>.claude/docs/ai-engine-history.md</code>의 sm-workflow 절과 <code>sm-workflow.yml</code> 머리 주석에 있다.</p>
   <table class="grid"><tr><th>버전</th><th>바뀐 것</th></tr>
   <tr><td>3.13.0</td><td>요청하지 않은 동작 변화 확인(10 구간) 추가</td></tr>
   <tr><td>4.0.0 ~ 4.3.0</td><td>시나리오 따라가 보기(05 구간). 계획을 변경 대상 표와 구분 표 둘로 읽음, '요청한 결과' 관점 추가</td></tr>
   <tr><td>4.4.0</td><td>결정 필요 사항을 항목(<code>decisions.json</code>)으로 관리</td></tr>
   <tr><td>4.12.0 ~ 4.13.0</td><td>순서표 줄의 구분(준비 / 확인), PASS 판정 다시 보기</td></tr>
   <tr><td>4.14.0 ~ 4.18.0</td><td>동작 검증을 행동별 호출과 나머지 호출로 나눔, 확인용 데이터 <code>dbWrite</code>와 기록·재생(<code>replayChecks</code>), 판정 없는 기준 채우기, '회귀만' 후보를 확인 대상으로 구조화</td></tr>
-  <tr><td>4.19.0</td><td>구간을 역할(현업·PM·설계자·개발자)별 16개로 재편, 흐름 순번을 구간번호-순서로 다시 매김(동작 변화 없음)</td></tr></table>
+  <tr><td>4.19.0</td><td>구간을 역할(현업·PM·설계자·개발자)별 16개로 재편, 흐름 순번을 구간번호-순서로 다시 매김(동작 변화 없음)</td></tr>
+  <tr><td>4.20.0</td><td>요청하지 않은 동작 변화 확인(10-2~10-4)을 뒤에서 돌림. 연결선은 그대로이고, 바뀐 코드 읽기·확인하지 못함 표시·동작 검증(나머지)·개발완료 승인 앞에서 결과를 기다림</td></tr></table>
 </div>
 </main>
 
@@ -1246,6 +1247,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 <div class="card k-AGENT" id="step127" data-q="step127 10-2-요청하지 않은 동작 변화 확인 sm-side-effect-check-agent `sm-side-effect-check-agent`가 바뀐 기존 코드의 경우마다 전과 후를 따져, 요청하지 않았는데 달라지는 동작을 찾는다. 코드는 고치지 않는다.">
 <div class="ch"><span class="badge k-AGENT">AGENT</span><span class="sid">step127</span><span class="sname">10-2-요청하지 않은 동작 변화 확인</span><span class="tgt">sm-side-effect-check-agent</span></div>
 <div class="what"><code>sm-side-effect-check-agent</code>가 바뀐 기존 코드의 경우마다 전과 후를 따져, 요청하지 않았는데 달라지는 동작을 찾는다. 코드는 고치지 않는다.</div>
+<ul class="more"><li>이 step부터 10-4까지는 뒤에서 돈다(<code>settings.background</code>). 본 흐름은 바로 10-5로 가고, 결과는 동작 검증(나머지)이나 개발완료 승인 앞에서 기다려 받는다. 그래서 실행 이력에는 기다린 자리에 적힌다.</li></ul>
 <ul class="more"><li>요청서·명세·검증 기준은 모두 '요청한 것'에서 출발해서, 새 분기가 기존 조건 앞에 놓여 빼 두던 대상까지 바뀌는 것을 못 본다. 이 step이 그 빈틈을 본다.</li></ul>
 <div class="meta">save <code>sideEffect</code> · saveError <code>sideEffectError</code></div>
 <div class="go in"><b class="dir">From</b><ul><li><a class="chip k-ROUTE" href="#step126" title="10-1-개발이 바꾼 기존 코드 읽기">10-1 개발이 바꾼 기존 코드 읽기 <small>step126</small></a><span class="via">changed</span></li></ul></div>

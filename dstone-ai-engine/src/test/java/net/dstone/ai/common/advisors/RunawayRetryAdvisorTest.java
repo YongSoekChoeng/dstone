@@ -11,6 +11,11 @@ import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
+import org.mockito.Mockito;
+
+import net.dstone.ai.runtime.metrics.ExecutionMetrics;
+import net.dstone.ai.runtime.metrics.GuardCounter;
+import net.dstone.ai.runtime.tool.StepRef;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -52,6 +57,17 @@ public class RunawayRetryAdvisorTest {
 		public CallAdvisorChain copy(CallAdvisor after) {
 			return this;
 		}
+	}
+
+	@Test
+	void 버리고_다시_부른_라운드는_지표에_버림으로_센다() {
+		ExecutionMetrics metrics = Mockito.mock(ExecutionMetrics.class);
+		GuardCounter counter = new GuardCounter(metrics, new StepRef("e1", "step01"), "a");
+		FakeChain chain = new FakeChain(List.of(runaway(), toolCall()));
+
+		new RunawayRetryAdvisor("a").counter(counter).adviseCall(request(), chain);
+
+		Mockito.verify(metrics).discarded(Mockito.eq(new StepRef("e1", "step01")), Mockito.eq("a"), Mockito.anyLong());
 	}
 
 	private static ChatResponse runaway() {

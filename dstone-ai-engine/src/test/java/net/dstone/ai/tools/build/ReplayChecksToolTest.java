@@ -176,11 +176,11 @@ public class ReplayChecksToolTest {
 
 	@Test
 	void 기본_대기_시간을_거는_코드가_기록_코드_앞에_붙고_끝에_되돌린다() throws Exception {
-		this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, this.context);
+		this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, null, this.context);
 		String code = this.codeInputs.get(1);
 		int set = code.indexOf("page.setDefaultTimeout(5000)");
 		assertThat(set).isGreaterThanOrEqualTo(0);
-		assertThat(set).isLessThan(code.indexOf("page.on('dialog'"));
+		assertThat(set).isLessThan(code.indexOf("const __answers"));
 		assertThat(set).isLessThan(code.indexOf("click()"));
 		assertThat(code).contains("finally").contains("page.setDefaultTimeout(30000)");
 		assertThat(code.lastIndexOf("page.setDefaultTimeout(30000)")).isGreaterThan(code.indexOf("click()"));
@@ -188,7 +188,7 @@ public class ReplayChecksToolTest {
 
 	@Test
 	void 기록을_차례로_모두_다시_실행하고_마지막_화면을_돌려준다() throws Exception {
-		Map<String, Object> result = this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, this.context);
+		Map<String, Object> result = this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, null, this.context);
 		assertThat(result.get("found")).isEqualTo(true);
 		assertThat(result.get("ok")).isEqualTo(true);
 		assertThat(result.get("failedAt")).isNull();
@@ -202,8 +202,8 @@ public class ReplayChecksToolTest {
 		assertThat(this.calledTools).containsExactly("browser_run_code_unsafe", "browser_run_code_unsafe", "browser_snapshot");
 		assertThat(this.codeInputs.get(0)).contains("async (page) =>").contains("http://localhost:46627/home").doesNotContain("{{testServer}}");
 		// 대화 상자 응답은 그 앞 조작의 코드 안에 먼저 걸린다
-		assertThat(this.codeInputs.get(1)).contains("page.on('dialog'").contains("\\\"accept\\\":true");
-		assertThat(this.codeInputs.get(1).indexOf("page.on('dialog'")).isLessThan(this.codeInputs.get(1).indexOf("click()"));
+		assertThat(this.codeInputs.get(1)).contains("window.confirm").contains("\\\"accept\\\":true");
+		assertThat(this.codeInputs.get(1).indexOf("const __answers")).isLessThan(this.codeInputs.get(1).indexOf("click()"));
 		assertThat(stepsOf(result).get(3)).containsEntry("kind", "dialog").containsEntry("ok", true);
 		// 이번 재생이 이 항목의 기록으로 다시 적힌다(쓰기는 dbWrite가 적으므로 이 시험에서는 mock이라 없음)
 		assertThat(kinds(this.registry.records(List.of(this.alias)))).containsExactly("browser", "browser", "dialog", "read");
@@ -213,7 +213,7 @@ public class ReplayChecksToolTest {
 	void 중간에_실패하면_거기서_멈추고_뒤_단계는_실행하지_않는다() throws Exception {
 		this.codeAnswers.add("### Ran Playwright code\n```js\nok\n```");
 		this.codeAnswers.add("### Error\nlocator.click: Timeout 5000ms exceeded.\n### Ran Playwright code\n```js\nx\n```");
-		Map<String, Object> result = this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, this.context);
+		Map<String, Object> result = this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, null, this.context);
 		assertThat(result.get("ok")).isEqualTo(false);
 		assertThat(result.get("failedAt")).isEqualTo(3);
 		assertThat(stepsOf(result)).hasSize(3);
@@ -230,7 +230,7 @@ public class ReplayChecksToolTest {
 		records.add(entry("read", "B-07", "sql", "SELECT * FROM 없는테이블", "maxRows", 3));
 		records.add(entry("write", "B-07", "sql", "UPDATE t SET c = 1 WHERE id = 1", "rows", "1"));
 		records.add(entry("browser", "B-07", "tool", "browser_navigate", "code", "await page.goto('" + TestServerRegistry.SERVER_TOKEN + "/home');"));
-		Map<String, Object> result = this.tool.replayChecks(this.file(records), "B-07", "P", null, this.context);
+		Map<String, Object> result = this.tool.replayChecks(this.file(records), "B-07", "P", null, null, this.context);
 		assertThat(result.get("ok")).isEqualTo(false);
 		List<Map<String, Object>> steps = stepsOf(result);
 		assertThat(steps).hasSize(3);
@@ -249,7 +249,7 @@ public class ReplayChecksToolTest {
 		List<Map<String, Object>> applied = new ArrayList<Map<String, Object>>();
 		applied.add(done);
 		when(this.service.writes(anyString(), any())).thenReturn(applied);
-		Map<String, Object> result = this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, this.context);
+		Map<String, Object> result = this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, null, this.context);
 		assertThat(result.get("ok")).isEqualTo(true);
 		assertThat(stepsOf(result).get(0)).containsKey("skipped");
 		verify(this.db, never()).dbWrite(anyString(), anyString(), any());
@@ -261,7 +261,7 @@ public class ReplayChecksToolTest {
 		List<Map<String, Object>> records = new ArrayList<Map<String, Object>>();
 		records.add(entry("browser", "B-07", "tool", "browser_navigate", "code", "await page.goto('http://dev.example.com:8080/home');"));
 		records.add(entry("browser", "B-07", "tool", "browser_navigate", "code", "await page.goto(someUrl);"));
-		Map<String, Object> result = this.tool.replayChecks(this.file(records), "B-07", "P", null, this.context);
+		Map<String, Object> result = this.tool.replayChecks(this.file(records), "B-07", "P", null, null, this.context);
 		assertThat(result.get("failedAt")).isEqualTo(1);
 		assertThat((String) stepsOf(result).get(0).get("error")).contains("테스트 서버").contains("dev.example.com");
 		assertThat(this.codeInputs).isEmpty();
@@ -276,7 +276,7 @@ public class ReplayChecksToolTest {
 	void 재생할_수_없다고_표시된_단계에서_멈춘다() throws Exception {
 		List<Map<String, Object>> records = new ArrayList<Map<String, Object>>();
 		records.add(entry("browser", "B-07", "tool", "browser_type", "replayable", false, "reason", "비밀값"));
-		Map<String, Object> result = this.tool.replayChecks(this.file(records), "B-07", "P", null, this.context);
+		Map<String, Object> result = this.tool.replayChecks(this.file(records), "B-07", "P", null, null, this.context);
 		assertThat(result.get("failedAt")).isEqualTo(1);
 		assertThat((String) stepsOf(result).get(0).get("error")).contains("다시 실행할 수 없는");
 	}
@@ -286,20 +286,20 @@ public class ReplayChecksToolTest {
 		this.codeAnswers.add("THROW secret=pw1234");
 		List<Map<String, Object>> records = new ArrayList<Map<String, Object>>();
 		records.add(entry("browser", "B-07", "tool", "browser_type", "code", "await page.getByRole('textbox').fill('${secret:demo.testPassword}');"));
-		Map<String, Object> result = this.tool.replayChecks(this.file(records), "B-07", "P", null, this.context);
+		Map<String, Object> result = this.tool.replayChecks(this.file(records), "B-07", "P", null, null, this.context);
 		assertThat(result.get("failedAt")).isEqualTo(1);
 		assertThat(result.toString()).doesNotContain("pw1234");
 	}
 
 	@Test
 	void 기록이_없거나_서버가_없으면_그렇다고_돌려준다() throws Exception {
-		Map<String, Object> noRecord = this.tool.replayChecks(this.file(fullRecord()), "B-99", "P", null, this.context);
+		Map<String, Object> noRecord = this.tool.replayChecks(this.file(fullRecord()), "B-99", "P", null, null, this.context);
 		assertThat(noRecord.get("found")).isEqualTo(false);
 		assertThat((String) noRecord.get("message")).contains("기록이 없습니다");
-		Map<String, Object> noFile = this.tool.replayChecks(this.dir.resolve("none.json").toString(), "B-07", "P", null, this.context);
+		Map<String, Object> noFile = this.tool.replayChecks(this.dir.resolve("none.json").toString(), "B-07", "P", null, null, this.context);
 		assertThat(noFile.get("found")).isEqualTo(false);
 		when(this.service.endpoint(anyString(), any())).thenReturn(null);
-		Map<String, Object> noServer = this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, this.context);
+		Map<String, Object> noServer = this.tool.replayChecks(this.file(fullRecord()), "B-07", "P", null, null, this.context);
 		assertThat(noServer.get("found")).isEqualTo(false);
 		assertThat((String) noServer.get("message")).contains("테스트 서버가 없습니다");
 	}

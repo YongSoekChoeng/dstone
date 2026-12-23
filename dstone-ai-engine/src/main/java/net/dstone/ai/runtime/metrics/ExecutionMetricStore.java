@@ -16,7 +16,8 @@ import net.dstone.ai.common.biz.BaseDao;
  * ## 테이블정의
  *  <b>(AI_WORKFLOW_EXECUTION_METRIC - step·Agent별 지표)</b>
  *     EXECUTION_ID, STEP_ID, AGENT_ID(KEY)
- *     MODEL, CALLS, ROUNDS, PROMPT_TOKENS, COMPLETION_TOKENS, TOOL_CALLS, GUARD_HITS, ELAPSED_MS
+ *     MODEL, CALLS, ROUNDS, PROMPT_TOKENS, COMPLETION_TOKENS, TOOL_CALLS, GUARD_HITS, ELAPSED_MS,
+ *     MAX_ROUND_MS, SINGLE_TOOL_ROUNDS, REASONING_TOKENS, DISCARDED_ROUNDS, DISCARDED_MS
  * </pre>
  */
 @Repository
@@ -42,6 +43,11 @@ public class ExecutionMetricStore extends BaseDao {
 		param.put("toolCalls", Integer.valueOf(cell.toolCalls));
 		param.put("guardHits", Integer.valueOf(cell.guardHits));
 		param.put("elapsedMs", Long.valueOf(cell.elapsedMs));
+		param.put("maxRoundMs", Long.valueOf(cell.maxRoundMs));
+		param.put("singleToolRounds", Integer.valueOf(cell.singleToolRounds));
+		param.put("reasoningTokens", Long.valueOf(cell.reasoningTokens));
+		param.put("discardedRounds", Integer.valueOf(cell.discardedRounds));
+		param.put("discardedMs", Long.valueOf(cell.discardedMs));
 		this.sqlSessionCommon.insert(NS + "upsertMetric", param);
 	}
 

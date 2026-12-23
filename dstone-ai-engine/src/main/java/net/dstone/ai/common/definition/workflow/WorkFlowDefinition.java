@@ -106,8 +106,26 @@ public record WorkFlowDefinition(
 	 * @param maxIterations Workflow가 전체적으로 실행할 수 있는 step의 최대 횟수입니다.
 	 * @param onError       시스템 오류가 났을 때의 동작입니다. STOP만 적을 수 있습니다.
 	 * @param startTime     실행을 시작한 시각을 state에 넣을지입니다(save: state 이름, format: 날짜 모양).
+	 * @param background    본 흐름과 함께 뒤에서 돌릴 step 묶음들입니다(Background).
 	 */
-	public record Settings(Boolean checkpoint, Integer maxIterations, String onError, StartTime startTime) {
+	public record Settings(Boolean checkpoint, Integer maxIterations, String onError, StartTime startTime, List<Background> background) {
+	}
+
+	/**
+	 * <pre>
+	 * workflow.settings.background의 한 항목입니다. 본 흐름이 steps의 첫 step에 닿으면 묶음을 따로 돌리기 시작하고,
+	 * 본 흐름은 묶음이 끝나면 가려던 step으로 바로 갑니다. 묶음의 결과는 waitBefore의 step 직전에 기다렸다가 state에 넣습니다.
+	 * </pre>
+	 *
+	 * @param steps      잇달아 있는 step id들(순서대로)
+	 * @param waitBefore 이 step들을 시작하기 전에 묶음이 끝나기를 기다립니다
+	 */
+	public record Background(List<String> steps, List<String> waitBefore) {
+	}
+
+	/** 뒤에서 돌릴 step 묶음들입니다. 적지 않았으면 빈 목록입니다. */
+	public List<Background> backgrounds() {
+		return this.settings == null || this.settings.background() == null ? List.of() : this.settings.background();
 	}
 
 	/**
@@ -232,7 +250,7 @@ public record WorkFlowDefinition(
 		Map<String, Object> input = new java.util.LinkedHashMap<String, Object>();
 		input.put("paths", this.fileSets().get(setName));
 		return new ToolStepDefinition(stepId + READ_ID_SUFFIX, setName + " 읽기", READ_TOOL, input, setName, null, null, null
-			, null, null, null, null, null, null, null, null, null, null, null);
+			, null, null, null, null, null, null, null, null, null, null, null, null);
 	}
 
 	/**

@@ -1,0 +1,59 @@
+# settings.background 확인용 Workflow입니다(TOOL step만, LLM 비용 없음).
+# side와 sideAfter는 본 흐름(main)과 함께 뒤에서 돌고, 그 결과를 읽는 collect 직전에 기다립니다.
+# input에 SQL 문을 넣습니다. 문법이 틀리면 side가 실패하고, 실패 사유만 남긴 채 끝까지 갑니다.
+id: sample-background-wait
+version: 1.0.0
+description: 서로 기대지 않는 step을 뒤에서 함께 돌리는 것(settings.background) 확인용 Workflow.
+input: string
+settings:
+  maxIterations: 20
+  background:
+    - steps: [side, sideAfter]
+      waitBefore: [collect]
+state:
+  sideResult: side step의 결과
+  sideError: side step의 실패 사유
+  sideTime: sideAfter step의 결과
+  mainTime: main step의 결과
+  summary: collect step의 결과
+return:
+  side: ${state.sideResult:}
+  sideError: ${state.sideError:}
+  sideTime: ${state.sideTime:}
+  summary: ${state.summary}
+steps:
+
+  - id: side
+    type: TOOL
+    tool: validateSqlSyntax
+    with:
+      sql: ${input}
+    save: sideResult
+    saveError: sideError
+    next: sideAfter
+    onFailure: main
+
+  - id: sideAfter
+    type: TOOL
+    tool: getCurrentDateTime
+    save: sideTime
+    next: main
+    onFailure: main
+
+  - id: main
+    type: TOOL
+    tool: getCurrentDateTime
+    save: mainTime
+    next: collect
+    onFailure: FAIL
+
+  - id: collect
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.sideTime:}
+        - list: ${state.mainTime}
+    save: summary
+    next: END
+    onFailure: FAIL

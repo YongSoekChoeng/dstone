@@ -361,6 +361,33 @@ public sealed interface StepDefinition
 	}
 
 	/**
+	 * forEach 항목에서 항목 id를 읽을 칸 이름(idField)입니다. 적지 않았거나 forEach를 쓸 수 없는 종류(ROUTER/APPROVAL)면 null입니다.
+	 *
+	 * @param step 확인할 step
+	 */
+	static String idFieldOf(StepDefinition step) {
+		String idField;
+		switch (step) {
+			case AgentStepDefinition agent:
+				idField = agent.idField();
+				break;
+			case SupervisorStepDefinition supervisor:
+				idField = supervisor.idField();
+				break;
+			case ToolStepDefinition tool:
+				idField = tool.idField();
+				break;
+			case RouterStepDefinition router:
+				idField = null;
+				break;
+			case ApprovalStepDefinition approval:
+				idField = null;
+				break;
+		}
+		return idField;
+	}
+
+	/**
 	 * forEach의 dependsOn을 돌려줍니다. 적지 않았거나 forEach를 쓸 수 없는 종류(ROUTER/APPROVAL)면 null입니다.
 	 *
 	 * @param step 확인할 step

@@ -249,6 +249,31 @@ public final class WorkFlowContext {
 	 *
 	 * @param context 실행 컨텍스트
 	 */
+	/** 띄웠지만 아직 합치지 못한 묶음의 첫 step id 목록입니다. 없으면 빈 목록입니다. */
+	public static List<String> background(Map<String, Object> context) {
+		List<String> heads = new ArrayList<String>();
+		if (context.get(Context.BACKGROUND) instanceof List<?> list) {
+			for (Object head : list) {
+				heads.add(String.valueOf(head));
+			}
+		}
+		return heads;
+	}
+
+	/** 묶음을 띄웠다고(running=true) 또는 합쳤다고(false) 적습니다. */
+	public static void markBackground(Map<String, Object> context, String head, boolean running) {
+		List<String> heads = background(context);
+		heads.remove(head);
+		if (running) {
+			heads.add(head);
+		}
+		if (heads.isEmpty()) {
+			context.remove(Context.BACKGROUND);
+		} else {
+			context.put(Context.BACKGROUND, heads);
+		}
+	}
+
 	public static void clearArrival(Map<String, Object> context) {
 		context.remove(Context.ARRIVAL);
 	}

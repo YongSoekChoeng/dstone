@@ -3,7 +3,10 @@ package net.dstone.ai.common.advisors;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
+
+import com.openai.models.completions.CompletionUsage;
 
 import net.dstone.ai.runtime.metrics.ExecutionMetrics;
 import net.dstone.ai.runtime.tool.StepRef;
@@ -135,13 +138,15 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 		String roundTokens = "";
 		long prompt = 0;
 		long completion = 0;
+		long reasoning = 0;
 		if (response != null && response.getMetadata() != null && response.getMetadata().getUsage() != null) {
 			Usage usage = response.getMetadata().getUsage();
 			prompt = usage.getPromptTokens() == null ? 0 : usage.getPromptTokens().longValue();
 			completion = usage.getCompletionTokens() == null ? 0 : usage.getCompletionTokens().longValue();
 			this.promptTokens += prompt;
 			this.completionTokens += completion;
-			roundTokens = ", 입력 " + prompt + "토큰, 출력 " + completion + "토큰";
+			reasoning = reasoningTokensOf(usage);
+			roundTokens = ", 입력 " + prompt + "토큰, 출력 " + completion + "토큰" + (reasoning > 0 ? "(생각 " + reasoning + ")" : "");
 		}
 		if (this.metrics != null) {
 			// provider가 응답에 모델명을 담아 주면 그것을, 아니면 호출할 때 알려 준 이름(Agent의 모델, 없으면 provider 기본)을 씁니다.
@@ -149,7 +154,7 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 			if (response != null && response.getMetadata() != null && response.getMetadata().getModel() != null && !response.getMetadata().getModel().isBlank()) {
 				usedModel = response.getMetadata().getModel();
 			}
-			this.metrics.round(this.stepRef, this.agentId, usedModel, prompt, completion, requestedNames.size(), elapsedMs);
+			this.metrics.round(this.stepRef, this.agentId, usedModel, prompt, completion, reasoning, requestedNames.size(), elapsedMs);
 		}
 
 		String line = "dstone-ai-engine agent: agent[" + this.agentId + "] " + this.rounds + "회차 " + elapsedMs + "ms" + roundTokens
@@ -159,6 +164,15 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 		}
 		return line + "\ndstone-ai-engine agent: agent[" + this.agentId + "] 합계 - LLM " + this.rounds + "회, Tool " + this.toolCounts
 			+ ", 입력 " + this.promptTokens + "토큰, 출력 " + this.completionTokens + "토큰, " + (System.currentTimeMillis() - this.startedAt) + "ms";
+	}
+
+	/** provider가 알려 준 생각 토큰 수입니다(OpenAI 호환 응답의 completion_tokens_details.reasoning_tokens). 알 수 없으면 0입니다. */
+	static long reasoningTokensOf(Usage usage) {
+		if (!(usage.getNativeUsage() instanceof CompletionUsage nativeUsage) || !nativeUsage.completionTokensDetails().isPresent()) {
+			return 0;
+		}
+		Optional<Long> tokens = nativeUsage.completionTokensDetails().get().reasoningTokens();
+		return tokens.isPresent() ? tokens.get().longValue() : 0;
 	}
 
 	/** 모델이 Tool 요청과 함께 쓴 말(본문)을 로그 한 줄에 맞게 줄입니다. 말이 없으면 빈 글자입니다. 추론 글은 담기지 않는 본문만입니다. */

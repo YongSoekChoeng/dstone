@@ -35,7 +35,7 @@ public class CarryReasoningCharsTest extends WorkflowTestBase {
 	/** 정의 하나를 만들되 execution의 carryReasoningChars만 정합니다. */
 	private AgentDefinition agentWith(Integer carry) {
 		AgentDefinition base = this.agentRegistry.find("sample-basic-echo-agent");
-		AgentDefinition.Execution execution = new AgentDefinition.Execution(null, null, null, null, null, null, null, null, carry);
+		AgentDefinition.Execution execution = new AgentDefinition.Execution(null, null, null, null, null, null, null, null, carry, null, null);
 		return new AgentDefinition(base.id(), base.version(), base.role(), base.description(), base.model(), base.prompt(), base.input(), base.output(),
 			base.tools(), base.skills(), base.subAgents(), base.allowedCallers(), execution);
 	}

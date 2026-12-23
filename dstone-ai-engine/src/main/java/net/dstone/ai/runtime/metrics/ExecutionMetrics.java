@@ -40,7 +40,16 @@ public class ExecutionMetrics extends BaseObject implements StepEndListener {
 		public long completionTokens;
 		public int toolCalls;
 		public int guardHits;
+		/** 라운드 시간의 합. 라운드는 LLM 호출 하나라서 Tool 실행 시간은 들어 있지 않습니다. */
 		public long elapsedMs;
+		public long maxRoundMs;
+		/** Tool을 하나만 요청한 라운드 수 */
+		public int singleToolRounds;
+		/** 출력 토큰 가운데 생각에 쓴 토큰(provider가 알려 줄 때만) */
+		public long reasoningTokens;
+		/** 버리고 다시 부른 라운드 수와 그 시간(rounds와 elapsedMs에도 이미 들어 있음) */
+		public int discardedRounds;
+		public long discardedMs;
 
 		Cell(String executionId, String stepId, String agentId) {
 			this.executionId = executionId;
@@ -85,6 +94,15 @@ public class ExecutionMetrics extends BaseObject implements StepEndListener {
 	 * @param elapsedMs  이 회차에 걸린 시간
 	 */
 	public void round(StepRef stepRef, String agentId, String model, long prompt, long completion, int toolCalls, long elapsedMs) {
+		this.round(stepRef, agentId, model, prompt, completion, 0L, toolCalls, elapsedMs);
+	}
+
+	/**
+	 * 생각 토큰까지 함께 더합니다.
+	 *
+	 * @param reasoning 출력 토큰 가운데 생각에 쓴 토큰(모르면 0)
+	 */
+	public void round(StepRef stepRef, String agentId, String model, long prompt, long completion, long reasoning, int toolCalls, long elapsedMs) {
 		Cell cell = this.cellOf(stepRef, agentId);
 		if (cell != null) {
 			synchronized (cell) {
@@ -93,9 +111,29 @@ public class ExecutionMetrics extends BaseObject implements StepEndListener {
 				cell.completionTokens += completion;
 				cell.toolCalls += toolCalls;
 				cell.elapsedMs += elapsedMs;
+				cell.maxRoundMs = Math.max(cell.maxRoundMs, elapsedMs);
+				cell.singleToolRounds += toolCalls == 1 ? 1 : 0;
+				cell.reasoningTokens += reasoning;
 				if (model != null) {
 					cell.model = model;
 				}
+			}
+		}
+	}
+
+	/**
+	 * 버리고 다시 부른 라운드 하나를 셉니다.
+	 *
+	 * @param stepRef   지금 도는 step(없으면 무시)
+	 * @param agentId   Agent id
+	 * @param elapsedMs 버린 라운드에 걸린 시간
+	 */
+	public void discarded(StepRef stepRef, String agentId, long elapsedMs) {
+		Cell cell = this.cellOf(stepRef, agentId);
+		if (cell != null) {
+			synchronized (cell) {
+				cell.discardedRounds++;
+				cell.discardedMs += elapsedMs;
 			}
 		}
 	}

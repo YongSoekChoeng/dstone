@@ -63,6 +63,9 @@ public class WorkFlowThreadPools extends BaseObject {
 
 	private ExecutorService forEachPool;
 
+	/** 본 흐름과 함께 도는 step 묶음용. 실행 하나에 몇 개 안 되고 동시 실행 수가 정해져 있어 크기를 따로 두지 않습니다. */
+	private ExecutorService backgroundPool;
+
 	private int maxQueued;
 
 	@PostConstruct
@@ -72,6 +75,7 @@ public class WorkFlowThreadPools extends BaseObject {
 		int forEachThreads = this.positive(FOR_EACH_THREADS_KEY, DEFAULT_FOR_EACH_THREADS);
 		this.runPool = new ThreadPoolExecutor(maxRunning, maxRunning, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>(this.maxQueued), threadFactory("workflow-run-"));
 		this.forEachPool = Executors.newFixedThreadPool(forEachThreads, threadFactory("workflow-foreach-"));
+		this.backgroundPool = Executors.newCachedThreadPool(threadFactory("workflow-background-"));
 		this.info("Workflow 스레드 풀을 만들었습니다(동시 실행 " + maxRunning + "개, 대기열 " + this.maxQueued + "개, forEach 스레드 " + forEachThreads + "개).");
 	}
 
@@ -98,6 +102,11 @@ public class WorkFlowThreadPools extends BaseObject {
 		return this.forEachPool;
 	}
 
+	/** settings.background의 step 묶음을 돌릴 풀입니다. */
+	public ExecutorService backgroundExecutor() {
+		return this.backgroundPool;
+	}
+
 	/** 지금 대기열에서 기다리는 실행 수입니다. */
 	public int queued() {
 		return this.runPool.getQueue().size();
@@ -118,6 +127,7 @@ public class WorkFlowThreadPools extends BaseObject {
 	public void shutdown() {
 		this.runPool.shutdownNow();
 		this.forEachPool.shutdownNow();
+		this.backgroundPool.shutdownNow();
 	}
 
 	private int positive(String key, int defaultValue) {

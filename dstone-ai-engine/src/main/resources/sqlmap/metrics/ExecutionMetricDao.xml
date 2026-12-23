@@ -9,9 +9,11 @@
     <!-- 같은 (실행, step, Agent)가 있으면 숫자를 더한다 -->
     <insert id="upsertMetric" parameterType="java.util.Map">
         INSERT INTO AI_WORKFLOW_EXECUTION_METRIC
-            (EXECUTION_ID, STEP_ID, AGENT_ID, MODEL, CALLS, ROUNDS, PROMPT_TOKENS, COMPLETION_TOKENS, TOOL_CALLS, GUARD_HITS, ELAPSED_MS)
+            (EXECUTION_ID, STEP_ID, AGENT_ID, MODEL, CALLS, ROUNDS, PROMPT_TOKENS, COMPLETION_TOKENS, TOOL_CALLS, GUARD_HITS, ELAPSED_MS
+           , MAX_ROUND_MS, SINGLE_TOOL_ROUNDS, REASONING_TOKENS, DISCARDED_ROUNDS, DISCARDED_MS)
         VALUES
-            (#{executionId}, #{stepId}, #{agentId}, #{model, jdbcType=VARCHAR}, #{calls}, #{rounds}, #{promptTokens}, #{completionTokens}, #{toolCalls}, #{guardHits}, #{elapsedMs})
+            (#{executionId}, #{stepId}, #{agentId}, #{model, jdbcType=VARCHAR}, #{calls}, #{rounds}, #{promptTokens}, #{completionTokens}, #{toolCalls}, #{guardHits}, #{elapsedMs}
+           , #{maxRoundMs}, #{singleToolRounds}, #{reasoningTokens}, #{discardedRounds}, #{discardedMs})
         ON CONFLICT (EXECUTION_ID, STEP_ID, AGENT_ID)
         DO UPDATE SET MODEL = COALESCE(EXCLUDED.MODEL, AI_WORKFLOW_EXECUTION_METRIC.MODEL)
                     , CALLS = AI_WORKFLOW_EXECUTION_METRIC.CALLS + EXCLUDED.CALLS
@@ -21,6 +23,11 @@
                     , TOOL_CALLS = AI_WORKFLOW_EXECUTION_METRIC.TOOL_CALLS + EXCLUDED.TOOL_CALLS
                     , GUARD_HITS = AI_WORKFLOW_EXECUTION_METRIC.GUARD_HITS + EXCLUDED.GUARD_HITS
                     , ELAPSED_MS = AI_WORKFLOW_EXECUTION_METRIC.ELAPSED_MS + EXCLUDED.ELAPSED_MS
+                    , MAX_ROUND_MS = GREATEST(AI_WORKFLOW_EXECUTION_METRIC.MAX_ROUND_MS, EXCLUDED.MAX_ROUND_MS)
+                    , SINGLE_TOOL_ROUNDS = AI_WORKFLOW_EXECUTION_METRIC.SINGLE_TOOL_ROUNDS + EXCLUDED.SINGLE_TOOL_ROUNDS
+                    , REASONING_TOKENS = AI_WORKFLOW_EXECUTION_METRIC.REASONING_TOKENS + EXCLUDED.REASONING_TOKENS
+                    , DISCARDED_ROUNDS = AI_WORKFLOW_EXECUTION_METRIC.DISCARDED_ROUNDS + EXCLUDED.DISCARDED_ROUNDS
+                    , DISCARDED_MS = AI_WORKFLOW_EXECUTION_METRIC.DISCARDED_MS + EXCLUDED.DISCARDED_MS
                     , UPDATED_AT = now()
     </insert>
 
@@ -35,6 +42,11 @@
              , TOOL_CALLS AS "toolCalls"
              , GUARD_HITS AS "guardHits"
              , ELAPSED_MS AS "elapsedMs"
+             , MAX_ROUND_MS AS "maxRoundMs"
+             , SINGLE_TOOL_ROUNDS AS "singleToolRounds"
+             , REASONING_TOKENS AS "reasoningTokens"
+             , DISCARDED_ROUNDS AS "discardedRounds"
+             , DISCARDED_MS AS "discardedMs"
           FROM AI_WORKFLOW_EXECUTION_METRIC
          WHERE EXECUTION_ID = #{executionId}
          ORDER BY STEP_ID, AGENT_ID

@@ -1,6 +1,7 @@
 package net.dstone.ai.common.registry;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
@@ -261,6 +262,7 @@ public class WorkFlowRegistry extends BaseObject {
 			writes.addAll(this.validateOutput(definition, step));
 		}
 		this.checkStateUsed(definition, writes);
+		this.checkBackground(definition, stepsById, nextSteps, writes);
 		// 5. 표현식(step.with, step.forEach, approval.links, approval.notes, approval.deliverable, workflow.return)
 		for (StepDefinition step : definition.steps()) {
 			String forEach = StepDefinition.forEachOf(step);
@@ -503,6 +505,9 @@ public class WorkFlowRegistry extends BaseObject {
 			}
 		} else if (StepDefinition.sequentialOf(step)) {
 			throw this.error(definition, step, "sequential: true는 forEach가 있는 step에서만 씁니다.");
+		}
+		if (StepDefinition.idFieldOf(step) != null && StringUtil.isEmpty(StepDefinition.forEachOf(step))) {
+			throw this.error(definition, step, "idField는 forEach가 있는 step에서만 씁니다.");
 		}
 		ForEachDependsOn dependsOn = StepDefinition.dependsOnOf(step);
 		if (dependsOn != null) {
@@ -865,6 +870,124 @@ public class WorkFlowRegistry extends BaseObject {
 			writes.add(new StateWrite(step, entry.getKey(), name, flowId));
 		}
 		return writes;
+	}
+
+	/**
+	 * <pre>
+	 * settings.background를 검사합니다. 묶음은 잇달아 있는 AGENT/TOOL step이고, 들어오는 곳은 첫 step, 나가는 곳은 한 곳이어야 합니다.
+	 * 묶음이 저장하는 이름은 결과를 합치기 전에는 없으므로, waitBefore를 거치지 않고 그 이름을 읽거나 쓰거나 비우는 step에 닿으면 안 됩니다.
+	 * </pre>
+	 */
+	private void checkBackground(WorkFlowDefinition definition, Map<String, StepDefinition> stepsById, Map<String, List<String>> nextSteps, List<StateWrite> writes) {
+		Set<String> used = new HashSet<String>();
+		for (WorkFlowDefinition.Background background : definition.backgrounds()) {
+			List<String> ids = background.steps();
+			if (ids == null || ids.isEmpty() || background.waitBefore() == null) {
+				throw this.error(definition, null, "settings.background에는 steps와 waitBefore가 있어야 합니다.");
+			}
+			for (String id : ids) {
+				if (!stepsById.containsKey(id) || !used.add(id)) {
+					throw this.error(definition, null, "settings.background.steps의 '" + id + "'는 없는 step이거나 두 번 적었습니다.");
+				}
+			}
+			for (String id : background.waitBefore()) {
+				if (!stepsById.containsKey(id) || ids.contains(id)) {
+					throw this.error(definition, null, "settings.background.waitBefore의 '" + id + "'는 묶음 밖의 step이어야 합니다.");
+				}
+			}
+			String exit = null;
+			for (int i = 0; i < ids.size(); i++) {
+				StepDefinition step = stepsById.get(ids.get(i));
+				boolean plain = step instanceof AgentStepDefinition || step instanceof ToolStepDefinition tool && tool.fix() == null;
+				if (!plain || StepDefinition.forEachOf(step) != null || StepDefinition.routesOf(step) != null || StepDefinition.limitOf(step) != null
+						|| StepDefinition.readOf(step) != null || step.onFailure() == null || StepDefinition.nextOf(step) == null) {
+					throw this.error(definition, step, "뒤에서 돌리는 step은 next와 onFailure를 적은 AGENT/TOOL step이고, forEach·routes·limit·fix·read를 쓰지 않습니다.");
+				}
+				for (String target : Arrays.asList(StepDefinition.nextOf(step), step.onFailure())) {
+					int at = ids.indexOf(target);
+					if (at > i) {
+						continue;
+					}
+					if (at >= 0 || this.isSentinel(target) || (exit != null && !exit.equals(target))) {
+						throw this.error(definition, step, "뒤에서 돌리는 묶음에서 나가는 곳은 step 하나여야 합니다(뒤 step이 아닌 next/onFailure = " + target + ").");
+					}
+					exit = target;
+				}
+			}
+			if (exit == null || !exit.equals(StepDefinition.nextOf(stepsById.get(ids.get(ids.size() - 1))))) {
+				throw this.error(definition, null, "settings.background 묶음의 마지막 step의 next가 묶음에서 나가는 곳이어야 합니다.");
+			}
+			for (Map.Entry<String, List<String>> entry : nextSteps.entrySet()) {
+				for (String target : entry.getValue()) {
+					if (ids.indexOf(target) > 0 && !ids.contains(entry.getKey())) {
+						throw this.error(definition, stepsById.get(entry.getKey()), "뒤에서 돌리는 묶음에는 첫 step(" + ids.get(0) + ")으로만 들어옵니다.");
+					}
+				}
+			}
+			Set<String> names = new HashSet<String>();
+			for (StateWrite write : writes) {
+				if (ids.contains(write.step().id())) {
+					names.add(write.target());
+				}
+			}
+			Deque<String> queue = new ArrayDeque<String>();
+			Set<String> seen = new HashSet<String>();
+			queue.add(exit);
+			while (!queue.isEmpty()) {
+				String id = queue.poll();
+				if (!seen.add(id) || background.waitBefore().contains(id) || id.equals(ids.get(0)) || !stepsById.containsKey(id)) {
+					continue;
+				}
+				StepDefinition step = stepsById.get(id);
+				for (String name : names) {
+					if (this.touches(step, writes, name)) {
+						throw this.error(definition, step, "뒤에서 도는 묶음(" + ids.get(0) + ")이 저장하는 state '" + name
+							+ "'을 결과를 기다리지 않고 읽거나 씁니다. 이 step이나 앞 길목의 step을 settings.background.waitBefore에 넣으십시오.");
+					}
+				}
+				queue.addAll(nextSteps.getOrDefault(id, List.of()));
+			}
+		}
+	}
+
+	/** step이 state의 name을 읽거나 저장하거나 비우는가 */
+	private boolean touches(StepDefinition step, List<StateWrite> writes, String name) {
+		if (StepDefinition.clearOf(step).contains(name)) {
+			return true;
+		}
+		for (StateWrite write : writes) {
+			if (write.step().id().equals(step.id()) && write.target().equals(name)) {
+				return true;
+			}
+		}
+		List<Object> templates = new ArrayList<Object>();
+		templates.add(this.inputOf(step));
+		templates.add(StepDefinition.forEachOf(step));
+		if (step instanceof ApprovalStepDefinition approval) {
+			templates.add(approval.links());
+			templates.add(approval.notes());
+			if (approval.deliverable() != null) {
+				templates.add(approval.deliverable().templates());
+			}
+		}
+		if (StepDefinition.limitOf(step) != null) {
+			templates.add(StepDefinition.limitOf(step).scope());
+		}
+		if (step instanceof ToolStepDefinition tool && tool.fix() != null) {
+			templates.add(tool.fix().input());
+			templates.add(tool.fix().scope());
+		}
+		for (Object template : templates) {
+			if (template == null) {
+				continue;
+			}
+			for (ContextResolver.Reference reference : ContextResolver.references(template)) {
+				if (Context.STATE.equals(reference.root()) && (reference.path().isEmpty() || name.equals(reference.path().get(0)))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**

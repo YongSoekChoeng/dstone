@@ -112,6 +112,9 @@ public final class Constants {
 		 * false면 보내기 직전에 뺍니다(common.advisors.ReasoningStripAdvisor).
 		 */
 		public final static String KEEP_REASONING = "dstone.ai.agent.keep-reasoning";
+		/** 엔진이 미리 부른 Tool(execution.preTools) 하나의 결과를 사용자 메시지에 붙일 때의 글자 수 상한 설정 키입니다. */
+		public static final String PRE_TOOLS_MAX_CHARS = "dstone.ai.agent.pre-tools.max-chars";
+		public static final int DEFAULT_PRE_TOOLS_MAX_CHARS = 8000;
 		/** 추론 글을 뺄 때, 긴 생각에서 다음 라운드에 남길 끝부분의 글자 수를 정하는 설정 키입니다(dstone.ai.agent.carry-reasoning-chars, 0은 끔). */
 		public final static String CARRY_REASONING_CHARS = "dstone.ai.agent.carry-reasoning-chars";
 		/** carry-reasoning-chars를 적지 않았을 때의 값입니다. */
@@ -237,6 +240,8 @@ public final class Constants {
 			public final static String DECISIONS = "decisions";
 			/** 지금 step으로 오게 만든 마지막 결정입니다(${arrival}). LLM을 부르는 step이 성공하면 비웁니다. */
 			public final static String ARRIVAL = "arrival";
+			/** 띄웠지만 아직 결과를 합치지 못한 뒤에서 도는 묶음의 첫 step id 목록 */
+			public final static String BACKGROUND = "background";
 			/** 지금 step에 어느 step에서 어떤 길로 왔는지입니다({step, via}, 엔진 내부용). 실행 이력의 ARRIVED_FROM·ARRIVED_VIA로 남깁니다. */
 			public final static String ARRIVED_FROM = "arrivedFrom";
 			/** step의 횟수 한도(limit)를 센 값입니다({stepId: {route, count, scope, message}}, 엔진 내부용). */

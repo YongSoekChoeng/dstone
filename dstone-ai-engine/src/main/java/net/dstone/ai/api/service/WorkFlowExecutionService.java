@@ -835,6 +835,22 @@ public class WorkFlowExecutionService extends BaseService {
 	 * @param execution 실행입니다.
 	 * @param history   그 실행의 step 기록입니다.
 	 */
+	/** 실행이 도는 정의의 step id → 이름입니다. 정의를 읽지 못하면 비어 있습니다. */
+	public Map<String, String> stepNames(WorkFlowExecution execution) {
+		Map<String, String> names = new LinkedHashMap<String, String>();
+		try {
+			for (StepDefinition step : this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller()).steps()) {
+				if (step.name() != null) {
+					names.put(step.id(), step.name());
+				}
+			}
+		} catch (RuntimeException e) {
+			// 지난 실행의 정의를 못 읽어도 시간 보고는 id만으로 보여 준다.
+			this.warn("step 이름을 읽지 못했습니다 - " + e.getMessage());
+		}
+		return names;
+	}
+
 	public List<ApprovalGate> approvalMap(WorkFlowExecution execution, List<StepHistoryEntry> history) {
 		WorkFlowDefinition workflow;
 		try {

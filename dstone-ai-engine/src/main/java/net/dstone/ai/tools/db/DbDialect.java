@@ -45,6 +45,58 @@ final class DbDialect {
 		}
 	}
 
+	/** 조회 오류에서 읽은 "없는 테이블·열"입니다. 오류 글에 이름이 없으면 name이 null입니다. */
+	static final class Missing {
+		final boolean table;
+		final String name;
+
+		Missing(boolean table, String name) {
+			this.table = table;
+			this.name = name;
+		}
+	}
+
+	private static final Pattern MYSQL_NO_TABLE = Pattern.compile("Table '([^']+)' doesn't exist");
+	private static final Pattern MYSQL_NO_COLUMN = Pattern.compile("Unknown column '([^']+)'");
+	private static final Pattern POSTGRESQL_NO_TABLE = Pattern.compile("relation \"([^\"]+)\" does not exist");
+	private static final Pattern POSTGRESQL_NO_COLUMN = Pattern.compile("column \"?([\\w$.]+)\"? does not exist");
+	private static final Pattern ORACLE_NO_TABLE = Pattern.compile("ORA-00942");
+	private static final Pattern ORACLE_NO_COLUMN = Pattern.compile("ORA-00904: (?:\"[^\"]*\"\\.)*\"([^\"]+)\"");
+
+	/**
+	 * 조회 오류 글이 "없는 테이블"이나 "없는 열"인지 봅니다. 아니거나 모르는 DB 종류면 null입니다.
+	 *
+	 * @param message 드라이버의 오류 글
+	 */
+	Missing missing(String message) {
+		if (message == null) {
+			return null;
+		}
+		Pattern table;
+		Pattern column;
+		if (this.kind == Kind.MYSQL) {
+			table = MYSQL_NO_TABLE;
+			column = MYSQL_NO_COLUMN;
+		} else if (this.kind == Kind.POSTGRESQL) {
+			table = POSTGRESQL_NO_TABLE;
+			column = POSTGRESQL_NO_COLUMN;
+		} else if (this.kind == Kind.ORACLE) {
+			table = ORACLE_NO_TABLE;
+			column = ORACLE_NO_COLUMN;
+		} else {
+			return null;
+		}
+		Matcher matcher = column.matcher(message);
+		if (matcher.find()) {
+			return new Missing(false, matcher.group(1));
+		}
+		matcher = table.matcher(message);
+		if (matcher.find()) {
+			return new Missing(true, matcher.groupCount() > 0 ? matcher.group(1) : null);
+		}
+		return null;
+	}
+
 	/** MySQL 히스토그램은 문자열 값을 "base64:type254:내용" 모양으로 적어 둔다 */
 	private static final Pattern MYSQL_ENCODED = Pattern.compile("^base64:type\\d+:(.*)$", Pattern.DOTALL);
 

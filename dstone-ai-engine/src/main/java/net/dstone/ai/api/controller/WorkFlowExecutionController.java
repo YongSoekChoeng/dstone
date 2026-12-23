@@ -38,6 +38,7 @@ import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.security.ExecutionAccess;
 import net.dstone.ai.common.security.RequesterContext;
 import net.dstone.ai.runtime.metrics.ExecutionMetricStore;
+import net.dstone.ai.runtime.metrics.ExecutionTiming;
 import net.dstone.ai.runtime.workflow.execution.StepHistoryEntry;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.common.annotation.NoAspectLog;
@@ -159,6 +160,22 @@ public class WorkFlowExecutionController extends BaseController {
 		WorkFlowExecution execution = this.workFlowExecutionService.find(executionId);
 		this.executionAccess.checkRead(servletRequest, execution);
 		return this.detailOf(execution, full ? 0 : this.maxValueChars());
+	}
+
+	/**
+	 * <pre>
+	 * 실행 하나의 시간이 어디에 들었는지(전체, 기계가 일한 시간, 사람 대기, step별 상위, 바퀴, LLM·버린 라운드 시간) 계산해 돌려줍니다.
+	 * 저장하지 않고 step 이력과 실행 지표에서 그때그때 계산합니다. 계산 규칙은 runtime.metrics.ExecutionTiming을 보십시오.
+	 * </pre>
+	 *
+	 * @param executionId 실행 id
+	 */
+	@GetMapping("/{executionId}/timing")
+	public java.util.Map<String, Object> timing(@PathVariable String executionId, HttpServletRequest servletRequest) {
+		WorkFlowExecution execution = this.workFlowExecutionService.find(executionId);
+		this.executionAccess.checkRead(servletRequest, execution);
+		return ExecutionTiming.of(this.workFlowExecutionService.history(executionId), this.metricStore.findByExecution(executionId),
+			this.workFlowExecutionService.stepNames(execution));
 	}
 
 	/**

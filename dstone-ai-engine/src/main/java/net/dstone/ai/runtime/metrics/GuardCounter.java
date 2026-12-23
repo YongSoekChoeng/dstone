@@ -33,6 +33,17 @@ public class GuardCounter {
 	}
 
 	/**
+	 * 버리고 다시 부른 라운드 하나를 셉니다.
+	 *
+	 * @param elapsedMs 버린 라운드에 걸린 시간
+	 */
+	public void discarded(long elapsedMs) {
+		if (this.metrics != null) {
+			this.metrics.discarded(this.stepRef, this.agentId, elapsedMs);
+		}
+	}
+
+	/**
 	 * 센 도구가 있으면 한 번 셉니다. 가드가 도구를 받지 않았을 때(null)도 안전하게 부르려고 둔 정적 도우미입니다.
 	 *
 	 * @param counter 세는 도구(null 가능)

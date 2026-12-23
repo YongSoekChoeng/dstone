@@ -29,7 +29,8 @@ public class InMemoryExecutionMetricStore extends ExecutionMetricStore {
 			row.put("stepId", cell.stepId);
 			row.put("agentId", cell.agentId);
 			row.put("model", null);
-			for (String name : new String[] { "calls", "rounds", "promptTokens", "completionTokens", "toolCalls", "guardHits", "elapsedMs" }) {
+			for (String name : new String[] { "calls", "rounds", "promptTokens", "completionTokens", "toolCalls", "guardHits", "elapsedMs", "maxRoundMs", "singleToolRounds",
+				"reasoningTokens", "discardedRounds", "discardedMs" }) {
 				row.put(name, Long.valueOf(0));
 			}
 			this.rows.put(key, row);
@@ -44,6 +45,11 @@ public class InMemoryExecutionMetricStore extends ExecutionMetricStore {
 		this.plus(row, "toolCalls", cell.toolCalls);
 		this.plus(row, "guardHits", cell.guardHits);
 		this.plus(row, "elapsedMs", cell.elapsedMs);
+		row.put("maxRoundMs", Long.valueOf(Math.max(((Long) row.get("maxRoundMs")).longValue(), cell.maxRoundMs)));
+		this.plus(row, "singleToolRounds", cell.singleToolRounds);
+		this.plus(row, "reasoningTokens", cell.reasoningTokens);
+		this.plus(row, "discardedRounds", cell.discardedRounds);
+		this.plus(row, "discardedMs", cell.discardedMs);
 	}
 
 	private void plus(Map<String, Object> row, String name, long value) {

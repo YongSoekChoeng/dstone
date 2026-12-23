@@ -76,6 +76,22 @@ public class ExecutionMetricsTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 버린_라운드와_Tool_하나_라운드와_생각_토큰을_센다() {
+		StepRef step = new StepRef("metrics-unit-3", "step01");
+		this.metrics.round(step, "agent-a", "model-x", 10, 5, 3, 1, 30);
+		this.metrics.round(step, "agent-a", "model-x", 10, 5, 4, 2, 90);
+		new GuardCounter(this.metrics, step, "agent-a").discarded(90);
+		this.metrics.executionLeft("metrics-unit-3");
+
+		Map<String, Object> row = this.store.findByExecution("metrics-unit-3").get(0);
+		assertThat(((Number) row.get("singleToolRounds")).intValue()).isEqualTo(1);
+		assertThat(((Number) row.get("reasoningTokens")).longValue()).isEqualTo(7L);
+		assertThat(((Number) row.get("maxRoundMs")).longValue()).isEqualTo(90L);
+		assertThat(((Number) row.get("discardedRounds")).intValue()).isEqualTo(1);
+		assertThat(((Number) row.get("discardedMs")).longValue()).isEqualTo(90L);
+	}
+
+	@Test
 	void Sub_Agent는_따로_한_행이고_가드_도구가_횟수를_센다() {
 		StepRef step = new StepRef("metrics-unit-2", "step02");
 		this.metrics.round(step, "parent", null, 1, 1, 1, 1);

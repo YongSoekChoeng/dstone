@@ -35,6 +35,7 @@ import net.dstone.ai.common.consts.StepType;
  * @param forEach      (옵셔널)이 step을 항목마다 동시에 실행할 리스트의 표현식입니다.
  * @param itemVariable (옵셔널)forEach 반복 중 항목을 담을 변수 이름입니다. 비워두면 "item"입니다.
  * @param dependsOn    (옵셔널)sequential: true인 forEach에서, 기댄 앞 항목이 어긋났으면 건너뜁니다(ForEachDependsOn).
+ * @param idField      (옵셔널)forEach 항목이 맵이고 id가 없을 때 항목 id로 쓸 칸 이름. 적지 않으면 id입니다.
  * @param sequential   (옵셔널)true면 forEach를 동시에 돌리지 않고 목록 순서대로 하나씩 돌립니다. 앞 반복이 실패하면 거기서 멈추고 나머지는 실행하지 않습니다. 이번 반복 앞에서 끝난 반복들의 결과는 ${previous}로 읽습니다.
  * @param memory       (옵셔널)true면 이 step이 자기 대화방에서 이전에 나눈 대화를 기억합니다.
  */
@@ -54,6 +55,7 @@ public record SupervisorStepDefinition(
 	, Boolean sequential
 	, ForEachDependsOn dependsOn
 	, Boolean memory
+	, String idField
 	) implements StepDefinition {
 
 	@Override

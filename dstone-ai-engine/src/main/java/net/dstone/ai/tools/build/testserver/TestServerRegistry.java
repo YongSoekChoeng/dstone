@@ -307,6 +307,17 @@ public class TestServerRegistry implements ToolCallCheck, ToolCallObserver {
 		}
 	}
 
+	/** 이 step이 테스트 서버를 받았는가(startTestServer가 성공해 DB·화면이 묶였는가). */
+	public boolean isBound(StepRef stepRef) {
+		return stepRef != null && this.views.containsKey(stepRef);
+	}
+
+	/** 이 step이 테스트 서버 화면을 열었는가. */
+	public boolean isOpened(StepRef stepRef) {
+		View view = stepRef == null ? null : this.views.get(stepRef);
+		return view != null && view.opened().get();
+	}
+
 	/** step이 끝났을 때 막던 것을 풉니다. */
 	public void stepEnded(StepRef stepRef) {
 		this.views.remove(stepRef);

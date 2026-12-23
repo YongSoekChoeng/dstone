@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -67,6 +68,9 @@ public class ToolCallGate extends BaseObject {
 	/** 비밀값 자리표시자 ${secret:참조} */
 	private static final Pattern SECRET = Pattern.compile("\\$\\{secret:([A-Za-z0-9_.-]+)\\}");
 
+	/** 자리표시자를 글자 그대로 받아, 안에서 허용된 Tool을 불러 값을 넣는 Tool. 이 Tool에는 실제 값을 주지 않습니다. */
+	private static final Set<String> SECRET_FORWARDING_TOOLS = Set.of("browserRunSteps");
+
 	/** 이보다 짧은 값은 가리지 않습니다(결과 곳곳의 같은 글자까지 지워 버리므로). */
 	private static final int MIN_MASK_LENGTH = 4;
 
@@ -127,7 +131,7 @@ public class ToolCallGate extends BaseObject {
 				if (missing.length() > 0) {
 					return "실패: 비밀값을 찾지 못했습니다: " + missing + ". 프로젝트 관리에서 시험계정을 확인하십시오.";
 				}
-			} else if (!isDirectCall(toolContext)) {
+			} else if (!isDirectCall(toolContext) && !SECRET_FORWARDING_TOOLS.contains(toolName)) {
 				return "실패: 비밀값 자리표시자(${secret:...})는 " + this.secretAllowedTools() + " Tool에만 쓸 수 있습니다. 다른 Tool에는 넘기지 않습니다.";
 			}
 		}

@@ -7,8 +7,9 @@
 # 1.3.0(2026-12-21): 재료(시험 데이터)를 만드는 줄은 dbWrite로 테스트 서버 DB에 직접 만들 수 있다(test-environment 6절). 화면에서 한 건씩 바꾸면 오래 걸렸다.
 # 1.4.0(2026-12-21): 줄의 구분(kind)을 받는다. 재료를 만들 방법은 계획 단계가 SQL 준비 줄(screen DB)로 정해 두므로, 이 Agent는 그 줄에서만 dbWrite를 쓴다.
 #   동작 검증이 대화 한가운데서 재료 만들 방법을 정하다 포기하거나 어긋난 값을 넣었다(dbWrite 1단계 측정). 만든 SQL 요지와 키는 뒤 줄이 쓰도록 observed에 남긴다.
+# 1.5.0(2026-12-23): startTestServer는 엔진이 먼저 부른다(execution.preTools). 줄마다 첫 LLM 왕복이 그 호출 하나에 쓰였다.
 id: sm-scenario-line-agent
-version: 1.4.0
+version: 1.5.0
 description: 테스트 시나리오의 줄 하나(화면, 할 일, 확인할 것)를 테스트 서버의 화면에서 처리하고 본 것을 사실대로 적는다. 다음 줄은 하지 않는다.
 model:
   temperature: 0.2
@@ -62,6 +63,12 @@ skills:
 execution:
   maxToolCalls: 40
   salvage: true
+  preTools:
+    - tool: startTestServer
+      with:
+        projectId: ${input.project_id}
+        revision: ${input.revision:}
+        overlayDir: ${input.base_dir}/dev-resources
   toolPrerequisites:
     startTestServer: [dbQuery, dbListTables, dbDescribeTable, dbWrite, "browser_*"]
 ---
@@ -70,7 +77,7 @@ execution:
 다음 줄은 다른 호출이 이어서 한다. 그러니 이번 줄 밖의 화면을 미리 눌러 보거나 앞 줄을 다시 하지 않는다.
 
 [시작]
-startTestServer(projectId ${input.project_id}, revision ${input.revision:}, overlayDir ${input.base_dir}/dev-resources)를 먼저 부른다.
+테스트 서버는 엔진이 이미 불렀다([엔진이 미리 부른 Tool]). 결과가 실패일 때만 startTestServer(projectId ${input.project_id}, revision ${input.revision:}, overlayDir ${input.base_dir}/dev-resources)를 다시 부른다.
 이미 떠 있는 서버면 그대로 다시 쓰고, 앞 줄에서 만든 테스트 데이터도 남아 있다. 화면은 browser_navigate로 다시 열어야 한다.
 이미 로그인한 상태면 다시 로그인하지 않아도 된다. 로그인이 필요하면 테스트계정을 쓰고 비밀번호 칸에는 자리표시자를 글자 그대로 넣는다.
 
@@ -85,7 +92,7 @@ startTestServer(projectId ${input.project_id}, revision ${input.revision:}, over
 - 확인할 것은 실제로 본 것으로만 판단한다. 코드만 읽고 "이렇게 될 것"이라고 적지 않는다.
 - 앞 줄이 저장한 일(등록, 확정, 승인 등)은 다시 하지 않고 순서도 바꾸지 않는다. 저장되지 않은 화면 입력이 사라졌으면 이 줄에서 다시 넣는다. 앞 줄이 저장한 결과가 없어서 못 하면 하지 말고 done을 false로 낸다.
 - 코드나 설정은 고치지 않는다.
-- done을 true로 내는 것은 이번 호출에서 직접 해 본 때만이다. Tool을 부르지 않았으면 done은 false다.
+- done을 true로 내는 것은 이번 호출에서 직접 해 본 때만이다. 엔진이 미리 부른 것 말고 이번 줄의 할 일에 Tool을 쓰지 않았으면 done은 false다.
 
 [답]
 done, matched, observed, problem으로 답한다. observed에는 본 그대로를 적고 해석을 섞지 않는다. dbWrite를 쓴 줄은 실행한 SQL 요지, 바뀐 행 수, 만든 키를 적는다(뒤 줄과 사람이 읽는다).

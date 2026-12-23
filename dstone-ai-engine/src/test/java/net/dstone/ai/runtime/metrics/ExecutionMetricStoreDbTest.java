@@ -57,11 +57,12 @@ public class ExecutionMetricStoreDbTest {
 			storeField.set(metrics, real);
 			StepRef step = new StepRef(executionId, "step01");
 			metrics.call(step, "agent-a", "model-x");
-			metrics.round(step, "agent-a", "model-x", 100, 20, 2, 50);
+			metrics.round(step, "agent-a", "model-x", 100, 20, 5, 1, 50);
+			metrics.discarded(step, "agent-a", 40);
 			metrics.guardHit(step, "agent-a");
 			metrics.stepEnded(executionId, "step01");
 			metrics.call(step, "agent-a", null);
-			metrics.round(step, "agent-a", null, 100, 20, 0, 70);
+			metrics.round(step, "agent-a", null, 100, 20, 3, 0, 70);
 			metrics.round(step, "agent-b", null, 7, 3, 0, 1);
 			metrics.executionLeft(executionId);
 
@@ -72,7 +73,12 @@ public class ExecutionMetricStoreDbTest {
 			assertThat(((Number) a.get("calls")).intValue()).isEqualTo(2);
 			assertThat(((Number) a.get("rounds")).intValue()).isEqualTo(2);
 			assertThat(((Number) a.get("promptTokens")).longValue()).isEqualTo(200L);
-			assertThat(((Number) a.get("toolCalls")).intValue()).isEqualTo(2);
+			assertThat(((Number) a.get("toolCalls")).intValue()).isEqualTo(1);
+			assertThat(((Number) a.get("singleToolRounds")).intValue()).isEqualTo(1);
+			assertThat(((Number) a.get("maxRoundMs")).longValue()).isEqualTo(70L);
+			assertThat(((Number) a.get("reasoningTokens")).longValue()).isEqualTo(8L);
+			assertThat(((Number) a.get("discardedRounds")).intValue()).isEqualTo(1);
+			assertThat(((Number) a.get("discardedMs")).longValue()).isEqualTo(40L);
 			assertThat(((Number) a.get("guardHits")).intValue()).isEqualTo(1);
 			assertThat(((Number) a.get("elapsedMs")).longValue()).isEqualTo(120L);
 			assertThat(a.get("model")).isEqualTo("model-x"); // 두 번째에 null이 와도 앞의 모델을 지우지 않는다

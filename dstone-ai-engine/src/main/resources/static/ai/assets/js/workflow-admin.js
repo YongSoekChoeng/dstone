@@ -377,11 +377,34 @@ var DstoneAiWorkflowAdmin = (function () {
 		// 아직 돌고 있으면 지금까지, 멈췄거나 끝났으면 마지막 변경 시각까지
 		var end = isActive(detail.status) ? Date.now() : Date.parse(detail.updatedAt);
 		headElapsedEl.textContent = isNaN(start) || isNaN(end) ? "-" : durationText(Math.max(end - start, 0));
+		showTiming(detail.executionId, headElapsedEl.textContent);
 		definitionOutdated = detail.definitionLatest === false;
 		headDefinitionEl.textContent = (detail.definitionVersion || "-")
 			+ (definitionOutdated ? " (지금 " + (detail.currentDefinitionVersion || "없음") + ")" : "");
 		renderStrip(detail);
 		renderGates(detail);
+	}
+
+	// 걸린 시간 옆에 "기계·대기·LLM(버림)"을 붙인다. 읽지 못하면 걸린 시간만 둔다. 지난 값은 실행별로 기억해 새로고침 때 깜빡이지 않게 한다.
+	var timingSuffixes = {};
+
+	function showTiming(executionId, elapsedText) {
+		if (timingSuffixes[executionId]) {
+			headElapsedEl.textContent = elapsedText + timingSuffixes[executionId];
+		}
+		DstoneAi.api("GET", DstoneAi.executionUrl(executionId) + "/timing")
+			.then(function (timing) {
+				if (executionId !== activeExecutionId) {
+					return;
+				}
+				var parts = ["기계 " + durationText(timing.machineMs), "대기 " + durationText(timing.humanWaitMs)];
+				if (timing.llmMs > 0) {
+					parts.push("LLM " + durationText(timing.llmMs) + (timing.discardedMs > 0 ? "(버림 " + durationText(timing.discardedMs) + ")" : ""));
+				}
+				timingSuffixes[executionId] = " · " + parts.join(" · ");
+				headElapsedEl.textContent = elapsedText + timingSuffixes[executionId];
+			})
+			.catch(function () { });
 	}
 
 	/**

@@ -44,10 +44,10 @@ var DstoneAiDesigner = (function () {
 
 	/** step 종류별로 오른쪽 설정 칸에 보여 줄 항목(순서대로) */
 	var STEP_FIELDS = {
-		AGENT: ["agent", "with", "forEach", "itemVariable", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "memory", "limit.max", "limit.scope", "limit.over"],
-		SUPERVISOR: ["agent", "with", "forEach", "itemVariable", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "memory"],
+		AGENT: ["agent", "with", "forEach", "itemVariable", "idField", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "memory", "limit.max", "limit.scope", "limit.over"],
+		SUPERVISOR: ["agent", "with", "forEach", "itemVariable", "idField", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "memory"],
 		ROUTER: ["agent", "with", "save", "saveError", "saveInput", "memory"],
-		TOOL: ["tool", "with", "forEach", "itemVariable", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "limit.max", "limit.scope", "limit.over"],
+		TOOL: ["tool", "with", "forEach", "itemVariable", "idField", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "limit.max", "limit.scope", "limit.over"],
 		APPROVAL: ["approval.artifact", "approval.approverRole", "approval.requireCommentOnReject", "save"]
 	};
 
@@ -58,6 +58,7 @@ var DstoneAiDesigner = (function () {
 		"with": "넘길 값. 예: ${input}, ${state.이름}, 또는 키: 값 여러 줄",
 		forEach: "목록 하나를 표현식으로. 예: ${state.files} (항목마다 따로 실행)",
 		itemVariable: "항목을 읽을 이름(기본 item → ${item})",
+		idField: "항목이 맵일 때 항목 id로 쓸 칸 이름(비우면 id)",
 		sequential: "true면 forEach를 동시에 돌리지 않고 순서대로 하나씩(앞이 실패하면 멈춤, 앞 결과는 ${previous})",
 		"dependsOn.field": "항목이 기대는 앞 항목의 순번(1부터, 쉼표로)을 적은 칸. sequential일 때만",
 		"dependsOn.require": "앞 항목의 결과에서 모두 true여야 하는 칸(쉼표로). 아니면 건너뜀",
@@ -5228,7 +5229,7 @@ var DstoneAiDesigner = (function () {
 	var AGENT_KEY_ORDER = ["id", "version", "role", "description", "model", "input", "output", "tools", "skills", "subAgents", "allowedCallers", "execution"];
 	var AGENT_SUB_ORDER = {
 		model: ["provider", "name", "temperature", "reasoning"],
-		execution: ["maxAttempts", "onInvalidOutput", "timeoutSeconds", "maxToolCalls", "requiredTools", "toolPrerequisites", "requiredWrites", "carryReasoningChars"]
+		execution: ["maxAttempts", "onInvalidOutput", "timeoutSeconds", "maxToolCalls", "requiredTools", "toolPrerequisites", "requiredWrites", "preTools", "hiddenInputs", "carryReasoningChars"]
 	};
 
 	function bindAgentDialog() {

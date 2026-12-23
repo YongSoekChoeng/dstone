@@ -63,8 +63,9 @@
 # 4.3.0(2026-12-22): 영향도 판정이 '회귀만'으로 낸 후보를 행동과 같은 모양의 target(kind가 회귀, id가 '회귀-후보ID')으로 받아 한 건씩 확인한다.
 #   나머지 호출이 설계서의 회귀 테스트 대상을 열어 보지 않고 "대상 없음"으로 빈 목록을 답해 회귀 확인이 통째로 빠졌다(회귀가 설계서 본문에만 있어 막을 곳이 없었음).
 #   나머지 호출은 이미 target으로 확인한 후보(regression_targets)를 다시 보지 않고 설계서에만 있는 회귀 대상만 '회귀-1'처럼 본다.
+# 4.4.0(2026-12-23): startTestServer는 엔진이 먼저 부른다(execution.preTools). 호출마다 첫 LLM 왕복이 그 호출 하나에 쓰였다.
 id: sm-verifier-agent
-version: 4.3.0
+version: 4.4.0
 description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID) 하나나 영향도 판정이 회귀만으로 낸 확인 대상 하나(target)마다, 또는 알린 오류·설계서에만 있는 회귀·발견·환경 문제(target 없음)를 PASS, FAIL, BLOCKED와 관측한 근거로 낸다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -138,6 +139,13 @@ execution:
   maxToolCalls: 140
   # 같은 호출 되풀이로 중단되거나 마지막 답이 JSON이 아니면, Tool 없이 한 번 더 불러 그때까지의 Tool 기록으로 답을 만든다(못 본 기준은 BLOCKED)
   salvage: true
+  preTools:
+    - tool: startTestServer
+      with:
+        projectId: ${input.project_id}
+        revision: ${input.revision:}
+        overlayDir: ${input.base_dir}/dev-resources
+        deleteList: ${input.base_dir}/dev-resources/_delete-files.txt
   # 테스트 서버가 뜨기 전에는 DB·다른 서버로 가는 길을 열지 않는다(거기서 바꾼 것은 원복되지 않음)
   toolPrerequisites:
     startTestServer: [dbQuery, dbListTables, dbDescribeTable, dbWrite, replayChecks, "browser_*"]
@@ -161,15 +169,15 @@ target.kind가 회귀인 target은 영향도 판정이 "이 기존 프로그램�
 - 다시 검증할 때 판정과 순서는 행동과 같다([다시 검증할 때]: previous에서 같은 id의 결과를 본다).
 
 [시작]
-startTestServer(projectId ${input.project_id}, revision ${input.revision:}, overlayDir ${input.base_dir}/dev-resources,
-deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 먼저 부른다.
+테스트 서버는 엔진이 이미 불렀다([엔진이 미리 부른 Tool]). 결과가 실패일 때만 startTestServer(projectId ${input.project_id}, revision ${input.revision:},
+overlayDir ${input.base_dir}/dev-resources, deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 다시 부른다.
 결과의 접속주소, 테스트 DB 별칭(test-…), 테스트계정, 업로드 테스트용 파일을 쓴다. 테스트 서버는 개발 DB를 쓰지만 커밋하지 않고
 실행이 멈추면 원복하므로 등록·수정·삭제를 실제로 해도 된다. 테스트계정의 비밀번호 칸에는 자리표시자를 글자 그대로 넣는다.
 같은 실행에서 앞서 검증하거나 고치며 만든 테스트 데이터는 남아 있을 수 있으니, 중복 검사에 걸리면 겹치지 않는 값으로 다시 넣는다.
-열어 볼 것이 없어 바로 답할 수 있으면(아래 [이미 판정한 기준], [다시 검증할 때]) 서버를 부르지 않는다.
+열어 볼 것이 없어 바로 답할 수 있으면(아래 [이미 판정한 기준], [다시 검증할 때]) Tool을 더 부르지 않고 바로 답한다.
 
 [지난 회차의 확인 절차 다시 하기]
-prepared에서 item이 target의 행동 id인 것이 있고 replay_file이 있으면, 확인하는 데이터를 조사하기 전에 startTestServer 바로 다음 Tool로 replayChecks(filePath ${input.replay_file:}, item target의 행동 id, projectId ${input.project_id}, revision ${input.revision:})를 한 번 부른다.
+prepared에서 item이 target의 행동 id인 것이 있고 replay_file이 있으면, 확인하는 데이터를 조사하기 전에 첫 Tool로 replayChecks(filePath ${input.replay_file:}, item target의 행동 id, projectId ${input.project_id}, revision ${input.revision:})를 한 번 부른다.
 replayChecks는 그 행동의 지난 기록(재료 SQL, 조회, 브라우저 조작, 대화 상자 응답)을 차례대로 한 번에 다시 실행한다. 이미 DB에 적용된 재료는 건너뛰고 첫 실패에서 멈춘다.
 - ok가 true이면: 이번에 다시 실행해 받은 조회 결과(steps의 rows)와 마지막 화면(snapshot)이 이번 회차의 관측이다. 그 관측으로 기준을 판정한다. 데이터를 다시 조사하거나 같은 조작을 처음부터 다시 하지 않는다.
   관측이 기준을 판정하기에 모자라면(보여야 할 것이 화면에 없는데 이유를 모름, 읽은 값이 기준과 맞지 않음, 새로 확인할 것이 있음) 그 부분만 평소대로 확인한다.

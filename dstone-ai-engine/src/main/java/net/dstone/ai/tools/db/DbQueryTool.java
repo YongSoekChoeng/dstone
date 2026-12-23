@@ -87,6 +87,9 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 
 	/** 설정(query-timeout-seconds)이 없을 때 쿼리 대기 시간(초) */
 	private static final int DEFAULT_QUERY_TIMEOUT_SECONDS = 30;
+	/** 없는 테이블·열 안내에 붙일 개수(설정 dstone.ai.tool.db.suggest.max-tables, max-columns) */
+	private static final int DEFAULT_SUGGEST_TABLES = 8;
+	private static final int DEFAULT_SUGGEST_COLUMNS = 60;
 
 	/** 설정(mask-columns)이 없을 때 값을 가리는 컬럼 이름 */
 	private static final String DEFAULT_MASK_COLUMNS = "(?i)(password|passwd|pwd|secret|token|api_?key|ssn|jumin|resident_?no|card_?no)";
@@ -304,7 +307,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 			return result;
 		} catch (Exception e) {
 			this.audit(alias, trimmed, "실패 " + e.getMessage());
-			return "실패: 쿼리 실행 오류 - " + oneLine(e.getMessage());
+			return "실패: 쿼리 실행 오류 - " + oneLine(e.getMessage()) + this.hint(alias.trim(), setting, trimmed, e.getMessage());
 		} finally {
 			if (statement != null) {
 				try {
@@ -1266,7 +1269,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		}
 		if (!"OK".equals(result.status)) {
 			this.audit(alias, sql, "실패 " + result.message);
-			return "실패: 테스트 서버에서 조회하지 못했습니다 - " + oneLine(result.message);
+			return "실패: 테스트 서버에서 조회하지 못했습니다 - " + oneLine(result.message) + this.hint(alias, this.connections().get(alias), sql, result.message);
 		}
 		Pattern mask = this.maskPattern();
 		int maxCell = this.maxCellChars();
@@ -1299,6 +1302,121 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		}
 		this.audit(alias, sql, rows + "행(테스트 서버 연결)");
 		return sb.toString();
+	}
+
+	/**
+	 * <pre>
+	 * 조회가 없는 테이블·열 때문에 실패했으면, 실패 글 뒤에 붙일 안내를 만듭니다. 그 밖의 실패거나 안내할 것이 없으면 빈 글자입니다.
+	 * 없는 테이블: 이름이 비슷한 테이블 몇 개. 없는 열: 그 열이 붙은 테이블을 SQL에서 알 수 있을 때 그 테이블의 열 목록.
+	 * 메타데이터만 읽습니다. 안내를 만들다 실패해도 원래 실패는 그대로 돌려줍니다.
+	 * </pre>
+	 */
+	private String hint(String alias, DbConnectionSetting setting, String sql, String message) {
+		if (setting == null) {
+			return "";
+		}
+		Connection connection = null;
+		try {
+			connection = this.open(alias, setting);
+			DatabaseMetaData meta = connection.getMetaData();
+			DbDialect.Missing missing = DbDialect.of(meta.getDatabaseProductName()).missing(message);
+			if (missing == null) {
+				return "";
+			}
+			Map<String, String> from = DbSuggest.tablesOf(sql);
+			return missing.table ? this.similarTables(meta, connection, setting, missing.name, from) : this.columnsFor(meta, connection, setting, missing.name, from);
+		} catch (Exception e) {
+			LogUtil.sysout("dstone-ai-engine tool: db 안내를 만들지 못했습니다 - " + oneLine(e.getMessage()));
+			return "";
+		} finally {
+			this.close(connection);
+		}
+	}
+
+	/** 없는 테이블과 이름이 비슷한 테이블을 "이름 - 설명"으로 적습니다. 오류에 이름이 없으면 FROM의 테이블 가운데 목록에 없는 것을 씁니다. */
+	private String similarTables(DatabaseMetaData meta, Connection connection, DbConnectionSetting setting, String missingName, Map<String, String> from) throws Exception {
+		Scope scope = this.scope(connection, meta, setting.getSchema());
+		Map<String, String> remarks = new LinkedHashMap<String, String>();
+		ResultSet rs = meta.getTables(scope.catalog, scope.schema, "%", new String[] { "TABLE", "VIEW" });
+		try {
+			while (rs.next()) {
+				remarks.put(rs.getString("TABLE_NAME"), oneLine(rs.getString("REMARKS")));
+			}
+		} finally {
+			rs.close();
+		}
+		Set<String> existing = new LinkedHashSet<String>();
+		for (String name : remarks.keySet()) {
+			existing.add(name.toLowerCase(Locale.ROOT));
+		}
+		List<String> wrong = new ArrayList<String>();
+		if (missingName != null) {
+			wrong.add(missingName);
+		} else {
+			wrong.addAll(from.values());
+		}
+		for (String name : wrong) {
+			String simple = name.substring(name.lastIndexOf('.') + 1);
+			if (existing.contains(simple.toLowerCase(Locale.ROOT))) {
+				continue;
+			}
+			List<String> similar = DbSuggest.similar(simple, new ArrayList<String>(remarks.keySet()), this.intProperty("suggest.max-tables", DEFAULT_SUGGEST_TABLES));
+			if (similar.isEmpty()) {
+				return "";
+			}
+			StringBuilder sb = new StringBuilder("\n참고: 이름이 비슷한 테이블");
+			for (String table : similar) {
+				sb.append('\n').append(table).append(remarks.get(table).length() > 0 ? " - " + shortened(remarks.get(table)) : "");
+			}
+			return sb.toString();
+		}
+		return "";
+	}
+
+	/** 없는 열이 붙은 테이블을 알 수 있으면(별칭.열, 또는 FROM의 테이블 하나) 그 테이블의 열을 적습니다. */
+	private String columnsFor(DatabaseMetaData meta, Connection connection, DbConnectionSetting setting, String column, Map<String, String> from) throws Exception {
+		String table = null;
+		int dot = column.lastIndexOf('.');
+		if (dot > 0) {
+			String qualifier = column.substring(0, dot);
+			table = from.get(qualifier.substring(qualifier.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
+		} else if (from.size() == 1) {
+			table = from.values().iterator().next();
+		}
+		if (table == null) {
+			return "";
+		}
+		int schemaDot = table.lastIndexOf('.');
+		Scope scope = this.scope(connection, meta, schemaDot > 0 ? table.substring(0, schemaDot) : setting.getSchema());
+		int max = this.intProperty("suggest.max-columns", DEFAULT_SUGGEST_COLUMNS);
+		for (String name : casesOf(table.substring(schemaDot + 1))) {
+			StringBuilder sb = new StringBuilder("\n참고: ").append(name).append("의 열");
+			int total = 0;
+			ResultSet rs = meta.getColumns(scope.catalog, scope.schema, name, "%");
+			try {
+				while (rs.next()) {
+					total++;
+					if (total <= max) {
+						String remarks = oneLine(rs.getString("REMARKS"));
+						sb.append('\n').append(rs.getString("COLUMN_NAME")).append(remarks.length() > 0 ? " - " + shortened(remarks) : "");
+					}
+				}
+			} finally {
+				rs.close();
+			}
+			if (total > 0) {
+				if (total > max) {
+					sb.append("\n(열 ").append(total).append("개 중 ").append(max).append("개)");
+				}
+				return sb.toString();
+			}
+		}
+		return "";
+	}
+
+	/** 안내에 붙이는 설명은 앞부분만 씁니다. */
+	private static String shortened(String text) {
+		return text.length() > 80 ? text.substring(0, 80) + "…" : text;
 	}
 
 	private int maxRows() {

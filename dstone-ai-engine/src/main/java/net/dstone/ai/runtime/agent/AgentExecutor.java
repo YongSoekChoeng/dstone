@@ -1,5 +1,8 @@
 package net.dstone.ai.runtime.agent;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import org.springframework.ai.tool.execution.ToolExecutionException;
+import org.springframework.ai.chat.model.ToolContext;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -216,10 +219,11 @@ public class AgentExecutor extends BaseObject {
 			Set<String> succeededTools = ConcurrentHashMap.newKeySet();
 			Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
 			ToolCallLog callLog = new ToolCallLog();
+			StringBuilder preToolNotes = new StringBuilder();
 			try {
-				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths, callLog, budget);
+				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths, callLog, budget, preToolNotes);
 				// 다시 부를 때는 지난 시도가 왜 실패했고 무엇을 답했는지 함께 보냅니다. 지난 시도가 조사해 둔 내용을 처음부터 다시 조사하지 않게 하려는 것입니다.
-				String message = last == null ? userMessage : userMessage + this.retryNote(last);
+				String message = (last == null ? userMessage : userMessage + this.retryNote(last)) + preToolNotes;
 				this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(message, agent.outputSchema()));
 				Object answer = this.ask(spec, message, agent.outputSchema(), agent, modelOverride, media);
 				this.checkRequiredTools(agent, succeededTools, answer);
@@ -317,9 +321,11 @@ public class AgentExecutor extends BaseObject {
 		Set<String> succeededTools = ConcurrentHashMap.newKeySet();
 		Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
 		try {
-			ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, null, null, engineRule, tasks, stepRef, succeededTools, writtenPaths, null, null);
-			this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(userMessage, schema));
-			Object answer = this.ask(spec, userMessage, schema, agent, null, List.<Media>of());
+			StringBuilder preToolNotes = new StringBuilder();
+			ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, null, null, engineRule, tasks, stepRef, succeededTools, writtenPaths, null, null, preToolNotes);
+			String message = userMessage + preToolNotes;
+			this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(message, schema));
+			Object answer = this.ask(spec, message, schema, agent, null, List.<Media>of());
 			this.checkRequiredTools(agent, succeededTools, answer);
 			this.checkRequiredWrites(agent, input, writtenPaths, answer);
 			return answer;
@@ -353,7 +359,9 @@ public class AgentExecutor extends BaseObject {
 		}
 		String userMessage = this.toUserMessage(agent, input);
 		SubAgentTasks tasks = this.newTasks(agent);
-		Flux<String> answer = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, null, tasks, null, null, null, null, null).user(userMessage).stream().content();
+		StringBuilder preToolNotes = new StringBuilder();
+		ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, null, tasks, null, null, null, null, null, preToolNotes);
+		Flux<String> answer = spec.user(userMessage + preToolNotes).stream().content();
 		if (tasks == null) {
 			return answer;
 		}
@@ -383,6 +391,11 @@ public class AgentExecutor extends BaseObject {
 		List<String> problems = JsonSchemaUtil.validate(agent.inputSchema(), input);
 		if (!problems.isEmpty()) {
 			throw new AgentContractException("agent[" + agent.id() + "]의 input 모양이 맞지 않습니다: " + problems);
+		}
+		if (input instanceof Map<?, ?> map && !agent.hiddenInputs().isEmpty()) {
+			Map<Object, Object> shown = new LinkedHashMap<Object, Object>(map);
+			shown.keySet().removeAll(agent.hiddenInputs());
+			return JsonSchemaUtil.toText(shown);
 		}
 		return JsonSchemaUtil.toText(input);
 	}
@@ -675,8 +688,9 @@ public class AgentExecutor extends BaseObject {
 	 * @param writtenPaths  성공한 Tool이 쓴 파일 경로를 적어 둘 곳(execution.requiredWrites 확인용). 확인하지 않으면 null
 	 * @param callLog       부른 Tool과 결과를 적어 둘 곳(execution.salvage용). 남기지 않으면 null
 	 * @param budget        step이 정한 Tool 호출 한도와 사용 결과를 담을 곳. 없으면 null(Agent 정의의 한도)
+	 * @param preToolNotes  엔진이 미리 부른 Tool의 결과를 적어 줄 곳. 부른 쪽이 사용자 메시지 끝에 붙입니다
 	 */
-	private ChatClient.ChatClientRequestSpec buildSpec(String conversationId, String caller, AgentDefinition agent, Object input, List<String> extraTools, String modelOverride, String engineRule, SubAgentTasks tasks, StepRef stepRef, Set<String> succeededTools, Set<String> writtenPaths, ToolCallLog callLog, ToolBudget budget) {
+	private ChatClient.ChatClientRequestSpec buildSpec(String conversationId, String caller, AgentDefinition agent, Object input, List<String> extraTools, String modelOverride, String engineRule, SubAgentTasks tasks, StepRef stepRef, Set<String> succeededTools, Set<String> writtenPaths, ToolCallLog callLog, ToolBudget budget, StringBuilder preToolNotes) {
 
 		String model = !StringUtil.isEmpty(modelOverride) ? modelOverride : this.agentRegistry.modelOf(agent);
 		
@@ -786,6 +800,22 @@ public class AgentExecutor extends BaseObject {
 		for (ToolCallback budgetedTool : budgetedTools) {
 			budgetedNames.add(budgetedTool.getToolDefinition().name());
 		}
+		// LLM을 부르기 전에 엔진이 대신 부를 Tool(execution.preTools)을 여기서 부릅니다. Agent가 부른 것과 같은 포장(횟수, 순서 막음, 로그, 파일 기록)을 거칩니다.
+		if (!agent.preTools().isEmpty()) {
+			Map<String, ToolCallback> callable = new LinkedHashMap<String, ToolCallback>();
+			for (ToolCallback budgetedTool : budgetedTools) {
+				callable.put(budgetedTool.getToolDefinition().name(), budgetedTool);
+			}
+			for (AgentDefinition.PreTool preTool : agent.preTools()) {
+				if (!preTool.shownToAgent() && !callable.containsKey(preTool.tool())) {
+					List<ToolCallback> hidden = this.configTool.toolCallbacks(caller, List.of(preTool.tool()));
+					for (ToolCallback wrapped : this.budgeted(agent, hidden, succeededTools, writtenPaths, readHistory, repeatTracker, usedCalls, maxCalls, guardCounter)) {
+						callable.put(wrapped.getToolDefinition().name(), wrapped);
+					}
+				}
+			}
+			preToolNotes.append(this.runPreTools(agent, input, callable, new ToolContext(StepRef.toolContextOf(caller, stepRef))));
+		}
 		List<ToolCallback> callbacks = new ArrayList<>(budgetedTools);
 		for (ToolCallback subAgentCallback : this.subAgentCallbacks(agent, caller, tasks, stepRef)) {
 			// Sub Agent와 TaskOutput은 세지 않습니다. 다만 사이에 불렸으면 "연달아"가 끊기도록 셈을 처음부터 다시 하게 감쌉니다.
@@ -820,7 +850,7 @@ public class AgentExecutor extends BaseObject {
 
 		// 같은 생각을 되풀이하다 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드는, 대화를 그대로 두고 한 번 다시 부릅니다(RunawayRetryAdvisor).
 		if (this.environment.getProperty(Constants.Agent.RUNAWAY_RETRY, Boolean.class, Boolean.TRUE).booleanValue()) {
-			spec = spec.advisors(new RunawayRetryAdvisor(agent.id(), this.softMaxTokens(agent, provider)));
+			spec = spec.advisors(new RunawayRetryAdvisor(agent.id(), this.softMaxTokens(agent, provider)).counter(guardCounter));
 		}
 
 		// LLM 호출 횟수, Tool별 호출 횟수, 토큰을 로그에 남깁니다(Tool이 없어도 붙입니다).
@@ -868,6 +898,61 @@ public class AgentExecutor extends BaseObject {
 		}
 		
 		return spec;
+	}
+
+	/**
+	 * <pre>
+	 * execution.preTools를 적은 순서대로 부르고, 사용자 메시지 끝에 붙일 글을 만듭니다.
+	 * Tool이 실패해도 Agent는 그대로 부릅니다. 실패한 결과가 글에 보이므로 Agent가 다시 부를 수 있습니다.
+	 * </pre>
+	 *
+	 * @param agent    호출할 Agent의 정의
+	 * @param input    이번 호출에 넣은 값(with의 ${input…}을 채웁니다)
+	 * @param callable Tool 이름 → 부를 수 있게 포장한 Tool
+	 * @param context  Agent의 Tool 호출에 싣는 것과 같은 ToolContext
+	 */
+	private String runPreTools(AgentDefinition agent, Object input, Map<String, ToolCallback> callable, ToolContext context) {
+		int maxChars = this.intProperty(Constants.Agent.PRE_TOOLS_MAX_CHARS, Constants.Agent.DEFAULT_PRE_TOOLS_MAX_CHARS);
+		Map<String, Object> values = new LinkedHashMap<String, Object>();
+		values.put("input", input);
+		StringBuilder note = new StringBuilder();
+		note.append("\n-------------------------------------------------------------------------------\n");
+		note.append("[엔진이 미리 부른 Tool]\n");
+		note.append("아래 Tool은 엔진이 이미 불렀습니다. 성공했으면 다시 부르지 마십시오.\n");
+		for (AgentDefinition.PreTool preTool : agent.preTools()) {
+			long started = System.currentTimeMillis();
+			String result = this.callPreTool(preTool, values, callable.get(preTool.tool()), context);
+			this.info("agent[" + agent.id() + "] 미리 부른 Tool [" + preTool.tool() + "] " + (System.currentTimeMillis() - started) + "ms");
+			if (maxChars > 0 && result.length() > maxChars) {
+				result = result.substring(0, maxChars) + "\n(결과가 길어 " + maxChars + "자에서 잘랐습니다)";
+			}
+			note.append("### ").append(preTool.tool()).append("\n").append(result).append("\n");
+		}
+		return note.toString();
+	}
+
+	/** preTool 하나를 부릅니다. with에서 값이 없는 인자는 빼고 넘깁니다. */
+	@SuppressWarnings("unchecked")
+	private String callPreTool(AgentDefinition.PreTool preTool, Map<String, Object> values, ToolCallback callback, ToolContext context) {
+		if (callback == null) {
+			return "실패: " + preTool.tool() + " Tool을 쓸 수 없어 부르지 못했습니다.";
+		}
+		Map<String, Object> arguments = new LinkedHashMap<String, Object>();
+		if (preTool.with() != null) {
+			Map<String, Object> resolved = (Map<String, Object>) ContextResolver.resolve(preTool.with(), values, null);
+			for (Map.Entry<String, Object> entry : resolved.entrySet()) {
+				if (entry.getValue() != null) {
+					arguments.put(entry.getKey(), entry.getValue());
+				}
+			}
+		}
+		try {
+			return callback.call(OBJECT_MAPPER.writeValueAsString(arguments), context);
+		} catch (ToolExecutionException e) {
+			return "실패: " + e.getMessage();
+		} catch (JsonProcessingException e) {
+			return "실패: 인자를 만들지 못했습니다. " + e.getMessage();
+		}
 	}
 
 	/**

@@ -108,6 +108,17 @@ public class DefinitionReloadTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 뒤에서_도는_결과를_기다리지_않고_읽으면_거절한다() {
+		String text = this.definitionService.source("workflows", "sample-background-wait").text().replace("waitBefore: [collect]", "waitBefore: []");
+		String path = "workflows/sample/sample-background-wait.yml";
+
+		DefinitionChangeResult result = this.definitionService.check("workflows", new DefinitionChangeRequest(path, path, text, null));
+
+		assertThat(result.ok()).isFalse();
+		assertThat(result.message()).contains("waitBefore");
+	}
+
+	@Test
 	void Agent_프롬프트의_예전_문법은_검사에서_고칠_방법과_함께_막힌다() {
 		String agentId = "sample-role-reply-agent";
 		String path = this.agentRegistry.pathOf(agentId);

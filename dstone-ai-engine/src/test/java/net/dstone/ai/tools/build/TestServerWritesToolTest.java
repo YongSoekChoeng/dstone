@@ -50,7 +50,7 @@ public class TestServerWritesToolTest {
 
 	@Test
 	void 파일이_없으면_prepared는_빈_목록이고_문제는_없다() {
-		Map<String, Object> result = tool().testServerWritesWithRecord(dir.resolve("none.json").toString(), "P", null, null);
+		Map<String, Object> result = tool().testServerWritesWithRecord(dir.resolve("none.json").toString(), "P", null, null, null);
 		assertThat((List<?>) result.get("prepared")).isEmpty();
 		assertThat((List<?>) result.get("applied")).isEmpty();
 		assertThat(result.get("recordProblem")).isEqualTo("");
@@ -60,18 +60,18 @@ public class TestServerWritesToolTest {
 	void 깨진_파일은_빈_목록과_이유를_돌려준다() throws Exception {
 		Path file = dir.resolve("broken.json");
 		Files.writeString(file, "{ 깨짐", StandardCharsets.UTF_8);
-		Map<String, Object> result = tool().testServerWritesWithRecord(file.toString(), "P", null, null);
+		Map<String, Object> result = tool().testServerWritesWithRecord(file.toString(), "P", null, null, null);
 		assertThat((List<?>) result.get("prepared")).isEmpty();
 		assertThat(String.valueOf(result.get("recordProblem"))).contains("JSON");
 		Files.writeString(file, "{\"a\":1}", StandardCharsets.UTF_8);
-		assertThat(String.valueOf(tool().testServerWritesWithRecord(file.toString(), "P", null, null).get("recordProblem"))).contains("목록이 아닙니다");
+		assertThat(String.valueOf(tool().testServerWritesWithRecord(file.toString(), "P", null, null, null).get("recordProblem"))).contains("목록이 아닙니다");
 	}
 
 	@Test
 	void 파일의_기록은_prepared로_읽힌다() throws Exception {
 		Path file = dir.resolve("ok.json");
 		Files.writeString(file, "[{\"sql\":\"S1\",\"item\":\"B-01\"}]", StandardCharsets.UTF_8);
-		Map<String, Object> result = tool().testServerWritesWithRecord(file.toString(), "P", null, null);
+		Map<String, Object> result = tool().testServerWritesWithRecord(file.toString(), "P", null, null, null);
 		assertThat((List<?>) result.get("prepared")).hasSize(1);
 	}
 
@@ -101,16 +101,33 @@ public class TestServerWritesToolTest {
 	void 저장은_이번_재료가_없으면_지난_기록을_그대로_다시_쓰고_인자가_틀리면_실패한다() throws Exception {
 		Path file = dir.resolve("save.json");
 		Files.writeString(file, "[{\"sql\":\"KEEP\",\"step\":\"step35\",\"item\":\"B-01\"}]", StandardCharsets.UTF_8);
-		String result = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null);
+		String result = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null, null, null, null, null);
 		assertThat(result).doesNotStartWith("실패");
 		assertThat(Files.readString(file, StandardCharsets.UTF_8)).contains("KEEP");
-		assertThat(tool().saveTestServerWrites(file.toString(), "P", null, List.of(), null)).startsWith("실패");
-		assertThat(tool().saveTestServerWrites(" ", "P", null, List.of("step35"), null)).startsWith("실패");
+		assertThat(tool().saveTestServerWrites(file.toString(), "P", null, List.of(), null, null, null, null, null)).startsWith("실패");
+		assertThat(tool().saveTestServerWrites(" ", "P", null, List.of("step35"), null, null, null, null, null)).startsWith("실패");
 		// 깨진 파일은 이번 것으로 덮어쓰고 그 사실을 답에 적는다
 		Files.writeString(file, "깨짐", StandardCharsets.UTF_8);
-		String broken = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null);
+		String broken = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null, null, null, null, null);
 		assertThat(broken).contains("깨져");
 		assertThat(Files.readString(file, StandardCharsets.UTF_8).trim()).isEqualTo("[ ]");
 	}
 
+
+	@Test
+	void 조작이_있는_항목의_내용만_남기고_같은_step_항목_기록을_바꾼다() {
+		java.util.Map<String, Object> op = java.util.Map.of("kind", "browser", "step", "s2", "item", "1", "code", "new");
+		java.util.List<Object> items = java.util.List.of(java.util.Map.of("line", 1, "task", "t1"), java.util.Map.of("line", 2, "task", "t2"));
+		java.util.List<java.util.Map<String, Object>> made = new java.util.ArrayList<java.util.Map<String, Object>>();
+		made.add(op);
+		made.addAll(TestServerWritesTool.itemRecords(made, items, "s2", "line", java.util.List.of("task")));
+		assertThat(made).hasSize(2);
+		assertThat(made.get(1)).containsEntry("kind", "item").containsEntry("item", "1").containsEntry("fields", java.util.Map.of("task", "t1"));
+		java.util.List<Object> prior = java.util.List.of(
+			java.util.Map.of("kind", "browser", "step", "s1", "item", "1", "code", "other-step"),
+			java.util.Map.of("kind", "browser", "step", "s2", "item", "1", "code", "old"));
+		java.util.List<Object> merged = TestServerWritesTool.merge(prior, made, java.util.List.of("s1", "s2"));
+		assertThat(merged).hasSize(3);
+		assertThat(merged.toString()).contains("other-step").contains("new").doesNotContain("old");
+	}
 }

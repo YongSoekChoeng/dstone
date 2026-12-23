@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+
+import com.openai.models.completions.CompletionUsage;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
@@ -52,6 +54,15 @@ public class AgentCallStatsAdvisorTest {
 	@Test
 	void 답이_없어도_죽지_않는다() {
 		assertThat(new AgentCallStatsAdvisor("a").record(null, 1)).contains("합계 - LLM 1회");
+	}
+
+	@Test
+	void 생각_토큰은_provider가_알려_줄_때만_읽는다() {
+		CompletionUsage nativeUsage = CompletionUsage.builder().promptTokens(10).completionTokens(8).totalTokens(18)
+			.completionTokensDetails(CompletionUsage.CompletionTokensDetails.builder().reasoningTokens(6).build()).build();
+
+		assertThat(AgentCallStatsAdvisor.reasoningTokensOf(new DefaultUsage(10, 8, 18, nativeUsage))).isEqualTo(6L);
+		assertThat(AgentCallStatsAdvisor.reasoningTokensOf(new DefaultUsage(10, 8, 18))).isZero();
 	}
 
 }

@@ -7,7 +7,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,7 +74,10 @@ import net.dstone.common.utils.StringUtil;
  *
  * ## 병렬 실행
  * 병렬 실행은 forEach 한 가지 방식으로만 표현합니다. "같은 step을 데이터만 바꿔가며 동시에 반복한다"는 한 가지 모델만 있으므로, 
- * YAML을 읽는 사람은 병렬에 대해 forEach 하나만 알면 됩니다. 서로 다른 step을 동시에 실행하는 것은 이 모델로 표현할 수 없고, 순차 실행으로 풀어서 써야 합니다.
+ * YAML을 읽는 사람은 병렬에 대해 forEach 하나만 알면 됩니다.
+ *
+ * 서로 기대지 않는 step 묶음만은 settings.background에 적어 본 흐름과 함께 돌릴 수 있습니다(launch(), join()). 묶음은 state의 사본에서 돌고,
+ * 결과는 waitBefore의 step, 승인, 일시정지, 끝 직전에 본 흐름의 스레드가 합칩니다. step 하나씩 실행할 때(테스트, 재현)는 차례로 돕니다.
  *
  * ## 상태 저장과 다음 step
  * step 하나를 처리할 때마다 WorkFlowExecutionStore로 상태를 바로 저장해 둡니다.
@@ -189,6 +195,9 @@ public class WorkFlowExecutor extends BaseObject {
 		int currentIndex = execution.currentStepIndex();
 		WorkFlowExecution currentExecution = execution;
 		int executed = 0;
+		// 뒤에서 돌고 있는 묶음(첫 step id -> 일). step 수를 정해 실행하거나(테스트) 입력을 바꿔 한 step만 돌릴 때는 뒤에서 돌리지 않고 차례로 합니다.
+		boolean useBackground = stepLimit <= 0 && firstInput == NO_INPUT;
+		Map<String, BackgroundRun> running = new LinkedHashMap<String, BackgroundRun>();
 
 		try {
 			// 이 실행이 쓸 정의 묶음을 실행 id에 이어 둡니다(Sub Agent 같은 다른 스레드도 같은 묶음을 찾도록). finally에서 풉니다.
@@ -213,6 +222,15 @@ public class WorkFlowExecutor extends BaseObject {
 					+ workflow.version() + "입니다. 지금 정의로 이어서 실행합니다.");
 			}
 
+			// 결과를 합치지 못한 채 다시 시작하는 실행이면 묶음을 다시 띄웁니다.
+			if (useBackground) {
+				for (WorkFlowDefinition.Background background : workflow.backgrounds()) {
+					if (WorkFlowContext.background(currentExecution.context()).contains(background.steps().get(0))) {
+						running.put(background.steps().get(0), this.launch(workflow, background, currentExecution));
+					}
+				}
+			}
+
 			while (true) {
 
 				// step 수 제한이 있으면(테스트의 한 step씩 실행), 다 채웠을 때 다음 step을 가리키는 상태로 멈춥니다.
@@ -226,6 +244,7 @@ public class WorkFlowExecutor extends BaseObject {
 				****************************************************************************************/
 				WorkFlowContext.setCurrentStep(currentExecution.context(), workflow.steps().get(currentIndex).id());
 				if (this.executionStore.isPauseRequested(currentExecution.executionId())) {
+					this.joinAll(currentExecution, running);
 					currentExecution = currentExecution.paused(currentIndex);
 					this.executionStore.update(currentExecution);
 					return currentExecution;
@@ -235,6 +254,7 @@ public class WorkFlowExecutor extends BaseObject {
 				1) 실행 횟수를 확인합니다. maxIterations를 넘어서면 무한 루프로 보고 FAILED로 끝냅니다.
 				****************************************************************************************/
 				if (++executed > maxIterations) {
+					this.joinAll(currentExecution, running);
 					return this.persistFailed(currentExecution, "최대 실행 횟수(settings.maxIterations = " + maxIterations + ")를 초과했습니다(루프 정지) - onFailure나 routes로 되돌아가는 step 구성을 다시 확인하십시오.");
 				}
 
@@ -247,10 +267,27 @@ public class WorkFlowExecutor extends BaseObject {
 				2-1) 횟수 한도(limit)가 있는 step이면 먼저 셉니다. 한도를 넘었으면 이 step을 실행하지 않고 limit.over로 갑니다.
 				     실행 이력에는 "한도로 건너뜀" 한 줄을 남기고, 다음 step에는 via=limit으로 왔다고 적습니다.
 				****************************************************************************************/
+				// 이 step이 결과를 기다려야 하는 묶음을 먼저 합칩니다.
+				for (BackgroundRun run : new ArrayList<BackgroundRun>(running.values())) {
+					if (run.background.waitBefore().contains(step.id())) {
+						this.join(currentExecution, running, run);
+					}
+				}
+
 				StepOutcome outcome = null;
 				String nextId;
-				String overLimit = this.countLimit(currentExecution, step);
-				if (overLimit != null) {
+				WorkFlowDefinition.Background background = useBackground ? this.backgroundOf(workflow, step.id()) : null;
+				String overLimit = background == null ? this.countLimit(currentExecution, step) : null;
+				if (background != null) {
+					// 같은 묶음이 아직 돌고 있으면 끝내고 새로 띄웁니다. 본 흐름은 묶음 다음 step으로 바로 갑니다.
+					if (running.containsKey(step.id())) {
+						this.join(currentExecution, running, running.get(step.id()));
+					}
+					BackgroundRun run = this.launch(workflow, background, currentExecution);
+					running.put(step.id(), run);
+					nextId = run.exit;
+					WorkFlowContext.setArrivedFrom(currentExecution.context(), step.id(), "background");
+				} else if (overLimit != null) {
 					inputOverride = NO_INPUT;
 					nextId = StepDefinition.limitOf(step).over();
 					this.appendLimitHistory(currentExecution, step, overLimit);
@@ -285,6 +322,7 @@ public class WorkFlowExecutor extends BaseObject {
 						// 고치려는 것이지, 시스템 오류를 되풀이하려는 것이 아니기 때문입니다.
 						// 스택은 로그 파일에 남깁니다. 실행 상태에는 한 줄 메시지만 들어가서, 그것만으로는 원인을 찾기 어렵습니다.
 						this.error("step[" + step.id() + "] 실행 중 예외가 발생했습니다(executionId=" + currentExecution.executionId() + ")\n" + ProviderErrorMessage.stackTraceOf(e));
+						this.joinAll(currentExecution, running);
 						return this.persistFailed(currentExecution, "step[" + step.id() + "] 실행 중 예외가 발생했습니다 - " + ProviderErrorMessage.of(e));
 					} finally {
 						// step 안에서 Tool이 띄운 것을 정리할 기회를 줍니다(성공·실패·예외 모두).
@@ -295,6 +333,7 @@ public class WorkFlowExecutor extends BaseObject {
 					4) 결과가 대기(APPROVAL이 사람의 결정을 기다리는 중)면, 실행을 여기서 멈춥니다.
 					****************************************************************************************/
 					if (outcome.pending()) {
+						this.joinAll(currentExecution, running);
 						currentExecution = currentExecution.waitingApproval(currentIndex);
 						this.executionStore.update(currentExecution);
 						return currentExecution;
@@ -314,6 +353,7 @@ public class WorkFlowExecutor extends BaseObject {
 						// 고친 뒤 다른 step에서 다시 검사하는 fix(recheck)면 그리로 갑니다.
 						nextId = recheck != null ? recheck : this.nextStepId(workflow, step, outcome);
 					} catch (Exception e) {
+						this.joinAll(currentExecution, running);
 						return this.persistFailed(currentExecution, "step[" + step.id() + "]의 다음 step을 정하는 중 예외가 발생했습니다 - " + e.getMessage());
 					}
 
@@ -336,6 +376,9 @@ public class WorkFlowExecutor extends BaseObject {
 				   - FAIL   : Workflow 전체를 실패로 끝냅니다.
 				   - step id: 그 step으로 이동해서 while 루프를 계속 돕니다(앞쪽 step이면 재시도 루프).
 				****************************************************************************************/
+				if (Constants.WorkFlow.END_SENTINEL.equals(nextId) || Constants.WorkFlow.FAIL_SENTINEL.equals(nextId)) {
+					this.joinAll(currentExecution, running);
+				}
 				if (Constants.WorkFlow.END_SENTINEL.equals(nextId)) {
 					Object result;
 					try {
@@ -354,6 +397,7 @@ public class WorkFlowExecutor extends BaseObject {
 				}
 				int nextIndex = this.indexOf(workflow.steps(), nextId);
 				if (nextIndex < 0) {
+					this.joinAll(currentExecution, running);
 					return this.persistFailed(currentExecution, "workflow[" + workflow.id() + "]에 없는 step id로 이동하려 했습니다: " + nextId);
 				}
 				currentIndex = nextIndex;
@@ -423,6 +467,123 @@ public class WorkFlowExecutor extends BaseObject {
 		WorkFlowExecution failed = execution.failed(errorMessage);
 		this.executionStore.update(failed);
 		return failed;
+	}
+
+	/** 뒤에서 돌린 step 하나의 결과. 본 흐름의 state에는 나중에 합칩니다. */
+	private record BackgroundStep(StepDefinition step, StepOutcome outcome, Map<String, Object> from, Instant finishedAt) {
+	}
+
+	/** 뒤에서 도는 묶음 하나 */
+	private static final class BackgroundRun {
+		private WorkFlowDefinition.Background background;
+		/** 묶음이 끝나면 본 흐름이 가는 step */
+		private String exit;
+		private Future<List<BackgroundStep>> future;
+	}
+
+	private WorkFlowDefinition.Background backgroundOf(WorkFlowDefinition workflow, String stepId) {
+		for (WorkFlowDefinition.Background background : workflow.backgrounds()) {
+			if (background.steps().get(0).equals(stepId)) {
+				return background;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * <pre>
+	 * 묶음을 state의 사본에서 돌리기 시작합니다. 본 흐름의 context는 다른 스레드가 고치지 않습니다.
+	 * 결과와 실행 이력은 join()이 본 흐름의 스레드에서 합칩니다.
+	 * </pre>
+	 */
+	private BackgroundRun launch(final WorkFlowDefinition workflow, final WorkFlowDefinition.Background background, WorkFlowExecution execution) {
+		Map<String, Object> context = new LinkedHashMap<String, Object>(execution.context());
+		context.put(Constants.WorkFlow.Context.STATE, new LinkedHashMap<String, Object>(WorkFlowContext.state(execution.context())));
+		final WorkFlowExecution copy = new WorkFlowExecution(execution.executionId(), execution.workflowId(), execution.caller(), execution.sessionId(),
+			execution.status(), execution.currentStepIndex(), context, execution.output(), execution.errorMessage(), execution.createdAt(), execution.updatedAt(),
+			execution.requestedBy(), execution.definitionSetId());
+		BackgroundRun run = new BackgroundRun();
+		run.background = background;
+		run.exit = this.exitOf(workflow, background);
+		WorkFlowContext.markBackground(execution.context(), background.steps().get(0), true);
+		// 사람의 결정(arrival)은 묶음의 Agent가 받아 갔으므로 본 흐름에서는 비웁니다.
+		for (String id : background.steps()) {
+			if (workflow.steps().get(this.indexOf(workflow.steps(), id)) instanceof AgentStepDefinition) {
+				WorkFlowContext.clearArrival(execution.context());
+			}
+		}
+		run.future = this.threadPools.backgroundExecutor().submit(new Callable<List<BackgroundStep>>() {
+			@Override
+			public List<BackgroundStep> call() {
+				return WorkFlowExecutor.this.runBackground(workflow, background, copy);
+			}
+		});
+		return run;
+	}
+
+	/** 묶음에서 밖으로 나가는 step id입니다. 기동 검사가 하나뿐임을 확인합니다. */
+	private String exitOf(WorkFlowDefinition workflow, WorkFlowDefinition.Background background) {
+		StepDefinition last = workflow.steps().get(this.indexOf(workflow.steps(), background.steps().get(background.steps().size() - 1)));
+		String next = StepDefinition.nextOf(last);
+		return next != null ? next : this.nextSequentialId(workflow.steps(), last.id());
+	}
+
+	private List<BackgroundStep> runBackground(WorkFlowDefinition workflow, WorkFlowDefinition.Background background, WorkFlowExecution copy) {
+		List<BackgroundStep> done = new ArrayList<BackgroundStep>();
+		ExecContext.getInstance().put("WorkFlowExecution", copy);
+		try {
+			String id = background.steps().get(0);
+			while (background.steps().contains(id)) {
+				StepDefinition step = workflow.steps().get(this.indexOf(workflow.steps(), id));
+				Map<String, Object> from = WorkFlowContext.arrivedFrom(copy.context());
+				StepOutcome outcome;
+				try {
+					WorkFlowContext.removeState(copy.context(), StepDefinition.clearOf(step));
+					outcome = this.call(step, copy, null, NO_INPUT);
+				} catch (RuntimeException e) {
+					// 본 흐름을 멈추지 않고 이 step의 실패로 남깁니다(saveError, onFailure).
+					this.error("뒤에서 돌던 step[" + id + "] 실행 중 예외가 발생했습니다(executionId=" + copy.executionId() + ")\n" + ProviderErrorMessage.stackTraceOf(e));
+					outcome = StepOutcome.failure(null, ProviderErrorMessage.of(e));
+				} finally {
+					this.notifyStepEnded(copy.executionId(), id);
+				}
+				done.add(new BackgroundStep(step, outcome, from, Instant.now()));
+				WorkFlowContext.saveOutput(copy.context(), step.output(), outcome.input(), outcome.output(), outcome.error(), outcome.items(), outcome.notice());
+				WorkFlowContext.setArrivedFrom(copy.context(), id, this.viaOf(step, outcome));
+				id = this.nextStepId(workflow, step, outcome);
+			}
+			return done;
+		} finally {
+			ExecContext.getInstance().removeCurrentContext();
+		}
+	}
+
+	private void joinAll(WorkFlowExecution execution, Map<String, BackgroundRun> running) {
+		for (BackgroundRun run : new ArrayList<BackgroundRun>(running.values())) {
+			this.join(execution, running, run);
+		}
+	}
+
+	/** 묶음이 끝나기를 기다려 결과를 state와 실행 이력에 넣습니다. */
+	private void join(WorkFlowExecution execution, Map<String, BackgroundRun> running, BackgroundRun run) {
+		String head = run.background.steps().get(0);
+		List<BackgroundStep> done;
+		try {
+			done = run.future.get();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("뒤에서 도는 step[" + head + "]을 기다리다 중단됐습니다.", e);
+		} catch (ExecutionException e) {
+			throw new IllegalStateException("뒤에서 도는 step[" + head + "] 실행에 실패했습니다 - " + e.getCause().getMessage(), e.getCause());
+		}
+		for (BackgroundStep one : done) {
+			WorkFlowContext.removeState(execution.context(), StepDefinition.clearOf(one.step()));
+			WorkFlowContext.saveOutput(execution.context(), one.step().output(), one.outcome().input(), one.outcome().output(), one.outcome().error(),
+				one.outcome().items(), one.outcome().notice());
+			this.appendHistory(execution, one.step(), one.step().id(), one.outcome(), one.from(), one.finishedAt());
+		}
+		WorkFlowContext.markBackground(execution.context(), head, false);
+		running.remove(head);
 	}
 
 	/**
@@ -617,14 +778,20 @@ public class WorkFlowExecutor extends BaseObject {
 	 */
 	private CompletableFuture<StepOutcome> startIteration(StepDefinition step, WorkFlowExecution execution, Map<String, Object> variables, int index) {
 		final Integer iteration = Integer.valueOf(index);
-		final String itemId = variables != null && variables.get(StepDefinition.itemKeyOf(step)) instanceof Map<?, ?> item && item.get("id") != null ? String.valueOf(item.get("id")) : null;
+		// 항목 id: idField를 적었으면 그 칸, 아니면 id 칸입니다. Tool이 남기는 기록을 항목별로 가를 때 씁니다.
+		String idField = StepDefinition.idFieldOf(step);
+		final String itemId = variables != null && variables.get(StepDefinition.itemKeyOf(step)) instanceof Map<?, ?> item && item.get(idField == null ? "id" : idField) != null
+			? String.valueOf(item.get(idField == null ? "id" : idField)) : null;
 		return CompletableFuture.supplyAsync(new Supplier<StepOutcome>() {
 			@Override
 			public StepOutcome get() {
 				StepRef.iterationOfThread(iteration, itemId);
+				// 이 실행의 LLM 기록 폴더를 반복 스레드도 알도록 넣습니다.
+				ExecContext.getInstance().put("WorkFlowExecution", execution);
 				try {
 					return WorkFlowExecutor.this.call(step, execution, variables, NO_INPUT);
 				} finally {
+					ExecContext.getInstance().removeCurrentContext();
 					StepRef.iterationOfThread(null);
 				}
 			}
@@ -770,7 +937,11 @@ public class WorkFlowExecutor extends BaseObject {
 	 * @param outcome   실행 결과입니다.
 	 */
 	private void appendHistory(WorkFlowExecution execution, StepDefinition step, String historyId, StepOutcome outcome) {
-		Map<String, Object> from = WorkFlowContext.arrivedFrom(execution.context());
+		this.appendHistory(execution, step, historyId, outcome, WorkFlowContext.arrivedFrom(execution.context()), Instant.now());
+	}
+
+	/** 어디서 왔는지와 끝난 시각을 지정해 이력을 남깁니다(뒤에서 돈 step은 나중에 적으므로). */
+	private void appendHistory(WorkFlowExecution execution, StepDefinition step, String historyId, StepOutcome outcome, Map<String, Object> from, Instant finishedAt) {
 		StepHistoryEntry stepHistoryEntry = new StepHistoryEntry(
 			historyId, step.type()
 			, StepDefinition.refOf(step)
@@ -778,7 +949,7 @@ public class WorkFlowExecutor extends BaseObject {
 			, outcome.durationMs()
 			, (outcome.success() ? JsonSchemaUtil.toText(outcome.output()) : null)
 			, outcome.error()
-			, Instant.now()
+			, finishedAt
 			, from == null ? null : textOf(from.get("step"))
 			, from == null ? null : textOf(from.get("via"))
 		);

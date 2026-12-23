@@ -56,6 +56,7 @@ import net.dstone.common.utils.StringUtil;
  *   tools.allowed에 TOOL step 전용 Tool을 적음
  *   execution.requiredTools의 이름이 tools.allowed에 없음
  *   execution.toolPrerequisites의 이름이 tools.allowed에 없음
+ *   execution.preTools의 Tool이 등록되지 않았거나 LLM에게 줄 수 없음, visible이 false가 아닌데 tools.allowed에 없음, with가 input 말고 다른 것을 읽음
  *   execution.requiredWrites가 ${input.…} 표현식이 아니거나, 그 경로가 Agent input에 없음
  *   subAgents의 id가 없는 Agent임                            부모를 쓸 수 있는 caller가 Sub Agent는 쓸 수 없음
  *   Sub Agent가 자기 subAgents를 가짐(깊이는 한 단계뿐)
@@ -146,6 +147,7 @@ public class AgentRegistry extends BaseObject {
 			this.checkRequiredTools(definition, registeredTools);
 			this.checkToolPrerequisites(definition, registeredTools);
 			this.checkRequiredWrites(definition);
+			this.checkPreTools(definition, registeredTools);
 			this.checkSubAgents(definition, resolved, registeredTools);
 			this.checkSkills(definition, skills, registeredTools, emptyFolders);
 		}
@@ -348,6 +350,52 @@ public class AgentRegistry extends BaseObject {
 			}
 			for (String part : entry.split("\\|")) {
 				this.checkRequiredToolName(definition, registeredTools, where, required, seen, part.trim());
+			}
+		}
+	}
+
+	/**
+	 * <pre>
+	 * execution.preTools(엔진이 미리 부르는 Tool)를 검사합니다.
+	 * Agent에게 보이는 Tool은 tools.allowed에 있어야 합니다. 그래야 실패했을 때 Agent가 다시 부를 수 있습니다.
+	 * with의 표현식은 이 Agent가 받은 input만 읽고, 그 경로가 input 모양에 있어야 합니다.
+	 * </pre>
+	 *
+	 * @param definition      검사할 Agent 정의
+	 * @param registeredTools 지금 등록되어 있는 Tool 이름 목록
+	 */
+	private void checkPreTools(AgentDefinition definition, List<String> registeredTools) {
+		for (AgentDefinition.PreTool preTool : definition.preTools()) {
+			String where = "agent[" + definition.id() + "]의 execution.preTools";
+			String name = preTool == null || preTool.tool() == null ? "" : preTool.tool().trim();
+			if (name.isEmpty()) {
+				throw new IllegalStateException(where + "에 tool이 없는 항목이 있습니다.");
+			}
+			where = where + "의 '" + name + "'";
+			if (this.configTool.isStepOnly(name)) {
+				throw new IllegalStateException(where + " - Workflow의 TOOL step 전용 Tool은 쓸 수 없습니다.");
+			}
+			if (preTool.shownToAgent() && !definition.allowsAllTools() && !definition.toolNames().contains(name)) {
+				throw new IllegalStateException(where + " - tools.allowed에 없습니다. Agent에게 주지 않을 Tool이면 visible: false를 적으십시오.");
+			}
+			// Agent에게도 주는 Tool은 checkTools가 경고합니다(MCP 서버가 아직 안 떴을 수 있음). 그 밖에는 이름이 틀리면 조용히 넘어가므로 막습니다.
+			if ((definition.allowsAllTools() || !preTool.shownToAgent()) && !registeredTools.contains(name)) {
+				throw new IllegalStateException(where + " - 등록된 Tool이 아닙니다.");
+			}
+			List<ContextResolver.Reference> references;
+			try {
+				references = preTool.with() == null ? List.of() : ContextResolver.references(preTool.with());
+			} catch (RuntimeException e) {
+				throw new IllegalStateException(where + " - " + e.getMessage());
+			}
+			for (ContextResolver.Reference reference : references) {
+				if (!"input".equals(reference.root())) {
+					throw new IllegalStateException(where + " - with는 이 Agent가 받은 input만 읽을 수 있습니다(" + reference.text() + ").");
+				}
+				String problem = JsonSchemaUtil.checkPath(definition.inputSchema(), "input", reference.path());
+				if (problem != null) {
+					throw new IllegalStateException(where + " - " + problem);
+				}
 			}
 		}
 	}

@@ -94,6 +94,7 @@ public class ReplayChecksTool extends BaseObject {
 			@ToolParam(description = "다시 실행할 행동의 id(기록의 item)") String item,
 			@ToolParam(description = "프로젝트ID") String projectId,
 			@ToolParam(required = false, description = "테스트 서버를 띄운 리비전. 주면 그 리비전의 서버만 쓴다") String revision,
+			@ToolParam(required = false, description = "이 step이 남긴 기록만 실행한다. 생략하면 item이 같은 기록 전부") String stepId,
 			ToolContext toolContext) {
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
 		List<Map<String, Object>> steps = new ArrayList<Map<String, Object>>();
@@ -120,7 +121,7 @@ public class ReplayChecksTool extends BaseObject {
 			return result;
 		}
 		String[] problem = new String[] { "" };
-		List<Map<String, Object>> records = this.recordsOf(TestServerWritesTool.readRecord(filePath, problem), item.trim());
+		List<Map<String, Object>> records = this.recordsOf(TestServerWritesTool.readRecord(filePath, problem), item.trim(), stepId);
 		if (records.isEmpty()) {
 			result.put("message", problem[0].isEmpty() ? "이 행동(" + item.trim() + ")의 기록이 없습니다. 평소대로 확인하세요." : problem[0]);
 			return result;
@@ -313,8 +314,13 @@ public class ReplayChecksTool extends BaseObject {
 			return refusal;
 		}
 		String wrapped;
+		List<Map<String, Object>> answers = new ArrayList<Map<String, Object>>();
+		for (Map<String, Object> dialog : dialogs) {
+			answers.add(BrowserCode.answer(Boolean.TRUE.equals(dialog.get("accept")), dialog.get("promptText") == null ? null : String.valueOf(dialog.get("promptText"))));
+		}
 		try {
-			wrapped = this.wrapWithTimeout(dialogPrelude(dialogs) + code);
+			wrapped = BrowserCode.wrap(code, answers, this.intProperty("replay-timeout-ms", DEFAULT_REPLAY_TIMEOUT_MS),
+				this.intProperty("replay-timeout-restore-ms", DEFAULT_REPLAY_TIMEOUT_RESTORE_MS), null);
 		} catch (JsonProcessingException e) {
 			return "대화 상자 응답을 코드로 만들지 못했습니다: " + e.getOriginalMessage();
 		}
@@ -331,30 +337,16 @@ public class ReplayChecksTool extends BaseObject {
 		String body = TestServerRegistry.resultText(text);
 		if (TestServerRegistry.isFailure(text)) {
 			return withSecret ? "비밀값을 넣는 단계가 실패했습니다(오류 글에 비밀값이 섞일 수 있어 적지 않습니다)."
-				: this.shorten(this.firstErrorLines(body), MAX_ERROR_CHARS);
+				: this.shorten(errorLines(body), MAX_ERROR_CHARS);
+		}
+		if (body.contains(BrowserCode.MODAL_MARKER)) {
+			return "화면이 바뀐 뒤 대화 상자가 떠 조작이 끝나지 않았습니다.";
 		}
 		this.registry.recordBrowser(home, String.valueOf(record.get("tool")), stored, null, stepRef);
 		for (Map<String, Object> dialog : dialogs) {
 			this.registry.recordDialog(home, Boolean.TRUE.equals(dialog.get("accept")), dialog.get("promptText") == null ? null : String.valueOf(dialog.get("promptText")), stepRef);
 		}
 		return null;
-	}
-
-	/**
-	 * <pre>
-	 * 기록 코드(앞에 대화 상자 응답이 붙을 수 있음)를 (page) 함수로 감쌉니다.
-	 * 맨 앞에 기본 대기 시간을 짧게 거는 줄을 붙여, 선택자가 안 맞을 때 기본 30초를 다 기다리지 않고 빨리 실패하게 합니다.
-	 * 끝(실패 때도)에는 다른 브라우저 Tool이 같은 page를 쓰므로 대기 시간을 되돌립니다.
-	 * Playwright에는 지금 기본값을 읽는 방법이 없어서, 되돌릴 값은 설정으로 받습니다.
-	 * 붙이는 줄은 이 클래스가 만든 것이라 codeProblem 검사에는 걸리지 않습니다(검사는 기록 코드에만 합니다).
-	 * </pre>
-	 */
-	String wrapWithTimeout(String body) {
-		return "async (page) => {\n"
-			+ "page.setDefaultTimeout(" + this.intProperty("replay-timeout-ms", DEFAULT_REPLAY_TIMEOUT_MS) + ");\n"
-			+ "try {\n" + body + "\n} finally {\n"
-			+ "page.setDefaultTimeout(" + this.intProperty("replay-timeout-restore-ms", DEFAULT_REPLAY_TIMEOUT_RESTORE_MS) + ");\n"
-			+ "}\n}";
 	}
 
 	private int intProperty(String name, int defaultValue) {
@@ -396,29 +388,6 @@ public class ReplayChecksTool extends BaseObject {
 		return text.length() == origin.length() || "/?#".indexOf(text.charAt(origin.length())) >= 0;
 	}
 
-	/** 대화 상자 응답을 미리 걸어 두는 코드를 만듭니다. 응답이 없으면 빈 글입니다. */
-	private static String dialogPrelude(List<Map<String, Object>> dialogs) throws JsonProcessingException {
-		if (dialogs.isEmpty()) {
-			return "";
-		}
-		List<Map<String, Object>> queue = new ArrayList<Map<String, Object>>();
-		for (Map<String, Object> dialog : dialogs) {
-			Map<String, Object> answer = new LinkedHashMap<String, Object>();
-			answer.put("accept", Boolean.valueOf(Boolean.TRUE.equals(dialog.get("accept"))));
-			if (dialog.get("promptText") != null) {
-				answer.put("text", String.valueOf(dialog.get("promptText")));
-			}
-			queue.add(answer);
-		}
-		return "const __answers = " + JSON.writeValueAsString(queue) + ";\n"
-			+ "const __onDialog = async (dialog) => {\n"
-			+ "  const answer = __answers.shift();\n"
-			+ "  if (answer && answer.accept) { await dialog.accept(answer.text); } else { await dialog.dismiss(); }\n"
-			+ "  if (__answers.length === 0) { page.off('dialog', __onDialog); }\n"
-			+ "};\n"
-			+ "page.on('dialog', __onDialog);\n";
-	}
-
 	/** 마지막 화면의 접근성 스냅샷을 가져옵니다. 못 가져오면 이유를 글로 돌려줍니다. */
 	private String snapshot(String caller, StepRef stepRef) {
 		try {
@@ -430,10 +399,11 @@ public class ReplayChecksTool extends BaseObject {
 	}
 
 	/** 기록 파일 내용 가운데 이 항목의 기록(Map)만 차례대로 고릅니다. */
-	private List<Map<String, Object>> recordsOf(List<Object> all, String item) {
+	private List<Map<String, Object>> recordsOf(List<Object> all, String item, String stepId) {
 		List<Map<String, Object>> picked = new ArrayList<Map<String, Object>>();
 		for (Object one : all) {
-			if (one instanceof Map<?, ?> map && item.equals(String.valueOf(map.get("item")).trim())) {
+			if (one instanceof Map<?, ?> map && item.equals(String.valueOf(map.get("item")).trim()) && !TestServerWritesTool.KIND_ITEM.equals(map.get("kind"))
+				&& (stepId == null || stepId.isBlank() || stepId.trim().equals(String.valueOf(map.get("step")).trim()))) {
 				Map<String, Object> copy = new LinkedHashMap<String, Object>();
 				for (Map.Entry<?, ?> entry : map.entrySet()) {
 					copy.put(String.valueOf(entry.getKey()), entry.getValue());
@@ -473,7 +443,7 @@ public class ReplayChecksTool extends BaseObject {
 	}
 
 	/** 오류 글에서 "### Error" 아래 몇 줄만 뽑습니다. */
-	private String firstErrorLines(String body) {
+	static String errorLines(String body) {
 		int at = body.indexOf("### Error");
 		String from = at >= 0 ? body.substring(at + "### Error".length()).trim() : body;
 		int next = from.indexOf("###");
