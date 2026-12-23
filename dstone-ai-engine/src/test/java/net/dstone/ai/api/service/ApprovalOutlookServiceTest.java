@@ -46,6 +46,8 @@ public class ApprovalOutlookServiceTest extends WorkflowTestBase {
 						assertThat(outcome.kind()).isEqualTo("END");
 					} else if ("FAIL".equals(route.getValue())) {
 						assertThat(outcome.kind()).isEqualTo("FAIL");
+					} else if ("STOP".equals(route.getValue())) {
+						assertThat(outcome.kind()).isEqualTo("STOP");
 					} else if (approval.id().equals(outcome.nextApproval())) {
 						assertThat(outcome.kind()).isEqualTo("LOOP");
 					} else {

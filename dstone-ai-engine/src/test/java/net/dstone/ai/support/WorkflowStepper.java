@@ -224,7 +224,7 @@ public class WorkflowStepper {
 	/** step을 실행해도 되는 상태인지, 차례인 step이 stepId인지 봅니다. */
 	private void checkTurn(String stepId) {
 		WorkFlowExecutionStatus status = this.execution.status();
-		if (status == WorkFlowExecutionStatus.DONE || status == WorkFlowExecutionStatus.FAILED) {
+		if (status == WorkFlowExecutionStatus.DONE || status == WorkFlowExecutionStatus.FAILED || status == WorkFlowExecutionStatus.CANCELLED) {
 			throw new AssertionError("Workflow가 이미 " + status + "로 끝나서 step[" + stepId + "]을 실행할 수 없습니다"
 				+ (this.execution.errorMessage() == null ? "" : " - 사유: " + this.execution.errorMessage()));
 		}

@@ -85,7 +85,7 @@ import net.dstone.common.utils.StringUtil;
  * 일시정지는 step 사이에서만 걸립니다. 이미 돌고 있는 step은 끝까지 기다립니다.
  * 다음 step은 nextStepId()가 next/onFailure(또는 ROUTER와 APPROVAL의 routes)를 보고 정합니다. 
  * 앞쪽 step을 가리키면 되돌아가는 재시도 루프가 되고, 무한 루프는 maxIterations가 막습니다.
- * "END"나 "FAIL" 예약어를 만나면 그 자리에서 Workflow 전체를 끝냅니다.
+ * "END", "FAIL", "STOP" 예약어를 만나면 그 자리에서 Workflow 전체를 끝냅니다.
  */
 @Component
 public class WorkFlowExecutor extends BaseObject {
@@ -346,7 +346,7 @@ public class WorkFlowExecutor extends BaseObject {
 					WorkFlowContext.saveOutput(currentExecution.context(), step.output(), outcome.input(), outcome.output(), outcome.error(), outcome.items(), outcome.notice());
 
 					/****************************************************************************************
-					6) nextStepId()로 다음에 갈 곳을 정합니다(step id, 또는 END/FAIL 예약어).
+					6) nextStepId()로 다음에 갈 곳을 정합니다(step id, 또는 END/FAIL/STOP 예약어).
 					   ROUTER가 routes에 없는 경로를 고르면 예외를 던지는데, 여기서 잡아서 FAILED로 남깁니다.
 					****************************************************************************************/
 					try {
@@ -374,9 +374,10 @@ public class WorkFlowExecutor extends BaseObject {
 				   - END    : Workflow 전체를 성공으로 끝냅니다. workflow의 return을 계산한 값을 최종 결과로 남깁니다
 				              (return을 적지 않았으면 state 전체).
 				   - FAIL   : Workflow 전체를 실패로 끝냅니다.
+				   - STOP   : Workflow 전체를 종료합니다(실패가 아니라 그만두기로 한 것, 상태는 CANCELLED).
 				   - step id: 그 step으로 이동해서 while 루프를 계속 돕니다(앞쪽 step이면 재시도 루프).
 				****************************************************************************************/
-				if (Constants.WorkFlow.END_SENTINEL.equals(nextId) || Constants.WorkFlow.FAIL_SENTINEL.equals(nextId)) {
+				if (Constants.WorkFlow.END_SENTINEL.equals(nextId) || Constants.WorkFlow.FAIL_SENTINEL.equals(nextId) || Constants.WorkFlow.STOP_SENTINEL.equals(nextId)) {
 					this.joinAll(currentExecution, running);
 				}
 				if (Constants.WorkFlow.END_SENTINEL.equals(nextId)) {
@@ -394,6 +395,12 @@ public class WorkFlowExecutor extends BaseObject {
 				}
 				if (Constants.WorkFlow.FAIL_SENTINEL.equals(nextId)) {
 					return this.persistFailed(currentExecution, outcome == null ? "step[" + step.id() + "]이 " + overLimit + " limit.over가 FAIL이라 Workflow를 끝냈습니다." : this.failMessage(step, outcome));
+				}
+				if (Constants.WorkFlow.STOP_SENTINEL.equals(nextId)) {
+					String reason = outcome == null ? "step[" + step.id() + "]이 " + overLimit + " limit.over가 STOP이라 Workflow를 종료했습니다." : this.stopMessage(step, outcome);
+					currentExecution = currentExecution.cancelled(reason);
+					this.executionStore.update(currentExecution);
+					return currentExecution;
 				}
 				int nextIndex = this.indexOf(workflow.steps(), nextId);
 				if (nextIndex < 0) {
@@ -1196,7 +1203,7 @@ public class WorkFlowExecutor extends BaseObject {
 
 	/**
 	 * <pre>
-	 * step 하나가 끝난 뒤 다음에 갈 곳을 정합니다. step id를 돌려주거나, Workflow를 끝낼 때는 "END"/"FAIL" 예약어를 돌려줍니다.
+	 * step 하나가 끝난 뒤 다음에 갈 곳을 정합니다. step id를 돌려주거나, Workflow를 끝낼 때는 "END"/"FAIL"/"STOP" 예약어를 돌려줍니다.
 	 * - 성공한 ROUTER와 APPROVAL, routes를 적은 TOOL: 고른 route(ROUTER는 LLM이, APPROVAL은 사람이 고르고, TOOL은 Tool이 돌려준 값)를 routes에서 찾습니다.
 	 *   routes에 없는 이름이면 예외를 던집니다.
 	 * - 그 밖의 성공: next에 적은 곳. 비어 있으면 목록상 다음 step, 마지막 step이면 END입니다.
@@ -1246,6 +1253,17 @@ public class WorkFlowExecutor extends BaseObject {
 			return "step[" + step.id() + "]가 실패했고 onFailure가 지정되지 않았습니다: " + outcome.error();
 		}
 		return outcome.error();
+	}
+
+	/** STOP에 닿아 종료할 때 남기는 설명입니다. */
+	private String stopMessage(StepDefinition step, StepOutcome outcome) {
+		if (outcome.success() && outcome.route() != null) {
+			return "step[" + step.id() + "]에서 고른 route '" + outcome.route() + "'에 따라 Workflow를 종료했습니다: " + JsonSchemaUtil.toText(outcome.output());
+		}
+		if (outcome.success()) {
+			return "step[" + step.id() + "]가 next: STOP으로 Workflow를 종료했습니다: " + JsonSchemaUtil.toText(outcome.output());
+		}
+		return "step[" + step.id() + "]가 실패해 onFailure: STOP으로 Workflow를 종료했습니다: " + outcome.error();
 	}
 
 	/**

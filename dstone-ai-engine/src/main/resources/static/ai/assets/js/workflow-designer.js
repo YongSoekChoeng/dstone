@@ -19,6 +19,8 @@ var DstoneAiDesigner = (function () {
 	var START_ID = "__START__";
 	var END_ID = "END";
 	var FAIL_ID = "FAIL";
+	/** 종료 도착점. 어떤 step이 이곳을 가리킬 때만 그립니다 */
+	var STOP_ID = "STOP";
 	var STEP_W = 200;
 	var STEP_H = 50;
 	var TERM_SIZE = 48;
@@ -1467,7 +1469,7 @@ var DstoneAiDesigner = (function () {
 						return false;
 					}
 					// 막는 것은 흐름상 말이 안 되는 경우뿐이다. 시작으로 들어오거나 END/FAIL에서 나가는 화살표는 없다.
-					if (!args.targetCell || !args.sourceCell || args.sourceCell.id === END_ID || args.sourceCell.id === FAIL_ID) {
+					if (!args.targetCell || !args.sourceCell || args.sourceCell.id === END_ID || args.sourceCell.id === FAIL_ID || args.sourceCell.id === STOP_ID) {
 						return false;
 					}
 					// 구간 상자와 접은 구간에는 잇지 않는다(펼친 뒤 step에 잇는다).
@@ -1853,7 +1855,7 @@ var DstoneAiDesigner = (function () {
 			if (edgeTarget === null) {
 				return null;
 			}
-			var targetId = (stepById(edgeTarget) || edgeTarget === END_ID || edgeTarget === FAIL_ID) ? edgeTarget : "missing:" + edgeTarget;
+			var targetId = (stepById(edgeTarget) || edgeTarget === END_ID || edgeTarget === FAIL_ID || edgeTarget === STOP_ID) ? edgeTarget : "missing:" + edgeTarget;
 			var edgeNodes = {};
 			edgeNodes[targetId] = FOCUS_NEXT;
 			return { id: selected.from, nodes: edgeNodes, edgeId: "edge|" + selected.from + "|" + selected.kind + "|" + (selected.route || "") };
@@ -1886,7 +1888,7 @@ var DstoneAiDesigner = (function () {
 					return;
 				}
 				if (step.id === id) {
-					var exists = known[edge.target] || edge.target === END_ID || edge.target === FAIL_ID;
+					var exists = known[edge.target] || edge.target === END_ID || edge.target === FAIL_ID || edge.target === STOP_ID;
 					mark(exists ? edge.target : "missing:" + edge.target, FOCUS_NEXT);
 				}
 				if (edge.target === id) {
@@ -2027,6 +2029,32 @@ var DstoneAiDesigner = (function () {
 		};
 	}
 
+	/** 어떤 step이라도 STOP(종료)으로 가는지 봅니다. */
+	function usesStop() {
+		return steps().some(function (step) {
+			return step && step.id && outgoing(step).some(function (edge) {
+				return edge.target === STOP_ID;
+			});
+		});
+	}
+
+	/** 그림에 둘 시작·끝 동그라미 목록입니다. */
+	function terminalList() {
+		var list = [[START_ID, "시작", "#007b9d"], [END_ID, "END", "#15803d"], [FAIL_ID, "FAIL", "#b91c1c"]];
+		if (usesStop()) {
+			list.push([STOP_ID, "STOP", "#64748b"]);
+		}
+		return list;
+	}
+
+	/** STOP은 FAIL 바로 위에 둡니다. */
+	function placeStop() {
+		positions[STOP_ID] = { x: positions[FAIL_ID].x, y: Math.max(20, positions[FAIL_ID].y - TERM_SIZE - 20) };
+		if (positions[END_ID] && Math.abs(positions[END_ID].x - positions[STOP_ID].x) < TERM_SIZE && Math.abs(positions[END_ID].y - positions[STOP_ID].y) < TERM_SIZE) {
+			positions[STOP_ID].x += TERM_SIZE + 20;
+		}
+	}
+
 	/** model을 그림으로 통째로 다시 그립니다. */
 	function redraw() {
 		if (!doc) {
@@ -2071,7 +2099,7 @@ var DstoneAiDesigner = (function () {
 				}
 			});
 		}
-		var terminals = [[START_ID, "시작", "#007b9d"], [END_ID, "END", "#15803d"], [FAIL_ID, "FAIL", "#b91c1c"]];
+		var terminals = terminalList();
 		terminals.forEach(function (t) {
 			cells.push(graph.createNode(focusNode(terminalNodeConfig(t[0], t[1], t[2], plan ? plan.positions[t[0]] : null), focus)));
 		});
@@ -2130,7 +2158,7 @@ var DstoneAiDesigner = (function () {
 				if (hideFailEdges && target === FAIL_ID && edge.kind !== "route") {
 					return;
 				}
-				if (!ids[target] && target !== END_ID && target !== FAIL_ID) {
+				if (!ids[target] && target !== END_ID && target !== FAIL_ID && target !== STOP_ID) {
 					// 없는 step을 가리키면 빨간 점선 상자로 보여 준다(엔진 검사에서도 걸립니다).
 					var missingId = "missing:" + target;
 					if (!missing[missingId] && !folded[step.id]) {
@@ -2247,7 +2275,7 @@ var DstoneAiDesigner = (function () {
 			known[step.id] = true;
 		});
 		function isStop(id) {
-			return id === END_ID || id === FAIL_ID || (known[id] && isBizStep(stepById(id)));
+			return id === END_ID || id === FAIL_ID || id === STOP_ID || (known[id] && isBizStep(stepById(id)));
 		}
 		var result = [];
 		function walkFrom(sourceId, firstEdges) {
@@ -2371,7 +2399,7 @@ var DstoneAiDesigner = (function () {
 		function pickMain(from) {
 			var own = rankOf(from);
 			var candidates = pairList.filter(function (pair) {
-				return pair.from === from && pair.normal && pair.to !== from && pair.to !== FAIL_ID;
+				return pair.from === from && pair.normal && pair.to !== from && pair.to !== FAIL_ID && pair.to !== STOP_ID;
 			});
 			var tests = [
 				function (pair) { return pair.to === END_ID && from !== START_ID; },
@@ -2544,6 +2572,8 @@ var DstoneAiDesigner = (function () {
 		positions[END_ID] = { x: positions[START_ID].x, y: 40 + line * rowHeight };
 		cell[FAIL_ID] = { row: line, col: BIZ_SIDE_PER_LINE + 1 };
 		positions[FAIL_ID] = { x: positions[START_ID].x + (BIZ_SIDE_PER_LINE + 1) * colWidth, y: 40 + line * rowHeight };
+		cell[STOP_ID] = { row: line, col: BIZ_SIDE_PER_LINE };
+		positions[STOP_ID] = { x: positions[START_ID].x + BIZ_SIDE_PER_LINE * colWidth, y: 40 + line * rowHeight };
 		return { positions: positions, cell: cell };
 	}
 
@@ -2636,7 +2666,7 @@ var DstoneAiDesigner = (function () {
 			focus = { id: selected.from, nodes: edgeNodes, edgeId: bizEdgeId(selected.from, selected.to) };
 		}
 		var cells = [];
-		var terminals = [[START_ID, "시작", "#007b9d"], [END_ID, "END", "#15803d"], [FAIL_ID, "FAIL", "#b91c1c"]];
+		var terminals = terminalList();
 		terminals.forEach(function (t) {
 			cells.push(graph.createNode(focusNode(terminalNodeConfig(t[0], t[1], t[2], layout.positions[t[0]]), focus)));
 		});
@@ -3360,6 +3390,8 @@ var DstoneAiDesigner = (function () {
 		result.positions[START_ID] = { x: termX, y: 40 };
 		result.positions[END_ID] = { x: termX, y: endY };
 		result.positions[FAIL_ID] = { x: Math.round(middle + widest * columnWidth / 2 + STEP_W / 2 + OVERVIEW_GAP.x), y: endY };
+		result.positions[STOP_ID] = { x: result.positions[FAIL_ID].x, y: endY - TERM_SIZE - 20 };
+		result.layer[STOP_ID] = lines.length;
 		result.layer[START_ID] = -1;
 		result.layer[END_ID] = lines.length;
 		result.layer[FAIL_ID] = lines.length;
@@ -3371,7 +3403,7 @@ var DstoneAiDesigner = (function () {
 		if (plan) {
 			var d = plan.layer[item.to] - plan.layer[item.from];
 			// 바로 아래 줄은 곧게, 건너뛰어 내려가면 오른쪽으로, 되돌아 올라가면 왼쪽으로 돌아간다. FAIL은 오른쪽 아래에 있다.
-			if (item.to === FAIL_ID) {
+			if (item.to === FAIL_ID || item.to === STOP_ID) {
 				return { source: "right", target: "in" };
 			}
 			if (d === 1) {
@@ -3653,6 +3685,12 @@ var DstoneAiDesigner = (function () {
 	 */
 	function placeMissingNodes() {
 		var all = [START_ID, END_ID, FAIL_ID];
+		if (usesStop()) {
+			if (!positions[STOP_ID] && positions[FAIL_ID]) {
+				placeStop();
+			}
+			all.push(STOP_ID);
+		}
 		steps().forEach(function (step) {
 			if (step && step.id) {
 				all.push(step.id);
@@ -3774,6 +3812,9 @@ var DstoneAiDesigner = (function () {
 		if (!positions[END_ID]) {
 			// 어느 step도 END로 가지 않으면 FAIL 위에 둔다(그림 안에는 자리가 없어도 된다).
 			positions[END_ID] = { x: positions[FAIL_ID].x, y: Math.max(20, positions[FAIL_ID].y - TERM_SIZE - 20) };
+		}
+		if (usesStop()) {
+			placeStop();
 		}
 		// 4) 꺾는 점과 연결점을 px로 적는다.
 		writeEdgeGeometry(plans, geo, vLanes, hLanes);
@@ -4557,7 +4598,7 @@ var DstoneAiDesigner = (function () {
 	}
 
 	function layoutSize(id) {
-		return id === START_ID || id === END_ID || id === FAIL_ID ? { w: TERM_SIZE, h: TERM_SIZE } : { w: STEP_W, h: STEP_H };
+		return id === START_ID || id === END_ID || id === FAIL_ID || id === STOP_ID ? { w: TERM_SIZE, h: TERM_SIZE } : { w: STEP_W, h: STEP_H };
 	}
 
 	/** 자동 배치가 끝난 노드의 상자입니다. */
@@ -5192,7 +5233,7 @@ var DstoneAiDesigner = (function () {
 	function targetOptions(current) {
 		var ids = steps().map(function (step) {
 			return step.id;
-		}).concat([END_ID, FAIL_ID]);
+		}).concat([END_ID, FAIL_ID, STOP_ID]);
 		if (ids.indexOf(current) < 0) {
 			ids.push(current);
 		}

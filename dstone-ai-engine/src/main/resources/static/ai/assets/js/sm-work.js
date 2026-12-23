@@ -30,7 +30,7 @@
 			"실행 화면에서 개발 결과를 확인하고 결정을 골라 보냅니다. 승인하거나, 의견을 적어 재개발을 보낼 수 있습니다."], "개발 결과 파일은 실행 화면의 '개발 결과 받기'에서 내려받습니다. 도우미는 필요할 때만 쓰시면 됩니다."]
 	};
 	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "승인 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패",
-		CANCELLED: "취소됨", UNKNOWN: "확인할 수 없음" };
+		CANCELLED: "종료", UNKNOWN: "확인할 수 없음" };
 
 	var ANALYSIS_NOTICE = { NONE: "아직 검토용 분석을 하지 않았습니다.", STALE: "분석한 뒤에 요청 내용이 바뀌었습니다." };
 

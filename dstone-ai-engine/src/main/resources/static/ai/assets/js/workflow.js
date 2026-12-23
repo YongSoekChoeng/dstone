@@ -270,12 +270,12 @@ var DstoneAiWorkflow = (function () {
 					return;
 				}
 				setBadge(result.status);
-				resultEl.value = result.status === "FAILED" || result.status === "ERROR"
+				resultEl.value = result.status === "FAILED" || result.status === "ERROR" || result.status === "CANCELLED"
 					? (result.error || "")
 					: toText(result.output);
 				updateHistoryRow(executionId, result.status);
 
-				if (result.status === "DONE" || result.status === "FAILED" || result.status === "ERROR") {
+				if (result.status === "DONE" || result.status === "FAILED" || result.status === "ERROR" || result.status === "CANCELLED") {
 					stopPolling();
 				}
 			})
@@ -350,7 +350,7 @@ var DstoneAiWorkflow = (function () {
 
 	/** 더 볼 것이 없는 상태(끝났거나 사람이 손대야 다시 움직이는 상태) */
 	function isSettled(status) {
-		return status === "DONE" || status === "FAILED" || status === "ERROR"
+		return status === "DONE" || status === "FAILED" || status === "ERROR" || status === "CANCELLED"
 			|| status === "WAITING_APPROVAL" || status === "PAUSED";
 	}
 

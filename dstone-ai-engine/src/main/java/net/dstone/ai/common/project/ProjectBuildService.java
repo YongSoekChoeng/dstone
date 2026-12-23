@@ -938,12 +938,12 @@ public class ProjectBuildService extends BaseObject {
 		}
 	}
 
-	/** 대기·진행·승인 대기·일시정지 중인 실행과, 실패한 지 failedDays일이 안 된 실행(다시 돌릴 수 있음)은 리비전이 필요합니다. */
+	/** 대기·진행·승인 대기·일시정지 중인 실행과, 실패·종료한 지 failedDays일이 안 된 실행(다시 돌릴 수 있음)은 리비전이 필요합니다. */
 	static boolean needsRevision(WorkFlowExecutionStatus status, Instant updatedAt, Instant now, int failedDays) {
-		if (status == WorkFlowExecutionStatus.DONE || status == WorkFlowExecutionStatus.CANCELLED) {
+		if (status == WorkFlowExecutionStatus.DONE) {
 			return false;
 		}
-		if (status == WorkFlowExecutionStatus.FAILED) {
+		if (status == WorkFlowExecutionStatus.FAILED || status == WorkFlowExecutionStatus.CANCELLED) {
 			return updatedAt != null && updatedAt.plus(Duration.ofDays(failedDays)).isAfter(now);
 		}
 		return true;

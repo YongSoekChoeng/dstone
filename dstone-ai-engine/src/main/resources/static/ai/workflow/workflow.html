@@ -35,7 +35,7 @@
 				<details class="ai-dev-note">
 					<summary>개발자용: 이 화면이 부르는 API</summary>
 					<p><code>GET /api/ai/workflow</code>(목록), <code>POST /api/ai/workflow/{workflowId}/submit</code>(실행, executionId를 바로 돌려줌),
-						<code>GET /api/ai/workflow/executions/{executionId}</code>(상태). 상태는 QUEUED → RUNNING → DONE / FAILED / WAITING_APPROVAL 순으로 바뀝니다.</p>
+						<code>GET /api/ai/workflow/executions/{executionId}</code>(상태). 상태는 QUEUED → RUNNING → DONE / FAILED / CANCELLED(종료) / WAITING_APPROVAL 순으로 바뀝니다.</p>
 				</details>
 			</section>
 

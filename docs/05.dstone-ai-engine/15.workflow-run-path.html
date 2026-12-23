@@ -46,7 +46,7 @@
 <div class="note"><p><strong>화면이 <code>POST /api/ai/workflow/{id}/submit</code>을 부르면, 엔진은 실행 한 건을 DB에 <code>QUEUED</code>로 만들고 실행 풀에 넣는다.
 풀의 스레드가 <code>WorkFlowExecutor</code>로 step을 하나씩 돌린다. step마다 입력을 채우고 → 종류에 맞는 실행기를 부르고 → 결과를 <code>state</code>에 저장하고 → 다음 step을 정한다.
 AGENT step은 LLM을 부르고, LLM이 고른 Tool은 엔진이 대신 실행한다. 승인 step에서는 멈춰서 사람의 결정을 기다린다.
-<code>END</code>에 닿으면 <code>DONE</code>, <code>FAIL</code>이나 오류면 <code>FAILED</code>가 된다. 화면은 그동안 <code>GET /status/{executionId}</code>로 상태를 물어본다.</strong></p>
+<code>END</code>에 닿으면 <code>DONE</code>, <code>STOP</code>에 닿으면 <code>CANCELLED</code>(종료), <code>FAIL</code>이나 오류면 <code>FAILED</code>가 된다. 화면은 그동안 <code>GET /status/{executionId}</code>로 상태를 물어본다.</strong></p>
 </div>
 <h3 id="한-장-그림">한 장 그림</h3>
 <div class="diagram"><pre class="mermaid">flowchart TD
@@ -190,7 +190,7 @@ execution:
 <li>화면이 열리면 <code>GET /api/ai/workflow</code>로 실행할 수 있는 Workflow 목록을 받아 드롭다운을 채운다.</li>
 <li>[실행]을 누르면 <code>submit()</code>이 입력 칸을 읽는다. Workflow의 input이 글자 하나면 그대로, 아니면 <code>JSON.parse</code>로 객체로 바꾼다.</li>
 <li><code>POST /api/ai/workflow/{workflowId}/submit</code>에 <code>{ &quot;input&quot;: ..., &quot;sessionId&quot;: ... }</code>를 보낸다. sessionId 칸이 비어 있으면 <code>null</code>을 보낸다.</li>
-<li>응답으로 받은 <code>executionId</code>를 화면에 적고, 5초마다 <code>GET /api/ai/workflow/status/{executionId}</code>를 부른다(<code>startTracking()</code> → <code>fetchStatus()</code>). 상태가 <code>DONE</code>이나 <code>FAILED</code>가 되면 멈춘다.</li>
+<li>응답으로 받은 <code>executionId</code>를 화면에 적고, 5초마다 <code>GET /api/ai/workflow/status/{executionId}</code>를 부른다(<code>startTracking()</code> → <code>fetchStatus()</code>). 상태가 <code>DONE</code>, <code>FAILED</code>, <code>CANCELLED</code>가 되면 멈춘다.</li>
 </ol>
 <div class="note"><p>실행 과정을 자세히 보거나 승인을 내리는 화면은 따로 있다. <strong>실행 관리</strong> 화면(<code>static/ai/admin/workflow/workflow.html</code>, <code>workflow-admin.js</code>)이 <code>/api/ai/workflow/executions/**</code>를 부른다(5장, 9장).
 화면은 세션 쿠키(<code>DSTONE_AI_SESSION</code>)로 로그인 상태를 엔진에 전한다. API 키는 쓰지 않는다.</p>
@@ -456,6 +456,7 @@ public class SystemTool {
 <ul>
 <li><strong>END</strong> — Workflow에 <code>return:</code>이 있으면 그 표현식을 계산한 값, 없으면 <code>state</code> 전체를 결과로 <code>DONE</code> 저장한다(<code>RESULT_TEXT</code>).</li>
 <li><strong>FAIL</strong> — 실패 사유를 <code>ERROR_MESSAGE</code>에 남기고 <code>FAILED</code> 저장한다.</li>
+<li><strong>STOP</strong> — 종료한 자리를 <code>ERROR_MESSAGE</code>에 남기고 <code>CANCELLED</code>로 저장한다.</li>
 </ul>
 <h3 id="412-화면이-결과를-받기">4.12 화면이 결과를 받기</h3>
 <p>화면은 5초마다 <code>GET /api/ai/workflow/status/{executionId}</code>를 부른다. <code>WorkFlowController.status()</code>는 DB에서 실행 한 건을 읽어 <code>{executionId, status, output, error}</code> 네 가지만 돌려준다. 가벼운 조회라서 호출 로그도 남기지 않는다(<code>@NoAspectLog</code>).</p>
@@ -510,7 +511,7 @@ public class SystemTool {
 <div class="wrap"><table>
 <tr><th>동작</th><th>API</th><th>서비스 메소드</th><th>설명</th></tr>
 <tr><td>일시정지</td><td><code>POST /executions/{id}/pause</code></td><td><code>pause()</code></td><td>지금 step이 끝난 뒤 <code>PAUSED</code>. 대기 중이면 바로 <code>PAUSED</code></td></tr>
-<tr><td>재개</td><td><code>POST /executions/{id}/resume</code></td><td><code>resume()</code></td><td>컨텍스트의 <code>currentStep</code>(step id)부터 다시. <code>FAILED</code>도 같은 방법으로 다시 돌린다</td></tr>
+<tr><td>재개</td><td><code>POST /executions/{id}/resume</code></td><td><code>resume()</code></td><td>컨텍스트의 <code>currentStep</code>(step id)부터 다시. <code>FAILED</code>와 <code>CANCELLED</code>도 같은 방법으로 다시 돌린다</td></tr>
 <tr><td>되감기</td><td><code>GET</code>·<code>POST /executions/{id}/rewind</code></td><td><code>rewindPoint()</code>, <code>rewind()</code></td><td>지난 step부터 다시 돌린다(<code>latestDefinition</code>을 주면 지금 정의로). 그 구간의 step이 새로 만든 파일은 지우고(원래 있던 파일을 고친 것은 그대로), 그 뒤에 저장한 state를 지울지는 <code>clearState</code>로 고른다. GET은 무엇이 지워지는지 미리 보여 준다</td></tr>
 <tr><td>결과 파일 받기</td><td><code>GET /executions/{id}/deliverable</code>, <code>/deliverable/zip</code></td><td><code>WorkFlowDeliverableService</code></td><td>승인 step의 <code>approval.deliverable</code>로 정한 파일 목록과 묶음 내려받기(크기 합 상한 <code>file.deliverable-max-bytes</code>)</td></tr>
 <tr><td>문서 보기·고치기</td><td><code>GET /executions/{id}/files</code>, <code>GET</code>·<code>POST /files/content</code></td><td><code>WorkFlowFileService</code></td><td>step이 읽고 쓴 문서를 보고, 승인 전에 직접 고친다(확장자 제한 있음)</td></tr>
@@ -548,7 +549,7 @@ public class SystemTool {
 <tr><td><code>PAUSED</code></td><td>사람이 멈춤</td></tr>
 <tr><td><code>DONE</code></td><td>성공. <code>RESULT_TEXT</code>에 결과</td></tr>
 <tr><td><code>FAILED</code></td><td>실패. <code>ERROR_MESSAGE</code>에 사유</td></tr>
-<tr><td><code>CANCELLED</code></td><td>사람이 취소한 실행의 상태값. 지금은 이 상태로 바꾸는 API가 없다</td></tr>
+<tr><td><code>CANCELLED</code></td><td>종료. 흐름이 <code>STOP</code>에 닿았다(실패가 아니라 그만두기로 한 것). <code>ERROR_MESSAGE</code>에 어디서 종료했는지 남는다</td></tr>
 </table></div>
 <p>상태 전이는 반드시 조건부 UPDATE(<code>markQueued</code>, <code>markStarted</code>)로 한다. 같은 실행을 두 스레드가 동시에 돌리지 않게 하려는 것이다.</p>
 <hr>

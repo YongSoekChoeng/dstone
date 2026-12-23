@@ -9,7 +9,7 @@ package net.dstone.ai.common.consts;
  * WAITING_APPROVAL → APPROVAL 스텝에서 멈춰 사람의 결정을 기다리는 중. 
  * PAUSED → 사람이 일시정지를 요청해서 step 사이에서 멈춘 상태. 재개하면 멈춘 step부터 이어 간다. 
  * DONE/FAILED → 정상/비정상 종료. 
- * CANCELLED → 사람이 명시적으로 취소(상태값만 있고, 취소하는 API는 없다).
+ * CANCELLED → 끝까지 가지 않고 그만둠(화면에서는 '종료'). 흐름이 STOP 예약어에 닿으면 된다. 실패가 아니지만, 필요하면 멈춘 step부터 다시 실행할 수 있다.
  * </pre>
  */
 public enum WorkFlowExecutionStatus {
@@ -44,7 +44,7 @@ public enum WorkFlowExecutionStatus {
 	FAILED, 
 	
 	/**
-	 * 사람이 명시적으로 취소(상태값만 있고, 취소하는 API는 없음)
+	 * 끝까지 가지 않고 그만둠(STOP 예약어). 화면에서는 '종료'
 	 */
 	CANCELLED
 }

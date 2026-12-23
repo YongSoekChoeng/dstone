@@ -141,6 +141,18 @@ public record WorkFlowExecution(
 
 	/**
 	 * <pre>
+	 * 흐름이 STOP에 닿아 Workflow를 종료할 때의 상태를 만듭니다. 실패가 아니라 그만두기로 한 것입니다.
+	 * </pre>
+	 *
+	 * @param reason 어디에서 왜 종료했는지입니다.
+	 * @return status가 CANCELLED로 바뀐 새 WorkFlowExecution입니다.
+	 */
+	public WorkFlowExecution cancelled(String reason) {
+		return new WorkFlowExecution(this.executionId, this.workflowId, this.caller, this.sessionId, WorkFlowExecutionStatus.CANCELLED, this.currentStepIndex, this.context, this.output, reason, this.createdAt, Instant.now(), this.requestedBy, this.definitionSetId);
+	}
+
+	/**
+	 * <pre>
 	 * 사람의 승인을 기다리며 멈춰야 할 때의 상태를 만듭니다.
 	 * </pre>
 	 *

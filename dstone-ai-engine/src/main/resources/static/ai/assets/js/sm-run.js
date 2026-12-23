@@ -19,7 +19,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	var PAGES = { ops: "/ai/sm/ops-review.html", design: "/ai/sm/ops-design.html", dev: "/ai/sm/dev.html" };
 	var ROLES = { ARCHITECT: "설계자", DEVELOPER: "개발자" };
-	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "결정 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패", CANCELLED: "취소됨" };
+	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "결정 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패", CANCELLED: "종료" };
 	/** 승인 단계(도우미의 stage)마다 이 승인에서 볼 것 */
 	var STAGE_TIPS = {
 		spec: "결정 칸의 리뷰 불통과 이유를 읽어 주세요. 이해가 어려우면 도우미에게 물어보세요.",
@@ -33,12 +33,13 @@ document.addEventListener("DOMContentLoaded", function () {
 		LOOP: ["AI가 다시 작업한 뒤 이 결정으로 돌아옵니다", "sm-out-loop"],
 		BACK: ["앞 단계로 되돌아갑니다", "sm-out-back"],
 		END: ["작업을 마칩니다", "sm-out-go"],
-		FAIL: ["여기서 중지합니다", "sm-out-stop"]
+		FAIL: ["여기서 중지합니다", "sm-out-stop"],
+		STOP: ["여기서 종료합니다", "sm-out-stop"]
 	};
 	var DECISION_HEADING = /^(#{1,6})\s+.*결정\s*필요/;
 	/** 본 실행에서 답하지 않고 보낸 결정 필요 사항에 남기는 답. 다음 승인에서는 답한 항목으로 보인다 */
 	var DEFAULT_ANSWER = "(답하지 않음) 문서에 적힌 기본안(임시안)대로 진행합니다.";
-	var STOP_RECEIVER = "실패로 끝냄";
+	var STOP_RECEIVERS = ["종료(STOP)", "실패로 끝냄"];
 	var POLL_MILLIS = 3000;
 
 	var params = new URLSearchParams(location.search);
@@ -375,7 +376,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				el("p", { text: current ? "지금 단계: " + stepName(current) : "" }),
 				el("p", { "class": "sm-muted", text: "끝나거나 결정이 필요하면 이 화면이 자동으로 바뀝니다. 화면을 닫아도 작업은 계속됩니다." }),
 				run.canAct ? el("div", { "class": "sm-todo-rare" }, [button(detail.pauseRequested ? "이 단계가 끝나면 멈춥니다" : "일시정지", function () { control("/pause"); }, "link", detail.pauseRequested)]) : null]));
-		} else if (detail.resumePoint) {
+		} else if (detail.resumePoint && detail.status !== "CANCELLED") {
 			var point = detail.resumePoint;
 			Sm.fill(todoBox, el("div", { "class": "ai-panel sm-run-now sm-run-stop" }, [
 				el("h3", { text: detail.status === "FAILED" ? "작업이 실패해 멈췄습니다" : "작업이 멈춰 있습니다" }),
@@ -392,7 +393,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				}) : null]));
 		} else {
 			Sm.fill(todoBox, el("div", { "class": "ai-panel sm-run-now" }, [
-				el("h3", { text: detail.status === "DONE" ? "모든 작업이 끝났습니다" : "이 실행은 끝났습니다 (" + (RUN_STATUS[detail.status] || detail.status) + ")" }),
+				el("h3", { text: detail.status === "DONE" ? "모든 작업이 끝났습니다" : detail.status === "CANCELLED" ? "이 실행은 종료했습니다" : "이 실행은 끝났습니다 (" + (RUN_STATUS[detail.status] || detail.status) + ")" }),
 				detail.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: detail.errorMessage }) : null]));
 		}
 	}
@@ -1206,7 +1207,13 @@ document.addEventListener("DOMContentLoaded", function () {
 			return outcome;
 		}
 		var receiver = String((pending.receivers || {})[route] || "");
-		return { kind: receiver.indexOf(STOP_RECEIVER) >= 0 ? "FAIL" : receiver === "끝(END)" ? "END" : "FORWARD", aiSteps: [] };
+		var stops = STOP_RECEIVERS.some(function (word) { return receiver.indexOf(word) >= 0; });
+		return { kind: stops ? "STOP" : receiver === "끝(END)" ? "END" : "FORWARD", aiSteps: [] };
+	}
+
+	/** 그 결정을 보내면 작업이 여기서 끝나는지 */
+	function isStopOutcome(outcome) {
+		return outcome.kind === "STOP" || outcome.kind === "FAIL";
 	}
 
 	/** 결정 카드 안의 "보내면 이렇게 갑니다" 줄들 */
@@ -1298,7 +1305,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		/** 결정 카드의 ? 풍선도움말에 담을 진행 과정 */
 		function processLines(route, outcome) {
 			var fix = fixes[route];
-			if (outcome.kind === "FAIL") {
+			if (isStopOutcome(outcome)) {
 				return ["작업을 여기서 끝냅니다.", "만든 문서는 남습니다."];
 			}
 			if (!fix) {
@@ -1327,7 +1334,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		function card(route) {
 			var outcome = outcomeOf(pending, route);
-			var stop = outcome.kind === "FAIL";
+			var stop = isStopOutcome(outcome);
 			var fix = fixes[route];
 			var recommended = advice && advice.decision === route;
 			var radio = el("input", { type: "radio", name: "sm-choice", checked: input.choice === route, onchange: function () {
@@ -1351,7 +1358,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") + (recommended ? " sm-choice-rec" : ""), "data-route": route }, [radio, el("span", { "class": "sm-choice-body" }, body)]);
 		}
-		var stops = routes.filter(function (route) { return outcomeOf(pending, route).kind === "FAIL"; });
+		var stops = routes.filter(function (route) { return isStopOutcome(outcomeOf(pending, route)); });
 		var fixRoutes = routes.filter(function (route) { return stops.indexOf(route) < 0 && startOf(route) >= 0; });
 		// 앞 문서부터 고치는 결정을 위에 둡니다
 		fixRoutes.sort(function (a, b) { return startOf(a) - startOf(b); });
@@ -1420,7 +1427,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			var choice = input.choice;
 			var receiver = String(receivers[choice] || "");
 			var outcome = outcomeOf(pending, choice);
-			var stop = outcome.kind === "FAIL";
+			var stop = isStopOutcome(outcome);
 			if (!decisions) {
 				Sm.toast("결정 필요 사항을 확인하는 중입니다. 잠시만 기다려 주십시오.");
 				if (hooks.onCancel) {

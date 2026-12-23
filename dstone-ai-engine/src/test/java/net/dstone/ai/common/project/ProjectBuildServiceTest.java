@@ -152,6 +152,8 @@ class ProjectBuildServiceTest {
 		assertTrue(ProjectBuildService.needsRevision(WorkFlowExecutionStatus.PAUSED, old, now, 7));
 		assertTrue(ProjectBuildService.needsRevision(WorkFlowExecutionStatus.FAILED, now.minus(Duration.ofDays(1)), now, 7));
 		assertFalse(ProjectBuildService.needsRevision(WorkFlowExecutionStatus.FAILED, old, now, 7));
+		assertTrue(ProjectBuildService.needsRevision(WorkFlowExecutionStatus.CANCELLED, now.minus(Duration.ofDays(1)), now, 7));
+		assertFalse(ProjectBuildService.needsRevision(WorkFlowExecutionStatus.CANCELLED, old, now, 7));
 		assertFalse(ProjectBuildService.needsRevision(WorkFlowExecutionStatus.DONE, now, now, 7));
 	}
 

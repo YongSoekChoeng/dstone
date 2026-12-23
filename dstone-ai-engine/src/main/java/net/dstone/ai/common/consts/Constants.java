@@ -207,6 +207,8 @@ public final class Constants {
 		public final static String END_SENTINEL = "END";
 		/** step의 next/onFailure/routes에 적어서 "여기서 Workflow를 실패로 끝낸다"를 뜻하는 예약어입니다. */
 		public final static String FAIL_SENTINEL = "FAIL";
+		/** step의 next/onFailure/routes에 적어서 "여기서 Workflow를 종료한다(실패가 아니라 사람이나 흐름이 그만두기로 한 것)"를 뜻하는 예약어입니다. 실행 상태는 CANCELLED(화면에서는 '종료')가 됩니다. */
+		public final static String STOP_SENTINEL = "STOP";
 		/** step의 forEach로 반복 실행할 때(StepDefinition.itemKeyOf 참고), itemVariable을 따로 지정하지 않았다면 각 반복의 항목을 담는 기본 변수 이름입니다(${item}). */
 		public final static String DEFAULT_ITEM_VARIABLE_KEY = "item";
 		/** sequential: true인 forEach에서, 이번 반복 앞에서 끝난 반복들의 결과(리스트)를 담는 변수 이름입니다(${previous}). */

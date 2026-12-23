@@ -55,7 +55,7 @@ import net.dstone.ai.common.consts.StepType;
  * @param saveInput    (옵셔널)이 step이 실제로 받은 입력을 저장할 state 이름입니다.
  * @param saveEach     (옵셔널)forEach step만: 반복마다 {item, input, result, error, success} 한 건씩 담은 목록을 저장할 state 이름입니다.
  * @param next         (옵셔널)성공했을 때 갈 step의 id(또는 "END")입니다. routes와 함께 쓰지 않습니다.
- * @param routes       (옵셔널)Tool이 돌려준 값 → 갈 step의 id(또는 "END"/"FAIL")입니다. 적으면 next 대신 이것으로 갈 곳을 정합니다.
+ * @param routes       (옵셔널)Tool이 돌려준 값 → 갈 step의 id(또는 "END"/"FAIL"/"STOP")입니다. 적으면 next 대신 이것으로 갈 곳을 정합니다.
  * @param onFailure    (옵셔널)실패했을 때 갈 step의 id(또는 "FAIL")입니다.
  * @param forEach      (옵셔널)이 step을 항목마다 동시에 실행할 리스트의 표현식입니다(예: ${state.tree}).
  * @param itemVariable (옵셔널)forEach 반복 중 항목을 담을 변수 이름입니다. 비워두면 "item"이고 표현식에서 ${item}으로 씁니다.

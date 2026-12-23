@@ -30,7 +30,7 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
  * @param history          이 실행에서 각 스텝이 실행된 이력입니다. 오래된 순서대로 담겨 있습니다.
  * @param pendingApproval  승인 대기(WAITING_APPROVAL)일 때, 지금 어떤 결정을 기다리는지입니다(step id, 고를 수 있는 선택지). 승인 대기가 아니면 null입니다.
  * @param pauseRequested   일시정지를 요청했고 지금 step이 끝나기를 기다리는 중이면 true입니다.
- * @param resumePoint      일시정지(PAUSED)나 실패(FAILED)일 때, 이어 가면 어느 step부터 도는지입니다. 그 밖의 상태면 null입니다.
+ * @param resumePoint      일시정지(PAUSED)·실패(FAILED)·종료(CANCELLED)일 때, 이어 가면 어느 step부터 도는지입니다. 그 밖의 상태면 null입니다.
  * @param requestedBy      이 실행을 시작한 사용자(dstone-boot 로그인 id)입니다. API로 직접 시작했으면 null입니다.
  * @param definitionSetId  실행이 고정한 정의 묶음 id입니다(옛 실행은 null).
  * @param definitionVersion 실행이 고정한 Workflow 버전입니다.

@@ -273,3 +273,9 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 지운 Java: `AgentCallStats`(begin을 부르는 곳이 없어 `AgentCallStatsAdvisor`의 add는 늘 빈손이었음), `ConfigCallLog.buildToolParamInfo`, `KnowledgeClient.isConfigured`, `ScriptIndex.hasFunctions`, `WorkFlowThreadPools.running`, `SandboxPaths.rewrite`·`unguardedDatabase`(와 그 보조 코드), `KnowledgeCallException`의 `status()`·`reason()`·상태 필드.
 - sm-workflow 4.19.1: 지운 Workflow를 가리키던 머리 주석만 고침.
 - 같은 날 이어서(시험에서만 쓰던 사본과 안 부르던 Tool): 지운 사본은 `AgentRegistry.isAllowed`(시험은 `isAllowedIn`으로), `DataLogic.check`(시험은 `checkAll`+`checkResult`로), `SandboxPaths.shift`(시험은 `shiftRaw`로), `SandboxArtifact.unguarded`와 WAR 안 클래스·Oracle 스위치 훑기(시험은 풀린 lib 폴더에 `unguardedJars`로). 시험이 보던 경우는 그대로 옮겼다. 지운 Tool은 `FileSetTool.readItemFiles`, `DataTool.countUp`(step의 `limit`이 대신함, 계산은 `DataLogic.countUp`이 엔진 안에서 계속 씀), `DateTimeTool.getToDate`. 정의·`application.yml`에서 부르는 곳이 없음을 지우기 직전에 다시 확인했다.
+
+## 2026-12-23 '중지'를 실패가 아니라 '종료'로 (sm-workflow 4.21.0)
+- 승인에서 [중지]를 고른 실행과, SM 화면이 검토용 실행을 끝낼 때(같은 결정)가 `FAILED`로 남아 고장처럼 보였다.
+- 흐름을 끝내는 예약어에 `STOP`을 더했다. 상태는 `CANCELLED`, 화면 이름은 '종료'. 실패처럼 멈춘 step부터 다시 실행·되감기할 수 있고, 프로젝트 리비전 보관 기간도 실패와 같다.
+- `sm-workflow`의 [중지] 4곳을 `FAIL` → `STOP`. 과거 실행 22건(`route '중지'`로 `FAILED`)은 DB에서 `CANCELLED`로 바꿨다.
+- 옛 정의 묶음에 고정된 실행(이미 승인을 기다리던 것 포함)은 [중지]를 고르면 예전처럼 `FAILED`가 된다.

@@ -326,7 +326,7 @@ public class WorkFlowExecutionService extends BaseService {
 		WorkFlowExecution execution = this.executionStore.find(executionId);
 		ResumePoint point = this.resumePoint(execution);
 		if (point == null) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "일시정지했거나 실패한 실행만 이어 갈 수 있습니다(현재 상태: " + execution.status() + ").");
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "일시정지했거나 실패·종료한 실행만 이어 갈 수 있습니다(현재 상태: " + execution.status() + ").");
 		}
 		if (!point.resumable()) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, point.problem());
@@ -343,17 +343,18 @@ public class WorkFlowExecutionService extends BaseService {
 
 	/**
 	 * <pre>
-	 * 실행을 이어 가면 어느 step부터 도는지 알려 줍니다. 일시정지나 실패 상태가 아니면 null입니다.
+	 * 실행을 이어 가면 어느 step부터 도는지 알려 줍니다. 일시정지·실패·종료 상태가 아니면 null입니다.
 	 * step은 순번이 아니라 id로 찾습니다. 멈춘 사이 step을 끼워 넣어도 엉뚱한 step이 돌지 않게 하기 위해서입니다.
 	 * 아래 두 경우는 막지 않고 warnings로 알립니다.
 	 * - 지금 정의가 실행의 정의와 다를 때: 이 실행은 시작할 때의 정의로 이어 갑니다.
-	 * - 실패한 TOOL이나 forEach step을 다시 돌릴 때: 앞선 시도에서 일부가 이미 끝났을 수 있습니다.
+	 * - 실패하거나 종료한 TOOL·forEach step을 다시 돌릴 때: 앞선 시도에서 일부가 이미 끝났을 수 있습니다.
 	 * </pre>
 	 *
 	 * @param execution 확인할 실행입니다.
 	 */
 	public ResumePoint resumePoint(WorkFlowExecution execution) {
-		if (execution.status() != WorkFlowExecutionStatus.PAUSED && execution.status() != WorkFlowExecutionStatus.FAILED) {
+		if (execution.status() != WorkFlowExecutionStatus.PAUSED && execution.status() != WorkFlowExecutionStatus.FAILED
+				&& execution.status() != WorkFlowExecutionStatus.CANCELLED) {
 			return null;
 		}
 		WorkFlowDefinition workflow;
@@ -380,7 +381,7 @@ public class WorkFlowExecutionService extends BaseService {
 		if (pinned != null) {
 			warnings.add(pinned);
 		}
-		if (execution.status() == WorkFlowExecutionStatus.FAILED && (step instanceof ToolStepDefinition || StepDefinition.forEachOf(step) != null)) {
+		if (execution.status() != WorkFlowExecutionStatus.PAUSED && (step instanceof ToolStepDefinition || StepDefinition.forEachOf(step) != null)) {
 			warnings.add("이 step은 앞선 시도에서 일부가 이미 끝났을 수 있습니다. 파일을 고치는 일이면 다시 실패하거나 같은 일을 두 번 할 수 있습니다.");
 		}
 		return new ResumePoint(step.id(), step.type().name(), index, true, null, warnings);
@@ -938,7 +939,7 @@ public class WorkFlowExecutionService extends BaseService {
 	 * 흐름이 target으로 갔을 때 일을 받는 곳을 사람이 읽는 글로 돌려줍니다(문서를 읽는 TOOL step은 건너뛰고, 갈릴 수 있으면 "또는"으로 잇습니다).
 	 *
 	 * @param workflow Workflow 정의입니다.
-	 * @param target   route가 가리키는 곳(step id, END, FAIL)입니다.
+	 * @param target   route가 가리키는 곳(step id, END, FAIL, STOP)입니다.
 	 */
 	private String receiverLabel(WorkFlowDefinition workflow, String target) {
 		if (Constants.WorkFlow.END_SENTINEL.equals(target)) {
@@ -946,6 +947,9 @@ public class WorkFlowExecutionService extends BaseService {
 		}
 		if (Constants.WorkFlow.FAIL_SENTINEL.equals(target)) {
 			return "실패로 끝냄(FAIL)";
+		}
+		if (Constants.WorkFlow.STOP_SENTINEL.equals(target)) {
+			return "종료(STOP)";
 		}
 		List<String> labels = new ArrayList<>();
 		for (StepDefinition receiver : workflow.receiversOf(target)) {

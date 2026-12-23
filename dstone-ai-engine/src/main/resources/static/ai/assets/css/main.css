@@ -3035,6 +3035,10 @@ body.wd-full-on {
 	border-left-color: var(--cs-info);
 }
 
+.wa-todo-cancelled {
+	border-color: var(--cs-border);
+}
+
 .wa-todo-failed {
 	border-left-color: var(--cs-danger);
 }

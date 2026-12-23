@@ -169,7 +169,7 @@
     FAILED --&gt; QUEUED: resume / rewind
     DONE --&gt; QUEUED: rewind
     DONE --&gt; [*]</pre><div class="hint">두 번 누르면 크게 봅니다</div></div>
-<p><code>CANCELLED</code>는 값만 있고 취소 API는 아직 없다.</p>
+<p><code>CANCELLED</code>는 화면에서 <strong>종료</strong>로 보인다. 흐름이 <code>STOP</code>에 닿으면 이 상태가 된다(예: 승인에서 사람이 그만두기로 한 경우). 실패가 아니지만, 필요하면 <code>FAILED</code>처럼 멈춘 step부터 다시 실행할 수 있다. 밖에서 취소하는 API는 없다.</p>
 <h2 id="4-실행-한-번의-큰-흐름">4. 실행 한 번의 큰 흐름</h2>
 <div class="diagram"><pre class="mermaid">flowchart TD
     A["요청 도착&lt;br/&gt;POST /api/ai/workflow/{id}/submit"] --&gt; B["입력 검사(Workflow input 스키마)&lt;br/&gt;틀리면 400"]
@@ -477,7 +477,7 @@
 <li><code>pause()</code> / <code>resume()</code> / <code>resumePoint()</code>: step 사이에서 멈추고, 컨텍스트의 <code>currentStep</code>(step id)으로 이어 갈 자리를 찾는다.</li>
 <li><code>rewind()</code> / <code>rewindPoint()</code>: 실행 기록에 있는 step으로 되돌린다. 구간의 승인 결정을 지우고, 구간이 <strong>새로 만든</strong> 파일을 지우고, 다시 시작할 step이 받을 지시(<code>arrival</code>)를 되살린다. 재개와 되감기는 시작할 때의 정의 묶음으로 돈다. 되감기에서 "지금 정의로 다시 시작"을 고른 경우만 묶음을 바꾸며, 새 정의에 그 step이 없거나 종류가 다르면 막는다.</li>
 <li><code>pendingApproval()</code>: <code>decide()</code>처럼 step id로 찾은 승인 step의 결정과 route별 받는 곳(<code>receivers</code>)을 만든다. 못 찾으면 null이고, 화면은 선택지 대신 결정할 수 없다고 알린다. 받는 곳은 <code>WorkFlowDefinition.receiversOf()</code>가 TOOL step을 건너뛰며 <code>next</code>(TOOL에 <code>routes</code>가 있으면 그 갈 곳 모두)와 <code>onFailure</code>를 모두 따라가 찾는다. 길이 갈리면 &quot;또는&quot;으로 이어 보여 준다. 되감을 때 결정을 되살리는 것도 같은 규칙이다.</li>
-<li><code>routeOutcomes</code>·<code>approvalMap</code>(2026-12-10, <code>ApprovalOutlookService</code>): 화면이 &quot;이 결정을 고르면 어떻게 되는지&quot;와 &quot;지금 몇 번째 승인인지&quot;를 그릴 값이다. 정의 그래프만 보고 계산하므로 Workflow에 따로 적는 것은 없다. 결정마다 흐름 모양(<code>FORWARD</code> 다음 승인으로, <code>LOOP</code> AI가 다시 작업하고 이 승인으로 돌아옴, <code>BACK</code> 앞 승인으로, <code>END</code>, <code>FAIL</code>), 다음에 만나는 승인, 그 사이에 일하는 AI step(AGENT·SUPERVISOR·ROUTER, 최대 6개), 지난 실행 50건에서 그 결정 뒤 다음 승인까지 걸린 시간의 중앙값(분, 기록 2건 미만이면 없음, 5분 캐시)을 준다. 성공 길(<code>next</code>, 다음 step, <code>routes</code>, <code>limit.over</code>)만 따라가고 <code>onFailure</code>는 따라가지 않는다. 닿는 승인이 여럿이면 (1) 지금 승인으로 돌아올 수 있으면 지금 승인 (2) 지난 실행에서 가장 자주 간 승인 (3) 가장 가까운 승인 순으로 고른다. <code>approvalMap</code>은 APPROVAL step을 정의 순서대로 담고, 이 실행에서 결정한 횟수(<code>rounds</code>), 지금 기다리는지(<code>current</code>), 기본 길에서 만나지 않는 승인인지(<code>optional</code>, 리뷰 불통과·DDL 반영 등)를 표시한다.</li>
+<li><code>routeOutcomes</code>·<code>approvalMap</code>(2026-12-10, <code>ApprovalOutlookService</code>): 화면이 &quot;이 결정을 고르면 어떻게 되는지&quot;와 &quot;지금 몇 번째 승인인지&quot;를 그릴 값이다. 정의 그래프만 보고 계산하므로 Workflow에 따로 적는 것은 없다. 결정마다 흐름 모양(<code>FORWARD</code> 다음 승인으로, <code>LOOP</code> AI가 다시 작업하고 이 승인으로 돌아옴, <code>BACK</code> 앞 승인으로, <code>END</code>, <code>FAIL</code>, <code>STOP</code>), 다음에 만나는 승인, 그 사이에 일하는 AI step(AGENT·SUPERVISOR·ROUTER, 최대 6개), 지난 실행 50건에서 그 결정 뒤 다음 승인까지 걸린 시간의 중앙값(분, 기록 2건 미만이면 없음, 5분 캐시)을 준다. 성공 길(<code>next</code>, 다음 step, <code>routes</code>, <code>limit.over</code>)만 따라가고 <code>onFailure</code>는 따라가지 않는다. 닿는 승인이 여럿이면 (1) 지금 승인으로 돌아올 수 있으면 지금 승인 (2) 지난 실행에서 가장 자주 간 승인 (3) 가장 가까운 승인 순으로 고른다. <code>approvalMap</code>은 APPROVAL step을 정의 순서대로 담고, 이 실행에서 결정한 횟수(<code>rounds</code>), 지금 기다리는지(<code>current</code>), 기본 길에서 만나지 않는 승인인지(<code>optional</code>, 리뷰 불통과·DDL 반영 등)를 표시한다.</li>
 <li>대기열이 꽉 차면 503(<code>checkRoom()</code>).</li>
 </ul>
 </li>
@@ -551,7 +551,7 @@
 <h3 id="83-runtime--실행">8.3 runtime — 실행</h3>
 <h4 id="workflowexecutor--상태-기계">WorkFlowExecutor — 상태 기계</h4>
 <ul>
-<li><code>run()</code> 루프: (<code>settings.startTime</code> 넣기) → 일시정지 확인 → <code>maxIterations</code> 확인 → 횟수 한도(<code>limit</code>) 세기(넘으면 실행하지 않고 <code>over</code>로) → step 실행(forEach면 동시 실행) → 승인 대기면 멈춤 → <code>save…</code> 저장 → 다음 step 정하기 → <strong>결정 기록 정리(<code>noteDecision</code>)</strong> → END/FAIL/다음 step.</li>
+<li><code>run()</code> 루프: (<code>settings.startTime</code> 넣기) → 일시정지 확인 → <code>maxIterations</code> 확인 → 횟수 한도(<code>limit</code>) 세기(넘으면 실행하지 않고 <code>over</code>로) → step 실행(forEach면 동시 실행) → 승인 대기면 멈춤 → <code>save…</code> 저장 → 다음 step 정하기 → <strong>결정 기록 정리(<code>noteDecision</code>)</strong> → END/FAIL/STOP/다음 step.</li>
 <li><code>forEach</code>: 리스트 항목마다 같은 step을 전용 풀(<code>for-each-threads</code>)에서 동시에 돌리고, 결과를 순서대로 모은다(<code>saveEach</code>로 항목별 묶음).</li>
 <li><code>forEach</code> + <code>sequential: true</code>: 같은 step을 항목 순서대로 하나씩 돌리고 앞 항목이 실패하면 멈춘다. 뒤 항목은 <code>${previous}</code>로 앞 결과를 읽는다(순서 있는 일, 예: 테스트 시나리오의 한 줄씩 실행).</li>
 <li><code>noteDecision()</code>: LLM step(AGENT/SUPERVISOR/ROUTER)이 <strong>성공하면</strong> <code>arrival</code>을 비운다. APPROVAL은 <code>{decision, approver, comment}</code>를, SUPERVISOR는 통과/불통과와 사유를 <code>decisions</code>에 쌓고 <code>arrival</code>로 둔다. TOOL step은 건드리지 않는다.</li>
@@ -990,14 +990,14 @@ steps:
 <p>읽는 순서가 &quot;무엇을 넣고(<code>with</code>) → 누구를 부르고(<code>agent</code>/<code>tool</code>) → 어디에 저장하고(<code>save</code>) → 다음은 어디(<code>next</code>)&quot;로 한 방향이다.</p>
 <div class="wrap"><table>
 <tr><th>항목</th><th>설명</th></tr>
-<tr><td><code>id</code></td><td>step 이름(필수, 영문·숫자·밑줄, <code>END</code>/<code>FAIL</code> 불가, 중복 불가). sm-workflow는 <code>stepNN</code> 모양만 쓰고(<code>step01</code>~<code>step187</code>), 한 번 정한 id는 바꾸지 않으며 새 step은 가장 큰 번호 다음 번호를 쓴다. 흐름 순서는 id가 아니라 <code>name</code> 앞의 &quot;구간번호-순서-&quot;가 보여 준다</td></tr>
+<tr><td><code>id</code></td><td>step 이름(필수, 영문·숫자·밑줄, <code>END</code>/<code>FAIL</code>/<code>STOP</code> 불가, 중복 불가). sm-workflow는 <code>stepNN</code> 모양만 쓰고(<code>step01</code>~<code>step187</code>), 한 번 정한 id는 바꾸지 않으며 새 step은 가장 큰 번호 다음 번호를 쓴다. 흐름 순서는 id가 아니라 <code>name</code> 앞의 &quot;구간번호-순서-&quot;가 보여 준다</td></tr>
 <tr><td><code>name</code></td><td>사람이 읽는 이름(선택, 한글 가능). 화면에는 step id 대신 이 이름이 보이고, 결정 기록 글에도 쓰인다. 앞의 순번(<code>01-</code>)은 디자이너가 흐름 순서대로 붙인다</td></tr>
 <tr><td><code>type</code></td><td><code>AGENT</code> / <code>SUPERVISOR</code> / <code>ROUTER</code> / <code>TOOL</code> / <code>APPROVAL</code></td></tr>
 <tr><td><code>agent</code></td><td>AGENT·SUPERVISOR·ROUTER가 부를 Agent id</td></tr>
 <tr><td><code>tool</code></td><td>TOOL이 부를 Tool 이름(<code>@Tool</code> 메서드 이름 또는 MCP Tool 이름)</td></tr>
 <tr><td><code>with</code></td><td>넣을 값. AGENT류는 필수이고 Agent <code>input</code> 모양을 따른다(string → 값 하나, object → 맵). TOOL은 인자 맵(인자 이름은 Tool 스키마와 기동 시 대조)</td></tr>
 <tr><td><code>save</code> / <code>saveError</code> / <code>saveInput</code> / <code>saveEach</code></td><td>돌려준 값 / 실패 사유 / 실제로 받은 값 / forEach 반복별 <code>{item, input, result, error, success}</code>를 저장할 state 이름. 성공이든 실패든 step이 끝날 때마다 새 값으로 덮어쓴다</td></tr>
-<tr><td><code>next</code></td><td>성공하면 갈 곳(step id, <code>END</code>, <code>FAIL</code>). 비우면 목록상 다음 step(마지막이면 END)</td></tr>
+<tr><td><code>next</code></td><td>성공하면 갈 곳(step id, <code>END</code>, <code>FAIL</code>, <code>STOP</code>). 비우면 목록상 다음 step(마지막이면 END). <code>END</code>는 성공(<code>DONE</code>), <code>FAIL</code>은 실패(<code>FAILED</code>), <code>STOP</code>은 종료(<code>CANCELLED</code>)로 끝낸다</td></tr>
 <tr><td><code>onFailure</code></td><td>실패하면 갈 곳. 비우면 Workflow 실패. 앞 step을 적으면 재시도 루프</td></tr>
 <tr><td><code>routes</code></td><td><code>이름: 갈 곳</code>. ROUTER는 LLM이, APPROVAL은 사람이 이름을 고른다. TOOL은 Tool이 돌려준 값(글자·숫자·true/false 하나)이 곧 이름이다. 맵으로 답하는 Tool이면 그 안의 <code>route</code> 값이 이름이다(예: <code>checkData</code>의 <code>ok</code>/<code>problem</code>). 그 값이 routes에 없으면 실패로 보고 <code>onFailure</code>를 따른다</td></tr>
 <tr><td><code>forEach</code> / <code>itemVariable</code></td><td>리스트를 가리키는 표현식 하나. 항목마다 이 step을 동시에 실행한다. 항목 변수 이름(기본 <code>item</code>, <code>input</code>·<code>state</code>·<code>arrival</code>·<code>decisions</code>는 불가)</td></tr>
@@ -1005,7 +1005,7 @@ steps:
 <tr><td><code>sequential</code></td><td>forEach와 함께만 쓴다(2026-12-18). <code>true</code>이면 항목을 동시에 돌리지 않고 목록 순서대로 하나씩 돌린다. 앞 항목이 실패하면 거기서 멈추고 나머지는 실행하지 않는다(<code>saveEach</code> 기록에는 "실행하지 않았습니다"로 남는다). 이번 항목 앞에서 끝난 항목들의 결과는 <code>with</code> 안에서 <code>${previous}</code>(리스트)로 읽는다. 앞 항목이 만든 것을 뒤 항목이 쓰는 순서 있는 일에 쓴다</td></tr>
 <tr><td><code>dependsOn</code></td><td><code>sequential: true</code>에서만 쓴다(2026-12-20). <code>{field: needs, require: [done, matched]}</code>처럼 적으면, 항목의 <code>needs</code> 칸에 적힌 앞 항목 순번(1부터, 쉼표로) 가운데 결과의 <code>require</code> 칸이 모두 <code>true</code>가 아닌 것이 있을 때 LLM을 부르지 않고 건너뛴다. 건너뛴 항목은 <code>require</code> 칸이 모두 <code>false</code>인 결과와 <code>success: true</code>, <code>skipped: true</code>, 처음 어긋난 항목의 순번을 적은 <code>error</code>로 <code>saveEach</code>에 남고 실행 이력에는 남지 않는다. 뒤 항목은 계속 본다. 순번 칸이 없거나 숫자가 아니면 실행한다</td></tr>
 <tr><td><code>memory</code></td><td>AGENT류 전용(기본 false). true면 이 step만의 대화방(<code>sessionId:stepId</code>)에서 이전 대화를 기억한다. forEach와 함께 쓸 수 없다</td></tr>
-<tr><td><code>limit</code></td><td>AGENT·TOOL 전용. <code>{max, scope, over}</code> 횟수 한도. 엔진이 step을 실행하기 <strong>전에</strong> 세고, <code>max</code>번을 넘으면 실행하지 않고 <code>over</code>(step id, <code>END</code>, <code>FAIL</code>)로 간다. <code>scope</code>(보통 <code>${decisions:}</code>) 값이 바뀌면 처음부터 센다(엔진 안에서 세는 규칙은 한 가지입니다). 건너뛴 것도 실행 이력에 &quot;횟수 한도&quot; 한 줄로 남고 다음 step은 <code>via=limit</code>. 센 값은 컨텍스트 <code>limits</code>에 있고, 되감기에서 state를 지우면 그 구간 것도 지운다. &quot;몇 번까지만 되풀이&quot;를 판정 전용 step 없이 적으려는 것이다</td></tr>
+<tr><td><code>limit</code></td><td>AGENT·TOOL 전용. <code>{max, scope, over}</code> 횟수 한도. 엔진이 step을 실행하기 <strong>전에</strong> 세고, <code>max</code>번을 넘으면 실행하지 않고 <code>over</code>(step id, <code>END</code>, <code>FAIL</code>, <code>STOP</code>)로 간다. <code>scope</code>(보통 <code>${decisions:}</code>) 값이 바뀌면 처음부터 센다(엔진 안에서 세는 규칙은 한 가지입니다). 건너뛴 것도 실행 이력에 &quot;횟수 한도&quot; 한 줄로 남고 다음 step은 <code>via=limit</code>. 센 값은 컨텍스트 <code>limits</code>에 있고, 되감기에서 state를 지우면 그 구간 것도 지운다. &quot;몇 번까지만 되풀이&quot;를 판정 전용 step 없이 적으려는 것이다</td></tr>
 <tr><td><code>fix</code></td><td>TOOL 전용, forEach와 함께 못 씀(2026-12-15). 검사 Tool이 걸리면 <strong>같은 step 안에서</strong> Agent에게 고치게 하고 다시 검사한다. 고치기 step을 따로 두지 않으려는 것이다. 키: <code>name</code>(사람용), <code>agent</code>(필수), <code>with</code>(그 Agent의 입력, 검사 결과는 이미 state에 저장된 뒤라 <code>${state.…}</code>로 읽는다), <code>when</code>(언제 고칠지. <code>failure</code>는 Tool이 실패했을 때, 그 밖의 값은 Tool이 돌려준 값(맵이면 <code>route</code>)과 같을 때. 비우면 <code>[problem]</code>), <code>max</code>(몇 번까지, 기본 1)·<code>scope</code>(<code>limit</code>과 같은 규칙으로 센다), <code>save</code>/<code>saveError</code>(고치기의 답과 실패 사유), <code>recheck</code>(고친 뒤 갈 step. 비우면 이 검사를 그 자리에서 다시 한다. 검사가 앞 step의 결과를 읽을 때 그 step을 적는다). 고치기가 실패하거나 <code>max</code>를 넘으면 더 고치지 않고 마지막 검사 결과로 <code>next</code>/<code>onFailure</code>를 따른다. 실행 이력에는 <code>검사 step id.fix</code>로 남는다</td></tr>
 <tr><td><code>read</code></td><td>AGENT·TOOL 전용(2026-12-15). Workflow <code>files</code>의 묶음 이름 하나. 실행 직전에 그 문서들을 읽어 같은 이름의 state에 넣는다(이력에 <code>step id.read</code>). 읽지 못하면 step을 실행하지 않고 실패로 본다(<code>onFailure</code>)</td></tr>
 <tr><td><code>clear</code></td><td>AGENT·TOOL 전용(2026-12-15). state 이름 목록. 실행 전에 그 값을 비운다(지난 바퀴의 결과가 남지 않게). 비우기 step을 따로 두지 않으려는 것이다</td></tr>
@@ -1292,7 +1292,7 @@ return: ${state.&lt;result&gt;}
     routes:
       승인: step04
       수정: step01
-      중지: FAIL
+      중지: STOP
 
   - id: step04                 # ROUTER: LLM이 이름 하나를 고른다
     type: ROUTER

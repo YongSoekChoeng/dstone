@@ -40,7 +40,7 @@ import net.dstone.common.utils.StringUtil;
  * - 계약은 부르는 대상이 정합니다: 무엇을 받고 무엇을 돌려주는지는 Agent(agents/**.md 의 input/output)나
  *   Tool(인자 스키마)이 정하고, step은 "무엇을 넣을지(with)", "결과를 어디에 둘지(save)", "다음에 어디로 갈지"만 적습니다.
  *
- * - id: 영문, 숫자, 밑줄(_)만 씁니다(예: step01). END/FAIL은 예약어라 id로 쓸 수 없습니다.
+ * - id: 영문, 숫자, 밑줄(_)만 씁니다(예: step01). END/FAIL/STOP은 예약어라 id로 쓸 수 없습니다.
  *
  * - name: 사람이 읽는 이름입니다(예: 요구사항 분석). 한글·띄어쓰기 모두 됩니다. 디자이너 화면에서 step의 성격을
  *   한눈에 보이게 할 뿐 실행에는 쓰지 않으므로 비워도 됩니다.
@@ -70,7 +70,7 @@ import net.dstone.common.utils.StringUtil;
  *
  * - 다음 step: next와 onFailure를 둘 다 비워두면 성공 시 목록의 다음 step으로, 실패 시 Workflow 전체 실패로 끝납니다.
  *   onFailure에 앞쪽 step의 id를 적으면 재시도 루프가 되고, 무한 반복은 workflow.settings.maxIterations가 막습니다.
- *   "END"/"FAIL" 예약어를 적으면 그 자리에서 Workflow 전체를 성공/실패로 끝냅니다.
+ *   "END"/"FAIL"/"STOP" 예약어를 적으면 그 자리에서 Workflow 전체를 성공/실패/종료로 끝냅니다.
  *   ROUTER와 APPROVAL은 next 대신 routes로 갈 곳을 정합니다. TOOL도 routes를 적으면 Tool이 돌려준 값으로 갈 곳을 정합니다.
  *
  * - 대화 기억: step끼리 넘기는 값은 state뿐입니다. LLM을 부르는 step은 기본적으로 이전 대화를 보지 않고

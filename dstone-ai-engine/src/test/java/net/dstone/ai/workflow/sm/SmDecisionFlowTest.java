@@ -82,7 +82,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		// 이름 앞 순번은 디자이너에서 저장할 때마다 다시 매겨지므로 숫자는 보지 않는다
 		assertThat(pending.receivers().get("승인(설계진행)")).containsPattern("step37 \\d+(-\\d+)*-기존 설계서 맞춤 · document-revise-agent").containsPattern("step12 \\d+(-\\d+)*-아키텍처 설계 · sm-architect-agent");
 		assertThat(pending.receivers().get("영향도 수정")).matches("step26 \\d+(-\\d+)*-영향도분석서 수정 · document-revise-agent");
-		assertThat(pending.receivers().get("중지")).isEqualTo("실패로 끝냄(FAIL)");
+		assertThat(pending.receivers().get("중지")).isEqualTo("종료(STOP)");
 
 		flow.decide("승인(설계진행)", "공통 코드 테이블도 같이 봐 주세요");
 		flow.step("step10");
@@ -98,6 +98,21 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		// Agent step이 성공하면 받아 쓴 결정은 비우고, 기록은 남긴다.
 		assertThat(flow.execution().context().get(Constants.WorkFlow.Context.ARRIVAL)).isNull();
 		assertThat(WorkFlowContext.decisions(flow.execution().context())).hasSize(1);
+	}
+
+	@Test
+	void 중지를_고르면_실패가_아니라_종료로_끝나고_그_자리부터_다시_실행할_수_있다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
+		Path folder = this.folder();
+		Files.writeString(folder.resolve("02.impact.md"), "# 영향도", StandardCharsets.UTF_8);
+
+		WorkflowStepper flow = this.atStep("step09");
+		flow.step("step09");
+		flow.decide("중지", "그만둠");
+
+		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.CANCELLED);
+		assertThat(flow.errorMessage()).contains("'중지'에 따라 Workflow를 종료했습니다").contains("그만둠");
+		assertThat(this.workFlowExecutionService.resumePoint(flow.execution()).stepId()).isEqualTo("step09");
 	}
 
 	@Test

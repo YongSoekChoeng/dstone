@@ -13,7 +13,7 @@ var DstoneAi = (function () {
 		PAUSED: "일시정지",
 		DONE: "완료",
 		FAILED: "실패",
-		CANCELLED: "취소됨",
+		CANCELLED: "종료",
 		ERROR: "오류"
 	};
 

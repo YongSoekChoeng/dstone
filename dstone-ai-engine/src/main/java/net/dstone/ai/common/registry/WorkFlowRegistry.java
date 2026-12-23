@@ -58,10 +58,10 @@ import net.dstone.common.utils.StringUtil;
  * 0) (이 클래스보다 앞에서) step 종류별로 쓸 수 있는 키: step record에 없는 키는 YAML을 읽는 단계에서 막힙니다(YamlDefinitionLoader).
  * 1) 기본 구조(오류)
  *    - id, version, steps가 있는가, Workflow id와 step id가 중복되지 않는가
- *    - step id가 영문/숫자/밑줄로만 되어 있는가, 예약어(END/FAIL)가 아닌가
+ *    - step id가 영문/숫자/밑줄로만 되어 있는가, 예약어(END/FAIL/STOP)가 아닌가
  *    - input이 올바른 JSON Schema로 바뀌었는가, state에 선언한 이름이 쓸 수 있는 모양인가
  *    - settings의 값이 쓸 수 있는 값인가(checkpoint: true, onError: STOP, maxIterations 1 이상)
- * 2) 흐름(오류): next/onFailure/routes가 가리키는 곳이 이 Workflow의 step id이거나 END/FAIL인가
+ * 2) 흐름(오류): next/onFailure/routes가 가리키는 곳이 이 Workflow의 step id이거나 END/FAIL/STOP인가
  * 3) step 모양(오류, validateStepShape): 부르는 대상의 계약과 맞는가
  *    - 부르는 대상(agent/tool)이 적혀 있는가, agent가 등록된 Agent인가
  *    - AGENT/SUPERVISOR/ROUTER: with가 있는가, 모양이 Agent input과 맞는가(string이면 값 하나, object면 맵 + 필드 이름)
@@ -371,7 +371,7 @@ public class WorkFlowRegistry extends BaseObject {
 			throw this.error(definition, null, "모든 step은 id가 있어야 합니다: " + step);
 		}
 		if (this.isSentinel(step.id())) {
-			throw this.error(definition, step, "END/FAIL은 흐름을 끝내는 예약어라 step id로 쓸 수 없습니다.");
+			throw this.error(definition, step, "END/FAIL/STOP은 흐름을 끝내는 예약어라 step id로 쓸 수 없습니다.");
 		}
 		if (!STEP_ID.matcher(step.id()).matches()) {
 			throw this.error(definition, step, "step id는 영문, 숫자, 밑줄(_)만 쓸 수 있습니다. 예: validate-each → validateEach");
@@ -380,7 +380,7 @@ public class WorkFlowRegistry extends BaseObject {
 
 	/**
 	 * <pre>
-	 * step마다 다음에 갈 수 있는 step id들을 모읍니다(END/FAIL은 빼고). 그러면서 갈 곳이 올바른지 검사합니다.
+	 * step마다 다음에 갈 수 있는 step id들을 모읍니다(END/FAIL/STOP은 빼고). 그러면서 갈 곳이 올바른지 검사합니다.
 	 * - ROUTER, APPROVAL, routes를 적은 TOOL: routes의 값들
 	 * - 그 밖: next(비어 있으면 목록의 다음 step, 마지막이면 END)
 	 * - 모두: onFailure(비어 있으면 FAIL)
@@ -420,7 +420,7 @@ public class WorkFlowRegistry extends BaseObject {
 					throw this.error(definition, step, "limit.max는 1 이상의 횟수여야 합니다.");
 				}
 				if (StringUtil.isEmpty(limit.over())) {
-					throw this.error(definition, step, "limit.over(횟수 한도를 넘었을 때 갈 step id, END, FAIL)가 있어야 합니다.");
+					throw this.error(definition, step, "limit.over(횟수 한도를 넘었을 때 갈 step id, END, FAIL, STOP)가 있어야 합니다.");
 				}
 				if (limit.over().equals(step.id())) {
 					throw this.error(definition, step, "limit.over가 자기 자신이면 한도를 넘은 뒤 끝없이 돕니다. 다른 step으로 보내십시오.");
@@ -438,7 +438,7 @@ public class WorkFlowRegistry extends BaseObject {
 				}
 				if (!stepsById.containsKey(target)) {
 					String hint = "SUCCESS".equals(target) ? " 성공으로 끝내는 예약어는 SUCCESS가 아니라 END입니다." : "";
-					throw this.error(definition, step, "next/onFailure/routes/limit.over/fix.recheck의 '" + target + "'는 없는 step입니다(쓸 수 있는 값 = " + stepsById.keySet() + ", END, FAIL)." + hint);
+					throw this.error(definition, step, "next/onFailure/routes/limit.over/fix.recheck의 '" + target + "'는 없는 step입니다(쓸 수 있는 값 = " + stepsById.keySet() + ", END, FAIL, STOP)." + hint);
 				}
 				stepTargets.add(target);
 			}
@@ -1224,13 +1224,13 @@ public class WorkFlowRegistry extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 흐름을 끝내는 예약어(END/FAIL)인지 봅니다.
+	 * 흐름을 끝내는 예약어(END/FAIL/STOP)인지 봅니다.
 	 * </pre>
 	 *
 	 * @param id 볼 이름
 	 */
 	private boolean isSentinel(String id) {
-		return Constants.WorkFlow.END_SENTINEL.equals(id) || Constants.WorkFlow.FAIL_SENTINEL.equals(id);
+		return Constants.WorkFlow.END_SENTINEL.equals(id) || Constants.WorkFlow.FAIL_SENTINEL.equals(id) || Constants.WorkFlow.STOP_SENTINEL.equals(id);
 	}
 
 	/**

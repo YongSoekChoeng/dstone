@@ -32,7 +32,7 @@ import net.dstone.ai.common.consts.StepType;
  * @param save      (옵셔널)분류 결과({route, reason})를 저장할 state 이름입니다.
  * @param saveError (옵셔널)실패 사유를 저장할 state 이름입니다.
  * @param saveInput (옵셔널)이 step이 실제로 받은 입력을 저장할 state 이름입니다.
- * @param routes    (필수)고를 수 있는 이름 → 이동할 step id(또는 "END"/"FAIL")입니다.
+ * @param routes    (필수)고를 수 있는 이름 → 이동할 step id(또는 "END"/"FAIL"/"STOP")입니다.
  * @param onFailure (옵셔널)분류하지 못했을 때 갈 step의 id(또는 "FAIL")입니다.
  * @param memory    (옵셔널)true면 이 step이 자기 대화방에서 이전에 나눈 대화를 기억합니다.
  */

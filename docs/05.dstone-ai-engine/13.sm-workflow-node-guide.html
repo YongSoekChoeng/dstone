@@ -443,7 +443,7 @@
 <h4 id="step06">03-10-리뷰 불통과 처리 결정 <code>step06</code> <small>APPROVAL</small></h4>
 <p>리뷰가 통과하지 못했을 때 사람이 정한다. [그대로 진행] [고객요청사항 재분석] [요구사항분석서 수정] [중지] 가운데 고른다.</p>
 <ul><li>승인 화면에는 리뷰가 통과하지 못한 이유, 지금까지 명세를 고친 이력, 반영하지 않은 지시, ID 연결 고치기 실패 사유가 보인다.</li><li>담당은 설계자(<code>ARCHITECT</code>)다.</li></ul>
-<p><small>갈 곳: <code>그대로 진행</code> → <a href="#step07" title="step07">04-1 기존 영향도분석서 확인</a> · <code>고객요청사항 재분석</code> → <a href="#step03" title="step03">03-1 고객요청사항 분석</a> · <code>요구사항분석서 수정</code> → <a href="#step39" title="step39">03-11 리뷰 지적에 따른 요구 명세 수정</a> · <code>중지</code> → <code>FAIL</code><br/>저장 <code>reviewDecision</code></small></p>
+<p><small>갈 곳: <code>그대로 진행</code> → <a href="#step07" title="step07">04-1 기존 영향도분석서 확인</a> · <code>고객요청사항 재분석</code> → <a href="#step03" title="step03">03-1 고객요청사항 분석</a> · <code>요구사항분석서 수정</code> → <a href="#step39" title="step39">03-11 리뷰 지적에 따른 요구 명세 수정</a> · <code>중지</code> → <code>STOP</code><br/>저장 <code>reviewDecision</code></small></p>
 <h4 id="step39">03-11-리뷰 지적에 따른 요구 명세 수정 <code>step39</code> <small>AGENT · <code>sm-requirement-analyze-agent</code></small></h4>
 <p>리뷰 지적에 따라 명세를 고친다. <code>sm-requirement-analyze-agent</code>가 지난 명세와 리뷰어의 지적을 함께 받아 전체를 다시 답한다.</p>
 <ul><li>리뷰어의 지적이 사람의 결정과 어긋나면 사람의 결정을 따른다.</li></ul>
@@ -697,7 +697,7 @@
 <h4 id="step09">06-11-영향도 분석 승인 <code>step09</code> <small>APPROVAL</small></h4>
 <p>첫 번째 사람의 결정이다. 설계자가 요구 명세와 영향도분석서(영향 후보 판정, 따라가 본 결과 포함)를 한꺼번에 보고 정한다. 요구 명세 승인도 겸한다.</p>
 <ul><li>고를 수 있는 것: [승인(설계진행)] [영향도 수정] [영향도 재분석] [요구사항 수정] [중지].</li><li>승인 화면에는 함축·추정 행동과 질문, ID 연결 검사에서 남은 문제, 변경 대상 표 검사에서 남은 것, 영향 후보 판정, 계획에 빠진 행동, 사람이 정할 것, 확인하지 못한 것이 보인다.</li></ul>
-<p><small>갈 곳: <code>승인(설계진행)</code> → <a href="#step160" title="step160">06-12 승인 때 답한 결정 반영</a> · <code>영향도 수정</code> → <a href="#step26" title="step26">04-8 영향도분석서 수정</a> · <code>영향도 재분석</code> → <a href="#step08" title="step08">04-4 영향도 분석</a> · <code>요구사항 수정</code> → <a href="#step27" title="step27">03-12 요구 명세 수정</a> · <code>중지</code> → <code>FAIL</code><br/>저장 <code>impactApproval</code></small></p>
+<p><small>갈 곳: <code>승인(설계진행)</code> → <a href="#step160" title="step160">06-12 승인 때 답한 결정 반영</a> · <code>영향도 수정</code> → <a href="#step26" title="step26">04-8 영향도분석서 수정</a> · <code>영향도 재분석</code> → <a href="#step08" title="step08">04-4 영향도 분석</a> · <code>요구사항 수정</code> → <a href="#step27" title="step27">03-12 요구 명세 수정</a> · <code>중지</code> → <code>STOP</code><br/>저장 <code>impactApproval</code></small></p>
 <h4 id="step160">06-12-승인 때 답한 결정 반영 <code>step160</code> <small>TOOL · <code>syncDecisions</code></small></h4>
 <p>승인 때 답한 결정을 결정 목록에 반영한다(<code>syncDecisions</code>). 답이 없는 질문은 기본안으로 확정한다.</p>
 <ul><li>같은 행동에 사람이 직접 고른 답이 있으면 다른 항목의 기본안은 자동으로 확정하지 않는다.</li></ul>
@@ -854,7 +854,7 @@
 <h4 id="step13">08-6-설계 승인 <code>step13</code> <small>APPROVAL</small></h4>
 <p>두 번째 사람의 결정이다. 설계자가 설계서와 태스크아이템, 테스트 시나리오를 보고 개발을 시작할지 정한다. 검증 수준도 여기서 고른다.</p>
 <ul><li>고를 수 있는 것: [승인(개발진행, 서버 검증)] [승인(개발진행, 기본 검증)] [설계 수정] [설계 다시 작성] [영향도 수정] [요구사항 수정] [중지].</li><li>서버 검증은 화면이나 실행 동작이 바뀌는 변경(배치, 외부 연동, 쿼리 포함)에, 기본 검증은 동작이 바뀌지 않는 변경(주석, 안내 문구, 설정값 하나)에 맞다.</li></ul>
-<p><small>갈 곳: <code>승인(개발진행, 서버 검증)</code> → <a href="#step161" title="step161">08-7 승인 때 답한 결정 반영</a> · <code>승인(개발진행, 기본 검증)</code> → <a href="#step161" title="step161">08-7 승인 때 답한 결정 반영</a> · <code>설계 수정</code> → <a href="#step25" title="step25">07-12 설계서 수정</a> · <code>설계 다시 작성</code> → <a href="#step12" title="step12">07-9 아키텍처 설계</a> · <code>영향도 수정</code> → <a href="#step26" title="step26">04-8 영향도분석서 수정</a> · <code>요구사항 수정</code> → <a href="#step27" title="step27">03-12 요구 명세 수정</a> · <code>중지</code> → <code>FAIL</code><br/>저장 <code>designApproval</code></small></p>
+<p><small>갈 곳: <code>승인(개발진행, 서버 검증)</code> → <a href="#step161" title="step161">08-7 승인 때 답한 결정 반영</a> · <code>승인(개발진행, 기본 검증)</code> → <a href="#step161" title="step161">08-7 승인 때 답한 결정 반영</a> · <code>설계 수정</code> → <a href="#step25" title="step25">07-12 설계서 수정</a> · <code>설계 다시 작성</code> → <a href="#step12" title="step12">07-9 아키텍처 설계</a> · <code>영향도 수정</code> → <a href="#step26" title="step26">04-8 영향도분석서 수정</a> · <code>요구사항 수정</code> → <a href="#step27" title="step27">03-12 요구 명세 수정</a> · <code>중지</code> → <code>STOP</code><br/>저장 <code>designApproval</code></small></p>
 <h4 id="step161">08-7-승인 때 답한 결정 반영 <code>step161</code> <small>TOOL · <code>syncDecisions</code></small></h4>
 <p>설계 승인 때 답한 결정을 결정 목록에 반영한다(<code>syncDecisions</code>).</p>
 <p><small>갈 곳: 다음 → <a href="#step14" title="step14">09-1 설계서와 태스크아이템 목록 읽기</a> · 실패하면 → <a href="#step14" title="step14">09-1 설계서와 태스크아이템 목록 읽기</a></small></p>
@@ -1073,7 +1073,7 @@
 <h4 id="step61">11-5-DDL 반영 승인 <code>step61</code> <small>APPROVAL</small></h4>
 <p>DDL이 아직 개발 DB에 없을 때 사람이 정한다. [DDL 반영함] [테스트 없이 진행] [중지] 가운데 고른다. 담당은 개발자다.</p>
 <ul><li>반영한 뒤 [DDL 반영함]을 고르면 다시 확인한다. [테스트 없이 진행]은 서버 기동 없이 개발완료 승인으로 간다.</li></ul>
-<p><small>갈 곳: <code>DDL 반영함</code> → <a href="#step60" title="step60">11-2 DDL 반영 확인</a> · <code>테스트 없이 진행</code> → <a href="#step19" title="step19">16-1 개발완료 승인</a> · <code>중지</code> → <code>FAIL</code><br/>저장 <code>ddlApproval</code></small></p>
+<p><small>갈 곳: <code>DDL 반영함</code> → <a href="#step60" title="step60">11-2 DDL 반영 확인</a> · <code>테스트 없이 진행</code> → <a href="#step19" title="step19">16-1 개발완료 승인</a> · <code>중지</code> → <code>STOP</code><br/>저장 <code>ddlApproval</code></small></p>
 <h3 id="sec-12">구간 12. [개발자] 테스트 서버·순서표</h3>
 <p><strong>테스트 서버를 띄우고, 확인 순서표를 한 줄씩 실행해 행동별 판정으로 모은다.</strong></p>
 <p>테스트 서버는 리비전과 개발 결과를 겹쳐 띄우고, 고객사 개발 DB는 커밋하지 않는 연결로 쓴다. 실행마다 하나라 이 구간 뒤의 모든 검증과 자동 수정이 같은 서버를 쓴다.</p>
@@ -1405,7 +1405,7 @@
 <tr><td><code>그대로 진행</code></td><td><a href="#step07" title="step07">04-1 기존 영향도분석서 확인</a></td><td></td></tr>
 <tr><td><code>고객요청사항 재분석</code></td><td><a href="#step03" title="step03">03-1 고객요청사항 분석</a></td><td></td></tr>
 <tr><td><code>요구사항분석서 수정</code></td><td><a href="#step39" title="step39">03-11 리뷰 지적에 따른 요구 명세 수정</a></td><td></td></tr>
-<tr><td><code>중지</code></td><td><code>FAIL</code></td><td></td></tr>
+<tr><td><code>중지</code></td><td><code>STOP</code></td><td></td></tr>
 </table></div>
 <h3 id="appr-step09">06-11-영향도 분석 승인 <code>step09</code> · 담당 <code>ARCHITECT</code></h3>
 <p>언제: 항상</p>
@@ -1415,7 +1415,7 @@
 <tr><td><code>영향도 수정</code></td><td><a href="#step26" title="step26">04-8 영향도분석서 수정</a></td><td>의견대로 영향도분석서 문서만 고칩니다. 코드를 다시 분석하지는 않으며, 고친 뒤 이 승인으로 돌아옵니다.</td></tr>
 <tr><td><code>영향도 재분석</code></td><td><a href="#step08" title="step08">04-4 영향도 분석</a></td><td>소스를 처음부터 다시 분석해 영향도분석서를 새로 만듭니다. 의견은 분석 지시로 전달됩니다.</td></tr>
 <tr><td><code>요구사항 수정</code></td><td><a href="#step27" title="step27">03-12 요구 명세 수정</a></td><td>요구 명세부터 의견대로 고칩니다. 질문에 기본안과 다르게 답하거나, 함축·추정 행동을 고치거나 빼거나, 빠진 행동을 더할 때 고르세요(예 - "Q-01 아니다, B-07은 빼고, 빈 칸 클릭 시 오늘 날짜로 채움 추가"). 고친 뒤 리뷰를 거쳐, 기존 영향도분석서를 바뀐 명세에 맞게 고치고 이 승인으로 돌아옵니다(소스 재분석은 하지 않음).</td></tr>
-<tr><td><code>중지</code></td><td><code>FAIL</code></td><td>이 요청의 실행을 실패로 끝냅니다.</td></tr>
+<tr><td><code>중지</code></td><td><code>STOP</code></td><td>이 요청의 실행을 여기서 종료합니다(실패가 아닙니다).</td></tr>
 </table></div>
 <h3 id="appr-step13">08-6-설계 승인 <code>step13</code> · 담당 <code>ARCHITECT</code></h3>
 <p>언제: 항상</p>
@@ -1427,7 +1427,7 @@
 <tr><td><code>설계 다시 작성</code></td><td><a href="#step12" title="step12">07-9 아키텍처 설계</a></td><td>지금 설계서를 버리고 처음부터 새로 씁니다. 설계 방향이 잘못됐을 때 고르세요. 재개발 등으로 설계서에 더해 둔 내용은 사라질 수 있고 시간이 더 걸립니다.</td></tr>
 <tr><td><code>영향도 수정</code></td><td><a href="#step26" title="step26">04-8 영향도분석서 수정</a></td><td></td></tr>
 <tr><td><code>요구사항 수정</code></td><td><a href="#step27" title="step27">03-12 요구 명세 수정</a></td><td></td></tr>
-<tr><td><code>중지</code></td><td><code>FAIL</code></td><td></td></tr>
+<tr><td><code>중지</code></td><td><code>STOP</code></td><td></td></tr>
 </table></div>
 <h3 id="appr-step19">16-1-개발완료 승인 <code>step19</code> · 담당 <code>DEVELOPER</code></h3>
 <p>언제: 항상</p>
@@ -1446,7 +1446,7 @@
 <tr><th>선택지</th><th>가는 곳</th><th>뜻</th></tr>
 <tr><td><code>DDL 반영함</code></td><td><a href="#step60" title="step60">11-2 DDL 반영 확인</a></td><td>03-3.ddl(데이터베이스).md 의 DDL과 초기 데이터(INSERT)를 개발 DB에 반영하고 commit했습니다. 반영됐는지 다시 확인한 뒤 앞에서 고른 검증을 이어서 진행합니다.</td></tr>
 <tr><td><code>테스트 없이 진행</code></td><td><a href="#step19" title="step19">16-1 개발완료 승인</a></td><td>아직 반영하지 않고 서버 기동 테스트 없이 개발 승인으로 갑니다.</td></tr>
-<tr><td><code>중지</code></td><td><code>FAIL</code></td><td></td></tr>
+<tr><td><code>중지</code></td><td><code>STOP</code></td><td></td></tr>
 </table></div>
 <h3 id="appr-step69">09-13-코드 수정 없음 승인 <code>step69</code> · 담당 <code>DEVELOPER</code></h3>
 <p>언제: 두 번 개발해도 바뀐 파일이 없을 때</p>
@@ -1779,14 +1779,14 @@
 <tr><td><code>step03</code></td><td><a href="#step03">03-1-고객요청사항 분석</a></td><td>AGENT</td><td><code>sm-requirement-analyze-agent</code></td><td>03</td><td><a href="#step88" title="step88">03-2 요구 명세 저장</a></td><td></td></tr>
 <tr><td><code>step04</code></td><td><a href="#step04">03-8-요구 명세 문서 읽기</a></td><td>TOOL</td><td><code>readFile</code></td><td>03</td><td><a href="#step05" title="step05">03-9 고객요청사항 분석 리뷰</a></td><td>FAIL</td></tr>
 <tr><td><code>step05</code></td><td><a href="#step05">03-9-고객요청사항 분석 리뷰</a></td><td>SUPERVISOR</td><td><code>sm-requirement-analyze-reviewer-agent</code></td><td>03</td><td><a href="#step07" title="step07">04-1 기존 영향도분석서 확인</a></td><td><a href="#step06" title="step06">03-10 리뷰 불통과 처리 결정</a></td></tr>
-<tr><td><code>step06</code></td><td><a href="#step06">03-10-리뷰 불통과 처리 결정</a></td><td>APPROVAL</td><td></td><td>03</td><td><code>그대로 진행</code> <a href="#step07" title="step07">04-1 기존 영향도분석서 확인</a> / <code>고객요청사항 재분석</code> <a href="#step03" title="step03">03-1 고객요청사항 분석</a> / <code>요구사항분석서 수정</code> <a href="#step39" title="step39">03-11 리뷰 지적에 따른 요구 명세 수정</a> / <code>중지</code> <code>FAIL</code></td><td></td></tr>
+<tr><td><code>step06</code></td><td><a href="#step06">03-10-리뷰 불통과 처리 결정</a></td><td>APPROVAL</td><td></td><td>03</td><td><code>그대로 진행</code> <a href="#step07" title="step07">04-1 기존 영향도분석서 확인</a> / <code>고객요청사항 재분석</code> <a href="#step03" title="step03">03-1 고객요청사항 분석</a> / <code>요구사항분석서 수정</code> <a href="#step39" title="step39">03-11 리뷰 지적에 따른 요구 명세 수정</a> / <code>중지</code> <code>STOP</code></td><td></td></tr>
 <tr><td><code>step07</code></td><td><a href="#step07">04-1-기존 영향도분석서 확인</a></td><td>TOOL·분기</td><td><code>isFileExist</code></td><td>04</td><td><code>true</code> <a href="#step111" title="step111">04-2 영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기</a> / <code>false</code> <a href="#step08" title="step08">04-4 영향도 분석</a></td><td>FAIL</td></tr>
 <tr><td><code>step08</code></td><td><a href="#step08">04-4-영향도 분석</a></td><td>AGENT</td><td><code>sm-analyze-impact-agent</code></td><td>04</td><td><a href="#step108" title="step108">04-5 영향도분석서의 기준 명세 남기기</a></td><td></td></tr>
-<tr><td><code>step09</code></td><td><a href="#step09">06-11-영향도 분석 승인</a></td><td>APPROVAL</td><td></td><td>06</td><td><code>승인(설계진행)</code> <a href="#step160" title="step160">06-12 승인 때 답한 결정 반영</a> / <code>영향도 수정</code> <a href="#step26" title="step26">04-8 영향도분석서 수정</a> / <code>영향도 재분석</code> <a href="#step08" title="step08">04-4 영향도 분석</a> / <code>요구사항 수정</code> <a href="#step27" title="step27">03-12 요구 명세 수정</a> / <code>중지</code> <code>FAIL</code></td><td></td></tr>
+<tr><td><code>step09</code></td><td><a href="#step09">06-11-영향도 분석 승인</a></td><td>APPROVAL</td><td></td><td>06</td><td><code>승인(설계진행)</code> <a href="#step160" title="step160">06-12 승인 때 답한 결정 반영</a> / <code>영향도 수정</code> <a href="#step26" title="step26">04-8 영향도분석서 수정</a> / <code>영향도 재분석</code> <a href="#step08" title="step08">04-4 영향도 분석</a> / <code>요구사항 수정</code> <a href="#step27" title="step27">03-12 요구 명세 수정</a> / <code>중지</code> <code>STOP</code></td><td></td></tr>
 <tr><td><code>step10</code></td><td><a href="#step10">07-1-영향도분석서 읽기</a></td><td>TOOL</td><td><code>readFile</code></td><td>07</td><td><a href="#step46" title="step46">07-2 참고 기능 시작점 읽기</a></td><td>FAIL</td></tr>
 <tr><td><code>step11</code></td><td><a href="#step11">07-5-기존 설계서 확인</a></td><td>TOOL·분기</td><td><code>isFileExist</code></td><td>07</td><td><code>true</code> <a href="#step115" title="step115">07-6 설계서를 쓴 뒤 바뀐 앞 문서 찾기</a> / <code>false</code> <a href="#step12" title="step12">07-9 아키텍처 설계</a></td><td>FAIL</td></tr>
 <tr><td><code>step12</code></td><td><a href="#step12">07-9-아키텍처 설계</a></td><td>AGENT</td><td><code>sm-architect-agent</code></td><td>07</td><td><a href="#step113" title="step113">07-10 설계서의 기준 문서 남기기</a></td><td></td></tr>
-<tr><td><code>step13</code></td><td><a href="#step13">08-6-설계 승인</a></td><td>APPROVAL</td><td></td><td>08</td><td><code>승인(개발진행, 서버 검증)</code> <a href="#step161" title="step161">08-7 승인 때 답한 결정 반영</a> / <code>승인(개발진행, 기본 검증)</code> <a href="#step161" title="step161">08-7 승인 때 답한 결정 반영</a> / <code>설계 수정</code> <a href="#step25" title="step25">07-12 설계서 수정</a> / <code>설계 다시 작성</code> <a href="#step12" title="step12">07-9 아키텍처 설계</a> / <code>영향도 수정</code> <a href="#step26" title="step26">04-8 영향도분석서 수정</a> / <code>요구사항 수정</code> <a href="#step27" title="step27">03-12 요구 명세 수정</a> / <code>중지</code> <code>FAIL</code></td><td></td></tr>
+<tr><td><code>step13</code></td><td><a href="#step13">08-6-설계 승인</a></td><td>APPROVAL</td><td></td><td>08</td><td><code>승인(개발진행, 서버 검증)</code> <a href="#step161" title="step161">08-7 승인 때 답한 결정 반영</a> / <code>승인(개발진행, 기본 검증)</code> <a href="#step161" title="step161">08-7 승인 때 답한 결정 반영</a> / <code>설계 수정</code> <a href="#step25" title="step25">07-12 설계서 수정</a> / <code>설계 다시 작성</code> <a href="#step12" title="step12">07-9 아키텍처 설계</a> / <code>영향도 수정</code> <a href="#step26" title="step26">04-8 영향도분석서 수정</a> / <code>요구사항 수정</code> <a href="#step27" title="step27">03-12 요구 명세 수정</a> / <code>중지</code> <code>STOP</code></td><td></td></tr>
 <tr><td><code>step14</code></td><td><a href="#step14">09-1-설계서와 태스크아이템 목록 읽기</a></td><td>TOOL</td><td><code>readFiles</code></td><td>09</td><td><a href="#step16" title="step16">09-2 기존개발디렉토리초기화</a></td><td><a href="#step13" title="step13">08-6 설계 승인</a></td></tr>
 <tr><td><code>step16</code></td><td><a href="#step16">09-2-기존개발디렉토리초기화</a></td><td>TOOL</td><td><code>deleteDir</code></td><td>09</td><td><a href="#step65" title="step65">09-3 개발에 넘길 검증 결과 고르기(PASS 제외)</a></td><td></td></tr>
 <tr><td><code>step17</code></td><td><a href="#step17">09-5-개발</a></td><td>AGENT</td><td><code>sm-developer-agent</code></td><td>09</td><td><a href="#step66" title="step66">09-6 개발이 바꾼 파일 확인</a></td><td>FAIL</td></tr>
@@ -1815,7 +1815,7 @@
 <tr><td><code>step57</code></td><td><a href="#step57">09-11-보류 이어서 개발</a></td><td>AGENT</td><td><code>sm-developer-agent</code></td><td>09</td><td><a href="#step18" title="step18">09-8 컴파일 확인(Java, JSP, 화면 빌드)</a> / <code>한도</code> <a href="#step18" title="step18">09-8 컴파일 확인(Java, JSP, 화면 빌드)</a></td><td><a href="#step18" title="step18">09-8 컴파일 확인(Java, JSP, 화면 빌드)</a></td></tr>
 <tr><td><code>step59</code></td><td><a href="#step59">01-4-프로젝트 리비전 정하기</a></td><td>TOOL</td><td><code>resolveProjectRevision</code></td><td>01</td><td><a href="#step80" title="step80">02-1 앞선 실행의 문서 이어받기</a></td><td>FAIL</td></tr>
 <tr><td><code>step60</code></td><td><a href="#step60">11-2-DDL 반영 확인</a></td><td>TOOL·분기</td><td><code>checkDdlApplied</code></td><td>11</td><td><code>none</code> <a href="#step43" title="step43">11-3 검증 수준 고르기(생략은 결정 뒤 첫 검증에만)</a> / <code>ok</code> <a href="#step43" title="step43">11-3 검증 수준 고르기(생략은 결정 뒤 첫 검증에만)</a> / <code>missing</code> <a href="#step61" title="step61">11-5 DDL 반영 승인</a></td><td><a href="#step43" title="step43">11-3 검증 수준 고르기(생략은 결정 뒤 첫 검증에만)</a></td></tr>
-<tr><td><code>step61</code></td><td><a href="#step61">11-5-DDL 반영 승인</a></td><td>APPROVAL</td><td></td><td>11</td><td><code>DDL 반영함</code> <a href="#step60" title="step60">11-2 DDL 반영 확인</a> / <code>테스트 없이 진행</code> <a href="#step19" title="step19">16-1 개발완료 승인</a> / <code>중지</code> <code>FAIL</code></td><td></td></tr>
+<tr><td><code>step61</code></td><td><a href="#step61">11-5-DDL 반영 승인</a></td><td>APPROVAL</td><td></td><td>11</td><td><code>DDL 반영함</code> <a href="#step60" title="step60">11-2 DDL 반영 확인</a> / <code>테스트 없이 진행</code> <a href="#step19" title="step19">16-1 개발완료 승인</a> / <code>중지</code> <code>STOP</code></td><td></td></tr>
 <tr><td><code>step62</code></td><td><a href="#step62">14-1-검증 결과 누적</a></td><td>TOOL</td><td><code>mergeByKey</code></td><td>14</td><td><a href="#step163" title="step163">14-2 검증 중 적어 둔 결과 가져오기</a></td><td><a href="#step19" title="step19">16-1 개발완료 승인</a></td></tr>
 <tr><td><code>step64</code></td><td><a href="#step64">11-4-설계 승인에서 고른 검증 수준</a></td><td>TOOL·분기</td><td><code>routeValue</code></td><td>11</td><td><code>승인(개발진행, 서버 검증)</code> <a href="#step40" title="step40">12-1 검증 전 바뀐 파일 확인(서버 기동 전)</a> / <code>승인(개발진행, 기본 검증)</code> <a href="#step19" title="step19">16-1 개발완료 승인</a></td><td><a href="#step40" title="step40">12-1 검증 전 바뀐 파일 확인(서버 기동 전)</a></td></tr>
 <tr><td><code>step65</code></td><td><a href="#step65">09-3-개발에 넘길 검증 결과 고르기(PASS 제외)</a></td><td>TOOL</td><td><code>filterList</code></td><td>09</td><td><a href="#step70" title="step70">09-4 개발 전 개발 폴더 상태 남기기</a></td><td><a href="#step70" title="step70">09-4 개발 전 개발 폴더 상태 남기기</a></td></tr>

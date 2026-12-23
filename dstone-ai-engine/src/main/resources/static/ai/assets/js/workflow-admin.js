@@ -612,7 +612,7 @@ var DstoneAiWorkflowAdmin = (function () {
 		QUEUED: "실행 차례를 기다립니다",
 		PAUSED: "일시정지했습니다",
 		FAILED: "실패했습니다",
-		CANCELLED: "취소된 실행입니다"
+		CANCELLED: "종료한 실행입니다"
 	};
 
 	function renderTodo(detail) {
@@ -633,11 +633,11 @@ var DstoneAiWorkflowAdmin = (function () {
 			// 대기가 끝났으니 다음에 다시 승인 대기가 되면 새 대기로 본다.
 			decisionFormEl.removeAttribute("data-execution");
 		}
-		var show = waitingApproval || controlEl.style.display !== "none" || detail.status === "FAILED";
+		var show = waitingApproval || controlEl.style.display !== "none" || detail.status === "FAILED" || detail.status === "CANCELLED";
 		todoEl.style.display = show ? "" : "none";
 		todoEl.className = "wa-todo wa-todo-" + String(detail.status || "").toLowerCase();
 		todoTitleEl.textContent = TODO_TITLES[detail.status] || "할 일";
-		var reason = detail.status === "FAILED" ? firstLine(detail.errorMessage) : "";
+		var reason = detail.status === "FAILED" || detail.status === "CANCELLED" ? firstLine(detail.errorMessage) : "";
 		todoReasonEl.textContent = reason;
 		todoReasonEl.style.display = reason ? "" : "none";
 	}
@@ -1317,7 +1317,7 @@ var DstoneAiWorkflowAdmin = (function () {
 		pauseBtn.disabled = !!detail.pauseRequested;
 		resumeBtn.style.display = point ? "" : "none";
 		resumeBtn.disabled = !(point && point.resumable);
-		resumeBtn.textContent = detail.status === "FAILED" ? "실패 지점부터 다시 실행" : "재개";
+		resumeBtn.textContent = detail.status === "FAILED" ? "실패 지점부터 다시 실행" : detail.status === "CANCELLED" ? "종료한 곳부터 다시 실행" : "재개";
 		controlWarningsEl.innerHTML = "";
 
 		if (detail.status === "QUEUED") {
@@ -1337,7 +1337,7 @@ var DstoneAiWorkflowAdmin = (function () {
 			controlMessageEl.textContent = point.problem;
 			return;
 		}
-		controlMessageEl.textContent = (detail.status === "FAILED" ? "다시 실행할 step: " : "재개할 step: ") + stepLabel(point.stepId) + " (" + point.stepType + ")";
+		controlMessageEl.textContent = (detail.status === "FAILED" || detail.status === "CANCELLED" ? "다시 실행할 step: " : "재개할 step: ") + stepLabel(point.stepId) + " (" + point.stepType + ")";
 		(point.warnings || []).forEach(function (warning) {
 			var li = document.createElement("li");
 			li.textContent = warning;

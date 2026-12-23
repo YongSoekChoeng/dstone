@@ -128,6 +128,9 @@ public class ApprovalOutlookService extends BaseService {
 		if (Constants.WorkFlow.FAIL_SENTINEL.equals(target)) {
 			return new RouteOutcome("FAIL", target, null, null, List.of(), null);
 		}
+		if (Constants.WorkFlow.STOP_SENTINEL.equals(target)) {
+			return new RouteOutcome("STOP", target, null, null, List.of(), null);
+		}
 		Walk walk = this.walk(workflow, target);
 		String nextId = this.pickApproval(walk, approvalId, seen);
 		StepDefinition next = nextId == null ? null : workflow.steps().get(this.indexOf(workflow, nextId));
