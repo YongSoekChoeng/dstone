@@ -570,7 +570,7 @@
 <tr><td><code>StepHistoryEntry</code></td><td>step 이력 한 줄</td></tr>
 </table></div>
 <h4 id="workflowfile--파일-기록">workflow.file — 파일 기록</h4>
-<p>모든 Tool 호출이 지나는 <code>ConfigTool</code>의 포장이 호출 뒤 <code>WorkFlowFileRecorder</code>를 부르고, <code>FileAccessRule</code>이 Tool 이름과 인자로 읽은 파일(READ)·쓴 파일(WRITE)을 가려(문서를 만드는 <code>renderTemplate</code>·<code>writeJson</code>·<code>readJson</code> 포함) <code>AI_WORKFLOW_EXECUTION_FILE</code>에 남긴다. WRITE는 <strong>원래 없던 파일을 새로 만들었는지</strong>(<code>CREATED</code>)도 남겨서, 되감을 때 그 파일만 지운다. 기록이 실패해도 Workflow는 계속 돈다.</p>
+<p>모든 Tool 호출이 지나는 <code>ConfigTool</code>의 포장이 호출 뒤 <code>WorkFlowFileRecorder</code>를 부르고, <code>FileAccessRule</code>이 Tool 이름과 인자로 읽은 파일(READ)·쓴 파일(WRITE)을 가려(문서를 만드는 <code>renderTemplate</code>·<code>writeJson</code>·<code>readJson</code>과 참고 코드·영향 후보 문서를 쓰는 <code>knowledgeFeatureCode</code>·<code>knowledgeImpactAll</code> 포함) <code>AI_WORKFLOW_EXECUTION_FILE</code>에 남긴다. WRITE는 <strong>원래 없던 파일을 새로 만들었는지</strong>(<code>CREATED</code>)도 남겨서, 되감을 때 그 파일만 지운다. 지금 기다리는 승인 step으로 되감으면 그 승인 하나만 구간이라, 그 앞에서 돈 step의 파일 기록은 지우지 않는다. 기록이 실패해도 Workflow는 계속 돈다.</p>
 <h4 id="step--종류별-실행기">step — 종류별 실행기</h4>
 <div class="wrap"><table>
 <tr><th>실행기</th><th>하는 일</th><th>결과(<code>save</code>로 저장되는 값)</th></tr>

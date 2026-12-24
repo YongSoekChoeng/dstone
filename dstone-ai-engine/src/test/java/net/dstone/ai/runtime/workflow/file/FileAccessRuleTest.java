@@ -56,6 +56,15 @@ public class FileAccessRuleTest {
 	}
 
 	@Test
+	void 코드와_영향_후보를_모아_쓰는_Tool도_쓴_문서로_남긴다() {
+		assertThat(FileAccessRule.of("knowledgeFeatureCode", "{\"projectId\": \"p\", \"outputFile\": \"/a/02-1.md\"}"))
+			.containsExactly(new FileAccessRule.FileAccess("/a/02-1.md", FileAccessRule.WRITE));
+		assertThat(FileAccessRule.of("knowledgeImpactAll", "{\"projectId\": \"p\", \"outputFile\": \"/a/02-3.md\"}"))
+			.containsExactly(new FileAccessRule.FileAccess("/a/02-3.md", FileAccessRule.WRITE));
+		assertThat(FileAccessRule.of("knowledgeImpactAll", "{\"projectId\": \"p\"}")).isEmpty();
+	}
+
+	@Test
 	void 실패_답은_실패로_본다() {
 		assertThat(FileAccessRule.isFailure("\"실패: 파일을 읽을 수 없습니다\"")).isTrue();
 		assertThat(FileAccessRule.isFailure("실패: oldText가 없습니다")).isTrue();

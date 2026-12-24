@@ -484,6 +484,7 @@ public class WorkFlowExecutionService extends BaseService {
 	 * 실행을 fromStep으로 되돌리면 무엇이 어떻게 되는지 알려 줍니다. 실제로 바꾸지는 않습니다.
 	 *
 	 * 되돌리는 구간은 fromStep이 실행 기록에서 마지막으로 돈 자리부터 기록 끝까지입니다.
+	 * 다만 지금 기다리는 승인 step으로 되돌리면 그 승인 하나만 구간입니다(그 뒤에 돈 step의 결과와 파일 기록은 그대로 둡니다).
 	 * (forEach step은 "step17[0]", "step17[1]"처럼 여러 줄이라, 마지막으로 이어진 줄 묶음의 첫 줄부터입니다.)
 	 * 막는 경우: 실행 중이거나 대기 중, 기록에 없는 step, 쓸 정의에 없는 step, 지금 정의로 바꿀 때 step 종류가 다른 것.
 	 * 알리는 경우: 그 구간에서 저장한 state가 남아 있음, 그 구간의 step이 쓴 파일, 지금 정의가 실행의 정의와 다름,
@@ -529,6 +530,13 @@ public class WorkFlowExecutionService extends BaseService {
 		}
 		while (start > 0 && fromStep.equals(baseStepId(history.get(start - 1).stepId()))) {
 			start--;
+		}
+
+		// 지금 기다리는 승인 step으로 되돌리는 경우: 기록의 마지막 자리는 '이전에 답한' 승인이고, 그 뒤에 돈 step들은 지금 대기에 이른
+		// 결과(문서, 파일 기록)입니다. 다시 돌릴 것은 대기 중인 승인 하나뿐이므로 구간은 기록 끝에서 시작합니다.
+		// (이렇게 하지 않으면 그 뒤의 분석 결과가 다시 돌지도 않는데 파일 기록만 지워져 문서 목록에서 사라집니다.)
+		if (execution.status() == WorkFlowExecutionStatus.WAITING_APPROVAL && fromStep.equals(WorkFlowContext.currentStep(execution.context()))) {
+			start = history.size();
 		}
 
 		// 구간이 시작되는 시각: fromStep 바로 앞 step이 끝난 때(첫 step이면 실행을 만든 때). 이 앞에서 만든 파일은 구간의 것이 아닙니다.

@@ -177,6 +177,33 @@ public class WorkFlowRewindTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 지금_기다리는_승인으로_되돌리면_그_승인만_구간이고_앞서_돈_step의_파일_기록은_남는다() throws Exception {
+		// stamp -> choose(대기) -> "다시" -> stamp -> choose(대기). 기록은 stamp, choose, stamp 순이고 지금 choose에서 기다립니다.
+		WorkFlowExecution first = this.run("sample-approval-routes-loop", "되감기");
+		assertThat(first.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
+		WorkFlowExecution waiting = this.decide(first, "다시", null);
+		assertThat(waiting.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
+		assertThat(this.stepIds(waiting)).containsExactly("stamp", "choose", "stamp");
+
+		// 두 번째 stamp(답한 뒤에 돈 step)가 쓴 문서의 기록
+		String doc = path(this.workDir.resolve("doc.md").toFile());
+		this.workFlowFileStore.record(waiting.executionId(), "stamp", doc, "WRITE", true);
+
+		RewindPoint point = this.workFlowExecutionService.rewindPoint(waiting, "choose");
+		assertThat(point.rewindable()).isTrue();
+		assertThat(point.steps()).containsExactly("choose");
+
+		this.workFlowExecutionService.rewind(waiting.executionId(), "choose", false);
+		WorkFlowExecution again = this.await(waiting.executionId());
+		assertThat(again.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
+		List<String> paths = new ArrayList<>();
+		for (WorkFlowFileEntry entry : this.workFlowFileStore.list(waiting.executionId())) {
+			paths.add(entry.path());
+		}
+		assertThat(paths).contains(doc);
+	}
+
+	@Test
 	void 구간_앞의_반복이_만든_파일은_같은_step이_썼어도_지우지_않는다() throws Exception {
 		WorkFlowExecution done = this.run(TOOL_WORKFLOW, "SELECT 1 FROM dual");
 		String id = done.executionId();
