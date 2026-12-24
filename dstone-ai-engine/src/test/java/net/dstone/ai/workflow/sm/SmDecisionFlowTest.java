@@ -84,10 +84,10 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		Path folder = this.folder();
 		Files.writeString(folder.resolve("02.impact.md"), "# 영향도", StandardCharsets.UTF_8);
-		String design = folder.resolve("03-1.design.md").toString().replace("\\", "/");
+		String design = folder.resolve("03-1.design.json").toString().replace("\\", "/");
 		when(this.knowledgeClient.get(anyString(), any())).thenReturn(this.objectMapper.createObjectNode());
 		this.chatModel.answerToolCalls("knowledgeTableUsage", "{\"projectId\": \"myApp\", \"table\": \"TB_BOARD\"}",
-			"writeFile", "{\"filePath\": \"" + design + "\", \"fileContents\": \"# 설계\"}",
+			"setFields", "{\"filePath\": \"" + design + "\", \"fields\": {\"title\": \"설계\"}}",
 			"recordItem", "{\"filePath\": \"" + folder.resolve("03-2.taskitems.json").toString().replace("\\", "/")
 				+ "\", \"item\": {\"id\": \"TASK-ITEM-01\"}, \"list\": \"items\"}");
 		this.chatModel.answer(design);
@@ -109,6 +109,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.step("step46"); // 영향도분석서에 '참고 기능' 절이 없으면 본뜰 기능의 코드 없이 설계로 간다
 		flow.step("step11"); // 설계서가 아직 없으므로 새로 쓰는 길로 간다
 		flow.step("step195"); // 옛 태스크아이템 원본을 지운다
+		flow.step("step200"); // 옛 설계 원본을 지운다
 		flow.step("step12");
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
@@ -267,7 +268,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		// 지난 재개발이 설계서와 목록을 고쳐 둔 상태입니다. state에는 고치기 전 내용이 남아 있습니다.
 		Path folder = this.folder();
-		Files.writeString(folder.resolve("03-1.design.md"), "# 설계 (재개발 반영)", StandardCharsets.UTF_8);
+		Files.writeString(folder.resolve("03-1.design.json"), "{\"title\": \"설계 (재개발 반영)\"}", StandardCharsets.UTF_8);
 		Files.writeString(folder.resolve("03-2.taskitems.json"), "{\"items\": [], \"history\": [\"목록 (재개발 반영)\"]}", StandardCharsets.UTF_8);
 		Files.createDirectories(folder.resolve("dev-resources"));
 		Files.writeString(folder.resolve("dev-resources/A.java"), "class A {}", StandardCharsets.UTF_8);
@@ -298,9 +299,9 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
 		flow.step("step17");
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).isNotEmpty();
-		assertThat(flow.stateMap("docs").get("design")).isEqualTo("# 설계 (재개발 반영)");
+		assertThat(flow.stateMap("docs").get("design")).isEqualTo("{\"title\": \"설계 (재개발 반영)\"}");
 		assertThat(flow.stateMap("docs").get("taskitems")).isEqualTo("{\"items\": [], \"history\": [\"목록 (재개발 반영)\"]}");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("# 설계 (재개발 반영)").contains("목록 (재개발 반영)");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("설계 (재개발 반영)").contains("목록 (재개발 반영)");
 	}
 
 	@Test

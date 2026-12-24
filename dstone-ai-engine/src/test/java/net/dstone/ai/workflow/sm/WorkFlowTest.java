@@ -81,7 +81,7 @@ public class WorkFlowTest extends WorkflowTestBase {
 		// 작업 폴더는 입력 폴더/실행 시각입니다. 설계서만 만들고 태스크아이템 목록은 만들지 않습니다.
 		String now = "20261105-0900";
 		Files.createDirectories(this.workDir.resolve(now));
-		this.writeDoc(now + "/03-1.design.md", "설계서 내용");
+		this.writeDoc(now + "/03-1.design.json", "설계서 내용");
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, this.workDir.toString().replace("\\", "/"));
 		flow.put("now", now);
 		flow.jumpTo("step14");

@@ -579,14 +579,18 @@ dstone:
             assist-documents-impact: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-editable-impact: "02.impact.md"
             assist-documents-design: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md, 03-4.testscenario.md"
-            assist-editable-design: "03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md, 03-4.testscenario.md"
+            assist-editable-design: "03-1.design.md, 03-2.taskitems.md, 03-4.testscenario.md"
             # 개발 단계는 문서를 고치지 않고(코드는 재개발 의견으로 고친다), 바뀐 파일 목록과 검증 결과를 더 받는다
             # 원본(JSON)에서 그려 내는 문서. 도우미의 [반영]은 문서가 아니라 원본을 항목 단위로 고치고, 그 실행 정의의
-            # render-step(TOOL step)을 돌려 문서를 다시 그립니다. 원본 파일이 없는 실행은 문서를 글로 고칩니다
+            # render-step(TOOL step. 문서가 여럿이면 render-steps 목록)을 돌려 문서를 다시 그립니다. 원본 파일이 없는 실행은 문서를 글로 고칩니다
             assist-originals:
               - document: 03-2.taskitems.md
                 source: 03-2.taskitems.json
                 render-step: step197
+              # DDL 문서(03-3)는 설계 원본의 ddl 항목에서 그리므로 따로 고치지 않고 이 원본을 고칩니다
+              - document: 03-1.design.md
+                source: 03-1.design.json
+                render-steps: [step208, step201]
             assist-documents-develop: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md, 03-4.testscenario.md, 05.verification.md"
             assist-folders-develop: "dev-resources"
             assist-state-develop: "verificationAll, develop"

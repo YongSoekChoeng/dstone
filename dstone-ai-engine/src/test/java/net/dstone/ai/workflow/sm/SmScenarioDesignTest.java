@@ -73,8 +73,9 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step151");
 
 		flow.step("step151");
-		assertThat(flow.currentStepId()).isEqualTo("step159");
-		flow.step("step159");
+		assertThat(flow.currentStepId()).isEqualTo("step207");
+		flow.step("step207"); // 설계 원본이 없으면 결정 목록을 건너뛰고 그리기로 간다
+		flow.step("step208");
 		assertThat(flow.currentStepId()).isEqualTo("step13");
 		Path doc = this.workDir.resolve(NOW).resolve("03-4.testscenario.md");
 		assertThat(Files.exists(doc)).isTrue();

@@ -2,6 +2,9 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.24.0(2026-12-24): 설계서를 원본(03-1.design.json)으로 둔다. Agent는 원본에만 쓰고, 03-1.design.md와 03-3.ddl(데이터베이스).md는 원본에서 그린다.
+#   원본은 모양(step202)과 참조(step206: 행동 ID, changeRefs, 해당 없음, DB 반영, 결정의 values, 수정 필요 후보)를 검사해 그 칸만 고친다.
+#   설계 변경의 ID는 CH-NN이고 태스크아이템은 changeRefs로 가리킨다.
 # 4.23.0(2026-12-24): 태스크아이템을 원본(03-2.taskitems.json)으로 둔다. Agent는 원본에만 쓰고, 03-2.taskitems.md는 원본에서 그린다(step197~199).
 #   설계를 새로 쓸 때는 옛 원본을 지우고(step195), 모양은 step196이 검사한다.
 #
@@ -22,15 +25,16 @@
 #                대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 세 번 판정해 하나로 모으고(step165, 100 forEach, 166) 사람이 정할 것은 결정 필요 사항에 올리기(step167, 168, 158)
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103) → 영향도 승인(step09, 요구 명세 승인을 겸함) → 승인 때 답한 결정 반영(step160)
 #   07 [설계자] 설계        영향도분석서 읽기(step10) → 참고 기능 코드 모으기(step46, 48, 49: 영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음)
-#                → 설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step11, 115, 117, 37) 없으면 태스크아이템 원본을 비우고(step195) 새로 씀(step12) → 기준 사본 남기기(step113)
-#                → 형식·수정 필요 후보 확인(step50, 걸리면 fix로 고침) → 태스크아이템 원본 검사(step196)와 문서 그리기(step197). 구간 끝: 설계서 수정(step25)
+#                → 설계 원본이 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step11, 115, 117, 37) 없으면 태스크아이템·설계 원본을 비우고(step195, 200) 새로 씀(step12) → 기준 사본 남기기(step113)
+#                → DDL 문서 그리기(step201) → 설계 원본 모양 검사와 읽기(step202~205) → 크기·DDL 문장 확인(step50) → 태스크아이템 원본 검사(step196)
+#                → 참조 검사(step206) → 태스크아이템 문서 그리기(step197). 검사는 걸리면 같은 step의 fix로 원본을 고칩니다. 구간 끝: 설계서 수정(step25)
 #   08 [설계자] 테스트 시나리오·설계 승인
-#                테스트 시나리오 읽기·쓰기·모양 확인·문서 그리기(step148~151) → 결정 목록 맞추기(step159) → 설계 승인(step13) → 승인 때 답한 결정 반영(step161)
+#                테스트 시나리오 읽기·쓰기·모양 확인·문서 그리기(step148~151) → 결정 목록 맞추기(step207, 159) → 설계서 그리기(step208) → 설계 승인(step13) → 승인 때 답한 결정 반영(step209, 161, 210)
 #                테스트 시나리오(03-4.testscenario.md): 행동마다 화면에서 누르는 순서표입니다. 설계 승인 화면에서 사람이 읽고 도우미나 의견으로 보완합니다.
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
 #                개발 뒤 동작 검증은 이 표를 한 줄씩 실행합니다(동작 검증 구간).
 #   09 [개발자] 개발        문서 읽기(step14) → 개발 폴더와 지난 결과 비우기(step16, 65, 70) → 개발(step17) → 바뀐 파일·보류 확인(step66, 54) → 컴파일(step18, Java·JSP·화면 빌드)
-#                → 형식 확인(step53) → 설계서 크기 확인(step86) → 태스크아이템 문서 다시 그리기(step198, 컴파일 실패 길은 step199).
+#                → 형식 확인(step53) → 설계서 크기 확인(step86) → 태스크아이템·설계서·DDL 문서 다시 그리기(step198, 211, 212. 컴파일 실패 길은 step199, 213, 214).
 #                형식과 크기는 걸리면 같은 step의 fix로 고칩니다
 #                구간 끝: 보류 이어서 개발(step57), 수정 없는 개발 다시 시키기(step68)와 승인(step69)
 #   10 [개발자] 동작 변화 확인  개발이 바꾼 기존 코드 읽기(step126) → 요청하지 않은 동작 변화 확인(step127~129) → 갈 곳 정하기(step130). 확인하지 못했다고 남기기(step131)
@@ -77,7 +81,7 @@
 #   상한: 설계서 100000, 나머지 60000. 설계서는 개발·자동 수정 Agent의 입력에 통째로 들어가므로 모델의 컨텍스트에 맞춰 둔 값입니다.
 #   설계 뒤(step50)에 넘은 것을 먼저 잡고(fix가 한 번 줄임), 그래도 넘으면 읽기가 실패합니다(step14는 설계 승인으로, 자동 수정은 개발 승인으로, 개발 step17은 실행 실패).
 #   재개발로 설계서가 커져도 읽기가 실패하지 않게, 개발 뒤(step86)에 크기를 보고 넘으면 한 번 줄입니다(step86의 fix, 결정마다 1번).
-#   설계서와 태스크아이템 목록은 files:의 묶음 docs입니다. 설계 승인 뒤 step14가 읽고, Agent가 문서를 고칠 수 있는 고리의 Agent step
+#   설계 원본(03-1.design.json)과 태스크아이템 원본은 files:의 묶음 docs입니다. 그린 md는 사람과 리뷰어가 읽고, Agent는 원본을 읽고 고칩니다. 설계 승인 뒤 step14가 읽고, Agent가 문서를 고칠 수 있는 고리의 Agent step
 #   (개발 step17, 자동 수정 step34)은 read: docs로 실행 직전에 다시 읽어 최신 내용을 받습니다(진행 기록의 "step id.read"). 검증(step35, 174)은 설계서를 내용이 아니라 파일 경로로 받아 Agent가 필요한 곳만 읽습니다.
 #
 # [사람의 결정] 승인 의견과 리뷰 판정은 엔진이 전달합니다. 읽는 법은 Skill handling-instructions에 있습니다.
@@ -262,7 +266,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.23.0
+version: 4.24.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -284,7 +288,7 @@ settings:
 input: string, 요청서(00.request.md)가 들어 있는 폴더의 절대경로
 files:
   docs:
-    - path: ${input}/${state.now}/03-1.design.md
+    - path: ${input}/${state.now}/03-1.design.json
       name: design
       maxChars: 100000
       required: true
@@ -303,7 +307,6 @@ steps:
     save: request
     next: step02
     onFailure: FAIL
-
   - id: step02
     name: 01-2-프로젝트ID 읽기
     type: TOOL
@@ -1405,7 +1408,7 @@ steps:
     type: TOOL
     tool: isFileExist
     with:
-      filePath: ${input}/${state.now}/03-1.design.md
+      filePath: ${input}/${state.now}/03-1.design.json
     routes:
       "true": step115
       "false": step195
@@ -1443,7 +1446,7 @@ steps:
       value: ${arrival.comment:}
       expected: ""
     routes:
-      "true": step50
+      "true": step201
       "false": step37
     onFailure: step37
 
@@ -1476,6 +1479,175 @@ steps:
       files:
         - 01.customer_requirement.md
         - 02.impact.md
+    next: step201
+    onFailure: step201
+
+  # DDL 문서는 설계 원본의 ddl 목록에서 그립니다. 목록이 비면 문서를 만들지 않고, 지난 문서가 있으면 지웁니다(파일이 있는지를 뒤 step이 봅니다).
+  - id: step201
+    name: 07-17-DDL 문서 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - designDrawError
+    with: &ddlDoc
+      sources:
+        design: ${input}/${state.now}/03-1.design.json
+      removeIfEmpty: design.ddl
+      outputFile: ${input}/${state.now}/03-3.ddl(데이터베이스).md
+      template: |
+        # DDL - {{design.title}}
+
+        {{#design.ddl}}
+        ## {{id}} {{title}}
+
+        ```sql
+        {{{sql}}}
+        ```
+
+        {{/design.ddl}}
+    saveError: designDrawError
+    next: step202
+    onFailure: step202
+
+  # 설계 원본(JSON)의 모양을 봅니다. 걸리면 그 칸만 고치고 처음(step201)부터 다시 봅니다.
+  - id: step202
+    name: 07-18-설계 원본 검사
+    type: TOOL
+    tool: checkJson
+    with:
+      filePath: ${input}/${state.now}/03-1.design.json
+      schema:
+        title: string
+        projectId: string
+        sourceRoot: string
+        summary(array):
+          id: string
+          text: string
+        changes(array):
+          id: string
+          title: string
+          file: string
+          kind(enum): [ 수정, 신규, 덧붙임, 삭제 ]
+          location?: string
+          before?: string
+          after?: string
+          reference?: string
+          renames?(array):
+            from: string
+            to: string
+          reason: string
+          behaviors(array): string
+          candidates?(array): string
+          dbChange?: boolean
+        legacyMapping?(array):
+          id: string
+          existing: string
+          handled: string
+          ifNotWhy?: string
+        apis?(array):
+          id: string
+          method: string
+          url: string
+          request?: string
+          response?: string
+        ddl?(array):
+          id: string
+          title: string
+          sql: string
+        exceptions?(array):
+          id: string
+          text: string
+        checks(array):
+          id: string
+          steps: string
+          expect: string
+        examples?(array):
+          id: string
+          howToGetData: string
+          steps: string
+          expect: string
+        regression?(array):
+          id: string
+          name: string
+          verdict: string
+          whatToCheck: string
+        verifyProposal?(object):
+          level: string
+          reason: string
+        decisions(array):
+          id: string
+          text: string
+          provisional?: string
+          values?(array): string
+          closedBy?: string
+        ignored?(array):
+          id: string
+          text: string
+        history?(array):
+          id: string
+          text: string
+    save: designCheck
+    routes:
+      ok: step203
+      problem: step203
+    onFailure: step203
+    fix:
+      name: 88-설계 원본 고치기
+      agent: document-revise-agent
+      with:
+        project_id: ${state.projectId}
+        documents:
+          - ${input}/${state.now}/03-1.design.json
+        request: ${state.request}
+        instruction: |-
+          기계 검사가 원본의 모양에서 찾은 것만 고친다. 내용은 바꾸지 않는다. 문제의 path가 가리키는 칸을 채우거나 형태를 맞춘다.
+          ${state.designCheck.problems}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: revision
+      saveError: designFixError
+      recheck: step201
+
+  - id: step203
+    name: 07-19-설계 원본 읽기
+    type: TOOL
+    tool: readJson
+    clear:
+      - designData
+    with:
+      filePath: ${input}/${state.now}/03-1.design.json
+    save: designData
+    next: step204
+    onFailure: step50
+
+  - id: step204
+    name: 07-20-해당 없음 행동 고르기
+    type: TOOL
+    tool: joinLists
+    clear:
+      - designNaBehaviors
+    with:
+      parts:
+        - list: ${state.impactKinds:}
+          where:
+            kind: 해당 없음
+    save: designNaBehaviors
+    next: step205
+    onFailure: step205
+
+  - id: step205
+    name: 07-21-DB 반영이 필요한 변경 고르기
+    type: TOOL
+    tool: joinLists
+    clear:
+      - designDbChanges
+    with:
+      parts:
+        - list: ${state.designData.changes:}
+          where:
+            dbChange: true
+    save: designDbChanges
     next: step50
     onFailure: step50
 
@@ -1486,6 +1658,9 @@ steps:
       artifact: 2차 승인 · 설계서와 태스크아이템을 확인하고 개발을 시작할지 결정합니다. (영향도 분석 승인은 끝남)
       approverRole: ARCHITECT
       notes:
+        설계서나 DDL 문서를 그리지 못했습니다(사유). 화면의 문서는 지난 내용일 수 있습니다: ${state.designDrawError:}
+        설계 원본의 모양이 맞지 않는 곳이 남았습니다 - [설계 수정]에 적어 주세요: ${state.designCheck.problems:}
+        설계 원본의 참조가 맞지 않는 곳이 남았습니다 - [설계 수정]에 적어 주세요: ${state.designLinkCheck.problems:}
         기존 설계서를 앞 문서에 맞추지 않았습니다(어느 문서로 쓴 설계서인지 알 수 없음) - 다른 곳이 있으면 [설계 수정]에 적으세요: ${state.designBasisDiff.warning:}
         설계 문서 형식을 고치는 Agent가 실패해 고치지 못했습니다(사유) - 남은 문제는 [설계 수정]에 적으세요: ${state.designFixError:}
         태스크아이템의 모양이 맞지 않는 곳이 남았습니다 - [설계 수정]에 적어 주세요: ${state.taskCheck.problems:}
@@ -1506,13 +1681,25 @@ steps:
         중지: 이 요청의 실행을 여기서 끝냅니다. 실패가 아니라 '종료'로 남고, 지금까지 만든 문서는 작업 폴더에 그대로 있습니다. 요청이 취소됐거나 더 진행할 필요가 없을 때 고르세요. 이어받는 사람은 없습니다.
     save: designApproval
     routes:
-      승인(개발진행, 서버 검증): step161
-      승인(개발진행, 기본 검증): step161
+      승인(개발진행, 서버 검증): step209
+      승인(개발진행, 기본 검증): step209
       설계 수정: step25
       설계 다시 작성: step195
       영향도 수정: step26
       요구사항 수정: step27
       중지: STOP
+
+  - id: step209
+    name: 08-10-설계 원본 읽기(승인 답 반영)
+    type: TOOL
+    tool: readJson
+    clear:
+      - designData
+    with:
+      filePath: ${input}/${state.now}/03-1.design.json
+    save: designData
+    next: step161
+    onFailure: step210
 
   - id: step161
     name: 08-7-승인 때 답한 결정 반영
@@ -1522,6 +1709,7 @@ steps:
       filePath: ${input}/${state.now}/03-1.design.md
       ledgerPath: ${input}/${state.now}/decisions.json
       heading: 결정 필요 사항
+      items: ${state.designData.decisions:}
       confirmedHeading: 확정한 결정
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
@@ -1529,6 +1717,203 @@ steps:
         - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
+    next: step210
+    onFailure: step210
+
+  - id: step210
+    name: 08-11-답을 반영해 설계서 다시 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - designDrawError
+    with: &designDoc
+      sources:
+        design: ${input}/${state.now}/03-1.design.json
+        spec: ${input}/${state.now}/01.customer_requirement.json
+        ledger: ${input}/${state.now}/decisions.json
+      filters:
+        - { list: ledger, contains: { documents: 03-1.design.md }, where: { status: 열림 }, outField: open }
+        - { list: ledger, contains: { documents: 03-1.design.md }, whereNot: { status: 열림 }, outField: closed }
+      relative:
+        - { list: design.changes, field: file, root: '${state.projectRevision.sourceRoot}' }
+      labels:
+        - { list: design.changes, field: behaviors, from: spec.behaviors, nameField: when, outField: behaviorNames }
+      diffs:
+        - { list: design.changes, beforeField: before, afterField: after, outField: diff }
+      counts:
+        - { list: design.changes, field: kind, values: [ 수정, 신규, 덧붙임, 삭제 ], outField: stats }
+        - { list: design.ddl, field: id, outField: ddlStats }
+        - { list: open, field: id, outField: openStats }
+      outputFile: ${input}/${state.now}/03-1.design.md
+      template: |
+        # 설계서 - {{design.title}}
+
+        - 프로젝트ID: {{design.projectId}}
+        - 기준 소스 루트: {{design.sourceRoot}}
+        - 시스템이 그리는 문서라 직접 고치지 않습니다. 고칠 곳은 도우미에게 말하거나 의견에 적어 주세요.
+        {{^design}}
+        - **설계 원본을 읽지 못해 내용이 비었습니다.**
+        {{/design}}
+
+        ## 한눈에
+
+        - 변경 {{stats.total}}건(수정 {{stats.by.수정}}, 신규 {{stats.by.신규}}, 덧붙임 {{stats.by.덧붙임}}, 삭제 {{stats.by.삭제}}), DB 반영 SQL {{ddlStats.total}}건, 결정 필요 {{openStats.total}}건
+
+        ## 설계 요약
+
+        {{#design.summary}}
+        - {{{text}}}
+        {{/design.summary}}
+
+        ## 변경 상세
+
+        {{#design.changes}}
+        ### {{id}} {{title}}
+
+        - 파일: `{{file}}` ({{kind}}{{#location}}, {{location}}{{/location}})
+        {{#behaviorNames}}
+        - 행동: {{behaviorNames}}
+        {{/behaviorNames}}
+        {{#candidates}}
+        - 영향 후보: {{candidates}}
+        {{/candidates}}
+        - 이유: {{reason}}
+        {{#reference}}
+        - 참고 파일: `{{reference}}`
+        {{/reference}}
+        {{#renames}}
+        - 이름 바꿈: `{{from}}` → `{{to}}`
+        {{/renames}}
+        {{#diff}}
+
+        ````diff
+        {{{diff}}}
+        ````
+        {{/diff}}
+
+        {{/design.changes}}
+        {{^design.changes}}
+        없음
+
+        {{/design.changes}}
+        ## 기존 처리와 대조
+
+        {{#design.legacyMapping}}
+        - {{{existing}}}
+          - 새 처리: {{{handled}}}
+        {{#ifNotWhy}}
+          - 안 하는 이유: {{{ifNotWhy}}}
+        {{/ifNotWhy}}
+        {{/design.legacyMapping}}
+        {{^design.legacyMapping}}
+        해당 없음
+        {{/design.legacyMapping}}
+
+        ## API 스펙 변경
+
+        {{#design.apis}}
+        - `{{method}} {{url}}`{{#request}} — 요청: {{request}}{{/request}}{{#response}} — 응답: {{response}}{{/response}}
+        {{/design.apis}}
+        {{^design.apis}}
+        해당 없음
+        {{/design.apis}}
+
+        ## DB 변경(DDL)
+
+        {{#design.ddl}}
+        - {{id}} {{title}} (SQL은 03-3.ddl(데이터베이스).md)
+        {{/design.ddl}}
+        {{^design.ddl}}
+        해당 없음
+        {{/design.ddl}}
+
+        ## 예외 처리 방침
+
+        {{#design.exceptions}}
+        - {{{text}}}
+        {{/design.exceptions}}
+        {{^design.exceptions}}
+        해당 없음
+        {{/design.exceptions}}
+
+        ## 행동별 확인 방법
+
+        | 행동 ID | 화면 조작 순서와 넣을 값 | 기대 결과 |
+        |---|---|---|
+        {{#design.checks}}
+        | {{id}} | {{steps}} | {{expect}} |
+        {{/design.checks}}
+
+        ### 규칙 행동의 예시
+
+        {{#design.examples}}
+        - {{id}}
+          - 데이터: {{{howToGetData}}}
+          - 조작: {{{steps}}}
+          - 기대: {{{expect}}}
+        {{/design.examples}}
+        {{^design.examples}}
+        없음
+        {{/design.examples}}
+
+        ## 회귀 테스트 대상
+
+        {{#design.regression}}
+        - {{id}} {{name}} ({{verdict}}): {{{whatToCheck}}}
+        {{/design.regression}}
+        {{^design.regression}}
+        없음
+        {{/design.regression}}
+
+        ## 검증 방법 제안
+
+        {{#design.verifyProposal}}
+        {{level}}. {{{reason}}}
+        {{/design.verifyProposal}}
+        {{^design.verifyProposal}}
+        없음
+        {{/design.verifyProposal}}
+
+        ## 결정 필요 사항
+
+        {{#open}}
+        - [{{id}}] {{{text}}}
+        {{#conflict}}
+          (같은 대상에 직접 적은 답이 있어 '기본안대로'를 적용하지 않았습니다. 다시 정해 주세요.)
+        {{/conflict}}
+        {{/open}}
+        {{^open}}
+        없음
+        {{/open}}
+
+        ## 확정한 결정
+
+        {{#closed}}
+        - [{{id}}] {{{text}}}
+          - {{status}}{{#answer}}: {{{answer}}}{{/answer}}{{#by}} ({{by}}){{/by}}
+        {{/closed}}
+        {{^closed}}
+        없음
+        {{/closed}}
+
+        ## 반영하지 않은 지시
+
+        {{#design.ignored}}
+        - {{{text}}}
+        {{/design.ignored}}
+        {{^design.ignored}}
+        없음
+        {{/design.ignored}}
+
+        ## 수정 이력
+
+        {{#design.history}}
+        - {{{text}}}
+        {{/design.history}}
+        {{^design.history}}
+        없음
+        {{/design.history}}
+    saveError: designDrawError
     next: step14
     onFailure: step14
 
@@ -1538,7 +1923,7 @@ steps:
     tool: readFiles
     with:
       paths:
-        - path: ${input}/${state.now}/03-1.design.md
+        - path: ${input}/${state.now}/03-1.design.json
           name: design
           maxChars: 100000
           required: true
@@ -1654,16 +2039,15 @@ steps:
     with:
       project_id: ${state.projectId}
       documents:
-        - ${input}/${state.now}/03-1.design.md
+        - ${input}/${state.now}/03-1.design.json
         - ${input}/${state.now}/03-2.taskitems.json
-        - ${input}/${state.now}/03-3.ddl(데이터베이스).md
       request: ${state.request}
       source_dir: ${state.projectRevision.sourceRoot}
       instruction: ${arrival}
       history: ${decisions:}
       reference: ${state.compileError:}
     save: revision
-    next: step50
+    next: step201
 
   - id: step26
     name: 04-8-영향도분석서 수정
@@ -1986,8 +2370,30 @@ steps:
       history: ${decisions:}
       recent_changes: ${state.workChanges.diff:}
     save: autoFix
-    next: step162
+    next: step215
     onFailure: step131
+
+  - id: step215
+    name: 15-10-자동 수정 뒤 DDL 문서 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - designDrawError
+    with: *ddlDoc
+    saveError: designDrawError
+    next: step216
+    onFailure: step216
+
+  - id: step216
+    name: 15-11-자동 수정 뒤 설계서 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - designDrawError
+    with: *designDoc
+    saveError: designDrawError
+    next: step162
+    onFailure: step162
 
   # 자동 수정은 고칠 것이 없어도 설계서 '수정 이력'에 한 줄을 남깁니다. 그 줄만으로는 결과가 달라지지 않으므로, 코드와 DDL이 그대로면
   # 컴파일·부작용 점검·서버 검증을 되풀이하지 않고 개발 승인으로 갑니다(4.5.0, REQ-20261218-001에서 같은 코드를 한 번 더 검증함).
@@ -2088,7 +2494,7 @@ steps:
       project_id: ${state.projectId}
       revision: ${state.projectRevision.revision:}
       requirement_file: ${input}/${state.now}/01.customer_requirement.md
-      design_file: ${input}/${state.now}/03-1.design.md
+      design_file: ${input}/${state.now}/03-1.design.json
       target: ${item}
       history: ${decisions:}
       previous: ${state.verificationAll:}
@@ -2116,7 +2522,7 @@ steps:
       project_id: ${state.projectId}
       revision: ${state.projectRevision.revision:}
       requirement_file: ${input}/${state.now}/01.customer_requirement.md
-      design_file: ${input}/${state.now}/03-1.design.md
+      design_file: ${input}/${state.now}/03-1.design.json
       history: ${decisions:}
       reported: ${state.developApproval.comment:}
       previous: ${state.verificationAll:}
@@ -2574,9 +2980,8 @@ steps:
     with:
       project_id: ${state.projectId}
       documents:
-        - ${input}/${state.now}/03-1.design.md
+        - ${input}/${state.now}/03-1.design.json
         - ${input}/${state.now}/03-2.taskitems.json
-        - ${input}/${state.now}/03-3.ddl(데이터베이스).md
       request: ${state.request}
       source_dir: ${state.projectRevision.sourceRoot}
       instruction: |-
@@ -2718,18 +3123,13 @@ steps:
     tool: checkDocuments
     with:
       files:
-        - ${input}/${state.now}/03-1.design.md
+        - ${input}/${state.now}/03-3.ddl(데이터베이스).md
       ddlFile: ${input}/${state.now}/03-3.ddl(데이터베이스).md
       sizeLimits:
-        - path: ${input}/${state.now}/03-1.design.md
+        - path: ${input}/${state.now}/03-1.design.json
           maxChars: 100000
         - path: ${input}/${state.now}/03-2.taskitems.json
           maxChars: 60000
-      requiredTexts:
-        - path: ${input}/${state.now}/03-1.design.md
-          list: ${state.impactMustChange:}
-          field: item.id
-          message: 수정 필요로 판정한 영향 후보(02-4.impact-judgement.md)가 설계서에 없음
     save: docCheck
     next: step196
     onFailure: step196
@@ -2739,24 +3139,21 @@ steps:
       with:
         project_id: ${state.projectId}
         documents:
-          - ${input}/${state.now}/03-1.design.md
+          - ${input}/${state.now}/03-1.design.json
           - ${input}/${state.now}/03-2.taskitems.json
-          - ${input}/${state.now}/03-3.ddl(데이터베이스).md
         request: ${state.request}
         instruction: |-
-          기계 검사가 찾은 것만 고친다. 형식 오류를 고칠 때는 내용(코드, 표의 값, SQL 문장)을 바꾸지 않는다.
-          '크기 초과'인 문서는 같은 내용을 되풀이한 설명과 코드를 한 번만 남겨 줄인다. 구현에 필요한 코드, 이름, 값은 빼거나 요약하지 않는다.
+          기계 검사가 찾은 것만 고친다. 형식 오류를 고칠 때는 내용(코드, 값, SQL 문장의 뜻)을 바꾸지 않는다.
+          '크기 초과'인 원본은 같은 내용을 되풀이한 설명과 코드를 한 번만 남겨 줄인다. 구현에 필요한 코드, 이름, 값은 빼거나 요약하지 않는다.
           그렇게 해도 상한을 넘으면 더 줄이지 않고, 요청을 나눠야 한다고 답에 적는다.
-          닫히지 않은 코드 블록은 그 블록이 끝나는 곳에 닫는 줄을 넣거나, 내용 없는 여는 줄을 지운다.
-          표의 칸이 어긋난 줄은 칸 안의 |를 \|로 쓰거나 `코드`로 감싸서 머리줄과 칸 수를 맞춘다.
-          '수정 필요로 판정한 영향 후보가 설계서에 없음'이면 ${input}/${state.now}/02-4.impact-judgement.md에서 그 후보(C-ID)의 판정을 읽고,
-          설계서 '결정 필요 사항'에 C-ID, 판정의 고칠 것, "설계에 넣을지 사람이 정한다"를 적는다. 설계를 새로 만들지는 않는다.
+          'DDL을 읽을 수 없음'은 원본 ddl 항목의 sql을 고친다(03-3 문서는 원본에서 그리므로 고치지 않는다).
           ${state.docCheck.message}
         history: ${decisions:}
       max: 1
       scope: ${decisions:}
       save: revision
       saveError: designFixError
+      recheck: step201
 
   # 태스크아이템은 원본(JSON)에 항목으로 적습니다. 설계를 새로 쓸 때 옛 항목이 남지 않게 먼저 지웁니다.
   - id: step195
@@ -2765,6 +3162,15 @@ steps:
     tool: deleteFile
     with:
       fileFullPath: ${input}/${state.now}/03-2.taskitems.json
+    next: step200
+    onFailure: step200
+
+  - id: step200
+    name: 07-16-설계 원본 비우기
+    type: TOOL
+    tool: deleteFile
+    with:
+      fileFullPath: ${input}/${state.now}/03-1.design.json
     next: step12
     onFailure: step12
 
@@ -2780,7 +3186,8 @@ steps:
           behaviors(array): string
           purpose: string
           files(array): string
-          change: string
+          change?: string
+          changeRefs?(array): string
           dependsOn?(array): string
           doneWhen: string
           status(enum): [ 대기, 진행, 완료, 보류 ]
@@ -2788,9 +3195,9 @@ steps:
         history?(array): string
     save: taskCheck
     routes:
-      ok: step197
-      problem: step197
-    onFailure: step197
+      ok: step206
+      problem: step206
+    onFailure: step206
     fix:
       name: 87-태스크아이템 원본 고치기
       agent: document-revise-agent
@@ -2808,6 +3215,58 @@ steps:
       save: revision
       saveError: taskFixError
 
+  # 원본끼리의 참조를 봅니다. 걸리면 가리킨 곳만 고치고 처음(step201)부터 다시 봅니다.
+  - id: step206
+    name: 07-22-설계 원본 참조 검사
+    type: TOOL
+    tool: checkLinks
+    with:
+      sources:
+        design: ${input}/${state.now}/03-1.design.json
+        plan: ${input}/${state.now}/03-2.taskitems.json
+        spec: ${state.spec:}
+        na: ${state.designNaBehaviors:}
+        dbChanges: ${state.designDbChanges:}
+        must: ${state.impactMustChange:}
+      rules:
+        - { from: 'design.changes[].behaviors[]', to: 'spec.behaviors[].id', kind: exists, message: 설계 변경의 행동 ID가 요구 명세에 없음 }
+        - { from: 'design.checks[].id', to: 'spec.behaviors[].id', kind: exists, message: 행동별 확인 방법의 행동 ID가 요구 명세에 없음 }
+        - { from: 'design.changes[].behaviors[]', to: 'na[].behavior', kind: absent, split: true, message: 구분이 해당 없음인 행동이 설계 변경에 있음 }
+        - { from: 'plan.items[].behaviors[]', to: 'na[].behavior', kind: absent, split: true, message: 구분이 해당 없음인 행동이 태스크아이템에 있음 }
+        - { from: 'plan.items[].behaviors[]', to: 'spec.behaviors[].id', kind: exists, message: 태스크아이템의 행동 ID가 요구 명세에 없음 }
+        - { from: 'plan.items[].dependsOn[]', to: 'plan.items[].id', kind: exists, message: 태스크아이템의 먼저 할 항목이 없음 }
+        - { from: 'plan.items[].changeRefs[]', to: ['design.changes[].id', 'design.ddl[].id'], kind: exists, message: 태스크아이템의 changeRefs가 설계 원본에 없음 }
+        - { from: 'dbChanges[].id', to: 'design.ddl[].sql', kind: present, message: DB 반영이 필요한 변경이 있는데 ddl 목록이 비어 있음 }
+        - { from: 'design.decisions[].values[]', to: ['design.changes', 'design.ddl'], kind: contains, message: 결정의 values가 설계 변경이나 DDL에 그대로 없음 }
+        - { from: 'must[].item.id', to: design, kind: contains, message: 수정 필요로 판정한 영향 후보(02-4.impact-judgement.md)가 설계서에 없음 }
+    save: designLinkCheck
+    routes:
+      ok: step197
+      problem: step197
+    onFailure: step197
+    fix:
+      name: 89-설계 원본 참조 고치기
+      agent: document-revise-agent
+      with:
+        project_id: ${state.projectId}
+        documents:
+          - ${input}/${state.now}/03-1.design.json
+          - ${input}/${state.now}/03-2.taskitems.json
+        request: ${state.request}
+        source_dir: ${state.projectRevision.sourceRoot}
+        instruction: |-
+          기계 검사가 찾은 참조 문제만 고친다. 다른 내용은 바꾸지 않는다. rule이 문제의 종류, value가 문제의 값, where가 위치다.
+          values가 그대로 없는 결정은 설계(변경 후, ddl)와 결정의 값 가운데 틀린 쪽을 같은 글자로 맞춘다. 임시안을 정한 쪽이 결정이면 설계를 결정에 맞춘다.
+          '수정 필요로 판정한 영향 후보가 설계서에 없음'이면 ${input}/${state.now}/02-4.impact-judgement.md에서 그 후보(C-ID)의 판정을 읽고,
+          decisions에 C-ID, 판정의 고칠 것, "설계에 넣을지 사람이 정한다"를 적는다. 설계를 새로 만들지는 않는다.
+          ${state.designLinkCheck.problems}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: revision
+      saveError: designFixError
+      recheck: step201
+
   - id: step197
     name: 07-15-태스크아이템 문서 그리기
     type: TOOL
@@ -2818,8 +3277,10 @@ steps:
       sources:
         plan: ${input}/${state.now}/03-2.taskitems.json
         spec: ${input}/${state.now}/01.customer_requirement.json
+        design: ${input}/${state.now}/03-1.design.json
       labels:
         - { list: plan.items, field: behaviors, from: spec.behaviors, nameField: when, outField: behaviorNames }
+        - { list: plan.items, field: changeRefs, from: design.changes, nameField: title, outField: changeNames }
       counts:
         - { list: plan.items, field: status, values: [ 대기, 진행, 완료, 보류 ], outField: stats }
       outputFile: ${input}/${state.now}/03-2.taskitems.md
@@ -2850,7 +3311,12 @@ steps:
         {{^files}}
           - 소스 파일 없음(DB에만 반영)
         {{/files}}
+        {{#changeNames}}
+        - 설계 변경: {{changeNames}}
+        {{/changeNames}}
+        {{#change}}
         - 할 일: {{change}}
+        {{/change}}
         - 먼저 할 항목: {{dependsOn}}{{^dependsOn}}없음{{/dependsOn}}
         - 완료 기준: {{doneWhen}}
 
@@ -2891,7 +3357,7 @@ steps:
     save: scenario
     saveError: scenarioError
     next: step150
-    onFailure: step13
+    onFailure: step207
 
   - id: step150
     name: 08-3-테스트 시나리오 모양 확인
@@ -2910,8 +3376,8 @@ steps:
     save: scenarioCheck
     routes:
       ok: step151
-      problem: step13
-    onFailure: step13
+      problem: step207
+    onFailure: step207
     fix:
       name: 49-테스트 시나리오 고쳐 쓰기
       agent: sm-scenario-write-agent
@@ -2962,8 +3428,20 @@ steps:
         {{#rows}}
         | {{line}} | {{behavior}} | {{kind}} | {{screen}} | {{task}} | {{expect}} | {{needs}} | {{basis}} |
         {{/rows}}
+    next: step207
+    onFailure: step207
+
+  - id: step207
+    name: 08-8-설계 원본 읽기
+    type: TOOL
+    tool: readJson
+    clear:
+      - designData
+    with:
+      filePath: ${input}/${state.now}/03-1.design.json
+    save: designData
     next: step159
-    onFailure: step159
+    onFailure: step208
 
   - id: step159
     name: 08-5-설계서의 결정 목록 맞추기
@@ -2973,6 +3451,7 @@ steps:
       filePath: ${input}/${state.now}/03-1.design.md
       ledgerPath: ${input}/${state.now}/decisions.json
       heading: 결정 필요 사항
+      items: ${state.designData.decisions:}
       confirmedHeading: 확정한 결정
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
@@ -2980,6 +3459,17 @@ steps:
         - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
+    next: step208
+    onFailure: step208
+
+  - id: step208
+    name: 08-9-설계서 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - designDrawError
+    with: *designDoc
+    saveError: designDrawError
     next: step13
     onFailure: step13
 
@@ -3058,8 +3548,10 @@ steps:
       sources:
         plan: ${input}/${state.now}/03-2.taskitems.json
         spec: ${input}/${state.now}/01.customer_requirement.json
+        design: ${input}/${state.now}/03-1.design.json
       labels:
         - { list: plan.items, field: behaviors, from: spec.behaviors, nameField: when, outField: behaviorNames }
+        - { list: plan.items, field: changeRefs, from: design.changes, nameField: title, outField: changeNames }
       counts:
         - { list: plan.items, field: status, values: [ 대기, 진행, 완료, 보류 ], outField: stats }
       outputFile: ${input}/${state.now}/03-2.taskitems.md
@@ -3090,7 +3582,12 @@ steps:
         {{^files}}
           - 소스 파일 없음(DB에만 반영)
         {{/files}}
+        {{#changeNames}}
+        - 설계 변경: {{changeNames}}
+        {{/changeNames}}
+        {{#change}}
         - 할 일: {{change}}
+        {{/change}}
         - 먼저 할 항목: {{dependsOn}}{{^dependsOn}}없음{{/dependsOn}}
         - 완료 기준: {{doneWhen}}
 
@@ -3104,6 +3601,28 @@ steps:
         없음
         {{/plan.history}}
     saveError: taskDrawError
+    next: step211
+    onFailure: step211
+
+  - id: step211
+    name: 09-16-설계서 다시 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - designDrawError
+    with: *designDoc
+    saveError: designDrawError
+    next: step212
+    onFailure: step212
+
+  - id: step212
+    name: 09-17-DDL 문서 다시 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - designDrawError
+    with: *ddlDoc
+    saveError: designDrawError
     next: step126
     onFailure: step126
 
@@ -3118,8 +3637,10 @@ steps:
       sources:
         plan: ${input}/${state.now}/03-2.taskitems.json
         spec: ${input}/${state.now}/01.customer_requirement.json
+        design: ${input}/${state.now}/03-1.design.json
       labels:
         - { list: plan.items, field: behaviors, from: spec.behaviors, nameField: when, outField: behaviorNames }
+        - { list: plan.items, field: changeRefs, from: design.changes, nameField: title, outField: changeNames }
       counts:
         - { list: plan.items, field: status, values: [ 대기, 진행, 완료, 보류 ], outField: stats }
       outputFile: ${input}/${state.now}/03-2.taskitems.md
@@ -3150,7 +3671,12 @@ steps:
         {{^files}}
           - 소스 파일 없음(DB에만 반영)
         {{/files}}
+        {{#changeNames}}
+        - 설계 변경: {{changeNames}}
+        {{/changeNames}}
+        {{#change}}
         - 할 일: {{change}}
+        {{/change}}
         - 먼저 할 항목: {{dependsOn}}{{^dependsOn}}없음{{/dependsOn}}
         - 완료 기준: {{doneWhen}}
 
@@ -3164,6 +3690,28 @@ steps:
         없음
         {{/plan.history}}
     saveError: taskDrawError
+    next: step213
+    onFailure: step213
+
+  - id: step213
+    name: 09-18-컴파일 실패 때 설계서 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - designDrawError
+    with: *designDoc
+    saveError: designDrawError
+    next: step214
+    onFailure: step214
+
+  - id: step214
+    name: 09-19-컴파일 실패 때 DDL 문서 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - designDrawError
+    with: *ddlDoc
+    saveError: designDrawError
     next: step131
     onFailure: step131
 
@@ -3451,7 +3999,13 @@ state:
   scenarioError: 테스트 시나리오 쓰기(step149)가 실패한 사유. 실패하면 시나리오 없이 설계 승인으로 간다
   scenarioCheck: 테스트 시나리오 줄 번호·앞 줄·빈 칸 검사 결과(step150, checkSequenceRows의 답)
   scenarioFixError: 테스트 시나리오 고쳐 쓰기(step150의 fix)가 실패한 사유
-  designFixError: 설계 문서 형식 고치기(step50의 fix)가 실패한 사유. 실패하면 설계 승인으로 가서 화면에 보인다
+  designData: 설계 원본(03-1.design.json)의 내용(step203, 207, 209)
+  designCheck: 설계 원본의 모양 검사 결과(step202, checkJson의 {route, problems})
+  designLinkCheck: 설계 원본의 참조 검사 결과(step206, checkLinks의 {route, problems})
+  designNaBehaviors: 구분이 '해당 없음'인 구분 표의 줄(step204)
+  designDbChanges: DB 반영이 필요하다고 표시된 설계 변경(step205)
+  designDrawError: 설계서·DDL 문서를 그리지 못한 사유
+  designFixError: 설계 원본을 고치는 Agent(step202·206·50의 fix)가 실패한 사유. 실패하면 설계 승인으로 가서 화면에 보인다
   devFixError: 개발 결과 형식 오류 고치기·설계서 크기 줄이기(step53·86의 fix)가 실패한 사유. 개발완료 승인 화면에 보인다
   impactSpecDiff: 기존 영향도분석서의 기준 사본(02.impact.basis/)과 지금 요구 명세의 차이(step111, diffFiles의 답 {route, items, warning …}). route가 changed일 때만 step38이 맞춘다
   designBasisDiff: 기존 설계서의 기준 사본(03-1.design.basis/)과 지금 요구사항분석서·영향도분석서의 차이(step115, diffFiles의 답). route가 changed일 때만 step37이 맞춘다

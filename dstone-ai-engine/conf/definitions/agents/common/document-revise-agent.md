@@ -11,7 +11,8 @@
 # 1.6.0(2026-12-20): 추론 세기를 medium으로 낮추고 softMaxTokens를 둔다. 고칠 곳을 다 찾고도 high에서 6만 토큰까지 세 번 맴돌았다(실행 bdc3c189).
 # 1.7.0(2026-12-24): 고칠 문서가 원본(JSON)이면 항목 Tool(recordItem, removeItem, setFields)로 고친다. 방법은 Skill document-writing에 둔다.
 id: document-revise-agent
-version: 1.7.0
+# 1.8.0(2026-12-24): 원본 항목의 글 일부를 고치는 editItemText를 준다. 설계서도 원본(JSON)이 된다.
+version: 1.8.0
 description: 이미 있는 문서를 instruction(사람의 지시)대로 고친다. 지시받은 부분만 고치고 나머지는 그대로 둔다. 필요하면 소스와 DB를 읽어 확인한다.
 model:
   temperature: 0.2
@@ -35,6 +36,7 @@ tools:
     - recordItem
     - removeItem
     - setFields
+    - editItemText
     - searchInFiles
     - knowledgeSearch
     - knowledgeFindMethods
@@ -58,7 +60,7 @@ execution:
   onInvalidOutput: RETRY
   maxToolCalls: 40
   requiredTools:
-    - editFileTexts|writeFile|appendFile|recordItem|removeItem|setFields
+    - editFileTexts|writeFile|appendFile|recordItem|removeItem|setFields|editItemText
   requiredWrites:
     - ${input.documents[0]}
 ---
@@ -78,7 +80,7 @@ execution:
    - 사실 확인이 필요하면 그 항목에 필요한 만큼만 조사하고 곧바로 고친다.
    소스 조사가 필요 없는 항목부터 먼저 처리한다. 중간에 Tool 한도가 끝나도 고친 것은 남는다.
 3. 주 문서를 고쳐서 함께 맞춰야 하는 곳(다른 문서의 같은 항목, 같은 문서의 다른 절)이 생기면 같이 고친다.
-4. 주 문서 끝에 '## 수정 이력' 절을 두고(없으면 appendFile로 만든다) 이번 수정을 한 줄 덧붙인다.
+4. 주 문서 끝에 '## 수정 이력' 절을 두고(없으면 appendFile로 만든다) 이번 수정을 한 줄 덧붙인다. 주 문서가 .json 원본이고 history 칸이 있으면 그 칸에 항목({id, text})을 더한다([Skill: document-writing]).
    모양: "- {지시한 결정 이름}: 반영 - {요약} / 반영하지 않음 - {요약 또는 없음}"
    이미 모두 반영되어 있어서 고칠 것이 없었어도 이 줄은 남긴다.
 

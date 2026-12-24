@@ -53,17 +53,18 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		// step113(copyFiles)은 지금 문서를 기준 사본 폴더로 복사한다(sm-workflow 3.9.0)
 		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n");
 		this.write("03-1.design.basis/02.impact.md", "# 영향도 OLD_IMPACT\n");
-		Path design = this.write("03-1.design.md", "# 설계\nFIX_FROM_REDEVELOP\n");
+		Path design = this.write("03-1.design.json", SmDesignSample.of("FIX_FROM_REDEVELOP"));
 		// 테스트 시나리오 쓰기(step149)는 설계서와 함께 태스크아이템 목록도 읽는다
 		this.write("03-2.taskitems.json", "{\"items\": [{\"id\": \"TASK-ITEM-01\", \"behaviors\": [\"B-01\"], \"purpose\": \"목록\","
 			+ " \"files\": [], \"change\": \"추가\", \"doneWhen\": \"보인다\", \"status\": \"대기\"}]}");
-		this.chatModel.answerToolCalls("appendFile", this.appendArguments(design));
-		this.chatModel.answer("고친 파일: 03-1.design.md");
+		this.chatModel.answerToolCalls("recordItem", this.historyArguments(design));
+		this.chatModel.answer("고친 파일: 03-1.design.json");
 		this.chatModel.answer(SCENARIO);
 
 		WorkflowStepper flow = this.atStep("step09");
 		// 테스트 시나리오 쓰기(step149)의 입력에 필요한, 앞 step이 저장했을 값
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "when", "목록"))));
 		flow.step("step09");
 		flow.decide("승인(설계진행)", "APPROVAL_COMMENT");
 		flow.step("step160");
@@ -74,10 +75,10 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step37");
 		flow.step("step37");
 		flow.step("step113");
-		assertThat(flow.currentStepId()).isEqualTo("step50");
-		flow.step("step50");
+		assertThat(flow.currentStepId()).isEqualTo("step201");
 		// 설계 승인 앞에서 테스트 시나리오를 쓰고 결정 목록을 맞춘다
-		for (String stepId : List.of("step196", "step197", "step148", "step149", "step150", "step151", "step159")) {
+		for (String stepId : List.of("step201", "step202", "step203", "step204", "step205", "step50", "step196", "step206", "step197", "step148", "step149", "step150", "step151",
+			"step207", "step159", "step208")) {
 			assertThat(flow.currentStepId()).as("시나리오 쓰기 오류: " + flow.state("scenarioError")).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -96,13 +97,13 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		this.write("02.impact.md", "# 영향도\n");
 		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n\n## 수정 이력\n- 처음\n");
 		this.write("03-1.design.basis/02.impact.md", "# 영향도\n");
-		this.write("03-1.design.md", "# 설계\n");
+		this.write("03-1.design.json", SmDesignSample.of("설계"));
 		WorkflowStepper flow = this.atStep("step11");
 		flow.step("step11");
 		flow.step("step115");
 		flow.step("step117"); // 전할 승인 의견도 없다
 
-		assertThat(flow.currentStepId()).isEqualTo("step50");
+		assertThat(flow.currentStepId()).isEqualTo("step201");
 		assertThat(this.chatModel.prompts()).isEmpty();
 	}
 
@@ -113,9 +114,9 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		this.write("02.impact.md", "# 영향도\n");
 		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n");
 		this.write("03-1.design.basis/02.impact.md", "# 영향도\n");
-		Path design = this.write("03-1.design.md", "# 설계\n");
-		this.chatModel.answerToolCalls("appendFile", this.appendArguments(design));
-		this.chatModel.answer("고친 파일: 03-1.design.md");
+		Path design = this.write("03-1.design.json", SmDesignSample.of("설계"));
+		this.chatModel.answerToolCalls("recordItem", this.historyArguments(design));
+		this.chatModel.answer("고친 파일: 03-1.design.json");
 
 		WorkflowStepper flow = this.atStep("step09");
 		flow.step("step09");
@@ -136,7 +137,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		this.write("02.impact.md", "# 영향도\n");
 		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n");
 		this.write("03-1.design.basis/02.impact.md", "# 영향도\n");
-		this.write("03-1.design.md", "# 설계\n");
+		this.write("03-1.design.json", SmDesignSample.of("설계"));
 
 		WorkflowStepper flow = this.atStep("step09");
 		flow.step("step09");
@@ -145,7 +146,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 			flow.step(stepId);
 		}
 
-		assertThat(flow.currentStepId()).isEqualTo("step50");
+		assertThat(flow.currentStepId()).isEqualTo("step201");
 	}
 
 	@Test
@@ -166,7 +167,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 
 	@Test
 	void 설계서가_상한보다_커도_있는_것으로_본다() throws IOException {
-		this.write("03-1.design.md", "# 설계\n" + "x".repeat(70000));
+		this.write("03-1.design.json", SmDesignSample.of("x".repeat(70000)));
 		WorkflowStepper flow = this.atStep("step11");
 		flow.step("step11");
 
@@ -182,6 +183,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		// 옛 태스크아이템 원본을 지우고 설계를 새로 씁니다
 		assertThat(flow.currentStepId()).isEqualTo("step195");
 		flow.step("step195");
+		flow.step("step200");
 		assertThat(flow.currentStepId()).isEqualTo("step12");
 	}
 
@@ -309,7 +311,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 
 	@Test
 	void 상한보다_큰_설계서는_잘린_채로_넘기지_않는다() throws IOException {
-		this.write("03-1.design.md", "x".repeat(100001));
+		this.write("03-1.design.json", "x".repeat(100001));
 		WorkflowStepper flow = this.atStep("step14");
 		flow.step("step14");
 
@@ -345,7 +347,11 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 
 	/** 수정 이력 한 줄을 붙이는 appendFile 인자입니다. */
 	private String appendArguments(Path file) {
-		return "{\"filePath\": \"" + file.toString().replace("\\", "/") + "\", \"fileContents\": \"\\n## 수정 이력\\n- 반영\"}";
+		return "{\"filePath\": \"" + file.toString().replace("\\", "/") + "\", \"fileContents\": \"\\n- 고침\"}";
+	}
+
+	private String historyArguments(Path design) {
+		return "{\"filePath\": \"" + design.toString().replace("\\", "/") + "\", \"list\": \"history\", \"item\": {\"id\": \"HIS-01\", \"text\": \"고침\"}}";
 	}
 
 	/** 앞 step이 저장했을 값을 넣고 stepId부터 시작합니다. */

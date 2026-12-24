@@ -42,7 +42,8 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 
 	@Test
 	void 설계_문서의_형식_오류는_한_번_고치고_사람에게_간다() throws IOException {
-		this.write("03-1.design.md", "# 설계\n\n```java\nclass A {}\n");
+		this.write("03-3.ddl(데이터베이스).md", "# DDL\n\n```sql\nCREATE TABLE t (id INT);\n");
+		this.write("03-1.design.json", SmDesignSample.of("설계"));
 		this.write("03-2.taskitems.json", TASKS);
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		WorkflowStepper flow = this.atStep("step50");
@@ -54,8 +55,8 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		flow.step("step50");
 		// 설계 문서 검사 다음은 태스크아이템 원본 검사와 그리기(step196, 197), 테스트 시나리오 쓰기(step148~151)를 지나 설계 승인이다
 		assertThat(flow.currentStepId()).isEqualTo("step196");
-		assertThat(String.valueOf(flow.stateMap("docCheck").get("message"))).contains("03-1.design.md:3").contains("닫히지 않음");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("03-1.design.md:3");
+		assertThat(String.valueOf(flow.stateMap("docCheck").get("message"))).contains("03-3.ddl(데이터베이스).md:3").contains("닫히지 않음");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("03-3.ddl(데이터베이스).md:3");
 		assertThat((String) flow.state("designFixError")).isNotBlank();
 
 		// 같은 결정 안에서 다시 걸리면 한도(fix.max 1번)를 다 써서 고치지 않고 설계 승인으로 간다
@@ -65,13 +66,14 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step196");
 		assertThat(this.chatModel.prompts()).hasSize(asked);
 		flow.step("step196");
+		flow.step("step206");
 		flow.step("step197");
 
 		// 테스트 시나리오를 쓰고 나면 설계 승인이다. 고치기에 넣고 남은 답이 섞이지 않게 비우고 시나리오 답을 넣는다
 		this.chatModel.reset();
 		this.chatModel.answer("{\"rows\": [{\"line\": 1, \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
 			+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\"}]}");
-		for (String stepId : java.util.List.of("step148", "step149", "step150", "step151", "step159")) {
+		for (String stepId : java.util.List.of("step148", "step149", "step150", "step151", "step207", "step159", "step208")) {
 			assertThat(flow.currentStepId()).as("시나리오 쓰기 오류: " + flow.state("scenarioError")).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -80,7 +82,7 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 
 	@Test
 	void 형식이_맞는_설계_문서는_테스트_시나리오_쓰기로_간다() throws IOException {
-		this.write("03-1.design.md", "# 설계\n\n```java\nclass A {}\n```\n");
+		this.write("03-1.design.json", SmDesignSample.of("설계"));
 		this.write("03-3.ddl(데이터베이스).md", "# DDL\n\n```sql\nCREATE TABLE t (id INT);\n```\n");
 		WorkflowStepper flow = this.atStep("step50");
 		flow.step("step50");
@@ -94,7 +96,8 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step196");
 		flow.step("step196");
 		assertThat(flow.stateMap("taskCheck")).containsEntry("route", "ok");
-		assertThat(flow.currentStepId()).isEqualTo("step197");
+		assertThat(flow.currentStepId()).isEqualTo("step206");
+		flow.jumpTo("step197");
 		flow.step("step197");
 		assertThat(flow.currentStepId()).isEqualTo("step148");
 		assertThat(this.chatModel.prompts()).isEmpty();
@@ -114,7 +117,8 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		flow.step("step196");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("items/0/status");
 		assertThat((String) flow.state("taskFixError")).isNotBlank();
-		assertThat(flow.currentStepId()).isEqualTo("step197");
+		assertThat(flow.currentStepId()).isEqualTo("step206");
+		flow.jumpTo("step197");
 		flow.step("step197");
 		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("03-2.taskitems.md"), StandardCharsets.UTF_8))
 			.contains("- 상태: 모름", "요구 명세를 읽지 못해");
@@ -123,10 +127,13 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 	@Test
 	void 개발_뒤의_모든_길에서_태스크아이템_문서를_다시_그린다() throws IOException {
 		this.write("03-2.taskitems.json", TASKS.replace("\"status\": \"대기\"", "\"status\": \"완료\", \"note\": \"추가함\""));
-		for (String[] route : new String[][] { { "step198", "step126" }, { "step199", "step131" } }) {
+		for (String[] route : new String[][] { { "step198", "step211", "step212", "step126" }, { "step199", "step213", "step214", "step131" } }) {
 			WorkflowStepper flow = this.atStep(route[0]);
-			flow.step(route[0]);
-			assertThat(flow.currentStepId()).isEqualTo(route[1]);
+			// 태스크아이템 다음에 설계서와 DDL 문서도 다시 그린다
+			for (int i = 0; i < 3; i++) {
+				flow.step(route[i]);
+				assertThat(flow.currentStepId()).isEqualTo(route[i + 1]);
+			}
 			assertThat(Files.readString(this.workDir.resolve(NOW).resolve("03-2.taskitems.md"), StandardCharsets.UTF_8)).contains("- 상태: 완료 — 추가함");
 		}
 	}

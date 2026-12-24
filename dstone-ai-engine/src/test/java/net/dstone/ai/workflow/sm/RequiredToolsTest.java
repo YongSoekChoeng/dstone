@@ -31,7 +31,7 @@ import net.dstone.ai.support.WorkflowTestBase;
 /**
  * <pre>
  * Agent의 execution.requiredTools(꼭 성공해야 하는 Tool)를 확인합니다.
- * sm-architect-agent(sm-workflow step12 아키텍처 설계)는 requiredTools: [writeFile], onInvalidOutput: RETRY, maxAttempts: 2입니다.
+ * sm-architect-agent(sm-workflow step12 아키텍처 설계)는 requiredTools: [recordItem, setFields], onInvalidOutput: RETRY, maxAttempts: 2입니다.
  * (sm-workflow 3.0.0 전에는 sm-requirement-analyze-agent로 확인했습니다. 그 Agent는 이제 JSON으로 답하고 Tool을 쓰지 않습니다.)
  * - writeFile 없이 "이제 작성합니다"라고만 답하면 한 번 더 부르고, 두 번 다 그러면 step이 실패합니다.
  * - 두 번째에 writeFile을 부르면 step은 성공합니다.
@@ -54,7 +54,7 @@ public class RequiredToolsTest extends WorkflowTestBase {
 	private YamlDefinitionLoader loader;
 
 	/**
-	 * dstone-knowledge 대역입니다. 아키텍처 설계 Agent는 knowledgeTableUsage가 성공해야 writeFile을 부를 수 있어서(3.5.0),
+	 * dstone-knowledge 대역입니다. 아키텍처 설계 Agent는 knowledgeTableUsage가 성공해야 원본을 쓸 수 있어서(3.5.0),
 	 * 바깥 서버 없이 성공하는 답(사용처 없음)을 돌려줍니다.
 	 */
 	@MockitoBean
@@ -72,7 +72,7 @@ public class RequiredToolsTest extends WorkflowTestBase {
 		flow.step(STEP_ID);
 
 		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.FAILED);
-		assertThat(flow.errorMessage()).contains("2번 불렀지만").contains("[writeFile, recordItem]").contains("requiredTools");
+		assertThat(flow.errorMessage()).contains("2번 불렀지만").contains("[recordItem, setFields]").contains("requiredTools");
 		assertThat(this.chatModel.prompts()).hasSize(2);
 		// 다시 부를 때는 지난 시도가 왜 실패했고 무엇을 답했는지 함께 보낸다(처음부터 다시 조사하지 않게).
 		String retry = ScriptedChatModel.textOf(this.chatModel.prompts().get(1));
@@ -83,12 +83,12 @@ public class RequiredToolsTest extends WorkflowTestBase {
 	@Test
 	void 다시_불렀을_때_저장하면_성공한다() throws IOException, KnowledgeCallException {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
-		Path doc = this.workDir.resolve("03-1.design.md");
+		Path doc = this.workDir.resolve("03-1.design.json");
 		when(this.knowledgeClient.get(anyString(), any())).thenReturn(this.objectMapper.createObjectNode());
 		this.chatModel.answer("이제 산출물을 작성합니다.");
 		// 테이블 사용처를 먼저 보고 저장합니다(한 차례에 설계서와 태스크아이템 원본까지)
 		this.chatModel.answerToolCalls("knowledgeTableUsage", "{\"projectId\": \"myApp\", \"table\": \"TB_BOARD\"}",
-			"writeFile", "{\"filePath\": \"" + doc.toString().replace("\\", "/") + "\", \"fileContents\": \"# 설계\"}",
+			"setFields", "{\"filePath\": \"" + doc.toString().replace("\\", "/") + "\", \"fields\": {\"title\": \"설계\"}}",
 			"recordItem", "{\"filePath\": \"" + this.workDir.resolve("03-2.taskitems.json").toString().replace("\\", "/")
 				+ "\", \"item\": {\"id\": \"TASK-ITEM-01\"}, \"list\": \"items\"}");
 		this.chatModel.answer(doc.toString());
@@ -99,14 +99,14 @@ public class RequiredToolsTest extends WorkflowTestBase {
 		assertThat(flow.status()).as("실행 오류: " + flow.errorMessage()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
 		// 설계서를 쓴 뒤에는 그때의 앞 문서를 기준 사본으로 남긴다(step113, 114)
 		assertThat(flow.currentStepId()).isEqualTo("step113");
-		assertThat(Files.readString(doc)).isEqualTo("# 설계");
+		assertThat(Files.readString(doc)).contains("설계");
 		assertThat(this.chatModel.prompts()).hasSize(3);
 	}
 
 	@Test
 	void tools_allowed에_없는_이름은_검사에서_막힌다() {
 		String path = this.agentRegistry.pathOf(AGENT_ID);
-		String text = this.source(path).replace("  requiredTools:\n    - writeFile", "  requiredTools:\n    - readFile");
+		String text = this.source(path).replace("  requiredTools:\n    - recordItem", "  requiredTools:\n    - readFile");
 
 		String message = this.checkFails(Map.of(path, text));
 
@@ -173,7 +173,7 @@ public class RequiredToolsTest extends WorkflowTestBase {
 	@Test
 	void 둘_중_하나_이름도_tools_allowed에_있어야_한다() {
 		String path = this.agentRegistry.pathOf(AGENT_ID);
-		String text = this.source(path).replace("  requiredTools:\n    - writeFile", "  requiredTools:\n    - writeFile|readFile");
+		String text = this.source(path).replace("  requiredTools:\n    - recordItem", "  requiredTools:\n    - recordItem|readFile");
 
 		String message = this.checkFails(Map.of(path, text));
 

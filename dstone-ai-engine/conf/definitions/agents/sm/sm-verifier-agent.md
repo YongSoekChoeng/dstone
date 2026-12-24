@@ -65,7 +65,8 @@
 #   나머지 호출은 이미 target으로 확인한 후보(regression_targets)를 다시 보지 않고 설계서에만 있는 회귀 대상만 '회귀-1'처럼 본다.
 # 4.4.0(2026-12-23): startTestServer는 엔진이 먼저 부른다(execution.preTools). 호출마다 첫 LLM 왕복이 그 호출 하나에 쓰였다.
 id: sm-verifier-agent
-version: 4.4.0
+# 4.5.0(2026-12-24): 설계서를 원본(03-1.design.json)으로 받는다. 확인 방법은 checks·examples, 회귀는 regression 칸이다.
+version: 4.5.0
 description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID) 하나나 영향도 판정이 회귀만으로 낸 확인 대상 하나(target)마다, 또는 알린 오류·설계서에만 있는 회귀·발견·환경 문제(target 없음)를 PASS, FAIL, BLOCKED와 관측한 근거로 낸다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -77,7 +78,7 @@ input:
   project_id: string, 프로젝트ID
   revision?: string, 테스트할 리비전(Workflow가 시작할 때 받은 값)
   requirement_file: string, 요구 명세 문서(행동 B-ID마다 확인 기준)의 절대경로. 필요한 곳만 읽는다
-  design_file: string, 상세 설계서(행동별 확인 방법, 회귀 테스트 대상)의 절대경로. 필요한 곳만 읽는다
+  design_file: string, 상세 설계 원본(JSON. checks=행동별 확인 방법, examples=예시, regression=회귀 테스트 대상)의 절대경로. 필요한 곳만 읽는다
   target?: any, 이번에 맡은 것 하나. 요구 명세 원본의 행동 그대로(id, check, when, then, message, examples[id, case, given, when, expect]) 이거나, kind가 회귀인 회귀 확인 대상(id는 '회귀-후보ID', check는 판정 이유, candidate, title, brief, evidence). 없으면 '나머지' 호출
   regression_targets?: any, 행동 호출이 이미 target으로 확인한 회귀 확인 대상 목록(나머지 호출만 받음. 항목마다 id, candidate). 없으면 비어 있음
   history?: string, 지금까지 내려진 결정(참고 기록)
@@ -158,12 +159,12 @@ execution:
 - target이 있으면 그 하나만 맡는다. target의 check가 행동 자체의 확인 기준(기준 id는 행동 id)이고, examples가 있으면 예시마다 따로 확인한다(기준 id는 예시 id). 예시가 있어도 행동 id의 기준을 따로 판정해 답한다. 다른 행동, 사람이 알린 오류, 설계서의 회귀 테스트 대상은 보지 않는다.
   target.kind가 회귀이면 행동이 아니라 회귀 확인 대상이다. 아래 [회귀 확인 대상]을 따른다.
 - target이 없으면 '나머지'를 맡는다. 사람이 알린 오류(reported), design_file의 회귀 테스트 대상 가운데 regression_targets에 없는 것, 개발 뒤 코드 확인에서 찾은 것(code_findings), 환경 문제만 본다. 행동의 기준과 regression_targets의 기준은 다시 확인하지 않는다.
-요구 명세와 설계서는 파일 경로로 받는다. 통째로 읽지 말고 searchInFiles로 행동 id를 찾아 readFileLines로 그 부분만 읽는다.
+요구 명세와 설계 원본은 파일 경로로 받는다. 통째로 읽지 말고 searchInFiles로 행동 id를 찾아 readFileLines로 그 부분만 읽는다. 설계 원본에서 행동의 확인 방법은 "id": "B-07"인 checks 항목(steps, expect)이다.
 earlier는 앞 호출들의 답이다. 앞 호출이 만든 테스트 데이터(steps에 적힌 재료)와 환경 문제를 읽는 데 쓰고, 그 기준을 다시 확인하지 않는다.
 
 [회귀 확인 대상]
 target.kind가 회귀인 target은 영향도 판정이 "이 기존 프로그램은 바뀌는 것을 쓰지만 동작은 그대로일 것"이라고 낸 후보다. 그 판정이 사실인지 테스트 서버에서 확인하는 것이 일이다.
-- title이 그 프로그램, check가 판정 이유, brief가 바뀌는 대상에 닿는 길과 메소드(파일:줄), evidence가 판정이 읽은 곳이다. 확인 방법은 design_file에서 target.candidate(C-ID)를 searchInFiles로 찾아 그 부분만 읽는다. 설계서에 없으면 brief로 정한다.
+- title이 그 프로그램, check가 판정 이유, brief가 바뀌는 대상에 닿는 길과 메소드(파일:줄), evidence가 판정이 읽은 곳이다. 확인 방법은 design_file의 regression에서 target.candidate(C-ID)를 searchInFiles로 찾아 그 부분만 읽는다. 설계서에 없으면 brief로 정한다.
 - 그 프로그램이 바뀌는 것을 쓰는 곳에서 결과가 변경 전과 같은지 본다. 화면이 있으면 눌러 보고, 없으면 응답·DB 조회·로그로 본다. 같으면 PASS, 달라졌으면 FAIL, 확인할 화면이나 데이터를 만들 수 없었으면 BLOCKED다(코드만 읽고 PASS로 내지 않는다).
 - 기준 id는 target.id 그대로 한 건만 낸다. 행동 id 기준도 예시도 없다. 번호를 새로 매기지 않는다. task는 target.title과 check를 한 줄로 적는다.
 - 다시 검증할 때 판정과 순서는 행동과 같다([다시 검증할 때]: previous에서 같은 id의 결과를 본다).
@@ -187,7 +188,7 @@ replayChecks는 그 행동의 지난 기록(재료 SQL, 조회, 브라우저 조
 prepared가 없거나 이 행동의 것이 없으면 평소대로 한다. 이 호출이 새로 하는 확인(재료 SQL, 조회, 브라우저 조작)은 엔진이 기록하므로 따로 적지 않는다.
 
 [확인하는 법]
-- target의 행동(B-ID)의 확인 기준을, design_file의 '행동별 확인 방법'대로 화면에서 사람처럼 누른다.
+- target의 행동(B-ID)의 확인 기준을, design_file의 checks(행동별 확인 방법)대로 화면에서 사람처럼 누른다.
   target에 examples가 있으면 예시마다 그 데이터를 만들거나 골라서 따로 확인하고, 예시 ID(B-05-예2)를 그 예시의 기준 id로 쓴다. 행동 id(B-05)의 기준은 예시가 있어도 따로 판정한다(행동의 check를 기대 결과로 보고, 예시들로 본 것을 근거로 쓸 수 있다).
   맞는 데이터가 없으면 찾느라 시간을 쓰거나 포기하지 말고 test-environment 6절대로 dbWrite로 만든다. 확인할 조작 자체는 화면으로 한다.
   근거가 함축·추정인 행동도 똑같이 확인한다. 사람이 개발완료 승인에서 가장 많이 돌려보낸 것이 이런 행동이다.
@@ -239,12 +240,12 @@ id는 '알린 오류-1', '알린 오류-2'처럼 건마다 다르게 붙인다. 
 사람은 이 줄을 보고 이미 한 번 본 문제가 고쳐졌는지 판단한다. 그래서 다른 기준이 PASS라는 것만으로 이 줄을 PASS로 내지 않는다.
 reported가 있으면 previous가 있든 없든 이 확인을 가장 먼저 한다. 알린 것이 여러 건이면 모두 확인한 뒤에 다른 것으로 간다.
 Tool 호출에는 한도가 있어, 뒤로 미루면 사람이 가장 알고 싶은 것을 못 보고 끝날 수 있다. 알린 것을 확인하다가 그와 겹치는 행동의 기준은 앞 호출이 따로 확인하므로 여기서 다시 적지 않는다.
-알린 오류 다음에 design_file의 회귀 테스트 대상을 확인한다. 이미 target으로 확인한 후보(regression_targets의 candidate)의 C-ID는 건너뛰고, 설계서에만 있는 것을 id '회귀-1', '회귀-2'처럼 확인한다(대상이 없으면 건너뛴다). regression_targets의 id('회귀-C-01' 모양)와 겹치지 않는다.
+알린 오류 다음에 design_file의 regression(회귀 테스트 대상)을 확인한다. 이미 target으로 확인한 후보(regression_targets의 candidate)의 C-ID는 건너뛰고, 설계서에만 있는 것을 id '회귀-1', '회귀-2'처럼 확인한다(대상이 없으면 건너뛴다). regression_targets의 id('회귀-C-01' 모양)와 겹치지 않는다.
 
 [다시 검증할 때]
 previous가 있으면 지난 회차까지의 결과이고, changes는 지난 회차 뒤로 바뀐 파일이다. target이 있으면 previous에서 그 행동과 예시의 것만 본다. Tool 호출에는 한도가 있어 중요한 것부터 끝낸다.
 1. (나머지 호출) 사람이 알린 오류(reported).
-2. design_file에서 대상 파일이 changes에 든 기준. 요구사항 문서가 changes에 있거나 changes를 알 수 없으면 target의 기준은 모두 여기에 든다.
+2. design_file의 changes(file)에서 대상 파일이 changes에 든 기준. 요구사항 문서가 changes에 있거나 changes를 알 수 없으면 target의 기준은 모두 여기에 든다.
    설계서는 고칠 때마다 수정 이력을 적느라 늘 바뀌므로, 설계서가 바뀐 것만으로는 넣지 않고 바뀐 코드 파일로 가른다.
 3. 지난번 FAIL·BLOCKED인 기준, previous에 없거나 기준 글이 달라진 기준.
 위 1~3만 처음부터 확인한다. 나머지(지난번 PASS이고 바뀐 파일과 무관한 기준)는 열지 않고 답에도 넣지 않는다. target의 기준이 모두 여기에 해당하면 scenarios를 빈 목록으로 바로 답한다.

@@ -120,20 +120,43 @@ public class DocumentTool {
 	@Tool(description = "template에 data를 채운 글을 돌려준다. {{이름}} 값(표 칸에 맞게 줄바꿈과 |를 바꿈), {{{이름}}} 값 그대로, "
 		+ "{{#이름}}…{{/이름}} 목록이면 항목마다·값이 있으면 한 번, {{^이름}}…{{/이름}} 비었을 때만. outputFile을 적으면 그 파일에도 저장한다. "
 		+ "sources({이름: JSON 파일 경로})는 읽어서 data.이름에 두고(못 읽은 이름은 data.unread), labels({list, field, from, idField, nameField, outField})는 ID에 이름을 붙이고, "
-		+ "counts({list, field, values, outField})는 값별 수를 센다.")
+		+ "counts({list, field, values, outField})는 값별 수를 센다. "
+		+ "filters({list, where, whereNot, contains, outField})는 조건에 맞는 항목만 골라 두고, relative({list, field, root, outField})는 절대경로를 root 기준 상대경로로, diffs({list, beforeField, afterField, outField})는 두 글의 unified diff를 붙인다. "
+		+ "removeIfEmpty(data의 경로)를 적으면 그 값이 비었을 때는 파일을 쓰지 않고 있던 outputFile을 지운다(그 값을 읽은 원본이 없으면 그대로 둔다).")
 	public String renderTemplate(
 			@ToolParam(description = "템플릿") String template,
 			@ToolParam(required = false, description = "채울 값(보통 맵)") Object data,
 			@ToolParam(required = false, description = "저장할 파일의 절대경로. 비우면 저장하지 않고 글만 돌려준다") String outputFile,
 			@ToolParam(required = false, description = "이름 → 읽을 JSON 파일의 절대경로") Map<String, String> sources,
 			@ToolParam(required = false, description = "ID에 이름 붙이기. {list, field, from, idField, nameField, outField} 목록") List<Map<String, Object>> labels,
-			@ToolParam(required = false, description = "값별 수 세기. {list, field, values, outField} 목록") List<Map<String, Object>> counts) {
+			@ToolParam(required = false, description = "값별 수 세기. {list, field, values, outField} 목록") List<Map<String, Object>> counts,
+			@ToolParam(required = false, description = "항목 거르기. {list, where, whereNot, contains, outField} 목록. contains는 필드의 글이나 목록에 값이 든 항목만") List<Map<String, Object>> filters,
+			@ToolParam(required = false, description = "상대경로 만들기. {list, field, root, outField} 목록") List<Map<String, Object>> relative,
+			@ToolParam(required = false, description = "글 차이 붙이기. {list, beforeField, afterField, outField, context} 목록") List<Map<String, Object>> diffs,
+			@ToolParam(required = false, description = "이 경로(data의 a.b)의 값이 비면 outputFile을 지우고 쓰지 않는다") String removeIfEmpty) {
 		Object view = data;
-		if (sources != null || labels != null || counts != null) {
+		boolean removing = removeIfEmpty != null && !removeIfEmpty.isBlank();
+		if (sources != null || labels != null || counts != null || filters != null || relative != null || diffs != null || removing) {
 			if (data != null && !(data instanceof Map)) {
 				return "실패: sources, labels, counts를 쓰려면 data는 맵이어야 합니다.";
 			}
-			view = prepare((Map<?, ?>) data, sources, labels, counts);
+			view = prepare((Map<?, ?>) data, sources, filters, relative, labels, diffs, counts);
+		}
+		if (removing && outputFile != null && !outputFile.isBlank()) {
+			Map<String, Object> map = asMap(view);
+			String path = removeIfEmpty.strip();
+			String root = path.indexOf('.') < 0 ? path : path.substring(0, path.indexOf('.'));
+			Object unread = map.get(UNREAD);
+			if (MarkdownTemplate.isEmpty(lookup(map, path))) {
+				if (unread instanceof List && ((List<?>) unread).contains(root)) {
+					return "건너뜀: " + root + " 원본을 읽지 못해 " + outputFile + "을 그대로 둡니다.";
+				}
+				File old = new File(outputFile.trim());
+				if (old.isFile() && !old.delete()) {
+					return "실패: 내용이 없는 문서를 지우지 못했습니다: " + outputFile;
+				}
+				return "건너뜀: " + path + "에 내용이 없어 " + outputFile + "을 만들지 않았습니다.";
+			}
 		}
 		String text;
 		try {
@@ -155,8 +178,14 @@ public class DocumentTool {
 		return this.renderTemplate(template, data, outputFile, null, null, null);
 	}
 
-	/** data의 사본에 sources, labels, counts의 값을 차례로 더합니다. 받은 data는 바꾸지 않습니다. */
-	private static Map<String, Object> prepare(Map<?, ?> data, Map<String, String> sources, List<Map<String, Object>> labels, List<Map<String, Object>> counts) {
+	/** filters, relative, diffs 없이 그리는 길입니다. Tool로는 내놓지 않습니다. */
+	public String renderTemplate(String template, Object data, String outputFile, Map<String, String> sources, List<Map<String, Object>> labels, List<Map<String, Object>> counts) {
+		return this.renderTemplate(template, data, outputFile, sources, labels, counts, null, null, null, null);
+	}
+
+	/** data의 사본에 sources, filters, relative, labels, diffs, counts의 값을 차례로 더합니다. 받은 data는 바꾸지 않습니다. */
+	private static Map<String, Object> prepare(Map<?, ?> data, Map<String, String> sources, List<Map<String, Object>> filters, List<Map<String, Object>> relative,
+			List<Map<String, Object>> labels, List<Map<String, Object>> diffs, List<Map<String, Object>> counts) {
 		Map<String, Object> view = new LinkedHashMap<String, Object>();
 		if (data != null) {
 			for (Map.Entry<?, ?> entry : data.entrySet()) {
@@ -176,6 +205,21 @@ public class DocumentTool {
 				view.put(UNREAD, unread);
 			}
 		}
+		if (filters != null) {
+			for (Map<String, Object> filter : filters) {
+				Object items = lookup(view, textOf(filter.get("list")));
+				put(view, textOf(filter.get("outField")), filtered(items, filter));
+			}
+		}
+		if (relative != null) {
+			for (Map<String, Object> rule : relative) {
+				String listPath = textOf(rule.get("list"));
+				Object items = lookup(view, listPath);
+				if (items instanceof List<?>) {
+					put(view, listPath, new ItemViewTool().relativePaths(asList(items), textOf(rule.get("field")), textOf(rule.get("root")), textOf(rule.get("outField"))));
+				}
+			}
+		}
 		if (labels != null) {
 			for (Map<String, Object> label : labels) {
 				String listPath = textOf(label.get("list"));
@@ -186,6 +230,17 @@ public class DocumentTool {
 				Object dictionary = lookup(view, textOf(label.get("from")));
 				put(view, listPath, ItemViewTool.label((List<?>) items, textOf(label.get("field")), dictionary instanceof List<?> ? (List<?>) dictionary : null,
 					textOf(label.get("idField")), textOf(label.get("nameField")), textOf(label.get("outField"))));
+			}
+		}
+		if (diffs != null) {
+			for (Map<String, Object> diff : diffs) {
+				String listPath = textOf(diff.get("list"));
+				Object items = lookup(view, listPath);
+				if (items instanceof List<?>) {
+					Integer context = diff.get("context") instanceof Number ? Integer.valueOf(((Number) diff.get("context")).intValue()) : null;
+					put(view, listPath, new ItemViewTool().diffPairs(asList(items), textOf(diff.get("beforeField")), textOf(diff.get("afterField")),
+						textOf(diff.get("outField")), context));
+				}
 			}
 		}
 		if (counts != null) {
@@ -202,6 +257,33 @@ public class DocumentTool {
 			}
 		}
 		return view;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> asMap(Object value) {
+		return value instanceof Map ? (Map<String, Object>) value : new LinkedHashMap<String, Object>();
+	}
+
+	private static List<Object> asList(Object value) {
+		return value instanceof List<?> ? new ArrayList<Object>((List<?>) value) : new ArrayList<Object>();
+	}
+
+	/** where, whereNot(DataLogic.filter)에 contains(필드의 글이나 목록에 값이 든 항목만)를 더해 고릅니다 */
+	private static List<Object> filtered(Object items, Map<String, Object> rule) {
+		Map<String, Object> where = rule.get("where") == null ? null : asMap(rule.get("where"));
+		Map<String, Object> whereNot = rule.get("whereNot") == null ? null : asMap(rule.get("whereNot"));
+		List<Object> result = new ArrayList<Object>();
+		for (Object one : DataLogic.filter(asList(items), where, null, null, null, null, whereNot)) {
+			boolean keep = true;
+			for (Map.Entry<String, Object> entry : asMap(rule.get("contains")).entrySet()) {
+				Object value = asMap(one).get(entry.getKey());
+				keep = keep && (value instanceof List<?> ? ((List<?>) value).contains(entry.getValue()) : textOf(value).contains(textOf(entry.getValue())));
+			}
+			if (keep) {
+				result.add(one);
+			}
+		}
+		return result;
 	}
 
 	/** JSON 파일의 값. 파일이 없거나 JSON이 아니면 null */

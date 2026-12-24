@@ -75,6 +75,8 @@ public class SmChangeReviewTest extends WorkflowTestBase {
 		flow.step("step77");
 		assertThat(flow.currentStepId()).isEqualTo("step199");
 		flow.step("step199");
+		flow.step("step213");
+		flow.step("step214");
 		assertThat(flow.currentStepId()).isEqualTo("step131");
 		flow.step("step131");
 

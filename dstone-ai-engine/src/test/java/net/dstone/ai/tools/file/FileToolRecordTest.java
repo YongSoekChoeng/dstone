@@ -119,8 +119,11 @@ class FileToolRecordTest {
 		assertThat(this.read(path)).isEqualTo(saved);
 
 		assertThat(this.tool.setFields(path, Map.of("x", "3", "rows", "b"))).startsWith("실패");
-		assertThat(this.tool.setFields(path, Map.of("more", List.of(Map.of("id", "a"))))).startsWith("실패");
 		assertThat(this.read(path)).isEqualTo(saved);
+
+		// 비었거나 없는 칸에는 항목 목록을 한 번에 처음 적을 수 있고, 항목이 생긴 뒤에는 덮지 않는다
+		assertThat(this.tool.setFields(path, Map.of("more", List.of(Map.of("id", "a"))))).doesNotStartWith("실패");
+		assertThat(this.tool.setFields(path, Map.of("more", List.of(Map.of("id", "b"))))).startsWith("실패");
 
 		String flat = this.dir.resolve("f.json").toString();
 		this.tool.recordItem(flat, Map.of("id", "a"), null, null);

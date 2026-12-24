@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
@@ -56,7 +58,7 @@ class SmAssistOriginalTest {
 		SmSettings settings = new SmSettings();
 		ReflectionTestUtils.setField(settings, "environment", environment);
 
-		assertThat(settings.assistOriginals()).containsExactly(new SmSettings.AssistOriginal("a.md", "a.json", "step01"));
+		assertThat(settings.assistOriginals()).containsExactly(new SmSettings.AssistOriginal("a.md", "a.json", "step01", null));
 	}
 
 	@Test
@@ -91,11 +93,33 @@ class SmAssistOriginalTest {
 		assertThat(Files.readString(source, StandardCharsets.UTF_8)).isEqualTo(SOURCE);
 	}
 
-	private ThrowingCallable applying(final SmAssistService service, final Path source, final Map<String, Object> proposal) {
+	@Test
+	void 그리는_step이_여럿이면_하나라도_실패할_때_원본을_되돌리고_모두_다시_그린다() throws Exception {
+		MockEnvironment environment = new MockEnvironment();
+		environment.setProperty("dstone.ai.sm.assist-originals[0].document", "a.md");
+		environment.setProperty("dstone.ai.sm.assist-originals[0].source", "a.json");
+		environment.setProperty("dstone.ai.sm.assist-originals[0].render-steps[0]", "step01");
+		environment.setProperty("dstone.ai.sm.assist-originals[0].render-steps[1]", "step02");
+		SmSettings settings = new SmSettings();
+		ReflectionTestUtils.setField(settings, "environment", environment);
+		assertThat(settings.assistOriginals().get(0).steps()).containsExactly("step01", "step02");
+
+		SmAssistService service = this.service(StepOutcome.success("ok"));
+		ToolStepExecutor executor = (ToolStepExecutor) ReflectionTestUtils.getField(service, "toolStepExecutor");
+		when(executor.run(any(), any(), any())).thenReturn(StepOutcome.success("ok"), StepOutcome.failure(null, "SECOND"),
+			StepOutcome.success("ok"), StepOutcome.success("ok"));
+		Path source = this.source();
+
+		assertThatThrownBy(applying(service, source, proposal(null, null, "a"), "step01", "step02")).hasMessageContaining("SECOND");
+		assertThat(Files.readString(source, StandardCharsets.UTF_8)).isEqualTo(SOURCE);
+		verify(executor, times(4)).run(any(), any(), any());
+	}
+
+	private ThrowingCallable applying(final SmAssistService service, final Path source, final Map<String, Object> proposal, final String... steps) {
 		return new ThrowingCallable() {
 			@Override
 			public void call() throws Throwable {
-				SmAssistOriginalTest.this.apply(service, source, proposal);
+				SmAssistOriginalTest.this.apply(service, source, proposal, steps);
 			}
 		};
 	}
@@ -126,8 +150,11 @@ class SmAssistOriginalTest {
 		ToolStepDefinition render = mock(ToolStepDefinition.class);
 		when(render.id()).thenReturn("step01");
 		when(render.input()).thenReturn(new LinkedHashMap<String, Object>());
+		ToolStepDefinition second = mock(ToolStepDefinition.class);
+		when(second.id()).thenReturn("step02");
+		when(second.input()).thenReturn(new LinkedHashMap<String, Object>());
 		WorkFlowDefinition workflow = mock(WorkFlowDefinition.class);
-		when(workflow.steps()).thenReturn(List.of(render));
+		when(workflow.steps()).thenReturn(List.of(render, second));
 		DefinitionSets definitionSets = mock(DefinitionSets.class, org.mockito.Answers.RETURNS_DEEP_STUBS);
 		when(definitionSets.of(any()).resolveWorkflow(any(), any())).thenReturn(workflow);
 		ToolStepExecutor executor = mock(ToolStepExecutor.class);
@@ -142,7 +169,7 @@ class SmAssistOriginalTest {
 	}
 
 	/** 원본 문서 하나만 있는 장면에서 제안을 반영합니다. */
-	private void apply(SmAssistService service, Path source, Map<String, Object> proposal) throws Exception {
+	private void apply(SmAssistService service, Path source, Map<String, Object> proposal, String... steps) throws Exception {
 		Object scene = create("Scene");
 		WorkFlowExecution execution = mock(WorkFlowExecution.class);
 		when(execution.context()).thenReturn(new LinkedHashMap<String, Object>());
@@ -152,7 +179,7 @@ class SmAssistOriginalTest {
 		set(doc, "name", "a.json");
 		set(doc, "file", new File(source.toString()));
 		set(doc, "editable", Boolean.TRUE);
-		set(doc, "original", new SmSettings.AssistOriginal("a.md", "a.json", "step01"));
+		set(doc, "original", new SmSettings.AssistOriginal("a.md", "a.json", "step01", steps.length == 0 ? null : List.of(steps)));
 		@SuppressWarnings("unchecked")
 		List<Object> docs = (List<Object>) ReflectionTestUtils.getField(scene, "docs");
 		docs.add(doc);

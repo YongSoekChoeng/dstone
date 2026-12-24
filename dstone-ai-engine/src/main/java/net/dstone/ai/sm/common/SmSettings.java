@@ -232,7 +232,7 @@ public class SmSettings {
 	/**
 	 * <pre>
 	 * 원본(JSON)에서 그려 내는 문서의 목록입니다(assist-originals).
-	 * 도우미의 제안은 그린 문서가 아니라 원본을 고치고, renderStep(그 실행 정의의 TOOL step)을 돌려 문서를 다시 그립니다.
+	 * 도우미의 제안은 그린 문서가 아니라 원본을 고치고, renderStep이나 renderSteps(그 실행 정의의 TOOL step)를 돌려 문서를 다시 그립니다.
 	 * </pre>
 	 */
 	public List<AssistOriginal> assistOriginals() {
@@ -243,9 +243,18 @@ public class SmSettings {
 	/**
 	 * @param document   사람이 보는 문서의 파일 이름
 	 * @param source     그 문서의 원본 JSON 파일 이름(작업 폴더)
-	 * @param renderStep 원본에서 문서를 그리는 TOOL step id
+	 * @param renderStep  원본에서 문서를 그리는 TOOL step id (하나일 때)
+	 * @param renderSteps 원본 하나에서 문서를 여럿 그릴 때의 TOOL step id 목록. 적으면 renderStep 대신 씁니다
 	 */
-	public record AssistOriginal(String document, String source, String renderStep) {
+	public record AssistOriginal(String document, String source, String renderStep, List<String> renderSteps) {
+
+		/** 문서를 그릴 때 돌릴 step들 */
+		public List<String> steps() {
+			if (this.renderSteps != null && !this.renderSteps.isEmpty()) {
+				return this.renderSteps;
+			}
+			return this.renderStep == null ? Collections.<String>emptyList() : Collections.singletonList(this.renderStep);
+		}
 	}
 
 	/** 이 단계에서 도우미에게 파일 목록을 알려 줄 작업 폴더 아래의 폴더 이름 */

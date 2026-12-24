@@ -374,7 +374,10 @@ public class SmAssistService extends BaseObject {
 	private void applyToOriginal(Scene scene, Doc doc, Map<String, Object> proposal) {
 		String path = FileAccessRule.normalize(doc.file.getPath());
 		this.fileService.requireEditable(scene.executionId, path);
-		ToolStepDefinition render = this.renderStepOf(scene.execution, doc.original.renderStep());
+		List<ToolStepDefinition> renders = new ArrayList<ToolStepDefinition>();
+		for (String stepId : doc.original.steps()) {
+			renders.add(this.renderStepOf(scene.execution, stepId));
+		}
 		String list = SmContent.text(proposal.get("list"));
 		String key = SmContent.text(proposal.get("key"));
 		String remove = SmContent.text(proposal.get("remove"));
@@ -392,13 +395,9 @@ public class SmAssistService extends BaseObject {
 		if (answer.startsWith(Constants.Outcome.FAIL_PREFIX) || answer.startsWith("없음")) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "원본을 고치지 못했습니다. " + answer);
 		}
-		String problem;
-		try {
-			Object arguments = ContextResolver.resolve(render.input(), scene.execution.context(), null);
-			StepOutcome outcome = this.toolStepExecutor.run(scene.execution, render, mapItem(arguments));
-			problem = outcome.success() ? null : outcome.error();
-		} catch (RuntimeException e) {
-			problem = e.getMessage();
+		String problem = null;
+		for (ToolStepDefinition render : renders) {
+			problem = problem == null ? this.draw(scene, render) : problem;
 		}
 		if (problem == null) {
 			return;
@@ -410,7 +409,25 @@ public class SmAssistService extends BaseObject {
 				this.error("도우미 반영을 되돌리지 못했습니다: " + path + " (" + e.getMessage() + ")");
 			}
 		}
+		// 앞 step이 이미 그린 문서가 있을 수 있어, 되돌린 원본으로 모두 다시 그려 맞춥니다.
+		for (ToolStepDefinition render : renders) {
+			String again = this.draw(scene, render);
+			if (again != null) {
+				this.error("되돌린 원본으로 문서를 다시 그리지 못했습니다: " + path + " (" + again + ")");
+			}
+		}
 		throw new ResponseStatusException(HttpStatus.CONFLICT, "문서를 다시 그리지 못해 반영하지 않았습니다: " + problem);
+	}
+
+	/** 그리는 step 하나를 돌립니다. 성공하면 null, 아니면 사유 */
+	private String draw(Scene scene, ToolStepDefinition render) {
+		try {
+			Object arguments = ContextResolver.resolve(render.input(), scene.execution.context(), null);
+			StepOutcome outcome = this.toolStepExecutor.run(scene.execution, render, mapItem(arguments));
+			return outcome.success() ? null : outcome.error();
+		} catch (RuntimeException e) {
+			return e.getMessage();
+		}
 	}
 
 	/** 실행에 고정된 정의에서 문서를 그리는 TOOL step을 찾습니다. 없으면 409 */

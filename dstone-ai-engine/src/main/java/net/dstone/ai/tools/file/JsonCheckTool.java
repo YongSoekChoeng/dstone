@@ -68,24 +68,30 @@ public class JsonCheckTool {
 
 	@ReplaySafe(read = { "sources" })
 	@Tool(description = "원본끼리의 참조를 검사해 {route: ok|problem, problems: [{rule, value, where}]}를 돌려준다. sources는 {이름: JSON 파일 절대경로 또는 값(맵/목록)}. "
-		+ "rules는 {from, to, kind, message} 목록이고 from·to는 '이름.목록[].칸'처럼 점과 []만 쓰는 경로다. kind가 exists면 from의 값마다 to의 값 가운데 있어야 하고, "
-		+ "contains면 from의 값마다 to가 가리킨 글들 안에 글자 그대로 들어 있어야 한다. required가 true면 from이 값을 하나도 고르지 못하는 것도 문제다.")
+		+ "rules는 {from, to, kind, message} 목록이고 from·to는 '이름.목록[].칸'처럼 점과 []만 쓰는 경로다. to는 경로 목록도 된다(값을 합쳐 본다). kind가 exists면 from의 값마다 to의 값 가운데 있어야 하고, "
+		+ "contains면 from의 값마다 to가 가리킨 글들 안에 글자 그대로 들어 있어야 하고, absent면 from의 값이 to의 값 가운데 없어야 하고, present면 from이 값을 하나라도 고를 때 to도 값을 하나라도 골라야 한다. "
+		+ "split이 true면 from과 to의 글을 쉼표로 나눠 본다. required가 true면 from이 값을 하나도 고르지 못하는 것도 문제다.")
 	public Map<String, Object> checkLinks(
 			@ToolParam(description = "이름 → JSON 파일 절대경로 또는 값") Map<String, Object> sources,
-			@ToolParam(description = "검사 규칙 목록. {from, to, kind: exists|contains, message, required}") List<Map<String, Object>> rules) {
+			@ToolParam(description = "검사 규칙 목록. {from, to, kind: exists|contains|absent|present, split, message, required}") List<Map<String, Object>> rules) {
 		if (sources == null || sources.isEmpty() || rules == null || rules.isEmpty()) {
 			return failure("sources와 rules가 필요합니다.");
 		}
 		// 규칙을 먼저 다 확인한다
 		for (Map<String, Object> rule : rules) {
 			String kind = String.valueOf(rule.get("kind"));
-			if (!"exists".equals(kind) && !"contains".equals(kind)) {
-				return failure("kind는 exists, contains 가운데 하나입니다: " + kind);
+			if (!KINDS.contains(kind)) {
+				return failure("kind는 " + String.join(", ", KINDS) + " 가운데 하나입니다: " + kind);
 			}
 			for (String end : new String[] { "from", "to" }) {
-				Object path = rule.get(end);
-				if (path == null || !sources.containsKey(rootOf(String.valueOf(path)))) {
-					return failure(end + "는 sources의 이름으로 시작해야 합니다: " + path);
+				List<String> paths = pathsOf(rule.get(end));
+				if (paths.isEmpty() || ("from".equals(end) && paths.size() != 1)) {
+					return failure(end + "에 경로를 적어야 합니다(from은 하나): " + rule.get(end));
+				}
+				for (String path : paths) {
+					if (!sources.containsKey(rootOf(path))) {
+						return failure(end + "는 sources의 이름으로 시작해야 합니다: " + path);
+					}
 				}
 			}
 		}
@@ -93,6 +99,10 @@ public class JsonCheckTool {
 		Map<String, Object> values = new LinkedHashMap<String, Object>();
 		for (Map.Entry<String, Object> source : sources.entrySet()) {
 			Object value = source.getValue();
+			// 빈 글은 값이 없는 것으로 본다(아직 저장되지 않은 state를 넘긴 때)
+			if (value instanceof String && ((String) value).isBlank()) {
+				value = null;
+			}
 			if (value instanceof String) {
 				try {
 					value = read((String) value);
@@ -117,15 +127,45 @@ public class JsonCheckTool {
 		return result(problems);
 	}
 
+	private static final List<String> KINDS = List.of("exists", "contains", "absent", "present");
+
+	/** 경로 칸의 값. 글 하나 또는 글 목록 */
+	private static List<String> pathsOf(Object value) {
+		List<String> paths = new ArrayList<String>();
+		for (Object one : value instanceof List ? (List<?>) value : value == null ? new ArrayList<Object>() : List.of(value)) {
+			if (one != null && !String.valueOf(one).isBlank()) {
+				paths.add(String.valueOf(one).strip());
+			}
+		}
+		return paths;
+	}
+
+	/** split이면 값을 쉼표로 나눕니다(위치는 그대로) */
+	private static List<String[]> split(List<String[]> values) {
+		List<String[]> result = new ArrayList<String[]>();
+		for (String[] one : values) {
+			for (String part : one[0].split(",")) {
+				result.add(new String[] { part.strip(), one[1] });
+			}
+		}
+		return result;
+	}
+
 	private static void check(Map<String, Object> rule, Map<String, Object> values, List<Map<String, Object>> problems) {
 		String from = String.valueOf(rule.get("from"));
-		String to = String.valueOf(rule.get("to"));
-		boolean contains = "contains".equals(rule.get("kind"));
-		Object message = rule.get("message") == null ? from + " → " + to : rule.get("message");
+		String kind = String.valueOf(rule.get("kind"));
+		boolean contains = "contains".equals(kind);
+		boolean splitting = Boolean.parseBoolean(String.valueOf(rule.get("split")));
+		Object message = rule.get("message") == null ? from + " → " + rule.get("to") : rule.get("message");
 
 		List<String[]> targets = new ArrayList<String[]>();
-		for (Object[] found : select(values, to)) {
-			flatten(found[0], (String) found[1], contains, targets);
+		for (String to : pathsOf(rule.get("to"))) {
+			for (Object[] found : select(values, to)) {
+				flatten(found[0], (String) found[1], contains, targets);
+			}
+		}
+		if (splitting && !contains) {
+			targets = split(targets);
 		}
 		List<String> known = new ArrayList<String>();
 		for (String[] target : targets) {
@@ -137,31 +177,43 @@ public class JsonCheckTool {
 		for (Object[] found : select(values, from)) {
 			flatten(found[0], (String) found[1], false, wanted);
 		}
+		if (splitting) {
+			wanted = split(wanted);
+		}
 		// from이 아무것도 고르지 못하면 따질 값이 없어 ok가 됩니다. 꼭 있어야 하는 규칙은 여기서 잡습니다.
-		if (Boolean.parseBoolean(String.valueOf(rule.get("required")))) {
-			boolean selected = false;
-			for (String[] one : wanted) {
-				selected = selected || !one[0].isBlank();
+		boolean selected = false;
+		for (String[] one : wanted) {
+			selected = selected || !one[0].isBlank();
+		}
+		if (Boolean.parseBoolean(String.valueOf(rule.get("required"))) && !selected) {
+			problems.add(linkProblem(message, "", from));
+		}
+		if ("present".equals(kind)) {
+			boolean filled = false;
+			for (String one : known) {
+				filled = filled || !one.isBlank();
 			}
-			if (!selected) {
-				Map<String, Object> problem = new LinkedHashMap<String, Object>();
-				problem.put("rule", message);
-				problem.put("value", "");
-				problem.put("where", from);
-				problems.add(problem);
+			if (selected && !filled) {
+				problems.add(linkProblem(message, "", String.valueOf(rule.get("to"))));
 			}
+			return;
 		}
 		for (String[] one : wanted) {
 			String value = one[0].strip();
-			if (value.isEmpty() || (contains ? text.contains(value) : known.contains(value))) {
+			boolean found = !value.isEmpty() && (contains ? text.contains(value) : known.contains(value));
+			if (value.isEmpty() || found != "absent".equals(kind)) {
 				continue;
 			}
-			Map<String, Object> problem = new LinkedHashMap<String, Object>();
-			problem.put("rule", message);
-			problem.put("value", value);
-			problem.put("where", one[1]);
-			problems.add(problem);
+			problems.add(linkProblem(message, value, one[1]));
 		}
+	}
+
+	private static Map<String, Object> linkProblem(Object message, Object value, String where) {
+		Map<String, Object> problem = new LinkedHashMap<String, Object>();
+		problem.put("rule", message);
+		problem.put("value", value);
+		problem.put("where", where);
+		return problem;
 	}
 
 	private static String rootOf(String path) {

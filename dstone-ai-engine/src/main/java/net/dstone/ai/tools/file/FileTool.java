@@ -857,14 +857,94 @@ public class FileTool {
 
 	/**
 	 * <pre>
+	 * 원본(JSON) 항목 하나의 글 칸에서 일부만 바꿉니다. JSON 파일 안의 글은 줄바꿈이 이스케이프라 editFileTexts로는 맞지 않고,
+	 * recordItem의 merge로 고치면 긴 글 전체를 다시 보내야 합니다.
+	 * 규칙은 editFileTexts와 같습니다(before는 칸의 글에서 정확히 한 번, 줄바꿈·들여쓰기 차이는 맞춤, 아니면 아무것도 바꾸지 않음).
+	 * </pre>
+	 */
+	@ReplaySafe(write = { "filePath" })
+	@Tool(description = "filePath의 JSON 원본에서 key 필드(기본 id) 값이 keyValue인 항목의 field 글에서 before를 after로 바꾼다. 긴 글의 일부만 고칠 때 쓴다. "
+		+ "list를 적으면 객체 파일의 그 이름의 목록에서, 비우면 파일 전체 목록에서 찾는다. before는 그 글에 정확히 한 번만 나와야 하고, 아니면 아무것도 바꾸지 않고 '실패: ...'로 답한다. "
+		+ "줄바꿈은 실제 줄바꿈으로 적는다.")
+	@SuppressWarnings("unchecked")
+	public synchronized String editItemText(@ToolParam(description = "원본 JSON 파일의 절대경로(파일명 포함)") String filePath,
+			@ToolParam(description = "고칠 항목의 key 값") String keyValue,
+			@ToolParam(description = "고칠 글 칸의 이름") String field,
+			@ToolParam(description = "바꿀 대상(지금 글에 있는 그대로)") String before,
+			@ToolParam(required = false, description = "바꾼 뒤의 글. 비우면 지운다") String after,
+			@ToolParam(required = false, description = "항목을 가리는 필드. 비우면 id") String key,
+			@ToolParam(required = false, description = "객체 파일 안의 목록 이름. 비우면 파일 전체가 목록") String list) {
+		String name = key == null || key.isBlank() ? "id" : key.trim();
+		if (filePath == null || filePath.isBlank() || keyValue == null || keyValue.isBlank() || field == null || field.isBlank() || before == null || before.isEmpty()) {
+			return "실패: filePath, keyValue, field, before가 필요합니다.";
+		}
+		File file = new File(filePath.trim());
+		if (!file.isFile()) {
+			return CANNOT_READ_MESSAGE + filePath;
+		}
+		synchronized (EDIT_LOCK) {
+			try {
+				String listName = list == null || list.isBlank() ? null : list.trim();
+				Object root = RECORDS.readValue(Files.readString(file.toPath(), StandardCharsets.UTF_8), Object.class);
+				Object items = listName == null ? root : root instanceof Map ? ((Map<?, ?>) root).get(listName) : null;
+				if (!(items instanceof List)) {
+					return "실패: " + (listName == null ? "파일이 JSON 목록이 아닙니다" : listName + " 목록이 없습니다") + ": " + filePath;
+				}
+				Map<String, Object> item = null;
+				for (Object one : (List<?>) items) {
+					if (isSameItem(one, name, keyValue)) {
+						item = (Map<String, Object>) one;
+					}
+				}
+				if (item == null) {
+					return "실패: " + name + "가 " + keyValue + "인 항목이 없습니다: " + filePath;
+				}
+				Object current = item.get(field.trim());
+				if (!(current instanceof String)) {
+					return "실패: " + keyValue + "의 " + field + " 칸은 글이 아닙니다.";
+				}
+				String contents = (String) current;
+				boolean crlf = contents.contains("\r\n");
+				String from = toLineBreak(before, crlf);
+				String to = toLineBreak(after == null ? "" : after, crlf);
+				if (from.equals(to)) {
+					return "실패: before와 after가 같아서 바꿀 것이 없습니다. 아무것도 바꾸지 않았습니다.";
+				}
+				int found = countOf(contents, from);
+				String changed;
+				String note = "";
+				if (found == 1) {
+					int at = contents.indexOf(from);
+					changed = contents.substring(0, at) + to + contents.substring(at + from.length());
+				} else {
+					LooseMatch loose = found == 0 ? looseMatch(contents, before, after == null ? "" : after) : null;
+					if (loose == null || loose.count != 1) {
+						int count = loose == null ? found : loose.count;
+						return "실패: before가 " + keyValue + "의 " + field + " 칸에 " + count + "번 나옵니다(정확히 한 번이어야 합니다). 아무것도 바꾸지 않았습니다. "
+							+ (count == 0 ? nearestText(contents, before) : "앞뒤 줄을 더 포함해 한 곳만 가리키게 하세요.");
+					}
+					changed = contents.substring(0, loose.start) + loose.replacement + contents.substring(loose.end);
+					note = " " + LOOSE_NOTICE;
+				}
+				item.put(field.trim(), changed);
+				this.writeRecords(file, root);
+				return "고쳤습니다: " + keyValue + "의 " + field + " 칸." + note;
+			} catch (Exception e) {
+				return "실패: 고치지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + filePath;
+			}
+		}
+	}
+
+	/**
+	 * <pre>
 	 * 객체 파일의 칸을 쓰거나 덮습니다. 파일이 없으면 만듭니다.
-	 * 항목(객체)을 담은 목록 칸은 recordItem/removeItem의 몫이라 여기서는 덮지 않습니다. 글자만 늘어놓은 목록은 항목을 가릴 key가 없어 여기서 씁니다.
+	 * 항목(객체)을 담은 목록이 이미 있는 칸은 recordItem/removeItem의 몫이라 여기서는 덮지 않습니다. 비었거나 없는 칸에는 목록을 한 번에 처음 적을 수 있습니다. 글자만 늘어놓은 목록은 항목을 가릴 key가 없어 여기서 씁니다.
 	 * 하나라도 쓸 수 없는 칸이 있으면 아무것도 쓰지 않습니다.
 	 * </pre>
 	 */
 	@ReplaySafe(write = { "filePath" })
 	@Tool(description = "filePath의 JSON 객체 파일에 fields의 칸을 쓴다(있으면 덮어쓰고 다른 칸은 그대로, 파일이 없으면 만든다). "
-		+ "객체를 담은 목록 칸은 쓰지 않는다 - 그런 항목은 recordItem/removeItem으로 적는다. 저장 결과 안내 문구를 돌려준다.")
+		+ "객체를 담은 목록은 비었거나 없는 칸에 처음 적을 때만 쓴다(항목마다 id를 둔다). 이미 항목이 있는 칸은 recordItem/removeItem으로 고친다. 저장 결과 안내 문구를 돌려준다.")
 	public synchronized String setFields(@ToolParam(description = "JSON 객체 파일의 절대경로(파일명 포함)") String filePath,
 			@ToolParam(description = "쓸 칸(이름: 값)") Map<String, Object> fields) {
 		if (filePath == null || filePath.isBlank() || fields == null || fields.isEmpty()) {
@@ -877,8 +957,8 @@ public class FileTool {
 				return "실패: 파일이 JSON 객체가 아닙니다(목록 파일에는 recordItem을 쓰세요): " + filePath;
 			}
 			for (Map.Entry<String, Object> field : fields.entrySet()) {
-				if (isItemList(field.getValue()) || isItemList(document.get(field.getKey()))) {
-					return "실패: " + field.getKey() + " 칸은 항목 목록입니다. recordItem/removeItem으로 적으세요. 아무것도 쓰지 않았습니다.";
+				if (isItemList(document.get(field.getKey()))) {
+					return "실패: " + field.getKey() + " 칸에는 항목이 이미 있습니다. recordItem/removeItem으로 고치세요. 아무것도 쓰지 않았습니다.";
 				}
 			}
 			document.putAll(fields);

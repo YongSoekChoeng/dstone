@@ -145,7 +145,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 	void 동작_검증은_행동마다_부르고_나머지를_한_번_불러_답을_잇는다() throws Exception {
 		assumeFalse(this.chatModel.isLlmCall());
 		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
-		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서\nDESIGN_BODY_MARKER", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-1.design.json"), "# 설계서\nDESIGN_BODY_MARKER", StandardCharsets.UTF_8);
 		// 영향도 판정 기록이 없는 경로(영향도 단계를 거치지 않음)도 회귀 대상 없이 행동만 그대로 돈다
 		WorkflowStepper flow = this.atStep("step185");
 		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
@@ -163,7 +163,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(2);
 		assertThat(flow.currentStepId()).isEqualTo("step174");
 		String first = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
-		assertThat(first).contains("03-1.design.md").contains("B-01").doesNotContain("DESIGN_BODY_MARKER").doesNotContain("둘째 확인");
+		assertThat(first).contains("03-1.design.json").contains("B-01").doesNotContain("DESIGN_BODY_MARKER").doesNotContain("둘째 확인");
 		// 둘째 호출은 앞 호출의 답을 받는다
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("B-02").contains("눌렀다");
 
@@ -203,7 +203,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 	void 회귀만_후보는_행동처럼_한_건씩_돌고_나머지_호출은_그_목록을_받는다() throws Exception {
 		assumeFalse(this.chatModel.isLlmCall());
 		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
-		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서\n", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-1.design.json"), "# 설계서\n", StandardCharsets.UTF_8);
 		WorkflowStepper flow = this.atStep("step185");
 		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
@@ -514,7 +514,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		// 자동 수정 횟수는 step34의 limit(max 2, scope 결정 기록)이 센다(3.11.0 전에는 앞의 다시 읽기 step32에 있었다).
 		// 답을 넣지 않아 Agent는 매번 실패하지만, 한도는 실행 전에 세므로 Agent를 부른 횟수로 확인한다.
 		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
-		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-1.design.json"), "# 설계서", StandardCharsets.UTF_8);
 		Files.writeString(runDir.resolve("03-2.taskitems.json"), "{\"items\": []}", StandardCharsets.UTF_8);
 		WorkflowStepper flow = this.atStep("step34");
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp")).put("verificationAll", List.of());
@@ -556,10 +556,10 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 	void 자동_수정이_문서만_고쳤으면_다시_검증하지_않는다() throws Exception {
 		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300/dev-resources")).getParent();
 		Files.writeString(runDir.resolve("dev-resources/A.java"), "class A {}", StandardCharsets.UTF_8);
-		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-1.design.json"), "# 설계서", StandardCharsets.UTF_8);
 		Map<String, Object> before = new FileSetTool().fileChanges(runDir.toString(), null, null);
 
-		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서\n- 자동 수정: 고칠 것 없음", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-1.design.json"), "# 설계서\n- 자동 수정: 고칠 것 없음", StandardCharsets.UTF_8);
 		WorkflowStepper flow = this.atStep("step162");
 		flow.put("workChanges", before);
 		flow.step("step162");

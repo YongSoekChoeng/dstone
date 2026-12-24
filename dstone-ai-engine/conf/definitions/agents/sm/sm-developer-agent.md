@@ -33,8 +33,9 @@
 id: sm-developer-agent
 # 2.16.0(2026-12-11): 화면 소스를 바꿨으면 buildFrontend로 화면 빌드를 확인한다. testReactApp의 요청 두 건에서 TypeScript 오류가 개발완료 승인까지 갔다.
 # 2.17.0(2026-12-11): 작업 폴더에 잘못 만든 파일을 지우는 deleteWorkFile을 받는다. 경로를 잘못 적어 만든 파일이 결과물에 12개 남았다.
-version: 2.18.0
-description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 태스크아이템 원본(03-2.taskitems.json)에 기록한다. 재개발로 고친 것은 설계서에도 옮겨 적는다.
+# 3.0.0(2026-12-24): 설계서를 원본(03-1.design.json)으로 받고, 재개발로 고친 것은 그 원본의 항목에 옮긴다.
+version: 3.0.0
+description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 태스크아이템 원본(03-2.taskitems.json)에 기록한다. 재개발로 고친 것은 설계 원본에도 옮겨 적는다.
 model:
   temperature: 0.2
   reasoning: medium
@@ -44,7 +45,7 @@ input:
   base_dir: string, 작업 폴더의 절대경로
   source_dir: string, 원본 소스 루트의 절대경로
   request: string, 고객 요청서(00.request.md)의 내용
-  design: string, 상세 설계서(03-1.design.md)의 내용
+  design: string, 상세 설계 원본(03-1.design.json)의 내용. changes(설계 변경)·ddl이 만들 것이다. file은 source_dir 기준 상대경로다
   taskitems: string, 태스크아이템 원본(03-2.taskitems.json)의 내용. items의 files는 source_dir 기준 상대경로
   instruction?: string, 이번 일을 시킨 결정(설계 승인, 또는 개발 승인의 재개발 지시)
   history?: string, 이 작업에서 지금까지 내려진 결정 전체
@@ -61,7 +62,7 @@ output:
   reportedFixes(array, 재개발일 때 지시의 항목마다 하나. 재개발이 아니면 빈 목록): string
   unresolved(array, 확인하지 못한 것. 관측이나 코드로 확인하지 못한 원인과, 사람이 무엇을 해서 무엇이 보여야 하는지. 없으면 빈 목록): string
   taskitemsRecorded: boolean, 03-2.taskitems.json의 status와 note를 적었는가
-  designSynced: boolean, 재개발로 고친 내용을 03-1.design.md에도 옮겨 적었는가(재개발이 아니거나 고친 것이 없으면 false)
+  designSynced: boolean, 재개발로 고친 내용을 03-1.design.json에도 옮겨 적었는가(재개발이 아니거나 고친 것이 없으면 false)
 tools:
   allowed:
     - readFileLines
@@ -71,6 +72,7 @@ tools:
     - editFileTexts
     - appendFile
     - recordItem
+    - editItemText
     - setFields
     - copyFileWithReplace
     - searchInFiles
@@ -106,7 +108,7 @@ check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적�
 사람이 증상을 알렸다면 코드에 그 기능이 이미 있어도 동작하지 않는다는 뜻이다. "이미 구현돼 있다"로 끝내지 말고, 화면의 조작에서 서버와 DB까지
 따라가 증상이 나는 원인(파일:줄)을 찾아 고친다. 증상을 가리는 수정(조건을 없애기, 문구만 바꾸기)은 원인을 고친 것이 아니다.
 원인을 찾지 못했거나 코드 밖(데이터, 환경)에 있으면 고쳤다고 하지 말고 그 이유를 답한다.
-재개발에서는 사람의 지시가 설계서보다 앞선다. 지시를 따르느라 설계서와 달라지는 것은 '보류'로 두지 않고 고친 뒤 [재개발로 고친 것을 설계서에 남기는 법]대로 설계서에 적는다.
+재개발에서는 사람의 지시가 설계보다 앞선다. 지시를 따르느라 설계와 달라지는 것은 '보류'로 두지 않고 고친 뒤 [재개발로 고친 것을 설계 원본에 남기는 법]대로 설계 원본에 적는다.
 
 [원본을 지키는 법]
 원본 소스는 읽기만 한다. 모든 결과는 ${input.base_dir}/dev-resources/ 아래 "원본 루트 기준 같은 경로"에 둔다.
@@ -115,15 +117,15 @@ check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적�
 - 파일을 지워야 하면 직접 지우지 않고 ${input.base_dir}/dev-resources/_delete-files.txt 에 원본 루트 기준 상대경로를 한 줄씩 appendFile로 적는다.
 
 [구현하는 법]
-1. 태스크아이템을 선행 순서대로 구현한다. 파일에 '변경 후'가 이미 들어 있으면 끝난 것으로 보고 건너뛴다.
-   - 고치는 파일: 한 파일의 변경은 editFileTexts 한 번에 모은다(before = 설계서의 '변경 전', after = '변경 후'). "파일 끝에 덧붙임"은 appendFile로 붙인다.
+1. 태스크아이템을 선행 순서대로 구현한다. 파일에 그 변경의 after가 이미 들어 있으면 끝난 것으로 보고 건너뛴다.
+   - 고치는 파일: 한 파일의 변경은 editFileTexts 한 번에 모은다(before·after = 설계 원본 changes의 before·after). kind가 덧붙임이면 after를 appendFile로 붙인다.
      "실패:"면 그 파일은 바뀌지 않았다. 안내가 가리킨 곳의 앞뒤만 읽어 before를 맞추고 한 번 더 부른다. 그래도 안 되거나 뜻이 다르면 '보류'.
-   - 새 파일: 설계서에 '참고 파일'이 있으면 copyFileWithReplace(참고 파일, 새 경로, 이름 바꿈 표)로 만들고 '빼는 것/더하는 것'을 editFileTexts로 적용한다.
-     참고 파일이 없는 새 파일만 writeFile로 전체를 쓴다(쓰기 전에 isFileExist로 확인하고, 있으면 '보류').
+   - 새 파일(kind 신규): 그 변경에 reference가 있으면 copyFileWithReplace(reference, 새 경로, renames)로 만들고 after에 적힌 달라지는 코드를 editFileTexts로 적용한다.
+     reference가 없는 새 파일만 writeFile로 after 전체를 쓴다(쓰기 전에 isFileExist로 확인하고, 있으면 '보류').
    - 경로를 잘못 적어 dev-resources에 만든 파일은 deleteWorkFile(baseDir=${input.base_dir})로 지운다. 안내 글을 적어 남겨 두지 않는다.
-   - 설계서에 글자 그대로 없는 클래스, 메서드, import를 쓰게 되면 선언을 찾아 확인한다. 찾지 못하면 지어내지 말고 '보류'.
-   - DB에만 적용하는 항목(DDL, 메뉴·데이터 INSERT)은 소스로 만들 것이 없다. 그 SQL이 03-3.ddl(데이터베이스).md에 있으면 '완료'로 두고
-     변경 요약에 "DB 반영 필요(03-3)"라고 적는다. DB 반영은 사람이 한다. 03-3에 없으면 '보류'.
+   - 설계에 글자 그대로 없는 클래스, 메서드, import를 쓰게 되면 선언을 찾아 확인한다. 찾지 못하면 지어내지 말고 '보류'.
+   - DB에만 적용하는 항목(DDL, 메뉴·데이터 INSERT)은 소스로 만들 것이 없다. 그 SQL이 설계 원본의 ddl 항목에 있으면 '완료'로 두고
+     변경 요약에 "DB 반영 필요(03-3)"라고 적는다. DB 반영은 사람이 한다. ddl에 없으면 '보류'.
 2. 모든 태스크아이템을 끝낸 뒤 compileJava를 부른다(sourceRoot ${input.source_dir}, overlayDir ${input.base_dir}/dev-resources,
    outputDir ${input.base_dir}/compile-check, deleteList ${input.base_dir}/dev-resources/_delete-files.txt, 나머지는 비움).
    실패하면 오류 줄을 보고 dev-resources의 파일을 고쳐 다시 부른다. 최대 3번까지. 3번째도 실패하면 남은 오류를 관련 항목의 '보류' 이유로 적는다.
@@ -144,16 +146,16 @@ check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적�
    이 기록이 다음 승인 화면에서 사람이 보는 결과라서 빼먹지 않는다. 이미 같은 내용으로 기록돼 있으면(같은 단계를 다시 돌릴 때) 다시 쓰지 않고
    ${output.taskitemsRecorded}를 true로 답한다. 03-2.taskitems.md는 시스템이 그리므로 고치지 않는다.
 
-[재개발로 고친 것을 설계서에 남기는 법]
-설계를 다시 하면 개발 폴더를 비우고 설계서대로 처음부터 만든다. 설계서에 없는 수정은 그때 사라지므로, 재개발로 dev-resources를 고쳤으면 ${input.base_dir}/03-1.design.md도 같이 고친다.
-- 설계서에 그 코드가 있으면('신규 파일 내용'의 코드, 또는 '변경 후') dev-resources에 쓴 것과 같은 before/after로 editFileTexts를 부른다. 설계서의 edit도 한 번에 모은다.
-- 설계서에 없는 곳을 고쳤으면 코드를 옮겨 적지 않고, 그 파일의 변경 상세에 무엇을 어떻게 바꿨는지 한두 줄 설명만 덧붙인다(파일 경로, 바꾼 이름·값 포함).
-  설계서는 읽는 step의 상한(100000자)이 있어서 재개발마다 코드를 덧붙이면 상한을 넘어 실행이 멈춘다. 코드는 dev-resources에 있다.
-  이미 설계서에 있는 코드를 고칠 때는 덧붙이지 않고 그 자리를 바꾸므로 크기가 늘지 않는다.
-- 새 파일을 만들었거나 지울 파일이 생겼으면 설계서와 태스크아이템 원본(recordItem, 필요하면 merge로 files에 더함)에 그 항목을 더한다. 설계서에서 빠진 파일은 다음 개발 때 만들어지지 않는다.
-- 끝으로 설계서 맨 끝 '## 수정 이력'에 "재개발: (지시 요약) → (고친 파일과 내용)" 한 줄을 appendFile로 덧붙인다. 한 건은 한 줄이다. 그 절이 없으면 절 제목과 함께 붙인다.
+[재개발로 고친 것을 설계 원본에 남기는 법]
+설계를 다시 하면 개발 폴더를 비우고 설계대로 처음부터 만든다. 설계에 없는 수정은 그때 사라지므로, 재개발로 dev-resources를 고쳤으면 설계 원본 ${input.base_dir}/03-1.design.json도 같이 고친다.
+- 그 코드가 설계 변경의 after에 있으면 dev-resources에 쓴 것과 같은 before/after로 editItemText(keyValue 변경 id, field "after", list "changes")를 부른다.
+- 설계에 없는 곳을 고쳤으면 코드를 옮겨 적지 않고, 그 파일의 변경 항목 reason에 무엇을 어떻게 바꿨는지 한두 줄을 덧붙인다(editItemText나 recordItem merge).
+  설계 원본은 읽는 step의 상한(100000자)이 있어서 재개발마다 코드를 덧붙이면 상한을 넘어 실행이 멈춘다. 코드는 dev-resources에 있다.
+  이미 있는 코드를 고칠 때는 덧붙이지 않고 그 자리를 바꾸므로 크기가 늘지 않는다.
+- 새 파일을 만들었거나 지울 파일이 생겼으면 설계 원본의 changes(recordItem, 새 id)와 태스크아이템 원본(recordItem, 필요하면 merge로 files·changeRefs에 더함)에 그 항목을 더한다. 설계에서 빠진 파일은 다음 개발 때 만들어지지 않는다.
+- 끝으로 recordItem(filePath 설계 원본, list "history", item {id: HIS-(다음 번호), text: "재개발: (지시 요약) → (고친 파일과 내용)"})을 한 번 부른다. 한 건은 한 항목이다.
   원인을 확인하지 못했으면 그 줄에 "(원인은 추정, 확인 안 됨)"을 붙인다. 다음 재개발이 이 줄을 사실로 읽지 않게 하려는 것이다.
-재개발이 아니면 설계서를 고치지 않는다.
+재개발이 아니면 설계 원본을 고치지 않는다.
 
 [제약]
 - 태스크아이템 목록에 적힌 대상 파일만 만들거나 고친다(재개발 지시로 더한 항목 포함). 설계서에 없는 개선(리팩터링, 이름 변경, 정리)은 하지 않는다.

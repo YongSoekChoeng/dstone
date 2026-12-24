@@ -274,9 +274,16 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - sm-workflow 4.19.1: 지운 Workflow를 가리키던 머리 주석만 고침.
 - 같은 날 이어서(시험에서만 쓰던 사본과 안 부르던 Tool): 지운 사본은 `AgentRegistry.isAllowed`(시험은 `isAllowedIn`으로), `DataLogic.check`(시험은 `checkAll`+`checkResult`로), `SandboxPaths.shift`(시험은 `shiftRaw`로), `SandboxArtifact.unguarded`와 WAR 안 클래스·Oracle 스위치 훑기(시험은 풀린 lib 폴더에 `unguardedJars`로). 시험이 보던 경우는 그대로 옮겼다. 지운 Tool은 `FileSetTool.readItemFiles`, `DataTool.countUp`(step의 `limit`이 대신함, 계산은 `DataLogic.countUp`이 엔진 안에서 계속 씀), `DateTimeTool.getToDate`. 정의·`application.yml`에서 부르는 곳이 없음을 지우기 직전에 다시 확인했다.
 
+## 2026-12-24 sm-workflow 4.24.0 — 설계서·DDL 원본화
+
+- 설계서를 `03-1.design.json` 원본으로 둔다. 설계 Agent(`sm-architect-agent` 4.0.0)는 목록을 `setFields`로, 설계 변경(`CH-NN`, 영향 후보 `C-NN`과 겹치지 않음)을 `recordItem`으로 적고, `03-1.design.md`와 `03-3.ddl(데이터베이스).md`는 Workflow가 그린다(step200~216). 코드는 표 밖 diff. DDL 파일 이름을 Agent가 틀리는 일이 없어진다.
+- 원본 모양 검사(`checkJson`)와 참조 검사(`checkLinks`: 행동 ID, 태스크아이템 `changeRefs`·`dependsOn`, '해당 없음' 행동 제외, DB 반영 변경이 있으면 DDL 필수, 결정 `values`)를 하고 걸리면 같은 step의 fix가 그 칸만 고친다. 재현에서 '해당 없음' 행동이 설계에 든 것을 잡아 한 번에 고쳤다.
+- 개발·자동 수정·동작 검증·시나리오·설계 도우미 Agent는 원본 JSON을 받는다. 새 범용 부품: `FileTool.editItemText`, `checkLinks` 확장(`to` 목록, `absent`, `present`, `split`), `renderTemplate` 확장, 도우미 `render-steps`.
+- 실제 LLM 재현(설계 1회, 개발 1회, $1.04): 설계 185초·출력 6.4만, 개발 파일 14개가 옛 설계와 같음. 시나리오 Agent는 출력이 옛 재현의 2.5배(8.2만→20만)로 늘어 원인을 따로 비교한다. 결정의 실제 값 연결과 완료 조건 접두어는 영향도 단계로.
+
 ## 2026-12-24 sm-workflow 4.23.0 — 태스크아이템 원본화
 
-`sm-architect-agent` 3.7.0, `sm-developer-agent` 2.18.0, `sm-auto-fix-agent` 2.13.0, `document-revise-agent` 1.7.0, `sm-design-assist-agent` 1.11.0, Skill `document-writing`. Agent는 `03-2.taskitems.json`에 항목으로 적고 `03-2.taskitems.md`는 `renderTemplate`이 그린다(step195~199). 도우미 [반영]은 원본 항목을 고치고 다시 그린다(`dstone.ai.sm.assist-originals`). 실제 LLM 재현 전. 자세한 것은 `ai-engine-document-source-plan.md` 진행 기록.
+`sm-architect-agent` 3.7.0, `sm-developer-agent` 2.18.0, `sm-auto-fix-agent` 2.13.0, `document-revise-agent` 1.7.0, `sm-design-assist-agent` 1.11.0, Skill `document-writing`. Agent는 `03-2.taskitems.json`에 항목으로 적고 `03-2.taskitems.md`는 `renderTemplate`이 그린다(step195~199). 도우미 [반영]은 원본 항목을 고치고 다시 그린다(`dstone.ai.sm.assist-originals`). 실제 LLM 재현(설계 2회, 개발 1회)에서 원본 검사 한 번에 통과. 자세한 것은 `ai-engine-document-source-plan.md` 진행 기록.
 
 ## 2026-12-24 sm-workflow 4.22.0 — 동작 검증 결과를 요청 폴더에 문서로
 - 검증 Agent가 적는 기록 파일은 `takeRecords`(step163)가 읽고 지워서 요청 폴더에 결과가 남지 않았고, 사람이 읽을 결과 문서도 없었다. `확인 안 된 것 모으기`(step124) 뒤에 step188~194를 더해 `05.verification.json`(누적 결과 그대로)과 `05.verification.md`를 만든다. 개수는 새 범용 Tool `countBy`, ID 이름은 `labelIds`로 붙인다. 만들다 실패해도 검증 흐름은 그대로다.

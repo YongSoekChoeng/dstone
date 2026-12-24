@@ -319,3 +319,17 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - 옛 md를 읽던 곳: `files.docs`(step25·37의 documents, step14 `readFiles`), step50 `checkDocuments`, step57·step68의 지시 글 → 모두 원본(json)으로 바꿨다. step188~194는 태스크아이템을 읽지 않아 그대로다.
 - 시험: 서버 없는 테스트(아래 최종 보고의 수). 예시 `temp/doc-source/03-2.taskitems.md`(REQ-20261223-001 산출물을 손으로 옮긴 원본에서 그림, 80줄).
 - 남은 것: 실제 LLM 재현(합격 기준은 6절), `changeRefs`(설계 원본화 뒤), 행동 ID·선행 항목 존재 검사(`checkLinks`, 설계서 단계에서).
+
+### 단계: 설계서 원본화 (2026-12-24 구현, 커밋 전, sm-workflow 4.24.0)
+
+- 원본 `03-1.design.json`. `03-1.design.md`(step208·210)와 `03-3.ddl(데이터베이스).md`(step201·212·215)는 원본에서 그린다. 새 step은 200~216. DDL은 원본의 `ddl[]`이고, DB 반영이 필요한 변경(`dbChange`)이 있는데 비면 problem이다.
+- 원본 검사: 모양 step202, 참조 step206(행동 ID, `changeRefs`, 해당 없음, `dbChange`, 결정의 `values`, 수정 필요 후보).
+- 범용 부품: `FileTool.editItemText`, `checkLinks`(`to` 목록, `absent`·`present`, `split`), `renderTemplate`(`filters`·`relative`·`diffs`·`removeIfEmpty`), `syncDecisions`의 `items`, 도우미 `render-steps`. `setFields`는 없거나 빈 칸에는 항목 목록도 쓴다.
+- Agent: 개발·자동 수정·동작 검증·시나리오·설계 도우미는 모두 원본(JSON)을 읽는다. 그린 문서는 사람과 리뷰어용이다.
+- 미룬 것: 완료 조건 D- 접두어, 결정 D-01과 `values`의 실제 연결(영향도 단계).
+- 서버 없는 테스트: 729건 통과(2건 건너뜀, 다른 세션 작업이 들어오기 전).
+- 실제 재현(testVueApp 스냅샷):
+  - 설계 1회: step12 185초, 19회차, 출력 63.8k, Tool 51회(상한 80), RUNAWAY 0, $0.20. step206이 '해당 없음' 행동을 잡아 fix 1번(9회차, $0.03). 바꿀 파일 14개가 옛 설계와 같고, DDL은 같은 테이블·같은 구성이다. 2회차는 합격이 분명해 생략(사용자 지시: 크레딧 절약).
+  - 컬럼 이름은 실행마다 다르다(전 재현 포함). 결정 원장의 임시안 둘째 줄이 영향도분석서의 '확정한 결정' 절에 안 그려져 설계 Agent가 임시안 이름을 보지 못한다. 영향도 원본화에서 고친다.
+  - 시나리오 Agent: 31회차까지 출력 200k(옛 재현 11회차 82k)라 중간에 멈췄다($0.51). 첫 회차 입력은 22k → 29k(설계 글 27k자 → JSON 42k자), 소스 읽기 Tool 7회 → 44회, 상한 재시도 2번. 한 번 본 것이라 원인을 JSON 입력으로 단정하지 않는다. 정의는 고치지 않았다.
+  - 개발 1회: 첫 회는 `sm-developer-agent`의 [원본을 지키는 법]·[구현하는 법] 절이 편집 중 지워진 채 돌아 무효(테스트는 잡지 못함). 절을 되살린 뒤 72초, 34회차, 출력 13.9k, Tool 65회, 실패 0, $0.13. 설계 변경 20건의 after가 그대로 반영, 파일 14개 일치.
