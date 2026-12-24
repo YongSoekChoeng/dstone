@@ -266,7 +266,7 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 
 ## 진행 기록
 
-### 단계: 공용 부품 (2026-12-24 구현, 커밋 전)
+### 단계: 공용 부품 (2026-12-24, 커밋 2f4a97f1)
 
 - `FileTool`: `recordItem`에 `list` 인자, 새 `removeItem`·`setFields`.
 - 새 `JsonCheckTool`(`checkJson`, `checkLinks`: exists·contains), 새 `ItemViewTool`(`labelIds`, `diffPairs`, `relativePaths`), `LineDiff.diff(before, after, context)`.
@@ -279,7 +279,7 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - 다음에 할 것: `checkLinks`에 규칙 칸 `required: true`(from이 아무 값도 못 고르면 problem — 경로 오타가 ok로 지나가는 것 막기). `equals`는 쓰는 곳이 생길 때 짝 기준과 함께 정한다. `decisions[].options`는 결정 화면 단계에서.
 - 주의: 같은 때 다른 세션이 `SmAssistService.java`와 `SmAssistTabEscapeTest.java`를 고치고 있다. 이 계획의 작업이 아니다. 섞어 커밋하지 않는다.
 
-### 단계: 결함 먼저 (2026-12-24 구현, 커밋 전)
+### 단계: 결함 먼저 (2026-12-24, sm-workflow 4.22.0, 커밋 35663a9c)
 
 - `JsonCheckTool.checkLinks`: 규칙 칸 `required`(from이 값을 하나도 못 고르면 problem, value는 빈 글, where는 from 경로).
 - 새 범용 `DataTool.countBy(list, field, values)` → `{total, by}`(`DataLogic.countBy`). 템플릿이 목록 길이를 세지 못해서 더했다.
@@ -296,7 +296,7 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - 지난 회차 문서: 지금 시각이나 회차를 읽는 경로가 없어(`state.now`는 실행 시작 시각) 머리에 "만든 때"는 적지 않았다. 재개발 진입(step65 앞뒤)에서 기존 `deleteFile`/`deleteWorkFile`을 TOOL step 둘로 부르면 지울 수 있다(조사만, 미구현).
 - `countBy` 문서는 마무리 단계에서.
 
-### 단계: 태스크아이템 원본화 (2026-12-24 구현, 커밋 전, 실제 LLM 재현 전)
+### 단계: 태스크아이템 원본화 (2026-12-24, sm-workflow 4.23.0, 커밋 26a56040, 재현 설계 2회·개발 1회 통과)
 
 - `sm-workflow` 4.23.0. step195(설계 새로 쓰기 전 원본 삭제, step11 false·step13 '설계 다시 작성'에서) · step196(`checkJson`, 걸리면 fix 1번) → step197(그리기) · step198(개발 뒤, step86·step77) · step199(컴파일 실패 길, step18·step77). step50의 마크다운 검사에서 태스크아이템을 뺐다. step40 `excludeFiles`에 `03-2.taskitems.md`.
 - `recordItem`에 `merge`, `recordItem`·`removeItem`·`setFields`를 `synchronized`와 `FileAccessRule` WRITE로. `renderTemplate`에 `sources`·`labels`·`counts`(읽지 못한 원본은 `data.unread`).
@@ -320,7 +320,7 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - 시험: 서버 없는 테스트(아래 최종 보고의 수). 예시 `temp/doc-source/03-2.taskitems.md`(REQ-20261223-001 산출물을 손으로 옮긴 원본에서 그림, 80줄).
 - 남은 것: 실제 LLM 재현(합격 기준은 6절), `changeRefs`(설계 원본화 뒤), 행동 ID·선행 항목 존재 검사(`checkLinks`, 설계서 단계에서).
 
-### 단계: 설계서 원본화 (2026-12-24 구현, 커밋 전, sm-workflow 4.24.0)
+### 단계: 설계서 원본화 (2026-12-24, sm-workflow 4.24.0, 커밋 b1869ac7, 재현 설계 1회·개발 1회 통과)
 
 - 원본 `03-1.design.json`. `03-1.design.md`(step208·210)와 `03-3.ddl(데이터베이스).md`(step201·212·215)는 원본에서 그린다. 새 step은 200~216. DDL은 원본의 `ddl[]`이고, DB 반영이 필요한 변경(`dbChange`)이 있는데 비면 problem이다.
 - 원본 검사: 모양 step202, 참조 step206(행동 ID, `changeRefs`, 해당 없음, `dbChange`, 결정의 `values`, 수정 필요 후보).
@@ -333,3 +333,29 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
   - 컬럼 이름은 실행마다 다르다(전 재현 포함). 결정 원장의 임시안 둘째 줄이 영향도분석서의 '확정한 결정' 절에 안 그려져 설계 Agent가 임시안 이름을 보지 못한다. 영향도 원본화에서 고친다.
   - 시나리오 Agent: 31회차까지 출력 200k(옛 재현 11회차 82k)라 중간에 멈췄다($0.51). 첫 회차 입력은 22k → 29k(설계 글 27k자 → JSON 42k자), 소스 읽기 Tool 7회 → 44회, 상한 재시도 2번. 한 번 본 것이라 원인을 JSON 입력으로 단정하지 않는다. 정의는 고치지 않았다.
   - 개발 1회: 첫 회는 `sm-developer-agent`의 [원본을 지키는 법]·[구현하는 법] 절이 편집 중 지워진 채 돌아 무효(테스트는 잡지 못함). 절을 되살린 뒤 72초, 34회차, 출력 13.9k, Tool 65회, 실패 0, $0.13. 설계 변경 20건의 after가 그대로 반영, 파일 14개 일치.
+
+### 설계서 원본화 뒤: 시나리오 Agent 비용 원인 (2026-12-24)
+
+- 설계서 재현에서 `sm-scenario-write-agent`가 출력 20만 토큰(옛 재현 8.2만), 31라운드에도 끝나지 않았다. 같은 설계를 그린 md로 준 비교 1회($0.11)는 9라운드에 끝나 '원본 JSON 때문'으로 보였으나 틀린 결론이었다.
+- 로그(`LOGS/dstone-ai-engine/llm/20261224/sm-workflow/b7341dd0-…/134110-step149-…-RUNAWAY-request.json`)를 보면 두 실행 모두 `dbListConnections`가 "등록된 DB가 없습니다"였다(서버 없는 재현 도구는 엔진 DB에 붙지 않아 프로젝트 DB 목록이 없다). JSON 쪽은 "소스와 스키마 파일로 찾겠다"며 시드 SQL을 수십 번 뒤졌고, md 쪽은 시험 데이터 값을 '없음'으로 두고 끝냈다. 갈린 것은 DB가 없을 때의 선택이지 입력 형식이 아니다(Agent 정의 변경도 입력 설명 두 줄뿐).
+- 사용자 결정(2026-12-24): 결정 4(시나리오 Agent에도 원본 JSON)는 유지한다. 빈틈은 'DB를 못 쓸 때의 처리'다. 지시문을 덧붙이지 않고 구조로: Workflow가 시나리오 Agent를 부르기 전에 DB 연결 유무를 TOOL step으로 확인해 입력으로 넘기고, 없으면 Agent는 시험 데이터 값을 '없음'으로 두고 경고만 적는다. '출력 칸 나누기' 단계에서 시나리오 Agent를 손볼 때 함께 하고, 측정도 그 1회에 합친다.
+- 재현 도구에는 대상 앱 DB가 없다. DB를 쓰는 Agent(시나리오, 동작 검증)의 재현 결과는 실제 운영과 다를 수 있으니 해석할 때 먼저 확인한다.
+
+## 다음에 이어서 할 것 (2026-12-24 15:30 시스템 종료 전 정리)
+
+상태: 설계서 원본화까지 커밋·푸시. 다른 세션의 readSettings 작업도 커밋됨(0619c66e, sm-workflow 4.25.0). 작업 트리에 남은 미커밋은 `.claude/docs/ai-engine-tuning.md`(사용자가 커밋하지 말라고 한 측정 기록) 하나다. 실행 중인 재현 없음.
+
+1. **영향도분석서 원본화**(4.3, 4.4) — 다음 단계. Sonnet에게 먼저 조사·구현안만 시키고 설계자가 승인한 뒤 구현한다(앞 단계들과 같은 방식). 이 단계에 넣을 것:
+   - `02.impact.json` 원본과 그린 `02.impact.md`. 옛 요청(md만 있음)은 이어받지 않고 새로 분석(결정 2).
+   - `02-3` 후보 문서는 화면 문서 목록에서 빼고 요약만 `02-4` 맨 위에(결정 5). 판정 `reason`을 summary/detail로 나누는 것은 '출력 칸 나누기'에서.
+   - 완료 조건 접두어 `D-`를 다른 접두어로(결정 6, 요구 명세 출력 스키마).
+   - 결정 항목의 `values`를 결정을 만든 쪽(영향도 Agent)이 적게 하고, 설계 원본(`changes`·`ddl`)에 그 값이 있는지 `checkLinks`로 검사(1.1의 D-01 어긋남).
+   - 발견한 기존 결함: 영향도분석서의 '확정한 결정' 절에 결정의 첫 줄만 그려져 설계 Agent가 임시안의 이름을 못 보고 실행마다 다른 이름을 짓는다(이번 재현: 결정 `PAY_SUSP_NTFC_DD`, 설계 `NTF_CDD`). 이 단계에서 고친다.
+2. **출력 칸 나누기**: 판정 summary/detail, 시나리오 expect/basis, 검증 seen/dbEvidence + 위의 'DB 없을 때' 구조. 동작 검증 Agent도 원본 JSON을 받게 바꿨으므로 같은 비용 문제가 있는지 여기서 본다.
+3. **도우미 [반영] 넓히기**: 시나리오·영향도. 시나리오를 실행이 원본에서 읽게 하는 것(step152)도 여기서.
+4. **마무리**: `docs/05` 정리, Tool 주석의 업무 낱말(`AgentExecutor`, `DocumentCheckTool`, `FileSetTool` 예시) 정리. 처음부터 끝까지 도는 확인은 사용자의 Windows 실제 실행으로 대신.
+
+크레딧 규칙(사용자 지시 2026-12-24, 따로 말이 없으면 늘): 실제 LLM 재현은 바뀐 Agent의 step까지만 1회, 애매할 때만 2회, 앞 회차 불합격이면 멈춤, 동작 검증은 몇 줄만 step 재현, 재현 전에 예상 비용과 끝난 뒤 실제 비용을 보고. 단가 qwen3.8-27b 입력 $0.06/100만, 출력 $1.96/100만 토큰. 12-24 14시 기준 남은 크레딧 약 $29.
+
+재현 방법: WSL에서 `WorkflowStepper`로(llmcall은 명령줄 `-Ddstone.ai.test.llmcall=true`에서만), 입력은 Windows 스냅숏 `/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/snapshot/sm-workflow/639141a9-751c-40ce-aacd-82e0b428a816/step12-1/`, 원본 소스 `/mnt/c/Users/jysn007/.dstone-ai-engine/testVueApp/rev/b9072fc95e83/src`, 작업은 `/app/dstone/temp/doc-source/` 사본에서. 임시 드라이버는 저장소에 남기지 않는다. 커밋한 상태만 따로 시험할 때는 worktree의 `conf/env*.properties`의 `APP_CONF_DIR`을 worktree로 바꿔야 정의도 그쪽에서 읽는다.
+
