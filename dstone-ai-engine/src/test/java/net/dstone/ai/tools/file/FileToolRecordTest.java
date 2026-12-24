@@ -1,0 +1,94 @@
+package net.dstone.ai.tools.file;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/** <pre>JSON 원본에 항목과 칸을 적고 빼는 Tool(recordItem, removeItem, setFields)을 서버 없이 확인합니다.</pre> */
+class FileToolRecordTest {
+
+	@TempDir
+	Path dir;
+
+	private final FileTool tool = new FileTool();
+
+	private Object read(String path) throws Exception {
+		return new ObjectMapper().readValue(Files.readString(Path.of(path), StandardCharsets.UTF_8), Object.class);
+	}
+
+	@Test
+	void list를_비우면_파일_전체가_목록이다() throws Exception {
+		String path = this.dir.resolve("a.json").toString();
+		this.tool.recordItem(path, Map.of("id", "a", "x", "1"), null, null);
+		this.tool.recordItem(path, Map.of("id", "a", "x", "2"), null, "  ");
+
+		assertThat(this.read(path)).isEqualTo(List.of(Map.of("id", "a", "x", "2")));
+
+		Files.writeString(Path.of(path), "{\"x\": 1}", StandardCharsets.UTF_8);
+		assertThat(this.tool.recordItem(path, Map.of("id", "a"), null, null)).startsWith("실패");
+		assertThat(this.read(path)).isEqualTo(Map.of("x", 1));
+	}
+
+	@Test
+	void list를_적으면_객체의_그_목록에_적고_다른_칸은_남긴다() throws Exception {
+		String path = this.dir.resolve("b/a.json").toString();
+		assertThat(this.tool.recordItem(path, Map.of("no", "a", "x", "1"), "no", "rows")).contains("1건");
+		assertThat(this.read(path)).isEqualTo(Map.of("rows", List.of(Map.of("no", "a", "x", "1"))));
+
+		this.tool.setFields(path, Map.of("title", "b"));
+		this.tool.recordItem(path, Map.of("no", "b"), "no", "rows");
+		this.tool.recordItem(path, Map.of("no", "a", "x", "2"), "no", "rows");
+
+		assertThat(this.read(path)).isEqualTo(Map.of("title", "b", "rows", List.of(Map.of("no", "a", "x", "2"), Map.of("no", "b"))));
+		assertThat(this.tool.recordItem(path, Map.of("no", "c"), "no", "title")).startsWith("실패");
+		Files.writeString(Path.of(path), "[]", StandardCharsets.UTF_8);
+		assertThat(this.tool.recordItem(path, Map.of("id", "a"), null, "rows")).startsWith("실패");
+	}
+
+	@Test
+	void 항목을_빼고_없으면_없음으로_알린다() throws Exception {
+		String path = this.dir.resolve("c.json").toString();
+		assertThat(this.tool.removeItem(path, "a", null, null)).startsWith("없음");
+		this.tool.recordItem(path, Map.of("id", "a"), null, "rows");
+		this.tool.recordItem(path, Map.of("id", "b"), null, "rows");
+
+		assertThat(this.tool.removeItem(path, "z", null, "rows")).startsWith("없음");
+		assertThat(this.tool.removeItem(path, "a", null, "other")).startsWith("없음");
+		assertThat(this.tool.removeItem(path, "a", null, null)).startsWith("실패");
+		assertThat(this.tool.removeItem(path, "a", null, "rows")).contains("남은 1건");
+		assertThat(this.read(path)).isEqualTo(Map.of("rows", List.of(Map.of("id", "b"))));
+
+		String flat = this.dir.resolve("d.json").toString();
+		this.tool.recordItem(flat, Map.of("id", 1), null, null);
+		assertThat(this.tool.removeItem(flat, "1", null, null)).contains("남은 0건");
+		assertThat(this.read(flat)).isEqualTo(List.of());
+	}
+
+	@Test
+	void 칸을_쓰되_항목_목록은_덮지_않는다() throws Exception {
+		String path = this.dir.resolve("e.json").toString();
+		assertThat(this.tool.setFields(path, Map.of("x", "1", "words", List.of("a", "b")))).doesNotStartWith("실패");
+		this.tool.recordItem(path, Map.of("id", "a"), null, "rows");
+		this.tool.setFields(path, Map.of("x", "2", "words", List.of("c")));
+		Object saved = Map.of("x", "2", "words", List.of("c"), "rows", List.of(Map.of("id", "a")));
+		assertThat(this.read(path)).isEqualTo(saved);
+
+		assertThat(this.tool.setFields(path, Map.of("x", "3", "rows", "b"))).startsWith("실패");
+		assertThat(this.tool.setFields(path, Map.of("more", List.of(Map.of("id", "a"))))).startsWith("실패");
+		assertThat(this.read(path)).isEqualTo(saved);
+
+		String flat = this.dir.resolve("f.json").toString();
+		this.tool.recordItem(flat, Map.of("id", "a"), null, null);
+		assertThat(this.tool.setFields(flat, Map.of("x", "1"))).startsWith("실패");
+	}
+
+}

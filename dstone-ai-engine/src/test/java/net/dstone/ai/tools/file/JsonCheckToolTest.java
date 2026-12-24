@@ -1,0 +1,110 @@
+package net.dstone.ai.tools.file;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** <pre>JSON 원본의 모양과 서로의 참조를 검사하는 Tool을 서버 없이 확인합니다.</pre> */
+class JsonCheckToolTest {
+
+	@TempDir
+	Path dir;
+
+	private final JsonCheckTool tool = new JsonCheckTool();
+
+	private String file(String name, String json) throws Exception {
+		Path path = this.dir.resolve(name);
+		Files.writeString(path, json, StandardCharsets.UTF_8);
+		return path.toString();
+	}
+
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> problems(Map<String, Object> result) {
+		return (List<Map<String, Object>>) result.get("problems");
+	}
+
+	private static final Map<String, Object> SCHEMA = Map.of("rows(array)", Map.of("id", "string", "n?", "integer"), "kind(enum)", List.of("a", "b"));
+
+	@Test
+	void 모양이_맞으면_ok_아니면_어디가_틀렸는지_준다() throws Exception {
+		assertThat(this.tool.checkJson(this.file("a.json", "{\"rows\":[{\"id\":\"a\"}],\"kind\":\"a\",\"more\":1}"), SCHEMA))
+			.containsEntry("route", "ok");
+
+		Map<String, Object> result = this.tool.checkJson(this.file("b.json", "{\"rows\":[{\"id\":1}],\"kind\":\"z\"}"), SCHEMA);
+		assertThat(result).containsEntry("route", "problem");
+		assertThat(problems(result)).hasSize(2);
+		assertThat(problems(result)).anyMatch(one -> String.valueOf(one.get("path")).contains("rows"));
+		assertThat(problems(result)).allMatch(one -> one.get("message") != null);
+	}
+
+	@Test
+	void 파일_문제는_problem이고_틀린_스키마는_실패다() throws Exception {
+		assertThat(this.tool.checkJson(this.dir.resolve("none.json").toString(), "string")).containsEntry("route", "problem");
+		assertThat(this.tool.checkJson(this.file("c.json", "{"), "string")).containsEntry("route", "problem");
+		assertThat(this.tool.checkJson(this.file("d.json", "\"a\""), "text")).containsEntry("success", false);
+	}
+
+	private static Map<String, Object> rule(String from, String to, String kind) {
+		return Map.<String, Object>of("from", from, "to", to, "kind", kind, "message", "m");
+	}
+
+	@Test
+	void exists는_값마다_상대에_있어야_한다() throws Exception {
+		String a = this.file("a.json", "{\"rows\":[{\"ref\":\"x\"},{\"ref\":[\"y\",\"z\"]},{\"other\":1}]}");
+		Map<String, Object> sources = Map.of("a", a, "b", List.of(Map.of("id", "x"), Map.of("id", "y")));
+
+		Map<String, Object> result = this.tool.checkLinks(sources, List.of(rule("a.rows[].ref", "b[].id", "exists")));
+
+		assertThat(result).containsEntry("route", "problem");
+		assertThat(problems(result)).containsExactly(Map.of("rule", "m", "value", "z", "where", "a.rows[1].ref[1]"));
+		assertThat(this.tool.checkLinks(sources, List.of(rule("b[].id", "a.rows[].ref", "exists")))).containsEntry("route", "ok");
+	}
+
+	@Test
+	void contains는_상대_글_안에_글자_그대로_있어야_한다() {
+		Map<String, Object> sources = Map.of("a", Map.of("values", List.of("AB_C", "D_E")),
+			"b", Map.of("rows", List.of(Map.of("text", "x AB_C y"), Map.of("more", Map.of("t", "D E")))));
+
+		Map<String, Object> result = this.tool.checkLinks(sources, List.of(rule("a.values", "b.rows[]", "contains")));
+
+		assertThat(problems(result)).containsExactly(Map.of("rule", "m", "value", "D_E", "where", "a.values[1]"));
+	}
+
+	@Test
+	void required면_from이_아무것도_고르지_못할_때도_problem이다() {
+		Map<String, Object> sources = Map.of("a", Map.of("rows", List.of(Map.of("ref", "x"), Map.of("ref", " "))), "b", List.of(Map.of("id", "x")));
+		Map<String, Object> wrongPath = new LinkedHashMap<String, Object>(rule("a.row[].ref", "b[].id", "exists"));
+		assertThat(this.tool.checkLinks(sources, List.of(wrongPath))).containsEntry("route", "ok");
+
+		wrongPath.put("required", true);
+		Map<String, Object> result = this.tool.checkLinks(sources, List.of(wrongPath));
+		assertThat(result).containsEntry("route", "problem");
+		assertThat(problems(result)).containsExactly(Map.of("rule", "m", "value", "", "where", "a.row[].ref"));
+
+		Map<String, Object> filled = new LinkedHashMap<String, Object>(rule("a.rows[].ref", "b[].id", "exists"));
+		filled.put("required", true);
+		assertThat(this.tool.checkLinks(sources, List.of(filled))).containsEntry("route", "ok");
+	}
+
+	@Test
+	void 못_읽은_원본은_problem이고_틀린_규칙은_실패다() {
+		Map<String, Object> sources = Map.of("a", this.dir.resolve("none.json").toString());
+
+		Map<String, Object> result = this.tool.checkLinks(sources, List.of(rule("a.x", "a.y", "exists")));
+
+		assertThat(result).containsEntry("route", "problem");
+		assertThat(problems(result)).hasSize(1);
+		assertThat(this.tool.checkLinks(sources, List.of(rule("a.x", "a.y", "equals")))).containsEntry("success", false);
+		assertThat(this.tool.checkLinks(sources, List.of(rule("a.x", "z.y", "exists")))).containsEntry("success", false);
+		assertThat(this.tool.checkLinks(sources, List.of())).containsEntry("success", false);
+	}
+
+}

@@ -725,30 +725,51 @@ public class FileTool {
 	
 	/**
 	 * <pre>
-	 * JSON 목록 파일에 항목 하나를 넣습니다. key 필드 값이 같은 항목이 있으면 바꾸고, 없으면 뒤에 붙입니다.
+	 * JSON 목록에 항목 하나를 넣습니다. key 필드 값이 같은 항목이 있으면 바꾸고, 없으면 뒤에 붙입니다.
+	 * list를 비우면 파일 전체가 목록입니다. list를 적으면 파일은 객체이고 그 이름의 칸이 목록입니다(다른 칸은 그대로 둡니다).
 	 * 여러 건을 차례로 확인하는 Agent가 하나를 확인할 때마다 적어 두는 용도입니다. 마지막 답 하나에만 결과를 담으면,
 	 * 그 답이 글로 끝나거나 실패할 때 확인한 것이 모두 사라집니다(REQ-20261218-001: 통과 9건 가운데 2건만 남음).
 	 * 한 답에서 여러 번 불러도 서로 덮어쓰지 않도록 한 번에 하나씩 처리합니다.
 	 * </pre>
 	 */
 	@ReplaySafe(write = { "filePath" })
-	@Tool(description = "filePath의 JSON 목록에 item 하나를 적는다. key 필드(기본 id) 값이 같은 항목이 있으면 바꾼다. 항목을 하나 확인할 때마다 바로 적어 둔다. 저장 결과 안내 문구를 돌려준다.")
+	@Tool(description = "filePath의 JSON 목록에 item 하나를 적는다. key 필드(기본 id) 값이 같은 항목이 있으면 바꾼다. "
+		+ "list를 적으면 파일을 객체로 보고 그 이름의 목록에 적는다(객체의 다른 칸은 그대로, 파일이 없으면 만든다). 비우면 파일 전체가 목록이다. "
+		+ "항목을 하나 확인할 때마다 바로 적어 둔다. 저장 결과 안내 문구를 돌려준다.")
 	public synchronized String recordItem(@ToolParam(description = "기록 파일의 절대경로(파일명 포함)") String filePath,
 			@ToolParam(description = "적을 항목(필드: 값)") Map<String, Object> item,
-			@ToolParam(required = false, description = "같은 항목인지 가리는 필드. 비우면 id") String key) {
+			@ToolParam(required = false, description = "같은 항목인지 가리는 필드. 비우면 id") String key,
+			@ToolParam(required = false, description = "객체 파일 안의 목록 이름. 비우면 파일 전체가 목록") String list) {
 		String name = key == null || key.isBlank() ? "id" : key.trim();
 		if (filePath == null || filePath.isBlank() || item == null || item.get(name) == null) {
 			return "실패: filePath와 " + name + " 필드가 있는 item이 필요합니다.";
 		}
 		File file = new File(filePath.trim());
 		try {
+			String listName = list == null || list.isBlank() ? null : list.trim();
+			Map<String, Object> document = null;
 			List<Object> items = new ArrayList<>();
-			if (file.isFile()) {
-				items.addAll(RECORDS.readValue(Files.readString(file.toPath(), StandardCharsets.UTF_8), List.class));
+			if (listName == null) {
+				if (file.isFile()) {
+					items.addAll(RECORDS.readValue(Files.readString(file.toPath(), StandardCharsets.UTF_8), List.class));
+				}
+			} else {
+				document = this.readRecordObject(file);
+				if (document == null) {
+					return "실패: 파일이 JSON 객체가 아니어서 list를 쓸 수 없습니다: " + filePath;
+				}
+				Object current = document.get(listName);
+				if (current != null && !(current instanceof List)) {
+					return "실패: " + listName + " 칸이 목록이 아닙니다: " + filePath;
+				}
+				if (current != null) {
+					items.addAll((List<?>) current);
+				}
+				document.put(listName, items);
 			}
 			int at = -1;
 			for (int i = 0; i < items.size(); i++) {
-				if (items.get(i) instanceof Map && String.valueOf(item.get(name)).equals(String.valueOf(((Map<?, ?>) items.get(i)).get(name)))) {
+				if (isSameItem(items.get(i), name, item.get(name))) {
 					at = i;
 				}
 			}
@@ -757,14 +778,139 @@ public class FileTool {
 			} else {
 				items.set(at, item);
 			}
-			if (file.getParentFile() != null) {
-				Files.createDirectories(file.getParentFile().toPath());
-			}
-			Files.writeString(file.toPath(), RECORDS.writerWithDefaultPrettyPrinter().writeValueAsString(items), StandardCharsets.UTF_8);
+			this.writeRecords(file, document == null ? items : document);
 			return "기록했습니다(모두 " + items.size() + "건): " + item.get(name);
 		} catch (Exception e) {
 			return "실패: 기록하지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + filePath;
 		}
+	}
+
+	/**
+	 * <pre>
+	 * recordItem으로 적은 목록에서 항목 하나를 뺍니다. 뺄 항목(파일, 목록)이 없으면 실패가 아니라 "없음: ..."으로 알립니다.
+	 * </pre>
+	 */
+	@ReplaySafe(write = { "filePath" })
+	@Tool(description = "filePath의 JSON 목록에서 key 필드(기본 id) 값이 keyValue인 항목을 뺀다. list를 적으면 객체 파일의 그 이름의 목록에서, 비우면 파일 전체 목록에서 뺀다. "
+		+ "그런 항목이 없으면 '없음: ...'으로 알린다.")
+	public synchronized String removeItem(@ToolParam(description = "기록 파일의 절대경로(파일명 포함)") String filePath,
+			@ToolParam(description = "뺄 항목의 key 값") String keyValue,
+			@ToolParam(required = false, description = "항목을 가리는 필드. 비우면 id") String key,
+			@ToolParam(required = false, description = "객체 파일 안의 목록 이름. 비우면 파일 전체가 목록") String list) {
+		String name = key == null || key.isBlank() ? "id" : key.trim();
+		if (filePath == null || filePath.isBlank() || keyValue == null || keyValue.isBlank()) {
+			return "실패: filePath와 keyValue가 필요합니다.";
+		}
+		File file = new File(filePath.trim());
+		if (!file.isFile()) {
+			return "없음: 파일이 없어 뺄 항목이 없습니다: " + filePath;
+		}
+		try {
+			String listName = list == null || list.isBlank() ? null : list.trim();
+			Map<String, Object> document = null;
+			List<Object> items = new ArrayList<>();
+			if (listName == null) {
+				items.addAll(RECORDS.readValue(Files.readString(file.toPath(), StandardCharsets.UTF_8), List.class));
+			} else {
+				document = this.readRecordObject(file);
+				if (document == null) {
+					return "실패: 파일이 JSON 객체가 아니어서 list를 쓸 수 없습니다: " + filePath;
+				}
+				Object current = document.get(listName);
+				if (current == null) {
+					return "없음: " + listName + " 목록이 없습니다: " + keyValue;
+				}
+				if (!(current instanceof List)) {
+					return "실패: " + listName + " 칸이 목록이 아닙니다: " + filePath;
+				}
+				items.addAll((List<?>) current);
+				document.put(listName, items);
+			}
+			boolean removed = false;
+			for (int i = items.size() - 1; i >= 0; i--) {
+				if (isSameItem(items.get(i), name, keyValue)) {
+					items.remove(i);
+					removed = true;
+				}
+			}
+			if (!removed) {
+				return "없음: " + name + "가 " + keyValue + "인 항목이 없습니다.";
+			}
+			this.writeRecords(file, document == null ? items : document);
+			return "뺐습니다(남은 " + items.size() + "건): " + keyValue;
+		} catch (Exception e) {
+			return "실패: 빼지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + filePath;
+		}
+	}
+
+	/**
+	 * <pre>
+	 * 객체 파일의 칸을 쓰거나 덮습니다. 파일이 없으면 만듭니다.
+	 * 항목(객체)을 담은 목록 칸은 recordItem/removeItem의 몫이라 여기서는 덮지 않습니다. 글자만 늘어놓은 목록은 항목을 가릴 key가 없어 여기서 씁니다.
+	 * 하나라도 쓸 수 없는 칸이 있으면 아무것도 쓰지 않습니다.
+	 * </pre>
+	 */
+	@ReplaySafe(write = { "filePath" })
+	@Tool(description = "filePath의 JSON 객체 파일에 fields의 칸을 쓴다(있으면 덮어쓰고 다른 칸은 그대로, 파일이 없으면 만든다). "
+		+ "객체를 담은 목록 칸은 쓰지 않는다 - 그런 항목은 recordItem/removeItem으로 적는다. 저장 결과 안내 문구를 돌려준다.")
+	public synchronized String setFields(@ToolParam(description = "JSON 객체 파일의 절대경로(파일명 포함)") String filePath,
+			@ToolParam(description = "쓸 칸(이름: 값)") Map<String, Object> fields) {
+		if (filePath == null || filePath.isBlank() || fields == null || fields.isEmpty()) {
+			return "실패: filePath와 fields가 필요합니다.";
+		}
+		File file = new File(filePath.trim());
+		try {
+			Map<String, Object> document = this.readRecordObject(file);
+			if (document == null) {
+				return "실패: 파일이 JSON 객체가 아닙니다(목록 파일에는 recordItem을 쓰세요): " + filePath;
+			}
+			for (Map.Entry<String, Object> field : fields.entrySet()) {
+				if (isItemList(field.getValue()) || isItemList(document.get(field.getKey()))) {
+					return "실패: " + field.getKey() + " 칸은 항목 목록입니다. recordItem/removeItem으로 적으세요. 아무것도 쓰지 않았습니다.";
+				}
+			}
+			document.putAll(fields);
+			this.writeRecords(file, document);
+			return "저장했습니다: " + String.join(", ", fields.keySet());
+		} catch (Exception e) {
+			return "실패: 저장하지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + filePath;
+		}
+	}
+
+	/** 객체 파일을 읽습니다. 파일이 없으면 빈 객체, 객체가 아니면 null입니다. */
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> readRecordObject(File file) throws IOException {
+		if (!file.isFile()) {
+			return new LinkedHashMap<String, Object>();
+		}
+		Object value = RECORDS.readValue(Files.readString(file.toPath(), StandardCharsets.UTF_8), Object.class);
+		return value instanceof Map ? (Map<String, Object>) value : null;
+	}
+
+	/** 기록 파일을 들여쓴 JSON(UTF-8)으로 씁니다. 폴더가 없으면 만듭니다. */
+	private void writeRecords(File file, Object value) throws IOException {
+		if (file.getParentFile() != null) {
+			Files.createDirectories(file.getParentFile().toPath());
+		}
+		Files.writeString(file.toPath(), RECORDS.writerWithDefaultPrettyPrinter().writeValueAsString(value), StandardCharsets.UTF_8);
+	}
+
+	/** 항목의 name 필드 값이 expected와 같은지 글자로 견줍니다. */
+	private static boolean isSameItem(Object item, String name, Object expected) {
+		return item instanceof Map && String.valueOf(expected).equals(String.valueOf(((Map<?, ?>) item).get(name)));
+	}
+
+	/** 객체를 하나라도 담은 목록인지 봅니다. */
+	private static boolean isItemList(Object value) {
+		if (!(value instanceof List)) {
+			return false;
+		}
+		for (Object one : (List<?>) value) {
+			if (one instanceof Map) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

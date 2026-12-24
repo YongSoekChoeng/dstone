@@ -118,6 +118,26 @@ public final class DataLogic {
 		return result;
 	}
 
+	/** 목록의 항목을 field 값별로 셉니다(DataTool.countBy). */
+	public static Map<String, Object> countBy(List<Object> list, String field, List<String> values) {
+		Map<String, Object> by = new LinkedHashMap<>();
+		for (String value : values == null ? List.<String>of() : values) {
+			by.put(value, 0);
+		}
+		for (Object item : list == null ? List.of() : list) {
+			Object value = get(item, field);
+			if (!isEmpty(value)) {
+				String key = text(value);
+				Object count = by.get(key);
+				by.put(key, count == null ? 1 : (Integer) count + 1);
+			}
+		}
+		Map<String, Object> result = new LinkedHashMap<>();
+		result.put("total", list == null ? 0 : list.size());
+		result.put("by", by);
+		return result;
+	}
+
 	/**
 	 * <pre>
 	 * 목록 여러 개를 하나로 잇습니다. 부분(part)마다 filterList와 같은 조건으로 거른 뒤 이어 붙입니다.

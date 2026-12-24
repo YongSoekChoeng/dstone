@@ -255,7 +255,10 @@ public class FileSetTool {
 	 * Agent의 자기 설명이 아니라 실제로 바뀐 줄을 다음 Agent에게 넘기려는 것입니다(지난 수정이 무엇을 되돌렸는지 보임).
 	 * copyDir이 basePath 안에 있으면 스냅샷에서 뺍니다. Agent가 작업 폴더를 뒤지다 옛 사본을 읽지 않게 basePath 밖에 두기를 권합니다.
 	 *
-	 * only를 주면 그 파일들만 비교합니다(지난 스냅샷에서도 그것만 봄). 큰 폴더를 본 스냅샷을 그대로 두고 "코드만 바뀌었는가"처럼 좁혀 물을 때 씁니다.
+	 * excludeFiles를 주면 그 파일들은 보지 않습니다(지난 스냅샷에 있던 것도 뺍니다). 이름만 적으면 어느 폴더에 있든 그 이름의 파일이고,
+ * /가 든 값은 basePath 기준 상대경로 하나입니다. 작업 폴더 안에 생기는 보고용 파일이 바뀐 것으로 잡히지 않게 할 때 씁니다.
+ *
+ * only를 주면 그 파일들만 비교합니다(지난 스냅샷에서도 그것만 봄). 큰 폴더를 본 스냅샷을 그대로 두고 "코드만 바뀌었는가"처럼 좁혀 물을 때 씁니다.
 	 *
 	 * YAML 예: 지난 검증 뒤로 작업 폴더에서 바뀐 파일
 	 *   tool: fileChanges
@@ -276,6 +279,11 @@ public class FileSetTool {
 		return this.fileChanges(basePath, previous, excludeDirs, copyDir, null);
 	}
 
+	/** 뺄 파일을 적지 않는 호출입니다. */
+	public Map<String, Object> fileChanges(String basePath, Object previous, String excludeDirs, String copyDir, String only) {
+		return this.fileChanges(basePath, previous, excludeDirs, copyDir, only, null);
+	}
+
 	@ReplaySafe(read = { "basePath" }, write = { "copyDir" })
 	@Tool(description = "폴더 아래 파일의 스냅샷을 만들고 지난 스냅샷(previous)과 비교해 바뀐 파일을 {route, first, changed, snapshot, summary, diff}로 돌려준다. route는 first, changed, unchanged 가운데 하나다. diff는 copyDir을 줄 때만.")
 	public Map<String, Object> fileChanges(
@@ -283,7 +291,8 @@ public class FileSetTool {
 			@ToolParam(required = false, description = "지난번 결과의 snapshot({상대경로: 해시}). 처음이면 비움") Object previous,
 			@ToolParam(required = false, description = "보지 않을 폴더 이름. 쉼표로 여럿") String excludeDirs,
 			@ToolParam(required = false, description = "지난 내용의 사본을 둘 폴더의 절대경로. 주면 바뀐 파일의 diff를 만든다") String copyDir,
-			@ToolParam(required = false, description = "이것만 비교한다. basePath 기준 상대경로(폴더는 /로 끝)를 쉼표로 여럿. 비우면 모두") String only) {
+			@ToolParam(required = false, description = "이것만 비교한다. basePath 기준 상대경로(폴더는 /로 끝)를 쉼표로 여럿. 비우면 모두") String only,
+			@ToolParam(required = false, description = "보지 않을 파일. basePath 기준 상대경로나 파일 이름을 쉼표로 여럿. 이름만 주면 어느 폴더든 그 이름의 파일") String excludeFiles) {
 		if (basePath == null || basePath.isBlank() || !new File(basePath.trim()).isDirectory()) {
 			return this.fail("폴더가 없습니다: " + basePath);
 		}
@@ -306,9 +315,11 @@ public class FileSetTool {
 		boolean first = !(previous instanceof Map) || ((Map<?, ?>) previous).isEmpty();
 		List<String> changed = new ArrayList<>();
 		keepSelected(snapshot.keySet(), only);
+		dropExcluded(snapshot.keySet(), excludeFiles);
 		if (!first) {
 			Map<?, ?> before = new LinkedHashMap<>((Map<?, ?>) previous);
 			keepSelected(before.keySet(), only);
+			dropExcluded(before.keySet(), excludeFiles);
 			for (Map.Entry<String, String> entry : snapshot.entrySet()) {
 				Object old = before.get(entry.getKey());
 				if (old == null || !old.toString().equals(entry.getValue())) {
@@ -518,6 +529,25 @@ public class FileSetTool {
 		for (Iterator<?> it = paths.iterator(); it.hasNext();) {
 			if (!selected(String.valueOf(it.next()), only)) {
 				it.remove();
+			}
+		}
+	}
+
+	/** excludeFiles에 걸리는 경로를 뺍니다. /가 없는 값은 파일 이름이라 어느 폴더에 있든 걸립니다. */
+	private static void dropExcluded(Set<?> paths, String excludeFiles) {
+		if (excludeFiles == null || excludeFiles.isBlank()) {
+			return;
+		}
+		String[] items = excludeFiles.split(",");
+		for (Iterator<?> it = paths.iterator(); it.hasNext();) {
+			String path = String.valueOf(it.next());
+			String fileName = path.substring(path.lastIndexOf('/') + 1);
+			for (String item : items) {
+				String excluded = item.trim().replace('\\', '/');
+				if (excluded.indexOf('/') < 0 ? fileName.equals(excluded) : path.equals(excluded)) {
+					it.remove();
+					break;
+				}
 			}
 		}
 	}

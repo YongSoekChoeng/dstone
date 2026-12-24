@@ -20,6 +20,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   filterList   목록에서 조건에 맞는 항목만 고른다(forEach로 돌 목록을 만들 때)
  *   containsValue 목록에 그 값인 항목이 있으면 true, 없으면 false(routes로 길을 가를 때)
  *   mergeByKey   지난 목록에 이번 목록을 key로 겹쳐 쌓는다(이번에 다시 보지 않은 항목은 지난 것이 남는다)
+ *   countBy      목록의 항목 수를 필드 값별로 센다(문서 앞에 개수를 적을 때)
  *   addMissing   기대 목록에는 있는데 대상 목록에 없는 key마다 기본 항목을 더한다(빠진 것을 빈칸으로 두지 않고 채울 때)
  *   checkData    값을 서로 맞춰 본다(중복, 빠진 것, 파일이 있는지). Agent가 낸 데이터가 앞뒤가 맞는지 사람에게 보이기 전에 확인할 때
  *
@@ -188,6 +189,27 @@ public class DataTool {
 			@ToolParam(required = false, description = "더하는 항목에 적을 고정 필드(필드 → 값)") Map<String, Object> template,
 			@ToolParam(required = false, description = "기대 항목에서 옮겨 올 필드(대상필드 → 기대필드)") Map<String, Object> copy) {
 		return DataLogic.addMissing(list, expected, key, expectedKey, template, copy);
+	}
+
+	/**
+	 * <pre>
+	 * 목록의 항목을 필드 값별로 셉니다. 템플릿은 목록 길이를 셀 수 없어서, 개수를 적는 문서는 이 값을 먼저 만듭니다.
+	 * 돌려주는 값은 {total: 전체 수, by: {값: 수}}입니다. values에 적은 값은 하나도 없어도 0으로 나옵니다.
+	 * 필드가 비어 있는 항목은 total에만 셉니다.
+	 *
+	 * YAML 예:
+	 *   tool: countBy
+	 *   with: { list: "${state.results:}", field: result, values: [ PASS, FAIL ] }
+	 *   save: resultStats
+	 * </pre>
+	 */
+	@ReplaySafe
+	@Tool(description = "목록의 항목을 field 값별로 세어 {total, by: {값: 수}}를 돌려준다. values에 적은 값은 없어도 0으로 적는다. 목록이 비었으면 total은 0이다.")
+	public Map<String, Object> countBy(
+			@ToolParam(required = false, description = "셀 목록") List<Object> list,
+			@ToolParam(description = "값을 볼 필드(a.b처럼 안쪽도 됨)") String field,
+			@ToolParam(required = false, description = "없어도 0으로 적을 값들") List<String> values) {
+		return DataLogic.countBy(list, field, values);
 	}
 
 	/** 같은 것을 여러 번 판정한 목록에서 key마다 하나만 남깁니다(DataLogic.pickByKey). */

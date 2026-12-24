@@ -30,6 +30,11 @@ final class LineDiff {
 	 * @param after  지금 내용
 	 */
 	static String diff(String before, String after) {
+		return diff(before, after, CONTEXT);
+	}
+
+	/** diff(before, after)와 같고, 바뀐 줄 앞뒤로 보여 줄 줄 수(context)를 정합니다. */
+	static String diff(String before, String after, int context) {
 		String[] a = lines(before);
 		String[] b = lines(after);
 		int start = 0;
@@ -54,7 +59,7 @@ final class LineDiff {
 		List<char[]> ops = new ArrayList<char[]>();
 		List<String> texts = new ArrayList<String>();
 		List<int[]> numbers = new ArrayList<int[]>();
-		for (int i = Math.max(0, start - CONTEXT); i < start; i++) {
+		for (int i = Math.max(0, start - context); i < start; i++) {
 			add(ops, texts, numbers, ' ', a[i], i, i);
 		}
 		int n = endA - start;
@@ -81,18 +86,18 @@ final class LineDiff {
 				j++;
 			}
 		}
-		for (int k = endA; k < Math.min(a.length, endA + CONTEXT); k++) {
+		for (int k = endA; k < Math.min(a.length, endA + context); k++) {
 			add(ops, texts, numbers, ' ', a[k], k, endB + (k - endA));
 		}
-		return hunks(ops, texts, numbers);
+		return hunks(ops, texts, numbers, context);
 	}
 
-	/** 같은 줄이 CONTEXT*2보다 길게 이어지는 곳에서 덩어리를 나눠 @@ 머리를 붙입니다. */
-	private static String hunks(List<char[]> ops, List<String> texts, List<int[]> numbers) {
+	/** 같은 줄이 context*2보다 길게 이어지는 곳에서 덩어리를 나눠 @@ 머리를 붙입니다. */
+	private static String hunks(List<char[]> ops, List<String> texts, List<int[]> numbers, int context) {
 		StringBuilder out = new StringBuilder();
 		int index = 0;
 		while (index < ops.size()) {
-			while (index < ops.size() && ops.get(index)[0] == ' ' && !changeWithin(ops, index, CONTEXT)) {
+			while (index < ops.size() && ops.get(index)[0] == ' ' && !changeWithin(ops, index, context)) {
 				index++;
 			}
 			if (index >= ops.size()) {
@@ -104,7 +109,7 @@ final class LineDiff {
 			while (to < ops.size()) {
 				if (ops.get(to)[0] == ' ') {
 					sameRun++;
-					if (sameRun > CONTEXT * 2 && !changeWithin(ops, to, CONTEXT)) {
+					if (sameRun > context * 2 && !changeWithin(ops, to, context)) {
 						break;
 					}
 				} else {
@@ -112,7 +117,7 @@ final class LineDiff {
 				}
 				to++;
 			}
-			while (to > from && ops.get(to - 1)[0] == ' ' && !changeWithin(ops, to - 1, CONTEXT)) {
+			while (to > from && ops.get(to - 1)[0] == ' ' && !changeWithin(ops, to - 1, context)) {
 				to--;
 			}
 			int countA = 0;

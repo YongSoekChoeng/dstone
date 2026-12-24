@@ -39,6 +39,10 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *
  * 대상(about)과 종류(topic)를 글에서 어떻게 읽는지는 Workflow 정의가 정규식으로 넘깁니다. 이 Tool은 업무를 모릅니다.
  * 절에 표가 있으면 문서는 고치지 않습니다.
+ *
+ * items(원본 목록)를 넘기면 절 대신 그 목록을 합치고 문서는 읽지도 고치지도 않습니다(문서는 원본에서 따로 그립니다).
+ * items의 values(정해지는 값들)는 항목에 함께 저장합니다. 열린 항목은 새 값을 따르고, 닫힌 항목의 값은 바꾸지 않습니다.
+ * 사람이 직접 답하면 임시안의 값은 지우고, 그 뒤 임시안(provisional)이 아닌 항목이 적은 값을 받습니다.
  * </pre>
  */
 @AiTool(stepOnly = true)
@@ -58,7 +62,8 @@ public class DecisionSectionTool {
 
 	@ReplaySafe(read = { "filePath", "ledgerPath" }, write = { "filePath", "ledgerPath" })
 	@Tool(description = "마크다운 문서 filePath의 '결정 필요 사항' 절(heading)을 결정 목록 ledgerPath(JSON)와 맞춘다. 절의 항목을 목록에 합치고(같은 대상·종류는 하나), "
-		+ "항목 아래 '==>> 답' 줄과 history(승인 결정 목록)의 답을 반영한 뒤, 열린 항목은 그 절에 답한 항목은 confirmedHeading 절에 다시 그린다. 목록의 항목을 글로 돌려준다(omitOtherOpen이 true면 topics에 들지 않는 열린 항목은 뺀다). 문서가 없으면 목록만 돌려준다.")
+		+ "항목 아래 '==>> 답' 줄과 history(승인 결정 목록)의 답을 반영한 뒤, 열린 항목은 그 절에 답한 항목은 confirmedHeading 절에 다시 그린다. 목록의 항목을 글로 돌려준다(omitOtherOpen이 true면 topics에 들지 않는 열린 항목은 뺀다). 문서가 없으면 목록만 돌려준다. "
+		+ "items를 주면 절 대신 items를 합치고 문서는 읽지도 고치지도 않는다(filePath의 파일 이름은 항목이 나온 문서 이름으로 적는다).")
 	public String syncDecisions(
 			@ToolParam(description = "마크다운 문서의 절대경로") String filePath,
 			@ToolParam(description = "결정 목록 JSON 파일의 절대경로") String ledgerPath,
@@ -67,7 +72,8 @@ public class DecisionSectionTool {
 			@ToolParam(required = false, description = "승인 결정 목록 또는 그것을 푼 글(${decisions}). 각 결정의 의견(comment)에서 답을 읽는다. 아직 없으면 비운다") Object history,
 			@ToolParam(required = false, description = "항목 글에서 대상을 읽는 정규식(첫 묶음이 대상)") String aboutPattern,
 			@ToolParam(required = false, description = "{name, pattern, note} 목록. pattern이 맞으면 종류가 name이고 첫 묶음이 같은 질문을 가르는 값. note를 적으면 그 종류 항목의 첫 줄 끝에 붙인다") List<Map<String, Object>> topics,
-			@ToolParam(required = false, description = "true면 돌려주는 글에서 topics에 들지 않는 열린 항목(문서를 쓴 쪽의 임시안 등 사람이 정하지 않은 것)을 뺀다") Boolean omitOtherOpen) {
+			@ToolParam(required = false, description = "true면 돌려주는 글에서 topics에 들지 않는 열린 항목(문서를 쓴 쪽의 임시안 등 사람이 정하지 않은 것)을 뺀다") Boolean omitOtherOpen,
+			@ToolParam(required = false, description = "원본 항목 목록 {text, provisional?, values?, closedBy?}. 주면 문서의 절 대신 이것을 합친다. values는 정해지는 값들, closedBy는 이미 답이 난 근거") List<Object> items) {
 		if (ledgerPath == null || ledgerPath.isBlank() || filePath == null || filePath.isBlank()) {
 			return "실패: filePath와 ledgerPath가 필요합니다.";
 		}
@@ -85,7 +91,7 @@ public class DecisionSectionTool {
 		Keys keys = new Keys(aboutPattern, topics);
 		String document = new File(filePath.trim()).getName();
 		String contents = null;
-		if (new File(filePath.trim()).isFile()) {
+		if (items == null && new File(filePath.trim()).isFile()) {
 			contents = this.fileTool.readWholeFile(filePath, MAX_CHARS);
 			if (contents.startsWith("실패")) {
 				return contents;
@@ -106,8 +112,13 @@ public class DecisionSectionTool {
 			}
 			dropGone(ledger, document, present);
 		}
+		if (items != null) {
+			dropGone(ledger, document, mergeItems(ledger, keys, items, document));
+		}
+		Map<Object, Object> answered = answersOf(ledger);
 		// ${decisions}는 글로 풀려서 온다
 		applyAnswers(ledger, keys, history instanceof List ? (List<?>) history : history instanceof String ? DecisionText.parse((String) history) : null);
+		dropStaleValues(ledger, answered);
 
 		try {
 			String saved = this.fileTool.writeFile(ledgerPath, mapper.writeValueAsString(ledger));
@@ -188,6 +199,84 @@ public class DecisionSectionTool {
 			entry.remove("conflict");
 		}
 		return String.valueOf(entry.get("id"));
+	}
+
+	/** 원본 목록의 항목들을 목록에 합치고 그 id들을 돌려준다. 글(text)이 없는 항목은 건너뛴다 */
+	private static List<String> mergeItems(List<Map<String, Object>> ledger, Keys keys, List<Object> items, String document) {
+		List<String> present = new ArrayList<String>();
+		for (Object one : items) {
+			if (!(one instanceof Map)) {
+				continue;
+			}
+			Map<?, ?> item = (Map<?, ?>) one;
+			String text = textOf(item.get("text"));
+			if (text.isEmpty()) {
+				continue;
+			}
+			Object mark = item.get("provisional");
+			boolean provisional = mark != null && !"".equals(textOf(mark)) && !"false".equalsIgnoreCase(textOf(mark));
+			// 문서의 절에서 읽은 것과 같은 모양의 글로 만들어 같은 규칙(merge)으로 합친다
+			if (provisional) {
+				int end = text.indexOf('\n');
+				String first = end < 0 ? text : text.substring(0, end);
+				if (!first.contains("(임시안)")) {
+					text = first + " (임시안)" + (end < 0 ? "" : text.substring(end));
+				}
+				if (mark instanceof String && !"true".equalsIgnoreCase(textOf(mark))) {
+					text = text + "\n  - 임시안: " + textOf(mark);
+				}
+			}
+			String closedBy = textOf(item.get("closedBy"));
+			if (!closedBy.isEmpty()) {
+				text = text + "\n  ==>> " + closedBy;
+			}
+			String id = merge(ledger, keys, text, document);
+			present.add(id);
+			keepValues(byId(ledger, id), item.get("values"), provisional);
+		}
+		return present;
+	}
+
+	/** 항목의 values를 저장한다. 열린 항목은 새 값을 따르고, 닫힌 항목은 값이 없을 때만 채운다(직접 답한 항목에는 임시안 값을 넣지 않는다) */
+	private static void keepValues(Map<String, Object> entry, Object raw, boolean provisional) {
+		List<String> values = new ArrayList<String>();
+		List<?> list = raw instanceof List ? (List<?>) raw : raw == null ? new ArrayList<Object>() : List.of(raw);
+		for (Object value : list) {
+			if (!textOf(value).isEmpty()) {
+				values.add(textOf(value));
+			}
+		}
+		if ("열림".equals(entry.get("status"))) {
+			if (values.isEmpty()) {
+				entry.remove("values");
+			} else {
+				entry.put("values", values);
+			}
+		} else if (!values.isEmpty() && entry.get("values") == null && !("답함".equals(entry.get("status")) && provisional)) {
+			entry.put("values", values);
+		}
+	}
+
+	private static String textOf(Object value) {
+		return value == null ? "" : String.valueOf(value).strip();
+	}
+
+	/** id → 지금 적힌 답 */
+	private static Map<Object, Object> answersOf(List<Map<String, Object>> ledger) {
+		Map<Object, Object> answers = new LinkedHashMap<Object, Object>();
+		for (Map<String, Object> entry : ledger) {
+			answers.put(entry.get("id"), entry.get("answer"));
+		}
+		return answers;
+	}
+
+	/** 이번에 직접 답한 항목의 값은 임시안의 것이라 지운다 */
+	private static void dropStaleValues(List<Map<String, Object>> ledger, Map<Object, Object> before) {
+		for (Map<String, Object> entry : ledger) {
+			if ("답함".equals(entry.get("status")) && !String.valueOf(entry.get("answer")).equals(String.valueOf(before.get(entry.get("id"))))) {
+				entry.remove("values");
+			}
+		}
 	}
 
 	/** 항목 글 아래에 적힌 "==>> 답"입니다. 여러 줄이면 한 줄로 잇습니다. 없거나 비었으면 null */

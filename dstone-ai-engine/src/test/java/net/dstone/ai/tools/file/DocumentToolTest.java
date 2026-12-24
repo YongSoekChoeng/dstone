@@ -38,14 +38,14 @@ class DocumentToolTest {
 	void 확인할_때마다_적은_기록은_같은_id면_바뀌고_가져가면_비워진다() throws Exception {
 		FileTool fileTool = new FileTool();
 		String path = this.dir.resolve("run/records.json").toString();
-		fileTool.recordItem(path, Map.of("id", "B-01", "result", "FAIL"), null);
-		fileTool.recordItem(path, Map.of("id", "B-02", "result", "PASS"), null);
-		fileTool.recordItem(path, Map.of("id", "B-01", "result", "PASS"), null);
+		fileTool.recordItem(path, Map.of("id", "B-01", "result", "FAIL"), null, null);
+		fileTool.recordItem(path, Map.of("id", "B-02", "result", "PASS"), null, null);
+		fileTool.recordItem(path, Map.of("id", "B-01", "result", "PASS"), null, null);
 
 		assertThat(this.tool().takeRecords(path)).isEqualTo(List.of(Map.of("id", "B-01", "result", "PASS"), Map.of("id", "B-02", "result", "PASS")));
 		assertThat(Path.of(path)).doesNotExist();
 		assertThat(this.tool().takeRecords(path)).isEqualTo(List.of());
-		assertThat(fileTool.recordItem(path, Map.of("result", "PASS"), null)).startsWith("실패");
+		assertThat(fileTool.recordItem(path, Map.of("result", "PASS"), null, null)).startsWith("실패");
 	}
 
 	private static Map<String, Object> spec() {

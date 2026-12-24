@@ -124,4 +124,26 @@ public class FileSetToolChangesTest {
 		assertThat((List<?>) code.get("changed")).isEqualTo(List.of("ddl.md", "dev-resources/A.java"));
 	}
 
+	@Test
+	void excludeFiles에_적은_파일은_지난_스냅샷에_있어도_보지_않는다() throws Exception {
+		FileSetTool tool = new FileSetTool();
+		Path work = Files.createDirectories(this.dir.resolve("work"));
+		Path sub = Files.createDirectories(work.resolve("sub"));
+		Files.writeString(work.resolve("a.txt"), "1");
+		Files.writeString(work.resolve("report.md"), "1");
+		Files.writeString(sub.resolve("report.md"), "1");
+		Files.writeString(sub.resolve("keep.txt"), "1");
+		Map<String, Object> first = tool.fileChanges(work.toString(), null, null);
+
+		Files.writeString(work.resolve("report.md"), "2");
+		Files.writeString(sub.resolve("report.md"), "2");
+		Files.writeString(sub.resolve("keep.txt"), "2");
+		Map<String, Object> byName = tool.fileChanges(work.toString(), first.get("snapshot"), null, null, null, "report.md");
+		assertThat(byName.get("changed")).isEqualTo(List.of("sub/keep.txt"));
+		assertThat(((Map<?, ?>) byName.get("snapshot")).containsKey("sub/report.md")).isFalse();
+
+		Map<String, Object> byPath = tool.fileChanges(work.toString(), first.get("snapshot"), null, null, null, "sub/report.md, sub/keep.txt");
+		assertThat(byPath.get("changed")).isEqualTo(List.of("report.md"));
+	}
+
 }
