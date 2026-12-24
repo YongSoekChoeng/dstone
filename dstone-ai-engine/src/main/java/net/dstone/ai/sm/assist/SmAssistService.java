@@ -329,6 +329,15 @@ public class SmAssistService extends BaseObject {
 		}
 		int first = text.indexOf(before);
 		if (first < 0) {
+			// 코드의 들여쓰기 탭을 모델이 두 글자(\t)로 적어 보내는 일이 있다. 그렇게 바꾸면 정확히 한 곳에 맞을 때만 받아 준다.
+			String[] tabbed = withTabEscapes(text, before, after);
+			if (tabbed != null) {
+				before = tabbed[0];
+				after = tabbed[1];
+				first = text.indexOf(before);
+			}
+		}
+		if (first < 0) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "문서에서 바꿀 곳을 찾지 못했습니다. 그사이 문서가 바뀌었을 수 있습니다. 도우미에게 다시 물어 주십시오.");
 		}
 		if (text.indexOf(before, first + 1) >= 0) {
@@ -336,6 +345,27 @@ public class SmAssistService extends BaseObject {
 		}
 		String changed = text.substring(0, first) + after + text.substring(first + before.length());
 		this.fileService.save(scene.executionId, path, changed, content.hash());
+	}
+
+	/**
+	 * <pre>
+	 * before가 문서에 없을 때, 글자 그대로 적힌 \t(역슬래시와 t 두 글자)를 실제 탭으로 바꾼 꼴이 문서에 정확히 한 곳 있으면
+	 * 그 before와 같은 규칙으로 바꾼 after를 돌려줍니다. 아니면 null입니다.
+	 *
+	 * 왜 필요한가: 코드를 옮겨 적은 문서는 들여쓰기가 실제 탭인데, 모델은 탭을 그대로 내보내면 답 전체를 읽지 못해 \t 두 글자로 적곤 합니다.
+	 * 그러면 before가 문서와 달라 반영이 거절됩니다. 바꾼 꼴이 한 곳에만 맞을 때만 받아서, 엉뚱한 곳을 고치지 않게 합니다.
+	 * </pre>
+	 */
+	static String[] withTabEscapes(String text, String before, String after) {
+		if (before == null || !before.contains("\\t")) {
+			return null;
+		}
+		String tabbedBefore = before.replace("\\t", "\t");
+		int first = text.indexOf(tabbedBefore);
+		if (first < 0 || text.indexOf(tabbedBefore, first + 1) >= 0) {
+			return null;
+		}
+		return new String[] { tabbedBefore, after == null ? "" : after.replace("\\t", "\t") };
 	}
 
 	/**
