@@ -407,6 +407,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		// PASS 판정 다시 보기(step169~173)는 sm-verdict-review 시험이 맡는다
 		flow.jumpTo("step124");
 		flow.step("step124");
+		flow.jumpTo("step36");
 		flow.step("step36");
 		assertThat(flow.currentStepId()).isEqualTo("step19");
 
@@ -414,6 +415,30 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step16");
 		assertThat(flow.currentStepId()).isEqualTo("step65");
 		assertThat(flow.state("verificationAll")).isNull();
+	}
+
+	/** 검증 결과는 요청 폴더에 원본(JSON)과 사람이 읽는 문서로 남습니다(4.22.0). */
+	@Test
+	void 검증_결과는_원본과_문서로_남는다() throws Exception {
+		Path folder = Files.createDirectories(this.workDir.resolve("20261122-2300"));
+		WorkflowStepper flow = this.atStep("step188");
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
+		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "when", "저장할 때", "examples", List.of(Map.of("id", "B-01-예1", "case", "경계"))))));
+		flow.put("regressionTargets", List.of(Map.of("id", "회귀-C-01", "title", "SomeController")));
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "PASS", "observed", "화면", "expected", "저장된다"),
+			Map.of("id", "B-01-예1", "result", "PASS", "observed", "코드만", "expected", "막힌다"),
+			Map.of("id", "회귀-C-01", "result", "BLOCKED", "task", "회귀 확인", "blockedReason", "데이터 없음")));
+		for (String step : List.of("step188", "step189", "step190", "step191", "step192", "step193", "step194")) {
+			flow.step(step);
+		}
+
+		assertThat(flow.currentStepId()).isEqualTo("step36");
+		assertThat(Files.readString(folder.resolve("05.verification.json"), StandardCharsets.UTF_8)).contains("회귀-C-01");
+		String document = Files.readString(folder.resolve("05.verification.md"), StandardCharsets.UTF_8);
+		assertThat(document).contains("| 3 | 2 | 0 | 1 |", "FAIL로 판정한 기준은 없습니다.",
+			"- B-01-예1(경계): PASS (코드만)", "- 회귀-C-01(SomeController): BLOCKED - 데이터 없음",
+			"### B-01(저장할 때): PASS (화면)", "- 확인한 것: 회귀 확인");
+		assertThat(document).doesNotContain("{{");
 	}
 
 	/** 마지막 답에서 빠진 기준도 확인할 때 적어 둔 기록이 있으면 남고, 기록 파일은 가져가면서 비웁니다(4.6.0). */
@@ -470,8 +495,10 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 			Map.of("id", "B-02", "result", "PASS", "observed", "코드만"),
 			Map.of("id", "B-03", "result", "BLOCKED", "observed", "화면")));
 		flow.step("step124");
-		assertThat(flow.currentStepId()).isEqualTo("step36");
+		assertThat(flow.currentStepId()).isEqualTo("step188");
 		assertThat(this.lastHistory(flow, "step124").success()).isTrue();
+		// 문서를 만드는 step188~194는 검증_결과는_원본과_문서로_남는다 시험이 본다
+		flow.jumpTo("step36");
 		flow.step("step36");
 		flow.step("step19");
 

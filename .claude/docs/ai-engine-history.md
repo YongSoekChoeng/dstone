@@ -274,6 +274,10 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - sm-workflow 4.19.1: 지운 Workflow를 가리키던 머리 주석만 고침.
 - 같은 날 이어서(시험에서만 쓰던 사본과 안 부르던 Tool): 지운 사본은 `AgentRegistry.isAllowed`(시험은 `isAllowedIn`으로), `DataLogic.check`(시험은 `checkAll`+`checkResult`로), `SandboxPaths.shift`(시험은 `shiftRaw`로), `SandboxArtifact.unguarded`와 WAR 안 클래스·Oracle 스위치 훑기(시험은 풀린 lib 폴더에 `unguardedJars`로). 시험이 보던 경우는 그대로 옮겼다. 지운 Tool은 `FileSetTool.readItemFiles`, `DataTool.countUp`(step의 `limit`이 대신함, 계산은 `DataLogic.countUp`이 엔진 안에서 계속 씀), `DateTimeTool.getToDate`. 정의·`application.yml`에서 부르는 곳이 없음을 지우기 직전에 다시 확인했다.
 
+## 2026-12-24 sm-workflow 4.22.0 — 동작 검증 결과를 요청 폴더에 문서로
+- 검증 Agent가 적는 기록 파일은 `takeRecords`(step163)가 읽고 지워서 요청 폴더에 결과가 남지 않았고, 사람이 읽을 결과 문서도 없었다. `확인 안 된 것 모으기`(step124) 뒤에 step188~194를 더해 `05.verification.json`(누적 결과 그대로)과 `05.verification.md`를 만든다. 개수는 새 범용 Tool `countBy`, ID 이름은 `labelIds`로 붙인다. 만들다 실패해도 검증 흐름은 그대로다.
+- 두 파일이 다음 회차의 바뀐 파일 확인(step40)에 섞이면 상한이 있는 diff에서 코드가 밀린다. `fileChanges`에 범용 인자 `excludeFiles`를 더해 step40에서 뺐다. 디자이너 배치에도 step188~194를 넣었다.
+
 ## 2026-12-24 sm-workflow 4.21.1 (동작 변화 없음)
 - 4.19.2에서 빠졌던 영향도 분석 승인(step09)의 [영향도 수정]·[영향도 재분석]·[요구사항 수정] 카드에도 언제 고르는지와 누가 이어받는지 설명을 더했다. 셋 다 이 승인으로 돌아와 설계자가 다시 확인하고, 현업에게는 가지 않는다.
 - 리뷰 불통과 처리(step06)는 카드 설명이 하나도 없었다. 네 카드 모두에 더했다. [중지]·[실패] 카드 설명은 모든 승인에서 같은 문장으로 맞췄다. 이제 모든 승인의 모든 결정에 `hints`가 있다.

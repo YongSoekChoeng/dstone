@@ -543,6 +543,34 @@
     "STOP" : {
       "x" : 2934,
       "y" : 1744
+    },
+    "step188" : {
+      "x" : 2358,
+      "y" : 1344
+    },
+    "step189" : {
+      "x" : 2358,
+      "y" : 1430
+    },
+    "step190" : {
+      "x" : 2358,
+      "y" : 1516
+    },
+    "step191" : {
+      "x" : 2358,
+      "y" : 1602
+    },
+    "step192" : {
+      "x" : 2358,
+      "y" : 1688
+    },
+    "step193" : {
+      "x" : 2358,
+      "y" : 1774
+    },
+    "step194" : {
+      "x" : 2358,
+      "y" : 1860
     }
   },
   "edges" : {
@@ -1695,19 +1723,12 @@
       "x" : 2572,
       "y" : 1283
     } ],
-    "step124|next|" : [ {
-      "x" : 2652,
-      "y" : 1283
-    }, {
-      "x" : 2652,
-      "y" : 141
-    } ],
     "step124|onFailure|" : [ {
-      "x" : 2652,
+      "x" : 2572,
       "y" : 1283
     }, {
-      "x" : 2652,
-      "y" : 141
+      "x" : 2572,
+      "y" : 1369
     } ],
     "step36|onFailure|" : [ {
       "x" : 2890,
@@ -2066,6 +2087,62 @@
     }, {
       "x" : 2006,
       "y" : 1799
+    } ],
+    "step188|onFailure|" : [ {
+      "x" : 2652,
+      "y" : 1369
+    }, {
+      "x" : 2652,
+      "y" : 141
+    } ],
+    "step189|onFailure|" : [ {
+      "x" : 2652,
+      "y" : 1455
+    }, {
+      "x" : 2652,
+      "y" : 141
+    } ],
+    "step190|onFailure|" : [ {
+      "x" : 2652,
+      "y" : 1541
+    }, {
+      "x" : 2652,
+      "y" : 141
+    } ],
+    "step191|onFailure|" : [ {
+      "x" : 2652,
+      "y" : 1627
+    }, {
+      "x" : 2652,
+      "y" : 141
+    } ],
+    "step192|onFailure|" : [ {
+      "x" : 2652,
+      "y" : 1713
+    }, {
+      "x" : 2652,
+      "y" : 141
+    } ],
+    "step193|onFailure|" : [ {
+      "x" : 2652,
+      "y" : 1799
+    }, {
+      "x" : 2652,
+      "y" : 141
+    } ],
+    "step194|next|" : [ {
+      "x" : 2652,
+      "y" : 1885
+    }, {
+      "x" : 2652,
+      "y" : 141
+    } ],
+    "step194|onFailure|" : [ {
+      "x" : 2652,
+      "y" : 1885
+    }, {
+      "x" : 2652,
+      "y" : 141
     } ]
   },
   "ports" : {
@@ -3002,12 +3079,12 @@
       "target" : "right"
     },
     "step124|next|" : {
-      "source" : "right",
-      "target" : "left"
+      "source" : "out",
+      "target" : "in"
     },
     "step124|onFailure|" : {
       "source" : "right",
-      "target" : "left"
+      "target" : "right"
     },
     "step36|onFailure|" : {
       "source" : "right",
@@ -3268,6 +3345,62 @@
     "step77|onFailure|" : {
       "source" : "left",
       "target" : "right"
+    },
+    "step188|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step188|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step189|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step189|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step190|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step190|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step191|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step191|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step192|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step192|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step193|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step193|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step194|next|" : {
+      "source" : "right",
+      "target" : "left"
+    },
+    "step194|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
     }
   },
   "groups" : [ {
@@ -3325,7 +3458,7 @@
   }, {
     "title" : "[개발자] 판정 정리",
     "color" : "blue",
-    "steps" : [ "step62", "step163", "step156", "step164", "step182", "step183", "step184", "step187", "step169", "step170", "step171", "step172", "step173", "step124" ]
+    "steps" : [ "step62", "step163", "step156", "step164", "step182", "step183", "step184", "step187", "step169", "step170", "step171", "step172", "step173", "step124", "step188", "step189", "step190", "step191", "step192", "step193", "step194" ]
   }, {
     "title" : "[개발자] 실패 처리·변경 검토",
     "color" : "blue",

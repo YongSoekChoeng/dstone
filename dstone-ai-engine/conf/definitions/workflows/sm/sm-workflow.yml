@@ -35,6 +35,7 @@
 #   13 [개발자] 동작 검증   지난 회차 확인용 재료 읽기(step176) → 회귀만 후보를 확인 대상으로 만들어 행동에 잇기(step185, 186) → 동작 검증(행동별 step35, 나머지 step174, 답 잇기 step175) → 이번 회차 재료 적기(step178)
 #   14 [개발자] 판정 정리   결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 판정 없는 기준 채우기(step182~184, 187)
 #                → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124)
+#                → 검증 결과 원본 저장·문서 그리기(step188~194: 05.verification.json·05.verification.md)
 #   15 [개발자] 실패 처리·변경 검토  FAIL 확인(step36), 기동 실패 원인 확인(step30) → 변경 검토: 재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #                구간 끝: 자동 수정(step34)과 코드를 바꿨는지 확인(step162)
 #   16 [개발자] 개발완료 승인  개발 승인(step19). [승인]이면 끝. 나중에 현업의 전체 완료 승인 step을 이 뒤에 붙일 수 있습니다
@@ -248,6 +249,7 @@
 #
 # [작업 폴더] "입력 폴더/실행 시각(yyyyMMdd-HHmm)"입니다. settings.startTime이 첫 step 전에 시각을 state.now에 넣습니다.
 #
+# 4.22.0(2026-12-24): 동작 검증 결과를 요청 폴더에 05.verification.json과 사람이 읽는 05.verification.md로 남긴다(step188~194). 검증 흐름은 그대로다.
 # 4.21.1(2026-12-24): 동작 변화 없음: 영향도 분석 승인(step09)의 [영향도 수정]·[영향도 재분석]·[요구사항 수정], 리뷰 불통과 처리(step06)의 모든 카드에 언제 고르는지와 누가 이어받는지 설명을 더하고, [중지]·[실패] 카드 설명을 모든 승인에서 같은 문장으로 맞춤
 # 4.21.0(2026-12-23): 승인의 [중지]가 실행을 실패(FAIL)가 아니라 종료(STOP)로 끝낸다.
 # 4.19.1(2026-12-22): 동작 변화 없음: 쓰지 않는 Workflow(sm-scenario-run)를 가리키던 머리 주석만 고침
@@ -256,7 +258,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.21.1
+version: 4.22.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2374,6 +2376,170 @@ steps:
           message: 확인하지 못한 기준(BLOCKED, 이유는 검증 결과에)
           notice: true
     save: verifyGaps
+    next: step188
+    onFailure: step188
+
+  # 검증 결과를 요청 폴더에 남깁니다(4.22.0). 검증 중 적는 기록 파일은 step163(takeRecords)이 가져가며 지워서, 폴더에는 결과가 남지 않았습니다.
+  # 05.verification.json은 누적 결과 그대로이고, 05.verification.md는 사람이 읽을 문서라 step194가 그립니다(직접 고치지 않습니다).
+  # 이 구간(step188~194)은 문서만 만듭니다. 어느 step이 실패해도 검증 흐름은 그대로 step36으로 갑니다.
+  - id: step188
+    name: 14-15-검증 결과 원본 저장
+    type: TOOL
+    tool: writeJson
+    with:
+      filePath: ${input}/${state.now}/05.verification.json
+      data: ${state.verificationAll}
+    next: step189
+    onFailure: step36
+
+  # 문서에서 ID 옆에 붙일 이름 사전입니다. 행동은 '언제', 예시는 '사례', 회귀 확인 대상은 후보 이름을 씁니다. 사전에 없는 ID는 ID만 적습니다.
+  - id: step189
+    name: 14-16-검증 문서에 붙일 ID 이름 모으기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.spec.behaviors:}
+          fields:
+            id: id
+            name: when
+        - list: ${state.spec.behaviors:}
+          pick: examples
+          spread: true
+          fields:
+            id: id
+            name: case
+        - list: ${state.regressionTargets:}
+          fields:
+            id: id
+            name: title
+    save: verificationNames
+    next: step190
+    onFailure: step36
+
+  - id: step190
+    name: 14-17-검증 결과에 ID 이름 붙이기
+    type: TOOL
+    tool: labelIds
+    with:
+      items: ${state.verificationAll}
+      field: id
+      dictionary: ${state.verificationNames:}
+      outField: label
+    save: verificationView
+    next: step191
+    onFailure: step36
+
+  - id: step191
+    name: 14-18-검증 결과 개수 세기
+    type: TOOL
+    tool: countBy
+    with:
+      list: ${state.verificationView}
+      field: result
+      values:
+        - PASS
+        - FAIL
+        - BLOCKED
+    save: verificationStats
+    next: step192
+    onFailure: step36
+
+  - id: step192
+    name: 14-19-FAIL 기준 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.verificationView}
+      where:
+        result: FAIL
+    save: verificationFails
+    next: step193
+    onFailure: step36
+
+  - id: step193
+    name: 14-20-확인 안 된 기준 고르기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.verificationView}
+          where:
+            result: BLOCKED
+        - list: ${state.verificationView}
+          where:
+            observed: 코드만
+          whereNot:
+            result: BLOCKED
+    save: verificationUnchecked
+    next: step194
+    onFailure: step36
+
+  - id: step194
+    name: 14-21-동작 검증 결과 문서 그리기
+    type: TOOL
+    tool: renderTemplate
+    with:
+      data:
+        stats: ${state.verificationStats}
+        fails: ${state.verificationFails}
+        unchecked: ${state.verificationUnchecked}
+        items: ${state.verificationView}
+      outputFile: ${input}/${state.now}/05.verification.md
+      template: |
+        # 동작 검증 결과
+
+        개발한 결과를 확인한 기록입니다. 기준마다 마지막 판정만 적습니다.
+
+        ## 한눈에
+
+        | 전체 | PASS(통과) | FAIL(실패) | BLOCKED(확인 못 함) |
+        |---|---|---|---|
+        | {{stats.total}} | {{stats.by.PASS}} | {{stats.by.FAIL}} | {{stats.by.BLOCKED}} |
+
+        {{#fails}}
+        - FAIL: {{label}}
+        {{/fails}}
+        {{^fails}}
+        - FAIL로 판정한 기준은 없습니다.
+        {{/fails}}
+
+        ## 확인 안 된 것
+
+        확인하지 못했거나, 실행해 보지 않고 코드만 읽어 판정한 기준입니다. 승인하기 전에 직접 확인해 주세요.
+
+        {{#unchecked}}
+        - {{label}}: {{result}}{{#observed}} ({{observed}}){{/observed}}{{#blockedReason}} - {{blockedReason}}{{/blockedReason}}
+        {{#remedy}}
+          - 필요한 조치: {{remedy}}
+        {{/remedy}}
+        {{/unchecked}}
+        {{^unchecked}}
+        - 없습니다.
+        {{/unchecked}}
+
+        ## 기준별 결과
+
+        괄호 안은 확인한 방법(화면, 응답·DB 조회, 코드만)입니다.
+
+        {{#items}}
+        ### {{label}}: {{result}}{{#observed}} ({{observed}}){{/observed}}{{#carried}}, 지난 회차 판정{{/carried}}
+
+        - 확인한 것: {{#expected}}{{expected}}{{/expected}}{{^expected}}{{task}}{{/expected}}
+        {{#evidence}}
+        - 본 것: {{evidence}}
+        {{/evidence}}
+        {{#blockedReason}}
+        - 확인하지 못한 이유: {{blockedReason}}
+        {{/blockedReason}}
+        {{#remedy}}
+        - 필요한 조치: {{remedy}}
+        {{/remedy}}
+        {{#steps}}
+        - 확인한 순서: {{steps}}
+        {{/steps}}
+
+        {{/items}}
     next: step36
     onFailure: step36
 
@@ -2487,6 +2653,8 @@ steps:
       basePath: ${input}/${state.now}
       previous: ${state.workChanges.snapshot:}
       excludeDirs: compile-check
+      # 검증 결과 문서(step188, step194)는 보고용이라 바뀐 파일로 치지 않습니다. 치면 다음 회차의 diff(상한 있음)에서 코드가 뒤로 밀립니다.
+      excludeFiles: 05.verification.json, 05.verification.md
       copyDir: ${input}/.work-copy/${state.now}
     save: workChanges
     next: step29
@@ -3054,6 +3222,11 @@ state:
   sideEffectScope: 전에 하지 않던 처리를 하거나, 하던 처리를 하지 않거나, 기존 처리의 일을 빠뜨린 경우의 안내(step128). 개발완료 승인 화면에 보인다
   sideEffectContent: 요청에 없이 처리 내용이 달라진 경우의 안내(step129). 개발완료 승인 화면에 보인다
   sideEffectError: 요청하지 않은 동작 변화를 확인하지 못한 사유(step126·127의 실패, 또는 step131). 개발완료 승인 화면에 보인다
+  verificationNames: 검증 결과 문서에서 ID 옆에 붙일 이름 사전({id, name}, step189)
+  verificationView: verificationAll에 ID 이름(label)을 붙인 문서용 목록(step190)
+  verificationStats: 검증 결과 개수({total, by}, step191)
+  verificationFails: 문서 앞에 보일 FAIL 기준(step192)
+  verificationUnchecked: 문서 앞에 보일 확인 안 된 기준(BLOCKED와 코드만 읽고 판정한 것, step193)
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)
   impactCandidatesError: 변경 대상 표를 읽거나 영향 후보를 모으지 못한 이유(step98, 99)

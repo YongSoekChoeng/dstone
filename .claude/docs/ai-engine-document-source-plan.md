@@ -1,0 +1,297 @@
+# SM 산출물을 원본(JSON)과 사람용 문서로 나누기 — 설계와 실행 계획 (2026-12-24)
+
+상태: **설계 끝, 구현 전.** 설계 Opus · 구현 Sonnet. 이어서 할 때 이 문서를 먼저 읽고, 맨 끝 "진행 기록"에 적는다.
+
+## 1. 왜 바꾸나
+
+### 1.1 본 것 (2026-12-24, Windows 실행 두 개)
+
+`REQ-20261223-001/20261224-0800`(영향도·설계 승인까지)과 `REQ-20261222-001`의 실행 `1613b608`(개발·동작 검증까지)의 산출물을 사람이 읽는 눈으로 판정했다.
+
+| 문서 | 판정 | 걸린 것 |
+|---|---|---|
+| 요청서 `00.request.md` | 쉬움 | 기본안 문장의 따옴표 겹침 |
+| 요구 명세 `01.customer_requirement.md` | 쉬운 편 | 답이 난 질문이 남음 |
+| 본뜰 기능의 코드 `02-1.reference-code.md` | 개발자에게 쉬움 | - |
+| 영향도분석서 `02.impact.md` | 보통 | 절대경로, ID만 나열, 엔진 말투(`arch1`, `history [2]`, `==>>`, `instruction`), 구분 표와 변경 대상의 어긋남 |
+| 영향 후보 `02-3.impact-candidates.md` | 어려움 | 패키지 전체 이름이 이어진 "닿은 길", 풀이 없는 거리·신뢰도, 서버 오류 문장 |
+| 영향 후보 판정 `02-4.impact-judgement.md` | 보통 | 이유 칸이 메소드 이름으로 가득한 문단, `changes`·`pass-through` |
+| 설계서 `03-1.design.md` | 어려움 | 코드 30줄 넘게 표 칸에 `<br>`로 이음, 가상 사례 값(C-1001) 그대로 |
+| 태스크아이템 `03-2.taskitems.md` | 어려움 | 내용 없이 "설계서 몇 줄" 가리킴, 칸마다 절대경로 넷 |
+| DDL `03-3.ddl(데이터베이스).md` | 아주 쉬움 | - |
+| 테스트 시나리오 `03-4.testscenario.md` | 보통 | 확인할 것에 코드 설명, `dataWarning`·`noop`, 행동 ID가 틀린 줄(10번째 줄 `B-05-예1`인데 내용은 `B-08-예2`) |
+| 결정 항목 `decisions.json`(화면에 보임) | 어긋남 | D-01 임시안 이름 `PAY_SUSP_NTFC_DD`/`PAY_SUSP_RSN`을 "기본안대로" 확정했는데 설계서·DDL은 `SUSD_NTF_DD`/`SUSD_RSN` |
+| 동작 검증 기록 `verification-records.json` | 보통 | `observed`가 16건 모두 `화면`, 컬럼 이름과 코드 값 위주의 근거, `replayChecks 13단계`, 기준이 바뀐 지난 PASS가 그대로 남음, 요청 폴더에 남지 않음(`takeRecords`가 읽고 지운다) |
+
+### 1.2 뿌리
+
+영향도분석서·설계서·태스크아이템은 Agent가 마크다운으로 직접 쓰고(`writeFile`/`appendFile`/`editFileTexts`), 뒤 step과 Tool이 같은 파일을 읽는다(`readMarkdownTable`, `readMarkdownSection`, `checkDocuments`의 `cellsOf`, `syncDecisions`의 절 읽기). 한 파일이 **기계 입력**과 **사람이 승인할 문서**를 함께 맡으니 기계 쪽 요구(절대경로, 코드 원문을 칸에, 엔진 표시)가 늘 이긴다.
+
+그 결과 사람이 읽기 어렵고, 마크다운 형식을 지키느라 생기는 고치기 고리도 있다. step50 `fix`(86-설계 문서 형식 고치기)의 지시 대부분이 닫히지 않은 코드 블록, 칸 수 어긋남, 크기 초과다. 문서끼리 어긋남(결정과 설계, 시나리오 줄과 근거)도 글끼리라 기계로 잡을 수 없다.
+
+### 1.3 이미 맞는 모양
+
+요구 명세가 본보기다. `sm-requirement-analyze-agent`가 출력 스키마로 답하고 → step88 `writeJson`이 `01.customer_requirement.json`에 저장 → step92 `renderTemplate`이 사람용 `01.customer_requirement.md`를 그린다. 고칠 때도 원본을 고치고 다시 그린다. 테스트 시나리오(`state.scenario` → step151)와 영향 후보 판정(step102)도 그리기는 이미 이렇게 한다.
+
+## 2. 목표 구조
+
+**원칙: 원본은 기계가, 문서는 원본에서 그린다.**
+
+- 원본: 작업 폴더의 `*.json`. Agent는 원본에만 쓴다. 뒤 step·Tool·Agent의 정밀 입력도 원본이다.
+- 사람용 문서: 같은 이름의 `*.md`. `renderTemplate`만 쓴다. 사람도 Agent도 고치지 않는다. 고칠 때는 원본을 고치고 다시 그린다.
+- 다시 그리기는 결정적이다. 같은 원본이면 같은 문서다. 그래서 기준 사본 비교(`diffFiles`)는 그린 문서끼리 비교해도 된다.
+
+### 2.1 문서별 적용 (모든 산출물)
+
+| 문서 | 지금 | 바뀐 뒤 원본 | 할 일 |
+|---|---|---|---|
+| 요청서 `00.request.md` | DB → `SmDocumentWriter` | 그대로(DB) | 그리기 규칙만: 기본안 따옴표 |
+| 요구 명세 | JSON → 그림 | 그대로 | 그리기 규칙만: 답이 난 질문 처리, ID 이름 |
+| 본뜰 기능의 코드 `02-1` | Tool이 모아 씀 | 그대로 | 그리기 규칙만: 경로 상대화 |
+| 영향도분석서 `02` | Agent가 md | `02.impact.json` | 원본화(가장 큼) |
+| 영향 후보 `02-3` | Tool이 md | 후보 목록은 이미 state | 사람용은 요약만, 상세는 판정 Agent 입력 전용 |
+| 영향 후보 판정 `02-4` | state → 그림 | 그대로 | 그리기 규칙만: 이유 한 줄 + 근거 위치 |
+| 설계서 `03-1` | Agent가 md | `03-1.design.json` | 원본화 |
+| 태스크아이템 `03-2` | Agent가 md | `03-2.taskitems.json` | 원본화(가장 작음, 먼저) |
+| DDL `03-3` | Agent가 md | 설계 원본의 `ddl` 칸 | 설계서 원본에서 함께 그림 |
+| 테스트 시나리오 `03-4` | state → 그림 → **md를 다시 읽음**(step152) | `03-4.testscenario.json` | 원본 저장, step152를 원본 읽기로, 줄 검사 |
+| 결정 항목 `decisions.json` | 원본(Tool이 md 절에서 합침) | 그대로 | 들어오는 길만 바꿈(원본 문서의 `decisions` 목록에서), 확정 값 칸 |
+| 동작 검증 기록 | 원본(JSON) → state, 파일은 지움 | 그대로 | 사람용 `05.verification.md` 새로 그림 |
+| 개발 코드 `dev-resources/` | 코드 | 그대로 | 대상 아님(코드 주석 규칙은 Agent Skill 몫) |
+
+## 3. 엔진에 더할 범용 부품
+
+전부 범용이다. 특정 Workflow·문서·업무의 낱말을 Tool·주석·설명에 쓰지 않는다. 문서 모양(스키마, 템플릿, 검사 규칙)은 Workflow 정의에 둔다.
+
+### 3.1 원본에 쓰는 Tool (`tools.file`, `@ReplaySafe(write = {"filePath"})`)
+
+`FileTool.recordItem`을 넓히고 둘을 더한다.
+
+| Tool | 하는 일 |
+|---|---|
+| `recordItem(filePath, item, key?, list?)` | `list`가 있으면 파일을 객체로 보고 그 이름의 목록에 넣거나 바꾼다. 없으면 지금처럼 파일 전체가 목록이다(하위 호환) |
+| `removeItem(filePath, keyValue, key?, list?)` | 목록에서 항목 하나를 뺀다 |
+| `setFields(filePath, fields)` | 객체 파일의 목록이 아닌 칸(요약 같은 것)을 쓴다 |
+
+- Agent는 항목을 하나 정할 때마다 바로 적는다. 긴 문서를 한 번에 쓰다 출력 한도에 걸려 다 잃는 일이 없다(지금 `document-writing` Skill이 writeFile/appendFile 나누기로 막는 것).
+- 코드처럼 긴 값도 Tool 인자는 이미 JSON으로 전달되므로 지금 `writeFile`의 `fileContents`와 위험이 같다.
+
+### 3.2 원본 검사 Tool
+
+| Tool | 하는 일 |
+|---|---|
+| `checkJson(filePath, schema)` | Picoschema(엔진이 Agent 출력 검사에 쓰는 것 재사용)로 원본을 검사해 `{route: ok|problem, problems[]}`를 돌려준다. 마크다운 형식 검사를 대신한다 |
+| `checkLinks(sources, rules)` | 원본끼리 참조를 맞춘다. 규칙 = `{from: 문서.목록[].칸, to: 문서.목록[].칸, kind: exists|equals|contains, message}`. 예: 설계 변경의 행동 ID가 명세에 있는가, 시나리오 줄의 행동 ID가 근거의 행동과 같은가, 확정한 결정의 값이 설계 원본에 들어 있는가 |
+
+### 3.3 그리기 전 준비 Tool
+
+`MarkdownTemplate`은 지금 원칙(조건식·계산 없음, 앞 TOOL step이 고른다)을 지킨다. 그래서 표시용 값은 그리기 전 TOOL step이 만든다.
+
+| Tool | 하는 일 |
+|---|---|
+| `labelIds(items, field, dictionary, idField?, nameField?, outField)` | 항목의 ID 칸(글자 하나 또는 목록)을 `B-10(이미 정지된 계약 재등록 차단)`처럼 이름 붙인 글로 만들어 `outField`에 넣는다. 사전은 다른 원본의 목록 |
+| `diffPairs(items, beforeField, afterField, outField, context?)` | 항목마다 변경 전·후로 unified diff 글을 만든다. LLM이 diff를 쓰지 않는다 |
+| `relativePaths(items, field, root, outField?)` | 절대경로를 루트 기준 상대경로로 바꾼다(옛 원본·Tool 결과용. 새 원본은 처음부터 상대경로) |
+
+### 3.4 경로 규칙
+
+- 원본의 파일 경로는 **기준 소스 루트 기준 상대경로**(`/` 구분)로 저장한다.
+- 파일을 여는 Agent·Tool에는 `source_dir`(이미 모든 해당 Agent 입력에 있음)를 함께 준다. 절대경로가 필요한 Tool 인자는 Agent가 `source_dir` + 상대경로로 만든다. 지금 `03-2`의 절대경로는 개발 Agent가 `source_dir`로 다시 계산하고 있어 바꿔도 동작이 같아야 한다 — 태스크아이템 단계에서 확인한다.
+
+### 3.5 사람용 문서 그리기 규칙 (모든 템플릿 공통)
+
+1. 맨 위에 "한눈에": 개수와 결론(고칠 파일 수, 새 API 수, 판정 결과 분포, 열린 결정 수). 원본에서 센다(`countBy` 같은 기존 Tool이 없으면 3.3에 하나 더).
+2. ID는 처음 나올 때 이름을 붙인다(`labelIds`). ID만 나열한 칸을 두지 않는다.
+3. 코드는 표 밖. 표에는 파일·위치·이유·행동만, 그 아래 파일마다 diff 코드 블록.
+4. 경로는 상대경로.
+5. 엔진 표시(`by`, `key`, `arch1`, `history [n]`, `==>>`, `dataWarning`, `noop`, step id, Tool 이름)는 원본에만 둔다.
+6. 같은 접두어가 다른 것을 가리키지 않게 한다. 지금 `D-`가 완료 조건(명세)과 결정 항목 둘 다다 → 결정 항목은 `Q-`(명세 질문과 합치지는 않음, 접두어만) 또는 완료 조건을 `DONE-`로. **사용자 결정 항목(5절).**
+7. 가상 사례 값과 실제 시험 값을 섞지 않는다. 설계의 예시 표는 명세 예시 ID만 가리키고 값은 시나리오의 시험 데이터를 보라고 한다.
+
+## 4. 문서별 상세
+
+스키마는 초안이다. 칸 이름은 영어 camelCase, 화면 글은 한국어. 구현 때 지금 md의 절을 하나씩 대조해 빠진 칸이 없게 한다(지금 템플릿·Skill·step이 읽는 절 이름을 grep으로 모두 찾아 대응표를 진행 기록에 남긴다).
+
+### 4.1 태스크아이템 `03-2.taskitems.json` (먼저)
+
+```
+{ items: [ { id: "TASK-ITEM-01", behaviors: ["B-02", ...], purpose, files: ["db/03-biz-schema.sql", ...],
+             changeRefs: ["CH-03", ...],   // 설계 원본의 변경 항목 id. 설계 원본화 전에는 글(change)로 둔다
+             change, dependsOn: ["TASK-ITEM-01"], doneWhen, status: "대기|진행|완료|보류" } ] }
+```
+
+- 쓰는 곳: step12 `sm-architect-agent`(지금 `03-2.taskitems.md`를 writeFile). 바뀐 뒤 `recordItem(list: items)`.
+- 읽는 곳: step14 `readFiles`(개발 Agent 입력 `taskitems`) → 원본 JSON을 넘긴다. step68·step57·step76·step34의 `taskitems` 입력도 같다. step50 `checkDocuments` → `checkJson`.
+- 고치는 곳: step25·step37 `document-revise-agent`, step50 `fix` → 원본을 `recordItem`/`removeItem`으로.
+- 그리는 곳: 새 step(번호 = 최댓값+1, 지금 최댓값 step187) `renderTemplate` → `03-2.taskitems.md`. `labelIds`(행동 이름), 상대경로.
+- 사람용 칸: 번호 · 목적 · 바꿀 파일(상대경로) · 행동(이름 붙임) · 먼저 할 일 · 완료 기준 · 상태. "설계서 몇 줄 참고"는 없애고, 설계 원본화 뒤에는 설계 변경 항목의 이름을 붙인다.
+
+### 4.2 설계서 `03-1.design.json` (+ DDL)
+
+```
+{ summary: [..], changes: [ { id: "CH-01", file, location, before, after, reason, behaviors: [..] } ],
+  renames: [..], legacyMapping: [ { existing, newBehavior, ifNotWhy } ],
+  apis: [ { method, url, request, response } ], ddl: [ { title, sql } ], exceptions: [..],
+  checks: [ { behavior, steps, expect } ], examples: [ { exampleId, howToGetData, howToCheck } ],
+  regression: [ { candidateId, name, verdict, whatToCheck } ], verifyProposal,
+  decisions: [ { text, options?, provisional?, values?: [..] } ], history: [..] }
+```
+
+- `before`/`after`는 원문 그대로(지금 표 칸의 `<br>` 대신 진짜 줄바꿈). 사람용은 `diffPairs`로 그린다.
+- `regression[].whatToCheck`: 지금 "회귀만"만 있던 칸에 무엇을 다시 볼지 한 줄(판정 원본의 이유에서 가져오거나 Agent가 적음).
+- DDL은 `ddl`에서 `03-3.ddl(데이터베이스).md`를 그린다(파일 이름·화면 설정 `decision-documents-design`은 그대로).
+- 쓰는 곳: step12(지금 writeFile/appendFile/editFileTexts) → `recordItem`/`setFields`. `sm-architect-agent`의 `requiredWrites`·`requiredTools`가 파일 이름을 가리키면 함께 바꾼다(3.5.0의 "knowledgeTableUsage 전에는 writeFile을 막는다"는 recordItem으로).
+- 읽는 곳: step14(개발 입력 `design`), step35·step174(`design_file`), step149(시나리오 `design`), step127, step34, step86 `checkDocuments`(크기) — 정밀 입력은 원본, 이해용은 그린 문서. Agent마다 진행 기록에 무엇을 줬는지 적는다.
+- 검사: step50을 `checkJson` + `checkLinks`로. 지금 `requiredTexts`(수정 필요 판정 후보가 설계에 있는가)는 `checkLinks`(판정 원본 `mustChange[].id` ⊂ 설계 `regression[].candidateId` 또는 `changes`)로.
+- 결정: `decisions` 목록 → `syncDecisions`(4.5).
+
+### 4.3 영향도분석서 `02.impact.json`
+
+```
+{ classification: [ { request, behaviors, kind: "신규|변경|재사용·연결|해당 없음", reason } ],
+  targets: [ { id: "T-01", type, target, file, behaviors, change } ],
+  changes: [ { behaviors, purpose, file, location, change, targetId } ],
+  newItems: [ { title, what, where: [..], references: [..] } ],
+  referenceFeatures: [ { file, why } ], decisions: [..], notApplied: [..], history: [..] }
+```
+
+- **"현재 코드" 절은 원본에 두지 않는다.** `changes[].file`+`location`으로 그리기 전 TOOL step이 원본 소스에서 줄을 읽어 넣는다(`readFileLines` 범용, 여러 개면 새 범용 `readFileSlices`). LLM이 코드를 옮겨 쓰지 않아 출력 토큰이 줄고 옮겨 적다 틀리는 일이 없다.
+- 쓰는 곳: step08 `sm-analyze-impact-agent`, step26·step38 `document-revise-agent`.
+- 읽는 곳(지금 md를 읽는 step 전부): step07·step78·step98·step104·step133·step146·step157·step144·step145·step168·step158·step160·step10·step115·step113·step46. 표·절 읽기는 원본 읽기(`readJson` + 기존 `joinLists`/`filterList`)로. `replaceInFile`로 결정 절에 올리던 step144·step168은 `recordItem(list: decisions)`로.
+- `checkLinks`: 구분이 "해당 없음"인 행동이 `targets`/`changes`에 있으면 문제.
+- 이어받기: `carry-over-documents`(application.yml `dstone.ai.sm.carry-over-documents`)에 `02.impact.json`을 더한다. 옛 요청(md만 있음)의 처리는 **사용자 결정(5절)**.
+
+### 4.4 영향 후보 `02-3`, 판정 `02-4`
+
+- 후보 문서 `02-3.impact-candidates.md`는 판정 Agent의 재료다. 사람용은 요약(후보 수, 판정 결과 분포, 분석이 못 이은 곳 수)만 `02-4` 맨 위에 넣고, `02-3`은 화면 문서 목록에서 뺀다. **사용자 결정(5절).** 서버 오류 문장(`실패: …(테이블 목록: /tables)`)은 "분석이 못 이은 곳"으로 세고 글은 원본에만.
+- 판정 원본(지금 `state` 안): `reason`을 한 줄 결론 `summary`와 상세 `detail`로 나눈다(`sm-impact-judge-agent` 출력 스키마). 사람용은 `summary` + 근거 위치. 상세는 접거나 뺀다.
+
+### 4.5 결정 항목 `decisions.json`
+
+- `DecisionSectionTool.syncDecisions`에 원본 목록 입력(`items`: 원본 문서의 `decisions`)을 더한다. md 절 읽기는 옛 문서용으로 남긴다.
+- 항목에 `values`(임시안이나 답의 확정 값 목록, 예: 새 이름)를 더한다. Agent가 `decisions`에 적을 때 함께 적는다(`document-writing` Skill의 임시안 규칙에 칸 하나).
+- `==>> 답` 닫기(`ai-engine-decisions.md` 6절)는 원본의 `closedBy: "B-06"` 칸으로.
+- `checkLinks`: 상태가 기본안·답함인 항목의 `values`가 뒤 문서 원본(설계 `changes`·`ddl`)에 들어 있는가. **1.1의 D-01 어긋남을 이것이 잡는다.**
+- 사람용 '결정 필요 사항'·'확정한 결정' 절은 템플릿이 그린다. `by`는 사람이면 이름, 기본안이면 "답이 없어 기본안대로"처럼 사람 말로.
+
+### 4.6 테스트 시나리오 `03-4`
+
+- step149 답(`state.scenario`)을 `writeJson`으로 `03-4.testscenario.json`에 저장하는 step을 더한다. step152 `readMarkdownTable`은 원본 읽기로.
+- `checkLinks`: 줄의 `item`(행동·예시 ID)이 줄의 근거·확인할 것이 가리키는 행동과 같은가 — 줄 출력에 `evidenceBehaviors`가 없으면, 줄 Agent 출력 스키마의 `item`과 명세의 예시 ID 집합 검사로 시작하고(존재), 내용 일치는 `sm-scenario-write-agent` 출력에 칸을 하나 더해 잡는다.
+- 사람용 '확인할 것' 칸에서 코드 설명을 빼려면 Agent 출력이 화면 결과(`expect`)와 코드 근거(`basis`)를 나눠야 한다 — 지금 `expect`에 섞여 있다. 출력 스키마에서 나눈다.
+
+### 4.7 동작 검증 결과 `05.verification.md` (새 문서)
+
+- 검증 결과가 겹쳐진 뒤(step164 근처, 정확한 자리는 구현 때 확인) `renderTemplate`으로 그린다. 원본은 `state.verificationAll`. 같은 내용을 `05.verification.json`으로도 저장해 요청 폴더에 남긴다(`takeRecords`가 기록 파일을 지우는 것은 그대로).
+- 항목마다 **최신 판정만 본문**, 기준이 바뀌어 덮인 지난 판정은 "이력". 기준이 바뀐 것은 `expected`가 다른 같은 `id`로 가린다.
+- `observed` 값(화면 / 응답·DB 조회 / 코드만)은 칸 대신 표시 하나로 쓰고, "코드만"인 것은 맨 위 "확인 안 된 것"에 모은다(지금 승인 화면이 하는 것과 같게).
+- `evidence`를 사람이 본 것(`seen`: 화면 문구·금액)과 DB 근거(`dbEvidence`)로 나눈다(`sm-verifier-agent` 출력 스키마). `회귀-C-01` 같은 ID에는 후보 이름을 붙인다.
+- 화면 설정: `assist-documents-develop`과 개발 승인 문서 목록에 더한다.
+
+### 4.8 도우미 [반영]
+
+지금 `SmAssistService.applyProposal`은 md 글의 before→after 바꾸기다. 그린 문서를 고치면 다음 그리기에서 사라지므로 원본을 고쳐야 한다.
+
+- 안(추천): 제안을 항목 단위로 — `{document, list, key, item}` 또는 `{document, list, remove}`. `applyProposal`이 `recordItem`/`removeItem`과 같은 일을 하고(공용 코드로 묶음), 다시 그리기를 부른다. `sm-design-assist-agent` 출력 스키마, `sm-run.js`의 제안 표시를 함께 바꾼다.
+- 다른 안: 원본 문서는 [반영] 없이 의견으로만 보낸다.
+- **사용자 결정(5절).** 요구 명세는 지금도 도우미가 직접 고치지 않는다(`assist-editable-*`에 없음).
+
+### 4.9 Agent·Skill
+
+- `document-writing` Skill: "원본에 항목으로 적는 법"(recordItem·removeItem·setFields, 항목마다 바로 적기, 경로는 상대경로)을 더하고, writeFile/appendFile 나누기 절은 마크다운을 쓰는 Agent용으로 남긴다. 표 칸 `|` 이스케이프, 코드 블록 닫기 같은 형식 규칙은 원본 Agent에게 필요 없다.
+- 바뀌는 Agent: `sm-architect-agent`, `sm-analyze-impact-agent`, `document-revise-agent`(범용이므로 "원본 JSON이면 항목 Tool로"를 Skill·지시로, Agent 본문에 문서 이름을 적지 않음), `sm-impact-judge-agent`(출력 칸), `sm-scenario-write-agent`(출력 칸), `sm-verifier-agent`(출력 칸), `sm-design-assist-agent`(제안 모양), 정밀 입력을 받는 `sm-developer-agent`·`sm-auto-fix-agent`(입력 설명).
+- Agent 정의를 바꿀 때마다 버전을 올리고 맨 위 이력에 이유를 적는다. Agent가 실패하면 `ai-engine-agent-principles.md`대로 먼저 분류한다.
+
+## 5. 사용자 결정 (2026-12-24, 여섯 가지 모두 추천안으로 정함)
+
+아래 표의 '추천' 열이 정해진 것이다. 다른 안은 쓰지 않는다.
+
+| 결정 | 추천 | 다른 안 |
+|---|---|---|
+| 도우미 [반영] 방식 | 항목 단위로 원본을 고침 | 원본 문서는 의견으로만 |
+| 옛 요청 이어받기(`02.impact.md`만 있음) | 이어받지 않고 새로 분석(단순, 옛 요청은 시험 재료뿐) | 옛 md를 참고 문서로 넘겨 원본으로 다시 쓰게 함 |
+| 사람용 문서의 코드 | diff | 변경 후 전체 |
+| 정밀 입력을 받는 Agent(개발·자동 수정·검증·시나리오)에 줄 것 | 원본 JSON | 그린 문서 |
+| `02-3` 후보 문서 | 화면 목록에서 빼고 요약만 `02-4`에 | 지금처럼 보이되 요약 절만 위에 |
+| 겹치는 접두어 `D-` | 완료 조건을 다른 접두어로(명세 출력 스키마) | 결정 항목 접두어를 바꿈 |
+
+## 6. 실행 단계 (순서대로, 단계마다 측정하고 진행 기록)
+
+각 단계는 **구현 → 단위 테스트(`mvn test -DskipTests=false`) → 서버 없는 Workflow 테스트(`WorkflowTestBase`/`ScriptedChatModel`) → 실제 LLM 재현**의 순서다. 실제 LLM 재현은 WSL 사본(다른 포트, 예 8181, 실행 중인 jar를 그 자리에서 다시 빌드하지 않음)에서 step 재현테스트나 `WorkflowStepper`로 한다. 회차: 결정적 변경은 시험 + 1회, Agent 출력이 바뀌는 변경은 2회(갈리면 3회), 앞 회차가 불합격이면 멈춘다(`feedback_economical-measurement`).
+
+### 단계: 공용 부품
+3절의 Tool과 `syncDecisions` 원본 입력. 단위 테스트만(파일 쓰기·검사·diff·이름 붙이기, 하위 호환: `list` 없는 `recordItem`, md 절 읽는 `syncDecisions`). Workflow는 아직 바꾸지 않는다.
+
+### 단계: 결함 먼저 (구조와 별개로 바로 이익)
+- (옮김) 시나리오 원본화는 '도우미 [반영]' 단계로 옮겼다. 도우미가 지금 `03-4.testscenario.md`를 직접 고치므로(`assist-editable-design`), step152가 원본을 먼저 읽게 되면 도우미 수정이 실행에 닿지 않는다.
+- 검증 결과 문서(4.7)의 저장·그리기(출력 칸 나누기는 뒤 단계). 실행 `1613b608`의 기록으로 그려 보고 사용자에게 보여 준다.
+
+### 단계: 태스크아이템 원본화 (4.1)
+- 합격: REQ-20261223-001 설계 단계를 재현(step12부터 설계 승인 앞까지) 2회 — 항목 수·행동 연결이 옛 md와 같거나 나음, 설계 단계 시간·출력 토큰이 늘지 않음, 형식 고치기 고리(step50 fix) 호출 0, 개발 step17 재현 1회에서 같은 파일을 고침.
+- 사람용 문서를 사용자에게 보여 주고 읽기 판정을 받는다.
+
+### 단계: 설계서 원본화 (4.2 + 4.5의 values 검사)
+- 합격: 같은 재현 2회 — `changes` 수와 파일이 옛 설계서와 대응, DDL 동일, `checkLinks`가 D-01 같은 어긋남을 심어 둔 입력에서 잡음, 맴돎(RUNAWAY) 수가 오늘 기준(`ai-engine-tuning.md` 2026-12-24)보다 늘지 않음.
+
+### 단계: 영향도 원본화 (4.3, 4.4)
+- 가장 많은 step이 바뀐다. 시나리오 따라가 보기(step141)와 판정(step100)이 받는 입력이 같아야 한다 — 바꾸기 전 입력 JSON을 스냅숏에서 떠 두고, 바꾼 뒤 같은 값이 나오는지 비교(LLM 없이).
+- 합격: 검토용 분석(영향도 승인까지) 재현 2회, 판정·시나리오 결과가 바꾸기 전 범위 안.
+
+### 단계: 출력 칸 나누기 (4.4 판정 summary, 4.6 expect/basis, 4.7 seen/dbEvidence)
+Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
+
+### 단계: 도우미 [반영] (4.8, 결정에 따라)
+화면 시험 포함(브라우저로 제안 → 반영 → 다시 그린 문서 확인).
+
+### 단계: 마무리
+- 전체 실행 1회(요청 하나, 개발 승인까지).
+- 문서: `docs/05.dstone-ai-engine/14.definition-api-operations.html`(sm 산출물·Tool 레퍼런스), `.claude/docs/ai-engine-features.md`·`ai-engine-history.md`(sm-workflow 절), `CLAUDE.md` 표에 이 문서 한 줄(이미 넣음), `docs/05` 8.x 절의 산출물 설명.
+- 다 쓴 옛 경로(md 절 읽기 전용 분기)는 옛 요청 처리 결정에 따라 지우거나 남긴다.
+
+## 7. 구현하는 쪽(Sonnet)이 지킬 것
+
+- `CLAUDE.md`의 ai-engine 규칙 전부. 특히: YAML에 로직 없음, Workflow 전용 Tool 금지, 새 Tool은 범용·`@ReplaySafe` 경로 인자 빠짐없이, `ChatClient`는 `AgentExecutor`로, 정의 개수 단정 테스트 금지.
+- 저장소 규칙: 람다·메서드 참조 금지, Lombok 금지, 주석은 쉬운 한글(`friendly-comments`), JavaDoc 설명은 `<pre>…</pre>`, 한국어 문장은 humanizer 지침.
+- step id는 `stepNN`, 한 번 정하면 바꾸지 않고 새 step은 최댓값+1(지금 step187). 흐름 순번은 `name` 앞 `NN-`. 사용자에게 step을 말할 때는 name으로.
+- 모든 Tool·주석·문서·측정 설명에 특정 앱·업무 낱말을 쓰지 않는다(이 계획서의 1절 예시는 판정 근거로만 남긴 것).
+- sm-workflow를 바꿀 때마다 `version`을 올리고 이유는 `ai-engine-history.md`에.
+- 5절 결정이 필요한 단계에 닿으면 멈추고 사용자에게 묻는다. 커밋은 사용자가 시킬 때만.
+- 단계가 끝날 때마다 아래 "진행 기록"에: 바꾼 파일(메소드·step), 시험 결과(숫자), 남은 것.
+
+## 8. 하지 않는 것
+
+- 다 쓴 마크다운을 다시 읽어 사람용 사본을 따로 만드는 길(덧대기). 칸 모양이 바뀔 때마다 깨지고 문서끼리 어긋남은 못 잡는다.
+- 사람용 문서를 사람이나 Agent가 직접 고치게 두기.
+- 개발 코드(`dev-resources`)의 모양 바꾸기.
+
+## 진행 기록
+
+### 단계: 공용 부품 (2026-12-24 구현, 커밋 전)
+
+- `FileTool`: `recordItem`에 `list` 인자, 새 `removeItem`·`setFields`.
+- 새 `JsonCheckTool`(`checkJson`, `checkLinks`: exists·contains), 새 `ItemViewTool`(`labelIds`, `diffPairs`, `relativePaths`), `LineDiff.diff(before, after, context)`.
+- `DecisionSectionTool.syncDecisions`: `items` 원본 입력, 항목의 `values`. 열린 항목은 새 값, 닫힌 항목은 고정, 직접 답하면 임시안 값을 지운다.
+- 시험: `net.dstone.ai.tools.file.*Test` 81건 모두 통과. 서버 기동·Workflow 테스트·실제 LLM은 하지 않았다.
+- 남은 것: `checkLinks`의 `equals`(짝짓는 기준이 정해지지 않아 미구현), `decisions[].options`는 읽지 않음, `setFields`는 글자 목록은 쓰고 객체 목록만 막는다(설계의 "목록이 아닌 칸"과 다름).
+
+**설계자 검토(2026-12-24).** 코드를 diff로 읽음: 람다·업무 낱말 없음, 하위 호환(`list` 없는 `recordItem`, `items` 없는 `syncDecisions`) 테스트로 고정. 직접 다시 돌림: `tools.file` 테스트 포함 704건 실패 0, 새 Tool이 든 채 스프링 기동 `SampleAgentSkillTest` 8건 통과(Tool 이름 겹침 없음).
+- 받아들임: `setFields`가 글자 목록은 쓰는 것(요약 같은 칸 때문), `values` 규칙(열린 항목은 새 값, 닫힌 항목 고정, 직접 답하면 임시안 값 지움).
+- 다음에 할 것: `checkLinks`에 규칙 칸 `required: true`(from이 아무 값도 못 고르면 problem — 경로 오타가 ok로 지나가는 것 막기). `equals`는 쓰는 곳이 생길 때 짝 기준과 함께 정한다. `decisions[].options`는 결정 화면 단계에서.
+- 주의: 같은 때 다른 세션이 `SmAssistService.java`와 `SmAssistTabEscapeTest.java`를 고치고 있다. 이 계획의 작업이 아니다. 섞어 커밋하지 않는다.
+
+### 단계: 결함 먼저 (2026-12-24 구현, 커밋 전)
+
+- `JsonCheckTool.checkLinks`: 규칙 칸 `required`(from이 값을 하나도 못 고르면 problem, value는 빈 글, where는 from 경로).
+- 새 범용 `DataTool.countBy(list, field, values)` → `{total, by}`(`DataLogic.countBy`). 템플릿이 목록 길이를 세지 못해서 더했다.
+- `sm-workflow` 4.22.0: step124 → step188~194(14-15 ~ 14-21) → step36. `05.verification.json`·`05.verification.md`를 만든다. 어느 step이 실패해도 step36으로 간다. ID 이름은 행동 `when`, 예시 `case`, 회귀 대상 `title`.
+- `application.yml` `assist-documents-develop`에 `05.verification.md`. 개발 승인의 `decision-documents-*` 설정은 없어 더하지 않았다(결정 항목이 없는 문서).
+- 시험: 고른 묶음 217건 중 실패 12건. 바꾸기 전 정의·시험으로 돌려도 같은 12건이 실패한다(`SmDecisionFlowTest` 7, `SmKeepFixesTest` 3, `RequiredToolsTest` 1, `SmStaticCheckTest` 1). `tools.file` 테스트와 `SampleAgentSkillTest`는 통과. 실제 LLM은 부르지 않았다.
+- 실제 기록 16건으로 그린 문서: `temp/doc-source/05.verification.md`.
+- 남은 것: (1) 두 파일이 작업 폴더에 생겨, 다음 회차의 바뀐 파일 확인(step40)의 `summary`·`diff`에 섞인다. diff는 3만 자에서 잘리고 `05.*`가 `dev-resources`보다 앞이라 코드 diff가 밀릴 수 있다. (2) 재개발 뒤 검증을 건너뛰면 지난 회차의 문서가 남는다. (3) 디자이너 배치(`sm-workflow.layout.json`)에 새 step이 없다. (4) `steps` 데이터 속 Tool 이름은 그대로다(출력 칸 나누기 단계).
+
+**설계자 검토 후속 (2026-12-24, 커밋 전).**
+- `FileSetTool.fileChanges`에 선택 인자 `excludeFiles`(파일 이름 또는 상대경로, 지난 스냅샷에서도 뺌). step40에 `05.verification.json, 05.verification.md`. `FileSetToolChangesTest` 1건 추가.
+- `sm-workflow.layout.json`: step188~194를 '[개발자] 판정 정리' 상자에 세로로 넣고 화살표 연결점을 맞춤(JSON 파싱 확인, 화면으로는 보지 않음).
+- 시험: 217건 중 실패 12건(기존 것과 같은 목록).
+- 지난 회차 문서: 지금 시각이나 회차를 읽는 경로가 없어(`state.now`는 실행 시작 시각) 머리에 "만든 때"는 적지 않았다. 재개발 진입(step65 앞뒤)에서 기존 `deleteFile`/`deleteWorkFile`을 TOOL step 둘로 부르면 지울 수 있다(조사만, 미구현).
+- `countBy` 문서는 마무리 단계에서.
