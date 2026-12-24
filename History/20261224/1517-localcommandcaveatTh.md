@@ -390,3 +390,17 @@ C:\DEV\SEC\Reports 를 C:\DEV\SEC\99.Reports 로 수정해줘.
 결과 위치는 이제 `C:\DEV\SEC\99.Reports\testReactApp\20261224-001\`입니다. 안에는 `info.txt`와 `spotbugs\`(XML, HTML, 입력 복사본)가 있습니다. 이후 회차도 모두 이 경로 아래에 만들겠습니다.
 
 다음 작업은 소스 직접 점검과 Dependency-Check 중 어느 쪽부터 할지 정해 주세요.
+
+---
+
+## 질문
+
+C:\DEV\SEC\99.Reports 를 C:\DEV\SEC\ZZ.Reports 로 수정해줘.
+
+---
+
+## 답변
+
+`C:\DEV\SEC\99.Reports`를 `C:\DEV\SEC\ZZ.Reports`로 바꿨습니다. 이번에는 이름 변경이 바로 됐고, 안의 `testReactApp\20261224-001\`도 그대로 있습니다. 이후 회차도 `ZZ.Reports` 아래에 만들겠습니다.
+
+다음 작업은 소스 직접 점검과 Dependency-Check 중 어느 쪽부터 할지 정해 주세요.
