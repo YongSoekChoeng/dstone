@@ -29,8 +29,8 @@
 #                → DDL 문서 그리기(step201) → 설계 원본 모양 검사와 읽기(step202~205) → 크기·DDL 문장 확인(step50) → 태스크아이템 원본 검사(step196)
 #                → 참조 검사(step206) → 태스크아이템 문서 그리기(step197). 검사는 걸리면 같은 step의 fix로 원본을 고칩니다. 구간 끝: 설계서 수정(step25)
 #   08 [설계자] 테스트 시나리오·설계 승인
-#                테스트 시나리오 읽기·DB 연결 확인·쓰기·모양 확인·문서 그리기(step148, 232, 149~151) → 결정 목록 맞추기(step207, 159) → 설계서 그리기(step208) → 설계 승인(step13) → 승인 때 답한 결정 반영(step209, 161, 210)
-#                테스트 시나리오(03-4.testscenario.md): 행동마다 화면에서 누르는 순서표입니다. 설계 승인 화면에서 사람이 읽고 도우미나 의견으로 보완합니다.
+#                테스트 시나리오 원본 읽기·DB 연결 확인·쓰기·번호 매기기·확인·저장·문서 그리기(step148, 232, 149, 233, 150, 236, 234, 235, 151) → 결정 목록 맞추기(step207, 159) → 설계서 그리기(step208) → 설계 승인(step13) → 승인 때 답한 결정 반영(step209, 161, 210)
+#                테스트 시나리오(원본 03-4.testscenario.json, 문서 03-4.testscenario.md): 행동마다 화면에서 누르는 순서표입니다. 설계 승인 화면에서 사람이 읽고 도우미나 의견으로 보완합니다.
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
 #                개발 뒤 동작 검증은 이 표를 한 줄씩 실행합니다(동작 검증 구간).
 #   09 [개발자] 개발        문서 읽기(step14) → 개발 폴더와 지난 결과 비우기(step16, 65, 70) → 개발(step17) → 바뀐 파일·보류 확인(step66, 54) → 컴파일(step18, Java·JSP·화면 빌드)
@@ -257,6 +257,8 @@
 #
 # [작업 폴더] "입력 폴더/실행 시각(yyyyMMdd-HHmm)"입니다. settings.startTime이 첫 step 전에 시각을 state.now에 넣습니다.
 #
+# 4.28.0(2026-12-25): 테스트 시나리오를 원본(03-4.testscenario.json)으로 둔다. 줄은 바뀌지 않는 id를 갖고 번호는 도구가 매긴다(step233~236).
+#   문서(03-4.testscenario.md)는 원본에서 그리고, 동작 검증(step152)과 도우미의 [반영]은 원본을 읽고 고친다.
 # 4.27.0(2026-12-25): 사람이 읽는 칸과 코드·DB 칸을 나눴다(판정 reason/detail, 시나리오 expect/dbCheck, 검증 evidence/dbEvidence, 줄 observed/dbObserved).
 #   시나리오를 쓰기 전에 볼 수 있는 DB 별칭을 확인해 넘긴다(step232).
 # 4.26.0(2026-12-25): 영향도분석서를 원본(02.impact.json)과 거기서 그린 문서(02.impact.md)로 나눴다(step218~231).
@@ -269,7 +271,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.27.0
+version: 4.28.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2117,7 +2119,7 @@ steps:
     onFailure: step50
 
   - id: step13
-    name: 08-6-설계 승인
+    name: 08-13-설계 승인
     type: APPROVAL
     approval:
       artifact: 2차 승인 · 설계서와 태스크아이템을 확인하고 개발을 시작할지 결정합니다. (영향도 분석 승인은 끝남)
@@ -2134,6 +2136,8 @@ steps:
         테스트 시나리오에 쓸 데이터를 다 정하지 못했습니다. 그대로 승인하면 그 줄은 확인하지 못할 수 있습니다: ${state.scenario.dataWarning:}
         테스트 시나리오를 쓰지 못했습니다(사유) - 의견에 적어 [설계 수정]을 보내면 다시 씁니다. 그대로 승인하면 이 요청의 화면 확인은 시나리오 없이 합니다: ${state.scenarioError:}
         테스트 시나리오의 모양이 맞지 않아 문서를 만들지 못했습니다(줄 번호, 앞 줄, 빈 칸) - 의견에 적어 [설계 수정]을 보내면 다시 씁니다: ${state.scenarioCheck.feedback:}
+        테스트 시나리오가 요구 명세에 없는 행동 ID를 가리켜 문서를 만들지 못했습니다 - 의견에 적어 [설계 수정]을 보내면 다시 씁니다: ${state.scenarioLinkCheck.problems:}
+        테스트 시나리오를 저장하지 못했습니다(사유). 화면의 시나리오는 지난 내용일 수 있습니다: ${state.scenarioSaveError:}
       requires:
         승인(개발진행, 서버 검증): dstone.ai.tool.test-server.enabled
       hints:
@@ -2155,7 +2159,7 @@ steps:
       중지: STOP
 
   - id: step209
-    name: 08-10-설계 원본 읽기(승인 답 반영)
+    name: 08-14-설계 원본 읽기(승인 답 반영)
     type: TOOL
     tool: readJson
     clear:
@@ -2167,7 +2171,7 @@ steps:
     onFailure: step210
 
   - id: step161
-    name: 08-7-승인 때 답한 결정 반영
+    name: 08-15-승인 때 답한 결정 반영
     type: TOOL
     tool: syncDecisions
     with:
@@ -2186,7 +2190,7 @@ steps:
     onFailure: step210
 
   - id: step210
-    name: 08-11-답을 반영해 설계서 다시 그리기
+    name: 08-16-답을 반영해 설계서 다시 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -2471,6 +2475,7 @@ steps:
         동작 검증을 끝내지 못함(끝내지 못한 부분은 확인한 결과가 없습니다): ${state.verificationError:}
         환경 때문에 확인하지 못함(마지막 서버 검증): ${state.verification.environmentProblem:}
         테스트 서버 기동 실패(마지막 시도): ${state.serverError:}
+        확인 순서표를 실행하지 못했습니다. 순서표 원본을 읽지 못했습니다 - [설계 수정]을 골라 설계를 다시 거치면 순서표를 새로 씁니다(사유): ${state.scenarioReadError:}
         컴파일 오류: ${state.compileError:}
         화면 빌드: ${state.buildResult.front:}
         개발 결과의 형식 오류나 설계서 크기를 고치는 Agent가 실패했습니다(사유): ${state.devFixError:}
@@ -2715,7 +2720,7 @@ steps:
   - id: step152
     name: 12-3-확인 순서표 읽기
     type: TOOL
-    tool: readMarkdownTable
+    tool: readJson
     # 테스트 서버의 데이터는 사람의 승인을 기다릴 때 되돌아갑니다. 그래서 순서표는 결정 뒤 첫 검증에서만 실행합니다
     # (자동 수정 뒤에 다시 돌리면 앞 회차가 만든 데이터 때문에 거짓 FAIL이 날 수 있음).
     limit:
@@ -2723,25 +2728,13 @@ steps:
       scope: ${decisions:}
       over: step176
     with:
-      fileFullPath: ${input}/${state.now}/03-4.testscenario.md
-      heading: 확인 순서표
-      columns:
-        line: 줄
-        behavior: 행동
-        screen: 화면
-        task: 할 일
-        expect: 확인할 것
-        needs: 앞 줄
-        basis: 근거
-        kind: 구분
-        dbCheck: DB 확인
-      # '구분'·'DB 확인' 칸이 없는 옛 문서도 실행한다(모두 확인 줄로 본다)
-      optionalColumns:
-        - kind
-        - dbCheck
-    save: scenarioRows
+      filePath: ${input}/${state.now}/03-4.testscenario.json
+    save: scenarioFile
+    saveError: scenarioReadError
     clear:
       - scenarioRecords
+      - scenarioFile
+      - scenarioReadError
     next: step153
     onFailure: step176
 
@@ -2750,9 +2743,9 @@ steps:
     type: TOOL
     tool: checkSequenceRows
     with:
-      rows: ${state.scenarioRows}
+      rows: ${state.scenarioFile.rows:}
       numberField: line
-      refField: needs
+      refField: needsLines
       requiredFields:
         - behavior
         - screen
@@ -2768,10 +2761,10 @@ steps:
     name: 12-5-확인 순서표 한 줄씩 실행
     type: AGENT
     agent: sm-scenario-line-agent
-    forEach: ${state.scenarioRows}
+    forEach: ${state.scenarioFile.rows}
     sequential: true
     dependsOn:
-      field: needs
+      field: needsLines
       require: [done, matched]
     with:
       base_dir: ${input}/${state.now}
@@ -2783,7 +2776,7 @@ steps:
       task: ${item.task}
       expect: ${item.expect}
       db_check: ${item.dbCheck:}
-      needs: ${item.needs}
+      needs: ${item.needsLines}
       earlier: ${previous}
     save: scenarioAnswers
     saveEach: scenarioLines
@@ -3812,7 +3805,7 @@ steps:
     type: TOOL
     tool: readFile
     with:
-      fileFullPath: ${input}/${state.now}/03-4.testscenario.md
+      fileFullPath: ${input}/${state.now}/03-4.testscenario.json
     save: scenarioCurrent
     next: step232
     onFailure: step232
@@ -3820,11 +3813,16 @@ steps:
   # 시험 데이터를 찾아볼 DB가 있는지 먼저 가려 쓰기 Agent에 넘깁니다(4.27.0). 비어 있으면 Agent는 값을 '없음'으로 두고 경고만 적습니다.
   # Agent가 DB가 없는 것을 도중에 알면 스키마·시드 파일을 수십 번 뒤졌습니다.
   - id: step232
-    name: 08-9-시험 데이터를 볼 DB 연결 확인
+    name: 08-2-시험 데이터를 볼 DB 연결 확인
     type: TOOL
     tool: dbFindConnections
     clear:
       - dbAliases
+      - scenarioError
+      - scenarioCheck
+      - scenarioLinkCheck
+      - scenarioSaveError
+      - scenarioFixError
     with:
       prefix: ${state.projectId}.
     save: dbAliases
@@ -3832,7 +3830,7 @@ steps:
     onFailure: step149
 
   - id: step149
-    name: 08-2-테스트 시나리오 쓰기
+    name: 08-3-테스트 시나리오 쓰기
     type: AGENT
     agent: sm-scenario-write-agent
     read: docs
@@ -3845,18 +3843,32 @@ steps:
       db_aliases: ${state.dbAliases:}
     save: scenario
     saveError: scenarioError
+    next: step233
+    onFailure: step207
+
+  # 줄의 차례대로 번호를 매기고, id로 적은 '앞 줄'을 번호로 옮깁니다. 못 푼 참조는 그대로 남아 모양 확인(step150)이 잡습니다.
+  - id: step233
+    name: 08-4-순서표 번호 매기기
+    type: TOOL
+    tool: numberItems
+    with:
+      items: ${state.scenario.rows:}
+      refField: needs
+      refNumberField: needsLines
+    save: scenarioNumbered
     next: step150
     onFailure: step207
 
   - id: step150
-    name: 08-3-테스트 시나리오 모양 확인
+    name: 08-5-테스트 시나리오 모양 확인
     type: TOOL
     tool: checkSequenceRows
     with:
-      rows: ${state.scenario.rows:}
+      rows: ${state.scenarioNumbered:}
       numberField: line
-      refField: needs
+      refField: needsLines
       requiredFields:
+        - id
         - behavior
         - kind
         - screen
@@ -3864,7 +3876,7 @@ steps:
         - expect
     save: scenarioCheck
     routes:
-      ok: step151
+      ok: step236
       problem: step207
     onFailure: step207
     fix:
@@ -3882,22 +3894,105 @@ steps:
       scope: ${decisions:}
       save: scenario
       saveError: scenarioFixError
+      recheck: step233
+
+  # 줄이 가리키는 행동(행동 ID나 예시 ID)이 요구 명세에 있는지 봅니다.
+  - id: step236
+    name: 08-6-순서표의 행동 ID 확인
+    type: TOOL
+    tool: checkLinks
+    with:
+      sources:
+        scenario:
+          rows: ${state.scenarioNumbered}
+        spec: ${input}/${state.now}/01.customer_requirement.json
+      rules:
+        - from: scenario.rows[].behavior
+          to:
+            - spec.behaviors[].id
+            - spec.behaviors[].examples[].id
+          kind: exists
+          required: true
+          message: 요구 명세에 없는 행동 ID입니다
+    save: scenarioLinkCheck
+    routes:
+      ok: step234
+      problem: step207
+    onFailure: step234
+    fix:
+      name: 49-테스트 시나리오의 행동 ID 고쳐 쓰기
+      agent: sm-scenario-write-agent
+      with:
+        project_id: ${state.projectId}
+        source_dir: ${state.projectRevision.sourceRoot}
+        requirement: ${state.requirement}
+        design: ${state.docs.design}
+        current: ${state.scenario.rows:}
+        feedback: |-
+          줄의 behavior가 요구 명세의 행동 ID나 예시 ID가 아니다. value가 문제의 값이고 where가 위치다.
+          ${state.scenarioLinkCheck.problems}
+        db_aliases: ${state.dbAliases:}
+      max: 1
+      scope: ${decisions:}
+      save: scenario
+      saveError: scenarioFixError
+      recheck: step233
+
+  # 확인을 지난 것만 저장합니다. 실패하면 지난 원본과 문서가 그대로 남습니다.
+  - id: step234
+    name: 08-7-순서표 원본 저장
+    type: TOOL
+    tool: writeJson
+    with:
+      filePath: ${input}/${state.now}/03-4.testscenario.json
+      data:
+        rows: ${state.scenarioNumbered}
+        testData: ${state.scenario.testData:}
+        dataWarning: ${state.scenario.dataWarning:}
+    saveError: scenarioSaveError
+    next: step235
+    onFailure: step207
+
+  # 원본의 번호를 다시 매깁니다. 도우미의 [반영]도 문서를 그리기 전에 이 step을 돌립니다(application.yml assist-originals).
+  # 앞 줄을 잃거나 칸이 비면 실패해, [반영]이 원본을 되돌립니다.
+  - id: step235
+    name: 08-8-순서표 원본 번호 맞추기
+    type: TOOL
+    tool: numberItems
+    with:
+      filePath: ${input}/${state.now}/03-4.testscenario.json
+      list: rows
+      refField: needs
+      refNumberField: needsLines
+      strict: true
+      requiredFields:
+        - behavior
+        - kind
+        - screen
+        - task
+        - expect
+    saveError: scenarioSaveError
+    next: step151
+    onFailure: step207
 
   - id: step151
-    name: 08-4-테스트 시나리오 문서 그리기
+    name: 08-9-테스트 시나리오 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
-      data:
-        rows: ${state.scenario.rows}
-        testData: ${state.scenario.testData:}
+      sources:
+        scenario: ${input}/${state.now}/03-4.testscenario.json
+      filters:
+        - list: scenario.rows
+          where:
+            basis: 추측
+          outField: guessRows
       outputFile: ${input}/${state.now}/03-4.testscenario.md
       template: |
         # 테스트 시나리오
 
         - 설계가 끝난 뒤 화면에서 어떤 순서로 눌러 확인할지 적은 표입니다. 개발이 끝나면 줄 번호 순서대로 한 줄씩 실행합니다. 앞 줄의 결과를 뒤 줄이 씁니다.
-        - 부족한 줄이 있으면 도우미에게 말하거나 의견에 적어 주세요. 줄을 끼우거나 빼면 뒤 줄의 번호와 '앞 줄'도 함께 맞춰야 합니다.
-        - 앞 줄에는 자기보다 앞선 줄 번호만 적을 수 있습니다. 앞 줄이 필요 없으면 '없음'입니다.
+        - 부족한 줄이 있으면 도우미에게 말하거나 의견에 적어 주세요. 줄을 끼우거나 빼면 번호는 자동으로 다시 매깁니다.
 
         ## 시험 데이터
 
@@ -3905,24 +4000,43 @@ steps:
 
         | 이름 | 조건 | 실제 값 | 확인한 곳 |
         |---|---|---|---|
-        {{#testData}}
+        {{#scenario.testData}}
         | {{name}} | {{condition}} | {{value}} | {{basis}} |
-        {{/testData}}
+        {{/scenario.testData}}
 
         ## 확인 순서표
 
         구분이 '준비'인 줄이 어긋나면 그 행동은 '확인 못 함'이 되고, '확인' 줄이 어긋나면 FAIL입니다.
 
-        | 줄 | 행동 | 구분 | 화면 | 할 일 | 확인할 것 | DB 확인 | 앞 줄 | 근거 |
-        |---|---|---|---|---|---|---|---|---|
-        {{#rows}}
-        | {{line}} | {{behavior}} | {{kind}} | {{screen}} | {{task}} | {{expect}} | {{dbCheck}} | {{needs}} | {{basis}} |
-        {{/rows}}
+        | 줄 | 행동 | 구분 | 화면 | 할 일 | 확인할 것 | 앞 줄 |
+        |---|---|---|---|---|---|---|
+        {{#scenario.rows}}
+        | {{line}} | {{behavior}} | {{kind}} | {{screen}} | {{task}} | {{expect}} | {{needsLines}} |
+        {{/scenario.rows}}
+
+        ## DB에서 함께 볼 줄
+
+        화면 말고 DB에서도 확인할 조건이 있는 줄만 적습니다.
+
+        {{#scenario.rows}}
+        {{#dbCheck}}
+        - {{line}}번 줄: {{dbCheck}}
+        {{/dbCheck}}
+        {{/scenario.rows}}
+
+        ## 조사 없이 추측한 줄
+
+        {{#guessRows}}
+        - {{line}}번 줄
+        {{/guessRows}}
+        {{^guessRows}}
+        - 없음
+        {{/guessRows}}
     next: step207
     onFailure: step207
 
   - id: step207
-    name: 08-8-설계 원본 읽기
+    name: 08-10-설계 원본 읽기
     type: TOOL
     tool: readJson
     clear:
@@ -3934,7 +4048,7 @@ steps:
     onFailure: step208
 
   - id: step159
-    name: 08-5-설계서의 결정 목록 맞추기
+    name: 08-11-설계서의 결정 목록 맞추기
     type: TOOL
     tool: syncDecisions
     with:
@@ -3953,7 +4067,7 @@ steps:
     onFailure: step208
 
   - id: step208
-    name: 08-9-설계서 그리기
+    name: 08-12-설계서 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -4435,7 +4549,8 @@ state:
   projectRevision: 이 실행이 쓰는 프로젝트 리비전(step59. route는 ok 또는 none, 그 밖에 revision, sourceRoot, kind, message)
   ddlCheck: DDL과 초기 데이터가 개발 DB에 반영됐는지(step60. route는 none, ok, missing 가운데 하나, 그 밖에 missing, missingRows, message)
   ddlApproval: DDL 반영 승인(step61)의 결정
-  scenarioRows: 확인 순서표의 줄(step152이 03-4.testscenario.md에서 읽음)
+  scenarioFile: 테스트 시나리오 원본 03-4.testscenario.json의 값({rows, testData}. step152). 동작 검증이 rows를 한 줄씩 실행한다
+  scenarioReadError: 테스트 시나리오 원본을 읽지 못한 사유(step152). 개발완료 승인 화면에 보인다
   scenarioRowsCheck: 순서표의 줄 번호·앞 줄·빈 칸 검사 결과(step153)
   scenarioAnswers: 줄마다 줄 Agent의 답(step154)
   scenarioLines: 줄마다 {item, input, result, error, success}(step154)
@@ -4495,11 +4610,14 @@ state:
   specFixError: 요구 명세 연결 고치기(step89의 fix)가 실패한 사유. 실패하면 고치기 전 명세로 이어 가고 리뷰 불통과·영향도 승인 화면에 보인다
   impactFixError: 영향도 원본 고치기(step219·225·104의 fix)가 실패한 사유. 실패하면 고치기 전 원본으로 이어 가고 영향도 승인 화면에 보인다
   dbAliases: 시험 데이터를 찾아볼 수 있는 DB 별칭 목록(step232, dbFindConnections). 비어 있으면 볼 수 있는 DB가 없다
-  scenarioCurrent: 지난 테스트 시나리오 문서(03-4.testscenario.md)의 글. 없으면 비어 있다(step148). 사람이 고친 줄을 남기려고 쓰기 Agent에 넘긴다
+  scenarioCurrent: 지난 테스트 시나리오 원본(03-4.testscenario.json)의 글. 없으면 비어 있다(step148). 사람이 고친 줄을 남기려고 쓰기 Agent에 넘긴다
   scenario: 테스트 시나리오 쓰기 Agent의 답({rows}). 고치기(step150의 fix)가 다시 쓰면 덮어쓴다
   scenarioError: 테스트 시나리오 쓰기(step149)가 실패한 사유. 실패하면 시나리오 없이 설계 승인으로 간다
   scenarioCheck: 테스트 시나리오 줄 번호·앞 줄·빈 칸 검사 결과(step150, checkSequenceRows의 답)
-  scenarioFixError: 테스트 시나리오 고쳐 쓰기(step150의 fix)가 실패한 사유
+  scenarioFixError: 테스트 시나리오 고쳐 쓰기(step150·step236의 fix)가 실패한 사유
+  scenarioNumbered: 번호를 매긴 테스트 시나리오 줄 목록(step233). 확인을 지나면 원본에 저장한다
+  scenarioLinkCheck: 테스트 시나리오의 행동 ID가 요구 명세에 있는지 본 결과(step236, checkLinks의 답)
+  scenarioSaveError: 테스트 시나리오 원본을 저장하거나 번호를 맞추지 못한 사유(step234, 235)
   designData: 설계 원본(03-1.design.json)의 내용(step203, 207, 209)
   designCheck: 설계 원본의 모양 검사 결과(step202, checkJson의 {route, problems})
   designLinkCheck: 설계 원본의 참조 검사 결과(step206, checkLinks의 {route, problems})

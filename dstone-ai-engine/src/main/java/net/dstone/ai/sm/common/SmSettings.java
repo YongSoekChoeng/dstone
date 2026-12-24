@@ -247,13 +247,40 @@ public class SmSettings {
 	}
 
 	/**
+	 * <pre>
+	 * 문서에 번호로 보이는 목록 하나의 설정입니다. 항목은 안에서는 id로 가리키고 사람에게는 번호로 보입니다.
+	 * </pre>
+	 *
+	 * @param list   원본의 목록 이름
+	 * @param field  번호를 담은 칸
+	 * @param ref    다른 항목의 id를 적는 칸. 가리키는 항목이 있으면 빼지 못합니다. 없으면 비웁니다
+	 * @param hidden 화면에 보이지 않을 칸(번호를 옮겨 적은 칸 등)
+	 */
+	public record ItemNumber(String list, String field, String ref, List<String> hidden) {
+	}
+
+	/**
 	 * @param document   사람이 보는 문서의 파일 이름
 	 * @param source     그 문서의 원본 JSON 파일 이름(작업 폴더)
 	 * @param renderStep  원본에서 문서를 그리는 TOOL step id (하나일 때)
 	 * @param renderSteps 원본 하나에서 문서를 여럿 그릴 때의 TOOL step id 목록. 적으면 renderStep 대신 씁니다
 	 * @param lockedLists 도우미가 고칠 수 없는 원본의 목록 이름
+	 * @param itemNumbers 문서에 번호로 보이는 목록. 화면에는 항목 id 대신 그 번호를 보입니다
 	 */
-	public record AssistOriginal(String document, String source, String renderStep, List<String> renderSteps, List<String> lockedLists) {
+	public record AssistOriginal(String document, String source, String renderStep, List<String> renderSteps, List<String> lockedLists,
+		List<ItemNumber> itemNumbers) {
+
+		/** list가 번호로 보이는 목록이면 그 설정, 아니면 null */
+		public ItemNumber numberOf(String list) {
+			if (this.itemNumbers != null && list != null) {
+				for (ItemNumber number : this.itemNumbers) {
+					if (number.list().equals(list.trim())) {
+						return number;
+					}
+				}
+			}
+			return null;
+		}
 
 		/** 도우미가 고칠 수 없는 목록인가 */
 		public boolean locked(String list) {

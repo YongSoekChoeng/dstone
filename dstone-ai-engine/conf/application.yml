@@ -599,6 +599,16 @@ dstone:
                 source: 03-1.design.json
                 render-steps: [step208, step201]
                 locked-lists: [decisions]
+              # 순서표는 줄 번호를 먼저 다시 매기고(step235) 문서를 그립니다(step151). 앞 줄을 잃거나 칸이 비면 반영하지 않습니다
+              - document: 03-4.testscenario.md
+                source: 03-4.testscenario.json
+                render-steps: [step235, step151]
+                # 화면에는 줄 id 대신 번호(line)를 보입니다. ref 칸이 가리키는 줄은 빼지 못하고, hidden 칸은 보이지 않습니다
+                item-numbers:
+                  - list: rows
+                    field: line
+                    ref: needs
+                    hidden: [needsLines]
             assist-documents-develop: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md, 03-4.testscenario.md, 05.verification.md"
             assist-folders-develop: "dev-resources"
             assist-state-develop: "verificationAll, develop"

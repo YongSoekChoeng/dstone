@@ -319,3 +319,13 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 판정 문서(02-4)는 표 아래 '판정 상세'에 `detail`을 그린다. 시나리오 표에는 'DB 확인' 열(step152는 없어도 읽음), 검증 문서에는 'DB·서버 확인' 줄. PASS 다시 보기(step171)도 `dbEvidence`를 받는다.
 - 시나리오를 쓰기 전에 step232가 `dbFindConnections`(새 범용 Tool)로 볼 수 있는 DB 별칭을 넘긴다. 비면 Agent는 값을 '없음'으로 두고 경고만 적는다(DB가 없을 때 스키마·시드 파일을 수십 번 뒤지던 것).
 - Agent: impact-judge 1.8.0, scenario-write 1.9.0, scenario-line 1.6.0, verifier 4.6.0, verdict-review 1.3.0. 재현 수치는 `ai-engine-document-source-plan.md` 진행 기록.
+
+## 2026-12-25 테스트 시나리오 원본화, 도우미 [반영] (sm-workflow 4.28.0)
+
+- 순서표는 줄 번호가 곧 순서이자 '앞 줄' 참조라 항목 단위로 고칠 수 없었다. 줄에 바뀌지 않는 id를 주고 번호는 새 범용 Tool `numberItems`가 배열 차례대로 매긴다. `recordItem`에는 끼우고 옮기는 자리 `afterKey`를 더했다.
+- 원본 `03-4.testscenario.json`, 문서 `03-4.testscenario.md`(step151이 원본에서 그림). 새 step233(번호 매기기), 236(행동 ID 확인), 234(저장), 235(번호 맞추기, strict). 확인을 지난 것만 저장하므로 실패하면 지난 원본과 문서가 남는다.
+- step152는 원본을 읽는다. md만 있는 옛 실행이 새 정의로 넘어오면 순서표를 실행하지 않고, 사유를 개발완료 승인(step19) 화면에 보인다. 옛 정의에 고정된 실행은 전처럼 md를 쓴다.
+- 문서 표에서 'DB 확인'·'근거' 열을 빼고, 표 아래에 'DB에서 함께 볼 줄'과 '조사 없이 추측한 줄'을 둔다. 값은 원본에 남아 줄 Agent가 받는다.
+- 도우미 [반영]: `assist-originals`에 순서표를 더했다. 반영은 step235, 151을 돌리며 앞 줄을 잃거나 칸이 비면 원본을 되돌린다.
+- Agent: `sm-scenario-write-agent` 1.10.0(id, needs는 id), `sm-design-assist-agent` 1.14.0(순서표 항목 제안, `afterKey`, 태스크아이템 `items`).
+- 화면: 도우미 대화와 제안 카드는 줄 id 대신 지금 문서의 줄 번호를 보인다(`assist-originals[].item-numbers`, `sm.assist.AssistNumbers`). 저장값과 반영은 id 그대로다. 뒤 줄이 가리키는 줄을 빼라는 제안은 그리기 전에 짧은 안내로 거절한다.

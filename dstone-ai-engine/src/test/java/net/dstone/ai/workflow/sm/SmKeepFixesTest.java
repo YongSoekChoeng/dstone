@@ -39,7 +39,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 	private static final String NOW = "20261122-2300";
 
 	/** 테스트 시나리오 Agent(sm-scenario-write-agent)의 답 예입니다. */
-	private static final String SCENARIO = "{\"rows\": [{\"line\": 1, \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
+	private static final String SCENARIO = "{\"rows\": [{\"id\": \"S01\", \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
 		+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\"}]}";
 
 	@TempDir
@@ -65,6 +65,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		// 테스트 시나리오 쓰기(step149)의 입력에 필요한, 앞 step이 저장했을 값
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
 		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "when", "목록"))));
+		this.write("01.customer_requirement.json", "{\"behaviors\": [{\"id\": \"B-01\", \"when\": \"목록을 연다\"}]}");
 		flow.step("step09");
 		flow.decide("승인(설계진행)", "APPROVAL_COMMENT");
 		flow.step("step228");
@@ -79,7 +80,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step113");
 		assertThat(flow.currentStepId()).isEqualTo("step201");
 		// 설계 승인 앞에서 테스트 시나리오를 쓰고 결정 목록을 맞춘다
-		for (String stepId : List.of("step201", "step202", "step203", "step204", "step205", "step230", "step231", "step50", "step196", "step206", "step197", "step148", "step232", "step149", "step150", "step151",
+		for (String stepId : List.of("step201", "step202", "step203", "step204", "step205", "step230", "step231", "step50", "step196", "step206", "step197", "step148", "step232", "step149", "step233", "step150", "step236", "step234", "step235", "step151",
 			"step207", "step159", "step208")) {
 			assertThat(flow.currentStepId()).as("시나리오 쓰기 오류: " + flow.state("scenarioError")).isEqualTo(stepId);
 			flow.step(stepId);

@@ -2,6 +2,8 @@ package net.dstone.ai.tools.file;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,18 +14,21 @@ import java.util.regex.Pattern;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
  * 문서를 그리기 전에 항목 목록의 표시용 값을 만드는 Tool입니다. 템플릿(MarkdownTemplate)에는 조건도 계산도 없어서
- * 앞 TOOL step이 값을 만들어 둡니다. 값을 받아 새 목록을 돌려주며 파일은 쓰지 않습니다. 넘겨받은 목록은 바꾸지 않습니다.
+ * 앞 TOOL step이 값을 만들어 둡니다. 값을 받아 새 목록을 돌려주며 넘겨받은 목록은 바꾸지 않습니다. 파일을 쓰는 것은 numberItems에 filePath를 준 때뿐입니다.
  *
  *   labelIds       ID 칸을 "ID(이름)" 글로 만든다
  *   diffPairs      변경 전·후 칸으로 unified diff 글을 만든다
  *   relativePaths  절대경로를 기준 폴더의 상대경로로 바꾼다
- *   sliceLines     항목이 가리키는 파일의 줄 범위를 원문 그대로 붙인다(이 Tool만 파일을 읽습니다)
+ *   sliceLines     항목이 가리키는 파일의 줄 범위를 원문 그대로 붙인다
+ *   numberItems    목록의 차례대로 번호를 매기고 ID로 적은 참조를 번호로 옮긴다
  * </pre>
  */
 @AiTool(stepOnly = true)
@@ -40,6 +45,8 @@ public class ItemViewTool {
 	private static final Pattern LINE_RANGE = Pattern.compile("(\\d+)(?:\\s*[-~]\\s*(\\d+))?");
 	/** 드라이브 글자(C:/)나 네트워크 경로(//)로 시작하면 대소문자를 가리지 않는 윈도 경로로 본다 */
 	private static final Pattern WINDOWS_PATH = Pattern.compile("^([A-Za-z]:|//).*");
+	/** numberItems가 파일을 읽고 씁니다 */
+	private static final ObjectMapper JSON = new ObjectMapper();
 
 	@ReplaySafe
 	@Tool(description = "항목마다 field의 ID(글자 하나나 목록)를 dictionary에서 이름을 찾아 'ID(이름)' 글(여럿이면 ', '로 이음)로 outField에 넣은 새 목록을 돌려준다. 사전에 없는 ID는 ID만 적는다.")
@@ -111,6 +118,147 @@ public class ItemViewTool {
 			result.add(item);
 		}
 		return result;
+	}
+
+	/** 참조 칸에 앞 항목이 없다는 뜻으로 쓰는 말들 */
+	private static final String[] NO_REFS = { "", "없음", "-", "—", "해당 없음", "없다" };
+
+	/**
+	 * <pre>
+	 * 목록의 차례가 곧 순서인 항목에 번호를 매깁니다. 항목을 가리키는 것은 바뀌지 않는 ID로 하고, 번호는 그때그때 만듭니다.
+	 * 그래서 중간에 항목을 끼우거나 빼도 다른 항목의 참조를 손으로 맞추지 않습니다.
+	 *
+	 * items를 주면 번호를 매긴 새 목록을 돌려줍니다. filePath를 주면 그 JSON 파일(list를 적으면 객체 파일의 그 목록)을 고쳐 씁니다.
+	 * 못 푼 참조(없는 ID)는 적힌 그대로 남겨 뒤의 검사가 잡게 합니다. strict면 그 자리에서 실패하고 파일을 고치지 않습니다.
+	 *
+	 * YAML 예:
+	 *   tool: numberItems
+	 *   with: { filePath: "${input}/out/note.json", list: rows, refField: needs, refNumberField: needsNumbers, strict: true }
+	 * </pre>
+	 */
+	@ReplaySafe(write = { "filePath" })
+	@Tool(description = "목록의 차례대로 numberField(기본 line)에 1부터 번호를 매긴다. refField(앞 항목의 ID를 쉼표로 적은 칸. 없음·빈칸은 없음)를 적으면 번호로 옮겨 refNumberField에 넣는다. "
+		+ "items를 주면 새 목록을 돌려주고, filePath를 주면 그 JSON 파일(list를 적으면 객체의 그 목록)을 고쳐 쓰고 안내 문구를 돌려준다. "
+		+ "strict가 true면 ID가 비었거나 겹침, 없는 ID나 자기와 뒤 항목을 가리키는 참조, 빈 requiredFields가 있을 때 '실패: ...'로 알리고 파일을 고치지 않는다.")
+	public Object numberItems(
+			@ToolParam(required = false, description = "항목 목록. filePath를 주면 쓰지 않는다") List<Object> items,
+			@ToolParam(required = false, description = "고쳐 쓸 JSON 파일의 절대경로") String filePath,
+			@ToolParam(required = false, description = "객체 파일 안의 목록 이름. 비우면 파일 전체가 목록") String list,
+			@ToolParam(required = false, description = "항목의 ID 칸. 비우면 id") String idField,
+			@ToolParam(required = false, description = "앞 항목의 ID를 적은 칸") String refField,
+			@ToolParam(required = false, description = "번호를 넣을 칸. 비우면 line") String numberField,
+			@ToolParam(required = false, description = "번호로 옮긴 참조를 넣을 칸. 비우면 refField+Numbers") String refNumberField,
+			@ToolParam(required = false, description = "strict일 때 비어 있으면 안 되는 칸 이름들") List<String> requiredFields,
+			@ToolParam(required = false, description = "true면 참조나 칸에 문제가 있을 때 실패한다") Boolean strict) {
+		boolean checked = Boolean.TRUE.equals(strict);
+		if (filePath == null || filePath.isBlank()) {
+			List<String> problems = new ArrayList<String>();
+			List<Object> numbered = number(items, idField, refField, numberField, refNumberField, requiredFields, problems);
+			return checked && !problems.isEmpty() ? "실패: " + String.join(" ", problems) : numbered;
+		}
+		File file = new File(filePath.trim());
+		synchronized (FileTool.EDIT_LOCK) {
+			try {
+				Object document = JSON.readValue(Files.readString(file.toPath(), StandardCharsets.UTF_8), Object.class);
+				String name = list == null || list.isBlank() ? null : list.trim();
+				Object current = name == null ? document : document instanceof Map ? ((Map<?, ?>) document).get(name) : null;
+				if (!(current instanceof List)) {
+					return "실패: 번호를 매길 목록이 없습니다: " + (name == null ? "" : name + " / ") + filePath;
+				}
+				List<String> problems = new ArrayList<String>();
+				List<Object> numbered = number((List<?>) current, idField, refField, numberField, refNumberField, requiredFields, problems);
+				if (checked && !problems.isEmpty()) {
+					return "실패: " + String.join(" ", problems);
+				}
+				Object changed = numbered;
+				if (name != null) {
+					Map<Object, Object> object = new LinkedHashMap<Object, Object>((Map<?, ?>) document);
+					object.put(name, numbered);
+					changed = object;
+				}
+				Files.writeString(file.toPath(), JSON.writerWithDefaultPrettyPrinter().writeValueAsString(changed), StandardCharsets.UTF_8);
+				return "번호를 매겼습니다(모두 " + numbered.size() + "건): " + filePath;
+			} catch (IOException e) {
+				return "실패: 번호를 매기지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + filePath;
+			}
+		}
+	}
+
+	/** numberItems의 본체입니다. 걸린 것은 problems에 담습니다. */
+	private static List<Object> number(List<?> items, String idField, String refField, String numberField, String refNumberField,
+			List<String> requiredFields, List<String> problems) {
+		String id = idField == null || idField.isBlank() ? "id" : idField.trim();
+		String number = numberField == null || numberField.isBlank() ? "line" : numberField.trim();
+		String ref = refField == null || refField.isBlank() ? null : refField.trim();
+		String refNumber = refNumberField == null || refNumberField.isBlank() ? ref + "Numbers" : refNumberField.trim();
+		List<?> source = items == null ? new ArrayList<Object>() : items;
+		// 뒤를 가리키는 참조도 알아보려고 ID의 번호를 먼저 모두 모읍니다
+		Map<String, Integer> numbers = new LinkedHashMap<String, Integer>();
+		for (int i = 0; i < source.size(); i++) {
+			String own = source.get(i) instanceof Map ? textOf(((Map<?, ?>) source.get(i)).get(id)) : "";
+			if (own.isEmpty()) {
+				problems.add((i + 1) + "번째 항목에 " + id + "가 없습니다.");
+			} else if (numbers.put(own, Integer.valueOf(i + 1)) != null) {
+				problems.add(id + " '" + own + "'이 두 번 있습니다.");
+			}
+		}
+		List<Object> result = new ArrayList<Object>();
+		for (int i = 0; i < source.size(); i++) {
+			if (!(source.get(i) instanceof Map)) {
+				result.add(source.get(i));
+				continue;
+			}
+			Map<Object, Object> item = new LinkedHashMap<Object, Object>((Map<?, ?>) source.get(i));
+			int own = i + 1;
+			item.put(number, Integer.valueOf(own));
+			if (ref != null) {
+				List<String> turned = new ArrayList<String>();
+				for (String token : refTokens(item.get(ref))) {
+					Integer found = numbers.get(token);
+					if (found == null) {
+						problems.add(own + "번: " + ref + "의 '" + token + "'에 해당하는 항목이 없습니다.");
+					} else if (found.intValue() >= own) {
+						problems.add(own + "번: " + ref + "의 '" + token + "'은 앞 항목이 아닙니다.");
+					}
+					turned.add(found == null ? token : String.valueOf(found));
+				}
+				item.put(refNumber, turned.isEmpty() ? "없음" : String.join(", ", turned));
+			}
+			for (String field : requiredFields == null ? new ArrayList<String>() : requiredFields) {
+				if (textOf(item.get(field)).isEmpty()) {
+					problems.add(own + "번: " + field + " 칸이 비었습니다.");
+				}
+			}
+			result.add(item);
+		}
+		return result;
+	}
+
+	/** 참조 칸의 글("a, b")이나 목록을 ID 하나씩으로 나눕니다. */
+	private static List<String> refTokens(Object value) {
+		List<String> tokens = new ArrayList<String>();
+		if (value instanceof List) {
+			for (Object one : (List<?>) value) {
+				tokens.addAll(refTokens(one));
+			}
+			return tokens;
+		}
+		String text = textOf(value);
+		for (String none : NO_REFS) {
+			if (none.equals(text)) {
+				return tokens;
+			}
+		}
+		for (String token : text.split("[,\\s、]+")) {
+			if (!token.isEmpty()) {
+				tokens.add(token);
+			}
+		}
+		return tokens;
+	}
+
+	private static String textOf(Object value) {
+		return value == null ? "" : String.valueOf(value).strip();
 	}
 
 	@ReplaySafe(read = { "items", "root" })

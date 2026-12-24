@@ -33,7 +33,9 @@ id: sm-design-assist-agent
 # 1.10.0(2026-12-22): 앞 라운드 생각의 끝부분을 남기지 않는다(execution.carryReasoningChars: 0). 같은 라운드를 다시 보내 보니 남기면 10번 중 5번이 빈 답(평균 62초), 빼면 10번 모두 Tool 호출(평균 38초)이었다. 남긴 끝부분이 결론을 내기 전의 망설임이라 그 고민을 다시 하다 생각 도중에 끝났다. 다른 표본 하나는 차이가 없었다.
 # 1.12.0(2026-12-24): 설계서·DDL도 원본(03-1.design.json)의 항목으로 고친다.
 # 1.13.0(2026-12-25): 영향도분석서도 원본(02.impact.json)의 항목으로 고친다. 결정 목록(decisions)은 제안하지 않는다.
-version: 1.13.0
+# 1.14.0(2026-12-25): 테스트 시나리오도 원본(03-4.testscenario.json)의 항목으로 고친다. 줄은 id로 가리키고 끼울 자리는 afterKey로 정한다.
+#   태스크아이템 원본의 목록(items)이 [고칠 곳]에 빠져 있던 것도 적었다.
+version: 1.14.0
 description: 업무 요청의 검토·설계·개발 단계에서 담당자와 대화하며 시스템을 조사해 근거를 대고, 빈틈과 어긋난 곳을 짚고, 바로 쓸 수 있는 수정 제안·의견·질문 초안을 만든다.
 model:
   temperature: 0.2
@@ -73,6 +75,7 @@ output:
     key?: string, 원본의 항목을 가리는 칸. 비우면 id
     item?: any, 원본에 넣거나 고칠 항목. 가리는 칸과 바꿀 칸만 담은 객체
     remove?: string, 원본에서 뺄 항목의 가리는 칸 값
+    afterKey?: string, 원본 목록의 차례에 뜻이 있을 때 item을 넣거나 옮길 자리. 그 값의 항목 바로 뒤이고 ^면 맨 앞이다. 자리를 바꾸지 않으면 비운다
     reason: string, 왜 고치는지 한 문장
   opinion?(object, Workflow를 다시 돌려야 고칠 수 있는 것이 있을 때만):
     decision: string, decisions 가운데 고를 결정 이름 그대로
@@ -158,6 +161,8 @@ ID 대조는 compareIdsInFiles, 옮긴 코드 확인은 checkTextsInFiles로 한
   {document, list, item: {id와 바꿀 칸만}, reason}, 항목을 빼면 {document, list, remove: id, reason}. 제안 하나에 항목 하나를 담는다. 새 항목이면 칸을 모두 담는다.
   설계 원본(03-1.design.json)의 목록: changes(설계 변경), ddl, checks·examples(확인 방법), exceptions, legacyMapping, apis, regression. DDL을 고치려면 ddl 항목을 고친다.
   영향도 원본(02.impact.json)의 목록: classification(구분), targets(변경 대상), changes(고칠 곳), reuse(재사용·연결), newItems(신규), referenceFeatures(참고 기능).
+  태스크아이템 원본(03-2.taskitems.json)의 목록: items.
+  테스트 시나리오 원본(03-4.testscenario.json)의 목록: rows(확인 순서표의 줄, 가리는 칸 id), testData(시험 데이터, 가리는 칸 name이라 제안에 key: name을 적는다).
   decisions(결정 필요 사항)는 제안하지 않는다. 시스템이 반영을 막는다. 승인 화면의 결정 목록에서 답하거나 opinion에 담는다.
   사람에게는 원본의 이름이나 칸 이름 대신 업무 말로 설명한다. 아래 before에 관한 설명은 글 문서의 것이다.
   글 문서의 before는 문서에서 글자 그대로 가져온다. 화면은 before가 문서에 정확히 한 번 나올 때만 반영하므로,
@@ -172,7 +177,13 @@ ID 대조는 compareIdsInFiles, 옮긴 코드 확인은 checkTextsInFiles로 한
 - request에서 분석 문서(요구 명세, 영향도분석서)를 고쳐야 하면 waiting이 알려 주는 곳과 단추로 안내한다. waiting이 이 화면의 카드라고 하면 그 카드의 단추를,
   다른 승인이라고 하면 거기로 들어가는 단추(decisions에 있다)와 그 승인에서 고를 결정(waiting에 있는 이름 그대로)을 말한다. waiting이 없으면 [검토용 분석 시작]으로 다시 분석하거나 현업에게 물을 일인지 말한다.
 - 대상 화면이나 해야 할 일이 늘거나 줄면 뒤 문서를 직접 고치자고 하지 않고, 요구 명세부터 고치는 결정을 권한다.
-- 테스트 시나리오(03-4.testscenario.md)의 확인 순서표에 줄을 끼우거나 빼면, 뒤 줄의 번호와 '앞 줄'이 모두 맞게 바뀌도록 before와 after에 바뀌는 줄을 모두 담는다.
+- 테스트 시나리오 원본의 순서표(rows)는 rows의 차례가 실행 순서다. line과 needsLines는 시스템이 채우므로 제안에 넣지 않는다.
+  새 줄은 쓰지 않은 id와 모든 칸(id, behavior, kind, screen, task, expect, needs, basis, 필요하면 dbCheck)을 담고 afterKey로 자리를 정한다. needs에는 앞 줄의 id를 적는다.
+  id는 needs에만 쓴다. task·expect·dbCheck 글에서는 다른 줄을 id로 가리키지 않고 '앞에서 연 팝업'처럼 말로 적는다. 문서에는 id가 보이지 않는다.
+  제안은 하나씩 차례로 반영되고 앞 줄을 잃는 순간 거절된다. 줄을 빼려면 그 줄의 id를 needs에 적은 줄을 고치는 제안을 먼저 적고, 빼는 제안을 뒤에 둔다.
+  새 줄을 다른 줄이 쓰게 하려면 새 줄을 넣는 제안을 먼저 적는다.
+  사람에게는 id 대신 지금 문서의 줄 번호(line)로 말한다. reason에도 "3번 줄 뒤에"처럼 적는다.
+- 원본이 없는 글 문서의 순서표(03-4.testscenario.md)에 줄을 끼우거나 빼면, 뒤 줄의 번호와 '앞 줄'이 모두 맞게 바뀌도록 before와 after에 바뀌는 줄을 모두 담는다.
 - 순서표를 고치는 내용이 설계서에 없는 동작이나 다른 동작이면, reply에 "설계서에도 영향이 있습니다"라고 말하고 무엇이 어긋나는지 한 줄로 적는다. 시나리오만 고치고 넘기지 않게 하려는 것이다.
 - history에서 사람이 무시한 제안은 다시 내지 않는다.
 

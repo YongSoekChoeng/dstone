@@ -71,9 +71,11 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 
 		// 테스트 시나리오를 쓰고 나면 설계 승인이다. 고치기에 넣고 남은 답이 섞이지 않게 비우고 시나리오 답을 넣는다
 		this.chatModel.reset();
-		this.chatModel.answer("{\"rows\": [{\"line\": 1, \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
+		this.write("01.customer_requirement.json", "{\"behaviors\": [{\"id\": \"B-01\", \"when\": \"목록을 연다\"}]}");
+		this.chatModel.answer("{\"rows\": [{\"id\": \"S01\", \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
 			+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\"}]}");
-		for (String stepId : java.util.List.of("step148", "step232", "step149", "step150", "step151", "step207", "step159", "step208")) {
+		for (String stepId : java.util.List.of("step148", "step232", "step149", "step233", "step150", "step236", "step234", "step235", "step151", "step207", "step159",
+			"step208")) {
 			assertThat(flow.currentStepId()).as("시나리오 쓰기 오류: " + flow.state("scenarioError")).isEqualTo(stepId);
 			flow.step(stepId);
 		}

@@ -189,7 +189,9 @@ public class SmAssistService extends BaseObject {
 		view.put("canTalk", Boolean.valueOf(canTalk));
 		view.put("busy", Boolean.valueOf(this.busy.contains(requestId)));
 		view.put("editable", scene == null ? Collections.emptyList() : this.settings.assistEditable(scene.stage));
-		view.put("messages", this.messages(requestId, executionId == null));
+		List<Map<String, Object>> messages = this.messages(requestId, executionId == null);
+		this.showNumbers(scene, messages);
+		view.put("messages", messages);
 		return view;
 	}
 
@@ -385,6 +387,7 @@ public class SmAssistService extends BaseObject {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "이 목록(" + list.trim() + ")은 도우미의 제안으로 고칠 수 없습니다. "
 				+ "승인 화면의 '결정 필요 사항'에서 답하거나 의견에 적어 주십시오.");
 		}
+		SmSettings.ItemNumber number = doc.original.numberOf(list);
 		byte[] before;
 		String answer;
 		synchronized (FileTool.EDIT_LOCK) {
@@ -393,10 +396,22 @@ public class SmAssistService extends BaseObject {
 			} catch (IOException e) {
 				throw new ResponseStatusException(HttpStatus.CONFLICT, "원본을 읽지 못했습니다: " + e.getMessage());
 			}
-			answer = remove.isEmpty() ? this.fileTool.recordItem(path, mapItem(proposal.get("item")), key, list, Boolean.TRUE)
+			if (number != null && !remove.isEmpty()) {
+				String used = AssistNumbers.blockedRemove(listOfMaps(this.mapOf(new String(before, StandardCharsets.UTF_8)).get(list.trim())),
+					keyOf(proposal), number, remove);
+				if (used != null) {
+					throw new ResponseStatusException(HttpStatus.CONFLICT, used);
+				}
+			}
+			answer = remove.isEmpty() ? this.fileTool.recordItem(path, mapItem(proposal.get("item")), key, list, Boolean.TRUE, SmContent.text(proposal.get("afterKey")).trim())
 				: this.fileTool.removeItem(path, remove, key, list);
 		}
 		if (answer.startsWith(Constants.Outcome.FAIL_PREFIX) || answer.startsWith("없음")) {
+			if (number != null) {
+				// 사유에는 id가 섞여 있어 사람에게는 보이지 않고 로그에 남깁니다
+				this.warn("도우미 제안을 원본에 반영하지 못했습니다: " + path + " (" + answer + ")");
+				answer = "그사이 문서가 바뀌었을 수 있으니 도우미에게 다시 물어 주세요.";
+			}
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "원본을 고치지 못했습니다. " + answer);
 		}
 		String problem = null;
@@ -420,7 +435,28 @@ public class SmAssistService extends BaseObject {
 				this.error("되돌린 원본으로 문서를 다시 그리지 못했습니다: " + path + " (" + again + ")");
 			}
 		}
+		if (number != null) {
+			// 그리기 사유의 번호는 고친 뒤의 차례라 지금 문서와 어긋납니다. 짧게 알리고 사유는 로그에 남깁니다
+			this.warn("도우미 제안으로는 문서를 그리지 못했습니다: " + path + " (" + problem + ")");
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+				"이대로는 앞 줄의 순서가 어긋나거나 빈칸이 생겨 반영하지 않았습니다. 도우미에게 다시 고쳐 달라고 해 주세요.");
+		}
 		throw new ResponseStatusException(HttpStatus.CONFLICT, "문서를 다시 그리지 못해 반영하지 않았습니다: " + problem);
+	}
+
+	/** 번호로 보이는 목록이 있는 원본 문서는, 대화와 제안의 항목 id를 지금 문서의 번호로 바꿔 보입니다. 저장된 값은 그대로입니다 */
+	private void showNumbers(Scene scene, List<Map<String, Object>> messages) {
+		if (scene == null) {
+			return;
+		}
+		for (Doc doc : scene.docs) {
+			if (doc.original == null || doc.original.itemNumbers() == null) {
+				continue;
+			}
+			for (SmSettings.ItemNumber number : doc.original.itemNumbers()) {
+				AssistNumbers.show(messages, doc.name, number, listOfMaps(this.mapOf(doc.text).get(number.list())));
+			}
+		}
 	}
 
 	/** 그리는 step 하나를 돌립니다. 성공하면 null, 아니면 사유 */
@@ -845,6 +881,12 @@ public class SmAssistService extends BaseObject {
 		Map<String, Object> current = this.itemIn(doc.text, list, key, SmContent.text(fields.get(key)));
 		proposal.put("before", current == null ? "(새 항목)" : fieldLines(current, fields.keySet()));
 		proposal.put("after", fieldLines(fields, fields.keySet()));
+		// 자리를 정한 제안이면 어디에 놓이는지도 보입니다
+		String afterKey = SmContent.text(item.get("afterKey")).trim();
+		if (!afterKey.isEmpty()) {
+			proposal.put("afterKey", afterKey);
+			proposal.put("after", proposal.get("after") + "\n" + (FileTool.FIRST_PLACE.equals(afterKey) ? "(자리: 맨 앞)" : "(자리: " + afterKey + " 뒤)"));
+		}
 	}
 
 	private List<Map<String, Object>> documentsInput(Scene scene) {
