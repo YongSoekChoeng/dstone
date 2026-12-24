@@ -1,6 +1,7 @@
 package net.dstone.ai.workflow.sm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +15,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import net.dstone.ai.support.ScriptedChatModel;
 import net.dstone.ai.support.WorkflowStepper;
 import net.dstone.ai.support.WorkflowTestBase;
 
@@ -21,6 +23,7 @@ import net.dstone.ai.support.WorkflowTestBase;
  * <pre>
  * sm-workflow가 설계 승인 앞에서 테스트 시나리오(03-4.testscenario.md)를 쓰는 길을 봅니다(LLM 없음).
  * - 지난 시나리오 문서가 없어도 멈추지 않고 쓰기로 간다(step148).
+ * - 쓰기 전에 볼 수 있는 DB 별칭을 확인해 쓰기 Agent에 넘긴다(step232).
  * - 줄 번호와 앞 줄이 맞는 표는 문서로 그리고(step151), 그린 문서는 동작 검증이 한 줄씩 읽는 모양이다.
  * 쓰기 Agent의 조사와 도우미의 고치기는 실제 LLM이 필요해서 여기서 다루지 않습니다.
  * </pre>
@@ -48,6 +51,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		row.put("screen", "화면" + line);
 		row.put("task", "[버튼] " + line);
 		row.put("expect", "확인 " + line);
+		row.put("dbCheck", line == 1 ? "DB 확인 1" : null);
 		row.put("needs", needs);
 		row.put("basis", "근거");
 		return row;
@@ -57,7 +61,31 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 	void 지난_시나리오_문서가_없어도_쓰기로_간다() {
 		WorkflowStepper flow = this.atStep("step148");
 		flow.step("step148");
+		assertThat(flow.currentStepId()).isEqualTo("step232");
+	}
+
+	@Test
+	void 볼_수_있는_DB가_없으면_빈_목록으로_쓰기에_간다() {
+		WorkflowStepper flow = this.atStep("step232");
+		flow.put("projectId", "noSuchProject").put("dbAliases", List.of("old.db"));
+		flow.step("step232");
 		assertThat(flow.currentStepId()).isEqualTo("step149");
+		assertThat((List<?>) flow.state("dbAliases")).isEmpty();
+	}
+
+	@Test
+	void 확인한_DB_별칭은_쓰기_Agent_입력으로_간다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		// 쓰기 step은 설계 원본과 태스크아이템 원본이 있어야 실행한다
+		Path folder = Files.createDirectories(this.workDir.resolve(NOW));
+		Files.writeString(folder.resolve("03-1.design.json"), "{}", StandardCharsets.UTF_8);
+		Files.writeString(folder.resolve("03-2.taskitems.json"), "{}", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step149");
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp")).put("dbAliases", List.of("myApp.ALIAS_MARK"));
+		this.chatModel.answer("{\"rows\":[]}");
+		flow.step("step149");
+		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.state("scenarioError")).isNotEmpty();
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("myApp.ALIAS_MARK");
 	}
 
 	@Test
@@ -81,8 +109,26 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		assertThat(Files.exists(doc)).isTrue();
 		String text = Files.readString(doc, StandardCharsets.UTF_8);
 		assertThat(text).contains("## 확인 순서표");
-		assertThat(text).contains("| 1 | B-01 | 확인 | 화면1 | [버튼] 1 | 확인 1 | 없음 | 근거 |");
-		assertThat(text).contains("| 2 | B-01 | 확인 | 화면2 | [버튼] 2 | 확인 2 | 1 | 근거 |");
+		assertThat(text).contains("| 1 | B-01 | 확인 | 화면1 | [버튼] 1 | 확인 1 | DB 확인 1 | 없음 | 근거 |");
+		assertThat(text).contains("| 2 | B-01 | 확인 | 화면2 | [버튼] 2 | 확인 2 |  | 1 | 근거 |");
+
+		flow.jumpTo("step152");
+		flow.step("step152");
+		List<?> read = (List<?>) flow.state("scenarioRows");
+		assertThat(((Map<?, ?>) read.get(0)).get("dbCheck")).isEqualTo("DB 확인 1");
+		assertThat(((Map<?, ?>) read.get(0)).get("expect")).isEqualTo("확인 1");
+	}
+
+	@Test
+	void DB_확인_칸이_없는_옛_문서도_읽는다() throws IOException {
+		Path folder = Files.createDirectories(this.workDir.resolve(NOW));
+		Files.writeString(folder.resolve("03-4.testscenario.md"), "## 확인 순서표\n\n| 줄 | 행동 | 구분 | 화면 | 할 일 | 확인할 것 | 앞 줄 | 근거 |\n"
+			+ "|---|---|---|---|---|---|---|---|\n| 1 | B-01 | 확인 | 화면1 | 누름 | 보임 | 없음 | 근거 |\n", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step152");
+		flow.step("step152");
+		assertThat(flow.currentStepId()).isEqualTo("step153");
+		List<?> read = (List<?>) flow.state("scenarioRows");
+		assertThat(((Map<?, ?>) read.get(0)).get("expect")).isEqualTo("보임");
 	}
 
 	private static Map<String, Object> line(int no, String behavior, boolean done, boolean matched) {

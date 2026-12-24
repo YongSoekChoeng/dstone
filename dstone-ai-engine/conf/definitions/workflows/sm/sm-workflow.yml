@@ -29,7 +29,7 @@
 #                → DDL 문서 그리기(step201) → 설계 원본 모양 검사와 읽기(step202~205) → 크기·DDL 문장 확인(step50) → 태스크아이템 원본 검사(step196)
 #                → 참조 검사(step206) → 태스크아이템 문서 그리기(step197). 검사는 걸리면 같은 step의 fix로 원본을 고칩니다. 구간 끝: 설계서 수정(step25)
 #   08 [설계자] 테스트 시나리오·설계 승인
-#                테스트 시나리오 읽기·쓰기·모양 확인·문서 그리기(step148~151) → 결정 목록 맞추기(step207, 159) → 설계서 그리기(step208) → 설계 승인(step13) → 승인 때 답한 결정 반영(step209, 161, 210)
+#                테스트 시나리오 읽기·DB 연결 확인·쓰기·모양 확인·문서 그리기(step148, 232, 149~151) → 결정 목록 맞추기(step207, 159) → 설계서 그리기(step208) → 설계 승인(step13) → 승인 때 답한 결정 반영(step209, 161, 210)
 #                테스트 시나리오(03-4.testscenario.md): 행동마다 화면에서 누르는 순서표입니다. 설계 승인 화면에서 사람이 읽고 도우미나 의견으로 보완합니다.
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
 #                개발 뒤 동작 검증은 이 표를 한 줄씩 실행합니다(동작 검증 구간).
@@ -257,6 +257,8 @@
 #
 # [작업 폴더] "입력 폴더/실행 시각(yyyyMMdd-HHmm)"입니다. settings.startTime이 첫 step 전에 시각을 state.now에 넣습니다.
 #
+# 4.27.0(2026-12-25): 사람이 읽는 칸과 코드·DB 칸을 나눴다(판정 reason/detail, 시나리오 expect/dbCheck, 검증 evidence/dbEvidence, 줄 observed/dbObserved).
+#   시나리오를 쓰기 전에 볼 수 있는 DB 별칭을 확인해 넘긴다(step232).
 # 4.26.0(2026-12-25): 영향도분석서를 원본(02.impact.json)과 거기서 그린 문서(02.impact.md)로 나눴다(step218~231).
 # 4.22.0(2026-12-24): 동작 검증 결과를 요청 폴더에 05.verification.json과 사람이 읽는 05.verification.md로 남긴다(step188~194). 검증 흐름은 그대로다.
 # 4.21.1(2026-12-24): 동작 변화 없음: 영향도 분석 승인(step09)의 [영향도 수정]·[영향도 재분석]·[요구사항 수정], 리뷰 불통과 처리(step06)의 모든 카드에 언제 고르는지와 누가 이어받는지 설명을 더하고, [중지]·[실패] 카드 설명을 모든 승인에서 같은 문장으로 맞춤
@@ -267,7 +269,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.26.0
+version: 4.27.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1715,6 +1717,13 @@ steps:
         {{^records}}
         | - | - | - | - | 판정한 후보 없음 | - | - |
         {{/records}}
+
+        ## 판정 상세
+        {{#records}}
+        {{#result.detail}}
+        - {{item.id}} {{item.title}}: {{{result.detail}}}
+        {{/result.detail}}
+        {{/records}}
     save: impactJudgementText
     next: step103
     onFailure: step103
@@ -2725,9 +2734,11 @@ steps:
         needs: 앞 줄
         basis: 근거
         kind: 구분
-      # '구분' 칸이 없는 옛 문서도 실행한다(모두 확인 줄로 본다)
+        dbCheck: DB 확인
+      # '구분'·'DB 확인' 칸이 없는 옛 문서도 실행한다(모두 확인 줄로 본다)
       optionalColumns:
         - kind
+        - dbCheck
     save: scenarioRows
     clear:
       - scenarioRecords
@@ -2771,6 +2782,7 @@ steps:
       kind: ${item.kind:}
       task: ${item.task}
       expect: ${item.expect}
+      db_check: ${item.dbCheck:}
       needs: ${item.needs}
       earlier: ${previous}
     save: scenarioAnswers
@@ -3188,6 +3200,7 @@ steps:
       task: ${item.task:}
       steps: ${item.steps:}
       evidence: ${item.evidence:}
+      dbEvidence: ${item.dbEvidence:}
       observed: ${item.observed:}
       expected: ${item.expected:}
       writes: ${state.reviewWrites:}
@@ -3402,6 +3415,9 @@ steps:
         {{#evidence}}
         - 본 것: {{evidence}}
         {{/evidence}}
+        {{#dbEvidence}}
+        - DB·서버 확인: {{dbEvidence}}
+        {{/dbEvidence}}
         {{#blockedReason}}
         - 확인하지 못한 이유: {{blockedReason}}
         {{/blockedReason}}
@@ -3798,6 +3814,20 @@ steps:
     with:
       fileFullPath: ${input}/${state.now}/03-4.testscenario.md
     save: scenarioCurrent
+    next: step232
+    onFailure: step232
+
+  # 시험 데이터를 찾아볼 DB가 있는지 먼저 가려 쓰기 Agent에 넘깁니다(4.27.0). 비어 있으면 Agent는 값을 '없음'으로 두고 경고만 적습니다.
+  # Agent가 DB가 없는 것을 도중에 알면 스키마·시드 파일을 수십 번 뒤졌습니다.
+  - id: step232
+    name: 08-9-시험 데이터를 볼 DB 연결 확인
+    type: TOOL
+    tool: dbFindConnections
+    clear:
+      - dbAliases
+    with:
+      prefix: ${state.projectId}.
+    save: dbAliases
     next: step149
     onFailure: step149
 
@@ -3812,6 +3842,7 @@ steps:
       requirement: ${state.requirement}
       design: ${state.docs.design}
       current: ${state.scenarioCurrent:}
+      db_aliases: ${state.dbAliases:}
     save: scenario
     saveError: scenarioError
     next: step150
@@ -3846,6 +3877,7 @@ steps:
         design: ${state.docs.design}
         current: ${state.scenario.rows:}
         feedback: ${state.scenarioCheck.feedback}
+        db_aliases: ${state.dbAliases:}
       max: 1
       scope: ${decisions:}
       save: scenario
@@ -3881,10 +3913,10 @@ steps:
 
         구분이 '준비'인 줄이 어긋나면 그 행동은 '확인 못 함'이 되고, '확인' 줄이 어긋나면 FAIL입니다.
 
-        | 줄 | 행동 | 구분 | 화면 | 할 일 | 확인할 것 | 앞 줄 | 근거 |
-        |---|---|---|---|---|---|---|---|
+        | 줄 | 행동 | 구분 | 화면 | 할 일 | 확인할 것 | DB 확인 | 앞 줄 | 근거 |
+        |---|---|---|---|---|---|---|---|---|
         {{#rows}}
-        | {{line}} | {{behavior}} | {{kind}} | {{screen}} | {{task}} | {{expect}} | {{needs}} | {{basis}} |
+        | {{line}} | {{behavior}} | {{kind}} | {{screen}} | {{task}} | {{expect}} | {{dbCheck}} | {{needs}} | {{basis}} |
         {{/rows}}
     next: step207
     onFailure: step207
@@ -4462,6 +4494,7 @@ state:
   previewError: 승인 전에 참고 기능 코드를 모으지 못한 이유(step78, 79)
   specFixError: 요구 명세 연결 고치기(step89의 fix)가 실패한 사유. 실패하면 고치기 전 명세로 이어 가고 리뷰 불통과·영향도 승인 화면에 보인다
   impactFixError: 영향도 원본 고치기(step219·225·104의 fix)가 실패한 사유. 실패하면 고치기 전 원본으로 이어 가고 영향도 승인 화면에 보인다
+  dbAliases: 시험 데이터를 찾아볼 수 있는 DB 별칭 목록(step232, dbFindConnections). 비어 있으면 볼 수 있는 DB가 없다
   scenarioCurrent: 지난 테스트 시나리오 문서(03-4.testscenario.md)의 글. 없으면 비어 있다(step148). 사람이 고친 줄을 남기려고 쓰기 Agent에 넘긴다
   scenario: 테스트 시나리오 쓰기 Agent의 답({rows}). 고치기(step150의 fix)가 다시 쓰면 덮어쓴다
   scenarioError: 테스트 시나리오 쓰기(step149)가 실패한 사유. 실패하면 시나리오 없이 설계 승인으로 간다

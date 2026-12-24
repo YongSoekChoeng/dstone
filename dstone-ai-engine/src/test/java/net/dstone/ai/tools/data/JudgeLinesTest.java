@@ -46,6 +46,17 @@ public class JudgeLinesTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
+	void DB에서_본_것은_따로_모으고_없으면_칸을_두지_않는다() {
+		Map<String, Object> first = line(1, "A", "확인", true, true);
+		((Map<String, Object>) first.get("result")).put("dbObserved", "DB에서 본 것 1");
+		Map<String, Object> judged = judge(first, line(2, "A", "확인", true, true));
+		assertThat(judged.get("evidence")).isEqualTo("1번 줄: 본 것 1\n2번 줄: 본 것 2");
+		assertThat(judged.get("dbEvidence")).isEqualTo("1번 줄: DB에서 본 것 1");
+		assertThat(judge(line(1, "A", "확인", true, true))).doesNotContainKey("dbEvidence");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
 	void 준비_줄이_어긋나면_FAIL이_아니라_BLOCKED다() {
 		Map<String, Object> judged = judge(line(1, "A", "준비", true, false), line(2, "A", "확인", true, true));
 		assertThat(judged.get("result")).isEqualTo("BLOCKED");

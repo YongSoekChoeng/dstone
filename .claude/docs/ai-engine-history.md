@@ -313,3 +313,9 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 범용 부품: `sliceLines`(renderTemplate `slices`), `addItems`, `locked-lists`, `hidden-documents`.
 - 정의 묶음에 고정된 실행은 옛 흐름으로 계속 돈다.
 
+
+## 2026-12-25 사람이 읽는 칸과 코드·DB 칸 나누기 (sm-workflow 4.27.0)
+- 판정 이유, 시나리오 '확인할 것', 검증 '본 것'에 메소드·테이블·칸 이름이 섞여 업무 담당자가 읽기 어려웠다. 기존 칸(`reason`, `expect`, `evidence`, `observed`)은 사람용으로 두고 새 칸(`detail`, `dbCheck`, `dbEvidence`, `dbObserved`)을 더했다. 칸 이름을 그대로 둬서 옛 state와 문서가 그대로 읽힌다.
+- 판정 문서(02-4)는 표 아래 '판정 상세'에 `detail`을 그린다. 시나리오 표에는 'DB 확인' 열(step152는 없어도 읽음), 검증 문서에는 'DB·서버 확인' 줄. PASS 다시 보기(step171)도 `dbEvidence`를 받는다.
+- 시나리오를 쓰기 전에 step232가 `dbFindConnections`(새 범용 Tool)로 볼 수 있는 DB 별칭을 넘긴다. 비면 Agent는 값을 '없음'으로 두고 경고만 적는다(DB가 없을 때 스키마·시드 파일을 수십 번 뒤지던 것).
+- Agent: impact-judge 1.8.0, scenario-write 1.9.0, scenario-line 1.6.0, verifier 4.6.0, verdict-review 1.3.0. 재현 수치는 `ai-engine-document-source-plan.md` 진행 기록.

@@ -372,3 +372,20 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 
 재현 방법: WSL에서 `WorkflowStepper`로(llmcall은 명령줄 `-Ddstone.ai.test.llmcall=true`에서만), 입력은 Windows 스냅숏 `/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/snapshot/sm-workflow/639141a9-751c-40ce-aacd-82e0b428a816/step12-1/`, 원본 소스 `/mnt/c/Users/jysn007/.dstone-ai-engine/testVueApp/rev/b9072fc95e83/src`, 작업은 `/app/dstone/temp/doc-source/` 사본에서. 임시 드라이버는 저장소에 남기지 않는다. 커밋한 상태만 따로 시험할 때는 worktree의 `conf/env*.properties`의 `APP_CONF_DIR`을 worktree로 바꿔야 정의도 그쪽에서 읽는다.
 
+
+### 단계: 출력 칸 나누기 (2026-12-25, sm-workflow 4.27.0, 커밋 전)
+
+- 4.4·4.7의 `summary/detail`, `seen/dbEvidence` 대신 기존 칸을 사람용으로 두고 새 칸만 더했다(사용자 승인 2026-12-25). `reason`+`detail`, `expect`+`dbCheck`, `evidence`+`dbEvidence`, `observed`+`dbObserved`.
+- 바꾼 곳: Agent 다섯(impact-judge 1.8.0, scenario-write 1.9.0, scenario-line 1.6.0, verifier 4.6.0, verdict-review 1.3.0). step102(판정 상세 절), step151(DB 확인 열), step152(`dbCheck`, 선택 칸), step154(`db_check`), step171(`dbEvidence`), step194(DB·서버 확인 줄), step149·150 fix(`db_aliases`), 새 step232(`08-9-시험 데이터를 볼 DB 연결 확인`, layout 포함). `DbQueryTool.dbFindConnections(prefix)`, `DataLogic.judgeLines`(`dbEvidence`). `docs/05` 14 Tool 표.
+- 서버 없는 시험: 748건, 실패 0, 건너뜀 2(작업 전 742건).
+- 실제 재현(qwen3.8-27b, 각 1회, 자료 `/app/dstone/temp/doc-source/split-replay/`, 모두 $0.373):
+
+| 재현 | 회차 | 입력/출력 토큰 | 비용 | 결과 |
+|---|---|---|---|---|
+| 판정(step100~103, 5건×3) | 75 | 809k / 98k | $0.240 | 통과. 5건 모두 회귀만(지난 재현과 같음). 이유 평균 약 120자(전 344자), 메소드·테이블·칸 이름 없음. 출력은 지난 69k보다 많음 |
+| 시나리오(DB 없음, step148~151) | 7 | 267k / 32k | $0.079 | 통과. 32줄, '확인할 것'에 테이블·칸 이름 0, `dbCheck` 4줄, 값 '없음'과 경고, 파일 뒤지기 없음 |
+| 줄 실행 2줄 + 행동별 모으기(8181 사본) | 15 | 194k / 2k | 검증과 합쳐 $0.039 | 통과. `observed`에 테이블 이름 없음, 1번 줄의 계약번호를 2번 줄이 받아 씀, `dbEvidence`가 모임 |
+| 동작 검증 1건 + 다시 보기(8181 사본) | 13 + 1 | 300k / 2k, 2k / 1k | (위에 포함, 첫 실행 $0.015 별도) | 통과. `evidence`에 테이블·칸 이름 없음, `dbEvidence` 분리, 다시 보기 keep |
+
+- 줄·검증 재현은 DDL이 없는 기존 화면을 읽기만 하는 줄과 기준으로 했다(dev-resources 없음). 지난 실행의 줄을 그대로 돌린 것이 아니다. 첫 실행은 실험용 입력의 `line`을 숫자로 넣어 줄 실행이 시작하지 못했고, 검증 기준에 'DB 값과 같다'를 더해 다시 돌렸다.
+- 남은 것: (1) 판정 이유에 가끔 클래스 이름(후보 이름)과 변경 대상 번호(T-nn)가 들어간다(재현 15표 중 클래스 이름 1표). (2) 검증의 `steps`('확인한 순서')에는 테이블 이름과 Tool 이름이 그대로 나온다. (3) 시나리오 '근거' 열과 'DB 확인' 열은 원본화 때 감춘다. (4) DB 연결이 있는 상태의 시나리오 작성은 재현하지 않았다. 별칭 등록만 보고 접속은 확인하지 않는다. (5) `17.class-method-reference.html`은 갱신하지 않았다.

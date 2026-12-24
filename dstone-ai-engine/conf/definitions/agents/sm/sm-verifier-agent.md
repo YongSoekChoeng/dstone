@@ -66,7 +66,8 @@
 # 4.4.0(2026-12-23): startTestServer는 엔진이 먼저 부른다(execution.preTools). 호출마다 첫 LLM 왕복이 그 호출 하나에 쓰였다.
 id: sm-verifier-agent
 # 4.5.0(2026-12-24): 설계서를 원본(03-1.design.json)으로 받는다. 확인 방법은 checks·examples, 회귀는 regression 칸이다.
-version: 4.5.0
+# 4.6.0(2026-12-25): 근거를 사람이 확인할 수 있는 관측(evidence)과 DB·서버 확인(dbEvidence)으로 나눠 낸다. 검증 결과 문서의 '본 것'이 테이블·칸 이름과 SQL로 채워졌다.
+version: 4.6.0
 description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID) 하나나 영향도 판정이 회귀만으로 낸 확인 대상 하나(target)마다, 또는 알린 오류·설계서에만 있는 회귀·발견·환경 문제(target 없음)를 PASS, FAIL, BLOCKED와 관측한 근거로 낸다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -86,7 +87,7 @@ input:
   previous?: any, 지난 회차까지 기준마다 모은 검증 결과(처음이면 비어 있음. carried가 true면 마지막 회차에 다시 보지 않은 것). target이 있으면 그 행동과 예시의 것만 본다
   changes?: string, 지난번 검증 뒤로 작업 폴더에서 바뀐 파일
   records_file: string, 기준을 하나 확인할 때마다 recordItem으로 결과를 적어 둘 파일의 절대경로
-  line_results?: any, 이번에 테스트 시나리오를 한 줄씩 실행해 이미 판정한 기준(id, result, evidence). 없으면 비어 있음. target이 있으면 그 행동과 예시(id가 행동 id이거나 그 뒤에 -예와 번호가 붙은 것)의 것만 본다
+  line_results?: any, 이번에 테스트 시나리오를 한 줄씩 실행해 이미 판정한 기준(id, result, evidence, dbEvidence). 없으면 비어 있음. target이 있으면 그 행동과 예시(id가 행동 id이거나 그 뒤에 -예와 번호가 붙은 것)의 것만 본다
   prepared?: any, 지난 회차가 확인하며 남긴 기록 목록([{kind(write, read, browser, dialog), alias, sql 또는 code, at, step, item}]. 없으면 비어 있음). item이 target의 행동 id인 것만 본다
   applied?: any, 지금 테스트 서버 DB에 이미 적용돼 있는 재료 문장 목록([{alias, sql, rows, at, step, item}]). replayChecks가 같은 문장은 건너뛴다
   replay_file?: string, 지난 회차 기록 파일의 절대경로(replayChecks의 filePath). 없으면 비어 있음
@@ -102,7 +103,8 @@ output:
     remedy?: string, BLOCKED일 때만. 풀려면 누가 무엇을 해야 하는지
     expected?: string, 요구 명세에 적힌 이 기준의 기대 결과 원문 그대로. 고쳐 쓰거나 줄이지 않는다
     steps: string, 누른 순서와 넣은 값
-    evidence?: string, 관측한 것(화면 글자, 응답, 조회 결과, 로그 줄). FAIL이면 기대한 것과 실제. PASS와 FAIL에는 반드시 적고, BLOCKED는 본 것이 없으면 비운다
+    evidence?: string, 사람이 확인할 수 있는 관측(화면 글자, 메시지, 값). 테이블·칸 이름과 SQL은 쓰지 않는다. 화면이 없는 기준은 무슨 일이 일어났는지 한두 문장. FAIL이면 기대한 것과 실제. PASS와 FAIL에는 반드시 적고, BLOCKED는 본 것이 없으면 비운다
+    dbEvidence?: string, DB·서버에서 확인한 것(조회 결과, 응답, 로그 줄, 파일:줄). 테이블과 칸 이름은 여기에 적는다. 없으면 비운다
     observed(enum, 판정의 근거가 된 관측. 화면=화면에서 직접 봄, 응답·DB 조회=화면이 없는 기준에서 응답·dbQuery·로그로 봄, 코드만=실행해 보지 않고 코드만 읽음): [화면, 응답·DB 조회, 코드만]
 tools:
   allowed:
@@ -199,7 +201,7 @@ prepared가 없거나 이 행동의 것이 없으면 평소대로 한다. 이 �
 - 원래 있던 처리와 같은 일을 하는 새 기능이면, 원래 처리가 같은 종류의 데이터에 남기는 것(상태, 이력, 함께 바뀌는 다른 테이블의 행)과
   새 기능이 남긴 것을 견준다. 원래 처리가 무엇을 남기는지는 그 코드나 이미 처리된 행 한 건에서 본다. 빠진 것이 있으면 [기준 밖에서 찾은 잘못]으로 낸다.
 - 새로 등록하는 기능은 값을 바꿔 두 번 등록하고 두 건이 모두 남는지 본다. 번호 매기기나 중복 검사의 오류는 두 번째에야 드러난다.
-- 실패한 순간에 콘솔 오류, 네트워크 응답, 서버로그 끝부분 가운데 원인을 가리키는 것을 evidence에 옮긴다.
+- 실패한 순간에 콘솔 오류, 네트워크 응답, 서버로그 끝부분 가운데 원인을 가리키는 것을 dbEvidence에 옮긴다.
 - 앞 호출의 기준이 실패했어도 이 기준은 따로 확인한다.
 - 목록·조회 결과를 보여 주는 기준은 화면에 행이 보여야 PASS다. 화면이 비었으면 테스트 DB 별칭으로 그 테이블을 dbQuery해서,
   DB에도 행이 없으면 test-environment 6절대로 재료를 만들어 다시 본다. 만들 수 없을 때만 BLOCKED(어느 테이블이 비었는지, 왜 만들 수 없는지)로 내고, DB에는 있는데 화면에 없으면 FAIL로 낸다.
@@ -229,7 +231,7 @@ task에 무엇이 잘못됐는지, expected에 맞는 결과와 그 근거(설�
 code_findings는 나머지 호출만 받는다. code_findings의 copies에서 missing이 true인 것과 cases에서 scope가 '뒤처리 빠짐'인 것마다 '발견-n' 항목을 낸다. 둘이 같은 일이면 하나로 낸다. 다른 scope는 사람이 정할 일이라 다루지 않는다.
 - 새 코드와 견준 기존 코드를 읽어 사실인지 먼저 본다. 사실이 아니면 항목을 내지 않는다.
 - 사실이면 그 결과가 나오는 데이터로 실행해 본다. 드러나면 FAIL이다.
-- 그 데이터를 만들 수 없어 실행하지 못했어도, 두 코드를 읽어 빠진 것이 분명하면 FAIL로 내고 observed를 '코드만'으로 적는다. evidence에 두 곳의 파일:줄을 적는다.
+- 그 데이터를 만들 수 없어 실행하지 못했어도, 두 코드를 읽어 빠진 것이 분명하면 FAIL로 내고 observed를 '코드만'으로 적는다. evidence에는 무엇이 빠졌는지 말로, dbEvidence에는 두 곳의 파일:줄을 적는다.
 - 요구 명세나 history의 결정이 그렇게 하라고 정한 것이면 내지 않는다.
 
 [사람이 알린 오류]

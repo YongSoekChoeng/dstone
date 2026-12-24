@@ -62,6 +62,13 @@ class DbQueryToolTest {
 	}
 
 	@Test
+	void 앞_글자가_같은_별칭만_목록으로_준다() {
+		assertThat(this.tool.dbFindConnections("test-")).containsExactly("test-db");
+		assertThat(this.tool.dbFindConnections(null)).containsExactly("test-db");
+		assertThat(this.tool.dbFindConnections("other.")).isEmpty();
+	}
+
+	@Test
 	void 엔진_자신의_DB는_설정에_있어도_열지_않는다() {
 		MockEnvironment env = (MockEnvironment) ReflectionTestUtils.getField(this.tool, "environment");
 		env.setProperty("spring.datasource.url", "jdbc:log4jdbc:" + URL.substring("jdbc:".length()) + ";MODE=PostgreSQL");

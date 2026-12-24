@@ -49,6 +49,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  * 미리 등록해 둔 DB에서 테이블 구조를 보고 조회 쿼리를 실행하는 Tool입니다.
  *
  *   dbListConnections   등록된 DB 별칭 목록(주소, 계정, 설명)
+ *   dbFindConnections   이름이 정해 준 글자로 시작하는 DB 별칭만 목록으로(TOOL step이 "볼 수 있는 DB가 있나"를 가릴 때)
  *   dbListTables        테이블 / 뷰 목록
  *   dbDescribeTable     테이블 하나의 컬럼, 타입, PK, 코멘트
  *   dbQuery             조회(SELECT) 문장 하나 실행
@@ -161,6 +162,26 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 			sb.append('\n');
 		}
 		return sb.toString();
+	}
+
+	/**
+	 * <pre>
+	 * 별칭이 prefix로 시작하는 DB만 골라 별칭 목록을 돌려줍니다. 하나도 없으면 빈 목록입니다(실패가 아닙니다).
+	 * TOOL step이 먼저 불러 "볼 수 있는 DB가 있는지"를 Agent 입력으로 넘길 때 씁니다.
+	 * 등록 여부만 보고 접속은 해 보지 않습니다.
+	 * </pre>
+	 */
+	@ReplaySafe
+	@Tool(description = "등록된 DB 가운데 별칭이 주어진 글자로 시작하는 것의 별칭 목록을 돌려준다. 없으면 빈 목록. 접속은 해 보지 않는다.")
+	public List<String> dbFindConnections(@ToolParam(description = "별칭의 앞 글자. 생략하면 전부", required = false) String prefix) {
+		String head = nvl(prefix).trim();
+		List<String> aliases = new ArrayList<String>();
+		for (String alias : this.connections().keySet()) {
+			if (alias.startsWith(head)) {
+				aliases.add(alias);
+			}
+		}
+		return aliases;
 	}
 
 	@ReplaySafe

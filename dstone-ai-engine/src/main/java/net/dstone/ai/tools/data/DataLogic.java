@@ -572,7 +572,8 @@ public final class DataLogic {
 	/**
 	 * <pre>
 	 * 순서대로 실행한 줄 기록(forEach의 saveEach: {item, result, error, success})을 key 값마다 판정 하나로 모읍니다.
-	 * 줄의 답은 {done, matched, observed, problem}입니다.
+	 * 줄의 답은 {done, matched, observed, dbObserved, problem}입니다.
+	 * 화면에서 본 것(observed)은 evidence에, DB에서 본 것(dbObserved)은 dbEvidence에 줄 번호를 붙여 잇습니다. dbObserved가 하나도 없으면 dbEvidence를 넣지 않습니다.
 	 *   FAIL     끝까지 한 줄 가운데 확인할 것과 다른 줄이 있음
 	 *   PASS     모든 줄을 끝까지 했고 모두 맞음
 	 *   BLOCKED  그 밖(하지 못한 줄이 있음)
@@ -613,6 +614,7 @@ public final class DataLogic {
 			boolean notDone = false;
 			List<String> steps = new ArrayList<>();
 			List<String> evidence = new ArrayList<>();
+			List<String> dbEvidence = new ArrayList<>();
 			List<String> blocked = new ArrayList<>();
 			List<String> expected = new ArrayList<>();
 			boolean checked = false;
@@ -627,6 +629,10 @@ public final class DataLogic {
 				}
 				steps.add(number + "번 줄: " + text(get(line, "item.task")));
 				evidence.add(number + "번 줄: " + observed + (problem.isEmpty() ? "" : " (" + problem + ")"));
+				String dbObserved = text(get(line, "result.dbObserved"));
+				if (!dbObserved.isEmpty()) {
+					dbEvidence.add(number + "번 줄: " + dbObserved);
+				}
 				boolean preparing = prepares && text(get(line, prepareField)).strip().equals(prepareValue.strip());
 				if (!preparing) {
 					checked = true;
@@ -659,6 +665,9 @@ public final class DataLogic {
 			record.put("result", verdict);
 			record.put("steps", String.join("\n", steps));
 			record.put("evidence", String.join("\n", evidence));
+			if (!dbEvidence.isEmpty()) {
+				record.put("dbEvidence", String.join("\n", dbEvidence));
+			}
 			record.put("expected", String.join("\n", expected));
 			if ("BLOCKED".equals(verdict)) {
 				record.put("blockedReason", String.join("\n", blocked));

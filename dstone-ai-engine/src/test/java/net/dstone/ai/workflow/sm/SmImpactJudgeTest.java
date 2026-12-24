@@ -93,7 +93,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		collected.put("summary", "영향 후보 3묶음: 판정 3, 미판정 0, 이미 변경 대상 0, 분석이 잇지 못했을 수 있는 곳 0건");
 		flow.put("impactCandidates", collected);
 		this.answerThrice("### C-01 SettleController", "{\"id\":\"C-01\",\"verdict\":\"수정 필요\",\"linkConfirmed\":\"확인 안 함\","
-			+ "\"reason\":\"금액 합계를 한 칸으로 읽는다\",\"evidence\":\"src/b/SettleDao.java:5\",\"change\":\"SettleDao#selectOrders 합계를 두 칸의 합으로\"}");
+			+ "\"reason\":\"금액 합계를 한 칸으로 읽는다\",\"evidence\":\"src/b/SettleDao.java:5\",\"detail\":\"SettleDao#selectOrders가 금액 칸을 읽는다\",\"change\":\"SettleDao#selectOrders 합계를 두 칸의 합으로\"}");
 		this.answerThrice("### C-02 OrderController", "{\"id\":\"C-02\",\"verdict\":\"회귀만\",\"linkConfirmed\":\"확인 안 함\","
 			+ "\"reason\":\"결과를 넘기기만 한다\",\"evidence\":\"src/a/OrderController.java:9\"}");
 		// C-03은 세 번의 판정이 저마다 두 번 모두 스키마에 맞지 않는 답이라 판정을 끝내지 못한다
@@ -112,6 +112,9 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 			.contains("| C-03 | NightBatch | LOW | 판정 못 함 |")
 			.contains("- T-01 TABLE TB_ORDER: 금액을 두 칸으로 나눈다")
 			.contains("판정 결과: 수정 필요 1건, 사람이 정함 0건, 회귀만 1건, 무관 0건, 판정 못 함 1건");
+		// 상세 칸이 있는 후보만 표 아래 '판정 상세'에 그린다(없는 옛 답도 표는 그대로 그려진다)
+		String detail = doc.substring(doc.indexOf("## 판정 상세"));
+		assertThat(detail).contains("- C-01 SettleController: SettleDao#selectOrders가 금액 칸을 읽는다").doesNotContain("C-02").doesNotContain("C-03");
 		assertThat(flow.state("impactJudgementText")).isEqualTo(doc);
 		String digest = (String) flow.state("impactDigest");
 		assertThat(digest).contains("영향 후보 3묶음").contains("C-01 SettleController 수정 필요: SettleDao#selectOrders 합계를 두 칸의 합으로")

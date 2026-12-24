@@ -417,6 +417,19 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat(flow.state("verificationAll")).isNull();
 	}
 
+	/** PASS를 다시 볼 때는 화면에서 본 것과 DB에서 본 것을 둘 다 넘깁니다(4.27.0). DB 값을 보고 낸 PASS가 근거 없음으로 내려가지 않게 합니다. */
+	@Test
+	void PASS_다시_보기는_DB_근거도_받는다() {
+		assumeFalse(this.chatModel.isLlmCall());
+		WorkflowStepper flow = this.atStep("step171");
+		flow.put("requirement", "# 요구사항").put("reviewWrites", List.of());
+		flow.put("reviewTargets", List.of(Map.of("id", "B-01", "result", "PASS", "evidence", "SCREEN_MARK", "dbEvidence", "DB_MARK")));
+		this.chatModel.answer("{\"id\":\"B-01\",\"verdict\":\"keep\"}");
+		flow.step("step171");
+		assertThat(flow.currentStepId()).as("step171 " + flow.errorMessage()).isEqualTo("step172");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("SCREEN_MARK").contains("DB_MARK");
+	}
+
 	/** 검증 결과는 요청 폴더에 원본(JSON)과 사람이 읽는 문서로 남습니다(4.22.0). */
 	@Test
 	void 검증_결과는_원본과_문서로_남는다() throws Exception {
@@ -425,7 +438,8 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
 		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "when", "저장할 때", "examples", List.of(Map.of("id", "B-01-예1", "case", "경계"))))));
 		flow.put("regressionTargets", List.of(Map.of("id", "회귀-C-01", "title", "SomeController")));
-		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "PASS", "observed", "화면", "expected", "저장된다"),
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "PASS", "observed", "화면", "expected", "저장된다",
+				"evidence", "저장 안내가 보임", "dbEvidence", "행 1건 확인"),
 			Map.of("id", "B-01-예1", "result", "PASS", "observed", "코드만", "expected", "막힌다"),
 			Map.of("id", "회귀-C-01", "result", "BLOCKED", "task", "회귀 확인", "blockedReason", "데이터 없음")));
 		for (String step : List.of("step188", "step189", "step190", "step191", "step192", "step193", "step194")) {
@@ -438,6 +452,9 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat(document).contains("| 3 | 2 | 0 | 1 |", "FAIL로 판정한 기준은 없습니다.",
 			"- B-01-예1(경계): PASS (코드만)", "- 회귀-C-01(SomeController): BLOCKED - 데이터 없음",
 			"### B-01(저장할 때): PASS (화면)", "- 확인한 것: 회귀 확인");
+		assertThat(document).contains("- 본 것: 저장 안내가 보임", "- DB·서버 확인: 행 1건 확인");
+		// DB 확인이 없는 기준에는 그 줄이 없다
+		assertThat(document.split("- DB·서버 확인:", -1)).hasSize(2);
 		assertThat(document).doesNotContain("{{");
 	}
 

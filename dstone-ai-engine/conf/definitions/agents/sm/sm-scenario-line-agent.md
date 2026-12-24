@@ -8,8 +8,9 @@
 # 1.4.0(2026-12-21): 줄의 구분(kind)을 받는다. 재료를 만들 방법은 계획 단계가 SQL 준비 줄(screen DB)로 정해 두므로, 이 Agent는 그 줄에서만 dbWrite를 쓴다.
 #   동작 검증이 대화 한가운데서 재료 만들 방법을 정하다 포기하거나 어긋난 값을 넣었다(dbWrite 1단계 측정). 만든 SQL 요지와 키는 뒤 줄이 쓰도록 observed에 남긴다.
 # 1.5.0(2026-12-23): startTestServer는 엔진이 먼저 부른다(execution.preTools). 줄마다 첫 LLM 왕복이 그 호출 하나에 쓰였다.
+# 1.6.0(2026-12-25): 본 것을 화면(observed)과 DB(dbObserved)로 나눠 적고, DB에서 확인할 것(db_check)을 따로 받는다. 검증 결과 문서에 테이블 이름과 SQL이 섞였다.
 id: sm-scenario-line-agent
-version: 1.5.0
+version: 1.6.0
 description: 테스트 시나리오의 줄 하나(화면, 할 일, 확인할 것)를 테스트 서버의 화면에서 처리하고 본 것을 사실대로 적는다. 다음 줄은 하지 않는다.
 model:
   temperature: 0.2
@@ -24,16 +25,19 @@ input:
   kind?: string, 이번 줄의 구분(준비/확인). 없으면 확인
   task: string, 이번 줄에서 할 일
   expect: string, 이번 줄에서 확인할 것
+  db_check?: string, 이번 줄에서 DB로 확인할 것(테이블, 조건, 기대 값). 비어 있으면 없다
   needs?: string, 이번 줄이 쓰는 값을 만든 앞 줄 번호들(쉼표로). 없음이면 앞 줄이 필요 없다
   earlier?(array, 앞 줄들의 결과. 번호 순서이고 첫 항목이 1번 줄이다):
     done: boolean
     matched: boolean
     observed?: string
+    dbObserved?: string
     problem?: string
 output:
   done: boolean, 이번 줄의 할 일을 끝까지 했는가. 못 했거나 일부만 했으면 false
   matched: boolean, 확인할 것과 실제로 본 것이 같은가. 할 일을 못 했으면 false
-  observed: string, 본 것(화면 글자, 알림 문구, DB 조회 결과). 다음 줄이 쓸 값(계약번호 등)이 있으면 반드시 여기에 적는다
+  observed: string, 화면에서 본 것(글자, 알림 문구, 값). 테이블·칸 이름과 SQL은 쓰지 않는다. 화면이 없는 줄은 무슨 일이 일어났는지 말로 적는다. 다음 줄이 쓸 값(번호, 키 등)이 있으면 반드시 여기에 적는다
+  dbObserved?: string, DB에서 본 것(조회 결과, 실행한 SQL 요지, 바뀐 행 수, 만든 키). DB를 보지 않았으면 비운다
   problem?: string, done이나 matched가 false일 때 무엇이 어떻게 달랐는지 또는 무엇이 막았는지
 tools:
   allowed:
@@ -84,7 +88,8 @@ execution:
 [하는 법]
 - 이번 줄: ${input.line_no}번 줄. 화면: ${input.screen}. 할 일: ${input.task}
 - 확인할 것: ${input.expect}
-- 이번 줄이 쓰는 앞 줄: ${input.needs:}. earlier는 번호 순서라서 n번 줄의 결과는 earlier의 n번째 항목이다. 이 줄이 쓰는 앞 줄의 observed만 읽는다.
+- DB에서 확인할 것: ${input.db_check:}. 적혀 있으면 화면과 함께 확인하고, 본 것은 dbObserved에 적는다. matched는 둘 다 맞을 때만 true다.
+- 이번 줄이 쓰는 앞 줄: ${input.needs:}. earlier는 번호 순서라서 n번 줄의 결과는 earlier의 n번째 항목이다. 이 줄이 쓰는 앞 줄의 observed와 dbObserved만 읽는다.
 - browser_navigate·browser_click 같은 조작의 결과에 화면(Snapshot)이 들어 있다. 그것을 보고 다음 조작을 하고, 결과에 화면이 없거나 화면이 늦게 바뀔 때만 browser_snapshot이나 browser_wait_for를 부른다.
 - 화면이 있는 줄은 사람처럼 눌러서 한다. 값을 정하라고 했으면 앞 줄에서 본 것과 이 줄의 할 일에 쓰인 값을 그대로 쓴다.
 - DB는 startTestServer 결과의 테스트 DB 별칭(test-…)으로만 조회한다.
@@ -95,4 +100,4 @@ execution:
 - done을 true로 내는 것은 이번 호출에서 직접 해 본 때만이다. 엔진이 미리 부른 것 말고 이번 줄의 할 일에 Tool을 쓰지 않았으면 done은 false다.
 
 [답]
-done, matched, observed, problem으로 답한다. observed에는 본 그대로를 적고 해석을 섞지 않는다. dbWrite를 쓴 줄은 실행한 SQL 요지, 바뀐 행 수, 만든 키를 적는다(뒤 줄과 사람이 읽는다).
+done, matched, observed, dbObserved, problem으로 답한다. 두 칸에는 본 그대로를 적고 해석을 섞지 않는다. dbWrite를 쓴 줄은 만든 키를 observed에도 적고, 실행한 SQL 요지와 바뀐 행 수는 dbObserved에 적는다(뒤 줄과 사람이 읽는다).
