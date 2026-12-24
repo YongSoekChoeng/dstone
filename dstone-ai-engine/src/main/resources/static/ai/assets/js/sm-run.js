@@ -65,6 +65,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var decisions = null;          // {primary: [이번에 확인할 문서의 항목 묶음], others: [묶음]} / null이면 읽는 중
 	var deletions = [];            // 지금 승인의 개발 결과가 지우겠다는 파일 경로
 	var decisionDocuments = {};    // 승인 step id → 이번에 확인할 문서 이름
+	var hiddenDocuments = [];      // 문서 목록에서 감출 파일 이름
 	var adminOnlyDecisions = {};   // 승인 step id → 이 사람에게는 보이지 않는 결정(관리자에게는 비어 있다)
 	var fixGuide = {};             // 고치는 결정 안내 {chain, ends, decisions}
 	var advice = null;             // 의견을 읽고 추천한 결정 {text, decision, reason}
@@ -142,6 +143,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			detail = results[0];
 			request = results[1].request;
 			decisionDocuments = results[1].decisionDocuments || {};
+			hiddenDocuments = results[1].hiddenDocuments || [];
 			adminOnlyDecisions = results[1].adminOnlyDecisions || {};
 			fixGuide = results[1].fixGuide || {};
 			advice = null;
@@ -223,7 +225,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	function documentsOf(result) {
 		var latest = {};
 		(result.files || []).forEach(function (file) {
-			if (file.exists && file.extension === "md" && (!latest[file.name] || latest[file.name].lastModified < file.lastModified)) {
+			if (file.exists && file.extension === "md" && hiddenDocuments.indexOf(file.name) < 0 && (!latest[file.name] || latest[file.name].lastModified < file.lastModified)) {
 				latest[file.name] = file;
 			}
 		});

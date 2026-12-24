@@ -100,7 +100,12 @@ public class SmSettings {
 
 	/** 다음 실행이 이어받는 문서의 파일 이름 */
 	public List<String> carryOverDocuments() {
-		return this.list("carry-over-documents", "01.customer_requirement.json, 02.impact.md, decisions.json");
+		return this.list("carry-over-documents", "01.customer_requirement.json, 02.impact.json, decisions.json");
+	}
+
+	/** 화면의 문서 목록에서 감추는 파일 이름. 파일은 그대로 만듭니다 */
+	public List<String> hiddenDocuments() {
+		return this.list("hidden-documents", "");
 	}
 
 	/** 도우미 Agent */
@@ -233,6 +238,7 @@ public class SmSettings {
 	 * <pre>
 	 * 원본(JSON)에서 그려 내는 문서의 목록입니다(assist-originals).
 	 * 도우미의 제안은 그린 문서가 아니라 원본을 고치고, renderStep이나 renderSteps(그 실행 정의의 TOOL step)를 돌려 문서를 다시 그립니다.
+	 * lockedLists에 적은 원본 목록은 도우미의 제안으로 고치지 않습니다(다른 곳의 기록과 함께 움직이는 목록).
 	 * </pre>
 	 */
 	public List<AssistOriginal> assistOriginals() {
@@ -245,8 +251,14 @@ public class SmSettings {
 	 * @param source     그 문서의 원본 JSON 파일 이름(작업 폴더)
 	 * @param renderStep  원본에서 문서를 그리는 TOOL step id (하나일 때)
 	 * @param renderSteps 원본 하나에서 문서를 여럿 그릴 때의 TOOL step id 목록. 적으면 renderStep 대신 씁니다
+	 * @param lockedLists 도우미가 고칠 수 없는 원본의 목록 이름
 	 */
-	public record AssistOriginal(String document, String source, String renderStep, List<String> renderSteps) {
+	public record AssistOriginal(String document, String source, String renderStep, List<String> renderSteps, List<String> lockedLists) {
+
+		/** 도우미가 고칠 수 없는 목록인가 */
+		public boolean locked(String list) {
+			return this.lockedLists != null && list != null && this.lockedLists.contains(list.trim());
+		}
 
 		/** 문서를 그릴 때 돌릴 step들 */
 		public List<String> steps() {

@@ -160,7 +160,7 @@ dstone:
         #   한 번만 바꿔 돌릴 때: mvn test -DskipTests=false -Ddstone.ai.test.llmcall=true
         ##########################################################################################
         test:
-            llmcall: true
+            llmcall: false
         ##########################################################################################
         # 정의 파일(Workflow/Agent/MCP 서버) 위치와 화면 편집.
         # location: 정의 폴더. 아래에 workflows/**.yml, agents/**.md, skills/**/SKILL.md, mcp/**.yml이 있다. jar 밖(conf/definitions)에 두어서
@@ -527,7 +527,9 @@ dstone:
             review-result-state: review
             review-fix-decision: "요구사항분석서 수정"
             # 다음 실행이 이어받는 문서. 요청 폴더의 carry-over/에 복사해 두면 workflow가 가져간다(쉼표로 여럿)
-            carry-over-documents: "01.customer_requirement.json, 02.impact.md, decisions.json"
+            carry-over-documents: "01.customer_requirement.json, 02.impact.json, decisions.json"
+            # 화면의 문서 목록에서 감추는 파일(파일은 그대로 만든다. 쉼표로 여럿)
+            hidden-documents: "02-3.impact-candidates.md"
             # 도우미(실행 화면과 현업요청 검토 화면의 대화 창). 붙는 승인 step과 단계 이름("step id: 단계", 쉼표로 여럿)
             assist-agent: sm-design-assist-agent
             assist-stages: "step06: spec, step09: impact, step13: design, step19: develop, step61: develop, step69: develop"
@@ -583,7 +585,12 @@ dstone:
             # 개발 단계는 문서를 고치지 않고(코드는 재개발 의견으로 고친다), 바뀐 파일 목록과 검증 결과를 더 받는다
             # 원본(JSON)에서 그려 내는 문서. 도우미의 [반영]은 문서가 아니라 원본을 항목 단위로 고치고, 그 실행 정의의
             # render-step(TOOL step. 문서가 여럿이면 render-steps 목록)을 돌려 문서를 다시 그립니다. 원본 파일이 없는 실행은 문서를 글로 고칩니다
+            # locked-lists는 도우미의 [반영]이 고치지 못하는 원본 목록입니다(결정 필요 사항은 승인 화면에서 답합니다)
             assist-originals:
+              - document: 02.impact.md
+                source: 02.impact.json
+                render-step: step221
+                locked-lists: [decisions]
               - document: 03-2.taskitems.md
                 source: 03-2.taskitems.json
                 render-step: step197
@@ -591,6 +598,7 @@ dstone:
               - document: 03-1.design.md
                 source: 03-1.design.json
                 render-steps: [step208, step201]
+                locked-lists: [decisions]
             assist-documents-develop: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md, 03-4.testscenario.md, 05.verification.md"
             assist-folders-develop: "dev-resources"
             assist-state-develop: "verificationAll, develop"

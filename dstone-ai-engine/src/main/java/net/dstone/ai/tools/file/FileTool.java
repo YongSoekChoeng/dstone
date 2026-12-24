@@ -799,6 +799,123 @@ public class FileTool {
 
 	/**
 	 * <pre>
+	 * 글 목록(또는 객체 목록)을 JSON 목록에 새 번호를 매겨 더합니다. 번호를 만들 수 없는 곳(TOOL step)에서 recordItem 대신 씁니다.
+	 * 만든 글이 같은 항목이 이미 있으면 건너뛰고, 번호는 목록에 있는 가장 큰 번호 다음부터 PREFIX-NN으로 매깁니다.
+	 * format은 {칸 이름} 자리에 항목의 값을 넣는 것뿐입니다. 없는 칸은 빈 글자이고 조건이나 계산은 없습니다.
+	 *
+	 * YAML 예:
+	 *   tool: addItems
+	 *   with: { filePath: "${input}/out/note.json", list: notes, items: "${state.questions}", idPrefix: N, format: "{at} - {question}" }
+	 * </pre>
+	 */
+	@ReplaySafe(write = { "filePath" })
+	@Tool(description = "items의 글(객체면 format의 {칸}을 채운 글, format이 없으면 그 객체의 field 칸)을 filePath의 JSON 목록(list를 적으면 객체 파일의 그 목록)에 {id, field} 항목으로 더한다. "
+		+ "같은 글이 있으면 건너뛰고 id는 idPrefix-NN으로 있는 가장 큰 번호 다음부터 매긴다. 저장 결과 안내 문구를 돌려준다.")
+	public synchronized String addItems(@ToolParam(description = "기록 파일의 절대경로(파일명 포함)") String filePath,
+			@ToolParam(required = false, description = "객체 파일 안의 목록 이름. 비우면 파일 전체가 목록") String list,
+			@ToolParam(required = false, description = "더할 글 목록이나 객체 목록. 없으면 아무것도 하지 않는다") List<Object> items,
+			@ToolParam(description = "번호 앞의 글자(예: N이면 N-01)") String idPrefix,
+			@ToolParam(required = false, description = "글을 담는 칸. 비우면 text") String field,
+			@ToolParam(required = false, description = "객체 항목으로 글을 만드는 모양. {칸} 자리에 값을 넣는다") String format) {
+		if (filePath == null || filePath.isBlank() || idPrefix == null || idPrefix.isBlank()) {
+			return "실패: filePath와 idPrefix가 필요합니다.";
+		}
+		String textField = field == null || field.isBlank() ? "text" : field.trim();
+		List<String> texts = new ArrayList<String>();
+		for (Object one : items == null ? new ArrayList<Object>() : items) {
+			String text = textOfItem(one, textField, format);
+			if (!text.isEmpty() && !texts.contains(text)) {
+				texts.add(text);
+			}
+		}
+		if (texts.isEmpty()) {
+			return "더한 것이 없습니다.";
+		}
+		File file = new File(filePath.trim());
+		try {
+			String listName = list == null || list.isBlank() ? null : list.trim();
+			Map<String, Object> document = null;
+			List<Object> records = new ArrayList<Object>();
+			if (listName == null) {
+				if (file.isFile()) {
+					records.addAll(RECORDS.readValue(Files.readString(file.toPath(), StandardCharsets.UTF_8), List.class));
+				}
+			} else {
+				document = this.readRecordObject(file);
+				if (document == null) {
+					return "실패: 파일이 JSON 객체가 아니어서 list를 쓸 수 없습니다: " + filePath;
+				}
+				Object current = document.get(listName);
+				if (current != null && !(current instanceof List)) {
+					return "실패: " + listName + " 칸이 목록이 아닙니다: " + filePath;
+				}
+				if (current != null) {
+					records.addAll((List<?>) current);
+				}
+				document.put(listName, records);
+			}
+			String prefix = idPrefix.trim() + "-";
+			Pattern numbered = Pattern.compile(Pattern.quote(prefix) + "(\\d{1,9})");
+			int max = 0;
+			for (Object record : records) {
+				if (record instanceof Map) {
+					java.util.regex.Matcher matcher = numbered.matcher(String.valueOf(((Map<?, ?>) record).get("id")));
+					if (matcher.matches()) {
+						max = Math.max(max, Integer.parseInt(matcher.group(1)));
+					}
+				}
+			}
+			int added = 0;
+			for (String text : texts) {
+				boolean there = false;
+				for (Object record : records) {
+					there = there || isSameItem(record, textField, text);
+				}
+				if (there) {
+					continue;
+				}
+				max++;
+				added++;
+				Map<String, Object> record = new LinkedHashMap<String, Object>();
+				record.put("id", prefix + (max < 10 ? "0" : "") + max);
+				record.put(textField, text);
+				records.add(record);
+			}
+			if (added > 0) {
+				this.writeRecords(file, document == null ? records : document);
+			}
+			return added + "건을 더했습니다(모두 " + records.size() + "건).";
+		} catch (Exception e) {
+			return "실패: 더하지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + filePath;
+		}
+	}
+
+	private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]+)\\}");
+
+	/** 더할 항목 하나의 글. 객체는 format의 {칸}을 채우고, format이 없으면 field 칸의 값 */
+	private static String textOfItem(Object item, String field, String format) {
+		if (!(item instanceof Map)) {
+			return item == null ? "" : String.valueOf(item).strip();
+		}
+		Map<?, ?> map = (Map<?, ?>) item;
+		if (format == null || format.isBlank()) {
+			return map.get(field) == null ? "" : String.valueOf(map.get(field)).strip();
+		}
+		java.util.regex.Matcher matcher = PLACEHOLDER.matcher(format);
+		StringBuilder text = new StringBuilder();
+		boolean filled = false;
+		while (matcher.find()) {
+			Object value = map.get(matcher.group(1).strip());
+			filled = filled || (value != null && !String.valueOf(value).isBlank());
+			matcher.appendReplacement(text, java.util.regex.Matcher.quoteReplacement(value == null ? "" : String.valueOf(value)));
+		}
+		matcher.appendTail(text);
+		// 채운 값이 하나도 없으면 더할 내용이 없는 항목으로 봅니다
+		return filled ? text.toString().strip() : "";
+	}
+
+	/**
+	 * <pre>
 	 * recordItem으로 적은 목록에서 항목 하나를 뺍니다. 뺄 항목(파일, 목록)이 없으면 실패가 아니라 "없음: ..."으로 알립니다.
 	 * </pre>
 	 */

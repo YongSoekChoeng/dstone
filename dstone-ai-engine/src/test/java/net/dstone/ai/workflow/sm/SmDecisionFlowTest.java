@@ -104,7 +104,9 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assertThat(pending.receivers().get("중지")).isEqualTo("종료(STOP)");
 
 		flow.decide("승인(설계진행)", "공통 코드 테이블도 같이 봐 주세요");
+		flow.step("step228"); // 도우미가 고쳤을 수 있는 영향도 원본을 다시 읽는다
 		flow.step("step160"); // 승인 때 답한 결정을 결정 목록에 반영한다
+		flow.step("step229");
 		flow.step("step10");
 		flow.step("step46"); // 영향도분석서에 '참고 기능' 절이 없으면 본뜰 기능의 코드 없이 설계로 간다
 		flow.step("step11"); // 설계서가 아직 없으므로 새로 쓰는 길로 간다
@@ -309,7 +311,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		Path carry = Files.createDirectories(this.workDir.resolve("carry-over"));
 		Files.writeString(carry.resolve("01.customer_requirement.json"), SPEC.replace("이미지 게시판", "대고객용 회원가입"), StandardCharsets.UTF_8);
-		Files.writeString(carry.resolve("02.impact.md"), "# 영향도", StandardCharsets.UTF_8);
+		Files.writeString(carry.resolve("02.impact.json"), SmImpactSample.json(SmImpactSample.empty()), StandardCharsets.UTF_8);
 		// 영향도분석서의 기준 사본은 같은 실행의 것을 함께 이어받는다
 		Files.createDirectories(carry.resolve("02.impact.basis"));
 		Files.writeString(carry.resolve("02.impact.basis/01.customer_requirement.md"), "# 요구사항 BASIS", StandardCharsets.UTF_8);
@@ -329,7 +331,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("대고객용 회원가입").contains("앞선 실행에서 검토하며 바로잡은 요구 명세");
 		flow.step("step88");
 		assertThat(Files.readString(folder.resolve("01.customer_requirement.json"), StandardCharsets.UTF_8)).contains("이어받기: 반영 - 없음");
-		assertThat(folder.resolve("02.impact.md")).exists();
+		assertThat(folder.resolve("02.impact.json")).exists();
 		assertThat(Files.readString(folder.resolve("02.impact.basis/01.customer_requirement.md"), StandardCharsets.UTF_8)).isEqualTo("# 요구사항 BASIS");
 	}
 

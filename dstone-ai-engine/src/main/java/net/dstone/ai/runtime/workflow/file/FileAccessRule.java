@@ -18,7 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *   readFiles                                  paths(글자 또는 {path})    READ
  *   writeFile / appendFile / replaceInFile     filePath                   WRITE
  *   recordItem / removeItem / setFields        filePath                   WRITE
- *   editItemText                               filePath                   WRITE
+ *   editItemText / addItems                    filePath                   WRITE
  *   editFileLines                              filePath                   WRITE
  *   editFileTexts                              filePath                   WRITE(dryRun이 true면 기록하지 않음)
  *   copyFileWithReplace                        sourcePath / targetPath    READ / WRITE
@@ -90,6 +90,7 @@ public final class FileAccessRule {
 			case "removeItem":
 			case "setFields":
 			case "editItemText":
+			case "addItems":
 				add(result, args.get("filePath"), WRITE);
 				break;
 			case "editFileTexts":

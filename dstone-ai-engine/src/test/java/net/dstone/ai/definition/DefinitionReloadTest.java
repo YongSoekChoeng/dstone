@@ -147,7 +147,7 @@ public class DefinitionReloadTest extends WorkflowTestBase {
 	void TOOL_step에_next와_routes를_함께_적으면_검사에서_막힌다() {
 		String workflowId = "sm-workflow";
 		String path = this.workFlowRegistry.pathOf(workflowId);
-		String text = this.definitionService.source("workflows", workflowId).text().replace("      \"false\": step08\n", "      \"false\": step08\n    next: step08\n");
+		String text = this.definitionService.source("workflows", workflowId).text().replace("      \"false\": step218\n", "      \"false\": step218\n    next: step08\n");
 		assertThat(text).contains("    next: step08\n");
 
 		DefinitionChangeResult result = this.definitionService.check("workflows", new DefinitionChangeRequest(path, path, text, null));

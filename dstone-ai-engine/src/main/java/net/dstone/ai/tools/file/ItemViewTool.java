@@ -1,9 +1,12 @@
 package net.dstone.ai.tools.file;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.ai.tool.annotation.Tool;
@@ -15,11 +18,12 @@ import net.dstone.ai.common.annotation.ReplaySafe;
 /**
  * <pre>
  * 문서를 그리기 전에 항목 목록의 표시용 값을 만드는 Tool입니다. 템플릿(MarkdownTemplate)에는 조건도 계산도 없어서
- * 앞 TOOL step이 값을 만들어 둡니다. 값을 받아 새 목록을 돌려주며 파일은 읽지도 쓰지도 않습니다. 넘겨받은 목록은 바꾸지 않습니다.
+ * 앞 TOOL step이 값을 만들어 둡니다. 값을 받아 새 목록을 돌려주며 파일은 쓰지 않습니다. 넘겨받은 목록은 바꾸지 않습니다.
  *
  *   labelIds       ID 칸을 "ID(이름)" 글로 만든다
  *   diffPairs      변경 전·후 칸으로 unified diff 글을 만든다
  *   relativePaths  절대경로를 기준 폴더의 상대경로로 바꾼다
+ *   sliceLines     항목이 가리키는 파일의 줄 범위를 원문 그대로 붙인다(이 Tool만 파일을 읽습니다)
  * </pre>
  */
 @AiTool(stepOnly = true)
@@ -28,6 +32,12 @@ public class ItemViewTool {
 	/** diff 앞뒤로 보여 주는 줄 수의 기본값과 상한 */
 	private static final int DEFAULT_CONTEXT = 2;
 	private static final int MAX_CONTEXT = 1000;
+	/** 범위 하나에서 읽는 줄 수의 기본값과 상한, 항목 하나에서 읽는 범위 수의 상한 */
+	private static final int DEFAULT_SLICE_LINES = 40;
+	private static final int MAX_SLICE_LINES = 200;
+	private static final int MAX_SLICE_RANGES = 10;
+	/** "12", "12-20", "12~20" 모양의 줄 범위 하나 */
+	private static final Pattern LINE_RANGE = Pattern.compile("(\\d+)(?:\\s*[-~]\\s*(\\d+))?");
 	/** 드라이브 글자(C:/)나 네트워크 경로(//)로 시작하면 대소문자를 가리지 않는 윈도 경로로 본다 */
 	private static final Pattern WINDOWS_PATH = Pattern.compile("^([A-Za-z]:|//).*");
 
@@ -131,6 +141,100 @@ public class ItemViewTool {
 			result.add(item);
 		}
 		return result;
+	}
+
+	@ReplaySafe(read = { "items", "root" })
+	@Tool(description = "항목마다 pathField의 파일(root 기준 상대경로나 root 아래의 절대경로)에서 rangeField의 줄 범위('9-10, 60-62'나 '87')를 읽어, 줄 번호 없는 원문을 outField에 [{range, text}]로 넣은 새 목록을 돌려준다. "
+		+ "context는 범위 앞뒤로 더 읽을 줄 수(기본 0), maxLines는 범위 하나의 줄 수 상한(기본 40)이고, 상한에 걸려 잘린 범위는 못 보여 준 줄 수를 omitted에 적는다. 읽지 못하면 outField는 빈 목록이고 outField+'Error'에 이유를 적는다. root 밖의 파일은 읽지 않는다.")
+	public List<Object> sliceLines(
+			@ToolParam(required = false, description = "항목 목록") List<Object> items,
+			@ToolParam(description = "파일 경로가 든 칸") String pathField,
+			@ToolParam(description = "줄 범위 글이 든 칸") String rangeField,
+			@ToolParam(description = "기준 폴더의 절대경로. 이 아래의 파일만 읽는다") String root,
+			@ToolParam(description = "원문을 넣을 칸") String outField,
+			@ToolParam(required = false, description = "범위 앞뒤로 더 읽을 줄 수") Integer context,
+			@ToolParam(required = false, description = "범위 하나의 줄 수 상한") Integer maxLines) {
+		int around = context == null ? 0 : Math.max(0, Math.min(MAX_SLICE_LINES, context.intValue()));
+		int limit = maxLines == null || maxLines.intValue() <= 0 ? DEFAULT_SLICE_LINES : Math.min(MAX_SLICE_LINES, maxLines.intValue());
+		List<Object> result = new ArrayList<Object>();
+		for (Object one : items == null ? new ArrayList<Object>() : items) {
+			if (!(one instanceof Map)) {
+				result.add(one);
+				continue;
+			}
+			Map<Object, Object> item = new LinkedHashMap<Object, Object>((Map<?, ?>) one);
+			List<Object> blocks = new ArrayList<Object>();
+			String error = slice(item.get(pathField), item.get(rangeField), root, around, limit, blocks);
+			item.put(outField, blocks);
+			if (error != null) {
+				item.put(outField + "Error", error);
+			}
+			result.add(item);
+		}
+		return result;
+	}
+
+	/** 파일 하나의 줄 범위들을 blocks에 담는다. 읽지 못하면 이유, 읽을 것이 없는 항목(파일이나 범위가 빔)이면 null */
+	private static String slice(Object path, Object ranges, String root, int around, int limit, List<Object> blocks) {
+		String name = path == null ? "" : String.valueOf(path).strip();
+		String wanted = ranges == null ? "" : String.valueOf(ranges).strip();
+		if (name.isEmpty() || wanted.isEmpty()) {
+			return null;
+		}
+		File file = inside(root, name);
+		if (file == null) {
+			return "기준 폴더 밖의 파일은 읽지 않습니다";
+		}
+		String contents = FileTool.readText(file);
+		if (contents == null) {
+			return "파일을 읽지 못했습니다";
+		}
+		String[] lines = contents.split("\r?\n", -1);
+		int total = lines.length > 0 && lines[lines.length - 1].isEmpty() ? lines.length - 1 : lines.length;
+		Matcher matcher = LINE_RANGE.matcher(wanted);
+		while (blocks.size() < MAX_SLICE_RANGES && matcher.find()) {
+			long from = number(matcher.group(1));
+			long to = matcher.group(2) == null ? from : number(matcher.group(2));
+			if (from < 1 || from > total || to < from) {
+				continue;
+			}
+			int start = (int) Math.max(1, from - around);
+			int end = (int) Math.min(total, Math.min(to + around, start + (long) limit - 1));
+			StringBuilder text = new StringBuilder();
+			for (int i = start; i <= end; i++) {
+				text.append(lines[i - 1]).append(i < end ? "\n" : "");
+			}
+			Map<String, Object> block = new LinkedHashMap<String, Object>();
+			block.put("range", start + "-" + end);
+			block.put("text", text.toString());
+			// 상한에 걸려 잘렸으면 못 보여 준 줄 수를 남긴다(문서가 일부만 보였다고 알릴 수 있게)
+			long wantedEnd = Math.min(total, to + around);
+			if (wantedEnd > end) {
+				block.put("omitted", Long.valueOf(wantedEnd - end));
+			}
+			blocks.add(block);
+		}
+		return blocks.isEmpty() ? "줄 범위가 파일(" + total + "줄)과 맞지 않습니다: " + wanted : null;
+	}
+
+	/** 너무 긴 숫자는 파일에 없는 줄로 본다 */
+	private static long number(String digits) {
+		return digits.length() > 9 ? Integer.MAX_VALUE : Long.parseLong(digits);
+	}
+
+	/** root 아래의 파일. ".."이나 링크로 밖을 가리키면 null */
+	private static File inside(String root, String path) {
+		if (root == null || root.isBlank()) {
+			return null;
+		}
+		try {
+			File base = new File(root.strip()).getCanonicalFile();
+			File given = new File(path.replace('\\', '/'));
+			File file = (given.isAbsolute() ? given : new File(base, given.getPath())).getCanonicalFile();
+			return file.toPath().startsWith(base.toPath()) ? file : null;
+		} catch (IOException e) {
+			return null;
+		}
 	}
 
 	/** root 아래의 경로면 상대경로를, 아니면 받은 값을 그대로 돌려준다 */

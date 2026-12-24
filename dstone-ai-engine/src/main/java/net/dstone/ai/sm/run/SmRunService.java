@@ -439,8 +439,9 @@ public class SmRunService extends BaseObject {
 			return documents;
 		}
 		Arrays.sort(files);
+		List<String> hidden = this.settings.hiddenDocuments();
 		for (File file : files) {
-			if (!file.isFile() || !file.getName().endsWith(".md") || file.length() > MAX_DOCUMENT_BYTES) {
+			if (!file.isFile() || !file.getName().endsWith(".md") || file.length() > MAX_DOCUMENT_BYTES || hidden.contains(file.getName())) {
 				continue;
 			}
 			try {

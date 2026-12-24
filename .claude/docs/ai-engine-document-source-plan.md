@@ -157,6 +157,7 @@
 
 - **"현재 코드" 절은 원본에 두지 않는다.** `changes[].file`+`location`으로 그리기 전 TOOL step이 원본 소스에서 줄을 읽어 넣는다(`readFileLines` 범용, 여러 개면 새 범용 `readFileSlices`). LLM이 코드를 옮겨 쓰지 않아 출력 토큰이 줄고 옮겨 적다 틀리는 일이 없다.
 - 쓰는 곳: step08 `sm-analyze-impact-agent`, step26·step38 `document-revise-agent`.
+- (구현하며 바꾼 것, 2026-12-25) step46·78·157은 그린 `02.impact.md`의 '참고 기능'·'신규' 절을 그대로 읽는다. 템플릿이 '참고 기능'을 `- 진입점 (이유)` 줄과 `- 프로젝트: ID` 줄로만 그려야 하며 단위 시험으로 지킨다.
 - 읽는 곳(지금 md를 읽는 step 전부): step07·step78·step98·step104·step133·step146·step157·step144·step145·step168·step158·step160·step10·step115·step113·step46. 표·절 읽기는 원본 읽기(`readJson` + 기존 `joinLists`/`filterList`)로. `replaceInFile`로 결정 절에 올리던 step144·step168은 `recordItem(list: decisions)`로.
 - `checkLinks`: 구분이 "해당 없음"인 행동이 `targets`/`changes`에 있으면 문제.
 - 이어받기: `carry-over-documents`(application.yml `dstone.ai.sm.carry-over-documents`)에 `02.impact.json`을 더한다. 옛 요청(md만 있음)의 처리는 **사용자 결정(5절)**.
@@ -340,6 +341,18 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - 로그(`LOGS/dstone-ai-engine/llm/20261224/sm-workflow/b7341dd0-…/134110-step149-…-RUNAWAY-request.json`)를 보면 두 실행 모두 `dbListConnections`가 "등록된 DB가 없습니다"였다(서버 없는 재현 도구는 엔진 DB에 붙지 않아 프로젝트 DB 목록이 없다). JSON 쪽은 "소스와 스키마 파일로 찾겠다"며 시드 SQL을 수십 번 뒤졌고, md 쪽은 시험 데이터 값을 '없음'으로 두고 끝냈다. 갈린 것은 DB가 없을 때의 선택이지 입력 형식이 아니다(Agent 정의 변경도 입력 설명 두 줄뿐).
 - 사용자 결정(2026-12-24): 결정 4(시나리오 Agent에도 원본 JSON)는 유지한다. 빈틈은 'DB를 못 쓸 때의 처리'다. 지시문을 덧붙이지 않고 구조로: Workflow가 시나리오 Agent를 부르기 전에 DB 연결 유무를 TOOL step으로 확인해 입력으로 넘기고, 없으면 Agent는 시험 데이터 값을 '없음'으로 두고 경고만 적는다. '출력 칸 나누기' 단계에서 시나리오 Agent를 손볼 때 함께 하고, 측정도 그 1회에 합친다.
 - 재현 도구에는 대상 앱 DB가 없다. DB를 쓰는 Agent(시나리오, 동작 검증)의 재현 결과는 실제 운영과 다를 수 있으니 해석할 때 먼저 확인한다.
+
+### 단계: 영향도 원본화 (2026-12-25, sm-workflow 4.26.0, 재현 검토용 분석 1회 통과)
+
+- 원본 `02.impact.json`, `02.impact.md`는 `renderTemplate`(step221, `slices`로 현재 코드)이 그린다. 새 step은 218~231(비우기 218, 모양 219, 읽기 220·226~229, 해당 없음 224, 참조 225, 그리기 221, ID 이름 222·223, 확정한 값 230·231 → step206). step144·168은 `addItems`.
+- 범용 부품: `ItemViewTool.sliceLines`, `renderTemplate`의 `slices`, `FileTool.addItems`(+`FileAccessRule`), `assist-originals`의 `locked-lists`, `dstone.ai.sm.hidden-documents`(`02-3`). `carry-over-documents`는 `02.impact.json`.
+- Agent·Skill: `sm-analyze-impact-agent` 3.0.0(maxToolCalls 70), `sm-architect-agent` 4.2.0, `sm-requirement-analyze-agent` 3.4.0(완료 조건 `DONE-`), `sm-design-assist-agent` 1.13.0, `handling-instructions`.
+- 서버 없는 테스트(`llmcall=false`): 작업 전 732건 실패 0(건너뜀 2), 작업 후 742건 실패 0(건너뜀 2).
+- 입력 동등성(옛 실행 639141a9의 영향도분석서를 원본으로 옮겨 그린 뒤 비교): 시나리오 11개(관점·행동), 변경 대상, 구분, 신규 안, 열린 결정, step99 `targets`가 모두 같다. step165·100은 바꾸지 않았고, step100 입력 15건의 후보 글과 변경 글이 step99 결과와 같음만 확인했다. 신규 절은 통째로 `newItems` 한 항목에 옮겼으므로 '신규 안'의 같음은 그리는 경로만 확인한 것이다.
+- 옛 문서에는 '해당 없음' 행동 B-07이 변경 대상 T-01에 들어 있어 새 참조 검사(step225)가 잡는다. 의도한 검사다.
+- 실제 LLM 재현 1회(2026-12-25, step08~영향도 승인 앞, step99는 옛 결과, 자료 `/app/dstone/temp/doc-source/impact-replay-1/`): 통과, 비용 약 $0.43, 310초. 영향도 Agent 19회차(입력 932k·출력 32k, 옛 425k·19k보다 많다. `recordItem`으로 적느라 회차가 는다), 시나리오 69회차(973k·39k), 판정 85회차(916k·69k). 모양 검사(step219)·참조 검사(step225)는 문제 없이 한 번에 지나 고치기가 돌지 않았다. 고칠 곳 7곳의 위치는 모두 4~14줄로 좁게 잡혀 40줄에서 잘린 것이 없다. '확정한 결정'에 결정 전문과 답이 나온다. 원본 항목 수: 구분 6, 변경 대상 9(T-09는 `removeItem`, 번호는 다시 매기지 않음), 고칠 곳 7, 신규 3, 결정 2.
+- 재현에서 찾아 고친 것: '신규' 절의 설명(`what`)이 '행동' 목록 바로 다음 줄에 붙어 마크다운에서 목록 항목 안으로 이어졌다. step221 템플릿에서 설명을 목록 앞에 두고 빈 줄로 떼었고, `SmImpactDocumentTest`에 단정을 더했다.
+- 남겨 둔 것(이번 변경 전부터): 기본안으로 확정된 결정의 `answer`가 "답: (답하지 않음) …"으로 저장돼 '확정한 결정'에 "답함: 답: (답하지 않음)"으로 보인다. 현재 코드는 범위마다 40줄에서 잘린다(잘린 줄 수는 문서에 적힌다). `docs/05`의 `17.class-method-reference.html`·`assets/*.js`는 갱신하지 않았다.
 
 ## 다음에 이어서 할 것 (2026-12-24 15:30 시스템 종료 전 정리)
 

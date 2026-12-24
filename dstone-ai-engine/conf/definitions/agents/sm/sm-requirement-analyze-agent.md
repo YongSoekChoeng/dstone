@@ -19,7 +19,8 @@
 # 3.3.0(2026-12-18): 완료 조건(doneConditions)을 명세에 적는다. 따라가 보기의 '요청한 결과' 관점이 조건을 스스로 고르고 한 번의 호출로
 #   다섯 개까지 따라가다가 같은 말을 되풀이해 10분을 썼다(REQ-20261218-001). Workflow가 조건마다 한 번씩 부른다.
 id: sm-requirement-analyze-agent
-version: 3.3.0
+# 3.4.0(2026-12-25): 완료 조건 ID를 D-에서 DONE-로 바꿨다. D-는 결정 목록 번호와 겹쳤다.
+version: 3.4.0
 description: 고객의 요청서를 요구 명세(요청 항목, 화면과 컨트롤, 행동, 질문)로 펼쳐 JSON으로 답한다. previous가 있으면 그 명세를 지시대로 고쳐 전체를 다시 답한다. 소스는 조사하지 않는다.
 model:
   temperature: 0.2
@@ -68,7 +69,7 @@ output:
       when: string, 할 때(무엇을 하거나 언제 도는지)
       expect: string, 기대 결과(그렇다/아니다로 확인할 수 있게)
   doneConditions(array, 완료 조건. 요청한 사람이 확인할 결과 하나씩. 1~5개):
-    id: string, D-01부터
+    id: string, DONE-01부터(previous의 D-는 DONE-로 바꾼다)
     req: string, 어느 요청 항목의 결과인지(R-01 등)
     text: string, 확인할 결과를 요청서(또는 사람의 결정)의 말 그대로 한 구절 옮긴 것
   questions(array, 사람이 정해야 할 것만. 없으면 빈 목록):

@@ -58,7 +58,7 @@ class SmAssistOriginalTest {
 		SmSettings settings = new SmSettings();
 		ReflectionTestUtils.setField(settings, "environment", environment);
 
-		assertThat(settings.assistOriginals()).containsExactly(new SmSettings.AssistOriginal("a.md", "a.json", "step01", null));
+		assertThat(settings.assistOriginals()).containsExactly(new SmSettings.AssistOriginal("a.md", "a.json", "step01", null, null));
 	}
 
 	@Test
@@ -82,6 +82,31 @@ class SmAssistOriginalTest {
 		assertThatThrownBy(applying(service, source, proposal(null, null, "a")))
 			.isInstanceOf(ResponseStatusException.class).hasMessageContaining("REASON");
 		assertThat(Files.readString(source, StandardCharsets.UTF_8)).isEqualTo(SOURCE);
+	}
+
+	@Test
+	void 잠근_목록은_도우미가_고치지_못한다() throws Exception {
+		SmAssistService service = this.service(StepOutcome.success("ok"));
+		Path source = this.source();
+		Map<String, Object> proposal = proposal(null, null, "a");
+		proposal.put("list", "locked");
+
+		assertThatThrownBy(applying(service, source, proposal)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("고칠 수 없습니다");
+		assertThat(Files.readString(source, StandardCharsets.UTF_8)).isEqualTo(SOURCE);
+	}
+
+	@Test
+	void 감추는_파일과_잠근_목록은_설정에서_읽는다() {
+		MockEnvironment environment = new MockEnvironment();
+		environment.setProperty("dstone.ai.sm.hidden-documents", "a.md, b.md");
+		environment.setProperty("dstone.ai.sm.assist-originals[0].document", "a.md");
+		environment.setProperty("dstone.ai.sm.assist-originals[0].locked-lists[0]", "decisions");
+		SmSettings settings = new SmSettings();
+		ReflectionTestUtils.setField(settings, "environment", environment);
+
+		assertThat(settings.hiddenDocuments()).containsExactly("a.md", "b.md");
+		assertThat(settings.assistOriginals().get(0).locked("decisions")).isTrue();
+		assertThat(settings.assistOriginals().get(0).locked("items")).isFalse();
 	}
 
 	@Test
@@ -179,7 +204,7 @@ class SmAssistOriginalTest {
 		set(doc, "name", "a.json");
 		set(doc, "file", new File(source.toString()));
 		set(doc, "editable", Boolean.TRUE);
-		set(doc, "original", new SmSettings.AssistOriginal("a.md", "a.json", "step01", steps.length == 0 ? null : List.of(steps)));
+		set(doc, "original", new SmSettings.AssistOriginal("a.md", "a.json", "step01", steps.length == 0 ? null : List.of(steps), List.of("locked")));
 		@SuppressWarnings("unchecked")
 		List<Object> docs = (List<Object>) ReflectionTestUtils.getField(scene, "docs");
 		docs.add(doc);

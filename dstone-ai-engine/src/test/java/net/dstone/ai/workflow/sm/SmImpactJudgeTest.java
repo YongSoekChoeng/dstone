@@ -22,11 +22,11 @@ import net.dstone.ai.support.WorkflowTestBase;
 
 /**
  * <pre>
- * sm-workflow의 영향 후보 구간(step98~104, 133, 140~145, 99~103, 165~168, 158)을 LLM 없이 확인합니다.
- * - 영향도분석서의 '## 변경 대상' 표를 행 목록으로 읽는다(step98).
+ * sm-workflow의 영향 후보 구간(step222, 98~104, 133, 140~145, 99~103, 165~168, 226, 158, 227)을 LLM 없이 확인합니다.
+ * - 영향도 원본의 변경 대상을 행 목록으로 읽는다(step222, 98).
  * - 후보마다 판정 Agent를 부르고, 판정을 끝내지 못한 후보는 '판정 못 함'으로 문서와 승인 요약에 남긴다(step100~103).
  * - 후보를 모으지 못했으면 지난 판정이 남지 않는다.
- * - 시나리오를 관점마다 따라가 보고, 사람이 정할 것은 결정 필요 사항에 한 번만 올리고, 계획에 빠진 행동은 fix로 더한다(step133, 146, 147, 140~145).
+ * - 시나리오를 관점마다 따라가 보고, 사람이 정할 것은 결정 필요 사항에 한 번만 올리고, 계획에 빠진 행동은 fix로 더한다(step133, 223, 146, 147, 140~145).
  * - 계획은 변경 대상 표와 구분 표의 신규·재사용·연결 줄 둘이다. 새로 만들기로 한 행동은 '그대로 되나'로 보내지 않는다(step146, 147).
  * step99(knowledgeImpactAll)는 dstone-knowledge를 불러야 해서 여기서는 그 결과를 state에 직접 넣습니다(Tool 자체는 KnowledgeImpactToolTest).
  * </pre>
@@ -67,17 +67,19 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall());
 		Path folder = this.workDir.resolve(NOW);
 		Files.createDirectories(folder);
-		Files.writeString(folder.resolve("02.impact.md"), "# 영향도분석서\n\n## 구분\n| 요청 항목 | 구분 |\n|---|---|\n| R-01 | 변경 |\n\n"
-			+ "## 변경 대상\n| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|\n"
-			+ "| T-01 | TABLE | `TB_ORDER` |  | B-01 | 금액을 두 칸으로 나눈다 |\n| T-02 | METHOD | a.OrderService#save | /src/a/OrderService.java | B-02 | 증액도 나눈다 |\n\n"
-			+ "## 결정 필요 사항\n없음\n", StandardCharsets.UTF_8);
+		Map<String, Object> impact = SmImpactSample.empty();
+		impact.put("targets", List.of(SmImpactSample.target("T-01", "TABLE", "TB_ORDER", "", "금액을 두 칸으로 나눈다", "B-01"),
+			SmImpactSample.target("T-02", "METHOD", "a.OrderService#save", "a/OrderService.java", "증액도 나눈다", "B-02", "B-03")));
+		Files.writeString(folder.resolve("02.impact.json"), SmImpactSample.json(impact), StandardCharsets.UTF_8);
 
 		WorkflowStepper flow = this.flow();
-		flow.jumpTo("step98");
-		flow.step("step98");
+		flow.put("impactData", impact);
+		flow.jumpTo("step222");
+		flow.step("step222").step("step98");
 		List<?> targets = (List<?>) flow.state("impactTargets");
 		assertThat(targets).hasSize(2);
 		assertThat(targets.get(0)).isEqualTo(Map.of("id", "T-01", "kind", "TABLE", "target", "TB_ORDER", "file", "", "behavior", "B-01", "change", "금액을 두 칸으로 나눈다"));
+		assertThat(((Map<?, ?>) targets.get(1)).get("behavior")).isEqualTo("B-02, B-03");
 
 		// step99의 결과를 대신 넣는다
 		List<Object> candidates = new ArrayList<Object>();
@@ -98,7 +100,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		this.chatModel.answerWhen("### C-03 NightBatch", "모르겠습니다", "모르겠습니다", "모르겠습니다", "모르겠습니다", "모르겠습니다", "모르겠습니다");
 
 		flow.jumpTo("step165");
-		flow.step("step165").step("step100").step("step166").step("step101").step("step167").step("step168").step("step158").step("step102").step("step103");
+		flow.step("step165").step("step100").step("step166").step("step101").step("step167").step("step168").step("step226").step("step158").step("step227").step("step102").step("step103");
 
 		assertThat(flow.currentStepId()).isEqualTo("step09");
 		List<?> mustChange = (List<?>) flow.state("impactMustChange");
@@ -108,7 +110,8 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat(doc).contains("| C-01 | SettleController | HIGH | 수정 필요 | 금액 합계를 한 칸으로 읽는다 | SettleDao#selectOrders 합계를 두 칸의 합으로 | src/b/SettleDao.java:5 |")
 			.contains("| C-02 | OrderController | MEDIUM | 회귀만 |")
 			.contains("| C-03 | NightBatch | LOW | 판정 못 함 |")
-			.contains("- T-01 TABLE TB_ORDER: 금액을 두 칸으로 나눈다");
+			.contains("- T-01 TABLE TB_ORDER: 금액을 두 칸으로 나눈다")
+			.contains("판정 결과: 수정 필요 1건, 사람이 정함 0건, 회귀만 1건, 무관 0건, 판정 못 함 1건");
 		assertThat(flow.state("impactJudgementText")).isEqualTo(doc);
 		String digest = (String) flow.state("impactDigest");
 		assertThat(digest).contains("영향 후보 3묶음").contains("C-01 SettleController 수정 필요: SettleDao#selectOrders 합계를 두 칸의 합으로")
@@ -125,7 +128,8 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		Path folder = this.workDir.resolve(NOW);
 		Files.createDirectories(folder);
 		Path impact = folder.resolve("02.impact.md");
-		Files.writeString(impact, "# 영향도분석서\n\n## 결정 필요 사항\n\n없음\n", StandardCharsets.UTF_8);
+		Path original = folder.resolve("02.impact.json");
+		Files.writeString(original, SmImpactSample.json(SmImpactSample.empty()), StandardCharsets.UTF_8);
 		String regression = "{\"id\":\"C-01\",\"verdict\":\"회귀만\",\"linkConfirmed\":\"확인 안 함\",\"reason\":\"그대로다\",\"evidence\":\"a.java:1\"}";
 		String human = "{\"id\":\"C-01\",\"verdict\":\"사람이 정함\",\"linkConfirmed\":\"확인 안 함\",\"reason\":\"새 값이 빠진다\",\"evidence\":\"a.java:1\","
 			+ "\"questions\":[{\"at\":\"Order.java:61\",\"question\":\"보류 주문도 취소할 수 있나요? (a) 예 (b) 아니요\"}]}";
@@ -141,7 +145,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		flow.put("impactCandidates", collected);
 		this.chatModel.answerWhen("### C-01 OrderController", regression, human, humanTwo);
 		flow.jumpTo("step165");
-		flow.step("step165").step("step100").step("step166").step("step101").step("step167").step("step168").step("step158").step("step102").step("step103");
+		flow.step("step165").step("step100").step("step166").step("step101").step("step167").step("step168").step("step226").step("step158").step("step227").step("step102").step("step103");
 
 		assertThat(((List<?>) flow.state("impactJudgeVotes"))).hasSize(3);
 		assertThat(((List<?>) flow.state("impactJudgeRecords"))).hasSize(1);
@@ -151,10 +155,17 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat(text).contains("영향 후보 확인 — Order.xml:9 — 보류 주문도 건수에 넣나요?");
 
 		// 사람이 답한 뒤 다시 돌아도 같은 곳의 질문은 새로 열리지 않는다
-		Files.writeString(impact, text.replaceFirst("(- [^\\n]*Order\\.java:61[^\\n]*\\n)", "$1  ==>> (b) 아니요\n"), StandardCharsets.UTF_8);
+		Map<String, Object> data = flow.stateMap("impactData");
+		for (Object one : (List<?>) data.get("decisions")) {
+			Map<String, Object> decision = asMap(one);
+			if (String.valueOf(decision.get("text")).contains("Order.java:61")) {
+				decision.put("closedBy", "(b) 아니요");
+			}
+		}
+		Files.writeString(original, SmImpactSample.json(data), StandardCharsets.UTF_8);
 		this.chatModel.answerWhen("### C-01 OrderController", human, human, human);
 		flow.jumpTo("step165");
-		flow.step("step165").step("step100").step("step166").step("step101").step("step167").step("step168").step("step158");
+		flow.step("step165").step("step100").step("step166").step("step101").step("step167").step("step168").step("step226").step("step158").step("step227");
 		String again = Files.readString(impact, StandardCharsets.UTF_8);
 		String open = again.substring(again.indexOf("## 결정 필요 사항")).split("\n## ", -1)[0];
 		assertThat(open).doesNotContain("Order.java:61").contains("Order.xml:9");
@@ -176,7 +187,7 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		flow.put("impactCandidatesError", "실패: 분석이 끝난 리비전이 없는 프로젝트입니다: myApp");
 
 		flow.jumpTo("step165");
-		flow.step("step165").step("step100").step("step166").step("step101").step("step167").step("step168").step("step158").step("step102").step("step103");
+		flow.step("step165").step("step100").step("step166").step("step101").step("step167").step("step168").step("step226").step("step158").step("step227").step("step102").step("step103");
 
 		assertThat(flow.currentStepId()).isEqualTo("step09");
 		assertThat((List<?>) flow.state("impactMustChange")).isEmpty();
@@ -186,43 +197,29 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 변경_대상_표를_못_읽으면_이유를_붙여_한_번_다시_쓰게_한다() throws IOException {
+	void 원본의_모양이_틀리면_이유를_붙여_한_번_고치게_한다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		Path folder = this.workDir.resolve(NOW);
 		Files.createDirectories(folder);
-		Path impact = folder.resolve("02.impact.md");
+		Path original = folder.resolve("02.impact.json");
+		Map<String, Object> impact = SmImpactSample.empty();
+		impact.put("targets", List.of(SmImpactSample.map("id", "T-01", "kind", "COLUMN", "file", "", "behaviors", List.of("B-01"), "change", "다시 계산한다")));
+		Files.writeString(original, SmImpactSample.json(impact), StandardCharsets.UTF_8);
+		this.chatModel.answerToolCalls("recordItem", "{\"filePath\": \"" + original.toString().replace("\\", "/")
+			+ "\", \"list\": \"targets\", \"merge\": true, \"item\": {\"id\": \"T-01\", \"target\": \"TB_ORDER.ORDER_AMT\"}}");
+		this.chatModel.answer("target 칸을 채웠습니다.");
+
 		WorkflowStepper flow = this.flow();
+		flow.jumpTo("step219");
+		flow.step("step219");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("/targets/0").contains("target");
+		assertThat(flow.currentStepId()).isEqualTo("step220");
+		assertThat(flow.stateMap("impactCheck").get("route")).isEqualTo("ok");
+	}
 
-		// 모델마다 다른 꾸밈: 제목 번호·강조, 칸 순서 바뀜, 칸 하나 더함. 그래도 값은 제 키로 간다
-		Files.writeString(impact, "# 영향도분석서\n\n## 4. **변경 대상** (T-ID)\n| 종류 | ID | **대상** | 비고 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|---|\n"
-			+ "| **COLUMN** | T-01 | `TB_ORDER.ORDER_AMT` | 금액 | /src/Order.java | B-01 | 다시 계산한다 |\n", StandardCharsets.UTF_8);
-		flow.jumpTo("step98");
-		flow.step("step98");
-		assertThat(flow.currentStepId()).isEqualTo("step104");
-		assertThat(((List<?>) flow.state("impactTargets")).get(0)).isEqualTo(Map.of("id", "T-01", "kind", "COLUMN", "target", "TB_ORDER.ORDER_AMT",
-			"file", "/src/Order.java", "behavior", "B-01", "change", "다시 계산한다"));
-
-		// 계약한 칸('대상')이 없으면 빈 목록으로 넘기지 않고, 이유를 붙여 다시 쓰게 한다
-		Files.writeString(impact, "# 영향도분석서\n\n## 변경 대상\n| ID | 종류 | 이름 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|\n"
-			+ "| T-01 | COLUMN | TB_ORDER.ORDER_AMT |  | B-01 | 다시 계산한다 |\n", StandardCharsets.UTF_8);
-		// 못 읽으면 step98 안의 fix(when: failure)가 이유를 받아 표를 다시 쓰고, 같은 step에서 다시 읽는다(sm-workflow 3.11.0)
-		this.chatModel.answerToolCalls("editFileTexts", "{\"filePath\": \"" + impact.toString().replace("\\", "/")
-			+ "\", \"edits\": [{\"before\": \"| ID | 종류 | 이름 |\", \"after\": \"| ID | 종류 | 대상 |\"}]}");
-		this.chatModel.answer("머리줄의 '이름'을 '대상'으로 고쳤습니다.");
-		flow.jumpTo("step98");
-		flow.step("step98");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("[대상] 칸이 없습니다").contains("이름")
-			.contains("| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |");
-		assertThat(flow.currentStepId()).isEqualTo("step104");
-		assertThat(((Map<?, ?>) ((List<?>) flow.state("impactTargets")).get(0)).get("target")).isEqualTo("TB_ORDER.ORDER_AMT");
-
-		// 같은 결정 안에서 또 못 읽으면 다시 쓰지 않고 승인으로 가서 이유를 보인다
-		Files.writeString(impact, "# 영향도분석서\n\n## 구분\n없음\n", StandardCharsets.UTF_8);
-		flow.jumpTo("step98");
-		flow.step("step98");
-		assertThat(flow.currentStepId()).isEqualTo("step09");
-		assertThat((String) flow.state("impactCandidatesError")).contains("변경 대상");
-		assertThat(this.chatModel.prompts()).hasSize(2);
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> asMap(Object value) {
+		return (Map<String, Object>) value;
 	}
 
 	private static Map<String, Object> behavior(String id, String kind, String then) {
@@ -280,9 +277,14 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 				condition("D-03", "출고 내역이 보인다"))));
 		flow.put("request", "완료 확인 방법: 보류 중에는 출고되지 않는다. 보류를 풀면 출고된다.");
 		flow.put("impactTargets", List.of(Map.of("id", "T-01", "kind", "METHOD", "target", "a.Ship#run", "behavior", "B-01, B-02", "change", "보류면 막는다")));
+		Path original = folder.resolve("02.impact.json");
+		Map<String, Object> data = SmImpactSample.empty();
+		data.put("decisions", List.of(SmImpactSample.map("id", "DEC-01", "text", "코드값을 정한다")));
+		Files.writeString(original, SmImpactSample.json(data), StandardCharsets.UTF_8);
+		flow.put("impactData", data);
 
 		flow.jumpTo("step133");
-		flow.step("step133").step("step146").step("step157").step("step147").step("step140");
+		flow.step("step133").step("step223").step("step146").step("step157").step("step147").step("step140");
 		List<?> scenarios = (List<?>) flow.state("scenarios");
 		assertThat(scenarios).hasSize(6);
 		assertThat(((Map<?, ?>) scenarios.get(0)).get("lens")).isEqualTo("unchanged");
@@ -309,14 +311,15 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		// 그대로 되나에 안 됨이 없으니 고치지 않고 후보 모으기로 간다. 확인 못 한 것은 승인 화면에 보인다
 		assertThat(flow.currentStepId()).isEqualTo("step99");
 		assertThat(String.valueOf(flow.stateMap("walkCheck").get("notices"))).contains("따라가 보았지만 확인하지 못한 것: 출고 내역 화면을 찾지 못함");
-		String doc = Files.readString(impact, StandardCharsets.UTF_8);
-		assertThat(doc).contains("- **(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다.")
-			.contains("- **완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.")
-			.contains("- [D-01] 코드값을 정한다").doesNotContain("취소는 한 건씩").doesNotContain("막힌다");
+		String doc = Files.readString(original, StandardCharsets.UTF_8);
+		assertThat(doc).contains("**(B-02) 한 건이 막힐 때 나머지를 어떻게 할지**: 출고는 하루치를 한 번에 처리합니다.")
+			.contains("**완료 조건 확인 — 보류를 풀면 출고된다**: 그날 출고가 이미 마감됩니다.")
+			.contains("코드값을 정한다").contains("DEC-03").doesNotContain("취소는 한 건씩").doesNotContain("막힌다");
 
 		// 다시 지나갈 때: 질문이 문서에 있는 행동은 옆의 건을 다시 보지 않고, 같은 완료 조건은 다시 올리지 않는다
+		flow.put("impactData", SmImpactSample.parse(doc));
 		flow.jumpTo("step133");
-		flow.step("step133").step("step146").step("step157").step("step147").step("step140");
+		flow.step("step133").step("step223").step("step146").step("step157").step("step147").step("step140");
 		assertThat((List<?>) flow.state("scenarios")).hasSize(5);
 		this.chatModel.answerWhen(call("unchanged", "B-03"), "{\"results\":[" + walked("그대로 되나", "B-03", "됨", "B-03 됨") + "]}");
 		this.chatModel.answerWhen(call("batch", "B-03"), "{\"results\":[" + walked("옆의 건", "B-03", "됨", "취소는 한 건씩 처리한다") + "]}");
@@ -333,13 +336,12 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 	void 구분_표에서_새로_만들기로_한_행동은_그대로_되나로_보내지_않고_계획으로_넘긴다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		WorkflowStepper flow = this.claimFlow();
-		// B-01은 변경 대상 표에, B-02는 구분 표의 신규 줄에 있다. 변경 대상 표에는 새로 만드는 것을 적지 않는다(2026-12-17 REQ-20261217-001)
-		Path impact = this.workDir.resolve(NOW).resolve("02.impact.md");
-		Files.writeString(impact, "# 영향도분석서\n\n## 구분\n| 요청 항목 | 관련 행동 ID | 구분 | 근거(확인한 파일 경로나 조회) |\n|---|---|---|---|\n"
-			+ "| R-01 | B-01 | 변경 | Calc.java |\n| R-01 | B-02 | 신규 | 없음 |\n\n"
-			+ "## 변경 대상\n| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|\n"
-			+ "| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\n\n## 결정 필요 사항\n없음\n", StandardCharsets.UTF_8);
-		flow.step("step133").step("step146");
+		// B-01은 변경 대상에, B-02는 구분의 신규 항목에 있다. 변경 대상에는 새로 만드는 것을 적지 않는다(2026-12-17 REQ-20261217-001)
+		Map<String, Object> data = SmImpactSample.empty();
+		data.put("classification", List.of(SmImpactSample.classification("CL-01", "R-01", "변경", "B-01"),
+			SmImpactSample.classification("CL-02", "R-01", "신규", "B-02")));
+		flow.put("impactData", data);
+		flow.step("step133").step("step223").step("step146");
 		List<Map<String, Object>> kinds = (List<Map<String, Object>>) flow.state("impactKinds");
 		assertThat(kinds).hasSize(2);
 		assertThat(kinds.get(1)).isEqualTo(Map.of("request", "R-01", "behavior", "B-02", "kind", "신규"));
@@ -374,10 +376,12 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 	void 기존_코드로_되지_않는_행동은_변경_대상_표에_더하게_하고_표부터_다시_읽는다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		WorkflowStepper flow = this.claimFlow();
-		Path impact = this.workDir.resolve(NOW).resolve("02.impact.md");
-		Files.writeString(impact, "# 영향도분석서\n\n## 변경 대상\n| ID | 종류 | 대상 | 고칠 파일 | 행동 ID | 바뀌는 것 |\n|---|---|---|---|---|---|\n"
-			+ "| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\n\n## 결정 필요 사항\n없음\n", StandardCharsets.UTF_8);
-		flow.step("step133").step("step146").step("step157").step("step147").step("step140");
+		Path original = this.workDir.resolve(NOW).resolve("02.impact.json");
+		Map<String, Object> data = SmImpactSample.empty();
+		data.put("targets", List.of(SmImpactSample.target("T-01", "TABLE", "TB_ORDER", "", "나눈다", "B-01")));
+		Files.writeString(original, SmImpactSample.json(data), StandardCharsets.UTF_8);
+		flow.put("impactData", data);
+		flow.step("step133").step("step223").step("step146").step("step157").step("step147").step("step140");
 		assertThat((List<?>) flow.state("scenarios")).hasSize(2);
 		this.chatModel.answerWhen(call("unchanged", "B-02"), "{\"results\":[" + walked("그대로 되나", "B-02", "안 됨", "B-02 안 됨 - 현재 주기로만 계산, Calc.java 10줄") + "]}");
 		this.chatModel.answerWhen(asked("D-01"), "{\"results\":[" + walked("요청한 결과", "금액이 나뉜다", "됨", "나뉜다") + "]}");
@@ -385,14 +389,14 @@ public class SmImpactJudgeTest extends WorkflowTestBase {
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("새 주기로 계산");
 		flow.step("step142").step("step143").step("step144");
 
-		// 문서 수정 Agent가 표에 줄을 더한다
-		this.chatModel.answerToolCalls("editFileTexts", "{\"filePath\": \"" + impact.toString().replace("\\", "/")
-			+ "\", \"edits\": [{\"before\": \"| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\", \"after\": \"| T-01 | TABLE | TB_ORDER |  | B-01 | 나눈다 |\\n| T-02 | METHOD | a.Calc#run | /src/a/Calc.java | B-02 | 주기 이력으로 나눠 계산 |\"}]}");
+		// 문서 수정 Agent가 원본에 항목을 더한다
+		this.chatModel.answerToolCalls("recordItem", "{\"filePath\": \"" + original.toString().replace("\\", "/")
+			+ "\", \"list\": \"targets\", \"item\": {\"id\": \"T-02\", \"kind\": \"METHOD\", \"target\": \"a.Calc#run\", \"file\": \"a/Calc.java\","
+			+ " \"behaviors\": [\"B-02\"], \"change\": \"주기 이력으로 나눠 계산\"}}");
 		this.chatModel.answer("T-02를 더했습니다.");
 		flow.step("step145");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(2))).contains("계획(변경 대상 표, 구분 표의 신규·재사용·연결)에 없는데 기존 코드로 되지 않는 행동: B-02 안 됨 - 현재 주기로만 계산");
-		assertThat(flow.currentStepId()).isEqualTo("step98");
-		flow.step("step98");
-		assertThat((List<?>) flow.state("impactTargets")).hasSize(2);
+		assertThat(flow.currentStepId()).isEqualTo("step219");
+		assertThat(Files.readString(original, StandardCharsets.UTF_8)).contains("a.Calc#run");
 	}
 }

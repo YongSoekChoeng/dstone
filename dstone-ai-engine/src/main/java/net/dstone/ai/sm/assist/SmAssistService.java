@@ -381,6 +381,10 @@ public class SmAssistService extends BaseObject {
 		String list = SmContent.text(proposal.get("list"));
 		String key = SmContent.text(proposal.get("key"));
 		String remove = SmContent.text(proposal.get("remove"));
+		if (doc.original.locked(list)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "이 목록(" + list.trim() + ")은 도우미의 제안으로 고칠 수 없습니다. "
+				+ "승인 화면의 '결정 필요 사항'에서 답하거나 의견에 적어 주십시오.");
+		}
 		byte[] before;
 		String answer;
 		synchronized (FileTool.EDIT_LOCK) {

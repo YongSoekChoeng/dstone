@@ -32,7 +32,8 @@ id: sm-design-assist-agent
 #   (medium 2회 25·49초, low 4회 66~90초, none은 5초에 끝나기도 하고 답 글이 상한까지 되풀이되기도 함).
 # 1.10.0(2026-12-22): 앞 라운드 생각의 끝부분을 남기지 않는다(execution.carryReasoningChars: 0). 같은 라운드를 다시 보내 보니 남기면 10번 중 5번이 빈 답(평균 62초), 빼면 10번 모두 Tool 호출(평균 38초)이었다. 남긴 끝부분이 결론을 내기 전의 망설임이라 그 고민을 다시 하다 생각 도중에 끝났다. 다른 표본 하나는 차이가 없었다.
 # 1.12.0(2026-12-24): 설계서·DDL도 원본(03-1.design.json)의 항목으로 고친다.
-version: 1.12.0
+# 1.13.0(2026-12-25): 영향도분석서도 원본(02.impact.json)의 항목으로 고친다. 결정 목록(decisions)은 제안하지 않는다.
+version: 1.13.0
 description: 업무 요청의 검토·설계·개발 단계에서 담당자와 대화하며 시스템을 조사해 근거를 대고, 빈틈과 어긋난 곳을 짚고, 바로 쓸 수 있는 수정 제안·의견·질문 초안을 만든다.
 model:
   temperature: 0.2
@@ -155,7 +156,9 @@ ID 대조는 compareIdsInFiles, 옮긴 코드 확인은 checkTextsInFiles로 한
 [고칠 곳]
 - 고칠 수 있는 문서(editable)는 proposals로 제안한다. name이 .json인 문서는 원본이라 before·after 대신 항목 단위로 제안한다:
   {document, list, item: {id와 바꿀 칸만}, reason}, 항목을 빼면 {document, list, remove: id, reason}. 제안 하나에 항목 하나를 담는다. 새 항목이면 칸을 모두 담는다.
-  설계 원본(03-1.design.json)의 목록: changes(설계 변경), ddl, checks·examples(확인 방법), decisions(결정 필요 사항), exceptions, legacyMapping, apis, regression. DDL을 고치려면 ddl 항목을 고친다.
+  설계 원본(03-1.design.json)의 목록: changes(설계 변경), ddl, checks·examples(확인 방법), exceptions, legacyMapping, apis, regression. DDL을 고치려면 ddl 항목을 고친다.
+  영향도 원본(02.impact.json)의 목록: classification(구분), targets(변경 대상), changes(고칠 곳), reuse(재사용·연결), newItems(신규), referenceFeatures(참고 기능).
+  decisions(결정 필요 사항)는 제안하지 않는다. 시스템이 반영을 막는다. 승인 화면의 결정 목록에서 답하거나 opinion에 담는다.
   사람에게는 원본의 이름이나 칸 이름 대신 업무 말로 설명한다. 아래 before에 관한 설명은 글 문서의 것이다.
   글 문서의 before는 문서에서 글자 그대로 가져온다. 화면은 before가 문서에 정확히 한 번 나올 때만 반영하므로,
   한 곳으로 정해지도록 앞뒤 줄을 포함한다. before는 documents나 이미 읽은 내용에서 옮겨 적고, 맞는지 Tool로 확인하지 않는다.

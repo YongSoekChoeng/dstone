@@ -305,3 +305,11 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - `dstone.ai.tool.test-server.enabled`(기본 true). 승인 결정에 거는 `approval.requires`(결정 이름 → 설정 키)를 엔진에 더했고, 꺼지면 설계 승인·개발 승인의 서버 검증 선택지가 사라진다. `startTestServer`도 꺼져 있으면 띄우지 않고 환경 탓 실패를 돌려준다.
 - 범용 Tool `readSettings`(`tools.data.SettingsTool`)로 설정값을 읽어, `step217`이 `state.settings`에 담고 `sm-architect-agent` 4.1.0이 `test_server`로 받는다. 꺼져 있으면 검증 방법 제안은 기본 검증뿐이다.
 - 정의 묶음에 고정된 실행은 옛 흐름(step01 다음이 step02)으로 계속 돈다.
+
+## 2026-12-25 영향도분석서 원본화 (sm-workflow 4.26.0)
+- 영향도분석서를 Agent가 Markdown으로 쓰면 뒤 step이 표를 다시 읽어야 했고, 도우미 [반영]과 사람의 답이 문서 글을 직접 고쳐 모양이 어긋났다. 원본을 `02.impact.json`(Tool로 항목 단위 기록)으로 바꾸고 `02.impact.md`는 `renderTemplate`이 그린다(step218~231).
+- 참고 코드는 Agent가 옮겨 적지 않고 `slices`가 소스에서 읽어 붙인다(범위마다 40줄까지).
+- 결정 항목은 원본의 `decisions` 목록을 `syncDecisions`에 `items`로 넘긴다. 확정한 값이 설계에 빠지면 설계 검사에 걸린다(step230·231 → step206). 도우미는 결정 목록을 고치지 못한다(`locked-lists`).
+- 범용 부품: `sliceLines`(renderTemplate `slices`), `addItems`, `locked-lists`, `hidden-documents`.
+- 정의 묶음에 고정된 실행은 옛 흐름으로 계속 돈다.
+
