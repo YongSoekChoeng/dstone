@@ -17,11 +17,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *   readFile / readFileLines / readFileTail    fileFullPath               READ
  *   readFiles                                  paths(글자 또는 {path})    READ
  *   writeFile / appendFile / replaceInFile     filePath                   WRITE
+ *   recordItem / removeItem / setFields        filePath                   WRITE
  *   editFileLines                              filePath                   WRITE
  *   editFileTexts                              filePath                   WRITE(dryRun이 true면 기록하지 않음)
  *   copyFileWithReplace                        sourcePath / targetPath    READ / WRITE
  *   readJson / writeJson                       filePath                   READ / WRITE
- *   renderTemplate                             outputFile                 WRITE(outputFile이 없으면 기록하지 않음)
+ *   renderTemplate                             outputFile / sources       WRITE(outputFile이 있을 때) / READ(sources의 파일)
  *   knowledgeFeatureCode / knowledgeImpactAll  outputFile                 WRITE(참고 코드·영향 후보 문서)
  *   MCP read_text_file / read_file             path                       READ
  *   MCP read_multiple_files                    paths                      READ
@@ -84,6 +85,9 @@ public final class FileAccessRule {
 			case "appendFile":
 			case "replaceInFile":
 			case "editFileLines":
+			case "recordItem":
+			case "removeItem":
+			case "setFields":
 				add(result, args.get("filePath"), WRITE);
 				break;
 			case "editFileTexts":
@@ -102,6 +106,13 @@ public final class FileAccessRule {
 				add(result, args.get("filePath"), WRITE);
 				break;
 			case "renderTemplate":
+				if (args.get("sources") instanceof Map<?, ?>) {
+					for (Object source : ((Map<?, ?>) args.get("sources")).values()) {
+						add(result, source, READ);
+					}
+				}
+				add(result, args.get("outputFile"), WRITE);
+				break;
 			case "knowledgeFeatureCode":
 			case "knowledgeImpactAll":
 				add(result, args.get("outputFile"), WRITE);

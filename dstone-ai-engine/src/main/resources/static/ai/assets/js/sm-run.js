@@ -673,7 +673,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		messages.slice(from).forEach(function (message) {
 			((message.detail || {}).proposals || []).forEach(function (proposal, index) {
 				if (message.role !== "user" && proposal.state === "open") {
-					open.push({ messageId: message.messageId, index: index, title: proposal.reason || proposal.document + " 수정" });
+					open.push({ messageId: message.messageId, index: index, title: proposal.reason || (proposal.label || proposal.document) + " 수정" });
 				}
 			});
 		});

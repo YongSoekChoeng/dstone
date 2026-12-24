@@ -515,7 +515,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		// 답을 넣지 않아 Agent는 매번 실패하지만, 한도는 실행 전에 세므로 Agent를 부른 횟수로 확인한다.
 		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
 		Files.writeString(runDir.resolve("03-1.design.md"), "# 설계서", StandardCharsets.UTF_8);
-		Files.writeString(runDir.resolve("03-2.taskitems.md"), "# 목록", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-2.taskitems.json"), "{\"items\": []}", StandardCharsets.UTF_8);
 		WorkflowStepper flow = this.atStep("step34");
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp")).put("verificationAll", List.of());
 		for (int i = 0; i < 40; i++) {

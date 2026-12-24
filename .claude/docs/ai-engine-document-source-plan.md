@@ -295,3 +295,27 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - 시험: 217건 중 실패 12건(기존 것과 같은 목록).
 - 지난 회차 문서: 지금 시각이나 회차를 읽는 경로가 없어(`state.now`는 실행 시작 시각) 머리에 "만든 때"는 적지 않았다. 재개발 진입(step65 앞뒤)에서 기존 `deleteFile`/`deleteWorkFile`을 TOOL step 둘로 부르면 지울 수 있다(조사만, 미구현).
 - `countBy` 문서는 마무리 단계에서.
+
+### 단계: 태스크아이템 원본화 (2026-12-24 구현, 커밋 전, 실제 LLM 재현 전)
+
+- `sm-workflow` 4.23.0. step195(설계 새로 쓰기 전 원본 삭제, step11 false·step13 '설계 다시 작성'에서) · step196(`checkJson`, 걸리면 fix 1번) → step197(그리기) · step198(개발 뒤, step86·step77) · step199(컴파일 실패 길, step18·step77). step50의 마크다운 검사에서 태스크아이템을 뺐다. step40 `excludeFiles`에 `03-2.taskitems.md`.
+- `recordItem`에 `merge`, `recordItem`·`removeItem`·`setFields`를 `synchronized`와 `FileAccessRule` WRITE로. `renderTemplate`에 `sources`·`labels`·`counts`(읽지 못한 원본은 `data.unread`).
+- 도우미 [반영]: `dstone.ai.sm.assist-originals`(document·source·render-step). 원본이 있으면 항목(`list`·`key`·`item`·`remove`)을 고치고 실행에 고정된 정의의 그리기 step을 돌린다. 실패하면 원본을 되돌린다. 원본이 없는 옛 실행은 전처럼 마크다운을 고친다.
+- 절 대응표(옛 md 표의 열 → 원본 칸 → 그린 문서):
+
+| 옛 md | 원본 칸 | 그린 문서 |
+|---|---|---|
+| 번호 | `id` | 항목 제목 |
+| 목적 | `purpose` | 항목 제목 |
+| 행동 ID | `behaviors` | 행동(명세의 `when`을 붙임) |
+| 대상 파일 절대경로 | `files`(source_dir 기준 상대경로, DB만이면 빈 목록) | 바꿀 파일 |
+| 변경 내용 | `change` | 할 일 |
+| 선행 태스크아이템 | `dependsOn` | 먼저 할 항목 |
+| 완료 기준 | `doneWhen` | 완료 기준 |
+| 상태(`완료 - 설명`) | `status` + `note` | 상태 |
+| 수정 이력 | `history` | 수정 이력 |
+| (없음) | — | 한눈에(상태별 건수) |
+
+- 옛 md를 읽던 곳: `files.docs`(step25·37의 documents, step14 `readFiles`), step50 `checkDocuments`, step57·step68의 지시 글 → 모두 원본(json)으로 바꿨다. step188~194는 태스크아이템을 읽지 않아 그대로다.
+- 시험: 서버 없는 테스트(아래 최종 보고의 수). 예시 `temp/doc-source/03-2.taskitems.md`(REQ-20261223-001 산출물을 손으로 옮긴 원본에서 그림, 80줄).
+- 남은 것: 실제 LLM 재현(합격 기준은 6절), `changeRefs`(설계 원본화 뒤), 행동 ID·선행 항목 존재 검사(`checkLinks`, 설계서 단계에서).

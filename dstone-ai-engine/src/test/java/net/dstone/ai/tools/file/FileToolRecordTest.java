@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -52,6 +53,41 @@ class FileToolRecordTest {
 		assertThat(this.tool.recordItem(path, Map.of("no", "c"), "no", "title")).startsWith("실패");
 		Files.writeString(Path.of(path), "[]", StandardCharsets.UTF_8);
 		assertThat(this.tool.recordItem(path, Map.of("id", "a"), null, "rows")).startsWith("실패");
+	}
+
+	@Test
+	void merge면_같은_항목의_준_칸만_바꾸고_없으면_더한다() throws Exception {
+		String path = this.dir.resolve("m.json").toString();
+		this.tool.recordItem(path, Map.of("id", "a", "x", "1", "y", "1"), null, "rows", null);
+		this.tool.recordItem(path, Map.of("id", "a", "y", "2"), null, "rows", Boolean.TRUE);
+		this.tool.recordItem(path, Map.of("id", "b", "y", "3"), null, "rows", Boolean.TRUE);
+		assertThat(this.read(path)).isEqualTo(Map.of("rows", List.of(Map.of("id", "a", "x", "1", "y", "2"), Map.of("id", "b", "y", "3"))));
+
+		this.tool.recordItem(path, Map.of("id", "a", "y", "4"), null, "rows", Boolean.FALSE);
+		assertThat(this.read(path)).isEqualTo(Map.of("rows", List.of(Map.of("id", "a", "y", "4"), Map.of("id", "b", "y", "3"))));
+	}
+
+	@Test
+	void 여러_스레드가_같은_파일에_적어도_항목이_빠지지_않는다() throws Exception {
+		final String path = this.dir.resolve("t.json").toString();
+		final FileTool shared = this.tool;
+		List<Thread> threads = new ArrayList<Thread>();
+		for (int i = 0; i < 24; i++) {
+			final String id = "item-" + i;
+			threads.add(new Thread(new Runnable() {
+				@Override
+				public void run() {
+					shared.recordItem(path, Map.of("id", id), null, "rows", null);
+				}
+			}));
+		}
+		for (Thread thread : threads) {
+			thread.start();
+		}
+		for (Thread thread : threads) {
+			thread.join();
+		}
+		assertThat((List<?>) ((Map<?, ?>) this.read(path)).get("rows")).hasSize(24);
 	}
 
 	@Test

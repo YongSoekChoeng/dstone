@@ -73,6 +73,8 @@ public class SmChangeReviewTest extends WorkflowTestBase {
 		flow.put("projectRevision", Map.of("sourceRoot", this.workDir.resolve("no-source").toString()));
 		flow.put("sideEffectScope", List.of("OLD_SCOPE")).put("sideEffectContent", List.of("OLD_CONTENT"));
 		flow.step("step77");
+		assertThat(flow.currentStepId()).isEqualTo("step199");
+		flow.step("step199");
 		assertThat(flow.currentStepId()).isEqualTo("step131");
 		flow.step("step131");
 

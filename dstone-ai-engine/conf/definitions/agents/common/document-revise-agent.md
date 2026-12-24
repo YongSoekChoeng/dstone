@@ -9,8 +9,9 @@
 # 1.5.0(2026-12-14): 고칠 문서 목록 밖의 문서를 고쳐 달라는 지시는 '반영하지 않은 지시'에 적는다. 전에는 '없음'이라고 답해 요구 명세가 빠진 것이 보이지 않았다.
 # 1.4.0(2026-11-28): 프로젝트 Skill은 project_id의 폴더(skills/projects/{프로젝트ID}/)에 있는 것만 후보로 받는다.
 # 1.6.0(2026-12-20): 추론 세기를 medium으로 낮추고 softMaxTokens를 둔다. 고칠 곳을 다 찾고도 high에서 6만 토큰까지 세 번 맴돌았다(실행 bdc3c189).
+# 1.7.0(2026-12-24): 고칠 문서가 원본(JSON)이면 항목 Tool(recordItem, removeItem, setFields)로 고친다. 방법은 Skill document-writing에 둔다.
 id: document-revise-agent
-version: 1.6.0
+version: 1.7.0
 description: 이미 있는 문서를 instruction(사람의 지시)대로 고친다. 지시받은 부분만 고치고 나머지는 그대로 둔다. 필요하면 소스와 DB를 읽어 확인한다.
 model:
   temperature: 0.2
@@ -31,6 +32,9 @@ tools:
     - editFileTexts
     - writeFile
     - appendFile
+    - recordItem
+    - removeItem
+    - setFields
     - searchInFiles
     - knowledgeSearch
     - knowledgeFindMethods
@@ -54,7 +58,7 @@ execution:
   onInvalidOutput: RETRY
   maxToolCalls: 40
   requiredTools:
-    - editFileTexts|writeFile|appendFile
+    - editFileTexts|writeFile|appendFile|recordItem|removeItem|setFields
   requiredWrites:
     - ${input.documents[0]}
 ---
@@ -70,7 +74,7 @@ execution:
 1. 고칠 문서를 readFileLines로 한 번씩 읽는다(범위 없이 부르면 300줄까지 오고, 더 있으면 이어 읽으라는 안내가 붙는다). 다시 읽지 않는다.
    소스 파일은 문서가 아니다. 소스는 아래에 붙은 [Skill: source-investigation]대로 필요한 범위만 읽는다.
 2. 지시를 항목으로 나누고, 항목마다 아래를 끝낸 뒤 다음 항목으로 넘어간다. 모든 항목을 조사한 뒤 한꺼번에 고치지 않는다.
-   - 문서와 지시만으로 고칠 수 있으면 바로 editFileTexts로 고친다.
+   - 문서와 지시만으로 고칠 수 있으면 바로 editFileTexts로 고친다(.json 원본은 [Skill: document-writing]의 항목 Tool로).
    - 사실 확인이 필요하면 그 항목에 필요한 만큼만 조사하고 곧바로 고친다.
    소스 조사가 필요 없는 항목부터 먼저 처리한다. 중간에 Tool 한도가 끝나도 고친 것은 남는다.
 3. 주 문서를 고쳐서 함께 맞춰야 하는 곳(다른 문서의 같은 항목, 같은 문서의 다른 절)이 생기면 같이 고친다.

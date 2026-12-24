@@ -202,4 +202,29 @@ class DocumentToolTest {
 		Files.delete(doc);
 	}
 
+	@Test
+	void sources로_읽고_labels로_이름을_붙이고_counts로_세어_그린다() throws Exception {
+		Path plan = this.dir.resolve("plan.json");
+		Path spec = this.dir.resolve("spec.json");
+		Files.writeString(plan, "{\"items\": [{\"refs\": [\"a\", \"z\"], \"state\": \"x\"}, {\"refs\": [], \"state\": \"x\"}]}", StandardCharsets.UTF_8);
+		Files.writeString(spec, "{\"words\": [{\"id\": \"a\", \"name\": \"가\"}]}", StandardCharsets.UTF_8);
+		Map<String, String> sources = new LinkedHashMap<String, String>();
+		sources.put("plan", plan.toString());
+		sources.put("spec", spec.toString());
+		sources.put("gone", this.dir.resolve("none.json").toString());
+		List<Map<String, Object>> labels = List.of(Map.of("list", "plan.items", "field", "refs", "from", "spec.words", "nameField", "name", "outField", "named"));
+		List<Map<String, Object>> counts = List.of(Map.of("list", "plan.items", "field", "state", "values", List.of("x", "y"), "outField", "stats"));
+		Map<String, Object> data = new LinkedHashMap<String, Object>();
+		data.put("title", "t");
+
+		String drawn = this.tool().renderTemplate("{{title}} {{stats.total}}/{{stats.by.x}}/{{stats.by.y}}\n{{#plan.items}}\n[{{named}}]\n{{/plan.items}}\n"
+			+ "{{#unread}}\n못 읽음 {{.}}\n{{/unread}}", data, null, sources, labels, counts);
+
+		assertThat(drawn).contains("t 2/2/0", "[a(가), z]", "못 읽음 gone");
+		// 받은 data는 바꾸지 않습니다
+		assertThat(data).containsOnlyKeys("title");
+		assertThat(this.tool().renderTemplate("x", List.of(), null, sources, null, null)).startsWith("실패");
+		assertThat(this.tool().renderTemplate("{{title}}", data, null)).contains("t");
+	}
+
 }

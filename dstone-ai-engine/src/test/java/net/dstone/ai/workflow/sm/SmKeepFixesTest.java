@@ -55,7 +55,8 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		this.write("03-1.design.basis/02.impact.md", "# 영향도 OLD_IMPACT\n");
 		Path design = this.write("03-1.design.md", "# 설계\nFIX_FROM_REDEVELOP\n");
 		// 테스트 시나리오 쓰기(step149)는 설계서와 함께 태스크아이템 목록도 읽는다
-		this.write("03-2.taskitems.md", "| TASK | 상태 |\n|---|---|\n| 1 | 대기 |\n");
+		this.write("03-2.taskitems.json", "{\"items\": [{\"id\": \"TASK-ITEM-01\", \"behaviors\": [\"B-01\"], \"purpose\": \"목록\","
+			+ " \"files\": [], \"change\": \"추가\", \"doneWhen\": \"보인다\", \"status\": \"대기\"}]}");
 		this.chatModel.answerToolCalls("appendFile", this.appendArguments(design));
 		this.chatModel.answer("고친 파일: 03-1.design.md");
 		this.chatModel.answer(SCENARIO);
@@ -76,7 +77,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step50");
 		flow.step("step50");
 		// 설계 승인 앞에서 테스트 시나리오를 쓰고 결정 목록을 맞춘다
-		for (String stepId : List.of("step148", "step149", "step150", "step151", "step159")) {
+		for (String stepId : List.of("step196", "step197", "step148", "step149", "step150", "step151", "step159")) {
 			assertThat(flow.currentStepId()).as("시나리오 쓰기 오류: " + flow.state("scenarioError")).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -157,7 +158,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step11");
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
-		assertThat(flow.currentStepId()).isEqualTo("step12");
+		assertThat(flow.currentStepId()).isEqualTo("step195");
 		// 없는 것도 정상 결과라서 실패로 남지 않는다(isFileExist + routes)
 		assertThat(this.lastHistory(flow).success()).isTrue();
 		assertThat(this.lastHistory(flow).outputSummary()).contains("false");
@@ -178,6 +179,9 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step13");
 		flow.decide("설계 다시 작성", "구조를 바꿔 주세요");
 
+		// 옛 태스크아이템 원본을 지우고 설계를 새로 씁니다
+		assertThat(flow.currentStepId()).isEqualTo("step195");
+		flow.step("step195");
 		assertThat(flow.currentStepId()).isEqualTo("step12");
 	}
 

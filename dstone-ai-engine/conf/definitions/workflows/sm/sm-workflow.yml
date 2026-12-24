@@ -2,6 +2,9 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.23.0(2026-12-24): 태스크아이템을 원본(03-2.taskitems.json)으로 둔다. Agent는 원본에만 쓰고, 03-2.taskitems.md는 원본에서 그린다(step197~199).
+#   설계를 새로 쓸 때는 옛 원본을 지우고(step195), 모양은 step196이 검사한다.
+#
 # 4.20.0(2026-12-23): 요청하지 않은 동작 변화 확인(step127~129)을 뒤에서 돌린다(settings.background). 연결선은 그대로다. 바퀴마다 약 6분이 겹쳐진다.
 # [흐름 한눈에 보기] name 앞 번호는 "구간번호-구간 안 순서-"입니다(괄호는 step id). 구간은 디자이너의 구간 상자(sm-workflow.layout.json의 groups)와 같고, 앞 [ ]는 그 구간을 맡은 역할입니다.
 #   구간 안 순서는 들어오는 곳에서 next를 따라가는 본 흐름이고, 앞 단계로 되돌아와 고치는 step(수정·보완·다시 시키기·리뷰 불통과 처리)은 구간 끝에 있습니다.
@@ -19,15 +22,16 @@
 #                대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 세 번 판정해 하나로 모으고(step165, 100 forEach, 166) 사람이 정할 것은 결정 필요 사항에 올리기(step167, 168, 158)
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103) → 영향도 승인(step09, 요구 명세 승인을 겸함) → 승인 때 답한 결정 반영(step160)
 #   07 [설계자] 설계        영향도분석서 읽기(step10) → 참고 기능 코드 모으기(step46, 48, 49: 영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음)
-#                → 설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step11, 115, 117, 37) 없으면 새로 씀(step12) → 기준 사본 남기기(step113)
-#                → 형식·수정 필요 후보 확인(step50, 걸리면 fix로 고침). 구간 끝: 설계서 수정(step25)
+#                → 설계서가 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step11, 115, 117, 37) 없으면 태스크아이템 원본을 비우고(step195) 새로 씀(step12) → 기준 사본 남기기(step113)
+#                → 형식·수정 필요 후보 확인(step50, 걸리면 fix로 고침) → 태스크아이템 원본 검사(step196)와 문서 그리기(step197). 구간 끝: 설계서 수정(step25)
 #   08 [설계자] 테스트 시나리오·설계 승인
 #                테스트 시나리오 읽기·쓰기·모양 확인·문서 그리기(step148~151) → 결정 목록 맞추기(step159) → 설계 승인(step13) → 승인 때 답한 결정 반영(step161)
 #                테스트 시나리오(03-4.testscenario.md): 행동마다 화면에서 누르는 순서표입니다. 설계 승인 화면에서 사람이 읽고 도우미나 의견으로 보완합니다.
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
 #                개발 뒤 동작 검증은 이 표를 한 줄씩 실행합니다(동작 검증 구간).
 #   09 [개발자] 개발        문서 읽기(step14) → 개발 폴더와 지난 결과 비우기(step16, 65, 70) → 개발(step17) → 바뀐 파일·보류 확인(step66, 54) → 컴파일(step18, Java·JSP·화면 빌드)
-#                → 형식 확인(step53) → 설계서 크기 확인(step86). 형식과 크기는 걸리면 같은 step의 fix로 고칩니다
+#                → 형식 확인(step53) → 설계서 크기 확인(step86) → 태스크아이템 문서 다시 그리기(step198, 컴파일 실패 길은 step199).
+#                형식과 크기는 걸리면 같은 step의 fix로 고칩니다
 #                구간 끝: 보류 이어서 개발(step57), 수정 없는 개발 다시 시키기(step68)와 승인(step69)
 #   10 [개발자] 동작 변화 확인  개발이 바꾼 기존 코드 읽기(step126) → 요청하지 않은 동작 변화 확인(step127~129) → 갈 곳 정하기(step130). 확인하지 못했다고 남기기(step131)
 #   11 [개발자] 검증 준비   리비전·DDL 확인(step28, 60) → 검증 수준 고르기(step43, 64). DDL 반영 승인(step61)
@@ -258,7 +262,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.22.0
+version: 4.23.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -284,7 +288,7 @@ files:
       name: design
       maxChars: 100000
       required: true
-    - path: ${input}/${state.now}/03-2.taskitems.md
+    - path: ${input}/${state.now}/03-2.taskitems.json
       name: taskitems
       maxChars: 60000
       required: true
@@ -1404,7 +1408,7 @@ steps:
       filePath: ${input}/${state.now}/03-1.design.md
     routes:
       "true": step115
-      "false": step12
+      "false": step195
     onFailure: FAIL
 
   - id: step115
@@ -1484,6 +1488,9 @@ steps:
       notes:
         기존 설계서를 앞 문서에 맞추지 않았습니다(어느 문서로 쓴 설계서인지 알 수 없음) - 다른 곳이 있으면 [설계 수정]에 적으세요: ${state.designBasisDiff.warning:}
         설계 문서 형식을 고치는 Agent가 실패해 고치지 못했습니다(사유) - 남은 문제는 [설계 수정]에 적으세요: ${state.designFixError:}
+        태스크아이템의 모양이 맞지 않는 곳이 남았습니다 - [설계 수정]에 적어 주세요: ${state.taskCheck.problems:}
+        태스크아이템 문서를 그리지 못했습니다(사유). 화면의 목록은 지난 내용일 수 있습니다: ${state.taskDrawError:}
+        태스크아이템의 형식을 고치는 Agent가 실패했습니다(사유): ${state.taskFixError:}
         테스트 시나리오에 쓸 데이터를 다 정하지 못했습니다. 그대로 승인하면 그 줄은 확인하지 못할 수 있습니다: ${state.scenario.dataWarning:}
         테스트 시나리오를 쓰지 못했습니다(사유) - 의견에 적어 [설계 수정]을 보내면 다시 씁니다. 그대로 승인하면 이 요청의 화면 확인은 시나리오 없이 합니다: ${state.scenarioError:}
         테스트 시나리오의 모양이 맞지 않아 문서를 만들지 못했습니다(줄 번호, 앞 줄, 빈 칸) - 의견에 적어 [설계 수정]을 보내면 다시 씁니다: ${state.scenarioCheck.feedback:}
@@ -1500,7 +1507,7 @@ steps:
       승인(개발진행, 서버 검증): step161
       승인(개발진행, 기본 검증): step161
       설계 수정: step25
-      설계 다시 작성: step12
+      설계 다시 작성: step195
       영향도 수정: step26
       요구사항 수정: step27
       중지: STOP
@@ -1533,7 +1540,7 @@ steps:
           name: design
           maxChars: 100000
           required: true
-        - path: ${input}/${state.now}/03-2.taskitems.md
+        - path: ${input}/${state.now}/03-2.taskitems.json
           name: taskitems
           maxChars: 60000
           required: true
@@ -1586,7 +1593,7 @@ steps:
     save: buildResult
     saveError: compileError
     next: step53
-    onFailure: step131
+    onFailure: step199
 
   - id: step19
     name: 16-1-개발완료 승인
@@ -1644,7 +1651,7 @@ steps:
       project_id: ${state.projectId}
       documents:
         - ${input}/${state.now}/03-1.design.md
-        - ${input}/${state.now}/03-2.taskitems.md
+        - ${input}/${state.now}/03-2.taskitems.json
         - ${input}/${state.now}/03-3.ddl(데이터베이스).md
       request: ${state.request}
       source_dir: ${state.projectRevision.sourceRoot}
@@ -1779,7 +1786,7 @@ steps:
       verification: ${state.verificationOpen:}
       compile_error: ${state.compileError:}
       check_result: |-
-        바로 앞의 개발은 dev-resources의 파일을 하나도 바꾸지 않고 끝났다. 03-2.taskitems.md의 '완료' 표시와 설계서의 수정 이력은 근거로 삼지 않는다.
+        바로 앞의 개발은 dev-resources의 파일을 하나도 바꾸지 않고 끝났다. 태스크아이템의 status '완료'와 설계서의 수정 이력은 근거로 삼지 않는다.
         지시의 항목마다 증상이 나는 경로를 화면의 조작부터 서버와 DB까지 코드에서 다시 따라가 원인(파일:줄)을 찾아 고친다.
         원인이 코드 밖(데이터, 환경)이라 고칠 것이 없으면 바꾸지 말고, reportedFixes에 항목마다 그 근거를 적는다.
     save: develop
@@ -2564,7 +2571,7 @@ steps:
       project_id: ${state.projectId}
       documents:
         - ${input}/${state.now}/03-1.design.md
-        - ${input}/${state.now}/03-2.taskitems.md
+        - ${input}/${state.now}/03-2.taskitems.json
         - ${input}/${state.now}/03-3.ddl(데이터베이스).md
       request: ${state.request}
       source_dir: ${state.projectRevision.sourceRoot}
@@ -2654,7 +2661,8 @@ steps:
       previous: ${state.workChanges.snapshot:}
       excludeDirs: compile-check
       # 검증 결과 문서(step188, step194)는 보고용이라 바뀐 파일로 치지 않습니다. 치면 다음 회차의 diff(상한 있음)에서 코드가 뒤로 밀립니다.
-      excludeFiles: 05.verification.json, 05.verification.md
+      # 태스크아이템 문서는 원본에서 그린 것이라 원본만 바뀐 파일로 칩니다.
+      excludeFiles: 05.verification.json, 05.verification.md, 03-2.taskitems.md
       copyDir: ${input}/.work-copy/${state.now}
     save: workChanges
     next: step29
@@ -2707,12 +2715,11 @@ steps:
     with:
       files:
         - ${input}/${state.now}/03-1.design.md
-        - ${input}/${state.now}/03-2.taskitems.md
       ddlFile: ${input}/${state.now}/03-3.ddl(데이터베이스).md
       sizeLimits:
         - path: ${input}/${state.now}/03-1.design.md
           maxChars: 100000
-        - path: ${input}/${state.now}/03-2.taskitems.md
+        - path: ${input}/${state.now}/03-2.taskitems.json
           maxChars: 60000
       requiredTexts:
         - path: ${input}/${state.now}/03-1.design.md
@@ -2720,8 +2727,8 @@ steps:
           field: item.id
           message: 수정 필요로 판정한 영향 후보(02-4.impact-judgement.md)가 설계서에 없음
     save: docCheck
-    next: step148
-    onFailure: step148
+    next: step196
+    onFailure: step196
     fix:
       name: 86-설계 문서 형식 고치기
       agent: document-revise-agent
@@ -2729,7 +2736,7 @@ steps:
         project_id: ${state.projectId}
         documents:
           - ${input}/${state.now}/03-1.design.md
-          - ${input}/${state.now}/03-2.taskitems.md
+          - ${input}/${state.now}/03-2.taskitems.json
           - ${input}/${state.now}/03-3.ddl(데이터베이스).md
         request: ${state.request}
         instruction: |-
@@ -2746,6 +2753,115 @@ steps:
       scope: ${decisions:}
       save: revision
       saveError: designFixError
+
+  # 태스크아이템은 원본(JSON)에 항목으로 적습니다. 설계를 새로 쓸 때 옛 항목이 남지 않게 먼저 지웁니다.
+  - id: step195
+    name: 07-13-태스크아이템 원본 비우기
+    type: TOOL
+    tool: deleteFile
+    with:
+      fileFullPath: ${input}/${state.now}/03-2.taskitems.json
+    next: step12
+    onFailure: step12
+
+  - id: step196
+    name: 07-14-태스크아이템 원본 검사
+    type: TOOL
+    tool: checkJson
+    with:
+      filePath: ${input}/${state.now}/03-2.taskitems.json
+      schema:
+        items(array):
+          id: string
+          behaviors(array): string
+          purpose: string
+          files(array): string
+          change: string
+          dependsOn?(array): string
+          doneWhen: string
+          status(enum): [ 대기, 진행, 완료, 보류 ]
+          note?: string
+        history?(array): string
+    save: taskCheck
+    routes:
+      ok: step197
+      problem: step197
+    onFailure: step197
+    fix:
+      name: 87-태스크아이템 원본 고치기
+      agent: document-revise-agent
+      with:
+        project_id: ${state.projectId}
+        documents:
+          - ${input}/${state.now}/03-2.taskitems.json
+        request: ${state.request}
+        instruction: |-
+          기계 검사가 원본의 모양에서 찾은 것만 고친다. 내용은 바꾸지 않는다. 문제의 path가 가리키는 항목의 칸을 채우거나 형태를 맞춘다.
+          ${state.taskCheck.problems}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: revision
+      saveError: taskFixError
+
+  - id: step197
+    name: 07-15-태스크아이템 문서 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - taskDrawError
+    with:
+      sources:
+        plan: ${input}/${state.now}/03-2.taskitems.json
+        spec: ${input}/${state.now}/01.customer_requirement.json
+      labels:
+        - { list: plan.items, field: behaviors, from: spec.behaviors, nameField: when, outField: behaviorNames }
+      counts:
+        - { list: plan.items, field: status, values: [ 대기, 진행, 완료, 보류 ], outField: stats }
+      outputFile: ${input}/${state.now}/03-2.taskitems.md
+      template: |
+        # 태스크아이템
+
+        - 설계를 개발에서 할 일로 나눈 목록입니다. 시스템이 그리는 문서라 직접 고치지 않습니다. 고칠 곳은 도우미에게 말하거나 의견에 적어 주세요.
+        {{^plan}}
+        - **태스크아이템 원본을 읽지 못해 내용이 비었습니다.**
+        {{/plan}}
+        {{^spec}}
+        - 요구 명세를 읽지 못해 행동 이름을 붙이지 못했습니다.
+        {{/spec}}
+
+        ## 한눈에
+
+        - 항목 {{stats.total}}개: 대기 {{stats.by.대기}}, 진행 {{stats.by.진행}}, 완료 {{stats.by.완료}}, 보류 {{stats.by.보류}}
+
+        {{#plan.items}}
+        ## {{id}} {{purpose}}
+
+        - 상태: {{status}}{{#note}} — {{note}}{{/note}}
+        - 행동: {{behaviorNames}}
+        - 바꿀 파일:
+        {{#files}}
+          - `{{.}}`
+        {{/files}}
+        {{^files}}
+          - 소스 파일 없음(DB에만 반영)
+        {{/files}}
+        - 할 일: {{change}}
+        - 먼저 할 항목: {{dependsOn}}{{^dependsOn}}없음{{/dependsOn}}
+        - 완료 기준: {{doneWhen}}
+
+        {{/plan.items}}
+        ## 수정 이력
+
+        {{#plan.history}}
+        - {{.}}
+        {{/plan.history}}
+        {{^plan.history}}
+        없음
+        {{/plan.history}}
+    saveError: taskDrawError
+    next: step148
+    onFailure: step148
 
   - id: step148
     name: 08-1-테스트 시나리오 지난 것 읽기
@@ -2906,8 +3022,8 @@ steps:
         - path: ${input}/${state.now}/03-1.design.md
           maxChars: 100000
     save: docCheck
-    next: step126
-    onFailure: step126
+    next: step198
+    onFailure: step198
     fix:
       name: 59-설계서 크기 줄이기
       agent: document-revise-agent
@@ -2927,6 +3043,125 @@ steps:
       scope: ${decisions:}
       save: revision
       saveError: devFixError
+
+  - id: step198
+    name: 09-14-태스크아이템 문서 다시 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - taskDrawError
+    with:
+      sources:
+        plan: ${input}/${state.now}/03-2.taskitems.json
+        spec: ${input}/${state.now}/01.customer_requirement.json
+      labels:
+        - { list: plan.items, field: behaviors, from: spec.behaviors, nameField: when, outField: behaviorNames }
+      counts:
+        - { list: plan.items, field: status, values: [ 대기, 진행, 완료, 보류 ], outField: stats }
+      outputFile: ${input}/${state.now}/03-2.taskitems.md
+      template: |
+        # 태스크아이템
+
+        - 설계를 개발에서 할 일로 나눈 목록입니다. 시스템이 그리는 문서라 직접 고치지 않습니다. 고칠 곳은 도우미에게 말하거나 의견에 적어 주세요.
+        {{^plan}}
+        - **태스크아이템 원본을 읽지 못해 내용이 비었습니다.**
+        {{/plan}}
+        {{^spec}}
+        - 요구 명세를 읽지 못해 행동 이름을 붙이지 못했습니다.
+        {{/spec}}
+
+        ## 한눈에
+
+        - 항목 {{stats.total}}개: 대기 {{stats.by.대기}}, 진행 {{stats.by.진행}}, 완료 {{stats.by.완료}}, 보류 {{stats.by.보류}}
+
+        {{#plan.items}}
+        ## {{id}} {{purpose}}
+
+        - 상태: {{status}}{{#note}} — {{note}}{{/note}}
+        - 행동: {{behaviorNames}}
+        - 바꿀 파일:
+        {{#files}}
+          - `{{.}}`
+        {{/files}}
+        {{^files}}
+          - 소스 파일 없음(DB에만 반영)
+        {{/files}}
+        - 할 일: {{change}}
+        - 먼저 할 항목: {{dependsOn}}{{^dependsOn}}없음{{/dependsOn}}
+        - 완료 기준: {{doneWhen}}
+
+        {{/plan.items}}
+        ## 수정 이력
+
+        {{#plan.history}}
+        - {{.}}
+        {{/plan.history}}
+        {{^plan.history}}
+        없음
+        {{/plan.history}}
+    saveError: taskDrawError
+    next: step126
+    onFailure: step126
+
+  # 컴파일 확인이 실패해 개발 승인 쪽으로 빠지는 길에서도 문서가 원본과 맞게 다시 그립니다.
+  - id: step199
+    name: 09-15-컴파일 실패 때 태스크아이템 문서 그리기
+    type: TOOL
+    tool: renderTemplate
+    clear:
+      - taskDrawError
+    with:
+      sources:
+        plan: ${input}/${state.now}/03-2.taskitems.json
+        spec: ${input}/${state.now}/01.customer_requirement.json
+      labels:
+        - { list: plan.items, field: behaviors, from: spec.behaviors, nameField: when, outField: behaviorNames }
+      counts:
+        - { list: plan.items, field: status, values: [ 대기, 진행, 완료, 보류 ], outField: stats }
+      outputFile: ${input}/${state.now}/03-2.taskitems.md
+      template: |
+        # 태스크아이템
+
+        - 설계를 개발에서 할 일로 나눈 목록입니다. 시스템이 그리는 문서라 직접 고치지 않습니다. 고칠 곳은 도우미에게 말하거나 의견에 적어 주세요.
+        {{^plan}}
+        - **태스크아이템 원본을 읽지 못해 내용이 비었습니다.**
+        {{/plan}}
+        {{^spec}}
+        - 요구 명세를 읽지 못해 행동 이름을 붙이지 못했습니다.
+        {{/spec}}
+
+        ## 한눈에
+
+        - 항목 {{stats.total}}개: 대기 {{stats.by.대기}}, 진행 {{stats.by.진행}}, 완료 {{stats.by.완료}}, 보류 {{stats.by.보류}}
+
+        {{#plan.items}}
+        ## {{id}} {{purpose}}
+
+        - 상태: {{status}}{{#note}} — {{note}}{{/note}}
+        - 행동: {{behaviorNames}}
+        - 바꿀 파일:
+        {{#files}}
+          - `{{.}}`
+        {{/files}}
+        {{^files}}
+          - 소스 파일 없음(DB에만 반영)
+        {{/files}}
+        - 할 일: {{change}}
+        - 먼저 할 항목: {{dependsOn}}{{^dependsOn}}없음{{/dependsOn}}
+        - 완료 기준: {{doneWhen}}
+
+        {{/plan.items}}
+        ## 수정 이력
+
+        {{#plan.history}}
+        - {{.}}
+        {{/plan.history}}
+        {{^plan.history}}
+        없음
+        {{/plan.history}}
+    saveError: taskDrawError
+    next: step131
+    onFailure: step131
 
   - id: step126
     name: 10-1-개발이 바꾼 기존 코드 읽기
@@ -3051,7 +3286,7 @@ steps:
       verification: ${state.verificationOpen:}
       compile_error: ${state.compileError:}
       check_result: |-
-        지난 개발이 손대지 못하고 '보류'로 남긴 태스크아이템이 있다. 그것을 이어서 구현한다.
+        지난 개발이 손대지 못하고 status '보류'로 남긴 태스크아이템이 있다. 그것을 이어서 구현한다.
         사람의 결정이나 DB 반영이 필요해 보류한 것은 그대로 보류로 둔다.
         ${state.develop.pendingReasons:}
     save: develop
@@ -3141,9 +3376,12 @@ steps:
       deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
     save: buildResult
     saveError: compileError
-    next: step126
-    onFailure: step131
+    next: step198
+    onFailure: step199
 state:
+  taskCheck: 태스크아이템 원본의 모양 검사 결과(step196, checkJson의 {route, problems})
+  taskFixError: 태스크아이템 원본을 고치는 Agent(step196의 fix)가 실패한 사유
+  taskDrawError: 태스크아이템 문서를 그리지 못한 사유(step197~199)
   reviewChanges: 재개발(기본 검증)에서 이번에 바뀐 파일과 줄(step73, fileChanges 결과. 개발에 앞서 step65의 clear가 비우고, step130이 보완에서 왔는지 이것으로 가름)
   changeReview: 변경 검토(step74)의 답({report, howToCheck, notFixed}. 개발에 앞서 step65의 clear가 비움)
   reviewFix: 검토 지적 보완(step76)의 답(개발에 앞서 step65의 clear가 비움)

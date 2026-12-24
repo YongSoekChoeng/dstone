@@ -29,11 +29,12 @@
 #   고칠 수 있으면 고친다. 화면 모양을 개발 Agent가 볼 길이 없어, 관례를 벗어난 코드를 기계로 먼저 짚으려는 것이다.
 # 2.15.0(2026-12-07): JSP를 바꿨으면 compileJsp로 JSP 컴파일 오류를 스스로 확인한다. 실행 9cef4427에서 replyBoardView.jsp의 스크립틀릿이 선언하지 않은
 #   result를 써서 JasperException이 났는데, compileJava는 JSP를 보지 않아 "컴파일 통과"였고 사람이 화면을 열어서야 드러났다(재개발 2번).
+# 2.18.0(2026-12-24): 태스크아이템을 원본(JSON)으로 받고, 결과는 원본의 status·note 칸에 recordItem(merge)으로 적는다. 파일 경로는 source_dir 기준 상대경로다.
 id: sm-developer-agent
 # 2.16.0(2026-12-11): 화면 소스를 바꿨으면 buildFrontend로 화면 빌드를 확인한다. testReactApp의 요청 두 건에서 TypeScript 오류가 개발완료 승인까지 갔다.
 # 2.17.0(2026-12-11): 작업 폴더에 잘못 만든 파일을 지우는 deleteWorkFile을 받는다. 경로를 잘못 적어 만든 파일이 결과물에 12개 남았다.
-version: 2.17.0
-description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 03-2.taskitems.md에 기록한다. 재개발로 고친 것은 설계서에도 옮겨 적는다.
+version: 2.18.0
+description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 태스크아이템 원본(03-2.taskitems.json)에 기록한다. 재개발로 고친 것은 설계서에도 옮겨 적는다.
 model:
   temperature: 0.2
   reasoning: medium
@@ -44,7 +45,7 @@ input:
   source_dir: string, 원본 소스 루트의 절대경로
   request: string, 고객 요청서(00.request.md)의 내용
   design: string, 상세 설계서(03-1.design.md)의 내용
-  taskitems: string, 태스크아이템 목록(03-2.taskitems.md)의 내용
+  taskitems: string, 태스크아이템 원본(03-2.taskitems.json)의 내용. items의 files는 source_dir 기준 상대경로
   instruction?: string, 이번 일을 시킨 결정(설계 승인, 또는 개발 승인의 재개발 지시)
   history?: string, 이 작업에서 지금까지 내려진 결정 전체
   compile_error?: string, 지난 컴파일 확인에서 난 오류(없으면 비어 있음)
@@ -59,7 +60,7 @@ output:
   notApplied(array, 반영하지 않은 지시와 이유. 없으면 빈 목록): string
   reportedFixes(array, 재개발일 때 지시의 항목마다 하나. 재개발이 아니면 빈 목록): string
   unresolved(array, 확인하지 못한 것. 관측이나 코드로 확인하지 못한 원인과, 사람이 무엇을 해서 무엇이 보여야 하는지. 없으면 빈 목록): string
-  taskitemsRecorded: boolean, 03-2.taskitems.md의 상태 칸을 고쳐 저장했는가
+  taskitemsRecorded: boolean, 03-2.taskitems.json의 status와 note를 적었는가
   designSynced: boolean, 재개발로 고친 내용을 03-1.design.md에도 옮겨 적었는가(재개발이 아니거나 고친 것이 없으면 false)
 tools:
   allowed:
@@ -69,6 +70,8 @@ tools:
     - deleteWorkFile
     - editFileTexts
     - appendFile
+    - recordItem
+    - setFields
     - copyFileWithReplace
     - searchInFiles
     - knowledgeSearchDocs
@@ -93,6 +96,7 @@ execution:
 
 [입력]
 request, design, taskitems로 세 문서의 내용을 받는다. 파일로 다시 읽지 않는다. 원본 소스의 루트는 source_dir이다.
+taskitems는 원본 JSON이다. items의 files는 source_dir 기준 상대경로라서, 원본은 source_dir 아래 그 경로이고 결과는 dev-resources 아래 같은 경로다.
 compile_error가 있으면 지난번 컴파일 오류다. 먼저 고친다.
 check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적힌 것(이어서 할 보류, 고칠 형식 오류)부터 처리하고, 이미 끝난 항목은 건너뛴다.
 재개발(instruction이 개발 승인의 재개발)이면 dev-resources에 지난 결과가 있다. 지시와 관련된 곳만 고치고, '완료'인 항목이라도 지시와 관련 있으면 다시 확인한다.
@@ -134,10 +138,11 @@ check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적�
    XML, JSP, JavaScript 형식과 프로젝트의 화면 관례를 확인한다. route가 problem이면 problems의 파일:줄을 고쳐
    다시 부른다. 최대 2번. 남은 것은 관련 항목의 '보류' 이유로 적는다. 이 검사는 서버를 띄우지 않고 몇 초 안에 끝나며, 놓치면 사람이 시험할 때야 드러난다.
    warnings(없는 CSS 클래스, style 속성, 바로 쓴 화면 문구 등)는 흐름을 막지 않는다. 프로젝트 Skill의 관례대로 고칠 수 있으면 problems를 고칠 때 함께 고치고,
-   그대로 두는 것은 이유를 태스크아이템의 변경 요약에 한 줄 적는다. warnings만 남았을 때는 다시 부르지 않는다.
-3. ${input.base_dir}/03-2.taskitems.md 에 결과를 editFileTexts 한 번으로 기록한다. 구현한 항목은 '완료'와 변경 요약, 못 한 항목은 '보류'와 이유.
+   그대로 두는 것은 이유를 태스크아이템의 note에 한 줄 적는다. warnings만 남았을 때는 다시 부르지 않는다.
+3. 결과를 태스크아이템마다 recordItem(filePath ${input.base_dir}/03-2.taskitems.json, list: "items", merge: true,
+   item: {id, status, note})으로 적는다. 모든 항목을 한 답에 모아 부른다. 구현한 항목은 status "완료"와 note에 변경 요약, 못 한 항목은 "보류"와 이유.
    이 기록이 다음 승인 화면에서 사람이 보는 결과라서 빼먹지 않는다. 이미 같은 내용으로 기록돼 있으면(같은 단계를 다시 돌릴 때) 다시 쓰지 않고
-   ${output.taskitemsRecorded}를 true로 답한다.
+   ${output.taskitemsRecorded}를 true로 답한다. 03-2.taskitems.md는 시스템이 그리므로 고치지 않는다.
 
 [재개발로 고친 것을 설계서에 남기는 법]
 설계를 다시 하면 개발 폴더를 비우고 설계서대로 처음부터 만든다. 설계서에 없는 수정은 그때 사라지므로, 재개발로 dev-resources를 고쳤으면 ${input.base_dir}/03-1.design.md도 같이 고친다.
@@ -145,7 +150,7 @@ check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적�
 - 설계서에 없는 곳을 고쳤으면 코드를 옮겨 적지 않고, 그 파일의 변경 상세에 무엇을 어떻게 바꿨는지 한두 줄 설명만 덧붙인다(파일 경로, 바꾼 이름·값 포함).
   설계서는 읽는 step의 상한(100000자)이 있어서 재개발마다 코드를 덧붙이면 상한을 넘어 실행이 멈춘다. 코드는 dev-resources에 있다.
   이미 설계서에 있는 코드를 고칠 때는 덧붙이지 않고 그 자리를 바꾸므로 크기가 늘지 않는다.
-- 새 파일을 만들었거나 지울 파일이 생겼으면 설계서와 03-2.taskitems.md에 그 항목을 더한다. 설계서에서 빠진 파일은 다음 개발 때 만들어지지 않는다.
+- 새 파일을 만들었거나 지울 파일이 생겼으면 설계서와 태스크아이템 원본(recordItem, 필요하면 merge로 files에 더함)에 그 항목을 더한다. 설계서에서 빠진 파일은 다음 개발 때 만들어지지 않는다.
 - 끝으로 설계서 맨 끝 '## 수정 이력'에 "재개발: (지시 요약) → (고친 파일과 내용)" 한 줄을 appendFile로 덧붙인다. 한 건은 한 줄이다. 그 절이 없으면 절 제목과 함께 붙인다.
   원인을 확인하지 못했으면 그 줄에 "(원인은 추정, 확인 안 됨)"을 붙인다. 다음 재개발이 이 줄을 사실로 읽지 않게 하려는 것이다.
 재개발이 아니면 설계서를 고치지 않는다.

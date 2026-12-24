@@ -40,6 +40,11 @@ public class ItemViewTool {
 			@ToolParam(required = false, description = "사전의 ID 칸. 비우면 id") String idField,
 			@ToolParam(required = false, description = "사전의 이름 칸. 비우면 name") String nameField,
 			@ToolParam(description = "만든 글을 넣을 칸") String outField) {
+		return label(items, field, dictionary, idField, nameField, outField);
+	}
+
+	/** labelIds의 본체입니다. 같은 패키지의 문서 그리기(DocumentTool)도 씁니다. */
+	static List<Object> label(List<?> items, String field, List<?> dictionary, String idField, String nameField, String outField) {
 		String id = idField == null || idField.isBlank() ? "id" : idField.trim();
 		String name = nameField == null || nameField.isBlank() ? "name" : nameField.trim();
 		Map<String, String> names = new LinkedHashMap<String, String>();

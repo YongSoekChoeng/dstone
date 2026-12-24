@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.annotation.ReplaySafe;
+import net.dstone.ai.tools.data.DataLogic;
 
 /**
  * <pre>
@@ -83,10 +84,20 @@ public class DocumentTool {
 		}
 	}
 
+	/** 읽지 못한 sources의 이름이 담기는 data의 칸입니다(없으면 칸 자체가 없습니다). */
+	private static final String UNREAD = "unread";
+
 	/**
 	 * <pre>
 	 * 템플릿(MarkdownTemplate 문법)에 data를 채운 글을 돌려줍니다. outputFile을 적으면 그 파일에도 저장합니다.
 	 * 템플릿이 틀렸거나 저장하지 못하면 "실패: ..."입니다.
+	 *
+	 * 그리기 전에 값을 더할 수 있는 선택 인자가 셋 있습니다. 파일에서 바로 그리는 일을 step 하나로 끝내려는 것입니다.
+	 * 순서는 sources → labels → counts이고, 모두 data(맵)의 사본에 더합니다.
+	 *   sources  {이름: JSON 파일 경로}. 읽은 값을 data.이름에 둡니다. 읽지 못한 이름은 빈 값이 되고 data.unread 목록에 남습니다.
+	 *   labels   {list, field, from, idField?, nameField?, outField} 목록. list의 항목마다 field의 ID에 from 목록의 이름을 붙입니다(labelIds와 같음).
+	 *   counts   {list, field, values?, outField} 목록. list의 항목을 field 값별로 세어 data.outField에 둡니다(countBy와 같음).
+	 * list, from, outField는 data 안의 경로(a.b)입니다.
 	 *
 	 * YAML 예:
 	 *   tool: renderTemplate
@@ -105,16 +116,28 @@ public class DocumentTool {
 	 *       {{/items}}
 	 * </pre>
 	 */
-	@ReplaySafe(write = { "outputFile" })
+	@ReplaySafe(read = { "sources" }, write = { "outputFile" })
 	@Tool(description = "template에 data를 채운 글을 돌려준다. {{이름}} 값(표 칸에 맞게 줄바꿈과 |를 바꿈), {{{이름}}} 값 그대로, "
-		+ "{{#이름}}…{{/이름}} 목록이면 항목마다·값이 있으면 한 번, {{^이름}}…{{/이름}} 비었을 때만. outputFile을 적으면 그 파일에도 저장한다.")
+		+ "{{#이름}}…{{/이름}} 목록이면 항목마다·값이 있으면 한 번, {{^이름}}…{{/이름}} 비었을 때만. outputFile을 적으면 그 파일에도 저장한다. "
+		+ "sources({이름: JSON 파일 경로})는 읽어서 data.이름에 두고(못 읽은 이름은 data.unread), labels({list, field, from, idField, nameField, outField})는 ID에 이름을 붙이고, "
+		+ "counts({list, field, values, outField})는 값별 수를 센다.")
 	public String renderTemplate(
 			@ToolParam(description = "템플릿") String template,
 			@ToolParam(required = false, description = "채울 값(보통 맵)") Object data,
-			@ToolParam(required = false, description = "저장할 파일의 절대경로. 비우면 저장하지 않고 글만 돌려준다") String outputFile) {
+			@ToolParam(required = false, description = "저장할 파일의 절대경로. 비우면 저장하지 않고 글만 돌려준다") String outputFile,
+			@ToolParam(required = false, description = "이름 → 읽을 JSON 파일의 절대경로") Map<String, String> sources,
+			@ToolParam(required = false, description = "ID에 이름 붙이기. {list, field, from, idField, nameField, outField} 목록") List<Map<String, Object>> labels,
+			@ToolParam(required = false, description = "값별 수 세기. {list, field, values, outField} 목록") List<Map<String, Object>> counts) {
+		Object view = data;
+		if (sources != null || labels != null || counts != null) {
+			if (data != null && !(data instanceof Map)) {
+				return "실패: sources, labels, counts를 쓰려면 data는 맵이어야 합니다.";
+			}
+			view = prepare((Map<?, ?>) data, sources, labels, counts);
+		}
 		String text;
 		try {
-			text = MarkdownTemplate.render(template, data);
+			text = MarkdownTemplate.render(template, view);
 		} catch (IllegalArgumentException e) {
 			return "실패: 템플릿이 틀렸습니다: " + e.getMessage();
 		}
@@ -125,6 +148,109 @@ public class DocumentTool {
 			}
 		}
 		return text;
+	}
+
+	/** data만 채워 그리는 길입니다. Tool로는 내놓지 않습니다. */
+	public String renderTemplate(String template, Object data, String outputFile) {
+		return this.renderTemplate(template, data, outputFile, null, null, null);
+	}
+
+	/** data의 사본에 sources, labels, counts의 값을 차례로 더합니다. 받은 data는 바꾸지 않습니다. */
+	private static Map<String, Object> prepare(Map<?, ?> data, Map<String, String> sources, List<Map<String, Object>> labels, List<Map<String, Object>> counts) {
+		Map<String, Object> view = new LinkedHashMap<String, Object>();
+		if (data != null) {
+			for (Map.Entry<?, ?> entry : data.entrySet()) {
+				view.put(String.valueOf(entry.getKey()), entry.getValue());
+			}
+		}
+		if (sources != null) {
+			List<String> unread = new ArrayList<String>();
+			for (Map.Entry<String, String> source : sources.entrySet()) {
+				Object value = readSource(source.getValue());
+				if (value == null) {
+					unread.add(source.getKey());
+				}
+				view.put(source.getKey(), value);
+			}
+			if (!unread.isEmpty()) {
+				view.put(UNREAD, unread);
+			}
+		}
+		if (labels != null) {
+			for (Map<String, Object> label : labels) {
+				String listPath = textOf(label.get("list"));
+				Object items = lookup(view, listPath);
+				if (!(items instanceof List<?>)) {
+					continue;
+				}
+				Object dictionary = lookup(view, textOf(label.get("from")));
+				put(view, listPath, ItemViewTool.label((List<?>) items, textOf(label.get("field")), dictionary instanceof List<?> ? (List<?>) dictionary : null,
+					textOf(label.get("idField")), textOf(label.get("nameField")), textOf(label.get("outField"))));
+			}
+		}
+		if (counts != null) {
+			for (Map<String, Object> count : counts) {
+				Object items = lookup(view, textOf(count.get("list")));
+				List<String> values = new ArrayList<String>();
+				if (count.get("values") instanceof List<?>) {
+					for (Object value : (List<?>) count.get("values")) {
+						values.add(String.valueOf(value));
+					}
+				}
+				put(view, textOf(count.get("outField")),
+					DataLogic.countBy(items instanceof List<?> ? new ArrayList<Object>((List<?>) items) : null, textOf(count.get("field")), values));
+			}
+		}
+		return view;
+	}
+
+	/** JSON 파일의 값. 파일이 없거나 JSON이 아니면 null */
+	private static Object readSource(String filePath) {
+		String text = filePath == null ? null : FileTool.readText(new File(filePath.trim()));
+		if (text == null) {
+			return null;
+		}
+		try {
+			return MAPPER.readValue(text.startsWith("\uFEFF") ? text.substring(1) : text, Object.class);
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	private static String textOf(Object value) {
+		return value == null ? "" : String.valueOf(value);
+	}
+
+	/** data 안의 a.b 경로의 값. 없으면 null */
+	private static Object lookup(Map<String, Object> data, String path) {
+		Object current = data;
+		for (String name : path.split("\\.")) {
+			if (!(current instanceof Map<?, ?>)) {
+				return null;
+			}
+			current = ((Map<?, ?>) current).get(name);
+		}
+		return current;
+	}
+
+	/** data 안의 a.b 경로에 값을 둡니다. 길에 있는 맵은 사본을 만들어 고치므로 받은 값은 그대로입니다. */
+	private static void put(Map<String, Object> data, String path, Object value) {
+		int dot = path.indexOf('.');
+		if (dot < 0) {
+			if (!path.isEmpty()) {
+				data.put(path, value);
+			}
+			return;
+		}
+		String head = path.substring(0, dot);
+		Map<String, Object> child = new LinkedHashMap<String, Object>();
+		if (data.get(head) instanceof Map<?, ?>) {
+			for (Map.Entry<?, ?> entry : ((Map<?, ?>) data.get(head)).entrySet()) {
+				child.put(String.valueOf(entry.getKey()), entry.getValue());
+			}
+		}
+		put(child, path.substring(dot + 1), value);
+		data.put(head, child);
 	}
 
 	/**

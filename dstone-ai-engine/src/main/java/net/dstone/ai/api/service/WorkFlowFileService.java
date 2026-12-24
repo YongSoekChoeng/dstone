@@ -159,6 +159,25 @@ public class WorkFlowFileService {
 		}
 	}
 
+	/**
+	 * <pre>
+	 * 이 실행이 건드린 파일을 지금 고쳐도 되는지 확인합니다. 안 되면 예외(400, 403, 404, 409)입니다.
+	 * 저장 기능 설정, 실행 상태, 기록에 있는 파일인지를 save와 똑같이 보고, 확장자만 보지 않습니다.
+	 * 글을 통째로 저장하지 않고 정해진 방법(항목 단위)으로만 고치는 원본 파일을 위한 것입니다.
+	 * </pre>
+	 */
+	public void requireEditable(String executionId, String path) {
+		if (!this.editEnabled()) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "파일 저장 기능이 꺼져 있습니다(" + EDIT_ENABLED_PROPERTY + "=true로 켭니다).");
+		}
+		WorkFlowExecution execution = this.execution(executionId);
+		this.recordedFile(executionId, path);
+		String reason = this.statusReason(execution);
+		if (reason != null) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, reason);
+		}
+	}
+
 	/** 실행을 찾습니다. 없으면 404입니다. */
 	private WorkFlowExecution execution(String executionId) {
 		try {

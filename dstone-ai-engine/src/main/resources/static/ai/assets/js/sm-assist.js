@@ -461,7 +461,7 @@ var DstoneSmAssist = (function () {
 			: state === "ignored" ? el("span", { "class": "sm-tag sm-tag-off", text: "무시함" })
 			: el("span", { "class": "sm-tag sm-tag-warn", text: "수정 제안" });
 		var node = el("div", { "class": "sm-assist-proposal" }, [
-			el("div", { "class": "sm-between" }, [el("b", { text: proposal.document }), tag]),
+			el("div", { "class": "sm-between" }, [el("b", { text: proposal.label || proposal.document }), tag]),
 			proposal.reason ? el("p", { "class": "sm-assist-reason", text: proposal.reason }) : null,
 			el("div", { "class": "sm-assist-diff" }, [
 				el("div", { "class": "sm-assist-before" }, [el("span", { text: "지금" }), el("pre", { text: proposal.before || "" })]),
@@ -471,7 +471,7 @@ var DstoneSmAssist = (function () {
 			node.appendChild(el("div", { "class": "sm-actions" }, [
 				button("무시", function () { decide(message, at, "ignore"); }, "plain"),
 				button("반영", function () {
-					Sm.confirmBox("문서에 반영", [proposal.document + " 문서를 '바꾼 뒤' 내용으로 고칩니다."], "반영").then(function (ok) {
+					Sm.confirmBox("문서에 반영", [(proposal.label || proposal.document) + " 문서를 '바꾼 뒤' 내용으로 고칩니다."], "반영").then(function (ok) {
 						if (ok) {
 							decide(message, at, "apply");
 						}

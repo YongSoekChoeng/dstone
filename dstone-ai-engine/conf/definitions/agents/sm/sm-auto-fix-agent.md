@@ -26,11 +26,12 @@
 # 2.8.1(2026-11-28): 본문은 그대로다. troubleshooting Skill에 "눌러도 반응이 없을 때"를 더해 평가 비교에서 전후를 가르려고 버전을 올린다.
 # 2.9.0(2026-12-02): checkSources에 sourceDir와 ruleSkills를 넘겨 프로젝트의 화면 관례도 본다(sm-developer-agent 2.14.0과 같은 이유).
 # 2.10.0(2026-12-07): JSP를 고쳤으면 compileJsp로 JSP 컴파일 오류를 확인한다(sm-developer-agent 2.15.0과 같은 이유).
+# 2.13.0(2026-12-24): 태스크아이템을 원본(JSON)으로 받는다. 본문과 Tool은 그대로다.
 id: sm-auto-fix-agent
 # 2.11.0(2026-12-11): 화면 소스를 고쳤으면 buildFrontend로 확인한다.
 # 2.12.0(2026-12-11): 작업 폴더에 잘못 만든 파일을 지우는 deleteWorkFile을 받는다. 경로를 잘못 적어 만든 파일이 결과물에 12개 남았다.
 # 2.12.1(2026-12-21): 본문은 그대로다. test-environment Skill에 6절(확인 재료 만들기)이 생겨 전후를 가르려고 버전을 올린다. dbWrite는 받지 않는다.
-version: 2.12.1
+version: 2.13.0
 description: 동작 검증에서 실패한 것의 원인을 테스트 서버에서 찾아 개발 결과와 설계서를 고친다.
 model:
   temperature: 0.2
@@ -42,7 +43,7 @@ input:
   revision?: string, 테스트할 리비전(Workflow가 시작할 때 받은 값)
   request: string, 고객 요청서
   design: string, 상세 설계서의 지금 내용
-  taskitems: string, 태스크아이템 목록의 지금 내용
+  taskitems: string, 태스크아이템 원본(JSON)의 지금 내용. items의 files는 source_dir 기준 상대경로
   boot_error?: string, 테스트 서버가 뜨지 못한 이유(있으면 이것부터)
   verification?: any, 기준마다 모은 동작 검증 결과(시나리오와 관측 근거. carried가 true면 마지막 회차에 다시 보지 않은 것)
   history?: string, 지금까지 내려진 결정

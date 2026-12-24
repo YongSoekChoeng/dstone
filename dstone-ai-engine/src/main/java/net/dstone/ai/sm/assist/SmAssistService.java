@@ -34,17 +34,24 @@ import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.api.dto.WorkFlowFileContent;
 import net.dstone.ai.api.service.WorkFlowExecutionService;
 import net.dstone.ai.api.service.WorkFlowFileService;
+import net.dstone.ai.common.consts.Constants;
+import net.dstone.ai.common.definition.workflow.step.StepDefinition;
+import net.dstone.ai.common.definition.workflow.step.ToolStepDefinition;
 import net.dstone.ai.common.exception.ProviderErrorMessage;
 import net.dstone.ai.common.expression.ContextResolver;
 import net.dstone.ai.common.registry.AgentRegistry;
 import net.dstone.ai.common.security.ApiKeyAuthFilter;
 import net.dstone.ai.runtime.agent.AgentExecutor;
+import net.dstone.ai.runtime.definitionset.DefinitionSets;
+import net.dstone.ai.runtime.step.StepOutcome;
+import net.dstone.ai.runtime.step.ToolStepExecutor;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.runtime.workflow.file.FileAccessRule;
 import net.dstone.ai.sm.common.SmSettings;
 import net.dstone.ai.sm.common.SmStore;
 import net.dstone.ai.sm.request.SmContent;
 import net.dstone.ai.sm.request.SmRequestService;
+import net.dstone.ai.tools.file.FileTool;
 import net.dstone.ai.sm.request.SmStatus;
 import net.dstone.ai.sm.run.SmRunService;
 import net.dstone.ai.sm.security.SmAccessPolicy;
@@ -65,6 +72,8 @@ import net.dstone.common.utils.StringUtil;
  * - 대화: 사람의 말 한 번에 Agent를 한 번 부릅니다. Agent는 Tool로 시스템을 조사하므로 시간이 걸려 뒤에서 돌리고,
  *   화면은 busy가 풀릴 때까지 다시 읽습니다.
  * - 반영: Agent는 문서를 고치지 않고 변경 전/후만 제안합니다. 사람이 [반영]하면 실행 문서 저장과 같은 규칙(WorkFlowFileService)으로 고칩니다.
+ *   원본(JSON)에서 그려 내는 문서(설정 assist-originals)는 그린 글이 아니라 원본을 항목 단위로 제안받아 고치고, 그 실행 정의의 그리기 step을
+ *   돌려 다시 그립니다. 그리지 못하면 원본을 되돌립니다. 원본 파일이 없는 실행은 문서를 글로 고치는 길을 그대로 씁니다.
  *
  * 대화는 두 줄기입니다. 현업요청 검토 화면(현업에게 무엇을 물을지)과 실행 화면(문서를 어떻게 고칠지)은 하는 일이 달라 서로의 말을 보지 않습니다.
  * 실행 화면끼리는 한 줄기라, 검토용 실행에서 나눈 말도 본 실행의 도우미가 이어서 봅니다.
@@ -126,6 +135,12 @@ public class SmAssistService extends BaseObject {
 	private AgentRegistry agentRegistry;
 	@Autowired
 	private AgentExecutor agentExecutor;
+	@Autowired
+	private FileTool fileTool;
+	@Autowired
+	private DefinitionSets definitionSets;
+	@Autowired
+	private ToolStepExecutor toolStepExecutor;
 
 	public SmAssistService() {
 		final AtomicInteger count = new AtomicInteger();
@@ -319,6 +334,10 @@ public class SmAssistService extends BaseObject {
 		if (doc == null || !doc.editable) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "이 단계에서 고칠 수 없는 문서입니다: " + name);
 		}
+		if (doc.original != null) {
+			this.applyToOriginal(scene, doc, proposal);
+			return;
+		}
 		String path = FileAccessRule.normalize(doc.file.getPath());
 		WorkFlowFileContent content = this.fileService.read(scene.executionId, path);
 		String text = content.text();
@@ -345,6 +364,104 @@ public class SmAssistService extends BaseObject {
 		}
 		String changed = text.substring(0, first) + after + text.substring(first + before.length());
 		this.fileService.save(scene.executionId, path, changed, content.hash());
+	}
+
+	/**
+	 * <pre>
+	 * 원본(JSON)에 항목 하나를 넣거나 고치거나 빼고, 문서를 다시 그립니다. 그리지 못하면 원본을 고치기 전 그대로 되돌립니다.
+	 * </pre>
+	 */
+	private void applyToOriginal(Scene scene, Doc doc, Map<String, Object> proposal) {
+		String path = FileAccessRule.normalize(doc.file.getPath());
+		this.fileService.requireEditable(scene.executionId, path);
+		ToolStepDefinition render = this.renderStepOf(scene.execution, doc.original.renderStep());
+		String list = SmContent.text(proposal.get("list"));
+		String key = SmContent.text(proposal.get("key"));
+		String remove = SmContent.text(proposal.get("remove"));
+		byte[] before;
+		String answer;
+		synchronized (FileTool.EDIT_LOCK) {
+			try {
+				before = Files.readAllBytes(doc.file.toPath());
+			} catch (IOException e) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "원본을 읽지 못했습니다: " + e.getMessage());
+			}
+			answer = remove.isEmpty() ? this.fileTool.recordItem(path, mapItem(proposal.get("item")), key, list, Boolean.TRUE)
+				: this.fileTool.removeItem(path, remove, key, list);
+		}
+		if (answer.startsWith(Constants.Outcome.FAIL_PREFIX) || answer.startsWith("없음")) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "원본을 고치지 못했습니다. " + answer);
+		}
+		String problem;
+		try {
+			Object arguments = ContextResolver.resolve(render.input(), scene.execution.context(), null);
+			StepOutcome outcome = this.toolStepExecutor.run(scene.execution, render, mapItem(arguments));
+			problem = outcome.success() ? null : outcome.error();
+		} catch (RuntimeException e) {
+			problem = e.getMessage();
+		}
+		if (problem == null) {
+			return;
+		}
+		synchronized (FileTool.EDIT_LOCK) {
+			try {
+				Files.write(doc.file.toPath(), before);
+			} catch (IOException e) {
+				this.error("도우미 반영을 되돌리지 못했습니다: " + path + " (" + e.getMessage() + ")");
+			}
+		}
+		throw new ResponseStatusException(HttpStatus.CONFLICT, "문서를 다시 그리지 못해 반영하지 않았습니다: " + problem);
+	}
+
+	/** 실행에 고정된 정의에서 문서를 그리는 TOOL step을 찾습니다. 없으면 409 */
+	private ToolStepDefinition renderStepOf(WorkFlowExecution execution, String stepId) {
+		for (StepDefinition step : this.definitionSets.of(execution).resolveWorkflow(execution.workflowId(), execution.caller()).steps()) {
+			if (step instanceof ToolStepDefinition && step.id().equals(stepId)) {
+				return (ToolStepDefinition) step;
+			}
+		}
+		throw new ResponseStatusException(HttpStatus.CONFLICT, "이 실행의 정의에는 문서를 그리는 step이 없습니다: " + stepId);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> mapItem(Object value) {
+		return value instanceof Map ? (Map<String, Object>) value : new LinkedHashMap<String, Object>();
+	}
+
+	/** 원본에서 항목을 가리는 칸. 제안에 없으면 id */
+	private static String keyOf(Map<?, ?> item) {
+		String key = SmContent.text(item.get("key")).trim();
+		return key.isEmpty() ? "id" : key;
+	}
+
+	/** 원본 글의 list에서 key 칸의 값이 value인 항목. 없으면 null */
+	private Map<String, Object> itemIn(String text, String list, String key, String value) {
+		for (Map<String, Object> item : listOfMaps(this.mapOf(text).get(list))) {
+			if (value.equals(String.valueOf(item.get(key)))) {
+				return item;
+			}
+		}
+		return null;
+	}
+
+	/** 화면의 '지금'과 '바꾼 뒤'에 보일 "칸: 값" 줄. fields의 칸만 from에서 가져옵니다 */
+	static String fieldLines(Map<?, ?> from, Iterable<?> fields) {
+		StringBuilder text = new StringBuilder();
+		for (Object field : fields) {
+			Object value = from.get(field);
+			String shown = "";
+			if (value instanceof List<?>) {
+				List<String> parts = new ArrayList<String>();
+				for (Object one : (List<?>) value) {
+					parts.add(String.valueOf(one));
+				}
+				shown = String.join(", ", parts);
+			} else if (value != null) {
+				shown = String.valueOf(value);
+			}
+			text.append(text.length() == 0 ? "" : "\n").append(field).append(": ").append(shown);
+		}
+		return text.toString();
 	}
 
 	/**
@@ -638,7 +755,19 @@ public class SmAssistService extends BaseObject {
 
 	private boolean keeps(Scene scene, Map<?, ?> item) {
 		Doc doc = scene.doc(SmContent.text(item.get("document")).trim());
-		return doc != null && doc.editable && !StringUtil.isEmpty(SmContent.text(item.get("before")));
+		if (doc == null || !doc.editable) {
+			return false;
+		}
+		if (doc.original == null) {
+			return !StringUtil.isEmpty(SmContent.text(item.get("before")));
+		}
+		if (SmContent.text(item.get("list")).trim().isEmpty()) {
+			return false;
+		}
+		if (!SmContent.text(item.get("remove")).trim().isEmpty()) {
+			return true;
+		}
+		return item.get("item") instanceof Map<?, ?> fields && !SmContent.text(fields.get(keyOf(item))).isEmpty();
 	}
 
 	/** 고칠 수 있는 문서에 대한 제안만 남깁니다. 나머지는 몇 건 뺐는지 답 끝에 알립니다. */
@@ -657,8 +786,13 @@ public class SmAssistService extends BaseObject {
 				}
 				Map<String, Object> proposal = new LinkedHashMap<String, Object>();
 				proposal.put("document", name);
-				proposal.put("before", SmContent.text(item.get("before")));
-				proposal.put("after", SmContent.text(item.get("after")));
+				Doc doc = scene.doc(name);
+				if (doc.original == null) {
+					proposal.put("before", SmContent.text(item.get("before")));
+					proposal.put("after", SmContent.text(item.get("after")));
+				} else {
+					this.describeItemChange(doc, item, proposal);
+				}
 				proposal.put("reason", SmContent.text(item.get("reason")));
 				proposal.put("state", STATE_OPEN);
 				proposals.add(proposal);
@@ -668,6 +802,28 @@ public class SmAssistService extends BaseObject {
 			reply.append("\n\n(이 단계에서 바로 고칠 수 없는 문서에 대한 제안 ").append(dropped).append("건은 뺐습니다. 필요하면 의견 초안을 요청해 주십시오.)");
 		}
 		return proposals;
+	}
+
+	/** 원본 제안을 옮겨 담고, 화면이 보일 이름(label)과 '지금'·'바꾼 뒤' 글을 채웁니다. */
+	private void describeItemChange(Doc doc, Map<?, ?> item, Map<String, Object> proposal) {
+		String list = SmContent.text(item.get("list")).trim();
+		String key = keyOf(item);
+		String remove = SmContent.text(item.get("remove")).trim();
+		proposal.put("label", doc.original.document());
+		proposal.put("list", list);
+		proposal.put("key", key);
+		if (!remove.isEmpty()) {
+			proposal.put("remove", remove);
+			Map<String, Object> current = this.itemIn(doc.text, list, key, remove);
+			proposal.put("before", current == null ? remove : fieldLines(current, current.keySet()));
+			proposal.put("after", "(삭제)");
+			return;
+		}
+		Map<String, Object> fields = mapItem(item.get("item"));
+		proposal.put("item", fields);
+		Map<String, Object> current = this.itemIn(doc.text, list, key, SmContent.text(fields.get(key)));
+		proposal.put("before", current == null ? "(새 항목)" : fieldLines(current, fields.keySet()));
+		proposal.put("after", fieldLines(fields, fields.keySet()));
 	}
 
 	private List<Map<String, Object>> documentsInput(Scene scene) {
@@ -849,6 +1005,11 @@ public class SmAssistService extends BaseObject {
 		scene.request = this.store.one("selectRequest", SmStore.params("requestId", scene.requestId));
 		List<String> editable = this.settings.assistEditable(stage);
 		for (String name : this.settings.assistDocuments(stage)) {
+			Doc original = editable.contains(name) ? this.originalDoc(name, workFolder) : null;
+			if (original != null) {
+				scene.docs.add(original);
+				continue;
+			}
 			File file = new File(workFolder, name);
 			if (!file.isFile() && workFolder.getParentFile() != null) {
 				file = new File(workFolder.getParentFile(), name);
@@ -922,6 +1083,21 @@ public class SmAssistService extends BaseObject {
 	/** 일을 시작하는 때의 장면을 다시 읽습니다(그사이 문서나 단계가 바뀌었을 수 있습니다) */
 	private Scene latestScene(String requestId, String executionId) {
 		return executionId == null ? this.sceneOfRequest(requestId) : this.sceneOf(executionId);
+	}
+
+	/** 문서 name에 원본이 설정돼 있고 작업 폴더에 그 원본이 있으면 원본을 고칠 수 있는 문서로 돌려줍니다. 아니면 null */
+	private Doc originalDoc(String name, File workFolder) {
+		for (SmSettings.AssistOriginal original : this.settings.assistOriginals()) {
+			if (original.document().equals(name)) {
+				Doc doc = this.readDoc(original.source(), new File(workFolder, original.source()));
+				if (doc != null) {
+					doc.editable = true;
+					doc.original = original;
+				}
+				return doc;
+			}
+		}
+		return null;
 	}
 
 	/** 문서 하나를 읽습니다. 없거나 너무 크거나 읽지 못하면 null */
@@ -1099,6 +1275,8 @@ public class SmAssistService extends BaseObject {
 		String name;
 		File file;
 		boolean editable;
+		/** 원본(JSON)이면 그 설정. 글로 고치는 문서면 null */
+		SmSettings.AssistOriginal original;
 		String text;
 		String hash;
 	}

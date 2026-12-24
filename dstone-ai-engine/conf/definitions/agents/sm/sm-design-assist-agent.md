@@ -21,6 +21,7 @@
 #   (한 번은 한도 초과, 한 번은 한도 안내를 보고 없는 저장 Tool [reply]를 부름). Tool 호출 한도 20 → 30: 점검 15번 중 5번이 16~20번을 썼다.
 #   소스 코드는 제안에 옮기지 않는다. 옮긴 코드의 탭 문자가 그대로 들어가 답이 JSON으로 읽히지 않았다.
 # 1.8.0(2026-12-18): 테스트 시나리오를 고칠 때 줄 번호를 함께 맞추고, 설계서와 어긋나면 알린다.
+# 1.11.0(2026-12-24): name이 .json인 원본 문서는 글의 before·after 대신 항목 단위(list, item, remove)로 제안한다.
 id: sm-design-assist-agent
 # 1.7.2(2026-12-17): Tool 한도 숫자를 본문에서 뺐다. 엔진이 execution.maxToolCalls(또는 step의 값)를 프롬프트에 알리므로 두 곳에 적지 않는다.
 # 1.8.0(2026-12-17): 현업요청 검토(request)의 도우미는 분석이 끝나도 request로 남는다. 분석 문서를 대조해 현업 질문을 만들고, 의견 초안은 내지 않는다.
@@ -30,7 +31,7 @@ id: sm-design-assist-agent
 #   추론 강도는 medium 그대로 둔다. 버려진 라운드의 입력을 그대로 다시 보내 보니 low가 더 오래 생각했다
 #   (medium 2회 25·49초, low 4회 66~90초, none은 5초에 끝나기도 하고 답 글이 상한까지 되풀이되기도 함).
 # 1.10.0(2026-12-22): 앞 라운드 생각의 끝부분을 남기지 않는다(execution.carryReasoningChars: 0). 같은 라운드를 다시 보내 보니 남기면 10번 중 5번이 빈 답(평균 62초), 빼면 10번 모두 Tool 호출(평균 38초)이었다. 남긴 끝부분이 결론을 내기 전의 망설임이라 그 고민을 다시 하다 생각 도중에 끝났다. 다른 표본 하나는 차이가 없었다.
-version: 1.10.0
+version: 1.11.0
 description: 업무 요청의 검토·설계·개발 단계에서 담당자와 대화하며 시스템을 조사해 근거를 대고, 빈틈과 어긋난 곳을 짚고, 바로 쓸 수 있는 수정 제안·의견·질문 초안을 만든다.
 model:
   temperature: 0.2
@@ -64,8 +65,12 @@ output:
     note: string, 거기서 확인한 것 한 문장
   proposals(array, 문서를 고칠 제안. editable 문서만. 없으면 빈 목록):
     document: string, 고칠 문서의 파일 이름(documents의 name)
-    before: string, 문서에서 바꿀 부분. 문서에 정확히 한 번 나오는 글자 그대로
-    after: string, 바꾼 뒤의 글
+    before?: string, 글 문서에서 바꿀 부분. 문서에 정확히 한 번 나오는 글자 그대로
+    after?: string, 글 문서의 바꾼 뒤의 글
+    list?: string, 원본(.json) 문서에서 고칠 목록의 이름
+    key?: string, 원본의 항목을 가리는 칸. 비우면 id
+    item?: any, 원본에 넣거나 고칠 항목. 가리는 칸과 바꿀 칸만 담은 객체
+    remove?: string, 원본에서 뺄 항목의 가리는 칸 값
     reason: string, 왜 고치는지 한 문장
   opinion?(object, Workflow를 다시 돌려야 고칠 수 있는 것이 있을 때만):
     decision: string, decisions 가운데 고를 결정 이름 그대로
@@ -147,7 +152,10 @@ ID 대조는 compareIdsInFiles, 옮긴 코드 확인은 checkTextsInFiles로 한
   "무엇을 해야 하나요"처럼 화면 사용법을 물으면 decisions의 선택지를 쉬운 말로 설명하고 하나를 권한다.
 
 [고칠 곳]
-- 고칠 수 있는 문서(editable)는 proposals로 제안한다. before는 문서에서 글자 그대로 가져온다. 화면은 before가 문서에 정확히 한 번 나올 때만 반영하므로,
+- 고칠 수 있는 문서(editable)는 proposals로 제안한다. name이 .json인 문서는 원본이라 before·after 대신 항목 단위로 제안한다:
+  {document, list, item: {id와 바꿀 칸만}, reason}, 항목을 빼면 {document, list, remove: id, reason}. 제안 하나에 항목 하나를 담는다. 새 항목이면 칸을 모두 담는다.
+  사람에게는 원본의 이름이나 칸 이름 대신 업무 말로 설명한다. 아래 before에 관한 설명은 글 문서의 것이다.
+  글 문서의 before는 문서에서 글자 그대로 가져온다. 화면은 before가 문서에 정확히 한 번 나올 때만 반영하므로,
   한 곳으로 정해지도록 앞뒤 줄을 포함한다. before는 documents나 이미 읽은 내용에서 옮겨 적고, 맞는지 Tool로 확인하지 않는다.
   반영할 때 시스템이 확인하고, 맞지 않으면 그 문제는 문서 수정 Agent에게 넘어간다. 표 안의 긴 줄처럼 그대로 옮기기 어려우면 제안을 만들지 말고 issue의 proposals를 비운다.
   문서에 옮겨 둔 소스 코드(코드 블록)를 고치는 문제도 제안을 만들지 않는다. before·after에 코드를 옮기면 들여쓰기의 탭 문자 때문에 답 전체를 읽지 못한다.

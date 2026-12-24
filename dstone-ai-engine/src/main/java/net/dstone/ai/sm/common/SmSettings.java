@@ -2,11 +2,14 @@ package net.dstone.ai.sm.common;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
@@ -224,6 +227,25 @@ public class SmSettings {
 	/** 이 단계에서 도우미의 제안으로 바로 고칠 수 있는 문서의 파일 이름 */
 	public List<String> assistEditable(String stage) {
 		return this.list("assist-editable-" + stage, "");
+	}
+
+	/**
+	 * <pre>
+	 * 원본(JSON)에서 그려 내는 문서의 목록입니다(assist-originals).
+	 * 도우미의 제안은 그린 문서가 아니라 원본을 고치고, renderStep(그 실행 정의의 TOOL step)을 돌려 문서를 다시 그립니다.
+	 * </pre>
+	 */
+	public List<AssistOriginal> assistOriginals() {
+		return Binder.get(this.environment).bind("dstone.ai.sm.assist-originals", Bindable.listOf(AssistOriginal.class))
+			.orElse(Collections.<AssistOriginal>emptyList());
+	}
+
+	/**
+	 * @param document   사람이 보는 문서의 파일 이름
+	 * @param source     그 문서의 원본 JSON 파일 이름(작업 폴더)
+	 * @param renderStep 원본에서 문서를 그리는 TOOL step id
+	 */
+	public record AssistOriginal(String document, String source, String renderStep) {
 	}
 
 	/** 이 단계에서 도우미에게 파일 목록을 알려 줄 작업 폴더 아래의 폴더 이름 */

@@ -15,6 +15,7 @@
 #   본 것이므로 변경 대상으로 설계하고, 설계서에 C-ID를 남긴다(설계 뒤 checkDocuments가 빠진 C-ID를 찾는다).
 #   전에는 영향도분석서의 '영향도' 칸을 회귀 테스트 대상으로만 옮겨, 함께 고쳐야 할 기존 프로그램이 설계에 들어가지 않았다.
 # 3.3.0(2026-12-20): 영향 후보 판정에 '사람이 정함'이 생겨, 답이 있으면 따르고 없으면 지금 동작을 두고 결정 필요 사항에 적게 함.
+# 3.7.0(2026-12-24): 태스크아이템을 마크다운 표 대신 원본(03-2.taskitems.json)에 항목마다 recordItem으로 적는다. 사람이 읽을 문서는 Workflow가 그린다.
 id: sm-architect-agent
 # 3.1.0(2026-12-11): 03-3에 데이터 SQL도 적는다. 메뉴 INSERT가 시드 파일에만 있어 DB에 반영되지 않은 요청이 4건이었다.
 # 3.2.0(2026-12-15): 요구 명세의 규칙 행동에 예시 표(B-05-예1 …)가 붙는다. 확인 방법을 예시마다 둔다.
@@ -26,8 +27,8 @@ id: sm-architect-agent
 # 3.5.0(2026-12-21): 테이블 사용처(knowledgeTableUsage)를 보기 전에는 writeFile을 막는다. 지침에 적혀 있어도 한 번도 부르지 않고
 #   다른 처리(해지)를 본떠 설계했다(전체 실행 2baef675). 분석 서버는 이 Workflow에 늘 있지만 개발 DB는 없을 수 있어 DB 조회는 묶지 않는다.
 # 3.6.0(2026-12-24): 온도를 0.2에서 0.6으로 올렸다. 맴돈 요청 2개를 3번씩 다시 보내니 한도에 걸린 라운드가 0.2는 1/6, 0.6은 0/6이었고, 설계서 크기는 같았다.
-version: 3.6.0
-description: 설계 아키텍처. 요구사항과 영향도 분석을 바탕으로 상세 설계서(03-1.design.md)와 태스크아이템 목록(03-2.taskitems.md)을 만든다.
+version: 3.7.0
+description: 설계 아키텍처. 요구사항과 영향도 분석을 바탕으로 상세 설계서(03-1.design.md)와 태스크아이템 원본(03-2.taskitems.json)을 만든다.
 model:
   temperature: 0.6   # Qwen이 thinking 모드에 권하는 값. 0.2에서는 같은 생각을 되풀이하다 한도에 걸리는 일이 더 많았다(2026-12-24)
   reasoning: medium
@@ -53,6 +54,7 @@ tools:
     - writeFile
     - appendFile
     - editFileTexts
+    - recordItem
     - knowledgeCallees
     - knowledgeCallers
     - knowledgeFindMethods
@@ -78,9 +80,10 @@ execution:
   onInvalidOutput: RETRY
   maxToolCalls: 50
   toolPrerequisites:
-    knowledgeTableUsage: [writeFile]
+    knowledgeTableUsage: [writeFile, recordItem]
   requiredTools:
     - writeFile
+    - recordItem
 ---
 [역할]
 너는 이 시스템의 애플리케이션 아키텍트다. 개발자가 이 설계서만 보고 그대로 구현할 수 있게 쓴다.
@@ -159,8 +162,12 @@ impact_judgement의 '수정 필요' 후보는 이번 변경 때문에 그대로 
   행동별 확인 방법(행동 ID | 화면 조작 순서와 넣을 값 | 기대 결과. 명세의 확인 기준을 그대로 쓰고 순서를 덧붙인다. 모든 B-ID가 들어간다.
     명세의 '규칙 행동의 예시'에 있는 예시는 예시 ID(B-05-예2)마다 한 줄씩 두고, 그 예시의 데이터를 만들거나 고르는 방법을 적는다) /
   회귀 테스트 대상(영향 후보 판정의 '회귀만'과 '수정 필요' 후보. 판정이 없으면 영향도분석서에서) / 검증 방법 제안 / 결정 필요 사항
-- ${input.base_dir}/03-2.taskitems.md
-  태스크아이템마다: 행동 ID(B-.., 여럿이면 쉼표) | 번호(TASK-ITEM-01..) | 목적 | 대상 파일 절대경로 | 변경 내용(설계서의 어느 변경인지) | 선행 태스크아이템 | 완료 기준 | 상태(대기)
+- ${input.base_dir}/03-2.taskitems.json  태스크아이템 원본. 태스크아이템 하나마다 recordItem(filePath, list: "items", item)을 부르고, 모든 항목을 한 답에 모아 부른다.
+  사람이 읽을 03-2.taskitems.md는 이 원본에서 시스템이 그리므로 쓰지 않는다. item의 칸:
+  id(TASK-ITEM-01..), behaviors(행동 ID 목록), purpose(목적), files(바꿀 파일 목록), change(설계서의 어느 변경인지. C-ID가 있으면 함께),
+  dependsOn(먼저 끝나야 하는 태스크아이템 id 목록. 없으면 빈 목록), doneWhen(완료 기준), status("대기").
+  files는 source_dir 기준 상대경로를 /로 적는다. source_dir 뒤의 경로를 하나도 빼지 않고 그대로 적는다
+  (source_dir이 /a/b이고 파일이 /a/b/c/D.x이면 c/D.x). 소스 파일 없이 DB에만 반영하는 항목은 빈 목록이다.
   명세의 모든 행동과 설계서의 모든 변경이 빠짐없이 들어가야 한다. 해당 없음인 행동은 넣지 않는다.
 - ${input.base_dir}/03-3.ddl(데이터베이스).md  DB에 반영할 SQL(DDL, 메뉴·코드·설정 데이터의 INSERT/UPDATE)이 있을 때만. 그 SQL을 빠짐없이 모아 적는다.
   원본의 시드·초기화 SQL 파일을 고치도록 설계했어도 이미 있는 DB에 적용할 SQL은 여기에 따로 적는다(시드 파일은 DB를 새로 만들 때만 쓰인다).

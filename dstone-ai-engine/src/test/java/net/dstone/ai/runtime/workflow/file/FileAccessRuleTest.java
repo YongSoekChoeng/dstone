@@ -65,6 +65,16 @@ public class FileAccessRuleTest {
 	}
 
 	@Test
+	void 항목을_적고_빼는_Tool은_WRITE로_남긴다() {
+		for (String tool : new String[] { "recordItem", "removeItem", "setFields" }) {
+			assertThat(FileAccessRule.of(tool, "{\"filePath\": \"/a.json\"}")).as(tool)
+				.containsExactly(new FileAccessRule.FileAccess("/a.json", FileAccessRule.WRITE));
+		}
+		assertThat(FileAccessRule.of("renderTemplate", "{\"template\": \"x\", \"sources\": {\"a\": \"/a.json\"}, \"outputFile\": \"/a.md\"}"))
+			.containsExactlyInAnyOrder(new FileAccessRule.FileAccess("/a.json", FileAccessRule.READ), new FileAccessRule.FileAccess("/a.md", FileAccessRule.WRITE));
+	}
+
+	@Test
 	void 실패_답은_실패로_본다() {
 		assertThat(FileAccessRule.isFailure("\"실패: 파일을 읽을 수 없습니다\"")).isTrue();
 		assertThat(FileAccessRule.isFailure("실패: oldText가 없습니다")).isTrue();

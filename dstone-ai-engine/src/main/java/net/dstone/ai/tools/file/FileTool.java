@@ -730,16 +730,19 @@ public class FileTool {
 	 * 여러 건을 차례로 확인하는 Agent가 하나를 확인할 때마다 적어 두는 용도입니다. 마지막 답 하나에만 결과를 담으면,
 	 * 그 답이 글로 끝나거나 실패할 때 확인한 것이 모두 사라집니다(REQ-20261218-001: 통과 9건 가운데 2건만 남음).
 	 * 한 답에서 여러 번 불러도 서로 덮어쓰지 않도록 한 번에 하나씩 처리합니다.
+	 * merge가 true면 같은 key의 항목에서 item에 적은 칸만 덮고 나머지 칸은 남깁니다(없는 항목이면 그대로 넣습니다).
 	 * </pre>
 	 */
 	@ReplaySafe(write = { "filePath" })
 	@Tool(description = "filePath의 JSON 목록에 item 하나를 적는다. key 필드(기본 id) 값이 같은 항목이 있으면 바꾼다. "
 		+ "list를 적으면 파일을 객체로 보고 그 이름의 목록에 적는다(객체의 다른 칸은 그대로, 파일이 없으면 만든다). 비우면 파일 전체가 목록이다. "
+		+ "merge를 true로 하면 같은 key의 항목에서 item에 적은 칸만 덮고 다른 칸은 남긴다(없으면 추가). 비우면 항목을 통째로 바꾼다. "
 		+ "항목을 하나 확인할 때마다 바로 적어 둔다. 저장 결과 안내 문구를 돌려준다.")
 	public synchronized String recordItem(@ToolParam(description = "기록 파일의 절대경로(파일명 포함)") String filePath,
 			@ToolParam(description = "적을 항목(필드: 값)") Map<String, Object> item,
 			@ToolParam(required = false, description = "같은 항목인지 가리는 필드. 비우면 id") String key,
-			@ToolParam(required = false, description = "객체 파일 안의 목록 이름. 비우면 파일 전체가 목록") String list) {
+			@ToolParam(required = false, description = "객체 파일 안의 목록 이름. 비우면 파일 전체가 목록") String list,
+			@ToolParam(required = false, description = "true면 같은 항목의 적은 칸만 덮는다. 비우면 통째로 바꾼다") Boolean merge) {
 		String name = key == null || key.isBlank() ? "id" : key.trim();
 		if (filePath == null || filePath.isBlank() || item == null || item.get(name) == null) {
 			return "실패: filePath와 " + name + " 필드가 있는 item이 필요합니다.";
@@ -775,6 +778,10 @@ public class FileTool {
 			}
 			if (at < 0) {
 				items.add(item);
+			} else if (Boolean.TRUE.equals(merge)) {
+				Map<Object, Object> merged = new LinkedHashMap<Object, Object>((Map<?, ?>) items.get(at));
+				merged.putAll(item);
+				items.set(at, merged);
 			} else {
 				items.set(at, item);
 			}
@@ -783,6 +790,11 @@ public class FileTool {
 		} catch (Exception e) {
 			return "실패: 기록하지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + filePath;
 		}
+	}
+
+	/** merge 없이 부르는 길입니다(항목을 통째로 바꿉니다). Tool로는 내놓지 않습니다. */
+	public String recordItem(String filePath, Map<String, Object> item, String key, String list) {
+		return this.recordItem(filePath, item, key, list, null);
 	}
 
 	/**

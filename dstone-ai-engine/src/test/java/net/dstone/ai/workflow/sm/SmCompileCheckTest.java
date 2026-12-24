@@ -83,7 +83,8 @@ public class SmCompileCheckTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.stepper("sm-workflow", "step18", this.args());
 		flow.step("step18");
 
-		assertThat(flow.currentStepId()).isEqualTo("step131");
+		// 승인으로 빠지기 전에 태스크아이템 문서를 다시 그립니다(step199)
+		assertThat(flow.currentStepId()).isEqualTo("step199");
 		assertThat(String.valueOf(flow.state("compileError"))).contains("src/main/java/demo/New.java:2:").contains("demo.missing");
 		// Java가 깨지면 JSP와 화면 빌드는 보지 않는다
 		assertThat(flow.stateMap("buildResult").get("jsp")).isEqualTo("");
