@@ -42,6 +42,9 @@ public class WorkFlowTest extends WorkflowTestBase {
 		flow.step("step01");
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
 		assertThat(String.valueOf(flow.state("now"))).matches("\\d{8}-\\d{4}");
+		assertThat(flow.currentStepId()).as("step01 다음은 환경 설정 읽기").isEqualTo("step217");
+		flow.step("step217");
+		assertThat(flow.state("settings")).as("설정을 읽어 state에 담는다").isNotNull();
 		assertThat(flow.currentStepId()).isEqualTo("step02");
 		if (!this.chatModel.isLlmCall()) {
 			assertThat(this.chatModel.prompts()).isEmpty();
@@ -53,6 +56,7 @@ public class WorkFlowTest extends WorkflowTestBase {
 		this.writeDoc("00.request.md", "## 현업요청\n이미지 게시판\n\n## 프로젝트ID\n\tmyApp\n");
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, this.workDir.toString().replace("\\", "/"));
 		flow.step("step01");
+		flow.step("step217");
 		flow.step("step02");
 		assertThat(flow.state("projectId")).isEqualTo("myApp");
 		assertThat(flow.currentStepId()).isEqualTo("step120");
@@ -69,6 +73,7 @@ public class WorkFlowTest extends WorkflowTestBase {
 		this.writeDoc("00.request.md", "## 현업요청\n이미지 게시판\n\n## 프로젝트ID\n\tmyApp\n\n## 프로젝트리비전\n\t68b5fd8\n");
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, this.workDir.toString().replace("\\", "/"));
 		flow.step("step01");
+		flow.step("step217");
 		flow.step("step02");
 		flow.step("step120");
 		assertThat(flow.state("requestedRevision")).isEqualTo("68b5fd8");

@@ -659,6 +659,10 @@
     "step216" : {
       "x" : 3440,
       "y" : 374
+    },
+    "step217" : {
+      "x" : 300,
+      "y" : 116
     }
   },
   "edges" : {
@@ -2228,6 +2232,14 @@
       "source" : "out",
       "target" : "in"
     },
+    "step217|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step217|onFailure|" : {
+      "source" : "out",
+      "target" : "in"
+    },
     "step01|onFailure|" : {
       "source" : "right",
       "target" : "left"
@@ -3472,7 +3484,7 @@
   "groups" : [ {
     "title" : "[현업] 요청 접수",
     "color" : "orange",
-    "steps" : [ "step01", "step02", "step120", "step59" ]
+    "steps" : [ "step01", "step217", "step02", "step120", "step59" ]
   }, {
     "title" : "[현업] 이어받기",
     "color" : "orange",

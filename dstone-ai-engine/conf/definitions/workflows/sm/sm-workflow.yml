@@ -266,7 +266,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.24.0
+version: 4.25.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -305,8 +305,21 @@ steps:
     with:
       fileFullPath: ${input}/00.request.md
     save: request
-    next: step02
+    next: step217
     onFailure: FAIL
+
+  # 이 환경에서 켜진 기능을 읽어 둡니다. 테스트 서버를 쓰지 않는 환경이면 설계 Agent가 서버 검증을 권하지 않습니다.
+  - id: step217
+    name: 01-2-환경 설정 읽기
+    type: TOOL
+    tool: readSettings
+    with:
+      settings:
+        - { name: testServer, key: dstone.ai.tool.test-server.enabled, default: "true" }
+    save: settings
+    next: step02
+    onFailure: step02
+
   - id: step02
     name: 01-2-프로젝트ID 읽기
     type: TOOL
@@ -1466,6 +1479,7 @@ steps:
       reference_error: ${state.referenceError:}
       instruction: ${arrival:}
       history: ${decisions:}
+      test_server: ${state.settings.testServer:true}
     next: step113
     save: architectPath
 
@@ -3931,6 +3945,7 @@ steps:
     next: step198
     onFailure: step199
 state:
+  settings: 이 환경의 설정값(step217, readSettings의 testServer = 테스트 서버를 쓰는지 true 또는 false). 설계 Agent가 서버 검증을 권할지 정하는 데 씀
   taskCheck: 태스크아이템 원본의 모양 검사 결과(step196, checkJson의 {route, problems})
   taskFixError: 태스크아이템 원본을 고치는 Agent(step196의 fix)가 실패한 사유
   taskDrawError: 태스크아이템 문서를 그리지 못한 사유(step197~199)

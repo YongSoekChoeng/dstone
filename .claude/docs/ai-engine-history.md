@@ -300,3 +300,8 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 흐름을 끝내는 예약어에 `STOP`을 더했다. 상태는 `CANCELLED`, 화면 이름은 '종료'. 실패처럼 멈춘 step부터 다시 실행·되감기할 수 있고, 프로젝트 리비전 보관 기간도 실패와 같다.
 - `sm-workflow`의 [중지] 4곳을 `FAIL` → `STOP`. 과거 실행 22건(`route '중지'`로 `FAILED`)은 DB에서 `CANCELLED`로 바꿨다.
 - 옛 정의 묶음에 고정된 실행(이미 승인을 기다리던 것 포함)은 [중지]를 고르면 예전처럼 `FAILED`가 된다.
+
+## 2026-12-24 테스트 서버를 설정으로 끄기 (sm-workflow 4.25.0)
+- `dstone.ai.tool.test-server.enabled`(기본 true). 승인 결정에 거는 `approval.requires`(결정 이름 → 설정 키)를 엔진에 더했고, 꺼지면 설계 승인·개발 승인의 서버 검증 선택지가 사라진다. `startTestServer`도 꺼져 있으면 띄우지 않고 환경 탓 실패를 돌려준다.
+- 범용 Tool `readSettings`(`tools.data.SettingsTool`)로 설정값을 읽어, `step217`이 `state.settings`에 담고 `sm-architect-agent` 4.1.0이 `test_server`로 받는다. 꺼져 있으면 검증 방법 제안은 기본 검증뿐이다.
+- 정의 묶음에 고정된 실행은 옛 흐름(step01 다음이 step02)으로 계속 돈다.
