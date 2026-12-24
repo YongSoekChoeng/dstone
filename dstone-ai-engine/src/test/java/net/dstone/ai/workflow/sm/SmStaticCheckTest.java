@@ -42,12 +42,14 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		this.write("03-2.taskitems.md", "| TASK | 상태 |\n|---|---|\n| 1 | 대기 |\n");
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		WorkflowStepper flow = this.atStep("step50");
-		flow.put("projectId", "myApp");
+		// 앞 step이 저장했을 값(뒤의 테스트 시나리오 쓰기 step149의 입력)
+		flow.put("projectId", "myApp").put("projectRevision", java.util.Map.of("sourceRoot", "/app/myApp"));
 		// 걸리면 step50 안의 fix(문서 수정 Agent)가 고친다. 문서를 고치지 않는 답(계약 위반)만 넣어 고치기가 실패하게 하고,
 		// 실패해도 설계 승인으로 가는지 본다
 		this.answerWithoutFix();
 		flow.step("step50");
-		assertThat(flow.currentStepId()).isEqualTo("step13");
+		// 설계 문서 검사 다음은 테스트 시나리오 쓰기(step148~151)를 지나 설계 승인이다
+		assertThat(flow.currentStepId()).isEqualTo("step148");
 		assertThat(String.valueOf(flow.stateMap("docCheck").get("message"))).contains("03-1.design.md:3").contains("닫히지 않음");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("03-1.design.md:3");
 		assertThat((String) flow.state("designFixError")).isNotBlank();
@@ -56,9 +58,18 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		int asked = this.chatModel.prompts().size();
 		flow.jumpTo("step50");
 		flow.step("step50");
-		// 설계 문서 검사 다음은 테스트 시나리오 쓰기(step148~151)를 지나 설계 승인이다
 		assertThat(flow.currentStepId()).isEqualTo("step148");
 		assertThat(this.chatModel.prompts()).hasSize(asked);
+
+		// 테스트 시나리오를 쓰고 나면 설계 승인이다. 고치기에 넣고 남은 답이 섞이지 않게 비우고 시나리오 답을 넣는다
+		this.chatModel.reset();
+		this.chatModel.answer("{\"rows\": [{\"line\": 1, \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
+			+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\"}]}");
+		for (String stepId : java.util.List.of("step148", "step149", "step150", "step151", "step159")) {
+			assertThat(flow.currentStepId()).as("시나리오 쓰기 오류: " + flow.state("scenarioError")).isEqualTo(stepId);
+			flow.step(stepId);
+		}
+		assertThat(flow.currentStepId()).isEqualTo("step13");
 	}
 
 	@Test

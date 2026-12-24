@@ -38,6 +38,10 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 
 	private static final String NOW = "20261122-2300";
 
+	/** 테스트 시나리오 Agent(sm-scenario-write-agent)의 답 예입니다. */
+	private static final String SCENARIO = "{\"rows\": [{\"line\": 1, \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
+		+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\"}]}";
+
 	@TempDir
 	Path workDir;
 
@@ -50,10 +54,15 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n");
 		this.write("03-1.design.basis/02.impact.md", "# 영향도 OLD_IMPACT\n");
 		Path design = this.write("03-1.design.md", "# 설계\nFIX_FROM_REDEVELOP\n");
+		// 테스트 시나리오 쓰기(step149)는 설계서와 함께 태스크아이템 목록도 읽는다
+		this.write("03-2.taskitems.md", "| TASK | 상태 |\n|---|---|\n| 1 | 대기 |\n");
 		this.chatModel.answerToolCalls("appendFile", this.appendArguments(design));
 		this.chatModel.answer("고친 파일: 03-1.design.md");
+		this.chatModel.answer(SCENARIO);
 
 		WorkflowStepper flow = this.atStep("step09");
+		// 테스트 시나리오 쓰기(step149)의 입력에 필요한, 앞 step이 저장했을 값
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
 		flow.step("step09");
 		flow.decide("승인(설계진행)", "APPROVAL_COMMENT");
 		flow.step("step160");
@@ -66,11 +75,16 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step113");
 		assertThat(flow.currentStepId()).isEqualTo("step50");
 		flow.step("step50");
+		// 설계 승인 앞에서 테스트 시나리오를 쓰고 결정 목록을 맞춘다
+		for (String stepId : List.of("step148", "step149", "step150", "step151", "step159")) {
+			assertThat(flow.currentStepId()).as("시나리오 쓰기 오류: " + flow.state("scenarioError")).isEqualTo(stepId);
+			flow.step(stepId);
+		}
 
 		assertThat(flow.currentStepId()).isEqualTo("step13");
 		assertThat(Files.readString(design, StandardCharsets.UTF_8)).contains("FIX_FROM_REDEVELOP");
-		// 두 문서 전체가 아니라 바뀐 줄(-그때, +지금)을 받는다
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("-# 영향도 OLD_IMPACT", "+# 영향도 NEW_IMPACT", "APPROVAL_COMMENT");
+		// 두 문서 전체가 아니라 바뀐 줄(그때 줄, 지금 줄)을 받는다
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("지난 줄(없어짐): # 영향도 OLD_IMPACT", "지금 줄: # 영향도 NEW_IMPACT", "APPROVAL_COMMENT");
 		// 맞춘 뒤에는 지금 앞 문서가 새 기준 사본이 된다
 		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("03-1.design.basis/02.impact.md"), StandardCharsets.UTF_8)).contains("NEW_IMPACT");
 	}
@@ -204,7 +218,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		// 승인(step09) 앞에서 참고 기능 코드를 모으는 step78로 간다
 		assertThat(flow.currentStepId()).isEqualTo("step78");
 		assertThat(Files.readString(impact, StandardCharsets.UTF_8)).contains("IMPACT_FIX");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("-# 요구사항 OLD_REQUIREMENT", "+# 요구사항 NEW_REQUIREMENT");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("지난 줄(없어짐): # 요구사항 OLD_REQUIREMENT", "지금 줄: # 요구사항 NEW_REQUIREMENT");
 		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("02.impact.basis/01.customer_requirement.md"), StandardCharsets.UTF_8))
 			.contains("NEW_REQUIREMENT");
 	}
@@ -273,7 +287,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 	void 리뷰어의_지적은_사람의_결정과_함께_수정_Agent에_간다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		// 요구 명세는 sm-requirement-analyze-agent가 지난 명세(previous)를 받아 JSON으로 다시 낸다(sm-workflow 3.0.0).
-		this.chatModel.answer("{\"projectId\": \"myApp\", \"summary\": \"s\", \"requests\": [], \"screens\": [], \"behaviors\": [], \"questions\": []}");
+		this.chatModel.answer("{\"projectId\": \"myApp\", \"summary\": \"s\", \"requests\": [], \"screens\": [], \"behaviors\": [], \"doneConditions\": [], \"questions\": []}");
 
 		Map<String, Object> review = new LinkedHashMap<String, Object>();
 		review.put("pass", Boolean.FALSE);

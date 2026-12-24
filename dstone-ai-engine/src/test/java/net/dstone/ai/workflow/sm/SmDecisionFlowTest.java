@@ -2,6 +2,9 @@ package net.dstone.ai.workflow.sm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +16,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.common.consts.Constants;
@@ -20,6 +24,8 @@ import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
 import net.dstone.ai.common.definition.workflow.step.AgentStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
+import net.dstone.ai.common.exception.KnowledgeCallException;
+import net.dstone.ai.common.knowledge.KnowledgeClient;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowContext;
 import net.dstone.ai.sm.common.SmSettings;
 import net.dstone.ai.support.ScriptedChatModel;
@@ -56,7 +62,16 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		+ " {\"id\": \"B-02\", \"req\": \"R-01\", \"screen\": \"S-01\", \"kind\": \"동작\", \"when\": \"빈 줄 클릭\","
 		+ " \"then\": \"등록 팝업을 연다\", \"message\": \"\", \"basis\": \"함축\", \"why\": \"등록 기능\", \"check\": \"팝업이 열린다\", \"fromQuestions\": [\"Q-01\"]}],"
 		+ " \"questions\": [{\"id\": \"Q-01\", \"about\": \"B-02\", \"text\": \"빈 줄 클릭을 막을까요?\", \"default\": \"막지 않는다\"}],"
+		// 완료 조건의 text는 요청서에 그대로 있어야 해서, 테스트가 바꿔 넣는 말("이미지 게시판")과 겹치지 않는 "게시판"을 씁니다
+		+ " \"doneConditions\": [{\"id\": \"D-01\", \"req\": \"R-01\", \"text\": \"게시판\"}],"
 		+ " \"outOfScope\": [], \"changes\": [], \"notApplied\": []}";
+
+	/**
+	 * dstone-knowledge 대역입니다. 아키텍처 설계 Agent는 knowledgeTableUsage가 성공해야 writeFile을 부를 수 있어서(3.5.0),
+	 * 바깥 서버 없이 성공하는 답(사용처 없음)을 돌려줍니다.
+	 */
+	@MockitoBean
+	private KnowledgeClient knowledgeClient;
 
 	@TempDir
 	Path workDir;
@@ -65,12 +80,14 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	private SmSettings smSettings;
 
 	@Test
-	void 승인하고_진행하면_TOOL_step을_건너뛰어_다음_Agent가_의견을_받는다() throws IOException {
+	void 승인하고_진행하면_TOOL_step을_건너뛰어_다음_Agent가_의견을_받는다() throws IOException, KnowledgeCallException {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		Path folder = this.folder();
 		Files.writeString(folder.resolve("02.impact.md"), "# 영향도", StandardCharsets.UTF_8);
 		String design = folder.resolve("03-1.design.md").toString().replace("\\", "/");
-		this.chatModel.answerToolCalls("writeFile", "{\"filePath\": \"" + design + "\", \"fileContents\": \"# 설계\"}");
+		when(this.knowledgeClient.get(anyString(), any())).thenReturn(this.objectMapper.createObjectNode());
+		this.chatModel.answerToolCalls("knowledgeTableUsage", "{\"projectId\": \"myApp\", \"table\": \"TB_BOARD\"}",
+			"writeFile", "{\"filePath\": \"" + design + "\", \"fileContents\": \"# 설계\"}");
 		this.chatModel.answer(design);
 
 		WorkflowStepper flow = this.atStep("step09");
@@ -85,6 +102,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assertThat(pending.receivers().get("중지")).isEqualTo("종료(STOP)");
 
 		flow.decide("승인(설계진행)", "공통 코드 테이블도 같이 봐 주세요");
+		flow.step("step160"); // 승인 때 답한 결정을 결정 목록에 반영한다
 		flow.step("step10");
 		flow.step("step46"); // 영향도분석서에 '참고 기능' 절이 없으면 본뜰 기능의 코드 없이 설계로 간다
 		flow.step("step11"); // 설계서가 아직 없으므로 새로 쓰는 길로 간다

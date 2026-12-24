@@ -2,6 +2,9 @@ package net.dstone.ai.workflow.sm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -13,7 +16,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import net.dstone.ai.common.exception.KnowledgeCallException;
+import net.dstone.ai.common.knowledge.KnowledgeClient;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
 import net.dstone.ai.common.loader.YamlDefinitionLoader;
 import net.dstone.ai.common.registry.AgentRegistry;
@@ -47,6 +53,13 @@ public class RequiredToolsTest extends WorkflowTestBase {
 	@Autowired
 	private YamlDefinitionLoader loader;
 
+	/**
+	 * dstone-knowledge 대역입니다. 아키텍처 설계 Agent는 knowledgeTableUsage가 성공해야 writeFile을 부를 수 있어서(3.5.0),
+	 * 바깥 서버 없이 성공하는 답(사용처 없음)을 돌려줍니다.
+	 */
+	@MockitoBean
+	private KnowledgeClient knowledgeClient;
+
 	@TempDir
 	Path workDir;
 
@@ -68,17 +81,20 @@ public class RequiredToolsTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 다시_불렀을_때_저장하면_성공한다() throws IOException {
+	void 다시_불렀을_때_저장하면_성공한다() throws IOException, KnowledgeCallException {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		Path doc = this.workDir.resolve("03-1.design.md");
+		when(this.knowledgeClient.get(anyString(), any())).thenReturn(this.objectMapper.createObjectNode());
 		this.chatModel.answer("이제 산출물을 작성합니다.");
-		this.chatModel.answerToolCalls("writeFile", "{\"filePath\": \"" + doc.toString().replace("\\", "/") + "\", \"fileContents\": \"# 설계\"}");
+		// 테이블 사용처를 먼저 보고 저장합니다(한 차례에 Tool 두 개)
+		this.chatModel.answerToolCalls("knowledgeTableUsage", "{\"projectId\": \"myApp\", \"table\": \"TB_BOARD\"}",
+			"writeFile", "{\"filePath\": \"" + doc.toString().replace("\\", "/") + "\", \"fileContents\": \"# 설계\"}");
 		this.chatModel.answer(doc.toString());
 
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, STEP_ID, this.stepInput());
 		flow.step(STEP_ID);
 
-		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
+		assertThat(flow.status()).as("실행 오류: " + flow.errorMessage()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
 		// 설계서를 쓴 뒤에는 그때의 앞 문서를 기준 사본으로 남긴다(step113, 114)
 		assertThat(flow.currentStepId()).isEqualTo("step113");
 		assertThat(Files.readString(doc)).isEqualTo("# 설계");
