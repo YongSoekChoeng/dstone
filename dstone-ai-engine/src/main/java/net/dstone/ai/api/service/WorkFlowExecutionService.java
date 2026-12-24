@@ -13,6 +13,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -78,6 +79,8 @@ public class WorkFlowExecutionService extends BaseService {
 	private WorkFlowThreadPools threadPools;
 	@Autowired
 	private ApprovalOutlookService approvalOutlook;
+	@Autowired
+	private Environment environment;
 
 	/**
 	 * 새 실행을 만들고, 끝날 때까지(또는 승인 대기 상태가 될 때까지) 기다린 뒤 최종 상태를 돌려줍니다.
@@ -263,7 +266,7 @@ public class WorkFlowExecutionService extends BaseService {
 		if (StringUtil.isEmpty(chosen) && approved != null) {
 			chosen = approved.booleanValue() ? ApprovalStepDefinition.DECISION_APPROVED : ApprovalStepDefinition.DECISION_REJECTED;
 		}
-		Map<String, String> routes = approval.decisionRoutes();
+		Map<String, String> routes = this.availableRoutes(approval);
 		if (StringUtil.isEmpty(chosen) || !routes.containsKey(chosen)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "step[" + approval.id() + "]은 다음 중 하나를 골라야 합니다. decision에 보내십시오: " + routes.keySet()
 				+ (StringUtil.isEmpty(chosen) ? "" : " (보낸 값: " + chosen + ")"));
@@ -813,6 +816,27 @@ public class WorkFlowExecutionService extends BaseService {
 	}
 
 	/**
+	 * <pre>
+	 * 지금 고를 수 있는 결정 이름 → 갈 곳입니다. routes에서 approval.requires의 설정이 꺼진 결정을 뺀 것입니다.
+	 * 설정이 없으면 켜진 것으로 봅니다(false라고 적었을 때만 꺼진 것).
+	 * </pre>
+	 *
+	 * @param approval 승인 step입니다.
+	 */
+	private Map<String, String> availableRoutes(ApprovalStepDefinition approval) {
+		Map<String, String> requires = approval.choiceRequires();
+		Map<String, String> available = new LinkedHashMap<String, String>();
+		for (Map.Entry<String, String> route : approval.decisionRoutes().entrySet()) {
+			String key = requires.get(route.getKey());
+			if (key != null && !this.environment.getProperty(key, Boolean.class, Boolean.TRUE).booleanValue()) {
+				continue;
+			}
+			available.put(route.getKey(), route.getValue());
+		}
+		return available;
+	}
+
+	/**
 	 * 실행이 승인 대기(WAITING_APPROVAL)로 멈춰 있으면, 지금 어떤 결정을 기다리는지 돌려줍니다. 승인 대기가 아니면 null입니다.
 	 * 승인 화면이 이 값을 보고 고를 수 있는 결정마다 버튼을 하나씩 보여 줍니다.
 	 *
@@ -827,11 +851,18 @@ public class WorkFlowExecutionService extends BaseService {
 		if (pendingIndex < 0 || !(workflow.steps().get(pendingIndex) instanceof ApprovalStepDefinition approval)) {
 			return null;
 		}
+		Map<String, String> available = this.availableRoutes(approval);
 		Map<String, String> receivers = new LinkedHashMap<String, String>();
-		for (Map.Entry<String, String> route : approval.decisionRoutes().entrySet()) {
+		for (Map.Entry<String, String> route : available.entrySet()) {
 			receivers.put(route.getKey(), this.receiverLabel(workflow, route.getValue()));
 		}
-		return new PendingApproval(approval.id(), approval.approverRole(), new ArrayList<>(approval.decisionRoutes().keySet()), approval.artifact(), receivers, approval.hints(), this.linksOf(approval, execution), this.notesOf(approval, execution),
+		Map<String, String> hints = new LinkedHashMap<String, String>();
+		for (Map.Entry<String, String> hint : approval.hints().entrySet()) {
+			if (available.containsKey(hint.getKey())) {
+				hints.put(hint.getKey(), hint.getValue());
+			}
+		}
+		return new PendingApproval(approval.id(), approval.approverRole(), new ArrayList<>(available.keySet()), approval.artifact(), receivers, hints, this.linksOf(approval, execution), this.notesOf(approval, execution),
 			this.approvalOutlook.routeOutcomes(workflow, approval));
 	}
 

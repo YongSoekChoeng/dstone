@@ -567,6 +567,14 @@ public class WorkFlowRegistry extends BaseObject {
 						throw this.error(definition, step, "approval.hints의 '" + hintKey + "'는 고를 수 있는 결정 이름이 아닙니다. routes에 적은 이름(" + approval.decisionRoutes().keySet() + ") 가운데 하나여야 합니다.");
 					}
 				}
+				for (Map.Entry<String, String> require : approval.choiceRequires().entrySet()) {
+					if (!approval.decisionRoutes().containsKey(require.getKey())) {
+						throw this.error(definition, step, "approval.requires의 '" + require.getKey() + "'는 고를 수 있는 결정 이름이 아닙니다. routes에 적은 이름(" + approval.decisionRoutes().keySet() + ") 가운데 하나여야 합니다.");
+					}
+					if (StringUtil.isEmpty(require.getValue())) {
+						throw this.error(definition, step, "approval.requires의 '" + require.getKey() + "'에는 설정 키(예: dstone.ai.tool.test-server.enabled)를 적어야 합니다.");
+					}
+				}
 				break;
 		}
 	}

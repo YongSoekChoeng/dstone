@@ -326,6 +326,9 @@ dstone:
             # 설계: docs/temp/dstone-ai-테스트관련재설계/01.설계.md. 프로젝트의 리비전([Build] 결과)에 개발 결과를 얹어 실행마다 서버 하나를 띄운다.
             # 고객사 개발 DB를 테스트 드라이버(커밋하지 않는 연결)로 쓰고, 실행이 멈추거나 끝나면 원복한다. 테스트 중 DDL은 실행하지 않는다.
             test-server:
+                # 테스트 서버를 쓸지. false면 sm-workflow의 승인 화면에서 서버 검증 선택지(approval.requires)가 보이지 않아 서버 없이 기본 검증만 합니다.
+                # 서버를 띄울 수 없는 환경(Tomcat 없음, 개발 DB 연결 불가)이나 속도를 우선할 때 끕니다. 서버 검증이 찾는 결함은 사람이 직접 확인해야 합니다.
+                enabled: ${TEST_SERVER_ENABLED:true}
                 # 리비전({work-root}/{프로젝트ID}/rev)과 실행 층({work-root}/{프로젝트ID}/runs)을 둘 곳. 비우면 {사용자 홈}/.dstone-ai-engine
                 work-root: ${TEST_SERVER_WORK_ROOT:}
                 # WAR 앱을 올릴 설치된 Tomcat(CATALINA_HOME). javax 앱은 9, jakarta 앱은 10 또는 11. 실행마다 전용 CATALINA_BASE로 띄우므로 그 Tomcat의 앱은 건드리지 않는다

@@ -201,7 +201,10 @@ public class TestServerService extends BaseObject implements StepEndListener {
 		Answer answer = new Answer();
 		Run run = null;
 		try {
-			if (isBlank(projectId) || this.projectStore.settings(projectId.trim()) == null) {
+			if (!this.isEnabled()) {
+				answer.message = "테스트 서버를 쓰지 않도록 설정돼 있어 띄우지 않았습니다(" + Constants.Tool.TestServer.PREFIX + ".enabled=false). 서버 없이 확인할 수 있는 것만 확인하십시오.";
+				answer.cause = CAUSE_ENVIRONMENT;
+			} else if (isBlank(projectId) || this.projectStore.settings(projectId.trim()) == null) {
 				answer.message = "프로젝트 관리에 없는 프로젝트ID라 테스트 서버를 띄우지 못합니다: " + projectId;
 				answer.cause = CAUSE_ENVIRONMENT;
 			} else {
@@ -1292,6 +1295,11 @@ public class TestServerService extends BaseObject implements StepEndListener {
 	private static String text(Map<String, Object> map, String key) {
 		Object value = map == null ? null : map.get(key);
 		return value == null || String.valueOf(value).trim().isEmpty() ? null : String.valueOf(value).trim();
+	}
+
+	/** 테스트 서버를 쓰는 설정인지 봅니다(application.yml dstone.ai.tool.test-server.enabled). 적지 않았으면 켜진 것입니다. */
+	public boolean isEnabled() {
+		return !"false".equalsIgnoreCase(this.config("enabled", "true"));
 	}
 
 	private String config(String name, String defaultValue) {
