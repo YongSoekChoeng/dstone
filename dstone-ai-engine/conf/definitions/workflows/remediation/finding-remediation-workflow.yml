@@ -364,6 +364,7 @@ steps:
       sourceRoot: ${state.sourceRoot}
       libDirs: ${state.libDirs}
       dependencyFiles: ${state.dependencyFiles}
+      repositories: ${state.repositories}
     save: enriched
     next: step11
     onFailure: FAIL
@@ -537,7 +538,7 @@ steps:
       artifact: 묶음 판정(judgement.md)을 확인합니다. 승인한 판정대로 예외 설정을 쓰고 코드를 고칩니다.
       approverRole: ARCHITECT
       hints:
-        조치 진행: 판정대로 진행합니다. 결정 필요 사항에 답이 있으면 의견에 "[D-01] 질문 ==>> 답" 모양으로 적으세요. 동작이 달라질 수 있는 레시피는 전체에 적용하지 않습니다.
+        조치 진행: 판정대로 진행합니다. 결정 필요 사항에 답이 있으면 의견에 "[D-01] 질문 ==>> 답" 모양으로 적으세요. 동작이 달라질 수 있는 레시피는 전체에 적용하지 않습니다. 결정에 답하지 않았거나 동작이 달라질 수 있다고 표시된 라이브러리 묶음은 답을 적기 전에는 버전을 올리지 않습니다. 답을 적으면 이번 실행에서 올립니다. 올리지 않기로 했으면 '다시 판정'에 그 답을 적으세요.
         다시 판정: 의견을 반영해 묶음 판정을 다시 합니다. 어느 묶음이 왜 틀렸는지 적어 주세요.
         중지: 이 실행을 끝냅니다. 지금까지 만든 문서는 작업 폴더에 남습니다.
       notes:
@@ -602,6 +603,8 @@ steps:
       overlayDir: ${input}/dev-resources
       dependencyFiles: ${state.dependencyFiles}
       repositories: ${state.repositories}
+      holdWhere: { behaviorChange: true }
+      decisionsFile: ${input}/remediation/decisions.json
     save: componentUpdate
     saveError: componentError
     next: step20
@@ -927,6 +930,8 @@ steps:
         - { list: report.fullApply, where: { result.held: true }, outField: report.held }
         - { list: report.fullApply, whereNot: { result.held: true }, outField: report.applied }
         - { list: report.errors, whereNot: { message: "" }, outField: report.failed }
+        - { list: report.component.held, where: { reason: openDecision }, outField: report.heldByDecision }
+        - { list: report.component.held, where: { reason: behaviorChange }, outField: report.heldByBehavior }
       outputFile: ${input}/remediation/report.md
       template: |
         # {{title}}
@@ -965,6 +970,12 @@ steps:
         {{#component.skipped}}
         - 올리지 않음: {{component}} ({{reason}})
         {{/component.skipped}}
+        {{#heldByDecision}}
+        - 보류(답하지 않은 결정): {{id}} {{component}}
+        {{/heldByDecision}}
+        {{#heldByBehavior}}
+        - 보류(동작 변화): {{id}} {{component}}
+        {{/heldByBehavior}}
 
         ## 공통 부품
         {{#common}}

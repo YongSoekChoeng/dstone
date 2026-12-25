@@ -126,7 +126,7 @@ class RepositoryVersionsTest {
 		Files.writeString(temp.resolve("groups.json"), "{\"groups\":[{\"ids\":[\"1\"]}]}");
 		return new BuildFileTool().updateBuildVersions(temp.resolve("groups.json").toString(),
 				temp.resolve("findings.jsonl").toString(), source.toString(), overlay.toString(), false,
-				Arrays.asList(temp.resolve("tree.txt").toString()), repositories, null);
+				Arrays.asList(temp.resolve("tree.txt").toString()), repositories, null, null, null);
 	}
 
 }

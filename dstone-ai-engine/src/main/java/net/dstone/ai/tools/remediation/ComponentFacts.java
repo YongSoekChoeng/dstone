@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
  *   fixUnknown                             fixVersion을 계산하지 못한 이유:
  *                                          noCurrentVersion(지금 버전을 모름), noRange(영향 범위가 없음), noFixedVersion(고쳐진 버전이 범위에 없음)
  *   fixRoute                               버전을 바꿀 곳(BuildFiles)
+ *   publishedFixVersion                    저장소를 확인했을 때 실제로 올리게 될 버전(빌드 파일을 고칠 때와 같은 규칙)
+ *   noPublishedFix, publishedHighest       같은 major에 해결 버전 이상으로 배포된 것이 없음, 그 major에서 배포된 가장 높은 버전
  *
  * group을 모르는 라이브러리는 의존성 트리 파일(DependencyTree)에 있으면 group:artifact로 채웁니다.
  * </pre>
@@ -33,7 +35,8 @@ import java.util.regex.Pattern;
 public final class ComponentFacts {
 
 	private static final List<String> NAMES = Arrays.asList("fixVersion", "fixAbove", "majorChange", "componentFixVersion",
-			"componentFixAbove", "componentMajorChange", "componentFixPartial", "fixUnknown", "fixRoute");
+			"componentFixAbove", "componentMajorChange", "componentFixPartial", "fixUnknown", "fixRoute", "publishedFixVersion",
+			"publishedHighest", "noPublishedFix");
 
 	private static final Pattern VERSIONED = Pattern.compile("(.+?)-\\d+\\..*\\.jar");
 
@@ -154,6 +157,60 @@ public final class ComponentFacts {
 		summary.put("fromDependencyTree", fromTree);
 		summary.put("routes", routes);
 		return new Result(result, summary);
+	}
+
+	/**
+	 * <pre>
+	 * enrich를 거친 목록에 저장소에서 실제로 고를 버전을 덧붙입니다. major 올림은 하지 않는 기본 규칙으로 고릅니다.
+	 * 배포 목록을 확인하지 못한 라이브러리에는 아무것도 적지 않습니다.
+	 * </pre>
+	 */
+	public static List<Finding> published(List<Finding> findings, File sourceRoot, DependencyTree tree, RepositoryVersions repositories)
+			throws IOException {
+		Map<String, BuildFileEdit.Update> updates = new LinkedHashMap<String, BuildFileEdit.Update>();
+		Map<String, String> skipped = new LinkedHashMap<String, String>();
+		for (Finding finding : findings) {
+			if (Finding.COMPONENT.equals(finding.targetKind())) {
+				UpdatePlan.collect(finding, false, updates, skipped);
+			}
+		}
+		Map<String, String> families = UpdatePlan.addFamily(updates, tree);
+		Set<String> unknown = new HashSet<String>();
+		List<Map<String, Object>> unpublished = new ArrayList<Map<String, Object>>();
+		Map<String, String> chosen = new LinkedHashMap<String, String>();
+		for (BuildFileEdit.Update update : UpdatePlan.published(new ArrayList<BuildFileEdit.Update>(updates.values()), families,
+				repositories, new BuildFiles(sourceRoot), false, unknown, unpublished)) {
+			chosen.put(update.component(), update.target());
+		}
+		Map<Object, Map<String, Object>> missing = new LinkedHashMap<Object, Map<String, Object>>();
+		for (Map<String, Object> item : unpublished) {
+			missing.put(item.get("component"), item);
+		}
+		List<Finding> result = new ArrayList<Finding>();
+		for (Finding finding : findings) {
+			String component = finding.component();
+			// 올릴 대상에서 빠진 검출(해결 버전 모름, major 올림)에는 적지 않습니다.
+			Map<String, String> own = new LinkedHashMap<String, String>();
+			Map<String, BuildFileEdit.Update> mine = new LinkedHashMap<String, BuildFileEdit.Update>();
+			if (Finding.COMPONENT.equals(finding.targetKind())) {
+				UpdatePlan.collect(finding, false, mine, own);
+			}
+			if (mine.isEmpty() || unknown.contains(component)) {
+				result.add(finding);
+				continue;
+			}
+			Finding.Builder b = finding.toBuilder();
+			if (chosen.containsKey(component)) {
+				b.facts.put("publishedFixVersion", chosen.get(component));
+			} else if (missing.containsKey(component)) {
+				b.facts.put("noPublishedFix", Boolean.TRUE);
+				if (missing.get(component).get("highestPublished") != null) {
+					b.facts.put("publishedHighest", missing.get(component).get("highestPublished"));
+				}
+			}
+			result.add(b.build());
+		}
+		return result;
 	}
 
 	/** 채운 목록과 요약 */
