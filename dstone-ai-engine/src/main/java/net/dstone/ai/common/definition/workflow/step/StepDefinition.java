@@ -338,6 +338,10 @@ public sealed interface StepDefinition
 	 *
 	 * @param step 확인할 step
 	 */
+	static List<String> previousFieldsOf(StepDefinition step) {
+		return step instanceof AgentStepDefinition agent ? agent.previousFields() : null;
+	}
+
 	static boolean sequentialOf(StepDefinition step) {
 		Boolean sequential;
 		switch (step) {

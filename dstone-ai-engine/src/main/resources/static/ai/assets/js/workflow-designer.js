@@ -46,7 +46,7 @@ var DstoneAiDesigner = (function () {
 
 	/** step 종류별로 오른쪽 설정 칸에 보여 줄 항목(순서대로) */
 	var STEP_FIELDS = {
-		AGENT: ["agent", "with", "forEach", "itemVariable", "idField", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "memory", "limit.max", "limit.scope", "limit.over"],
+		AGENT: ["agent", "with", "forEach", "itemVariable", "idField", "sequential", "previousFields", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "memory", "limit.max", "limit.scope", "limit.over"],
 		SUPERVISOR: ["agent", "with", "forEach", "itemVariable", "idField", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "memory"],
 		ROUTER: ["agent", "with", "save", "saveError", "saveInput", "memory"],
 		TOOL: ["tool", "with", "forEach", "itemVariable", "idField", "sequential", "dependsOn.field", "dependsOn.require", "save", "saveError", "saveInput", "saveEach", "limit.max", "limit.scope", "limit.over"],
@@ -62,6 +62,7 @@ var DstoneAiDesigner = (function () {
 		itemVariable: "항목을 읽을 이름(기본 item → ${item})",
 		idField: "항목이 맵일 때 항목 id로 쓸 칸 이름(비우면 id)",
 		sequential: "true면 forEach를 동시에 돌리지 않고 순서대로 하나씩(앞이 실패하면 멈춤, 앞 결과는 ${previous})",
+		previousFields: "${previous}에서 남길 칸(쉼표로. rows.id처럼 안쪽도 됨). 비우면 앞 결과 통째. sequential일 때만",
 		"dependsOn.field": "항목이 기대는 앞 항목의 순번(1부터, 쉼표로)을 적은 칸. sequential일 때만",
 		"dependsOn.require": "앞 항목의 결과에서 모두 true여야 하는 칸(쉼표로). 아니면 건너뜀",
 		save: "결과를 저장할 state 이름",
@@ -4844,7 +4845,7 @@ var DstoneAiDesigner = (function () {
 				html += row(key, "", "<label class=\"wd-check\"><input type=\"checkbox\" data-step=\"" + key + "\"" + (value ? " checked" : "") + " /> " + escapeHtml(FIELD_HELP[key]) + "</label>");
 			} else if (key.indexOf("save") === 0) {
 				html += row(key, FIELD_HELP[key], "<input type=\"text\" list=\"wd-state-names\" data-step=\"" + key + "\" value=\"" + escapeHtml(value === undefined ? "" : String(value)) + "\" />");
-			} else if (key === "dependsOn.require") {
+			} else if (key === "dependsOn.require" || key === "previousFields") {
 				html += row(key, FIELD_HELP[key], "<input type=\"text\" data-step=\"" + key + "\" value=\"" + escapeHtml(Array.isArray(value) ? value.join(", ") : "") + "\" />");
 			} else {
 				html += row(key, FIELD_HELP[key], "<input type=\"text\" data-step=\"" + key + "\" value=\"" + escapeHtml(value === undefined ? "" : valueToText(value)) + "\" />");
@@ -4875,7 +4876,7 @@ var DstoneAiDesigner = (function () {
 						showMessage("error", "with - " + e.message);
 						return;
 					}
-				} else if (key === "dependsOn.require") {
+				} else if (key === "dependsOn.require" || key === "previousFields") {
 					var names = input.value.split(",").map(function (v) {
 						return v.trim();
 					}).filter(function (v) {

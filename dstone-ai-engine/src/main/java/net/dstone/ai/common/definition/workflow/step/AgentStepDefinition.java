@@ -41,6 +41,7 @@ import net.dstone.ai.common.consts.StepType;
  * @param dependsOn    (옵셔널)sequential: true인 forEach에서, 기댄 앞 항목이 어긋났으면 건너뜁니다(ForEachDependsOn).
  * @param idField      (옵셔널)forEach 항목이 맵이고 id가 없을 때 항목 id로 쓸 칸 이름. 적지 않으면 id입니다.
  * @param sequential   (옵셔널)true면 forEach를 동시에 돌리지 않고 목록 순서대로 하나씩 돌립니다. 앞 반복이 실패하면 거기서 멈추고 나머지는 실행하지 않습니다. 이번 반복 앞에서 끝난 반복들의 결과는 ${previous}로 읽습니다.
+ * @param previousFields (옵셔널)sequential인 step이 ${previous}에서 남길 칸 목록(rows.id처럼 점으로 안쪽을 가리킴). 적지 않으면 앞 결과를 통째로 넘깁니다.
  * @param memory       (옵셔널)true면 이 step이 자기 대화방에서 이전에 나눈 대화를 기억합니다(재작성 루프 등).
  * @param limit        (옵셔널)이 step을 몇 번까지 실행할지(StepLimit). 넘으면 실행하지 않고 limit.over로 갑니다.
  * @param read         (옵셔널)이 step 직전에 새로 읽을 문서 묶음의 이름입니다(Workflow files:의 이름. 읽은 값은 같은 이름의 state에 둡니다).
@@ -70,6 +71,7 @@ public record AgentStepDefinition(
 	, Object maxToolCalls
 	, String saveNotice
 	, String idField
+	, List<String> previousFields
 	) implements StepDefinition {
 
 	@Override

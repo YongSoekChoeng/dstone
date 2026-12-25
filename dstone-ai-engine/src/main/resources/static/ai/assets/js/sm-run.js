@@ -1688,8 +1688,16 @@ document.addEventListener("DOMContentLoaded", function () {
 			var clear = el("input", { type: "checkbox" });
 			var go = button("다시 실행", function () {
 				var deleting = (point.deleteFiles || []).length;
-				if (deleting && !go.confirmed) {
-					Sm.confirmBox("파일을 지우고 다시 실행", ["이 구간에서 새로 만든 파일 " + deleting + "개를 지우고 다시 실행합니다.", "지운 파일은 되살릴 수 없습니다."], "지우고 다시 실행", true).then(function (ok) {
+				var restoring = (point.restoredFiles || []).length;
+				if ((deleting || restoring) && !go.confirmed) {
+					var lines = [];
+					if (deleting) {
+						lines.push("이 구간에서 새로 만든 파일 " + deleting + "개를 지웁니다. 지운 파일은 되살릴 수 없습니다.");
+					}
+					if (restoring) {
+						lines.push("고치거나 지운 파일 " + restoring + "개를 쓰기 전 내용으로 되돌립니다.");
+					}
+					Sm.confirmBox("파일을 되돌리고 다시 실행", lines, "되돌리고 다시 실행", true).then(function (ok) {
 						if (ok) {
 							go.confirmed = true;
 							go.click();
@@ -1712,7 +1720,8 @@ document.addEventListener("DOMContentLoaded", function () {
 				el("p", { text: "되돌리는 단계: " + (point.steps || []).map(stepName).join(" → ") }),
 				(point.warnings || []).length ? el("div", { "class": "sm-warn" }, point.warnings.map(function (warning) { return el("div", { text: warning }); })) : null,
 				list("지우는 파일(이 구간에서 새로 만든 것, 되살릴 수 없습니다)", point.deleteFiles, true),
-				list("지우지 않는 파일(앞에서 만들었거나 원래 있던 파일을 고친 것)", point.keptFiles, false),
+				list("쓰기 전 내용으로 되돌리는 파일", point.restoredFiles, true),
+				list("지우지도 되돌리지도 않는 파일", point.keptFiles, false),
 				(point.savedNames || []).length ? el("label", {}, [clear, " 남아 있는 값을 지우고 시작 (" + point.savedNames.join(", ") + ")"]) : null,
 				el("div", { "class": "sm-actions" }, [button("취소", dialog.close, "plain"), go])]);
 		}).catch(function (error) {

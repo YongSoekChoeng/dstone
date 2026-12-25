@@ -106,7 +106,7 @@ public record ToolStepDefinition(
 			return null;
 		}
 		return new AgentStepDefinition(this.id + StepFix.ID_SUFFIX, this.fix.name(), this.fix.agent(), this.fix.input()
-			, this.fix.save(), this.fix.saveError(), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+			, this.fix.save(), this.fix.saveError(), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 	}
 
 }

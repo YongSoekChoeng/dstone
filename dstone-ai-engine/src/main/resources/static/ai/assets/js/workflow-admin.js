@@ -18,7 +18,7 @@ var DstoneAiWorkflowAdmin = (function () {
 
 	var controlEl, controlMessageEl, controlWarningsEl, controlStatusEl, pauseBtn, resumeBtn;
 	var docsBodyEl, docsAllEl, docsCountEl;
-	var rewindEl, rewindMessageEl, rewindWarningsEl, rewindFilesEl, rewindKeptEl, rewindClearLabelEl, rewindClearEl, rewindLatestLabelEl, rewindLatestEl, rewindStatusEl, rewindRunBtn;
+	var rewindEl, rewindMessageEl, rewindWarningsEl, rewindFilesEl, rewindRestoredEl, rewindKeptEl, rewindClearLabelEl, rewindClearEl, rewindLatestLabelEl, rewindLatestEl, rewindStatusEl, rewindRunBtn;
 	var headDefinitionEl;
 	// 지금 보는 실행의 정의가 지금 정의와 다르면 true. [지금 정의로 다시 시작] 체크를 보일지 정한다.
 	var definitionOutdated = false;
@@ -138,6 +138,7 @@ var DstoneAiWorkflowAdmin = (function () {
 		rewindMessageEl = document.getElementById("workflow-admin-rewind-message");
 		rewindWarningsEl = document.getElementById("workflow-admin-rewind-warnings");
 		rewindFilesEl = document.getElementById("workflow-admin-rewind-files");
+		rewindRestoredEl = document.getElementById("workflow-admin-rewind-restored");
 		rewindKeptEl = document.getElementById("workflow-admin-rewind-kept");
 		rewindClearLabelEl = document.getElementById("workflow-admin-rewind-clear-label");
 		rewindClearEl = document.getElementById("workflow-admin-rewind-clear");
@@ -1363,6 +1364,7 @@ var DstoneAiWorkflowAdmin = (function () {
 		rewindMessageEl.textContent = stepLabel(stepId) + " step을 확인하는 중입니다...";
 		rewindWarningsEl.innerHTML = "";
 		rewindFilesEl.style.display = "none";
+		rewindRestoredEl.style.display = "none";
 		rewindKeptEl.style.display = "none";
 		rewindClearLabelEl.style.display = "none";
 		rewindStatusEl.textContent = "";
@@ -1396,7 +1398,8 @@ var DstoneAiWorkflowAdmin = (function () {
 		});
 
 		fillFileList(rewindFilesEl, point.deleteFiles, "다시 실행하면 지우는 파일(이 구간에서 새로 만든 산출물) ");
-		fillFileList(rewindKeptEl, point.keptFiles, "지우지 않는 파일(원래 있던 파일을 고쳤거나 새로 만들었는지 알 수 없는 것) ");
+		fillFileList(rewindRestoredEl, point.restoredFiles, "다시 실행하면 쓰기 전 내용으로 되돌리는 파일 ");
+		fillFileList(rewindKeptEl, point.keptFiles, "지우지도 되돌리지도 않는 파일(쓰기 전 내용이 없거나 되돌리지 못하는 것) ");
 
 		var names = point.savedNames || [];
 		rewindClearLabelEl.style.display = names.length > 0 ? "" : "none";
@@ -1435,8 +1438,11 @@ var DstoneAiWorkflowAdmin = (function () {
 		if ((point.deleteFiles || []).length > 0) {
 			message += "\n이 구간에서 새로 만든 파일 " + point.deleteFiles.length + "개를 실제로 지웁니다(되살릴 수 없습니다).";
 		}
+		if ((point.restoredFiles || []).length > 0) {
+			message += "\n고치거나 지운 파일 " + point.restoredFiles.length + "개를 쓰기 전 내용으로 되돌립니다.";
+		}
 		if ((point.keptFiles || []).length > 0) {
-			message += "\n원래 있던 파일을 고친 " + point.keptFiles.length + "개는 지우지 않고, 원래대로 돌아가지도 않습니다.";
+			message += "\n" + point.keptFiles.length + "개는 지우지 않고, 원래대로 돌아가지도 않습니다.";
 		}
 		if (!window.confirm(message)) {
 			return;

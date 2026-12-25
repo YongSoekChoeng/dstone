@@ -75,6 +75,12 @@ public class ReplayGate {
 		return SkillTool.NAME.equals(toolName) || SubAgentTasks.OUTPUT_TOOL_NAME.equals(toolName) || this.policies().containsKey(toolName);
 	}
 
+	/** 그 Tool이 @ReplaySafe(write = ...)로 선언한 쓰기 경로 인자 이름입니다. 선언이 없으면 빈 배열입니다. */
+	public String[] writeArgsOf(String toolName) {
+		ReplaySafe policy = this.policies().get(toolName);
+		return policy == null ? new String[0] : policy.write();
+	}
+
 	/**
 	 * @param stepRef   재현 호출의 StepRef
 	 * @param toolName  Tool 이름

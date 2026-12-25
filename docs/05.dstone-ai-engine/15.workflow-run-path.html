@@ -563,6 +563,7 @@ public class SystemTool {
 <tr><td><code>AI_DEFINITION_SET</code>, <code>AI_DEFINITION_SET_FILE</code>, <code>AI_DEFINITION_TEXT</code></td><td>정의 묶음(어느 파일이 어느 글자였나). 파일 글자는 해시로 한 번만 저장</td><td><code>SET_ID</code>, <code>PARENT_SET_ID</code>, <code>SOURCE</code>, <code>PATH</code>, <code>TEXT_HASH</code></td><td><code>runtime.definitionset.DefinitionSets</code>, <code>DefinitionSetStore</code></td></tr>
 <tr><td><code>AI_WORKFLOW_EXECUTION_STEP_HISTORY</code></td><td>step 한 번 실행한 기록. 같은 step을 다시 돌면 또 쌓인다</td><td><code>STEP_ID</code>, <code>STEP_TYPE</code>, <code>STEP_REF</code>, <code>SUCCESS</code>, <code>DURATION_MS</code>, <code>OUTPUT_SUMMARY</code>, <code>FAILURE_REASON</code></td><td><code>WorkFlowExecutionStore.appendHistory()</code></td></tr>
 <tr><td><code>AI_WORKFLOW_EXECUTION_FILE</code></td><td>step이 파일 Tool로 읽고 쓴 파일(내용은 저장하지 않음)</td><td><code>STEP_ID</code>, <code>FILE_PATH</code>, <code>ACTION</code>(READ/WRITE), <code>CREATED</code>(새로 만든 파일인지)</td><td><code>WorkFlowFileRecorder</code>, <code>WorkFlowFileStore</code></td></tr>
+<tr><td><code>AI_WORKFLOW_EXECUTION_FILE_BACKUP</code></td><td>step이 파일을 쓰기 전의 내용(되감기용)</td><td><code>STEP_ID</code>, <code>HISTORY_INDEX</code>, <code>FILE_PATH</code>, <code>BEFORE_HASH</code>, <code>CONTENT</code>, <code>SKIP_REASON</code>, <code>AFTER_HASH</code></td></tr>
 </table></div>
 <p><code>CONTEXT_JSON</code>의 모양(<code>runtime.workflow.execution.WorkFlowContext</code>)</p>
 <pre><code class="nohighlight">input:       요청 input 그대로
@@ -586,7 +587,7 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 </table></div>
 <p>파일 위치는 <code>conf/log4j2.xml</code>이 정한다. 기본은 <code>${APP_HOME}/LOGS/dstone-ai-engine/execution/execution.log</code>다.</p>
 <h3 id="74-작업-파일">7.4 작업 파일</h3>
-<p>Workflow가 만드는 문서·소스는 Workflow 정의가 정한 폴더(보통 요청 input으로 받은 폴더 아래)에 생긴다. 엔진은 어떤 파일을 읽고 썼는지만 <code>AI_WORKFLOW_EXECUTION_FILE</code>에 남기고, 화면은 열 때마다 파일에서 바로 읽는다.</p>
+<p>Workflow가 만드는 문서·소스는 Workflow 정의가 정한 폴더(보통 요청 input으로 받은 폴더 아래)에 생긴다. 엔진은 어떤 파일을 읽고 썼는지를 <code>AI_WORKFLOW_EXECUTION_FILE</code>에 남기고, 화면은 열 때마다 파일에서 바로 읽는다.</p>
 <p>step이 실제로 받은 입력, 낸 결과, LLM 프롬프트와 Tool 호출 기록, 바뀐 파일은 <code>runtime.workflow.snapshot.StepSnapshotRecorder</code>가 <code>{snapshot.root}/{workflowId}/{executionId}/{stepId}-{회차}/</code>에 따로 남긴다(<code>dstone.ai.workflow.snapshot.*</code>, 기본 30일 보관). 실행 관리 &gt; 진행 기록 &gt; [재현테스트](<code>runtime.replay.ReplayService</code>, <code>/api/ai/replay</code>)가 이것을 읽어, 원본을 건드리지 않는 격리 사본에서 그 step 하나를 지금 정의로 다시 돌린다. 바깥을 바꿀 수 있는 Tool은 <code>ReplayGate</code>가 막는다(<code>@ReplaySafe</code>를 붙인 Tool만 실행).</p>
 <hr>
 <h2 id="8-서버가-죽거나-llm이-늦을-때">8. 서버가 죽거나 LLM이 늦을 때</h2>

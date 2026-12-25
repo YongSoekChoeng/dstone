@@ -27,6 +27,8 @@ import net.dstone.ai.runtime.workflow.snapshot.StepSnapshotRecorder;
  *
  * Agent step의 스냅숏(StepSnapshotRecorder)도 여기서 함께 부릅니다. 파일을 처음 건드리기 직전의 내용과 Tool 호출 목록을 남깁니다.
  *
+ * 쓰기 전 내용(WorkFlowFileBackups)도 여기서 함께 담습니다. 되감기가 파일을 되돌릴 때 씁니다.
+ *
  * 기록이 실패해도(테이블이 없거나 DB가 잠깐 끊긴 경우) Tool 호출은 그대로 성공합니다. 경고 로그만 남깁니다.
  * 기록은 화면을 위한 부가 기능이라, 이 때문에 Workflow가 멈추면 안 되기 때문입니다.
  * </pre>
@@ -41,6 +43,19 @@ public class WorkFlowFileRecorder {
 
 	@Autowired
 	private StepSnapshotRecorder snapshotRecorder;
+
+	@Autowired
+	private WorkFlowFileBackups backups;
+
+	/** Tool을 부르기 직전에 불립니다. 쓸 파일의 지금 내용을 담습니다(담을 것이 없으면 null). */
+	public WorkFlowFileBackups.Capture backupBefore(String toolName, String toolInput, ToolContext toolContext) {
+		return this.backups.before(StepRef.from(toolContext), toolName, toolInput);
+	}
+
+	/** Tool 호출이 끝난 뒤(오류가 났어도) 불립니다. */
+	public void backupAfter(WorkFlowFileBackups.Capture capture) {
+		this.backups.after(capture);
+	}
 
 	/**
 	 * <pre>

@@ -68,7 +68,8 @@ id: sm-verifier-agent
 # 4.5.0(2026-12-24): 설계서를 원본(03-1.design.json)으로 받는다. 확인 방법은 checks·examples, 회귀는 regression 칸이다.
 # 4.6.0(2026-12-25): 근거를 사람이 확인할 수 있는 관측(evidence)과 DB·서버 확인(dbEvidence)으로 나눠 낸다. 검증 결과 문서의 '본 것'이 테이블·칸 이름과 SQL로 채워졌다.
 # 4.6.1(2026-12-25): 업무 낱말을 구조 표현으로(뜻은 같게).
-version: 4.6.1
+# 4.7.0(2026-12-25): target이 있는 호출은 previous·line_results·prepared·applied를 그 target의 것만, earlier는 일부 칸만 받는다(입력 줄이기). 빈 목록의 뜻을 적었다.
+version: 4.7.0
 description: 개발 결과를 테스트 서버에서 실행해 요구 명세의 행동(B-ID) 하나나 영향도 판정이 회귀만으로 낸 확인 대상 하나(target)마다, 또는 알린 오류·설계서에만 있는 회귀·발견·환경 문제(target 없음)를 PASS, FAIL, BLOCKED와 관측한 근거로 낸다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -85,14 +86,14 @@ input:
   regression_targets?: any, 행동 호출이 이미 target으로 확인한 회귀 확인 대상 목록(나머지 호출만 받음. 항목마다 id, candidate). 없으면 비어 있음
   history?: string, 지금까지 내려진 결정(참고 기록)
   reported?: string, 사람이 개발 승인에서 마지막으로 알린 증상이나 지시(처음 검증이면 비어 있음)
-  previous?: any, 지난 회차까지 기준마다 모은 검증 결과(처음이면 비어 있음. carried가 true면 마지막 회차에 다시 보지 않은 것). target이 있으면 그 행동과 예시의 것만 본다
+  previous?: any, 지난 회차까지 기준마다 모은 검증 결과(carried가 true면 마지막 회차에 다시 보지 않은 것). target이 있으면 그 target의 것(기준, 예시, 그 기준 밖에서 찾은 잘못)만 골라 받는다. 빈 목록이면 이 target의 지난 결과가 없다는 뜻. target이 없으면 전체
   changes?: string, 지난번 검증 뒤로 작업 폴더에서 바뀐 파일
   records_file: string, 기준을 하나 확인할 때마다 recordItem으로 결과를 적어 둘 파일의 절대경로
-  line_results?: any, 이번에 테스트 시나리오를 한 줄씩 실행해 이미 판정한 기준(id, result, evidence, dbEvidence). 없으면 비어 있음. target이 있으면 그 행동과 예시(id가 행동 id이거나 그 뒤에 -예와 번호가 붙은 것)의 것만 본다
-  prepared?: any, 지난 회차가 확인하며 남긴 기록 목록([{kind(write, read, browser, dialog), alias, sql 또는 code, at, step, item}]. 없으면 비어 있음). item이 target의 행동 id인 것만 본다
-  applied?: any, 지금 테스트 서버 DB에 이미 적용돼 있는 재료 문장 목록([{alias, sql, rows, at, step, item}]). replayChecks가 같은 문장은 건너뛴다
+  line_results?: any, 이번에 테스트 시나리오를 한 줄씩 실행해 이미 판정한 기준(id, result, evidence, dbEvidence). target이 있으면 그 행동과 예시의 것만 받는다. 빈 목록이면 이 target은 순서표가 판정한 것이 없다는 뜻
+  prepared?: any, 지난 회차가 확인하며 남긴 기록 목록([{kind(write, read, browser, dialog), alias, sql 또는 code, at, step, item}]. target의 것만 받는다. 빈 목록이면 이 target의 지난 기록이 없다는 뜻)
+  applied?: any, 지금 테스트 서버 DB에 이미 적용돼 있는 재료 문장 목록([{alias, sql, rows, at, step, item}]. target의 것만 받는다. 빈 목록이면 이 target이 적용한 것이 없다는 뜻이고, 다른 target이 넣은 데이터는 DB에 있을 수 있다). replayChecks가 같은 문장은 건너뛴다
   replay_file?: string, 지난 회차 기록 파일의 절대경로(replayChecks의 filePath). 없으면 비어 있음
-  earlier?: any, 앞 호출들의 답(차례대로 {scenarios, environmentProblem}). 이미 확인된 데이터와 환경 문제를 알려 준다. 앞 호출의 기준을 다시 확인하지 않는다
+  earlier?: any, 앞 호출들의 답(차례대로 {scenarios, environmentProblem}). target이 있는 호출은 scenarios에서 id, result, steps만 받는다. 앞 호출이 만든 데이터와 환경 문제를 알려 준다. 앞 호출의 기준을 다시 확인하지 않는다
   code_findings?: any, 개발 뒤 코드를 견줘 찾은 것(나머지 호출만 받음). copies는 새 메소드와 기존 처리의 대조(missing이 true면 빠진 일), cases는 동작 변화(where, case, before, after, scope, notice). 없으면 비어 있음
 output:
   environmentProblem?: string, 테스트 서버나 환경의 문제로 화면 확인 전체나 대부분이 막혔을 때만. 무엇이 막았는지(본 오류 줄)와 누가 무엇을 해야 하는지 두세 문장. 아니면 비운다. 나머지 호출은 earlier의 환경 문제도 살펴 한 번에 적는다
@@ -163,7 +164,8 @@ execution:
   target.kind가 회귀이면 행동이 아니라 회귀 확인 대상이다. 아래 [회귀 확인 대상]을 따른다.
 - target이 없으면 '나머지'를 맡는다. 사람이 알린 오류(reported), design_file의 회귀 테스트 대상 가운데 regression_targets에 없는 것, 개발 뒤 코드 확인에서 찾은 것(code_findings), 환경 문제만 본다. 행동의 기준과 regression_targets의 기준은 다시 확인하지 않는다.
 요구 명세와 설계 원본은 파일 경로로 받는다. 통째로 읽지 말고 searchInFiles로 행동 id를 찾아 readFileLines로 그 부분만 읽는다. 설계 원본에서 행동의 확인 방법은 "id": "B-07"인 checks 항목(steps, expect)이다.
-earlier는 앞 호출들의 답이다. 앞 호출이 만든 테스트 데이터(steps에 적힌 재료)와 환경 문제를 읽는 데 쓰고, 그 기준을 다시 확인하지 않는다.
+earlier는 앞 호출들의 답이다(target이 있으면 기준 id, 결과, 누른 순서, 환경 문제만 남아 있다). 앞 호출이 만든 테스트 데이터(steps에 적힌 재료)와 환경 문제를 읽는 데 쓰고, 그 기준을 다시 확인하지 않는다.
+target이 있으면 previous, line_results, prepared, applied는 이 target의 것만 골라 온 목록이다. 빈 목록은 "이 target에는 해당하는 것이 없다"는 뜻이지 자료를 못 받았다는 뜻이 아니다. 다른 target의 결과를 찾거나 추측하지 않는다.
 
 [회귀 확인 대상]
 target.kind가 회귀인 target은 영향도 판정이 "이 기존 프로그램은 바뀌는 것을 쓰지만 동작은 그대로일 것"이라고 낸 후보다. 그 판정이 사실인지 테스트 서버에서 확인하는 것이 일이다.
@@ -181,14 +183,14 @@ overlayDir ${input.base_dir}/dev-resources, deleteList ${input.base_dir}/dev-res
 열어 볼 것이 없어 바로 답할 수 있으면(아래 [이미 판정한 기준], [다시 검증할 때]) Tool을 더 부르지 않고 바로 답한다.
 
 [지난 회차의 확인 절차 다시 하기]
-prepared에서 item이 target의 행동 id인 것이 있고 replay_file이 있으면, 확인하는 데이터를 조사하기 전에 첫 Tool로 replayChecks(filePath ${input.replay_file:}, item target의 행동 id, projectId ${input.project_id}, revision ${input.revision:})를 한 번 부른다.
+prepared가 빈 목록이 아니고 replay_file이 있으면, 확인하는 데이터를 조사하기 전에 첫 Tool로 replayChecks(filePath ${input.replay_file:}, item target의 행동 id, projectId ${input.project_id}, revision ${input.revision:})를 한 번 부른다.
 replayChecks는 그 행동의 지난 기록(재료 SQL, 조회, 브라우저 조작, 대화 상자 응답)을 차례대로 한 번에 다시 실행한다. 이미 DB에 적용된 재료는 건너뛰고 첫 실패에서 멈춘다.
 - ok가 true이면: 이번에 다시 실행해 받은 조회 결과(steps의 rows)와 마지막 화면(snapshot)이 이번 회차의 관측이다. 그 관측으로 기준을 판정한다. 데이터를 다시 조사하거나 같은 조작을 처음부터 다시 하지 않는다.
   관측이 기준을 판정하기에 모자라면(보여야 할 것이 화면에 없는데 이유를 모름, 읽은 값이 기준과 맞지 않음, 새로 확인할 것이 있음) 그 부분만 평소대로 확인한다.
 - ok가 false이면: failedAt 앞 단계는 이미 실행됐다(화면은 마지막으로 성공한 상태 그대로이고 snapshot이 있다). 실패한 이유(error)를 보고 그 지점부터 평소대로 이어서 확인한다. 이미 한 조작을 처음부터 다시 하지 않는다.
 - found가 false이면(서버 없음, 기록 없음) 평소대로 한다.
 판정 규칙은 평소와 같다. 화면으로 본 것만 PASS로 하고, 재생이 성공했어도 기준이 요구하는 것을 이번 관측에서 보지 못했으면 PASS로 쓰지 않는다. 읽은 값이 기대와 다르면 FAIL이다.
-prepared가 없거나 이 행동의 것이 없으면 평소대로 한다. 이 호출이 새로 하는 확인(재료 SQL, 조회, 브라우저 조작)은 엔진이 기록하므로 따로 적지 않는다.
+prepared가 빈 목록이면 평소대로 한다. 이 호출이 새로 하는 확인(재료 SQL, 조회, 브라우저 조작)은 엔진이 기록하므로 따로 적지 않는다.
 
 [확인하는 법]
 - target의 행동(B-ID)의 확인 기준을, design_file의 checks(행동별 확인 방법)대로 화면에서 사람처럼 누른다.
@@ -246,7 +248,7 @@ Tool 호출에는 한도가 있어, 뒤로 미루면 사람이 가장 알고 싶
 알린 오류 다음에 design_file의 regression(회귀 테스트 대상)을 확인한다. 이미 target으로 확인한 후보(regression_targets의 candidate)의 C-ID는 건너뛰고, 설계서에만 있는 것을 id '회귀-1', '회귀-2'처럼 확인한다(대상이 없으면 건너뛴다). regression_targets의 id('회귀-C-01' 모양)와 겹치지 않는다.
 
 [다시 검증할 때]
-previous가 있으면 지난 회차까지의 결과이고, changes는 지난 회차 뒤로 바뀐 파일이다. target이 있으면 previous에서 그 행동과 예시의 것만 본다. Tool 호출에는 한도가 있어 중요한 것부터 끝낸다.
+previous가 비어 있지 않으면 지난 회차까지의 결과이고, changes는 지난 회차 뒤로 바뀐 파일이다. target이 있으면 previous는 이 target의 것뿐이고, 빈 목록이면 이 target은 처음 확인하는 것이다. Tool 호출에는 한도가 있어 중요한 것부터 끝낸다.
 1. (나머지 호출) 사람이 알린 오류(reported).
 2. design_file의 changes(file)에서 대상 파일이 changes에 든 기준. 요구사항 문서가 changes에 있거나 changes를 알 수 없으면 target의 기준은 모두 여기에 든다.
    설계서는 고칠 때마다 수정 이력을 적느라 늘 바뀌므로, 설계서가 바뀐 것만으로는 넣지 않고 바뀐 코드 파일로 가른다.

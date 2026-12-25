@@ -16,6 +16,7 @@ import net.dstone.ai.runtime.definitionset.DefinitionSetStore;
 import net.dstone.ai.runtime.metrics.ExecutionMetricStore;
 import net.dstone.ai.sm.common.SmStore;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
+import net.dstone.ai.runtime.workflow.file.WorkFlowFileBackupStore;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileStore;
 
 /**
@@ -25,6 +26,7 @@ import net.dstone.ai.runtime.workflow.file.WorkFlowFileStore;
  *   빈                              대신하는 것            왜 필요한가
  *   InMemoryWorkFlowExecutionStore  PostgreSQL 실행 기록   WorkFlowExecutor가 step마다 실행 상태를 저장합니다
  *   InMemoryWorkFlowFileStore       PostgreSQL 파일 기록   파일 Tool이 step별로 읽고 쓴 파일을 기록합니다
+ *   InMemoryWorkFlowFileBackupStore PostgreSQL 쓰기 전 내용  되감기가 파일을 되돌릴 때 씁니다
  *   InMemoryExecutionMetricStore    PostgreSQL 실행 지표   step이 끝날 때 Agent별 회차·토큰을 더해 씁니다
  *   InMemoryDefinitionSetStore      PostgreSQL 정의 묶음   기동 때 만든 정의 묶음을 저장합니다
  *   SmStore(Mockito)                PostgreSQL 업무 요청   실행 권한을 볼 때 요청에 딸린 실행인지 묻습니다(대역은 늘 아니라고 답합니다)
@@ -66,6 +68,13 @@ public class TestEngineConfig {
 	@Primary
 	public WorkFlowFileStore inMemoryWorkFlowFileStore() {
 		return new InMemoryWorkFlowFileStore();
+	}
+
+	/** DB 대신 메모리에 "쓰기 전 내용"을 둡니다. */
+	@Bean
+	@Primary
+	public WorkFlowFileBackupStore inMemoryWorkFlowFileBackupStore() {
+		return new InMemoryWorkFlowFileBackupStore();
 	}
 
 	/** 업무 요청(SM) 저장소 대역입니다. 아무 값도 돌려주지 않아, 테스트의 실행은 요청에 딸리지 않은 실행이 됩니다. */

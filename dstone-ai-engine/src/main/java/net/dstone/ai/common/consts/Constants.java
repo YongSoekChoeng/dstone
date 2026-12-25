@@ -83,6 +83,24 @@ public final class Constants {
 		public final static int DEFAULT_TOOL_KEEP_RESULT_CHARS = 200000;
 
 		/**
+		 * 낡은 스냅샷 줄이기(common.advisors.SnapshotTrimAdvisor)의 설정 키입니다(dstone.ai.agent.tool.snapshot.*).
+		 * enabled=false면 끕니다. tools는 대상 Tool 이름(쉼표, *), section-start/section-end는 스냅샷 구획의 시작 줄과 다음 구획 줄의 앞 글자,
+		 * keep은 원문으로 둘 최근 스냅샷 수, min-chars보다 작은 구획은 스냅샷으로 치지 않습니다.
+		 */
+		public final static String TOOL_SNAPSHOT_ENABLED = "dstone.ai.agent.tool.snapshot.enabled";
+		public final static String TOOL_SNAPSHOT_TOOLS = "dstone.ai.agent.tool.snapshot.tools";
+		public final static String TOOL_SNAPSHOT_SECTION_START = "dstone.ai.agent.tool.snapshot.section-start";
+		public final static String TOOL_SNAPSHOT_SECTION_END = "dstone.ai.agent.tool.snapshot.section-end";
+		public final static String TOOL_SNAPSHOT_KEEP = "dstone.ai.agent.tool.snapshot.keep";
+		public final static String TOOL_SNAPSHOT_MIN_CHARS = "dstone.ai.agent.tool.snapshot.min-chars";
+		/** 위 설정이 없을 때 쓰는 값입니다(지금 쓰는 브라우저 MCP의 결과 모양). */
+		public final static String DEFAULT_TOOL_SNAPSHOT_TOOLS = "browser_*";
+		public final static String DEFAULT_TOOL_SNAPSHOT_SECTION_START = "### Snapshot";
+		public final static String DEFAULT_TOOL_SNAPSHOT_SECTION_END = "### ";
+		public final static int DEFAULT_TOOL_SNAPSHOT_KEEP = 1;
+		public final static int DEFAULT_TOOL_SNAPSHOT_MIN_CHARS = 500;
+
+		/**
 		 * Agent 호출 한 번 안에서 이미 읽은 파일 범위를 다시 읽지 못하게 막을지 정하는 설정 키입니다(dstone.ai.agent.tool.reread-guard, 기본 true).
 		 * 막으면 Tool을 실행하지 않고 "앞의 결과를 보라"는 안내를 돌려줍니다(runtime.agent.RereadGuardCallback).
 		 * 이미 받은 Skill을 또 부르는 것도 같은 설정으로 막습니다(runtime.agent.SkillTool).

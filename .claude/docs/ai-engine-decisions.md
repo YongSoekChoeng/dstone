@@ -99,3 +99,4 @@ REQ-20261218-001 본 실행(`d761c12f`)과 다른 실행의 영향도분석서�
 - 항목에 `default` 칸을 둔다. 원본 목록의 `provisional`(글이면 그 글, true면 '임시안' 줄)과 `topics[].default`에서 채우고, 둘 다 없으면 빈 글이다. 빈 글이면 기본안이 없는 것이다. 칸이 없는 항목(예전 목록, 문서의 절에서 읽은 항목)만 예전처럼 글에서 '(임시안)'·'기본안'을 찾는다.
 - 화면은 `GET /console/sm/requests/{requestId}/runs/{executionId}/decisions`로 칸을 받아 D-번호로 같은 규칙을 쓴다. 요구 명세의 질문 표는 '기본안' 칸이 비었는지로 본다.
 - 실제 LLM 재현과 화면 시험은 하지 않았다.
+- 남은 것이었던 되감기 때의 파일 복원은 2026-12-25에 엔진에 넣었다. `syncDecisions`가 쓰는 결정 목록(`decisions.json`)과 문서는 되감으면 쓰기 전 내용으로 돌아가므로, 지난 시도의 원장이 섞이지 않는다. 규칙과 되돌리지 않는 경우는 `ai-engine-features.md`의 "Rewind restores files". 이 기능이 생기기 전 실행은 담아 둔 내용이 없어 되돌리지 않는다. 배포 전에 `AI_WORKFLOW_EXECUTION_FILE_BACKUP` 테이블을 만들어야 한다.

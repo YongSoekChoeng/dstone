@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 import net.dstone.ai.common.schema.JsonSchemaUtil;
@@ -216,6 +217,82 @@ public final class DataLogic {
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * <pre>
+	 * 목록의 항목마다 "그 항목의 것"만 다른 목록에서 골라 붙입니다(DataTool.attachByKey).
+	 * 항목 하나를 맡겨 반복해 돌릴 때, 반복마다 전체 자료를 통째로 넘기지 않으려는 것입니다.
+	 *
+	 * 돌려주는 항목은 {idField: 항목의 id, wrap: 원래 항목, 붙인 이름마다: 고른 목록} 모양입니다.
+	 * 맞는 것이 하나도 없어도 빈 목록을 붙입니다. "안 넘김"과 "해당 없음"이 섞이지 않게 하려는 것입니다.
+	 * </pre>
+	 *
+	 * @param items   자료를 붙일 항목 목록
+	 * @param idField 항목에서 id를 읽을 칸(비우면 id)
+	 * @param wrap    원래 항목을 담을 이름(비우면 item)
+	 * @param attach  붙일 것 목록. {as: 이름, list: 고를 목록, field: 견줄 칸, patterns: [{key}와 *를 쓰는 모양. 비우면 {key}]}
+	 */
+	@SuppressWarnings("unchecked")
+	public static List<Object> attachByKey(List<Object> items, String idField, String wrap, List<Map<String, Object>> attach) {
+		String keyField = idField == null || idField.isBlank() ? "id" : idField.strip();
+		String wrapName = wrap == null || wrap.isBlank() ? "item" : wrap.strip();
+		List<Object> result = new ArrayList<>();
+		for (Object item : items == null ? List.<Object>of() : items) {
+			String key = text(get(item, keyField)).strip();
+			Map<String, Object> made = new LinkedHashMap<>();
+			made.put(keyField, key);
+			made.put(wrapName, item);
+			for (Map<String, Object> one : attach == null ? List.<Map<String, Object>>of() : attach) {
+				String as = text(one.get("as")).strip();
+				String field = text(one.get("field")).strip();
+				if (as.isEmpty() || field.isEmpty()) {
+					throw new IllegalArgumentException("attach의 항목에는 as와 field를 적어야 합니다: " + one);
+				}
+				if (as.equals(wrapName) || as.equals(keyField)) {
+					throw new IllegalArgumentException("attach의 as는 " + keyField + ", " + wrapName + "과 겹칠 수 없습니다: " + as);
+				}
+				List<Pattern> patterns = keyPatterns((List<Object>) one.get("patterns"), key);
+				List<Object> matched = new ArrayList<>();
+				if (!key.isEmpty() && one.get("list") instanceof List) {
+					for (Object other : (List<Object>) one.get("list")) {
+						if (matchesAny(patterns, text(get(other, field)).strip())) {
+							matched.add(other);
+						}
+					}
+				}
+				made.put(as, matched);
+			}
+			result.add(made);
+		}
+		return result;
+	}
+
+	/** {key}와 *를 쓴 모양들을 정규식으로 바꿉니다. 그 밖의 글자는 그대로 견줍니다. */
+	private static List<Pattern> keyPatterns(List<Object> patterns, String key) {
+		List<Object> source = patterns == null || patterns.isEmpty() ? List.<Object>of("{key}") : patterns;
+		List<Pattern> made = new ArrayList<>();
+		for (Object pattern : source) {
+			StringBuilder regex = new StringBuilder();
+			String[] parts = String.valueOf(pattern).split("\\*", -1);
+			for (int i = 0; i < parts.length; i++) {
+				if (i > 0) {
+					regex.append(".*");
+				}
+				regex.append(Pattern.quote(parts[i].replace("{key}", key)));
+			}
+			made.add(Pattern.compile(regex.toString(), Pattern.DOTALL));
+		}
+		return made;
+	}
+
+	private static boolean matchesAny(List<Pattern> patterns, String value) {
+		for (Pattern pattern : patterns) {
+			if (pattern.matcher(value).matches()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** notIn의 다른 목록들을 "필드 → 뺄 값들"로 펼칩니다. 쉼표로 이은 값은 나누고 앞뒤 빈칸을 뺍니다. */

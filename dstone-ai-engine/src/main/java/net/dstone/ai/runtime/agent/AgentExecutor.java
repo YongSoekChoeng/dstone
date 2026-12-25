@@ -40,6 +40,7 @@ import net.dstone.ai.common.advisors.RedundantToolCallAdvisor;
 import net.dstone.ai.common.advisors.LlmCallGateAdvisor;
 import net.dstone.ai.common.advisors.ReasoningStripAdvisor;
 import net.dstone.ai.common.advisors.RunawayRetryAdvisor;
+import net.dstone.ai.common.advisors.SnapshotTrimAdvisor;
 import net.dstone.ai.common.advisors.ToolResultCompactionAdvisor;
 import net.dstone.ai.common.config.ConfigProviders;
 import net.dstone.ai.common.config.ConfigChatClient;
@@ -117,6 +118,7 @@ import reactor.core.publisher.SignalType;
  * - 다시 읽기: 이번 호출에서 이미 읽은 파일 범위를 또 읽으면 Tool을 실행하지 않고 안내만 돌려줍니다(RereadGuardCallback).
  * - 분량: 쌓인 Tool 결과가 dstone.ai.agent.tool.keep-result-chars(기본 200,000자)를 넘으면 오래된 것부터
  *   앞부분만 남깁니다(ToolResultCompactionAdvisor). 평소의 호출은 이 기준에 닿지 않습니다.
+ * - 낡은 화면: 새 스냅샷이 생기면 앞 Tool 결과의 스냅샷 구획을 짧은 표시로 바꿉니다(SnapshotTrimAdvisor, dstone.ai.agent.tool.snapshot.*).
  *
  * LLM을 부르는 방법은 세 가지입니다.
  * - call(): Agent의 output 계약대로 답을 받습니다. 채팅 API와 AGENT step이 씁니다.
@@ -833,6 +835,14 @@ public class AgentExecutor extends BaseObject {
 			int keepChars = this.intProperty(Constants.Agent.TOOL_KEEP_RESULT_CHARS, Constants.Agent.DEFAULT_TOOL_KEEP_RESULT_CHARS);
 			if (keepChars > 0) {
 				spec = spec.advisors(new ToolResultCompactionAdvisor(agent.id(), keepChars, readHistory));
+			}
+			if (this.environment.getProperty(Constants.Agent.TOOL_SNAPSHOT_ENABLED, Boolean.class, Boolean.TRUE).booleanValue()) {
+				spec = spec.advisors(new SnapshotTrimAdvisor(
+					this.environment.getProperty(Constants.Agent.TOOL_SNAPSHOT_TOOLS, Constants.Agent.DEFAULT_TOOL_SNAPSHOT_TOOLS)
+					, this.environment.getProperty(Constants.Agent.TOOL_SNAPSHOT_SECTION_START, Constants.Agent.DEFAULT_TOOL_SNAPSHOT_SECTION_START)
+					, this.environment.getProperty(Constants.Agent.TOOL_SNAPSHOT_SECTION_END, Constants.Agent.DEFAULT_TOOL_SNAPSHOT_SECTION_END)
+					, this.intProperty(Constants.Agent.TOOL_SNAPSHOT_KEEP, Constants.Agent.DEFAULT_TOOL_SNAPSHOT_KEEP)
+					, this.intProperty(Constants.Agent.TOOL_SNAPSHOT_MIN_CHARS, Constants.Agent.DEFAULT_TOOL_SNAPSHOT_MIN_CHARS)));
 			}
 		}
 

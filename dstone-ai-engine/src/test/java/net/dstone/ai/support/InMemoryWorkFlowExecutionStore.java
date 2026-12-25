@@ -238,6 +238,11 @@ public class InMemoryWorkFlowExecutionStore extends WorkFlowExecutionStore {
 	}
 
 	@Override
+	public int countHistory(String executionId) {
+		return this.findHistory(executionId).size();
+	}
+
+	@Override
 	public List<StepHistoryEntry> findHistory(String executionId) {
 		List<StepHistoryEntry> history = this.histories.get(executionId);
 		if (history == null) {

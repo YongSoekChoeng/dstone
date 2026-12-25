@@ -2,6 +2,9 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.34.0(2026-12-25): 행동별 동작 검증(step35)의 입력 줄이기. 지난 결과·순서표 판정·지난 회차 재료를 전체가 아니라 그 항목의 것만 넘긴다(step239, attachByKey).
+#   앞 호출들의 답(earlier)은 뒤 호출이 쓰는 칸(기준 id, 결과, 누른 순서, 환경 문제)만 남긴다(previousFields). 화면 스냅샷 줄이기는 엔진 설정(dstone.ai.agent.tool.snapshot)이 따로 한다.
+#
 # 4.24.0(2026-12-24): 설계서를 원본(03-1.design.json)으로 둔다. Agent는 원본에만 쓰고, 03-1.design.md와 03-3.ddl(데이터베이스).md는 원본에서 그린다.
 #   원본은 모양(step202)과 참조(step206: 행동 ID, changeRefs, 해당 없음, DB 반영, 결정의 values, 수정 필요 후보)를 검사해 그 칸만 고친다.
 #   설계 변경의 ID는 CH-NN이고 태스크아이템은 changeRefs로 가리킨다.
@@ -40,7 +43,7 @@
 #   10 [개발자] 동작 변화 확인  개발이 바꾼 기존 코드 읽기(step126) → 요청하지 않은 동작 변화 확인(step127~129) → 갈 곳 정하기(step130). 확인하지 못했다고 남기기(step131)
 #   11 [개발자] 검증 준비   리비전·DDL 확인(step28, 60) → 검증 수준 고르기(step43, 64). DDL 반영 승인(step61)
 #   12 [개발자] 테스트 서버·순서표  검증 전 바뀐 파일 확인(step40) → 테스트 서버(step29) → 순서표 읽기·모양 확인·줄 id를 번호로·한 줄씩 실행·행동별 판정으로 모으기(step152, 153, 238, 154, 155)
-#   13 [개발자] 동작 검증   지난 회차 확인용 재료 읽기(step176) → 회귀만 후보를 확인 대상으로 만들어 행동에 잇기(step185, 186) → 동작 검증(행동별 step35, 나머지 step174, 답 잇기 step175) → 이번 회차 재료 적기(step178)
+#   13 [개발자] 동작 검증   지난 회차 확인용 재료 읽기(step176) → 회귀만 후보를 확인 대상으로 만들어 행동에 잇기(step185, 186) → 항목마다 자기 자료 붙이기(step239) → 동작 검증(행동별 step35, 나머지 step174, 답 잇기 step175) → 이번 회차 재료 적기(step178)
 #   14 [개발자] 판정 정리   결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 판정 없는 기준 채우기(step182~184, 187)
 #                → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124)
 #                → 검증 결과 원본 저장·문서 그리기(step188~194: 05.verification.json·05.verification.md)
@@ -171,6 +174,8 @@
 #   검증(step35, 174, 175, 4.14.0): 한 대화가 모든 기준을 보지 않고 짧은 호출로 나눕니다. 같은 Agent(sm-verifier-agent)를 입력으로 두 모양으로 부릅니다.
 #     행동별(step35, forEach, sequential): 요구 명세 원본의 행동 하나와 그 예시, 또는 회귀 확인 대상 하나(state.verifyTargets, 4.18.0)를 target으로 받아 확인 기준마다 PASS/FAIL/BLOCKED를 냅니다.
 #       기준 id가 행동 ID(예시는 예시 ID)라 결과 누적(step62)도 그것으로 쌓입니다. 순서표가 이미 판정한 기준(line_results)은 다시 열지 않고, 앞 호출들의 답은 earlier(${previous})로 받습니다.
+#       지난 결과(previous)·순서표 판정(line_results)·지난 회차 재료(prepared, applied)는 step239가 항목마다 골라 붙인 그 항목의 것만 받습니다(없으면 빈 목록, 4.34.0).
+#       earlier는 previousFields로 기준 id, 결과, 누른 순서, 환경 문제만 남깁니다.
 #       테스트 서버의 DB와 브라우저가 하나라 차례로 돕니다. 한 호출이 실패하면 거기서 멈추고 step163으로 갑니다.
 #     나머지(step174): target 없이 부릅니다. 사람이 개발 승인에서 알린 증상(developApproval.comment, reported)을 "사람이 알린 오류:" 기준으로 재현하고,
 #       설계서에만 있는 회귀 테스트 대상(영향도 판정이 '회귀만'으로 낸 후보는 이미 행동처럼 step35가 봄), 개발 뒤 코드 확인에서 찾은 것(code_findings), 환경 문제(environmentProblem)를 봅니다. 알릴 것이 없으면 빈 목록으로 답합니다.
@@ -279,7 +284,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.33.0
+version: 4.34.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2958,20 +2963,52 @@ steps:
         - list: ${state.spec.behaviors:}
         - list: ${state.regressionTargets:}
     save: verifyTargets
+    next: step239
+    onFailure: step163
+
+  # 확인 대상마다 자기 자료만 붙입니다(4.34.0). 지난 결과·순서표 판정·지난 회차 재료를 호출마다 통째로 넘기면 입력이 대상 수만큼 곱해집니다.
+  # 붙일 자료가 없으면 빈 목록입니다. 지난 결과는 그 기준과 예시(id-…), 그 기준 밖에서 찾은 잘못(발견-id-…)을 고릅니다.
+  # 여기서 붙이지 않는 '나머지' 몫의 결과(알린 오류, 설계서에만 있는 회귀, 발견-n)는 step174가 전체를 받아 봅니다.
+  - id: step239
+    name: 13-4-확인 대상마다 자기 자료 붙이기
+    type: TOOL
+    tool: attachByKey
+    clear:
+      - verifyItems
+    with:
+      items: ${state.verifyTargets}
+      wrap: target
+      attach:
+        - as: previous
+          list: ${state.verificationAll:}
+          field: id
+          patterns: [ '{key}', '{key}-*', '발견-{key}-*' ]
+        - as: line_results
+          list: ${state.scenarioRecords:}
+          field: id
+          patterns: [ '{key}', '{key}-*' ]
+        - as: prepared
+          list: ${state.testWritesBefore.prepared:}
+          field: item
+        - as: applied
+          list: ${state.testWritesBefore.applied:}
+          field: item
+    save: verifyItems
     next: step35
     onFailure: step163
 
   # 동작 검증은 행동 하나마다 짧은 호출로 차례로 돕니다(4.14.0). 한 대화가 모든 기준을 보면 라운드마다 앞 대화를 다시 읽어 끝 무렵에는 한 라운드가
   # 13만 토큰이 되고, 앞에서 정한 것을 놓쳐 맴돌았습니다. 테스트 서버의 DB와 브라우저는 하나라 sequential입니다.
-  # 앞 호출들의 답(${previous})으로 앞 호출이 만든 재료와 환경 문제를 압니다. 순서표 판정(line_results)은 행동 구분 없이 모두 넘기고, Agent가 자기 행동과 예시 것만 봅니다.
+  # 앞 호출들의 답(${previous})으로 앞 호출이 만든 재료와 환경 문제를 압니다. 뒤 호출이 쓰는 칸만 남깁니다(previousFields). 그 밖의 자료는 step239가 붙인 그 항목의 것만 받습니다.
   # 설계서와 요구 명세는 내용이 아니라 파일 경로로 넘기고 Agent가 필요한 곳만 읽습니다.
   # 한 호출이라도 실패하면 거기서 멈추고 step163으로 갑니다(검증 중 적어 둔 결과만 건짐).
   - id: step35
-    name: 13-4-동작 검증(행동별)
+    name: 13-5-동작 검증(행동별)
     type: AGENT
     agent: sm-verifier-agent
-    forEach: ${state.verifyTargets}
+    forEach: ${state.verifyItems}
     sequential: true
+    previousFields: [ scenarios.id, scenarios.result, scenarios.steps, environmentProblem ]
     clear:
       - verification
     with:
@@ -2981,14 +3018,14 @@ steps:
       revision: ${state.projectRevision.revision:}
       requirement_file: ${input}/${state.now}/01.customer_requirement.md
       design_file: ${input}/${state.now}/03-1.design.json
-      target: ${item}
+      target: ${item.target}
       history: ${decisions:}
-      previous: ${state.verificationAll:}
+      previous: ${item.previous}
       changes: ${state.workChanges.summary:}
-      line_results: ${state.scenarioRecords:}
+      line_results: ${item.line_results}
       earlier: ${previous}
-      prepared: ${state.testWritesBefore.prepared:}
-      applied: ${state.testWritesBefore.applied:}
+      prepared: ${item.prepared}
+      applied: ${item.applied}
       replay_file: ${input}/${state.now}/test-writes.json
       records_file: ${input}/${state.now}/verification-records.json
     save: verifyAnswers
@@ -2999,7 +3036,7 @@ steps:
   # 행동으로 나눌 수 없는 것(사람이 알린 오류, 회귀 테스트 대상, 코드 확인에서 찾은 것, 환경 문제)을 한 번 봅니다.
   # 알릴 것이 없으면 빈 목록으로 바로 답합니다. 실패해도 행동별 답은 남기고 이어 갑니다.
   - id: step174
-    name: 13-5-동작 검증(나머지)
+    name: 13-6-동작 검증(나머지)
     type: AGENT
     agent: sm-verifier-agent
     with:
@@ -3026,7 +3063,7 @@ steps:
 
   # 행동별 답의 scenarios와 나머지의 scenarios를 한 목록으로 잇습니다. 결과 누적(step62)이 이 목록을 받습니다.
   - id: step175
-    name: 13-6-동작 검증 답 잇기
+    name: 13-7-동작 검증 답 잇기
     type: TOOL
     tool: joinLists
     with:
@@ -3045,7 +3082,7 @@ steps:
   # 이번에 만든 행동은 이번 기록으로 바뀌고, 이번에 만들지 않은 행동의 지난 기록은 그대로 둡니다. 실패한 쓰기는 기록에 없습니다.
   # 이 step이 실패해도 검증은 이어 갑니다.
   - id: step178
-    name: 13-7-이번 회차 확인용 재료를 지난 기록과 합쳐 저장
+    name: 13-8-이번 회차 확인용 재료를 지난 기록과 합쳐 저장
     type: TOOL
     tool: saveTestServerWrites
     with:
@@ -4648,7 +4685,8 @@ state:
   testWritesBefore: 지난 회차 재료 기록과 지금 적용된 재료({prepared, applied, recordProblem}, step176). prepared는 작업 폴더의 test-writes.json 내용(없으면 빈 목록)
   expectedExamples: 요구 명세 행동의 예시를 한 목록으로 편 것(step182). 판정 없는 기준 채우기(step184)가 씀
   regressionTargets: 영향도 판정이 '회귀만'으로 낸 후보를 행동 모양으로 바꾼 확인 대상(step185). {id(회귀-후보ID), kind(회귀), candidate, title, check, evidence, brief}. 판정 없는 회귀 대상 채우기(step187)가 씀
-  verifyTargets: 동작 검증(행동별) forEach가 도는 목록. 요구 명세의 행동 뒤에 회귀 대상을 이은 것(step186)
+  verifyTargets: 동작 검증(행동별) 대상 목록. 요구 명세의 행동 뒤에 회귀 대상을 이은 것(step186)
+  verifyItems: verifyTargets에 항목마다 자기 자료를 붙인 것({id, target, previous, line_results, prepared, applied}, step239). step35 forEach가 돈다
   autoFix: 자동 수정(step34)이 돌려준 답
   verificationRecords: 검증 Agent가 확인할 때마다 적어 둔 결과(step163, takeRecords)
   reviewTargets: 이번 회차에 PASS로 판정된 기준(step169. 지난 회차에서 넘어온 PASS는 뺌)

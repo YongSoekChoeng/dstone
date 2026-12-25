@@ -218,6 +218,11 @@
            , #{arrivedFrom, jdbcType=VARCHAR}, #{arrivedVia, jdbcType=VARCHAR})
     </insert>
 
+    <!-- 실행 기록에 지금까지 쌓인 줄 수 -->
+    <select id="countHistory" parameterType="string" resultType="long">
+        SELECT COUNT(*) FROM AI_WORKFLOW_EXECUTION_STEP_HISTORY WHERE EXECUTION_ID = #{value}
+    </select>
+
     <!-- 실행 한 건의 스텝 기록 전부(실행한 순서대로) -->
     <select id="selectHistoryList" parameterType="string" resultType="java.util.LinkedHashMap">
         SELECT STEP_ID AS "stepId"

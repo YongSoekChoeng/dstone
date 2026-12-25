@@ -85,6 +85,32 @@ public class DataTool {
 
 	/**
 	 * <pre>
+	 * 목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙입니다(DataLogic.attachByKey).
+	 * forEach로 항목을 하나씩 맡길 때, 반복마다 자료 전체가 아니라 자기 것만 넘기려는 것입니다.
+	 *
+	 * YAML 예: 항목마다 지난 결과에서 자기 것만 붙여 반복에 넘긴다(with에서는 ${item.target}, ${item.history}로 읽음)
+	 *   tool: attachByKey
+	 *   with:
+	 *     items: ${state.targets}
+	 *     wrap: target
+	 *     attach:
+	 *       - { as: history, list: "${state.allResults:}", field: id, patterns: ["{key}", "{key}-*"] }
+	 *   save: targetsWithHistory
+	 * </pre>
+	 */
+	@ReplaySafe
+	@Tool(description = "items의 항목마다, attach에 적은 다른 목록에서 그 항목의 것만 골라 붙여 돌려준다. 결과 항목은 {idField: 항목 id, wrap: 원래 항목, as마다: 고른 목록}이고 맞는 것이 없으면 빈 목록이다. "
+		+ "attach마다 as(붙일 이름), list(고를 목록), field(견줄 칸, a.b처럼 안쪽도 됨), patterns({key}는 항목 id, *는 아무 글자. 비우면 {key})를 적는다.")
+	public List<Object> attachByKey(
+			@ToolParam(required = false, description = "자료를 붙일 항목 목록") List<Object> items,
+			@ToolParam(required = false, description = "항목에서 id를 읽을 칸(비우면 id)") String idField,
+			@ToolParam(required = false, description = "원래 항목을 담을 이름(비우면 item)") String wrap,
+			@ToolParam(description = "붙일 것 목록") List<Map<String, Object>> attach) {
+		return DataLogic.attachByKey(items, idField, wrap, attach);
+	}
+
+	/**
+	 * <pre>
 	 * 값(목록이면 그 항목들, 하나면 그 값)에 expected와 같은 것이 있는지 봅니다. 있으면 true, 없으면 false입니다.
 	 * 없는 것도 정상 결과라서 실패로 돌려주지 않습니다. TOOL step은 이 값을 routes로 받아 갈 곳을 나눕니다.
 	 *

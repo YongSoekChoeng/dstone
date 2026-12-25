@@ -44,6 +44,7 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowContext;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
 import net.dstone.ai.runtime.workflow.file.FileAccessRule;
+import net.dstone.ai.runtime.workflow.file.WorkFlowFileBackups;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileEntry;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileStore;
 import net.dstone.common.annotation.NoAspectLog;
@@ -78,6 +79,8 @@ public class WorkFlowExecutionService extends BaseService {
 	private DefinitionSets definitionSets;
 	@Autowired
 	private WorkFlowFileStore fileStore;
+	@Autowired
+	private WorkFlowFileBackups fileBackups;
 	@Autowired
 	private WorkFlowThreadPools threadPools;
 	@Autowired
@@ -404,7 +407,8 @@ public class WorkFlowExecutionService extends BaseService {
 	 * false면 그대로 두는데, 다시 돌 때 경로가 달라지면 예전 값을 읽을 수 있습니다(rewindPoint()의 warnings).
 	 * 어느 쪽이든 그 구간의 아직 쓰지 않은 승인 결정은 지웁니다.
 	 * 그 구간의 step이 새로 만든 파일(산출물)은 실제로 지우고, 비게 된 폴더도 지웁니다(rewindPoint()의 deleteFiles).
-	 * 원래 있던 파일을 고친 것은 지우지도 되돌리지도 않습니다(keptFiles). 그 구간의 step 파일 기록도 지웁니다.
+	 * 그 구간의 step이 고치거나 지운 파일은 구간에서 가장 먼저 담은 "쓰기 전 내용"으로 되돌립니다(restoredFiles, WorkFlowFileBackups).
+	 * 담지 못한 파일과 step이 쓴 뒤 다른 곳에서 바뀐 파일은 그대로 두고 warnings에 이유를 남깁니다. 그 구간의 step 파일 기록도 지웁니다.
 	 * 실행 기록(step history)은 지우지 않고, 다시 돈 step이 그 뒤에 이어 붙습니다.
 	 * resume()처럼 끝날 때까지 기다리지 않습니다.
 	 * </pre>
@@ -482,7 +486,26 @@ public class WorkFlowExecutionService extends BaseService {
 			this.executionStore.update(execution.failed("되감기를 저장하지 못했습니다: " + e.getMessage()));
 			throw e;
 		}
+		// 지울 것을 고른 뒤에 지우고 되돌립니다. 지우고 비게 된 폴더는 되돌릴 때 다시 만듭니다.
+		WorkFlowFileBackups.Plan plan = null;
+		try {
+			plan = this.fileBackups.plan(executionId, start);
+		} catch (RuntimeException e) {
+			this.warn("실행[" + executionId + "] 재실행: 쓰기 전 내용 기록을 읽지 못해 파일을 되돌리지 않습니다 - " + e.getMessage());
+		}
 		List<String> deleted = this.deleteFiles(executionId, point.deleteFiles());
+		List<String> restored = new ArrayList<>();
+		if (plan != null) {
+			restored = this.fileBackups.restore(executionId, plan);
+			List<String> done = new ArrayList<>(plan.unchanged());
+			done.addAll(restored);
+			done.addAll(deleted);
+			try {
+				this.fileBackups.forget(executionId, start, done);
+			} catch (RuntimeException e) {
+				this.warn("실행[" + executionId + "] 재실행: 되돌린 파일의 기록을 지우지 못했습니다 - " + e.getMessage());
+			}
+		}
 		try {
 			this.fileStore.deleteSteps(executionId, point.steps(), point.since());
 		} catch (RuntimeException e) {
@@ -492,7 +515,7 @@ public class WorkFlowExecutionService extends BaseService {
 		this.info("workflow[" + workflow.id() + "] 실행[" + executionId + "]을 step[" + point.fromStep() + "]으로 되돌려 다시 돌립니다"
 			+ (clearState ? "(지운 state: " + point.savedNames() + ")" : "(state는 그대로 둡니다)")
 			+ (changesSet ? " - 정의 묶음 " + execution.definitionSetId() + " -> " + set.id() + "(버전 " + workflow.version() + ")" : "")
-			+ " - 지운 파일 " + deleted.size() + "개: " + deleted);
+			+ " - 지운 파일 " + deleted.size() + "개: " + deleted + ", 되돌린 파일 " + restored.size() + "개: " + restored);
 		this.enqueue(workflow, rewound, false);
 		return this.afterEnqueue(executionId);
 	}
@@ -505,7 +528,7 @@ public class WorkFlowExecutionService extends BaseService {
 	 * 다만 지금 기다리는 승인 step으로 되돌리면 그 승인 하나만 구간입니다(그 뒤에 돈 step의 결과와 파일 기록은 그대로 둡니다).
 	 * (forEach step은 "step17[0]", "step17[1]"처럼 여러 줄이라, 마지막으로 이어진 줄 묶음의 첫 줄부터입니다.)
 	 * 막는 경우: 실행 중이거나 대기 중, 기록에 없는 step, 쓸 정의에 없는 step, 지금 정의로 바꿀 때 step 종류가 다른 것.
-	 * 알리는 경우: 그 구간에서 처음 저장한 state가 남아 있음, 앞 step도 저장한 state를 구간에서 다시 저장함(지우지 않음), 그 구간의 step이 쓴 파일, 지금 정의가 실행의 정의와 다름,
+	 * 알리는 경우: 그 구간에서 처음 저장한 state가 남아 있음, 앞 step도 저장한 state를 구간에서 다시 저장함(지우지 않음), 그 구간의 step이 쓴 파일(지움·되돌림·못 되돌림), 지금 정의가 실행의 정의와 다름,
 	 *             구간의 step 중 쓸 정의에 없는 것(그 step이 저장한 이름은 알 수 없음),
 	 *             지금 정의로 바꿀 때 새로 생긴 state 이름(앞에서 저장되지 않아 비어 있음).
 	 * </pre>
@@ -637,7 +660,7 @@ public class WorkFlowExecutionService extends BaseService {
 			warnings.add("예전 결정에는 실행 기록의 위치가 없어 시각으로 구간을 가렸습니다. 지워지는 결정이 맞는지 확인하십시오.");
 		}
 
-		// 4) 그 구간의 step이 쓴 파일. 새로 만든 파일은 지우고, 원래 있던 파일을 고친 것은 그대로 둡니다.
+		// 4) 그 구간의 step이 쓴 파일 기록. 새로 만든 파일은 지우고, 나머지는 일단 그대로 두는 것으로 봅니다(되돌릴 것은 5에서 뺍니다).
 		List<String> deleteFiles = new ArrayList<>();
 		List<String> keptFiles = new ArrayList<>();
 		List<WorkFlowFileEntry> fileEntries = this.fileStore.list(execution.executionId());
@@ -659,13 +682,45 @@ public class WorkFlowExecutionService extends BaseService {
 				keptFiles.add(entry.path());
 			}
 		}
+		// 5) 쓰기 전 내용을 담아 둔 파일은 되돌립니다. 여기서 되돌릴 것은 keptFiles에서 빼고, 없던 파일은 지우는 쪽에 둡니다.
+		List<String> restoredFiles = new ArrayList<>();
+		List<String> notRestored = new ArrayList<>();
+		try {
+			WorkFlowFileBackups.Plan plan = this.fileBackups.plan(execution.executionId(), start);
+			for (String path : plan.restore().keySet()) {
+				restoredFiles.add(path);
+				deleteFiles.remove(path);
+				keptFiles.remove(path);
+			}
+			for (String path : plan.delete()) {
+				if (!deleteFiles.contains(path)) {
+					deleteFiles.add(path);
+				}
+				keptFiles.remove(path);
+			}
+			for (String path : plan.unchanged()) {
+				keptFiles.remove(path);
+			}
+			for (Map.Entry<String, String> problem : plan.problems().entrySet()) {
+				if (!deleteFiles.contains(problem.getKey())) {
+					notRestored.add("복원 못 함: " + problem.getKey() + ", " + problem.getValue());
+				}
+			}
+		} catch (RuntimeException e) {
+			this.warn("실행[" + execution.executionId() + "] 되감기 미리보기: 쓰기 전 내용 기록을 읽지 못했습니다 - " + e.getMessage());
+			notRestored.add("쓰기 전 내용 기록을 읽지 못해 파일을 원래대로 되돌리지 않습니다.");
+		}
 		if (!deleteFiles.isEmpty()) {
 			warnings.add("이 구간의 step이 새로 만든 파일 " + deleteFiles.size() + "개를 지웁니다(파일이 지워진 뒤 빈 폴더도 지웁니다).");
 		}
-		if (!keptFiles.isEmpty()) {
-			warnings.add("이 구간의 step이 쓴 파일 " + keptFiles.size() + "개는 지우지 않습니다. 원래 있던 파일이나 구간 앞에서 만든 파일을 고친 것이거나, "
-				+ "기록이 오래되어 새로 만든 것인지 알 수 없는 파일입니다. 원래대로 돌아가지도 않으므로, 고친 파일을 다시 고치는 step은 원문을 찾지 못해 실패할 수 있습니다.");
+		if (!restoredFiles.isEmpty()) {
+			warnings.add("이 구간의 step이 고치거나 지운 파일 " + restoredFiles.size() + "개를 쓰기 전 내용으로 되돌립니다.");
 		}
+		if (!keptFiles.isEmpty()) {
+			warnings.add("이 구간의 step이 쓴 파일 " + keptFiles.size() + "개는 지우지도 되돌리지도 않습니다. 쓰기 전 내용이 없거나(예전 실행 등) 되돌리지 못하는 파일이라, "
+				+ "고친 파일을 다시 고치는 step은 원문을 찾지 못해 실패할 수 있습니다.");
+		}
+		warnings.addAll(notRestored);
 
 		if (before == null) {
 			String pinned = this.pinnedWarning(execution, workflow);
@@ -681,7 +736,7 @@ public class WorkFlowExecutionService extends BaseService {
 			}
 		}
 		StepDefinition step = definitionSteps.get(index);
-		return new RewindPoint(fromStep, step.type().name(), index, true, null, rangeSteps, savedNames, deleteFiles, keptFiles, droppedDecisions, warnings, since);
+		return new RewindPoint(fromStep, step.type().name(), index, true, null, rangeSteps, savedNames, deleteFiles, restoredFiles, keptFiles, droppedDecisions, warnings, since);
 	}
 
 	/**

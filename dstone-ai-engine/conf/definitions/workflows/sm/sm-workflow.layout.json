@@ -392,6 +392,10 @@
       "x" : 2586,
       "y" : 1774
     },
+    "step239" : {
+      "x" : 2586,
+      "y" : 1860
+    },
     "step35" : {
       "x" : 2586,
       "y" : 2204
@@ -1424,6 +1428,13 @@
     "step186|onFailure|" : [ {
       "x" : 2850,
       "y" : 1799
+    }, {
+      "x" : 2850,
+      "y" : 227
+    } ],
+    "step239|onFailure|" : [ {
+      "x" : 2850,
+      "y" : 1885
     }, {
       "x" : 2850,
       "y" : 227
@@ -2754,6 +2765,14 @@
       "source" : "right",
       "target" : "left"
     },
+    "step239|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step239|onFailure|" : {
+      "source" : "right",
+      "target" : "left"
+    },
     "step35|next|" : {
       "source" : "out",
       "target" : "in"
@@ -3266,7 +3285,7 @@
   }, {
     "title" : "[개발자] 동작 검증",
     "color" : "blue",
-    "steps" : [ "step176", "step185", "step186", "step35", "step174", "step175", "step178" ]
+    "steps" : [ "step176", "step185", "step186", "step239", "step35", "step174", "step175", "step178" ]
   }, {
     "title" : "[개발자] 판정 정리",
     "color" : "blue",

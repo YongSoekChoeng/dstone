@@ -143,7 +143,7 @@ public class WorkFlowRewindTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 되돌리면_구간의_step이_새로_만든_파일과_빈_폴더를_지우고_고친_파일은_남긴다() throws Exception {
+	void 되돌리면_구간의_step이_새로_만든_파일과_빈_폴더를_지우고_고친_파일은_되돌린다() throws Exception {
 		File source = this.workDir.resolve("a.txt").toFile();
 		Files.write(source.toPath(), "hello world\n".getBytes(StandardCharsets.UTF_8));
 		File reportDir = this.workDir.resolve("run1/out").toFile();
@@ -156,7 +156,9 @@ public class WorkFlowRewindTest extends WorkflowTestBase {
 
 		RewindPoint point = this.workFlowExecutionService.rewindPoint(done, "apply");
 		assertThat(point.deleteFiles()).containsExactly(path(report));
-		assertThat(point.keptFiles()).containsExactly(path(source));
+		// 고친 원본은 쓰기 전 내용으로 되돌립니다(WorkFlowRewindRestoreTest).
+		assertThat(point.restoredFiles()).containsExactly(path(source));
+		assertThat(point.keptFiles()).isEmpty();
 
 		// 다시 돌 때는 다른 곳에 보고서를 쓰게 해서, 지운 파일이 다시 생기지 않게 합니다.
 		this.changeInput(done, this.json(this.editReportInput(source, report2)));

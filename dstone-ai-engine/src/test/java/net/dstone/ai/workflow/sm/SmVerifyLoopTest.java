@@ -159,6 +159,8 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step185").step("step186");
 		assertThat((List<?>) flow.state("regressionTargets")).isEmpty();
 		assertThat((List<?>) flow.state("verifyTargets")).hasSize(2);
+		flow.step("step239");
+		assertThat((List<?>) flow.state("verifyItems")).hasSize(2);
 		flow.step("step35");
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(2);
 		assertThat(flow.currentStepId()).isEqualTo("step174");
@@ -181,6 +183,44 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step62");
 		flow.step("step62");
 		assertThat(((List<?>) flow.state("verificationAll"))).hasSize(2);
+	}
+
+	/**
+	 * <pre>
+	 * 행동별 호출은 지난 결과·순서표 판정·지난 회차 재료를 자기 것만 받고, 앞 호출의 답은 뒤 호출이 쓰는 칸만 받는지 봅니다(4.34.0).
+	 * </pre>
+	 */
+	@Test
+	void 행동별_호출은_자기_자료만_받는다() throws Exception {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
+		Files.writeString(runDir.resolve("03-1.design.json"), "# 설계서\n", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step185");
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-1", "check", "첫째 확인"), Map.of("id", "B-10", "check", "열째 확인"))));
+		flow.put("verificationAll", List.of(
+			Map.of("id", "B-1", "result", "FAIL", "evidence", "MARK_PREV_ONE"),
+			Map.of("id", "B-1-예2", "result", "PASS", "evidence", "MARK_PREV_EXAMPLE"),
+			Map.of("id", "발견-B-1-1", "result", "FAIL", "evidence", "MARK_PREV_FOUND"),
+			Map.of("id", "B-10", "result", "PASS", "evidence", "MARK_PREV_TEN")));
+		flow.put("scenarioRecords", List.of(Map.of("id", "B-10", "result", "PASS", "evidence", "MARK_LINE_TEN")));
+		flow.put("testWritesBefore", Map.of("prepared", List.of(
+			Map.of("item", "B-1", "kind", "read", "sql", "MARK_PREPARED_ONE"),
+			Map.of("item", "B-10", "kind", "read", "sql", "MARK_PREPARED_TEN")), "applied", List.of()));
+		this.chatModel.answer(
+			"{\"scenarios\":[{\"id\":\"B-1\",\"task\":\"B-1\",\"result\":\"PASS\",\"steps\":\"MARK_STEPS\",\"evidence\":\"MARK_EVIDENCE\",\"observed\":\"화면\"}]}",
+			"{\"scenarios\":[]}");
+
+		flow.step("step185").step("step186").step("step239").step("step35");
+
+		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(2);
+		String first = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
+		assertThat(first).contains("MARK_PREV_ONE", "MARK_PREV_EXAMPLE", "MARK_PREV_FOUND", "MARK_PREPARED_ONE")
+			.doesNotContain("MARK_PREV_TEN", "MARK_LINE_TEN", "MARK_PREPARED_TEN");
+		String second = ScriptedChatModel.textOf(this.chatModel.prompts().get(1));
+		assertThat(second).contains("MARK_PREV_TEN", "MARK_LINE_TEN", "MARK_PREPARED_TEN", "MARK_STEPS")
+			.doesNotContain("MARK_PREV_ONE", "MARK_PREPARED_ONE", "MARK_EVIDENCE");
 	}
 
 	/** 영향도 판정 기록(step166의 모양) 하나입니다. */
@@ -232,7 +272,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step186");
 		assertThat((List<?>) flow.state("verifyTargets")).hasSize(3);
 
-		flow.step("step35");
+		flow.step("step239").step("step35");
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(3);
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("회귀-C-01").contains("OrderController");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(2))).contains("회귀-C-03");

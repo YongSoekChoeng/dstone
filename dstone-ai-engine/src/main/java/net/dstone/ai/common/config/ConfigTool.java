@@ -31,6 +31,7 @@ import net.dstone.ai.common.annotation.ToolCategory;
 import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.definition.agent.AgentDefinition;
 import net.dstone.ai.runtime.tool.ToolCallGate;
+import net.dstone.ai.runtime.workflow.file.WorkFlowFileBackups;
 import net.dstone.ai.runtime.workflow.file.WorkFlowFileRecorder;
 import net.dstone.common.config.ConfigProperty;
 import net.dstone.common.core.BaseObject;
@@ -422,7 +423,14 @@ public class ConfigTool extends BaseObject {
 			}
 			// 쓰는 Tool이면 부르기 전에 없던 파일을 봐 둡니다. 재실행 때 이 실행이 새로 만든 파일만 지우기 위해서입니다.
 			List<String> missingBefore = this.fileRecorder.missingBefore(this.delegate.getToolDefinition().name(), toolInput, toolContext);
-			String result = this.toolCallGate.invoke(this.delegate.getToolDefinition().name(), toolInput, toolContext, this.delegate);
+			// 쓸 파일의 지금 내용을 담아 둡니다(되감기가 되돌릴 때 씁니다). Tool이 도중에 실패해도 바뀐 것은 남겨야 해서 finally로 마무리합니다.
+			WorkFlowFileBackups.Capture capture = this.fileRecorder.backupBefore(this.delegate.getToolDefinition().name(), toolInput, toolContext);
+			String result;
+			try {
+				result = this.toolCallGate.invoke(this.delegate.getToolDefinition().name(), toolInput, toolContext, this.delegate);
+			} finally {
+				this.fileRecorder.backupAfter(capture);
+			}
 			// Workflow step에서 부른 파일 Tool이면 어떤 파일을 읽고 썼는지 남깁니다(자르기 전의 답으로 성공 여부를 봅니다).
 			this.fileRecorder.record(this.delegate.getToolDefinition().name(), toolInput, result, toolContext, missingBefore);
 			return this.limit(result);

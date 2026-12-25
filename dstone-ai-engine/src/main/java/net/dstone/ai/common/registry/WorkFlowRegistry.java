@@ -509,6 +509,9 @@ public class WorkFlowRegistry extends BaseObject {
 		if (StepDefinition.idFieldOf(step) != null && StringUtil.isEmpty(StepDefinition.forEachOf(step))) {
 			throw this.error(definition, step, "idField는 forEach가 있는 step에서만 씁니다.");
 		}
+		if (StepDefinition.previousFieldsOf(step) != null && !StepDefinition.sequentialOf(step)) {
+			throw this.error(definition, step, "previousFields는 sequential: true인 forEach step에서만 씁니다.");
+		}
 		ForEachDependsOn dependsOn = StepDefinition.dependsOnOf(step);
 		if (dependsOn != null) {
 			if (!StepDefinition.sequentialOf(step)) {

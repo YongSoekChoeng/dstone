@@ -701,7 +701,7 @@ public class WorkFlowExecutor extends BaseObject {
 				Map<String, Object> variables = new HashMap<>();
 				variables.put(itemKey, items.get(i));
 				// 앞 반복들의 결과를 복사해 넘깁니다(이번 반복이 도는 동안 목록이 바뀌지 않게).
-				variables.put(Constants.WorkFlow.PREVIOUS_VARIABLE_KEY, new ArrayList<Object>(outputs));
+				variables.put(Constants.WorkFlow.PREVIOUS_VARIABLE_KEY, PreviousProjection.keep(outputs, StepDefinition.previousFieldsOf(step)));
 				future = this.startIteration(step, execution, variables, i);
 			} else {
 				future = futures.get(i);

@@ -414,6 +414,12 @@ public class WorkFlowExecutionStore extends BaseDao {
 		this.sqlSessionCommon.insert(NS + "insertHistory", param);
 	}
 
+	/** 실행 기록에 지금까지 쌓인 줄 수입니다. @param executionId 실행 id */
+	public int countHistory(String executionId) {
+		Long count = this.sqlSessionCommon.selectOne(NS + "countHistory", executionId);
+		return count == null ? 0 : count.intValue();
+	}
+
 	/** 실행 한 건의 스텝 이력을 전부 조회합니다. @param executionId 이력을 조회할 실행의 id입니다. */
 	public List<StepHistoryEntry> findHistory(String executionId) {
 		List<Map<String, Object>> rows = this.sqlSessionCommon.selectList(NS + "selectHistoryList", executionId);

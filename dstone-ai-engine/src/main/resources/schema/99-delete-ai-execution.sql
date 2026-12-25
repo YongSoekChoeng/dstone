@@ -8,7 +8,7 @@ Workflow 실행 데이터 삭제 (dstone_ai 데이터베이스에서 실행)
   psql -h localhost -U dstone_ai -d dstone_ai -v ON_ERROR_STOP=1 -f 99-delete-ai-execution.sql
 
 지우는 것
-  AI_WORKFLOW_EXECUTION과 step 기록·파일 목록·지표, AI_SM_RUN, AI_SM_ASSIST_MESSAGE(그 실행에서 오간 대화)
+  AI_WORKFLOW_EXECUTION과 step 기록·파일 목록·쓰기 전 내용·지표, AI_SM_RUN, AI_SM_ASSIST_MESSAGE(그 실행에서 오간 대화)
   v_request_id로 지울 때는 현업요청 검토 화면의 도우미 대화(AI_SM_ASSIST_MESSAGE 중 EXECUTION_ID가 '')도 지운다
 되돌리는 것
   본 실행(설계·개발)이 하나도 남지 않은 업무 요청은 상태를 확정(CONFIRMED)으로 되돌리고 이력을 남긴다.
@@ -86,6 +86,10 @@ BEGIN
     DELETE FROM AI_WORKFLOW_EXECUTION_METRIC WHERE EXECUTION_ID = ANY (v_ids);
     GET DIAGNOSTICS v_count = ROW_COUNT;
     RAISE NOTICE 'AI_WORKFLOW_EXECUTION_METRIC       : %', v_count;
+
+    DELETE FROM AI_WORKFLOW_EXECUTION_FILE_BACKUP WHERE EXECUTION_ID = ANY (v_ids);
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RAISE NOTICE 'AI_WORKFLOW_EXECUTION_FILE_BACKUP  : %', v_count;
 
     DELETE FROM AI_WORKFLOW_EXECUTION_FILE WHERE EXECUTION_ID = ANY (v_ids);
     GET DIAGNOSTICS v_count = ROW_COUNT;
