@@ -1,4 +1,4 @@
-// conf/definitions/agents/{sm,common}/*.md 사본. 12.dstone-ai-engine-sm-workflow.html의 Agent 상세 팝업이 읽는다. Agent 정의를 고치면 다시 뽑는다(gen_agent_defs.py).
+// conf/definitions/agents/{sm,common}/*.md 사본. Z01.dstone-ai-engine-sm-workflow.html의 Agent 상세 팝업이 읽는다. Agent 정의를 고치면 다시 뽑는다(gen_agent_defs.py).
 window.SM_AGENT_DEFS = {
  "document-revise-agent": {
   "path": "conf/definitions/agents/common/document-revise-agent.md",

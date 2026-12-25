@@ -128,7 +128,7 @@
 | 8 | provider·모델·추론 | 측정 | 결정마다 | D1~D3 결정 전 하지 않음 |
 | 9 | `knowledgeSearch` 지연, 사람 대기 | 분석 | 없음 | 보고만 |
 
-작업이 끝날 때마다 이 문서의 진행 기록, `ai-engine-tuning.md`(측정값), `ai-engine-features.md`(새 엔진 기능), `docs/05.dstone-ai-engine/14.definition-api-operations.html`(키·Tool·API)을 고친다. sm-workflow를 바꾸면 `12.dstone-ai-engine-sm-workflow.html`도 고친다.
+작업이 끝날 때마다 이 문서의 진행 기록, `ai-engine-tuning.md`(측정값), `ai-engine-features.md`(새 엔진 기능), `docs/05.dstone-ai-engine/14.definition-api-operations.html`(키·Tool·API)을 고친다. sm-workflow를 바꾸면 `Z01.dstone-ai-engine-sm-workflow.html`도 고친다.
 
 ## 5. 상세 설계
 

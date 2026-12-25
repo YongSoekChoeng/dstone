@@ -120,7 +120,7 @@
    - 앞에: "테스트 시나리오에 SQL 준비 줄이 있으면 그 줄이 정한 대로 만든다." 
    - 헤더 주석 2026-12-21 단락에 한 줄 덧붙인다.
 5. `sm-auto-fix-agent`는 바꾸지 않는다(Skill 문장만 바뀜. 2.12.1 주석으로 충분).
-6. 문서: `docs/05.dstone-ai-engine/13.sm-workflow-node-guide.html`(버전·Tool·줄 실행 입력 kind), `12.dstone-ai-engine-sm-workflow.html`(step154 카드 입력에 kind, 버전), `assets/sm-agent-defs.js`(바뀐 Agent 사본 갱신: 파일 안 JSON의 text를 정의 파일 그대로), `14…`의 sm-workflow 버전 표기가 있으면 맞춘다. 이 문서의 "2단계 측정" 절에 결과.
+6. 문서: `docs/05.dstone-ai-engine/13.sm-workflow-node-guide.html`(버전·Tool·줄 실행 입력 kind), `Z01.dstone-ai-engine-sm-workflow.html`(step154 카드 입력에 kind, 버전), `assets/sm-agent-defs.js`(바뀐 Agent 사본 갱신: 파일 안 JSON의 text를 정의 파일 그대로), `14…`의 sm-workflow 버전 표기가 있으면 맞춘다. 이 문서의 "2단계 측정" 절에 결과.
 
 ### 지킬 것 (구현자)
 

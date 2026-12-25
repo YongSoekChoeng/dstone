@@ -13,7 +13,7 @@
 <h2><a href="00.index.html">dstone-ai-engine 이해 가이드</a></h2>
 <input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
 <div id="hits"></div>
-<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li><li><a href="Z01.dstone-ai-engine-sm-workflow.html">Z01 sm-workflow 개발자 가이드</a></li><li><a href="Z02.dstone-ai-engine-finding-remediation-workflow.html">Z02 finding-remediation-workflow 개발자 가이드</a></li></ol>
 </nav>
 <main>
 <h1>04 핵심 기능 실행 흐름</h1>
@@ -531,7 +531,7 @@ steps:
   R --&gt; M["사람용 *.md"]
   H["도우미 [반영]"] --&gt; J</pre></div>
 <p>그린 문서는 사람도 Agent도 고치지 않습니다. 고친 내용이 다음 그리기에서 사라지기 때문입니다. 설계 뒤에는 <code>checkDdlInserts</code>가 초기 데이터 INSERT에 필수 칸이 빠졌는지 개발 DB의 구조로 확인합니다.</p>
-<p>step별 상세 지도는 <a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a>에 있습니다. 확인 순서표를 개발 뒤에 한 줄씩 돌리는 일은 sm-workflow의 동작 검증 구간이 <code>sequential</code> forEach로 합니다.</p>
+<p>step별 상세 지도는 <a href="Z01.dstone-ai-engine-sm-workflow.html">Z01 sm-workflow 개발자 가이드</a>에 있습니다. 확인 순서표를 개발 뒤에 한 줄씩 돌리는 일은 sm-workflow의 동작 검증 구간이 <code>sequential</code> forEach로 합니다.</p>
 
 <h2 id="replay">9. step 재현테스트</h2>
 <p>지난 실행의 step 하나를 <b>당시 입력 그대로</b>, 지금 정의로 다시 돌립니다. 바깥을 바꾸지 않도록 <code>@ReplaySafe</code> Tool만 허용하고 파일은 사본에 씁니다.</p>

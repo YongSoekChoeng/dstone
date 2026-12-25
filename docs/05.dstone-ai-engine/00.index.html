@@ -13,7 +13,7 @@
 <h2><a href="00.index.html">dstone-ai-engine 이해 가이드</a></h2>
 <input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
 <div id="hits"></div>
-<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li><li><a href="Z01.dstone-ai-engine-sm-workflow.html">Z01 sm-workflow 개발자 가이드</a></li><li><a href="Z02.dstone-ai-engine-finding-remediation-workflow.html">Z02 finding-remediation-workflow 개발자 가이드</a></li></ol>
 </nav>
 <main>
 <h1>dstone-ai-engine 이해 가이드</h1>
@@ -70,10 +70,11 @@
 <h2 id="other">레퍼런스와 상세 해설</h2>
 <table>
 <tr><th>문서</th><th>언제 여는가</th></tr>
-<tr><td><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></td><td>운영 요청 처리 Workflow(요청 접수부터 개발완료 승인까지)의 구간별 step, 승인 선택지와 횟수 한도, state 사전, 서버 코드 경로, 진행 시나리오</td></tr>
 <tr><td><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></td><td>엔진 전체 구성, 서브 모듈별 기능, 정의 파일 키와 템플릿, REST API, <code>application.yml</code></td></tr>
 <tr><td><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></td><td>[실행]부터 종료까지 지나는 클래스와 순서</td></tr>
 <tr><td><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></td><td>필드·메소드 단위의 설명(소스를 따라 읽는 탭)과 업무 기준의 기능 설명서</td></tr>
+<tr><td><a href="Z01.dstone-ai-engine-sm-workflow.html">Z01 sm-workflow 개발자 가이드</a></td><td>운영 요청 처리 Workflow(요청 접수부터 개발완료 승인까지)의 구간별 step, 승인 선택지와 횟수 한도, state 사전, 서버 코드 경로, 진행 시나리오</td></tr>
+<tr><td><a href="Z02.dstone-ai-engine-finding-remediation-workflow.html">Z02 finding-remediation-workflow 개발자 가이드</a></td><td>검출 목록 일괄 조치 Workflow(점검 결과 변환부터 최종 승인까지)의 구간별 step, 판정 갈래와 승인 선택지, 되풀이 한도, state 사전, 서버 코드 경로, 진행 시나리오</td></tr>
 </table>
 
 <div class="pager"><span></span><a href="01.system-overview.html">01 시스템 개요 →</a></div>
