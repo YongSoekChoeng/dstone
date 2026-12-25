@@ -396,7 +396,8 @@ public class WorkFlowExecutionService extends BaseService {
 	 * latestDefinition이 true면 정의 묶음을 지금 것으로 바꿔 달고 다시 돕니다(그 뒤의 재개·되감기도 새 묶음입니다).
 	 * 실행 기록에 있는 step만 고를 수 있고, 돌고 있는 실행은 되돌릴 수 없습니다.
 	 *
-	 * clearState가 true면 그 step이 마지막으로 돈 자리부터 뒤에서 저장한 state 이름을 지우고 시작합니다.
+	 * clearState가 true면 그 step이 마지막으로 돈 자리부터 뒤에서 처음 저장한 state 이름을 지우고 시작합니다.
+	 * 앞 step도 저장한 이름은 지우지 않습니다(다시 도는 step이 읽을 값이 사라지지 않게).
 	 * false면 그대로 두는데, 다시 돌 때 경로가 달라지면 예전 값을 읽을 수 있습니다(rewindPoint()의 warnings).
 	 * 어느 쪽이든 그 구간의 아직 쓰지 않은 승인 결정은 지웁니다.
 	 * 그 구간의 step이 새로 만든 파일(산출물)은 실제로 지우고, 비게 된 폴더도 지웁니다(rewindPoint()의 deleteFiles).
@@ -407,7 +408,7 @@ public class WorkFlowExecutionService extends BaseService {
 	 *
 	 * @param executionId 되돌릴 실행의 id입니다.
 	 * @param fromStep    다시 시작할 step의 id입니다.
-	 * @param clearState  true면 그 구간에서 저장한 state 값을 지웁니다.
+	 * @param clearState  true면 그 구간에서 처음 저장한 state 값을 지웁니다.
 	 * @param latestDefinition true면 지금 정의로 다시 시작합니다.
 	 * @return QUEUED(대기열에 들어감)로 바뀐 실행 상태입니다.
 	 * @throws ResponseStatusException 되돌릴 수 없을 때(409), fromStep이 비었을 때(400)
@@ -490,7 +491,7 @@ public class WorkFlowExecutionService extends BaseService {
 	 * 다만 지금 기다리는 승인 step으로 되돌리면 그 승인 하나만 구간입니다(그 뒤에 돈 step의 결과와 파일 기록은 그대로 둡니다).
 	 * (forEach step은 "step17[0]", "step17[1]"처럼 여러 줄이라, 마지막으로 이어진 줄 묶음의 첫 줄부터입니다.)
 	 * 막는 경우: 실행 중이거나 대기 중, 기록에 없는 step, 쓸 정의에 없는 step, 지금 정의로 바꿀 때 step 종류가 다른 것.
-	 * 알리는 경우: 그 구간에서 저장한 state가 남아 있음, 그 구간의 step이 쓴 파일, 지금 정의가 실행의 정의와 다름,
+	 * 알리는 경우: 그 구간에서 처음 저장한 state가 남아 있음, 앞 step도 저장한 state를 구간에서 다시 저장함(지우지 않음), 그 구간의 step이 쓴 파일, 지금 정의가 실행의 정의와 다름,
 	 *             구간의 step 중 쓸 정의에 없는 것(그 step이 저장한 이름은 알 수 없음),
 	 *             지금 정의로 바꿀 때 새로 생긴 state 이름(앞에서 저장되지 않아 비어 있음).
 	 * </pre>
@@ -563,7 +564,7 @@ public class WorkFlowExecutionService extends BaseService {
 			}
 		}
 
-		// 3) 그 자리부터 기록 끝까지 돈 step들과, 그 step들이 저장해 지금 state에 남아 있는 이름을 모읍니다.
+		// 3) 그 자리부터 기록 끝까지 돈 step들과, 그 step들 때문에 state에 새로 생긴 이름을 모읍니다.
 		List<String> warnings = new ArrayList<>();
 		List<String> rangeSteps = new ArrayList<>();
 		for (int i = start; i < history.size(); i++) {
@@ -578,24 +579,40 @@ public class WorkFlowExecutionService extends BaseService {
 			rangeSteps.add(currentStepId);
 		}
 		Map<String, Object> state = WorkFlowContext.state(execution.context());
-		List<String> savedNames = new ArrayList<>();
+		// 구간 앞에서 돈 step이 저장한 이름입니다. 처음 그 step에 왔을 때도 있던 값이라, 구간의 step이 또 저장했어도 지우지 않습니다.
+		List<String> earlierNames = new ArrayList<>();
+		for (int i = 0; i < start; i++) {
+			String stepId = baseStepId(history.get(i).stepId());
+			addSavedNames(workflow.stepOf(stepId), state, earlierNames);
+			if (before != null) {
+				addSavedNames(before.stepOf(stepId), state, earlierNames);
+			}
+		}
+		List<String> rangeNames = new ArrayList<>();
 		List<String> unknownSteps = new ArrayList<>();
 		for (String stepId : rangeSteps) {
-			StepDefinition step = this.stepOf(definitionSteps, stepId);
+			StepDefinition step = workflow.stepOf(stepId);
 			if (step == null) {
 				unknownSteps.add(stepId);
 			} else {
-				addSavedNames(step, state, savedNames);
+				addSavedNames(step, state, rangeNames);
 			}
 			// 정의를 바꿀 때는 새 정의에서 사라진 step이 저장한 값도 지울 수 있게 옛 정의에서도 모읍니다.
-			StepDefinition old = before == null ? null : this.stepOf(before.steps(), stepId);
-			if (old != null) {
-				addSavedNames(old, state, savedNames);
+			if (before != null) {
+				addSavedNames(before.stepOf(stepId), state, rangeNames);
 			}
 		}
+		List<String> savedNames = new ArrayList<>(rangeNames);
+		savedNames.removeAll(earlierNames);
+		List<String> overwritten = new ArrayList<>(rangeNames);
+		overwritten.retainAll(earlierNames);
 		if (!savedNames.isEmpty()) {
-			warnings.add("step[" + fromStep + "]부터 뒤에서 저장한 값이 state에 남아 있습니다: " + String.join(", ", savedNames)
+			warnings.add("step[" + fromStep + "]부터 뒤에서 처음 저장한 값이 state에 남아 있습니다: " + String.join(", ", savedNames)
 				+ ". 지우지 않으면 다시 돌 때 경로가 달라질 경우 예전 값을 읽을 수 있습니다.");
+		}
+		if (!overwritten.isEmpty()) {
+			warnings.add("앞 step도 저장한 값은 지우지 않습니다: " + String.join(", ", overwritten)
+				+ ". 뒤에서 다시 저장한 값이 남아 있고, 그 앞의 값으로 되돌아가지는 않습니다.");
 		}
 		if (!unknownSteps.isEmpty()) {
 			warnings.add("step " + unknownSteps + "은 " + (latestDefinition ? "지금 정의" : "이 실행의 정의") + "에 없어"
@@ -649,8 +666,11 @@ public class WorkFlowExecutionService extends BaseService {
 		return new RewindPoint(fromStep, step.type().name(), index, true, null, rangeSteps, savedNames, deleteFiles, keptFiles, warnings, since);
 	}
 
-	/** step이 저장하는 이름 중 지금 state에 남아 있는 것을 모읍니다. */
+	/** step이 저장하는 이름 중 지금 state에 남아 있는 것을 모읍니다. step이 정의에 없으면(null) 아무것도 하지 않습니다. */
 	private static void addSavedNames(StepDefinition step, Map<String, Object> state, List<String> savedNames) {
+		if (step == null) {
+			return;
+		}
 		for (String name : step.output().values()) {
 			if (state.containsKey(name) && !savedNames.contains(name)) {
 				savedNames.add(name);

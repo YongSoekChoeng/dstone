@@ -39,7 +39,7 @@ import net.dstone.common.biz.BaseService;
  * 승인 화면이 "이 결정을 고르면 어떻게 되는지"와 "지금 몇 번째 승인인지"를 보여 줄 수 있게 계산합니다.
  * Workflow 정의(그래프)만 보고 계산하므로 어느 Workflow든 똑같이 씁니다. 정의 파일에 따로 적는 것은 없습니다.
  *
- * - routeOutcomes: 결정마다 다음에 만나는 승인, 그 사이에 일하는 AI step, 지난 실행에서 보통 걸린 시간
+ * - routeOutcomes: 결정마다 다음에 만나는 승인, 그 사이에 일할 수 있는 AI step, 지난 실행에서 걸린 시간
  * - approvalMap:   승인 step을 정의 순서대로 늘어놓고, 이 실행에서 몇 번 결정했는지 표시
  *
  * 그래프는 성공 길만 따라갑니다(next, next가 없으면 목록상 다음 step, routes가 있으면 모두, 횟수 한도의 over).
@@ -49,7 +49,9 @@ import net.dstone.common.biz.BaseService;
  *   1. 지금 승인에 다시 닿을 수 있으면 지금 승인(다시 작업한 뒤 돌아옴). 예외 길(수정 없음 등)보다 이것이 보통의 흐름입니다
  *   2. 아니면 지난 실행에서 그 결정 뒤 실제로 가장 자주 간 승인
  *   3. 기록이 없으면 가장 가까운 승인
- * AI가 할 일은 고른 승인까지 가는 가장 짧은 길 위의 AI step만 담습니다(예외 처리 길은 빼려는 것입니다).
+ * AI가 할 일은 고른 승인에 닿는 성공 길 모두의 AI step을 담습니다. 가장 짧은 길만 보면 조건에 따라 건너뛰는 갈림길로
+ * 오래 걸리는 step이 빠지기 때문입니다. 가장 짧은 길보다 많으면 일부만 돌 수 있다고(partial) 알립니다.
+ * 실패 길(onFailure)의 step은 여전히 담지 않습니다.
  * </pre>
  */
 @Service
@@ -61,8 +63,10 @@ public class ApprovalOutlookService extends BaseService {
 	private static final int MIN_SAMPLES = 2;
 	/** 계산해 둔 시간을 다시 쓰는 기간(밀리초) */
 	private static final long CACHE_MILLIS = 5L * 60L * 1000L;
-	/** AI step 이름은 이만큼만 담습니다(화면에 다 보이지 않으므로) */
-	private static final int MAX_AI_STEPS = 6;
+	/** 오래 걸린 편의 시간은 중앙값의 이 배수 이상이고 */
+	private static final int LONG_RATIO = 2;
+	/** 차이가 이만큼(분) 이상일 때만 따로 알립니다 */
+	private static final int LONG_GAP_MINUTES = 3;
 
 	@Autowired
 	private WorkFlowExecutionStore executionStore;
@@ -87,7 +91,7 @@ public class ApprovalOutlookService extends BaseService {
 		int currentIndex = this.indexOf(workflow, approval.id());
 		for (Map.Entry<String, String> route : approval.decisionRoutes().entrySet()) {
 			String key = minutesKey(approval.id(), route.getKey());
-			outcomes.put(route.getKey(), this.outcomeOf(workflow, approval.id(), currentIndex, route.getValue(), past.minutes.get(key), past.nextCounts.get(key)));
+			outcomes.put(route.getKey(), this.outcomeOf(workflow, approval.id(), currentIndex, route.getValue(), past.minutes.get(key), past.longMinutes.get(key), past.nextCounts.get(key)));
 		}
 		return outcomes;
 	}
@@ -121,20 +125,21 @@ public class ApprovalOutlookService extends BaseService {
 	}
 
 	/** 결정 하나의 흐름을 계산합니다. */
-	private RouteOutcome outcomeOf(WorkFlowDefinition workflow, String approvalId, int currentIndex, String target, Integer typical, Map<String, Integer> seen) {
+	private RouteOutcome outcomeOf(WorkFlowDefinition workflow, String approvalId, int currentIndex, String target, Integer typical, Integer longer, Map<String, Integer> seen) {
 		if (Constants.WorkFlow.END_SENTINEL.equals(target)) {
-			return new RouteOutcome("END", target, null, null, List.of(), null);
+			return new RouteOutcome("END", target, null, null, List.of(), false, null, null);
 		}
 		if (Constants.WorkFlow.FAIL_SENTINEL.equals(target)) {
-			return new RouteOutcome("FAIL", target, null, null, List.of(), null);
+			return new RouteOutcome("FAIL", target, null, null, List.of(), false, null, null);
 		}
 		if (Constants.WorkFlow.STOP_SENTINEL.equals(target)) {
-			return new RouteOutcome("STOP", target, null, null, List.of(), null);
+			return new RouteOutcome("STOP", target, null, null, List.of(), false, null, null);
 		}
 		Walk walk = this.walk(workflow, target);
 		String nextId = this.pickApproval(walk, approvalId, seen);
 		StepDefinition next = nextId == null ? null : workflow.steps().get(this.indexOf(workflow, nextId));
-		List<String> aiSteps = nextId == null ? walk.aiSteps : this.aiStepsTo(workflow, walk, nextId);
+		List<String> aiSteps = nextId == null ? walk.aiSteps : this.aiStepsToward(workflow, walk, nextId);
+		boolean partial = nextId != null && aiSteps.size() > this.aiStepsTo(workflow, walk, nextId).size();
 		String kind;
 		if (next == null) {
 			kind = this.indexOf(workflow, target) >= 0 && this.indexOf(workflow, target) < currentIndex ? "BACK" : "FORWARD";
@@ -143,7 +148,7 @@ public class ApprovalOutlookService extends BaseService {
 		} else {
 			kind = this.indexOf(workflow, next.id()) < currentIndex ? "BACK" : "FORWARD";
 		}
-		return new RouteOutcome(kind, target, next == null ? null : next.id(), next == null ? null : next.name(), aiSteps, typical);
+		return new RouteOutcome(kind, target, next == null ? null : next.id(), next == null ? null : next.name(), aiSteps, partial, typical, longer);
 	}
 
 	/**
@@ -186,8 +191,33 @@ public class ApprovalOutlookService extends BaseService {
 		for (String id : path) {
 			int index = this.indexOf(workflow, id);
 			StepDefinition step = index < 0 ? null : workflow.steps().get(index);
-			if (step != null && isAiStep(step) && step.name() != null && names.size() < MAX_AI_STEPS && !names.contains(step.name())) {
+			if (step != null && isAiStep(step) && step.name() != null && !names.contains(step.name())) {
 				names.add(step.name());
+			}
+		}
+		return names;
+	}
+
+	/** 고른 승인에 닿을 수 있는 AI step 이름 전부(결정에서 가까운 순서) */
+	private List<String> aiStepsToward(WorkFlowDefinition workflow, Walk walk, String approvalId) {
+		Set<String> reaching = new HashSet<String>();
+		Deque<String> queue = new ArrayDeque<String>();
+		queue.add(approvalId);
+		while (!queue.isEmpty()) {
+			List<String> previous = walk.previous.get(queue.poll());
+			if (previous != null) {
+				for (String id : previous) {
+					if (reaching.add(id)) {
+						queue.add(id);
+					}
+				}
+			}
+		}
+		List<String> names = new ArrayList<String>();
+		for (String id : walk.aiStepIds) {
+			String name = workflow.steps().get(this.indexOf(workflow, id)).name();
+			if (reaching.contains(id) && !names.contains(name)) {
+				names.add(name);
 			}
 		}
 		return names;
@@ -214,11 +244,23 @@ public class ApprovalOutlookService extends BaseService {
 				walk.approvals.add(step.id());
 				continue;
 			}
-			if (isAiStep(step) && step.name() != null && walk.aiSteps.size() < MAX_AI_STEPS && !walk.aiSteps.contains(step.name())) {
-				walk.aiSteps.add(step.name());
+			if (isAiStep(step) && step.name() != null) {
+				walk.aiStepIds.add(step.id());
+				if (!walk.aiSteps.contains(step.name())) {
+					walk.aiSteps.add(step.name());
+				}
 			}
 			for (String next : this.successors(workflow, step, index, true)) {
-				if (next != null && seen.add(next)) {
+				if (next == null) {
+					continue;
+				}
+				List<String> previous = walk.previous.get(next);
+				if (previous == null) {
+					previous = new ArrayList<String>();
+					walk.previous.put(next, previous);
+				}
+				previous.add(id);
+				if (seen.add(next)) {
 					walk.parents.put(next, id);
 					queue.add(next);
 				}
@@ -254,6 +296,10 @@ public class ApprovalOutlookService extends BaseService {
 		private final List<String> approvals = new ArrayList<String>();
 		private final List<String> aiSteps = new ArrayList<String>();
 		private final Map<String, String> parents = new HashMap<String, String>();
+		/** 만난 AI step id(가까운 순) */
+		private final List<String> aiStepIds = new ArrayList<String>();
+		/** step id → 그 step으로 오는 step id들 */
+		private final Map<String, List<String>> previous = new HashMap<String, List<String>>();
 	}
 
 	/** step이 성공했을 때 갈 수 있는 곳들입니다(routes 모두, 없으면 next 또는 목록상 다음, 횟수 한도의 over). */
@@ -302,6 +348,7 @@ public class ApprovalOutlookService extends BaseService {
 	/**
 	 * <pre>
 	 * 지난 실행 기록에서 결정마다 계산한 값입니다. 5분 동안은 계산해 둔 값을 씁니다.
+	 * - longMinutes: 같은 표본의 90번째 백분위(분). 중앙값과 크게 다를 때만 담습니다.
 	 * - minutes:    다음 승인까지 걸린 시간(분)의 중앙값. 결정 뒤 첫 step이 시작한 때부터 다음 승인 기록 바로 앞 step이 끝난 때까지
 	 *               (사람이 기다린 시간은 빠집니다). 다음 승인 없이 끝난 실행은 세지 않습니다.
 	 * - nextCounts: 그 결정 뒤 실제로 간 승인과 횟수. 실행을 시작해 처음 간 승인은 START_KEY로 셉니다.
@@ -313,7 +360,7 @@ public class ApprovalOutlookService extends BaseService {
 		if (cached != null && now - cached.at < CACHE_MILLIS) {
 			return cached;
 		}
-		CachedMinutes computed = new CachedMinutes(now, new HashMap<String, Integer>(), new HashMap<String, Map<String, Integer>>());
+		CachedMinutes computed = new CachedMinutes(now, new HashMap<String, Integer>(), new HashMap<String, Integer>(), new HashMap<String, Map<String, Integer>>());
 		try {
 			computed = this.compute(now, this.executionStore.findRouteHistory(workflowId, HISTORY_RUNS));
 		} catch (RuntimeException e) {
@@ -341,16 +388,25 @@ public class ApprovalOutlookService extends BaseService {
 		}
 		collectSamples(run, samples, nextCounts);
 		Map<String, Integer> minutes = new HashMap<String, Integer>();
+		Map<String, Integer> longMinutes = new HashMap<String, Integer>();
 		for (Map.Entry<String, List<Long>> sample : samples.entrySet()) {
 			List<Long> values = sample.getValue();
 			if (values.size() < MIN_SAMPLES) {
 				continue;
 			}
 			Collections.sort(values);
-			long median = values.get(values.size() / 2).longValue();
-			minutes.put(sample.getKey(), Integer.valueOf((int) Math.max(1L, Math.round(median / 60000.0))));
+			int median = toMinutes(values.get(values.size() / 2).longValue());
+			int longer = toMinutes(values.get((int) Math.ceil(0.9 * (values.size() - 1))).longValue());
+			minutes.put(sample.getKey(), Integer.valueOf(median));
+			if (longer >= median * LONG_RATIO && longer - median >= LONG_GAP_MINUTES) {
+				longMinutes.put(sample.getKey(), Integer.valueOf(longer));
+			}
 		}
-		return new CachedMinutes(now, minutes, nextCounts);
+		return new CachedMinutes(now, minutes, longMinutes, nextCounts);
+	}
+
+	private static int toMinutes(long millis) {
+		return (int) Math.max(1L, Math.round(millis / 60000.0));
 	}
 
 	/** 실행 하나의 기록에서 "결정 → 다음 승인" 구간을 찾아 걸린 시간과 다음 승인을 담습니다. */
@@ -435,11 +491,13 @@ public class ApprovalOutlookService extends BaseService {
 	private static final class CachedMinutes {
 		private final long at;
 		private final Map<String, Integer> minutes;
+		private final Map<String, Integer> longMinutes;
 		private final Map<String, Map<String, Integer>> nextCounts;
 
-		private CachedMinutes(long at, Map<String, Integer> minutes, Map<String, Map<String, Integer>> nextCounts) {
+		private CachedMinutes(long at, Map<String, Integer> minutes, Map<String, Integer> longMinutes, Map<String, Map<String, Integer>> nextCounts) {
 			this.at = at;
 			this.minutes = minutes;
+			this.longMinutes = longMinutes;
 			this.nextCounts = nextCounts;
 		}
 	}

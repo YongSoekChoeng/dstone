@@ -1242,19 +1242,36 @@ document.addEventListener("DOMContentLoaded", function () {
 		return outcome.kind === "STOP" || outcome.kind === "FAIL";
 	}
 
+	/** 다음 결정까지 AI가 할 일 한 줄. 없으면 빈 글 */
+	function aiWorkText(outcome) {
+		var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); });
+		if (!ai.length) {
+			return "";
+		}
+		var rest = ai.length - 6;
+		return "AI가 할 일" + (outcome.partial ? "(상황에 따라 일부만)" : "") + ": " + ai.slice(0, 6).join(" → ") + (rest > 0 ? " 외 " + rest + "개" : "");
+	}
+
+	/** 지난 실행에서 걸린 시간. 기록이 없으면 빈 글 */
+	function minutesText(outcome) {
+		if (!outcome.typicalMinutes) {
+			return "";
+		}
+		return "보통 약 " + outcome.typicalMinutes + "분" + (outcome.longMinutes ? ", 오래 걸리면 약 " + outcome.longMinutes + "분" : "") + " 걸렸습니다";
+	}
+
 	/** 결정 카드 안의 "보내면 이렇게 갑니다" 줄들 */
 	function outcomeLines(outcome) {
 		var info = OUTCOME[outcome.kind] || OUTCOME.FORWARD;
 		var lines = [el("span", { "class": "sm-out " + info[1], text: info[0] })];
-		var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); });
-		if (ai.length) {
-			lines.push(el("span", { text: "AI가 할 일: " + ai.join(" → ") }));
+		if (aiWorkText(outcome)) {
+			lines.push(el("span", { text: aiWorkText(outcome) }));
 		}
 		if (outcome.nextApprovalName && outcome.kind !== "LOOP") {
 			lines.push(el("span", { text: "그다음 결정: " + String(outcome.nextApprovalName).replace(/^\d+(-\d+)*-/, "") }));
 		}
-		if (outcome.typicalMinutes) {
-			lines.push(el("span", { "class": "sm-muted", text: "보통 약 " + outcome.typicalMinutes + "분 걸렸습니다" }));
+		if (minutesText(outcome)) {
+			lines.push(el("span", { "class": "sm-muted", text: minutesText(outcome) }));
 		}
 		return lines;
 	}
@@ -1335,10 +1352,9 @@ document.addEventListener("DOMContentLoaded", function () {
 				return [hints[route] || "작업을 여기서 끝냅니다.", hints[route] ? "" : "만든 문서는 남습니다."];
 			}
 			if (!fix) {
-				var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); });
 				var next = String(outcome.nextApprovalName || "").replace(/^\d+(-\d+)*-/, "");
 				return [hints[route] || "",
-					ai.length ? "AI가 할 일: " + ai.join(" → ") : "",
+					aiWorkText(outcome),
 					next ? "다음 확인: " + next : outcome.kind === "END" ? "작업을 마칩니다." : ""];
 			}
 			var from = startOf(route);
@@ -1350,8 +1366,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		function tip(route, outcome) {
 			var lines = processLines(route, outcome).filter(function (line) { return line; });
-			if (outcome.typicalMinutes) {
-				lines.push("보통 약 " + outcome.typicalMinutes + "분 걸렸습니다.");
+			if (minutesText(outcome)) {
+				lines.push(minutesText(outcome) + ".");
 			}
 			return el("span", { "class": "sm-tip" }, [
 				el("button", { type: "button", "class": "sm-tip-mark", text: "?", "aria-label": route + " 진행 과정" }),

@@ -1562,13 +1562,13 @@ var DstoneAiWorkflowAdmin = (function () {
 		line.className = "wa-choice-path wa-path-" + String(outcome.kind || "").toLowerCase();
 		var parts = [OUTCOME_TEXT[outcome.kind] || outcome.kind];
 		if ((outcome.aiSteps || []).length) {
-			parts.push("AI: " + outcome.aiSteps.map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); }).join(" → "));
+			parts.push("AI" + (outcome.partial ? "(일부만 돌 수 있음)" : "") + ": " + outcome.aiSteps.map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); }).join(" → "));
 		}
 		if (outcome.nextApproval && outcome.kind !== "LOOP") {
 			parts.push("다음 승인: " + String(outcome.nextApprovalName || outcome.nextApproval).replace(/^\d+(-\d+)*-/, "") + " (" + outcome.nextApproval + ")");
 		}
 		if (outcome.typicalMinutes) {
-			parts.push("보통 약 " + outcome.typicalMinutes + "분");
+			parts.push("보통 약 " + outcome.typicalMinutes + "분" + (outcome.longMinutes ? ", 오래 걸리면 약 " + outcome.longMinutes + "분" : ""));
 		}
 		line.textContent = parts.join("  ·  ");
 		return line;

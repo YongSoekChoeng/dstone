@@ -268,7 +268,7 @@ public class WorkFlowExecutionController extends BaseController {
 	/**
 	 * <pre>
 	 * 실행을 지난 step으로 되돌려 그 step부터 다시 돌립니다. 끝날 때까지 기다리지 않고 바로 응답합니다.
-	 * clearState: true면 그 step부터 뒤에서 저장한 state 값을 지우고 시작합니다.
+	 * clearState: true면 그 step부터 뒤에서 처음 저장한 state 값을 지우고 시작합니다.
 	 * 되돌릴 수 없으면 409, fromStep이 비었으면 400과 {status, message}를 돌려줍니다.
 	 * </pre>
 	 *

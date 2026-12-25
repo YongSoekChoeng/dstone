@@ -9,8 +9,8 @@ import java.util.List;
  * 화면은 [여기서 다시] 버튼을 누른 사람에게 이 값을 먼저 보여 주고, 지울 state를 고르게 합니다.
  *
  * 되돌리는 구간은 "이 step이 마지막으로 돈 자리부터 실행 기록의 끝까지"입니다.
- * 그 구간의 step이 저장한 state 이름(savedNames)은 지우지 않으면 그대로 남아,
- * 다시 돌 때 경로가 달라지면 예전 값을 읽을 수 있습니다.
+ * 그 구간의 step이 처음 저장한 state 이름(savedNames)은 지우지 않으면 그대로 남아,
+ * 다시 돌 때 경로가 달라지면 예전 값을 읽을 수 있습니다. 앞 step도 저장한 이름은 여기에 넣지 않습니다(warnings로 알립니다).
  *
  * 그 구간의 step이 새로 만든 파일(deleteFiles)은 되돌릴 때 실제로 지웁니다. 원래 있던 파일을 고친 것(keptFiles)은
  * 지우지도, 원래대로 돌리지도 않습니다.
@@ -22,7 +22,7 @@ import java.util.List;
  * @param rewindable   되돌릴 수 있으면 true입니다.
  * @param problem      되돌릴 수 없는 이유입니다(되돌릴 수 있으면 null).
  * @param steps        되돌리는 구간에서 돈 step id들입니다(실행 기록 순서, 중복 없음).
- * @param savedNames   그 구간의 step이 저장해서 지금 state에 남아 있는 이름들입니다. clearState로 지울 수 있습니다.
+ * @param savedNames   그 구간의 step이 처음 저장해서 지금 state에 남아 있는 이름들입니다. clearState로 지울 수 있습니다.
  * @param deleteFiles  그 구간의 step이 새로 만든 파일들입니다. 되돌릴 때 지웁니다.
  * @param keptFiles    그 구간의 step이 고쳤지만 원래 있던 파일들입니다. 지우지 않고, 원래대로 돌아가지도 않습니다.
  * @param warnings     되돌릴 수는 있지만 사람이 알아야 할 점입니다.

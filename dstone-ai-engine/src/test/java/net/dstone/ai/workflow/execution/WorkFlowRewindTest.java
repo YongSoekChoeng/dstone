@@ -204,6 +204,22 @@ public class WorkFlowRewindTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void clearState여도_앞_step이_저장한_이름은_지우지_않는다() throws Exception {
+		// 기록은 stamp, choose, stamp 순입니다. 두 번째 stamp부터 되돌려도 stampedAt, choice는 앞 회차에서 이미 있던 값입니다.
+		WorkFlowExecution first = this.run("sample-approval-routes-loop", "되감기");
+		WorkFlowExecution waiting = this.decide(first, "다시", null);
+		assertThat(this.stepIds(waiting)).containsExactly("stamp", "choose", "stamp");
+
+		RewindPoint point = this.workFlowExecutionService.rewindPoint(waiting, "stamp");
+		assertThat(point.savedNames()).isEmpty();
+		assertThat(point.warnings()).anyMatch(containing("앞 step도 저장한 값은 지우지 않습니다"));
+
+		this.workFlowExecutionService.rewind(waiting.executionId(), "stamp", true);
+		WorkFlowExecution again = this.await(waiting.executionId());
+		assertThat(WorkFlowContext.state(again.context())).containsKeys("stampedAt", "choice");
+	}
+
+	@Test
 	void 구간_앞의_반복이_만든_파일은_같은_step이_썼어도_지우지_않는다() throws Exception {
 		WorkFlowExecution done = this.run(TOOL_WORKFLOW, "SELECT 1 FROM dual");
 		String id = done.executionId();
