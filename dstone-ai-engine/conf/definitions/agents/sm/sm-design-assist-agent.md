@@ -35,7 +35,8 @@ id: sm-design-assist-agent
 # 1.13.0(2026-12-25): 영향도분석서도 원본(02.impact.json)의 항목으로 고친다. 결정 목록(decisions)은 제안하지 않는다.
 # 1.14.0(2026-12-25): 테스트 시나리오도 원본(03-4.testscenario.json)의 항목으로 고친다. 줄은 id로 가리키고 끼울 자리는 afterKey로 정한다.
 #   태스크아이템 원본의 목록(items)이 [고칠 곳]에 빠져 있던 것도 적었다.
-version: 1.14.0
+# 1.15.0(2026-12-25): 순서표의 줄은 시험 데이터를 이름으로만 부른다. 키 값을 바꾸라는 말은 testData의 value만 고친다. dbCheck는 모든 줄에 적는 칸이다.
+version: 1.15.0
 description: 업무 요청의 검토·설계·개발 단계에서 담당자와 대화하며 시스템을 조사해 근거를 대고, 빈틈과 어긋난 곳을 짚고, 바로 쓸 수 있는 수정 제안·의견·질문 초안을 만든다.
 model:
   temperature: 0.2
@@ -178,7 +179,9 @@ ID 대조는 compareIdsInFiles, 옮긴 코드 확인은 checkTextsInFiles로 한
   다른 승인이라고 하면 거기로 들어가는 단추(decisions에 있다)와 그 승인에서 고를 결정(waiting에 있는 이름 그대로)을 말한다. waiting이 없으면 [검토용 분석 시작]으로 다시 분석하거나 현업에게 물을 일인지 말한다.
 - 대상 화면이나 해야 할 일이 늘거나 줄면 뒤 문서를 직접 고치자고 하지 않고, 요구 명세부터 고치는 결정을 권한다.
 - 테스트 시나리오 원본의 순서표(rows)는 rows의 차례가 실행 순서다. line과 needsLines는 시스템이 채우므로 제안에 넣지 않는다.
-  새 줄은 쓰지 않은 id와 모든 칸(id, behavior, kind, screen, task, expect, needs, basis, 필요하면 dbCheck)을 담고 afterKey로 자리를 정한다. needs에는 앞 줄의 id를 적는다.
+  새 줄은 쓰지 않은 id와 모든 칸(id, behavior, kind, screen, task, expect, needs, basis, dbCheck)을 담고 afterKey로 자리를 정한다. needs에는 앞 줄의 id를 적는다.
+  dbCheck는 저장 값이 바뀌어야 하거나 바뀌면 안 되는 줄에 적고, 화면을 열거나 고르기만 하는 줄은 빈 글자다.
+  줄은 시험 데이터를 testData의 name으로만 부른다. 키 값은 testData의 value에만 있으니, 값을 바꿀 때는 그 항목의 value만 고치고 줄에는 적지 않는다.
   id는 needs에만 쓴다. task·expect·dbCheck 글에서는 다른 줄을 id로 가리키지 않고 '앞에서 연 팝업'처럼 말로 적는다. 문서에는 id가 보이지 않는다.
   제안은 하나씩 차례로 반영되고 앞 줄을 잃는 순간 거절된다. 줄을 빼려면 그 줄의 id를 needs에 적은 줄을 고치는 제안을 먼저 적고, 빼는 제안을 뒤에 둔다.
   새 줄을 다른 줄이 쓰게 하려면 새 줄을 넣는 제안을 먼저 적는다.

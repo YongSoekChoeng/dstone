@@ -257,6 +257,7 @@
 #
 # [작업 폴더] "입력 폴더/실행 시각(yyyyMMdd-HHmm)"입니다. settings.startTime이 첫 step 전에 시각을 state.now에 넣습니다.
 #
+# 4.29.0(2026-12-25): 순서표의 줄은 시험 데이터를 이름으로 부르고, 줄 실행(step154)이 test_data로 값을 받는다.
 # 4.28.0(2026-12-25): 테스트 시나리오를 원본(03-4.testscenario.json)으로 둔다. 줄은 바뀌지 않는 id를 갖고 번호는 도구가 매긴다(step233~236).
 #   문서(03-4.testscenario.md)는 원본에서 그리고, 동작 검증(step152)과 도우미의 [반영]은 원본을 읽고 고친다.
 # 4.27.0(2026-12-25): 사람이 읽는 칸과 코드·DB 칸을 나눴다(판정 reason/detail, 시나리오 expect/dbCheck, 검증 evidence/dbEvidence, 줄 observed/dbObserved).
@@ -271,7 +272,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.28.0
+version: 4.29.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2777,6 +2778,7 @@ steps:
       expect: ${item.expect}
       db_check: ${item.dbCheck:}
       needs: ${item.needsLines}
+      test_data: ${state.scenarioFile.testData:}
       earlier: ${previous}
     save: scenarioAnswers
     saveEach: scenarioLines
@@ -3996,7 +3998,7 @@ steps:
 
         ## 시험 데이터
 
-        개발 DB에서 찾아 정한 값입니다. 각 줄에도 같은 값이 적혀 있으니, 바꾸려면 도우미에게 말하거나 의견에 적어 주세요.
+        줄은 데이터를 이 이름으로 부릅니다. 실제 값은 개발 DB에서 찾은 것이고, '없음'이면 실행할 때 조건에 맞는 것을 테스트 DB에서 고릅니다. 바꾸려면 도우미에게 말하거나 의견에 적어 주세요.
 
         | 이름 | 조건 | 실제 값 | 확인한 곳 |
         |---|---|---|---|

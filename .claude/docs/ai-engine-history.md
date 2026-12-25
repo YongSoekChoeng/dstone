@@ -329,3 +329,11 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 도우미 [반영]: `assist-originals`에 순서표를 더했다. 반영은 step235, 151을 돌리며 앞 줄을 잃거나 칸이 비면 원본을 되돌린다.
 - Agent: `sm-scenario-write-agent` 1.10.0(id, needs는 id), `sm-design-assist-agent` 1.14.0(순서표 항목 제안, `afterKey`, 태스크아이템 `items`).
 - 화면: 도우미 대화와 제안 카드는 줄 id 대신 지금 문서의 줄 번호를 보인다(`assist-originals[].item-numbers`, `sm.assist.AssistNumbers`). 저장값과 반영은 id 그대로다. 뒤 줄이 가리키는 줄을 빼라는 제안은 그리기 전에 짧은 안내로 거절한다.
+
+
+## 2026-12-25 순서표의 시험 데이터는 이름으로 (sm-workflow 4.29.0)
+
+- DB를 못 볼 때 시나리오 Agent가 계약 키를 지어 줄에 적었다. 줄은 `testData`의 `name`만 부르고 값은 `value`에만 둔다. step154가 `test_data`를 줄 Agent에 넘기고, 값이 '없음'이면 줄 Agent가 테스트 DB에서 골라 `이름=키`로 뒤 줄에 넘긴다.
+- `dbCheck`를 필수 칸으로 바꿨다. 저장 값이 바뀌어야 하거나 바뀌면 안 되는 줄은 채우고, 화면을 열거나 고르기만 하는 줄은 빈 글자다.
+- 4.28.0의 줄 실행 결함(`line_no` 문자열, 원본의 번호는 숫자)을 고쳤다.
+- Agent: `sm-scenario-write-agent` 1.11.0, `sm-scenario-line-agent` 1.7.0, `sm-design-assist-agent` 1.15.0. 재현 수치는 `ai-engine-document-source-plan.md`.

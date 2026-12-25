@@ -73,7 +73,7 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		this.chatModel.reset();
 		this.write("01.customer_requirement.json", "{\"behaviors\": [{\"id\": \"B-01\", \"when\": \"목록을 연다\"}]}");
 		this.chatModel.answer("{\"rows\": [{\"id\": \"S01\", \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
-			+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\"}]}");
+			+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\", \"dbCheck\": \"\"}]}");
 		for (String stepId : java.util.List.of("step148", "step232", "step149", "step233", "step150", "step236", "step234", "step235", "step151", "step207", "step159",
 			"step208")) {
 			assertThat(flow.currentStepId()).as("시나리오 쓰기 오류: " + flow.state("scenarioError")).isEqualTo(stepId);

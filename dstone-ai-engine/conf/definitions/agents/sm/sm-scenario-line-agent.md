@@ -1,6 +1,6 @@
 ---
 # sm-workflow의 테스트 시나리오 한 줄 실행 Agent입니다(2026-12-18). 순서는 Workflow(forEach, sequential)가 쥐고, 이 Agent는 이번 줄만 테스트 서버의 화면에서 합니다.
-# 앞 줄이 만든 값(계약번호 등)은 앞 줄 결과(earlier)로 받습니다. 업무를 모르고, 줄에 적힌 화면·할 일·확인할 것만 따릅니다.
+# 앞 줄이 만든 값(키 등)은 앞 줄 결과(earlier)로 받습니다. 업무를 모르고, 줄에 적힌 화면·할 일·확인할 것만 따릅니다.
 # 1.2.0(2026-12-20): 앞 줄이 어긋난 줄은 엔진이 건너뛴다(dependsOn). "앞 줄을 다시 하지 않는다"와 "저장 안 된 입력은 다시 넣어야 한다"가 부딪쳐 맴돌던 것(RUNAWAY)을 가른다.
 # 1.1.0(2026-12-20): 조작 결과에 화면이 함께 오므로 화면 읽기를 따로 부르지 않는다.
 # 1.0.1(2026-12-18): requiredTools를 뺐다. 앞 줄이 어긋나 하지 않는 줄은 Tool을 부르지 않는데, 그 답이 오류가 되어 실행 전체가 멈췄다.
@@ -9,8 +9,11 @@
 #   동작 검증이 대화 한가운데서 재료 만들 방법을 정하다 포기하거나 어긋난 값을 넣었다(dbWrite 1단계 측정). 만든 SQL 요지와 키는 뒤 줄이 쓰도록 observed에 남긴다.
 # 1.5.0(2026-12-23): startTestServer는 엔진이 먼저 부른다(execution.preTools). 줄마다 첫 LLM 왕복이 그 호출 하나에 쓰였다.
 # 1.6.0(2026-12-25): 본 것을 화면(observed)과 DB(dbObserved)로 나눠 적고, DB에서 확인할 것(db_check)을 따로 받는다. 검증 결과 문서에 테이블 이름과 SQL이 섞였다.
+# 1.7.0(2026-12-25): 시험 데이터(test_data)를 받는다. 줄은 데이터를 이름으로만 부르고 키 값은 test_data에 있다. 값이 '없음'이면 테스트 DB에서
+#   조건에 맞는 한 건을 골라 observed에 '이름=키'로 남기고, 뒤 줄은 그 키를 이어 쓴다.
+#   line_no를 any로 바꿨다. 4.28.0부터 원본의 줄 번호가 숫자라 문자열로 받던 입력 검사에서 모든 줄이 실패했다.
 id: sm-scenario-line-agent
-version: 1.6.0
+version: 1.7.0
 description: 테스트 시나리오의 줄 하나(화면, 할 일, 확인할 것)를 테스트 서버의 화면에서 처리하고 본 것을 사실대로 적는다. 다음 줄은 하지 않는다.
 model:
   temperature: 0.2
@@ -20,13 +23,14 @@ input:
   base_dir: string, 덮어쓸 개발 결과(dev-resources)가 든 폴더의 절대경로
   project_id: string, 프로젝트ID
   revision?: string, 테스트할 리비전
-  line_no: string, 이번 줄의 번호
+  line_no: any, 이번 줄의 번호
   screen: string, 이번 줄에서 쓰는 화면(없으면 DB)
   kind?: string, 이번 줄의 구분(준비/확인). 없으면 확인
   task: string, 이번 줄에서 할 일
   expect: string, 이번 줄에서 확인할 것
   db_check?: string, 이번 줄에서 DB로 확인할 것(테이블, 조건, 기대 값). 비어 있으면 없다
   needs?: string, 이번 줄이 쓰는 값을 만든 앞 줄 번호들(쉼표로). 없음이면 앞 줄이 필요 없다
+  test_data?: any, 시험 데이터 목록. 항목은 name(줄에서 부르는 이름), condition(갖춰야 하는 조건), value(키 값. 못 정했으면 '없음')
   earlier?(array, 앞 줄들의 결과. 번호 순서이고 첫 항목이 1번 줄이다):
     done: boolean
     matched: boolean
@@ -89,13 +93,17 @@ execution:
 - 이번 줄: ${input.line_no}번 줄. 화면: ${input.screen}. 할 일: ${input.task}
 - 확인할 것: ${input.expect}
 - DB에서 확인할 것: ${input.db_check:}. 적혀 있으면 화면과 함께 확인하고, 본 것은 dbObserved에 적는다. matched는 둘 다 맞을 때만 true다.
-- 이번 줄이 쓰는 앞 줄: ${input.needs:}. earlier는 번호 순서라서 n번 줄의 결과는 earlier의 n번째 항목이다. 이 줄이 쓰는 앞 줄의 observed와 dbObserved만 읽는다.
+- 이번 줄이 쓰는 앞 줄: ${input.needs:}. earlier는 번호 순서라서 n번 줄의 결과는 earlier의 n번째 항목이다. 이 줄이 쓰는 앞 줄의 observed와 dbObserved만 읽는다(아래 '이름=키'는 어느 앞 줄의 것이든 읽는다).
+- 할 일·확인할 것·DB에서 확인할 것에 나오는 시험 데이터 이름은 test_data의 name이고, 화면과 DB에는 그 키 값을 쓴다. 키는 이 순서로 정한다:
+  earlier의 observed에 '이름=키'가 있으면 그 키, 없으면 test_data의 value, value가 '없음'이면 테스트 DB에서 condition에 맞는 것을 고른다.
+  고를 때는 조건을 좁힌 dbQuery(maxRows 1)로 한 건만 찾고 멈춘다. 테이블 전체를 읽는 조회(COUNT, GROUP BY, 조건 없는 정렬)는 하지 않는다. 이미 다른 이름이 쓰는 키는 고르지 않는다.
+  test_data의 value가 아니라 직접 고른 키는 observed에 '이름=키'로 적는다. 맞는 것이 없으면 하지 말고 done을 false로 내고 어떤 데이터가 없는지 problem에 적는다.
 - browser_navigate·browser_click 같은 조작의 결과에 화면(Snapshot)이 들어 있다. 그것을 보고 다음 조작을 하고, 결과에 화면이 없거나 화면이 늦게 바뀔 때만 browser_snapshot이나 browser_wait_for를 부른다.
 - 화면이 있는 줄은 사람처럼 눌러서 한다. 값을 정하라고 했으면 앞 줄에서 본 것과 이 줄의 할 일에 쓰인 값을 그대로 쓴다.
 - DB는 startTestServer 결과의 테스트 DB 별칭(test-…)으로만 조회한다.
 - screen이 DB인 준비 줄(구분 ${input.kind:확인})은 할 일대로 test-environment 6절에 따라 dbWrite로 만들고 dbQuery로 확인할 것을 본다. 기존 행을 복사할 때는 INSERT … SELECT를 쓴다. 확인 줄과 화면 줄에서는 dbWrite를 쓰지 않는다.
 - 확인할 것은 실제로 본 것으로만 판단한다. 코드만 읽고 "이렇게 될 것"이라고 적지 않는다.
-- 앞 줄이 저장한 일(등록, 확정, 승인 등)은 다시 하지 않고 순서도 바꾸지 않는다. 저장되지 않은 화면 입력이 사라졌으면 이 줄에서 다시 넣는다. 앞 줄이 저장한 결과가 없어서 못 하면 하지 말고 done을 false로 낸다.
+- 앞 줄이 저장한 일은 다시 하지 않고 순서도 바꾸지 않는다. 저장되지 않은 화면 입력이 사라졌으면 이 줄에서 다시 넣는다. 앞 줄이 저장한 결과가 없어서 못 하면 하지 말고 done을 false로 낸다.
 - 코드나 설정은 고치지 않는다.
 - done을 true로 내는 것은 이번 호출에서 직접 해 본 때만이다. 엔진이 미리 부른 것 말고 이번 줄의 할 일에 Tool을 쓰지 않았으면 done은 false다.
 

@@ -40,7 +40,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 
 	/** 테스트 시나리오 Agent(sm-scenario-write-agent)의 답 예입니다. */
 	private static final String SCENARIO = "{\"rows\": [{\"id\": \"S01\", \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
-		+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\"}]}";
+		+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\", \"dbCheck\": \"\"}]}";
 
 	@TempDir
 	Path workDir;

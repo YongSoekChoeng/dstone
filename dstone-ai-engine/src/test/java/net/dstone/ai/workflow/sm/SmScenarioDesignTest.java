@@ -156,7 +156,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		Files.writeString(this.file("03-1.design.json"), "{}", StandardCharsets.UTF_8);
 		Files.writeString(this.file("03-2.taskitems.json"), "{}", StandardCharsets.UTF_8);
 		flow.put("docs", Map.of("design", "{}"));
-		this.chatModel.answer("{\"rows\":[{\"id\":\"S01\",\"behavior\":\"B-01\",\"kind\":\"확인\",\"screen\":\"FIXED\",\"task\":\"t\",\"expect\":\"e\",\"needs\":\"없음\",\"basis\":\"b\"}]}");
+		this.chatModel.answer("{\"rows\":[{\"id\":\"S01\",\"behavior\":\"B-01\",\"kind\":\"확인\",\"screen\":\"FIXED\",\"task\":\"t\",\"expect\":\"e\",\"needs\":\"없음\",\"basis\":\"b\",\"dbCheck\":\"\"}]}");
 		flow.step("step233");
 		flow.step("step150");
 		flow.step("step236");
@@ -178,6 +178,45 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		flow.step("step150");
 		assertThat(flow.currentStepId()).isNotEqualTo("step236");
 		assertThat(Files.readString(this.file("03-4.testscenario.json"), StandardCharsets.UTF_8)).isEqualTo("OLD");
+	}
+
+	@Test
+	void 줄_실행_Agent는_시험_데이터의_이름과_값을_받는다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path folder = Files.createDirectories(this.workDir.resolve(NOW));
+		Files.writeString(folder.resolve("03-4.testscenario.json"),
+			"{\"rows\": [{\"id\": \"S01\", \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"화면\", \"task\": \"대상 A 선택\", \"expect\": \"e\", \"needs\": \"없음\"}],"
+				+ " \"testData\": [{\"name\": \"NAME_MARK\", \"condition\": \"조건\", \"value\": \"VALUE_MARK\", \"basis\": \"b\"}]}", StandardCharsets.UTF_8);
+		// 번호는 실제 실행처럼 numberItems가 매긴다
+		WorkflowStepper flow = this.atStep("step235");
+		flow.put("projectId", "noSuchProject");
+		flow.step("step235");
+		flow.jumpTo("step152");
+		flow.step("step152");
+		flow.step("step153");
+		assertThat(flow.currentStepId()).isEqualTo("step154");
+		this.chatModel.answer("{\"done\":false,\"matched\":false,\"observed\":\"x\"}");
+		flow.step("step154");
+		assertThat(this.chatModel.prompts()).as("" + flow.errorMessage() + flow.state("scenarioLines") + flow.state("scenarioAnswers")).isNotEmpty();
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("test_data", "NAME_MARK", "VALUE_MARK");
+	}
+
+	@Test
+	void 줄에_키가_적힌_옛_원본도_번호를_맞추고_문서로_그린다() throws IOException {
+		Path folder = Files.createDirectories(this.workDir.resolve(NOW));
+		// 옛 원본: 줄에 키가 있고 dbCheck와 testData가 없다
+		Files.writeString(folder.resolve("03-4.testscenario.json"),
+			"{\"rows\": [{\"id\": \"S01\", \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"화면\", \"task\": \"K-0001 선택\", \"expect\": \"e\", \"needs\": \"없음\"}]}",
+			StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step235");
+		flow.step("step235");
+		assertThat(flow.currentStepId()).isEqualTo("step151");
+		flow.step("step151");
+		String text = Files.readString(this.file("03-4.testscenario.md"), StandardCharsets.UTF_8);
+		assertThat(text).contains("| 1 | B-01 | 확인 | 화면 | K-0001 선택 | e | 없음 |", "줄은 데이터를 이 이름으로 부릅니다").doesNotContain("각 줄에도 같은 값");
+		flow.jumpTo("step152");
+		flow.step("step152");
+		assertThat(flow.currentStepId()).isEqualTo("step153");
 	}
 
 	private static Map<String, Object> line(int no, String behavior, boolean done, boolean matched) {
