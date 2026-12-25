@@ -13,7 +13,7 @@
 <h2><a href="00.index.html">dstone-ai-engine 이해 가이드</a></h2>
 <input id="q" type="search" placeholder="클래스·메소드 검색 (2자 이상)" autocomplete="off">
 <div id="hits"></div>
-<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="13.sm-workflow-node-guide.html">13 sm-workflow 노드별 해설</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
+<ol><li><a href="00.index.html">00 시작하기</a></li><li><a href="01.system-overview.html">01 시스템 개요</a></li><li><a href="02.architecture-map.html">02 아키텍처 맵</a></li><li><a href="03.package-class-map.html">03 패키지·클래스 맵</a></li><li><a href="04.execution-flow.html">04 핵심 기능 실행 흐름</a></li><li><a href="05.data-flow.html">05 데이터 흐름</a></li><li><a href="06.core-concepts.html">06 핵심 개념</a></li><li><a href="07.design-decisions.html">07 설계 결정</a></li><li><a href="08.extension-guide.html">08 기능 확장 가이드</a></li><li><a href="09-troubleshooting.html">09 장애 분석 가이드</a></li><li><a href="10-change-impact.html">10 변경 영향도</a></li><li><a href="11-code-complexity-report.html">11 복잡도·이해도 진단</a></li><li><a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a></li><li><a href="14.definition-api-operations.html">14 정의 파일·API·운영 레퍼런스</a></li><li><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길</a></li><li><a href="17.class-method-reference.html">17 클래스·메소드 사전</a></li></ol>
 </nav>
 <main>
 <h1 id="dstone-ai-engine--ai--mlops-core-engine">dstone-ai-engine — AI &amp; MLOps Core Engine</h1>
@@ -1400,7 +1400,7 @@ description: &lt;언제 쓰는지 한두 문장&gt;
 </code></pre>
 <h2 id="11-들어-있는-정의--sm-workflow와-샘플">11. 들어 있는 정의 — sm-workflow와 샘플</h2>
 <h3 id="111-sm-workflow--운영-요청-처리">11.1 sm-workflow — 운영 요청 처리 (4.19.0)</h3>
-<p>요청서 폴더 하나를 받아 <strong>요구 명세 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발완료 승인</strong>까지 가고, 단계마다 사람이 승인한다. step은 132개이고, 디자이너에서는 역할(현업, PM, 설계자, 개발자)별 16개 구간 상자로 묶여 보인다. step 이름 앞의 번호는 &quot;구간 번호-구간 안 순서-&quot;다. 한 줄씩 풀어 쓴 해설은 <a href="13.sm-workflow-node-guide.html"><code>13.sm-workflow-node-guide.html</code></a>에 있다.
+<p>요청서 폴더 하나를 받아 <strong>요구 명세 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발완료 승인</strong>까지 가고, 단계마다 사람이 승인한다. step은 183개이고, 디자이너에서는 역할(현업, PM, 설계자, 개발자)별 16개 구간 상자로 묶여 보인다. step 이름 앞의 번호는 &quot;구간 번호-구간 안 순서-&quot;다. step별 설명은 <a href="12.dstone-ai-engine-sm-workflow.html#sec-01"><code>12.dstone-ai-engine-sm-workflow.html</code></a>에 있다.
 작업 폴더는 <code>입력 폴더/실행 시각(yyyyMMdd-HHmm)</code>이고(<code>settings.startTime</code>이 시각을 정한다), 개발 결과는 그 아래 <code>dev-resources</code>에 원본과 같은 경로로 쌓인다(원본은 건드리지 않는다).
 요청서의 <code>## 프로젝트ID</code>가 필수다. 시작할 때 그 프로젝트의 현재 리비전(프로젝트 관리 [Build] 결과, 11.2절)을 정하고, 그 실행은 끝까지 그 리비전의 소스만 쓴다.</p>
 <div class="diagram"><pre class="mermaid">flowchart TD
@@ -2066,7 +2066,7 @@ mvn test -DskipTests=false -Ddstone.ai.test.llmcall=true     # 실제 LLM으로
 <tr><td><code>docs/00.project/03.cloud-architecture.md</code></td><td>k8s·VM 배치</td></tr>
 <tr><td><code>docs/06.dstone-knowledge/dstone-knowledge.md</code></td><td>knowledge Tool이 부르는 서버</td></tr>
 </table></div>
-<div class="pager"><a href="13.sm-workflow-node-guide.html">← 13 sm-workflow 노드별 해설</a><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길 →</a></div>
+<div class="pager"><a href="12.dstone-ai-engine-sm-workflow.html">← 12 sm-workflow 개발자 가이드</a><a href="15.workflow-run-path.html">15 Workflow 한 번이 지나가는 길 →</a></div>
 </main>
 </div>
 <script src="assets/class-index.js"></script>

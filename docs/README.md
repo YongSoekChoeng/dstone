@@ -126,8 +126,7 @@ docs/
 | [03.dstone-batch/dstone-batch.md](03.dstone-batch/dstone-batch.md) | Spring Batch 기반 배치 잡 개발 프레임워크 |
 | [04.dstone-batchadmin/dstone-batchadmin.md](04.dstone-batchadmin/dstone-batchadmin.md) | 배치 잡 관리(모니터링·스케줄링·원격제어) 웹 애플리케이션 |
 | [05.dstone-ai-engine/00.index.html](05.dstone-ai-engine/00.index.html) | `dstone-ai-engine` 이해 가이드의 첫 화면. 01~11은 시스템 개요, 아키텍처·패키지 맵, 실행·데이터 흐름, 설계 결정, 확장·장애 분석·변경 영향도 |
-| [05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html](05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html) | `sm-workflow`(운영 요청 처리) 개발자 가이드 — 구간별 step 지도와 카드, 서버 코드 경로, 진행 시나리오 |
-| [05.dstone-ai-engine/13.sm-workflow-node-guide.html](05.dstone-ai-engine/13.sm-workflow-node-guide.html) | `sm-workflow` 노드별 해설 — 승인 선택지, 자동 수정 한도, state 사전 |
+| [05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html](05.dstone-ai-engine/12.dstone-ai-engine-sm-workflow.html) | `sm-workflow` 개발자 가이드 — 구간별 step, 승인 선택지, 되풀이 한도, state 사전, 서버 코드 경로(`temp/ai-engine-guide-gen/gen12.py`로 생성) |
 | [05.dstone-ai-engine/14.definition-api-operations.html](05.dstone-ai-engine/14.definition-api-operations.html) | 엔진 레퍼런스 — Workflow→Step→Agent→Tool, 정의 파일 키와 템플릿, API, `application.yml`, 운영 |
 | [05.dstone-ai-engine/15.workflow-run-path.html](05.dstone-ai-engine/15.workflow-run-path.html) | Workflow 한 번이 지나가는 길 — [실행]부터 종료까지 요청이 지나는 클래스와 순서 |
 | [05.dstone-ai-engine/17.class-method-reference.html](05.dstone-ai-engine/17.class-method-reference.html) | 클래스·메소드 사전과 업무·기능 설명서 |

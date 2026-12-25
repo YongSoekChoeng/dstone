@@ -228,6 +228,10 @@
       "x" : 1424,
       "y" : 1086
     },
+    "step237" : {
+      "x" : 1944,
+      "y" : 1086
+    },
     "step148" : {
       "x" : 1424,
       "y" : 1516
@@ -3238,7 +3242,7 @@
   }, {
     "title" : "[설계자] 설계",
     "color" : "purple",
-    "steps" : [ "step10", "step46", "step48", "step49", "step11", "step115", "step117", "step37", "step195", "step12", "step113", "step50", "step25", "step196", "step197", "step200", "step201", "step202", "step203", "step204", "step205", "step230", "step231", "step206" ]
+    "steps" : [ "step10", "step46", "step48", "step49", "step11", "step115", "step117", "step37", "step195", "step12", "step113", "step50", "step237", "step25", "step196", "step197", "step200", "step201", "step202", "step203", "step204", "step205", "step230", "step231", "step206" ]
   }, {
     "title" : "[설계자] 테스트 시나리오·설계 승인",
     "color" : "purple",
