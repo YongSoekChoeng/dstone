@@ -1,6 +1,6 @@
 # SM 산출물을 원본(JSON)과 사람용 문서로 나누기 — 설계와 실행 계획 (2026-12-24)
 
-상태: **설계 끝, 구현 전.** 설계 Opus · 구현 Sonnet. 이어서 할 때 이 문서를 먼저 읽고, 맨 끝 "진행 기록"에 적는다.
+상태: **구현 끝(4.22.0~4.30.0), 마무리 중.** 설계 Opus · 구현 Sonnet. 이어서 할 때 이 문서를 먼저 읽고, 맨 끝 "진행 기록"에 적는다.
 
 ## 1. 왜 바꾸나
 
@@ -354,7 +354,7 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - 재현에서 찾아 고친 것: '신규' 절의 설명(`what`)이 '행동' 목록 바로 다음 줄에 붙어 마크다운에서 목록 항목 안으로 이어졌다. step221 템플릿에서 설명을 목록 앞에 두고 빈 줄로 떼었고, `SmImpactDocumentTest`에 단정을 더했다.
 - 남겨 둔 것(이번 변경 전부터): 기본안으로 확정된 결정의 `answer`가 "답: (답하지 않음) …"으로 저장돼 '확정한 결정'에 "답함: 답: (답하지 않음)"으로 보인다. 현재 코드는 범위마다 40줄에서 잘린다(잘린 줄 수는 문서에 적힌다). `docs/05`의 `17.class-method-reference.html`·`assets/*.js`는 갱신하지 않았다.
 
-### 마무리 — 코드 작업 (2026-12-25, sm-workflow 4.30.0, 커밋 전)
+### 마무리 — 코드 작업 (2026-12-25, sm-workflow 4.30.0, 커밋 0c03c27c)
 
 - 크기 확인(step86): 검사 대상을 `03-1.design.json`으로 바꾸고, fix가 원본을 항목 Tool로 줄인다. 흐름은 step86 검사 → 넘으면 fix(결정마다 1번) → 그 자리에서 다시 검사 → step198 → 211 → 212(원본에서 다시 그림)다. fix가 실패하거나 그래도 넘으면 그대로 step198로 간다. 줄인 뒤 참조 검사(step206)는 다시 돌지 않는다.
 - 도우미 [반영]: 글을 바꾸던 길, `withTabEscapes`, `SmAssistTabEscapeTest`, Agent의 before·after 출력을 지웠다. 옛 제안은 안내와 함께 거절한다.
@@ -362,26 +362,7 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - 서버 없는 시험: 758건, 실패 0, 건너뜀 2(작업 전 760. 지운 탭 시험 4건, 더한 시험 2건: 크기 초과 → 원본 축소 → 다시 그리기, 옛 제안 거절). 실제 LLM은 부르지 않았다.
 - 남은 것: 전체 실행 1회(Agent·Skill 문구 확인 포함), `docs/05`의 나머지 갱신, `ai-engine-features.md`.
 
-## 다음에 이어서 할 것 (2026-12-24 15:30 시스템 종료 전 정리)
-
-상태: 설계서 원본화까지 커밋·푸시. 다른 세션의 readSettings 작업도 커밋됨(0619c66e, sm-workflow 4.25.0). 작업 트리에 남은 미커밋은 `.claude/docs/ai-engine-tuning.md`(사용자가 커밋하지 말라고 한 측정 기록) 하나다. 실행 중인 재현 없음.
-
-1. **영향도분석서 원본화**(4.3, 4.4) — 다음 단계. Sonnet에게 먼저 조사·구현안만 시키고 설계자가 승인한 뒤 구현한다(앞 단계들과 같은 방식). 이 단계에 넣을 것:
-   - `02.impact.json` 원본과 그린 `02.impact.md`. 옛 요청(md만 있음)은 이어받지 않고 새로 분석(결정 2).
-   - `02-3` 후보 문서는 화면 문서 목록에서 빼고 요약만 `02-4` 맨 위에(결정 5). 판정 `reason`을 summary/detail로 나누는 것은 '출력 칸 나누기'에서.
-   - 완료 조건 접두어 `D-`를 다른 접두어로(결정 6, 요구 명세 출력 스키마).
-   - 결정 항목의 `values`를 결정을 만든 쪽(영향도 Agent)이 적게 하고, 설계 원본(`changes`·`ddl`)에 그 값이 있는지 `checkLinks`로 검사(1.1의 D-01 어긋남).
-   - 발견한 기존 결함: 영향도분석서의 '확정한 결정' 절에 결정의 첫 줄만 그려져 설계 Agent가 임시안의 이름을 못 보고 실행마다 다른 이름을 짓는다(이번 재현: 결정 `PAY_SUSP_NTFC_DD`, 설계 `NTF_CDD`). 이 단계에서 고친다.
-2. **출력 칸 나누기**: 판정 summary/detail, 시나리오 expect/basis, 검증 seen/dbEvidence + 위의 'DB 없을 때' 구조. 동작 검증 Agent도 원본 JSON을 받게 바꿨으므로 같은 비용 문제가 있는지 여기서 본다.
-3. **도우미 [반영] 넓히기**: 시나리오·영향도. 시나리오를 실행이 원본에서 읽게 하는 것(step152)도 여기서.
-4. **마무리**: `docs/05` 정리, Tool 주석의 업무 낱말(`AgentExecutor`, `DocumentCheckTool`, `FileSetTool` 예시) 정리. 처음부터 끝까지 도는 확인은 사용자의 Windows 실제 실행으로 대신.
-
-크레딧 규칙(사용자 지시 2026-12-24, 따로 말이 없으면 늘): 실제 LLM 재현은 바뀐 Agent의 step까지만 1회, 애매할 때만 2회, 앞 회차 불합격이면 멈춤, 동작 검증은 몇 줄만 step 재현, 재현 전에 예상 비용과 끝난 뒤 실제 비용을 보고. 단가 qwen3.8-27b 입력 $0.06/100만, 출력 $1.96/100만 토큰. 12-24 14시 기준 남은 크레딧 약 $29.
-
-재현 방법: WSL에서 `WorkflowStepper`로(llmcall은 명령줄 `-Ddstone.ai.test.llmcall=true`에서만), 입력은 Windows 스냅숏 `/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/snapshot/sm-workflow/639141a9-751c-40ce-aacd-82e0b428a816/step12-1/`, 원본 소스 `/mnt/c/Users/jysn007/.dstone-ai-engine/testVueApp/rev/b9072fc95e83/src`, 작업은 `/app/dstone/temp/doc-source/` 사본에서. 임시 드라이버는 저장소에 남기지 않는다. 커밋한 상태만 따로 시험할 때는 worktree의 `conf/env*.properties`의 `APP_CONF_DIR`을 worktree로 바꿔야 정의도 그쪽에서 읽는다.
-
-
-### 단계: 출력 칸 나누기 (2026-12-25, sm-workflow 4.27.0, 커밋 전)
+### 단계: 출력 칸 나누기 (2026-12-25, sm-workflow 4.27.0, 커밋 c3b1aa1a)
 
 - 4.4·4.7의 `summary/detail`, `seen/dbEvidence` 대신 기존 칸을 사람용으로 두고 새 칸만 더했다(사용자 승인 2026-12-25). `reason`+`detail`, `expect`+`dbCheck`, `evidence`+`dbEvidence`, `observed`+`dbObserved`.
 - 바꾼 곳: Agent 다섯(impact-judge 1.8.0, scenario-write 1.9.0, scenario-line 1.6.0, verifier 4.6.0, verdict-review 1.3.0). step102(판정 상세 절), step151(DB 확인 열), step152(`dbCheck`, 선택 칸), step154(`db_check`), step171(`dbEvidence`), step194(DB·서버 확인 줄), step149·150 fix(`db_aliases`), 새 step232(`08-9-시험 데이터를 볼 DB 연결 확인`, layout 포함). `DbQueryTool.dbFindConnections(prefix)`, `DataLogic.judgeLines`(`dbEvidence`). `docs/05` 14 Tool 표.
@@ -398,7 +379,7 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - 줄·검증 재현은 DDL이 없는 기존 화면을 읽기만 하는 줄과 기준으로 했다(dev-resources 없음). 지난 실행의 줄을 그대로 돌린 것이 아니다. 첫 실행은 실험용 입력의 `line`을 숫자로 넣어 줄 실행이 시작하지 못했고, 검증 기준에 'DB 값과 같다'를 더해 다시 돌렸다.
 - 남은 것: (1) 판정 이유에 가끔 클래스 이름(후보 이름)과 변경 대상 번호(T-nn)가 들어간다(재현 15표 중 클래스 이름 1표). (2) 검증의 `steps`('확인한 순서')에는 테이블 이름과 Tool 이름이 그대로 나온다. (3) 시나리오 '근거' 열과 'DB 확인' 열은 원본화 때 감춘다. (4) DB 연결이 있는 상태의 시나리오 작성은 재현하지 않았다. 별칭 등록만 보고 접속은 확인하지 않는다. (5) `17.class-method-reference.html`은 갱신하지 않았다.
 
-### 단계: 도우미 [반영] (2026-12-25, sm-workflow 4.28.0, 재현 2회, LLM 약 $0.49)
+### 단계: 도우미 [반영] (2026-12-25, sm-workflow 4.28.0, 커밋 5e846d7e, 재현 2회, LLM 약 $0.49)
 
 - 테스트 시나리오를 원본(`03-4.testscenario.json`)과 그린 문서로 나눴다. 실행도 원본을 읽는다(step152). 줄은 고정 id로 가리키고, 줄 번호와 '앞 줄'은 `numberItems`가 매긴다. `recordItem`에 `afterKey`를 더해 도우미가 줄 하나를 끼우거나 옮긴다.
 - 도우미 [고칠 곳]에 시나리오 원본과 태스크아이템 `items`를 넣었다. Agent: `sm-scenario-write-agent` 1.10.0, `sm-design-assist-agent` 1.14.0.
@@ -415,7 +396,7 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 - **다음 할 일 — 시나리오 작성의 DB 없을 때 품질**: 같은 입력 두 번에서 결과가 크게 갈렸다(`dbCheck` 22줄/0줄, 지어낸 키 0줄/25줄). 앞 재현들은 명세 예시 ID(`C-1001`)를 썼고, 지어낸 값은 2차가 처음이다. 프롬프트에 문장을 더하기 전에 `ai-engine-agent-principles.md`대로 실패를 분류한다(입력·모델 흔들림·프롬프트). 지어낸 값은 구조로 막는 쪽을 먼저 본다(예: 시험 데이터 값이 '없음'인데 줄에 그 데이터의 구체 키가 적히면 기계 검사로 잡기). 실제 운영은 DB가 있으므로 DB 있는 상태의 재현으로도 확인한다.
 - 남은 것: (3) 화면에서 고친 원본으로 실제 검증을 돌려 보지는 않았다. (4) `13.sm-workflow-node-guide.html`·`04.execution-flow.html`은 갱신하지 않았다. (5) `layout.json`은 겹침만 확인했고 디자이너 화면으로 보지 않았다.
 
-### 단계: 시나리오 작성 품질 (2026-12-25, sm-workflow 4.29.0, 커밋 전, LLM 약 $0.34)
+### 단계: 시나리오 작성 품질 (2026-12-25, sm-workflow 4.29.0, 커밋 9f7bbe3a, LLM 약 $0.34)
 
 - 실패 분류: 지어낸 키는 칸 설명이 줄에 '실제 값'과 키 모양 예시를 요구한 것(프롬프트)에 흔들림이 겹쳤다. `dbCheck` 0줄은 선택 칸에 채우는 기준이 없었던 것이다(같은 입력에 4, 22, 0줄).
 - 바꾼 것: 줄은 시험 데이터를 `name`으로만 부르고 값은 `testData.value`에만 둔다. step154가 `test_data`를 넘기고, 줄 Agent는 값이 '없음'이면 테스트 DB에서 한 건을 골라 `이름=키`로 이어 준다. `dbCheck`는 필수 칸(채울 줄은 칸 설명에). Agent: scenario-write 1.11.0, scenario-line 1.7.0, design-assist 1.15.0.
@@ -443,3 +424,17 @@ Agent 출력 스키마만 바꾸는 단계. 각 Agent를 재현 2회.
 
 - 대상 앱 개발 DB `testVue`에 `SUSD_NTF_DD`, `SUSD_RSN` 칸이 남아 있다. 설계의 칸 이름과 달라 DB 있는 재현의 `dbCheck`가 그 이름을 따랐다.
 - `LOGS/dstone-ai-engine/snapshot`에는 재현마다 대상 앱 소스 사본이 쌓이고, 그 안에 대상 앱 접속 비밀번호가 든 설정·SQL 파일이 있다.
+
+## 다음에 이어서 할 것 (2026-12-25 11:00 시스템 종료 전 정리)
+
+상태: 4.30.0까지 커밋·푸시(0c03c27c). 커밋에서 뺀 미커밋 셋은 다른 작업 것이다: `.claude/docs/ai-engine-tuning.md`(사용자가 커밋하지 말라고 한 측정 기록), `.claude/docs/ai-engine-finding-remediation-plan.md`와 `CLAUDE.md`(검출 목록 일괄 조치 세션).
+
+1. **WSL 전체 실행 이어서 하기.** 12-25 09:57에 WSL 8181 엔진 사본으로 시작했고, 11:00 종료 때문에 승인 대기(또는 일시정지)에서 멈췄다. 인계 자료 `/app/dstone/temp/full-run-20261225/HANDOFF.md`(요청 ID·실행 ID·멈춘 step·다시 띄우는 명령·남은 확인 항목)를 먼저 읽는다. temp는 휘발성이라 없어졌으면 엔진 DB(`ai_sm_request` 최근 '계약 지급정지' 요청, `ai_workflow_execution`)에서 찾는다.
+   - 조건(사용자 결정): 새 요청(REQ-20261223-001과 같은 글), 결정 필요 사항은 기본안대로 승인, 명백한 문서 문제는 승인하지 않고 멈춰 보고, LLM 상한 합계 $5, 엔진 DB는 Windows 8081과 같이 씀(옛 승인 대기 실행 9건은 그대로 둔다).
+   - 대상 앱 개발 DB(testVue)는 12-25에 시드 상태로 정리했다(지급정지 시험 칸 `SUSD_NTF_DD`·`SUSD_RSN`과 공통코드 40 삭제). `TB_CT_CPRT_PAY_CYCLE_CHG_I`는 끝난 요청의 결과라 남긴다.
+   - 끝까지 가면 결함을 고치고 커밋·푸시한다.
+2. **문서 작업**(전체 실행 결과를 반영한 뒤): `docs/05`의 14·04·05·08·09번, 12번에 13번(노드 가이드)을 합쳐 새로 쓰기(사용자 결정), `.claude/docs`의 `ai-engine-features.md`·`ai-engine-decisions.md`, 마지막에 17번·`class-index.js`·`sm-agent-defs.js` 다시 만들기(`temp/ai-engine-guide-gen/regen17.py`, 메모리 많이 쓰니 하나씩). 어긋난 곳 목록은 12-25 마무리 조사 결과(이 계획서 '마무리 — 코드 작업' 절 앞뒤와 대화)를 다시 grep으로 확인한다.
+3. **시나리오 작성 품질의 남은 흠**('시나리오 작성 품질' 절의 다음 할 일): behavior에 ID 둘(고치기 반복, 회차 증가 주원인), 글 속 줄 id, dbCheck 일부 누락, 대상 앱 DB 집계 조회, 규칙 충돌, 줄 실행의 maxRows·`이름=키`. 실패 분류 뒤 구조로.
+
+크레딧 규칙(사용자 지시, 따로 말이 없으면 늘): 실제 LLM 재현은 바뀐 step까지만 1회, 애매할 때만 2회, 앞 회차 불합격이면 멈춤. 단가 입력 $0.06/100만, 출력 $1.96/100만 토큰.
+
