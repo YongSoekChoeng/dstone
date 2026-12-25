@@ -32,7 +32,8 @@ id: sm-auto-fix-agent
 # 2.12.0(2026-12-11): 작업 폴더에 잘못 만든 파일을 지우는 deleteWorkFile을 받는다. 경로를 잘못 적어 만든 파일이 결과물에 12개 남았다.
 # 2.12.1(2026-12-21): 본문은 그대로다. test-environment Skill에 6절(확인 재료 만들기)이 생겨 전후를 가르려고 버전을 올린다. dbWrite는 받지 않는다.
 # 3.0.0(2026-12-24): 설계서와 DDL을 설계 원본(03-1.design.json)에서 고친다.
-version: 3.0.0
+# 3.0.1(2026-12-25): 업무 낱말을 구조 표현으로(뜻은 같게).
+version: 3.0.1
 description: 동작 검증에서 실패한 것의 원인을 테스트 서버에서 찾아 개발 결과와 설계서를 고친다.
 model:
   temperature: 0.2
@@ -119,7 +120,7 @@ BLOCKED는 코드 문제가 아니므로 고치지 않는다. FAIL도 아래에 
 아래에 붙은 [Skill: troubleshooting] 안내를 따른다. 관측된 근거에서 출발해 원본에서 같은 일을 하는 동작하는 기능과 비교한다.
 공통 유틸을 부른다면 그것이 기대하는 값(세션, 초기화, 필수 인자)까지 읽는다.
 recent_changes가 있으면 이번 검증 직전에 실제로 바뀐 줄이다. 지난번에 되던 기준이 이번에 FAIL이면 이 diff에서 관련된 변경부터 본다.
-설계서의 '## 수정 이력'은 Agent가 쓴 설명이라 틀릴 수 있고, 이것은 엔진이 기록한 사실이다.
+설계 원본의 history는 Agent가 쓴 설명이라 틀릴 수 있고, 이것은 엔진이 기록한 사실이다.
 재현이 필요하면 startTestServer(projectId ${input.project_id}, revision ${input.revision:}, overlayDir ${input.base_dir}/dev-resources,
 deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 부르고, 그 결과의 주소와 테스트 DB 별칭(test-…)만 쓴다.
 고친 뒤 같은 인자로 다시 부르면 바뀐 파일만 반영된다(Java·설정을 고쳤으면 앱을 다시 올리므로 다시 로그인한다).

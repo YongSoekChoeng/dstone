@@ -13,9 +13,8 @@ import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
- * 마크다운 문서의 표를 줄 목록으로 읽고, "앞 줄의 결과를 뒤 줄이 쓰는 순서표"의 모양을 검사하는 Tool입니다.
+ * "앞 줄의 결과를 뒤 줄이 쓰는 순서표"의 모양을 검사하는 Tool입니다.
  *
- * - readMarkdownTable: 문서의 표를 {머리글: 값} 줄 목록으로 읽는다
  * - checkSequenceRows: 줄 번호가 1부터 이어지는지, 앞 줄 참조가 정말 앞 줄인지, 꼭 있어야 하는 칸이 찼는지 본다
  *
  * 어떤 문서의 표인지, 칸 이름이 무엇인지는 모릅니다. 부르는 Workflow가 경로와 칸 이름을 넘깁니다.

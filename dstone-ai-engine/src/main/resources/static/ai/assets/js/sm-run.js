@@ -657,7 +657,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	/**
 	 * <pre>
 	 * 마지막 점검부터 도우미가 낸 제안 가운데 아직 반영도 무시도 하지 않은 것을 모아 [문서에 반영] 하나로 보입니다.
-	 * 문서의 글만 바꾸며 결정은 보내지 않습니다. 하나씩 보거나 무시하는 것은 오른쪽 도우미 칸에서 합니다. 없으면 null
+	 * 문서만 고치며 결정은 보내지 않습니다. 하나씩 보거나 무시하는 것은 오른쪽 도우미 칸에서 합니다. 없으면 null
 	 * </pre>
 	 */
 	function proposalBox() {
@@ -683,7 +683,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			return null;
 		}
 		var apply = button("문서에 반영", function () {
-			Sm.confirmBox("문서에 반영", ["제안 " + open.length + "건대로 문서의 글을 바꿉니다. 결정은 보내지 않습니다."], "반영").then(function (ok) {
+			Sm.confirmBox("문서에 반영", ["제안 " + open.length + "건대로 문서를 고칩니다. 결정은 보내지 않습니다."], "반영").then(function (ok) {
 				if (ok) {
 					apply.disabled = true;
 					applyProposals(open);
@@ -692,23 +692,25 @@ document.addEventListener("DOMContentLoaded", function () {
 		}, "optional");
 		return el("div", { "class": "sm-note" }, [el("strong", { text: "도우미의 문서 수정 제안 " + open.length + "건" }),
 			el("ul", {}, open.map(function (one) { return el("li", { text: one.title }); })),
-			el("p", { "class": "sm-muted", text: "문서의 글만 바꿉니다. 결정은 아래에서 따로 합니다. 바뀌는 문장은 오른쪽 도우미 칸에서 볼 수 있습니다." }), apply]);
+			el("p", { "class": "sm-muted", text: "문서만 고칩니다. 결정은 아래에서 따로 합니다. 바뀌는 내용은 오른쪽 도우미 칸에서 볼 수 있습니다." }), apply]);
 	}
 
 	/** 제안을 하나씩 반영합니다. 실패한 것이 있어도 나머지는 이어서 반영합니다 */
 	function applyProposals(list) {
 		var failed = 0;
+		var reason = "";
 		var chain = Promise.resolve();
 		list.forEach(function (one) {
 			chain = chain.then(function () {
 				return Sm.api("POST", Sm.requestPath(requestId) + "/runs/" + encodeURIComponent(executionId) + "/assist/proposal",
-					{ messageId: one.messageId, index: one.index, action: "apply" }).catch(function () {
+					{ messageId: one.messageId, index: one.index, action: "apply" }).catch(function (error) {
 					failed++;
+					reason = reason || (error && error.message) || "";
 				});
 			});
 		});
 		chain.then(function () {
-			Sm.toast(failed ? failed + "건은 반영하지 못했습니다. 오른쪽 도우미 칸에서 확인해 주세요." : "문서에 반영했습니다.");
+			Sm.toast(failed ? failed + "건은 반영하지 못했습니다. " + (reason || "오른쪽 도우미 칸에서 확인해 주세요.") : "문서에 반영했습니다.");
 			loadFiles();
 			DstoneSmAssist.refresh();
 		});

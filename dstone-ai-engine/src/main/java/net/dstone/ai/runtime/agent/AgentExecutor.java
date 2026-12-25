@@ -1083,7 +1083,7 @@ public class AgentExecutor extends BaseObject {
 	 * <pre>
 	 * execution.requiredWrites(꼭 써야 하는 파일)를 이번 호출에서 모두 썼는지 확인합니다.
 	 * requiredTools는 "그 Tool을 한 번이라도 성공했나"만 봅니다. 그래서 고칠 문서가 여럿일 때 다른 문서만 고치고 끝내도 통과합니다
-	 * (2026-11-20 평가: 문서 수정 Agent가 태스크아이템 목록만 고치고 설계서는 그대로 둔 채 "고쳤다"고 답했습니다).
+	 * (2026-11-20 평가: 문서 수정 Agent가 목록 문서만 고치고 앞 문서는 그대로 둔 채 "고쳤다"고 답했습니다).
 	 * 항목은 입력 속 파일 경로를 가리키는 표현식이고(${input.documents[0]}), 값이 목록이면 목록의 파일을 모두 써야 합니다.
 	 * 경로는 파일 기록과 같은 규칙(FileAccessRule.normalize, \ → /)으로 비교합니다. 빠진 것이 있으면 계약 위반이고,
 	 * onInvalidOutput: RETRY면 call()이 [지난 시도]와 함께 다시 부릅니다.

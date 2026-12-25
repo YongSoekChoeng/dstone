@@ -37,7 +37,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   - 테이블·컬럼: 프로젝트 관리의 첫째 DB에 JDBC 메타데이터로 있는지 봅니다.
  *   - 초기 데이터: 컬럼 목록이 있는 INSERT는 행마다 첫 컬럼 값(문자열·숫자)으로 그 행이 있는지 SELECT COUNT(*)로 봅니다.
  *     그렇게 볼 수 없는 INSERT(컬럼 목록 없음, 첫 값이 함수 등)는 테이블에 행이 하나라도 있는지만 봅니다.
- *     테이블은 있는데 데이터가 없으면 화면 목록이 비어 검증이 아무것도 볼 수 없습니다(실행 0fb4c669의 회의실 0건).
+ *     테이블은 있는데 데이터가 없으면 화면 목록이 비어 검증이 아무것도 볼 수 없습니다(실행 0fb4c669: 목록의 자료가 0건).
  * 확인은 읽기만 합니다.
  * 결과: {route: none(볼 DDL·데이터 없음) | ok(모두 있음) | missing(없는 것이 있음), missing: [...], checked: [...],
  *        missingRows: [...], checkedRows: 건수, message}

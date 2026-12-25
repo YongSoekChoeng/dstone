@@ -39,7 +39,7 @@ import net.dstone.ai.common.consts.StepType;
  *     type: TOOL
  *     tool: isFileExist                  # 있으면 true, 없으면 false
  *     with:
- *       filePath: ${input}/02.impact.md
+ *       filePath: ${input}/a.md
  *     routes:
  *       "true": step38
  *       "false": step08

@@ -19,7 +19,7 @@
 #                구간 끝: 리뷰 불통과 처리(step06), 리뷰 지적 반영(step39), 요구 명세 수정(step27)
 #   04 [PM] 영향도 분석     분석서가 있으면 기준 사본과 비교해 명세가 바뀐 곳만 맞추고(step111, 38) 없으면 새로 씀(step08). 기준 사본 남기기(step108).
 #                승인하는 사람이 볼 수 있게 참고 기능 코드를 한 번 모음(step78, 79). 구간 끝: 영향도분석서 수정(step26)
-#   05 [PM] 변경 계획 확인   '## 변경 대상' 표 읽기(step98, 표나 칸이 없으면 fix로 다시 씀) → 검사(step104, 걸리면 fix로 표 고침)
+#   05 [PM] 변경 계획 확인   영향도 원본의 targets(변경 대상) 읽기(step98) → 검사(step104, 걸리면 fix로 원본의 그 항목을 고침)
 #                → 시나리오 따라가 보기(step133, 146, 157, 147, 140, 141 forEach, 142~145: 사람이 정할 것은 '결정 필요 사항'에 올리고, 계획에 빠진 것은 fix로 더함)
 #   06 [PM] 영향 후보 판정·영향도 승인
 #                대상마다 영향도를 돌려 후보 모으기(step99) → 후보마다 세 번 판정해 하나로 모으고(step165, 100 forEach, 166) 사람이 정할 것은 결정 필요 사항에 올리기(step167, 168, 158)
@@ -67,7 +67,7 @@
 #     질문에 답하지 않고 승인하면 기본안대로 갑니다. 다르게 정하려면 [요구사항 수정]을 고릅니다.
 #
 # [문서 이어받기] 같은 요청의 앞선 실행에서 사람이 바로잡은 문서를 다음 실행이 버리지 않게 합니다(step80~85, 95).
-#   입력 폴더의 carry-over/에 01.customer_requirement.json, 02.impact.md가 있으면 작업 폴더로 복사합니다. 파일은 이 Workflow를 부르는 쪽이 넣습니다.
+#   입력 폴더의 carry-over/에 01.customer_requirement.json, 02.impact.json, decisions.json이 있으면 작업 폴더로 복사합니다. 파일은 이 Workflow를 부르는 쪽이 넣습니다.
 #   요구 명세를 이어받으면 새로 쓰지 않고(step03을 건너뜀) 읽어서(step95) 요청서에서 달라진 곳만 고칩니다(step84). 영향도분석서는 step07이 보고
 #   아래 [뒤 문서 맞추기]대로 맞춥니다. 영향도분석서의 기준 사본(02.impact.basis/)도 같은 실행의 것을 함께 이어받습니다(step80. SM 화면이 넣음).
 #   명세 JSON이 깨져 읽지 못하면 처음부터 씁니다(step95의 onFailure).
@@ -80,7 +80,7 @@
 #   readFile step(step04, 10, 49)은 둘 중 작은 값까지입니다. 요구 명세 원본(JSON)은 state.spec에 값으로 있어 읽지 않습니다.
 #   상한: 설계서 100000, 나머지 60000. 설계서는 개발·자동 수정 Agent의 입력에 통째로 들어가므로 모델의 컨텍스트에 맞춰 둔 값입니다.
 #   설계 뒤(step50)에 넘은 것을 먼저 잡고(fix가 한 번 줄임), 그래도 넘으면 읽기가 실패합니다(step14는 설계 승인으로, 자동 수정은 개발 승인으로, 개발 step17은 실행 실패).
-#   재개발로 설계서가 커져도 읽기가 실패하지 않게, 개발 뒤(step86)에 크기를 보고 넘으면 한 번 줄입니다(step86의 fix, 결정마다 1번).
+#   재개발로 설계 원본이 커져도 읽기가 실패하지 않게, 개발 뒤(step86)에 원본의 크기를 보고 넘으면 한 번 줄입니다(step86의 fix, 결정마다 1번). 문서는 이어지는 그리기 step이 줄인 원본에서 다시 그립니다.
 #   설계 원본(03-1.design.json)과 태스크아이템 원본은 files:의 묶음 docs입니다. 그린 md는 사람과 리뷰어가 읽고, Agent는 원본을 읽고 고칩니다. 설계 승인 뒤 step14가 읽고, Agent가 문서를 고칠 수 있는 고리의 Agent step
 #   (개발 step17, 자동 수정 step34)은 read: docs로 실행 직전에 다시 읽어 최신 내용을 받습니다(진행 기록의 "step id.read"). 검증(step35, 174)은 설계서를 내용이 아니라 파일 경로로 받아 Agent가 필요한 곳만 읽습니다.
 #
@@ -134,7 +134,7 @@
 #   JSP는 compileJava가 보지 않으므로 범용 Tool compileJsp(Jasper)로 따로 확인합니다. step18(보완 뒤는 step77)의 범용 Tool checkBuild가 Java → JSP → 화면 빌드를 차례로 부릅니다. 서버를 띄우지 않고 바뀐 .jsp만 컴파일합니다.
 #     원본 전체를 빌드하지 않고 리비전의 클래스 폴더와 의존성을 참조해 바뀐 파일(과 그것을 쓰는 원본 파일)만 컴파일합니다.
 #     실패해도 다음으로 가고, 실패 내용(state.compileError)은 다음 개발·설계 수정에 전달됩니다.
-#   설계 뒤(step50): checkDocuments가 닫히지 않은 코드 블록, 칸이 어긋난 표, DDL을 봅니다. 걸리면 형식만 고칩니다(step50의 fix, 결정마다 1번).
+#   설계 뒤(step50): checkDocuments가 DDL 문서의 형식과 DDL, 설계·태스크아이템 원본의 크기를 봅니다. 걸리면 원본을 고칩니다(step50의 fix, 결정마다 1번).
 #   개발 뒤(step54): 개발 Agent가 손대지 못한 보류(unfinished)가 있으면 한 번 더 부릅니다(step57, 결정마다 1번).
 #     사람의 결정이나 DB 반영이 필요한 보류는 다시 불러도 할 일이 없어서 세지 않습니다. 답에 unfinished가 없으면 0으로 봅니다.
 #   컴파일 뒤(step53): checkSources가 XML, JSP의 <% %>와 태그 짝, JavaScript 구문을 봅니다. 걸리면 개발 Agent가 고치고 컴파일부터 다시 봅니다(step53의 fix, recheck step18, 결정마다 1번).
@@ -217,11 +217,10 @@
 #   step100(sm-impact-judge-agent, forEach)이 후보마다 수정 필요 / 사람이 정함 / 회귀만 / 무관을 냅니다(같은 후보를 세 번 보고 step166이 하나로 모읍니다. 한 번만 보면 물어야 할 것을 3번 중 1번쯤 놓칩니다). LOW 후보는 호출이 실제로 있는지부터 봅니다.
 #   판정을 끝내지 못한 후보는 '판정 못 함'으로 문서와 승인 화면에 남깁니다(step102, 103). 찾는 일을 Agent의 재량에 두지 않으려는 구조입니다.
 #   [영향도 수정]·[요구사항 수정] 뒤에도 step78 → step98로 와서 다시 모으고 판정합니다. 사람의 말은 history로 판정 Agent에 갑니다.
-#   설계(step12)는 판정 문서를 impact_judgement로 받아 '수정 필요' 후보를 설계하고 C-ID를 남깁니다. step50이 빠진 C-ID를 찾아
-#   형식 고치기(step50의 fix)로 보냅니다. '회귀만' 후보는 설계서의 회귀 테스트 대상으로 갑니다.
+#   설계(step12)는 판정 문서를 impact_judgement로 받아 '수정 필요' 후보를 설계하고 C-ID를 남깁니다. step206이 빠진 C-ID를 찾아
+#   참조 고치기(step206의 fix)로 보냅니다. '회귀만' 후보는 설계서의 회귀 테스트 대상으로 갑니다.
 #   후보를 모으지 못하면(분석 서버, 프로젝트 미분석) 이유를 state.impactCandidatesError에 두고 판정 없이 승인으로 갑니다.
-#   '## 변경 대상' 표는 칸 순서가 아니라 머리줄 이름으로 읽습니다(step98의 columns). 모델마다 표를 꾸미는 버릇이 달라도 값이 엉뚱한 칸에 들어가지 않습니다.
-#     제목·표·칸이 없으면 빈 목록으로 넘기지 않고, 이유를 붙여 결정마다 한 번 다시 쓰게 합니다(step98의 fix). 그래도 못 읽으면 승인 화면에 이유가 보입니다.
+#   변경 대상은 영향도 원본의 targets 항목을 칸 이름 그대로 읽습니다(step98). 모양이 틀린 원본은 그 앞의 원본 검사(step219)가 잡습니다.
 #
 # [시나리오 따라가 보기] 계획대로 고친 뒤 한 상황을 돌리면 어떻게 되는지, 관점(lens)마다 sm-scenario-walk-agent가 코드를 읽어 따라갑니다(4.0.0).
 #   계획은 둘입니다(4.1.0). 기존 코드·데이터를 바꾸는 것은 원본의 targets(changes), 새로 만들거나 잇는 것은 classification의 신규·재사용·연결 항목(kinds, step146)입니다.
@@ -257,6 +256,7 @@
 #
 # [작업 폴더] "입력 폴더/실행 시각(yyyyMMdd-HHmm)"입니다. settings.startTime이 첫 step 전에 시각을 state.now에 넣습니다.
 #
+# 4.30.0(2026-12-25): 개발 뒤 설계 크기 확인(step86)은 그린 md가 아니라 원본(03-1.design.json)을 보고 원본을 줄인다.
 # 4.29.0(2026-12-25): 순서표의 줄은 시험 데이터를 이름으로 부르고, 줄 실행(step154)이 test_data로 값을 받는다.
 # 4.28.0(2026-12-25): 테스트 시나리오를 원본(03-4.testscenario.json)으로 둔다. 줄은 바뀌지 않는 id를 갖고 번호는 도구가 매긴다(step233~236).
 #   문서(03-4.testscenario.md)는 원본에서 그리고, 동작 검증(step152)과 도우미의 [반영]은 원본을 읽고 고친다.
@@ -272,7 +272,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.29.0
+version: 4.30.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -4111,15 +4111,15 @@ steps:
       saveError: devFixError
       recheck: step18
 
+  # 그린 md(03-1.design.md)는 뒤의 step211이 원본에서 다시 그리므로, 크기는 원본에서 보고 원본을 줄입니다.
   - id: step86
     name: 09-10-설계서 크기 확인
     type: TOOL
     tool: checkDocuments
     with:
-      files:
-        - ${input}/${state.now}/03-1.design.md
+      files: []
       sizeLimits:
-        - path: ${input}/${state.now}/03-1.design.md
+        - path: ${input}/${state.now}/03-1.design.json
           maxChars: 100000
     save: docCheck
     next: step198
@@ -4130,12 +4130,15 @@ steps:
       with:
         project_id: ${state.projectId}
         documents:
-          - ${input}/${state.now}/03-1.design.md
+          - ${input}/${state.now}/03-1.design.json
         request: ${state.request}
         instruction: |-
-          재개발로 설계서가 상한보다 커졌다. 읽는 step은 상한을 넘으면 실행을 실패시키므로 지금 줄인다.
-          같은 내용을 되풀이한 설명, 이미 dev-resources에 반영된 '변경 전' 코드, 길게 쌓인 '## 수정 이력'을 줄인다. 이력은 한 건당 한 줄만 남긴다.
-          새 파일의 '신규 파일 내용'과 아직 반영되지 않은 '변경 후' 코드, 파일 경로, 이름, 값은 빼거나 요약하지 않는다.
+          재개발로 설계 원본이 상한보다 커졌다. 읽는 step은 상한을 넘으면 실행을 실패시키므로 지금 줄인다. 원본만 고친다. 그린 문서는 시스템이 다시 그린다.
+          아래 순서로 줄인다. 항목 Tool(recordItem의 merge, editItemText, removeItem, setFields)을 쓴다.
+          1. history: 항목마다 한 줄만 남긴다. 같은 일을 되풀이해 적은 항목은 하나만 남기고 뺀다.
+          2. summary, changes의 reason처럼 설명하는 칸: 같은 내용을 되풀이한 글을 한 번만 남긴다.
+          3. 그래도 넘으면 changes의 before: 그 항목의 after가 ${input}/${state.now}/dev-resources의 파일에 이미 들어 있을 때만, 고칠 곳을 찾는 데 필요한 이어진 몇 줄을 글자 그대로 남긴다.
+          changes의 after, 아직 반영되지 않은 항목의 before, ddl의 sql, 파일 경로, 이름, 값, id는 빼거나 요약하지 않는다. changes와 ddl의 항목은 빼지 않는다.
           그렇게 해도 상한을 넘으면 더 줄이지 않고, 요청을 나눠야 한다고 답에 적는다.
           ${state.docCheck.message}
         history: ${decisions:}

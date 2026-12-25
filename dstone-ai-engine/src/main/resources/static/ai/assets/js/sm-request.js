@@ -604,7 +604,7 @@
 		if (state.busy) {
 			return;
 		}
-		var name = el("input", { type: "text", "class": "sm-wide", maxlength: 100, placeholder: "칸 이름 (예: 희망 완료일, 관련 부서)", "aria-label": "칸 이름" });
+		var name = el("input", { type: "text", "class": "sm-wide", maxlength: 100, placeholder: "칸 이름 (받고 싶은 내용을 짧게)", "aria-label": "칸 이름" });
 		var form = el("div", { "class": "sm-field" }, [name, el("div", { "class": "sm-actions" }, [button("취소", render, "link"), button("추가", function () {
 			if (name.value.trim()) {
 				change(function () { one.extra.push({ label: name.value.trim(), text: "" }); });

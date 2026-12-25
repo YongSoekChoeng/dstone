@@ -4225,7 +4225,7 @@ var DstoneAiDesigner = (function () {
 	 * <pre>
 	 * 1. 큰 흐름: 흐름 순서(flowOrderSteps)대로 한 단을 위에서 아래로 채우고, 차면 오른쪽 단으로 넘어갑니다(신문 단처럼).
 	 * 2. 곁 단: 큰 흐름의 단마다 오른쪽에 곁 단을 하나 둡니다. 앞으로 되돌아가는 보조 step
-	 *    (나가는 화살표가 모두 흐름 순서상 앞쪽 step으로 가는 것. 예: 설계서 수정 → 설계 승인)은
+	 *    (나가는 화살표가 모두 흐름 순서상 앞쪽 step으로 가는 것. 예: 문서 수정 → 문서 승인)은
 	 *    큰 흐름에서 빼서 이어진 step 곁의 빈칸에 둘 수 있습니다.
 	 *    빠진 자리는 뒤의 step이 당겨 채우거나, 뒤가 통째로 밀리지 않게 빈칸으로 남깁니다(둘 다 셈해 봅니다).
 	 *    큰 흐름의 읽는 순서는 바뀌지 않습니다.
@@ -5796,7 +5796,7 @@ var DstoneAiDesigner = (function () {
 		});
 		// 폴더 지정(예: projects/**): 그 폴더 아래 Skill을 모두 후보로 주고, Agent가 설명을 보고 맞는 것만 읽는다.
 		// 프로젝트마다 다른 관례 Skill을 Agent를 고치지 않고 늘릴 때 쓴다. skills.allowed에만 쓸 수 있다.
-		// 상위 폴더도 함께 보여 준다(projects/testApp/<Skill> → projects/**, projects/testApp/**). 엔진은 하위 폴더까지 찾는다.
+		// 상위 폴더도 함께 보여 준다(projects/{ID}/<Skill> → projects/**, projects/{ID}/**). 엔진은 하위 폴더까지 찾는다.
 		var skillFolders = [];
 		(catalog.skills || []).forEach(function (skill) {
 			var parts = skill.path ? skill.path.replace(/^skills\//, "").split("/").slice(0, -2) : [];

@@ -23,7 +23,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  * <pre>
  * 문서끼리, 문서와 소스가 맞는지 확인하는 Tool입니다. 읽기만 합니다.
  *
- * - compareIdsInFiles: 같은 ID(B-01, TASK-ITEM-03 …)가 여러 문서에 빠짐없이 있는지
+ * - compareIdsInFiles: 같은 ID(접두어-번호 모양 등)가 여러 문서에 빠짐없이 있는지
  * - checkTextsInFiles: 문서에 옮겨 적은 코드가 실제 파일에 그대로 있는지
  * - diffFiles: 문서가 기준으로 삼았던 사본과 지금 문서가 어디서 달라졌는지(뒤 문서를 앞 문서에 맞출 때 바뀐 곳만 넘기려고)
  *
@@ -49,11 +49,11 @@ public class DocumentCheckTool {
 	private static final int MAX_OK_IDS_LISTED = 200;
 
 	@ReplaySafe(read = { "files" })
-	@Tool(description = "같은 ID가 여러 문서에 빠짐없이 있는지 본다. pattern(정규식, 예: B-\\d+)에 맞는 ID를 파일마다 찾아, 어느 파일에 빠졌는지와 처음 나온 줄을 돌려준다. "
-		+ "첫 번째 파일이 기준이다: 기준에 없는데 다른 파일에만 있는 ID도 따로 알린다(지어낸 ID일 수 있다). 요구 명세 → 영향도 → 설계 → 태스크아이템처럼 ID를 이어받는 문서를 맞춰 볼 때 쓴다.")
+	@Tool(description = "같은 ID가 여러 문서에 빠짐없이 있는지 본다. pattern(정규식, 예: A-\\d+)에 맞는 ID를 파일마다 찾아, 어느 파일에 빠졌는지와 처음 나온 줄을 돌려준다. "
+		+ "첫 번째 파일이 기준이다: 기준에 없는데 다른 파일에만 있는 ID도 따로 알린다(지어낸 ID일 수 있다). 앞 문서의 ID를 뒤 문서들이 이어받는 경우를 맞춰 볼 때 쓴다.")
 	public String compareIdsInFiles(
 			@ToolParam(description = "볼 파일의 절대경로 목록. 첫 번째가 기준 문서") List<String> files,
-			@ToolParam(description = "ID 모양의 정규식. 예: B-\\d+ , TASK-ITEM-\\d+") String pattern) {
+			@ToolParam(description = "ID 모양의 정규식. 예: A-\\d+ , ITEM-\\d+") String pattern) {
 		Pattern idPattern;
 		try {
 			idPattern = Pattern.compile(pattern == null ? "" : pattern);
@@ -215,7 +215,7 @@ public class DocumentCheckTool {
 	 *   tool: diffFiles
 	 *   with:
 	 *     pairs:
-	 *       - { label: 요구 명세, before: "${input}/basis/01.md", after: "${input}/01.md" }
+	 *       - { label: 앞 문서, before: "${input}/basis/01.md", after: "${input}/01.md" }
 	 *     ignoreSections: [ 수정 이력 ]
 	 *   save: specDiff        # 다음 step에서 ${state.specDiff.route}로 길을 나눈다
 	 * </pre>

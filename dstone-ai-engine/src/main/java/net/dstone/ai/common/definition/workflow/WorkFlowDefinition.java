@@ -34,7 +34,7 @@ import net.dstone.ai.common.definition.workflow.step.ToolStepDefinition;
  *     analysis: 분석 결과
  *   files:                                       # (옵셔널) step이 read:로 새로 읽는 문서 묶음(이름: readFiles의 paths)
  *     docs:
- *       - { path: "${input}/design.md", name: design, maxChars: 100000, required: true }
+ *       - { path: "${input}/a.md", name: first, maxChars: 100000, required: true }
  *   return: ${state.analysis}                    # (옵셔널) 최종 결과. 비워두면 state 전체
  *   steps:
  *     - id: step01

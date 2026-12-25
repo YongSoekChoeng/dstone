@@ -45,7 +45,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   글자 수 한도(maxChars) 안에서 중요한 것부터 넣고, 못 넣은 것은 위치만 적습니다.
  *   넣는 순서: 시작 화면 → 팝업 화면 → 처리 메소드 → 그 바로 아래 메소드 → SQL → 더 깊은 메소드.
  *   화면이 먼저인 까닭: 업로드 부품, 팝업 열기와 값 넘기기 같은 관례는 화면에 있고, 처리 메소드는 주소 표에 이름이 남으며
- *   깊은 메소드(DAO, 공통 유틸)는 짧고 뻔하다. (testApp에서 측정: 메소드와 SQL을 앞에 두면 업로드가 있는 팝업 화면이 한도에 걸려 빠졌다)
+ *   깊은 메소드(DAO, 공통 유틸)는 짧고 뻔하다. (측정: 메소드와 SQL을 앞에 두면 함께 여는 화면이 한도에 걸려 빠졌다)
  *
  * optional이 true면 본뜰 기능이 없는 것도 정상 결과입니다. 시작점이 비었거나 분석 결과에 없으면 파일을 만들지 않고 성공(included 0)으로 답합니다.
  *   분석 서버에 닿지 못하는 것 같은 오류는 그대로 실패입니다.
@@ -58,7 +58,7 @@ public class KnowledgeFeatureTool extends BaseObject {
 
 	/**
 	 * maxChars를 주지 않았을 때의 문서 글자 수 한도. 다음 step이 readFile(maxChars 60000)로 통째로 읽으므로 그보다 작게 둔다.
-	 * 본뜰 기능 두 개(목록 화면 + 업로드 팝업이 있는 화면)를 담으려면 이 정도가 든다(testApp에서 측정)
+	 * 본뜰 기능 두 개(화면 하나와, 다른 화면을 함께 여는 화면 하나)를 담으려면 이 정도가 든다(측정)
 	 */
 	private static final int DEFAULT_MAX_CHARS = 56000;
 

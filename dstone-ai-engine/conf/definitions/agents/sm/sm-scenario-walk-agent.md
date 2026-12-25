@@ -12,7 +12,8 @@
 #   깊은 지적 하나('지급 완료 표시 빠짐', medium 1/3)는 low에서 0/3이었다. 표본이 작아 낮춘 탓인지는 모른다(.claude/docs/ai-engine-tuning.md).
 id: sm-scenario-walk-agent
 # 1.5.1(2026-12-20): 같은 생각을 되풀이하다 출력 한도까지 가는 라운드를 일찍 끊으려고 1차 상한(softMaxTokens)을 4만에서 낮춤.
-version: 1.5.1
+# 1.5.2(2026-12-25): 업무 낱말을 구조 표현으로(뜻은 같게).
+version: 1.5.2
 description: 행동 하나 또는 완료 조건 하나를, 계획대로 고친 뒤 돌려 보면 어떻게 되는지 받은 관점 하나로 코드를 읽어 따라가 보고 판정과 근거를 낸다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -26,9 +27,9 @@ input:
   condition?: any, '요청한 결과' 관점이 따라가 볼 완료 조건 하나(id, req, text)
   request?: string, 요청서 전체. '요청한 결과' 관점이 조건의 앞뒤 사정을 읽는 데 쓴다
   behaviors?: any, 요구 명세의 행동 전체. 다른 행동이 이미 답을 정해 두었는지 본다
-  changes?: any, 기존 코드·데이터를 바꾸는 계획(영향도분석서 '## 변경 대상' 표). 기존 것은 이것 말고는 고치지 않는다
-  kinds?: any, 요청 항목·행동마다의 구분(영향도분석서 '## 구분' 표. request, behavior, kind). kind가 신규·재사용·연결인 행동은 새로 만들거나 잇기로 계획된 것이다
-  new_plan?: string, 영향도분석서 '## 신규' 절. 새로 만들 때의 참고 파일과 등록할 위치(메뉴, 코드 데이터 등)
+  changes?: any, 기존 코드·데이터를 바꾸는 계획(영향도 원본의 targets 항목). 기존 것은 이것 말고는 고치지 않는다
+  kinds?: any, 요청 항목·행동마다의 구분(영향도 원본의 classification 항목. request, behavior, kind). kind가 신규·재사용·연결인 행동은 새로 만들거나 잇기로 계획된 것이다
+  new_plan?: string, 영향도분석서(02.impact.md)의 '신규' 절. 새로 만들 때의 참고 파일과 등록할 위치(메뉴, 코드 데이터 등)
   decisions_open?: string, 결정 목록(항목마다 열림·답함·기본안 상태와 답)
   history?: string, 이 작업에서 지금까지 내려진 결정 전체
 output:

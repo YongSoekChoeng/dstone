@@ -31,7 +31,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.annotation.PreDestroy;
 import net.dstone.ai.api.dto.PendingApproval;
-import net.dstone.ai.api.dto.WorkFlowFileContent;
 import net.dstone.ai.api.service.WorkFlowExecutionService;
 import net.dstone.ai.api.service.WorkFlowFileService;
 import net.dstone.ai.common.consts.Constants;
@@ -71,9 +70,9 @@ import net.dstone.common.utils.StringUtil;
  *   승인에 도착하거나 화면을 열 때 저절로 하지 않습니다. 한 번에 1~5분이 걸리는데, 읽지 않는 검토가 결정·반영마다 되풀이됐기 때문입니다(2026-12-05).
  * - 대화: 사람의 말 한 번에 Agent를 한 번 부릅니다. Agent는 Tool로 시스템을 조사하므로 시간이 걸려 뒤에서 돌리고,
  *   화면은 busy가 풀릴 때까지 다시 읽습니다.
- * - 반영: Agent는 문서를 고치지 않고 변경 전/후만 제안합니다. 사람이 [반영]하면 실행 문서 저장과 같은 규칙(WorkFlowFileService)으로 고칩니다.
- *   원본(JSON)에서 그려 내는 문서(설정 assist-originals)는 그린 글이 아니라 원본을 항목 단위로 제안받아 고치고, 그 실행 정의의 그리기 step을
- *   돌려 다시 그립니다. 그리지 못하면 원본을 되돌립니다. 원본 파일이 없는 실행은 문서를 글로 고치는 길을 그대로 씁니다.
+ * - 반영: Agent는 문서를 고치지 않고 제안만 합니다. 고칠 수 있는 것은 원본(JSON)에서 그려 내는 문서(설정 assist-originals)뿐이라, 원본의 항목 단위로
+ *   제안받아 고치고 그 실행 정의의 그리기 step을 돌려 다시 그립니다. 그리지 못하면 원본을 되돌립니다.
+ *   원본 파일이 없는 옛 실행은 고칠 수 없는 문서로 보이며, 옛 제안을 [반영]하면 거절합니다.
  *
  * 대화는 두 줄기입니다. 현업요청 검토 화면(현업에게 무엇을 물을지)과 실행 화면(문서를 어떻게 고칠지)은 하는 일이 달라 서로의 말을 보지 않습니다.
  * 실행 화면끼리는 한 줄기라, 검토용 실행에서 나눈 말도 본 실행의 도우미가 이어서 봅니다.
@@ -105,6 +104,9 @@ public class SmAssistService extends BaseObject {
 	private static final int TOTAL_DOC_CHARS = 90000;
 	private static final int MAX_MESSAGE = 4000;
 	private static final long MAX_DOC_BYTES = 2L * 1024 * 1024;
+
+	/** 원본 없이 글을 바꾸던 옛 제안을 [반영]할 때 돌려주는 말 */
+	private static final String OLD_FORMAT = "이 실행은 옛 형식이라 반영할 수 없습니다. 의견으로 적어 주세요.";
 
 	public static final String STATE_OPEN = "open";
 	public static final String STATE_APPLIED = "applied";
@@ -332,40 +334,15 @@ public class SmAssistService extends BaseObject {
 
 	private void applyProposal(Scene scene, Map<String, Object> proposal) {
 		String name = SmContent.text(proposal.get("document"));
+		// 원본 제안에는 고칠 목록(list)이 늘 있습니다. 없으면 글을 바꾸던 옛 제안입니다.
+		if (!proposal.containsKey("list")) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, OLD_FORMAT);
+		}
 		Doc doc = scene.doc(name);
-		if (doc == null || !doc.editable) {
+		if (doc == null || !doc.editable || doc.original == null) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "이 단계에서 고칠 수 없는 문서입니다: " + name);
 		}
-		if (doc.original != null) {
-			this.applyToOriginal(scene, doc, proposal);
-			return;
-		}
-		String path = FileAccessRule.normalize(doc.file.getPath());
-		WorkFlowFileContent content = this.fileService.read(scene.executionId, path);
-		String text = content.text();
-		String before = SmContent.text(proposal.get("before")).replace("\r\n", "\n");
-		String after = SmContent.text(proposal.get("after")).replace("\r\n", "\n");
-		if (before.isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "바꿀 곳(변경 전)이 비어 있어 반영할 수 없습니다.");
-		}
-		int first = text.indexOf(before);
-		if (first < 0) {
-			// 코드의 들여쓰기 탭을 모델이 두 글자(\t)로 적어 보내는 일이 있다. 그렇게 바꾸면 정확히 한 곳에 맞을 때만 받아 준다.
-			String[] tabbed = withTabEscapes(text, before, after);
-			if (tabbed != null) {
-				before = tabbed[0];
-				after = tabbed[1];
-				first = text.indexOf(before);
-			}
-		}
-		if (first < 0) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "문서에서 바꿀 곳을 찾지 못했습니다. 그사이 문서가 바뀌었을 수 있습니다. 도우미에게 다시 물어 주십시오.");
-		}
-		if (text.indexOf(before, first + 1) >= 0) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "바꿀 곳이 문서에 여러 군데 있어 어디를 고칠지 정할 수 없습니다. 도우미에게 다시 물어 주십시오.");
-		}
-		String changed = text.substring(0, first) + after + text.substring(first + before.length());
-		this.fileService.save(scene.executionId, path, changed, content.hash());
+		this.applyToOriginal(scene, doc, proposal);
 	}
 
 	/**
@@ -519,27 +496,6 @@ public class SmAssistService extends BaseObject {
 			text.append(text.length() == 0 ? "" : "\n").append(field).append(": ").append(shown);
 		}
 		return text.toString();
-	}
-
-	/**
-	 * <pre>
-	 * before가 문서에 없을 때, 글자 그대로 적힌 \t(역슬래시와 t 두 글자)를 실제 탭으로 바꾼 꼴이 문서에 정확히 한 곳 있으면
-	 * 그 before와 같은 규칙으로 바꾼 after를 돌려줍니다. 아니면 null입니다.
-	 *
-	 * 왜 필요한가: 코드를 옮겨 적은 문서는 들여쓰기가 실제 탭인데, 모델은 탭을 그대로 내보내면 답 전체를 읽지 못해 \t 두 글자로 적곤 합니다.
-	 * 그러면 before가 문서와 달라 반영이 거절됩니다. 바꾼 꼴이 한 곳에만 맞을 때만 받아서, 엉뚱한 곳을 고치지 않게 합니다.
-	 * </pre>
-	 */
-	static String[] withTabEscapes(String text, String before, String after) {
-		if (before == null || !before.contains("\\t")) {
-			return null;
-		}
-		String tabbedBefore = before.replace("\\t", "\t");
-		int first = text.indexOf(tabbedBefore);
-		if (first < 0 || text.indexOf(tabbedBefore, first + 1) >= 0) {
-			return null;
-		}
-		return new String[] { tabbedBefore, after == null ? "" : after.replace("\\t", "\t") };
 	}
 
 	/**
@@ -812,11 +768,8 @@ public class SmAssistService extends BaseObject {
 
 	private boolean keeps(Scene scene, Map<?, ?> item) {
 		Doc doc = scene.doc(SmContent.text(item.get("document")).trim());
-		if (doc == null || !doc.editable) {
+		if (doc == null || !doc.editable || doc.original == null) {
 			return false;
-		}
-		if (doc.original == null) {
-			return !StringUtil.isEmpty(SmContent.text(item.get("before")));
 		}
 		if (SmContent.text(item.get("list")).trim().isEmpty()) {
 			return false;
@@ -844,12 +797,7 @@ public class SmAssistService extends BaseObject {
 				Map<String, Object> proposal = new LinkedHashMap<String, Object>();
 				proposal.put("document", name);
 				Doc doc = scene.doc(name);
-				if (doc.original == null) {
-					proposal.put("before", SmContent.text(item.get("before")));
-					proposal.put("after", SmContent.text(item.get("after")));
-				} else {
-					this.describeItemChange(doc, item, proposal);
-				}
+				this.describeItemChange(doc, item, proposal);
 				proposal.put("reason", SmContent.text(item.get("reason")));
 				proposal.put("state", STATE_OPEN);
 				proposals.add(proposal);
@@ -1079,7 +1027,8 @@ public class SmAssistService extends BaseObject {
 			}
 			Doc doc = this.readDoc(name, file);
 			if (doc != null) {
-				doc.editable = editable.contains(name);
+				// 원본 없이 읽은 문서는 고칠 수 없습니다(원본이 있어야 [반영]할 수 있습니다).
+				doc.editable = false;
 				scene.docs.add(doc);
 			}
 		}

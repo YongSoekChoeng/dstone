@@ -40,8 +40,8 @@ import net.dstone.common.utils.StringUtil;
  *   1) 대상마다 영향도를 부릅니다. 종류는 TABLE / COLUMN / STATEMENT / TYPE / METHOD 이고, FILE은 "이미 고칠 파일"로만 씁니다.
  *      METHOD는 메소드 ID나 "클래스#메소드이름"으로 받습니다(이름이 같은 메소드는 모두).
  *   2) followWrites가 켜져 있으면(기본) 대상이 끝까지 내려가며 쓰는 테이블을 읽는 곳도 따라갑니다.
- *      메소드 위로 올라가기만 하면, 같은 테이블을 읽는 다른 업무(회계 입금 화면 등)를 놓치기 때문입니다
- *      (HI-Japan GAP-05에서 측정: 메소드 위로만 가면 회계 쪽 0개, 쓰는 테이블을 읽는 쪽까지 가면 정답 14개 중 12개).
+ *      메소드 위로 올라가기만 하면, 같은 테이블을 읽는 다른 화면을 놓치기 때문입니다
+ *      (측정: 메소드 위로만 가면 회계 쪽 0개, 쓰는 테이블을 읽는 쪽까지 가면 정답 14개 중 12개).
  *   3) 결과를 ImpactCandidates로 묶고, 거리·신뢰도 순으로 판정할 것을 고릅니다(상한을 넘은 것은 미판정으로 남깁니다).
  *   4) 후보 전체와 "분석이 잇지 못했을 수 있는 곳"(dstone-knowledge의 gaps)을 Markdown 한 문서로 씁니다.
  *
@@ -51,7 +51,7 @@ import net.dstone.common.utils.StringUtil;
  *   이름이 분석 결과에 없거나 같은 대상이 두 줄에 있으면 문제로, TABLE인데 '바뀌는 것'에 그 테이블의 칸 이름이 있으면 알림으로 냅니다.
  *   줄 수가 상한을 넘는 것은 사람에게 보일 notice로만 적습니다.
  *   고쳐 주지는 않습니다. 결과 글(feedback)을 Agent에 넘겨 Agent가 고칩니다.
- *   (영향도 Agent가 칸 하나가 바뀌는데 TABLE 통째로 적은 것이 6회 중 5회, 없는 테이블 이름 1회. HI-Japan 측정, 2026-12-09)
+ *   (영향도 Agent가 칸 하나가 바뀌는데 TABLE 통째로 적은 것이 6회 중 5회, 없는 테이블 이름 1회. 2026-12-09 측정)
  * </pre>
  */
 @AiTool(category = ToolCategory.CODE_RAG, stepOnly = true)
@@ -87,7 +87,7 @@ public class KnowledgeImpactTool extends BaseObject {
 		+ "결과로 {success, candidates(판정할 묶음: id, title, confidence, depth, brief), total, judged, unjudged, alreadyChanging, gaps, changeText, summary}를 돌려준다.")
 	public Map<String, Object> knowledgeImpactAll(
 			@ToolParam(description = "프로젝트 ID(dstone-knowledge에 분석해 둔 것)") String projectId,
-			@ToolParam(description = "변경 대상 목록. 항목마다 id(T-01), kind(TABLE/COLUMN/STATEMENT/TYPE/METHOD/FILE), target, access(TABLE·COLUMN만: ALL/READ/WRITE), file(고칠 파일), behavior(행동 ID), change(무엇이 바뀌나 한 줄)") List<Map<String, Object>> targets,
+			@ToolParam(description = "변경 대상 목록. 항목마다 id(대상을 가리키는 값), kind(TABLE/COLUMN/STATEMENT/TYPE/METHOD/FILE), target, access(TABLE·COLUMN만: ALL/READ/WRITE), file(고칠 파일), behavior(행동 ID), change(무엇이 바뀌나 한 줄)") List<Map<String, Object>> targets,
 			@ToolParam(description = "후보 문서를 쓸 Markdown 파일의 절대경로") String outputFile,
 			@ToolParam(required = false, description = "대상이 쓰는 테이블을 읽는 곳도 따라갈지(기본 true)") Boolean followWrites,
 			@ToolParam(required = false, description = "판정할 묶음 수 상한(기본 40)") Integer maxGroups,
@@ -336,7 +336,7 @@ public class KnowledgeImpactTool extends BaseObject {
 		List<String> problems = new ArrayList<String>();
 		List<String> hints = new ArrayList<String>();
 		// 같은 대상이 두 줄에 나오면 고칠 것으로 알린다. 고치기 Agent가 기존 줄을 두고 반대 내용의 줄을 더한 적이 있다
-		// (2026-12-17, T-02 '정지 계약 제외'와 T-04 '정지 계약 포함'이 같은 SQL). 두 줄이면 뒤 단계는 어느 쪽이 계획인지 알 수 없다.
+		// (2026-12-17, 같은 SQL에 한 줄은 어떤 행을 '제외', 다른 줄은 '포함'). 두 줄이면 뒤 단계는 어느 쪽이 계획인지 알 수 없다.
 		this.checkDuplicates(targetList, problems);
 		int rows = 0;
 		for (int i = 0; i < targetList.size(); i++) {

@@ -141,6 +141,31 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 설계_원본이_상한보다_크면_원본을_줄이고_그_원본에서_다시_그린다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
+		String history = "[{\"id\": \"H-01\", \"text\": \"KEEP-" + "a".repeat(60000) + "\"},"
+			+ " {\"id\": \"H-02\", \"text\": \"DROP-" + "b".repeat(60000) + "\"}]";
+		this.write("03-1.design.json", SmDesignSample.of("설계").replace("\"history\": []", "\"history\": " + history));
+		this.write("03-2.taskitems.json", TASKS);
+		WorkflowStepper flow = this.atStep("step86");
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		String source = this.workDir.resolve(NOW).resolve("03-1.design.json").toString().replace("\\", "/");
+		this.chatModel.answerToolCalls("removeItem", "{\"filePath\": \"" + source + "\", \"keyValue\": \"H-02\", \"list\": \"history\"}");
+		this.chatModel.answer("- 고친 파일: " + source);
+
+		flow.step("step86");
+		// 처음 검사에서 크기 초과를 잡아 원본을 고치기 Agent에 넘기고, 고친 뒤 그 자리에서 다시 검사해 통과한다
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("03-1.design.json", "100000");
+		assertThat(flow.stateMap("docCheck")).containsEntry("route", "ok");
+		assertThat(Files.readString(Path.of(source), StandardCharsets.UTF_8)).contains("KEEP-").doesNotContain("DROP-");
+		for (String stepId : java.util.List.of("step198", "step211")) {
+			assertThat(flow.currentStepId()).isEqualTo(stepId);
+			flow.step(stepId);
+		}
+		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("03-1.design.md"), StandardCharsets.UTF_8)).contains("KEEP-").doesNotContain("DROP-");
+	}
+
+	@Test
 	void 손대지_못한_보류가_남으면_한_번_더_개발한다() {
 		WorkflowStepper flow = this.atStep("step54");
 		flow.put("develop", this.develop(2, 1));

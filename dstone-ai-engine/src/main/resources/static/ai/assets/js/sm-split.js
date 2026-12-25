@@ -217,7 +217,7 @@ var DstoneSmSplit = (function () {
 			var unassigned = plan.features.filter(function (one) { return !assigned[one.id]; });
 
 			var current = el("textarea", { rows: 4, maxlength: 4000, "aria-label": "지금 앱에 있는 것",
-				placeholder: "예) 로그인은 구현됨. 상품 목록 화면은 있으나 데이터는 예시. 주문 기능과 관리 화면은 없음.",
+				placeholder: "예) 어떤 기능은 구현됨. 어떤 화면은 있으나 데이터는 예시. 어떤 기능과 화면은 아직 없음.",
 				oninput: function () { plan.current = this.value; changed(); } });
 			current.value = plan.current || "";
 

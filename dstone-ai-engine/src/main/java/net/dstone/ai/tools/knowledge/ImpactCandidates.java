@@ -29,9 +29,9 @@ import com.fasterxml.jackson.databind.JsonNode;
  *
  * 공통 메소드는 공통 메소드 묶음으로 옮기고, 진입점 묶음에는 "공통 메소드는 C-xx에서 판정"만 남깁니다.
  * 겹친 채로 두었더니 판정 Agent가 같은 공통 메소드를 진입점마다 따로 읽었고, 그 결론이 회마다 다른 묶음에 붙었습니다.
- * 정작 그 클래스의 묶음엔 진입점이 없는 다른 메소드만 남아 '회귀만'이 나왔습니다(HI-Japan GAP-05 측정, 2026-12-09).
+ * 정작 그 클래스의 묶음엔 진입점이 없는 다른 메소드만 남아 '회귀만'이 나왔습니다(2026-12-09 측정).
  *
- * 묶음마다 남기는 것: 가장 짧은 거리, 가장 높은 신뢰도, 어느 변경 대상(T-ID)에서 왔는지, 진입점·화면·메소드·파일, 근거 길 하나.
+ * 묶음마다 남기는 것: 가장 짧은 거리, 가장 높은 신뢰도, 어느 변경 대상(ID)에서 왔는지, 진입점·화면·메소드·파일, 근거 길 하나.
  * 변경 대상인 메소드 자신은 후보에서 뺍니다. 파일이 모두 이미 고칠 파일이면 "이미 변경 대상"으로 두고 판정하지 않습니다.
  *
  * 판정 순서: 거리가 가까운 것 → 신뢰도가 높은 것 → 이름 순. 실제로 고쳐야 하는 곳은 대개 대상을 직접 쓰는 곳(거리 0~1)이기 때문입니다.
@@ -130,10 +130,10 @@ final class ImpactCandidates {
 	/** 판정 Agent가 이 이름으로 찾아 하나씩 답한다(sm-impact-judge-agent의 conditions) */
 	static final String CONDITION_TITLE = "바뀌는 칸의 값에 따라 동작이 갈리는 곳";
 
-	/** 메소드 ID → 어느 변경 대상을 어떻게 직접 쓰는지. 예) T-02 COLUMN T.STATUS: a.Dao.find 실행 · 테이블 읽기 */
+	/** 메소드 ID → 어느 변경 대상을 어떻게 직접 쓰는지. 예) 대상ID COLUMN 테이블.컬럼: a.Dao.find 실행 · 테이블 읽기 */
 	private final Map<String, Set<String>> directUses = new HashMap<String, Set<String>>();
 
-	/** 메소드 ID → 바뀌는 칸의 값에 따라 동작이 갈리는 줄. 예) PersonMapper.xml:13 `AND D.STATUS = '30'` ← T-02 COLUMN T.STATUS */
+	/** 메소드 ID → 바뀌는 칸의 값에 따라 동작이 갈리는 줄. 예) Mapper.xml:13 `AND T.COL = '값'` ← 대상ID COLUMN 테이블.컬럼 */
 	private final Map<String, Set<String>> conditions = new HashMap<String, Set<String>>();
 
 	/** 메소드 ID → 바뀌는 칸의 값을 읽는 줄(그 줄에서 견주지는 않는다) */
@@ -154,8 +154,8 @@ final class ImpactCandidates {
 	 * 영향도 결과 하나(GET /api/revisions/{리비전}/impact 의 답)를 묶음에 더합니다.
 	 * </pre>
 	 *
-	 * @param targetId 이 결과를 만든 변경 대상 ID(T-01)
-	 * @param viaText  사람이 읽을 출발 설명(예: "T-01 TABLE JI_ED_AMT_DUE 읽는 곳")
+	 * @param targetId 이 결과를 만든 변경 대상 ID
+	 * @param viaText  사람이 읽을 출발 설명(예: "대상ID TABLE 테이블명 읽는 곳")
 	 * @param impact   영향도 결과
 	 */
 	void add(String targetId, String viaText, JsonNode impact) {
@@ -428,7 +428,7 @@ final class ImpactCandidates {
 	/**
 	 * <pre>
 	 * 클래스 묶음을 그 클래스를 쓰는 진입점 묶음에 합칩니다.
-	 * 근거 길은 진입점마다 하나뿐이라, 같은 DAO의 다른 메소드가 클래스 묶음으로 따로 남습니다(HI-Japan에서 JABA1110D와 JABA1110M이 갈림).
+	 * 근거 길은 진입점마다 하나뿐이라, 같은 DAO의 다른 메소드가 클래스 묶음으로 따로 남습니다(같은 기능의 조회와 처리가 두 묶음으로 갈린 적이 있음).
 	 * 그 클래스가 정확히 한 진입점 묶음의 길에 나오면 그 기능의 일부로 보고 합칩니다.
 	 * 여러 진입점 묶음에 나오는 공통 클래스는 합치지 않습니다. 하나에 합치면 다른 기능의 판정에서 가려지기 때문입니다.
 	 * </pre>

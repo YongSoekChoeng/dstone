@@ -58,13 +58,13 @@ public class FileSetTool {
 	 *   maxChars: 통째로 받아야 하는 파일. 이보다 크면 자르지 않고 실패합니다.
 	 *             readFile과 달리 max-result-chars에 묶이지 않습니다(결과가 LLM 대화가 아니라 state로 가기 때문).
 	 *   required: true면 파일이 없을 때 실패합니다. 문서가 없는 채로 다음 Agent에 넘어가지 않게 합니다.
-	 * YAML 예: 설계서와 태스크아이템 목록을 한 번에
+	 * YAML 예: 문서 두 개를 한 번에
 	 *   tool: readFiles
 	 *   with:
 	 *     paths:
-	 *       - { path: "${input}/03-1.design.md", name: design, maxChars: 60000, required: true }
-	 *       - { path: "${input}/03-2.taskitems.md", name: taskitems, maxChars: 60000, required: true }
-	 *   save: docs        → ${state.docs.design}, ${state.docs.taskitems}
+	 *       - { path: "${input}/a.md", name: first, maxChars: 60000, required: true }
+	 *       - { path: "${input}/b.json", name: second, maxChars: 60000, required: true }
+	 *   save: docs        → ${state.docs.first}, ${state.docs.second}
 	 * </pre>
 	 *
 	 * @param paths 읽을 파일들. 경로 글자의 목록이어도 되고, {path, name, maxChars, required}가 든 항목의 목록이어도 됩니다.
@@ -129,7 +129,7 @@ public class FileSetTool {
 	 *   with:
 	 *     fromDir: ${input}/carry-over
 	 *     toDir: ${input}/${state.now}
-	 *     files: [01.customer_requirement.json, 02.impact.md]
+	 *     files: [a.md, b.json]
 	 *     optional: true
 	 * </pre>
 	 *

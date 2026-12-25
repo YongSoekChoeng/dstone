@@ -108,14 +108,14 @@
 								<td>분석해 둔 소스 코드<br>(어느 테이블을 누가 쓰나, 누가 누구를 부르나, 고치면 어디가 영향받나)</td>
 								<td><b>소스 RAG</b> 모두<br><code>knowledgeSearch</code> <code>knowledgeTableUsage</code> <code>knowledgeCallers</code> 등</td>
 								<td><code>sample-general-chat</code></td>
-								<td><b>프로젝트 ID 를 같이 적습니다.</b> 예: <code>HI-Japan 프로젝트에서 JC_ACDT_AGMT 테이블을 사용하는 소스들을 알려줘</code><br>
+								<td><b>프로젝트 ID 를 같이 적습니다.</b> 예: <code>&lt;프로젝트ID&gt; 프로젝트에서 &lt;테이블명&gt; 테이블을 사용하는 소스들을 알려줘</code><br>
 									프로젝트 ID 는 <a href="#" data-app-link="knowledge:/knowledge/project/project.html">코드 분석(Knowledge) &gt; 프로젝트</a> 목록의 굵은 이름입니다. 분석이 끝난(READY) 가장 최근 리비전에서 찾습니다.</td>
 							</tr>
 							<tr>
 								<td>위와 같음 (코드 분석 전용 Agent)</td>
 								<td>없음 (Agent 에 이미 붙어 있음)</td>
 								<td><code>sample-knowledge-agent</code></td>
-								<td>입력을 JSON 으로 적습니다. 예: <code>{"projectId": "HI-Japan", "question": "JC_ACDT_AGMT 테이블을 사용하는 소스들을 알려줘"}</code></td>
+								<td>입력을 JSON 으로 적습니다. 예: <code>{"projectId": "&lt;프로젝트ID&gt;", "question": "&lt;테이블명&gt; 테이블을 사용하는 소스들을 알려줘"}</code></td>
 							</tr>
 						</tbody>
 					</table>

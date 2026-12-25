@@ -337,3 +337,9 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - `dbCheck`를 필수 칸으로 바꿨다. 저장 값이 바뀌어야 하거나 바뀌면 안 되는 줄은 채우고, 화면을 열거나 고르기만 하는 줄은 빈 글자다.
 - 4.28.0의 줄 실행 결함(`line_no` 문자열, 원본의 번호는 숫자)을 고쳤다.
 - Agent: `sm-scenario-write-agent` 1.11.0, `sm-scenario-line-agent` 1.7.0, `sm-design-assist-agent` 1.15.0. 재현 수치는 `ai-engine-document-source-plan.md`.
+
+## 2026-12-25 산출물 원본화 마무리 (sm-workflow 4.30.0)
+
+- 개발 뒤 설계 크기 확인(step86)이 그린 `03-1.design.md`를 보고 Agent가 그 md를 줄였다. 바로 뒤 step211이 원본에서 다시 그려 줄인 내용이 사라졌다. 이제 원본 `03-1.design.json`의 크기를 보고(step14가 읽기에 실패하는 상한과 같은 10만 자), fix가 항목 Tool로 원본을 줄인다. 줄이는 순서는 `history`, 되풀이한 설명, 이미 반영된 `changes[].before`(고칠 곳을 찾을 몇 줄은 남김)다.
+- 도우미 [반영]: 글의 before·after로 문서를 바꾸던 길과 `withTabEscapes`를 지웠다. 원본 항목 제안만 반영한다. 원본 없이 읽은 문서는 고칠 수 없는 문서이고, 옛 제안을 [반영]하면 "이 실행은 옛 형식이라 반영할 수 없습니다. 의견으로 적어 주세요."로 거절한다. `sm-design-assist-agent` 1.16.0. `DecisionSectionTool`의 md 절 읽기와 `DocumentTool.readMarkdownTable`은 남긴다.
+- Java·JS·화면 안내와 주석, Agent·Skill 본문의 특정 앱·업무 낱말을 구조 표현으로 바꿨다. 샘플 Workflow·Agent의 소재는 그대로다. 본문을 바꾼 Agent는 버전을 올렸다. 실제 LLM 재현은 하지 않았고 다음 전체 실행에서 함께 확인한다.

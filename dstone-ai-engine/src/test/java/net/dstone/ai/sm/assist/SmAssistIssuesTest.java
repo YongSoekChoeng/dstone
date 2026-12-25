@@ -10,6 +10,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import net.dstone.ai.sm.common.SmSettings;
+
 /**
  * <pre>
  * 점검 결과의 '고칠 것'(issues)이 가리키는 제안 번호를 확인합니다.
@@ -21,7 +23,7 @@ class SmAssistIssuesTest {
 	@Test
 	void proposalNumbersFollowTheKeptProposals() throws Exception {
 		Object scene = scene();
-		List<Map<String, String>> proposals = List.of(proposal("locked.md"), proposal("design.md"), proposal("design.md"));
+		List<Map<String, Object>> proposals = List.of(proposal("locked.md"), proposal("design.md"), proposal("design.md"));
 		List<Map<String, Object>> raw = List.of(issue("둘째 제안", List.of(Integer.valueOf(1))),
 			issue("셋째 제안", List.of(Integer.valueOf(2))),
 			issue("빠진 제안이 섞임", List.of(Integer.valueOf(0), Integer.valueOf(1))),
@@ -43,8 +45,8 @@ class SmAssistIssuesTest {
 		return ((Map<?, ?>) issues.get(at)).get("proposals");
 	}
 
-	private static Map<String, String> proposal(String document) {
-		return Map.of("document", document, "before", "전", "after", "후");
+	private static Map<String, Object> proposal(String document) {
+		return Map.<String, Object>of("document", document, "list", "items", "item", Map.of("id", "a"));
 	}
 
 	private static Map<String, Object> issue(String title, List<Integer> proposals) {
@@ -64,6 +66,7 @@ class SmAssistIssuesTest {
 		Object doc = create("Doc");
 		field(doc, "name").set(doc, name);
 		field(doc, "editable").set(doc, Boolean.valueOf(editable));
+		field(doc, "original").set(doc, new SmSettings.AssistOriginal(name, name, "step01", null, null, null));
 		return doc;
 	}
 

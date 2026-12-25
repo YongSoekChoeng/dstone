@@ -103,7 +103,7 @@ public class KnowledgeTool extends BaseObject {
 
 	@ReplaySafe
 	@Tool(description = "분석한 프로젝트에서 질문과 가까운 코드(메소드/타입), SQL, 화면(JSP)을 찾아 그 내용을 돌려준다. "
-		+ "뜻으로도 찾고(\"주문 취소는 어디서 처리하나\"), 질문에 들어 있는 클래스/메소드/테이블 이름이나 주소로도 찾는다. "
+		+ "뜻으로도 찾고(\"어떤 처리는 어디서 하나\"), 질문에 들어 있는 클래스/메소드/테이블 이름이나 주소로도 찾는다. "
 		+ "어디를 봐야 할지 모를 때 가장 먼저 쓴다. 올린 문서(개발 가이드, 설계서)는 여기서 찾지 않는다(knowledgeSearchDocs).")
 	public String knowledgeSearch(@ToolParam(description = "프로젝트 ID") String projectId, @ToolParam(description = "찾을 내용. 자연어 질문이나 이름") String query,
 		@ToolParam(description = "찾을 종류를 쉼표로 구분: METHOD, TYPE, FILE, MAPPER(SQL), VIEW(화면). 생략하면 전부", required = false) String docTypes,

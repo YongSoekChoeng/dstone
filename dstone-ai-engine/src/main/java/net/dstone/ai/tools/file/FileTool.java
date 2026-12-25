@@ -354,7 +354,7 @@ public class FileTool {
 	 * - maxChars를 적으면: "통째로 필요하다"는 뜻입니다. 넘으면 자르지 않고 "실패: ..."로 답합니다.
 	 * TOOL step이 문서를 통째로 다음 Agent에 넘길 때 maxChars를 적습니다.
 	 * 문서가 잘린 채 넘어가면 Agent가 없는 부분을 지어내려다 같은 생각만 되풀이하기 때문입니다
-	 * (2026-11-19, sm-workflow 개발 step이 30000자에서 잘린 설계서를 받고 출력 한도를 다 쓴 일).
+	 * (2026-11-19, sm-workflow 개발 step이 30000자에서 잘린 앞 문서를 받고 출력 한도를 다 쓴 일).
 	 * 엔진은 Tool 결과를 dstone.ai.tool.max-result-chars(기본 60000자)에서 한 번 더 자릅니다.
 	 * 그래서 maxChars를 그보다 크게 적어도, 그 값을 넘는 파일은 실패입니다.
 	 * 결과가 LLM 대화에 쌓이지 않는 TOOL step 전용 Tool(readFiles)은 이 상한이 없는 readWholeFile을 씁니다.
@@ -607,8 +607,8 @@ public class FileTool {
 	/**
 	 * <pre>
 	 * 꾸밈을 뗀 제목이 같은지 봅니다. 떼는 것: 강조·코드 표시(* _ `), 앞의 번호("4.", "4.1", "4)", "IV.", "가.", 두 자리까지),
-	 * 끝의 괄호 설명("(T-ID)", "（…）"), 끝의 콜론, 겹친 공백. 대소문자는 가리지 않습니다.
-	 * 예: "## 4. **변경 대상** (이번에 바뀌는 것):" 은 "변경 대상"과 같습니다. "변경 대상 목록"은 다릅니다.
+	 * 끝의 괄호 설명("(설명)", "（…）"), 끝의 콜론, 겹친 공백. 대소문자는 가리지 않습니다.
+	 * 예: "## 4. **제목** (덧붙인 설명):" 은 "제목"과 같습니다. "제목 목록"은 다릅니다.
 	 * </pre>
 	 */
 	static boolean sameHeading(String text, String wanted) {
@@ -2120,7 +2120,7 @@ public class FileTool {
 	 *
 	 * 없는 것도 정상 결과라서 실패로 돌려주지 않습니다. TOOL step은 이 값을 routes로 받아 갈 곳을 나눕니다.
 	 *   tool: isFileExist
-	 *   with: { filePath: "${input}/02.impact.md" }
+	 *   with: { filePath: "${input}/a.md" }
 	 *   routes: { "true": 고치는step, "false": 새로쓰는step }
 	 * 예전 sm-workflow는 readFileLines로 첫 줄을 읽어 보고 실패하면 onFailure로 나눴습니다. 그러면 처음 실행할 때마다
 	 * 실행 이력에 실패가 남아 진짜 실패와 섞였습니다(2026-11-23).

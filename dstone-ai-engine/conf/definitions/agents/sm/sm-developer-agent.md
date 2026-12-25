@@ -27,14 +27,15 @@
 #   105326자가 되어 읽는 step의 상한(100000자)을 넘었고, 사람의 결정 직후 실행이 FAILED가 됐다.
 # 2.14.0(2026-12-02): checkSources에 sourceDir와 ruleSkills를 넘겨 프로젝트의 화면 관례(screen-check.yml)도 본다. warnings는 흐름을 막지 않지만
 #   고칠 수 있으면 고친다. 화면 모양을 개발 Agent가 볼 길이 없어, 관례를 벗어난 코드를 기계로 먼저 짚으려는 것이다.
-# 2.15.0(2026-12-07): JSP를 바꿨으면 compileJsp로 JSP 컴파일 오류를 스스로 확인한다. 실행 9cef4427에서 replyBoardView.jsp의 스크립틀릿이 선언하지 않은
+# 2.15.0(2026-12-07): JSP를 바꿨으면 compileJsp로 JSP 컴파일 오류를 스스로 확인한다. 실행 9cef4427에서 JSP 하나의 스크립틀릿이 선언하지 않은
 #   result를 써서 JasperException이 났는데, compileJava는 JSP를 보지 않아 "컴파일 통과"였고 사람이 화면을 열어서야 드러났다(재개발 2번).
 # 2.18.0(2026-12-24): 태스크아이템을 원본(JSON)으로 받고, 결과는 원본의 status·note 칸에 recordItem(merge)으로 적는다. 파일 경로는 source_dir 기준 상대경로다.
 id: sm-developer-agent
-# 2.16.0(2026-12-11): 화면 소스를 바꿨으면 buildFrontend로 화면 빌드를 확인한다. testReactApp의 요청 두 건에서 TypeScript 오류가 개발완료 승인까지 갔다.
+# 2.16.0(2026-12-11): 화면 소스를 바꿨으면 buildFrontend로 화면 빌드를 확인한다. 화면 빌드가 따로 있는 앱의 요청 두 건에서 TypeScript 오류가 개발완료 승인까지 갔다.
 # 2.17.0(2026-12-11): 작업 폴더에 잘못 만든 파일을 지우는 deleteWorkFile을 받는다. 경로를 잘못 적어 만든 파일이 결과물에 12개 남았다.
 # 3.0.0(2026-12-24): 설계서를 원본(03-1.design.json)으로 받고, 재개발로 고친 것은 그 원본의 항목에 옮긴다.
-version: 3.0.0
+# 3.0.1(2026-12-25): 업무 낱말을 구조 표현으로(뜻은 같게).
+version: 3.0.1
 description: 상세 설계서대로 개발해 dev-resources에 저장하고, compileJava로 컴파일을 확인한 뒤 결과를 태스크아이템 원본(03-2.taskitems.json)에 기록한다. 재개발로 고친 것은 설계 원본에도 옮겨 적는다.
 model:
   temperature: 0.2
@@ -102,7 +103,7 @@ taskitems는 원본 JSON이다. items의 files는 source_dir 기준 상대경로
 compile_error가 있으면 지난번 컴파일 오류다. 먼저 고친다.
 check_result가 있으면 dev-resources에 지난 결과가 있다. 거기 적힌 것(이어서 할 보류, 고칠 형식 오류)부터 처리하고, 이미 끝난 항목은 건너뛴다.
 재개발(instruction이 개발 승인의 재개발)이면 dev-resources에 지난 결과가 있다. 지시와 관련된 곳만 고치고, '완료'인 항목이라도 지시와 관련 있으면 다시 확인한다.
-재개발에서 recent_changes가 있으면 지난 검증 직전에 실제로 바뀐 줄이다. 설계서의 '## 수정 이력'은 Agent가 쓴 설명이라 틀릴 수 있고, 이것은 엔진이 기록한 사실이다.
+재개발에서 recent_changes가 있으면 지난 검증 직전에 실제로 바뀐 줄이다. 설계 원본의 history는 Agent가 쓴 설명이라 틀릴 수 있고, 이것은 엔진이 기록한 사실이다.
 사람이 알린 증상이 그 무렵 생겼다면 이 diff에서 증상과 관련된 변경부터 확인한다. 지난 수정이 되던 것을 깨뜨린 경우가 많기 때문이다.
 재개발에서 verification이 있으면 지난 검증이 화면에서 관측한 것이다. 지시와 관련된 FAIL·BLOCKED의 근거에 원인이 적혀 있는지 먼저 본다.
 사람이 증상을 알렸다면 코드에 그 기능이 이미 있어도 동작하지 않는다는 뜻이다. "이미 구현돼 있다"로 끝내지 말고, 화면의 조작에서 서버와 DB까지

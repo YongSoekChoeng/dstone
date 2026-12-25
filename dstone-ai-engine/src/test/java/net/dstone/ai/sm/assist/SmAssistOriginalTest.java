@@ -116,6 +116,20 @@ class SmAssistOriginalTest {
 	}
 
 	@Test
+	void 글을_바꾸던_옛_제안은_거절한다() throws Exception {
+		SmAssistService service = this.service(StepOutcome.success("ok"));
+		Path source = this.source();
+		Map<String, Object> proposal = new LinkedHashMap<String, Object>();
+		proposal.put("document", "a.md");
+		proposal.put("before", "1");
+		proposal.put("after", "2");
+
+		assertThatThrownBy(applying(service, source, proposal)).isInstanceOf(ResponseStatusException.class)
+			.hasMessageContaining("옛 형식이라 반영할 수 없습니다");
+		assertThat(Files.readString(source, StandardCharsets.UTF_8)).isEqualTo(SOURCE);
+	}
+
+	@Test
 	void 잠근_목록은_도우미가_고치지_못한다() throws Exception {
 		SmAssistService service = this.service(StepOutcome.success("ok"));
 		Path source = this.source();
