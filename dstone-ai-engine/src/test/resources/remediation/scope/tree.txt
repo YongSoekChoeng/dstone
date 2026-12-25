@@ -1,0 +1,5 @@
+g:app:jar:1.0
++- g:main:jar:1.0:compile
+|  \- g:run:jar:1.0:runtime
++- g:check:jar:1.0:test
+\- g:given:jar:1.0:provided

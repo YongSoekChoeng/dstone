@@ -40,6 +40,12 @@ public final class DependencyTree {
 	/** group:버전 → 그 버전으로 함께 쓰는 artifact들 */
 	private final Map<String, Set<String>> families = new HashMap<String, Set<String>>();
 
+	/** group:artifact → 배포물에서의 범위(runtime, provided, test) */
+	private final Map<String, String> scopes = new HashMap<String, String>();
+
+	/** 여러 파일에 다른 범위로 있으면 배포물에 가장 가까운 것을 남깁니다. */
+	private static final List<String> SCOPE_ORDER = Arrays.asList("runtime", "provided", "test");
+
 	public static DependencyTree read(List<File> files) throws IOException {
 		DependencyTree tree = new DependencyTree();
 		if (files != null) {
@@ -60,6 +66,7 @@ public final class DependencyTree {
 		String[] rest = matcher.group(4).substring(1).split(":");
 		int last = rest.length - 1;
 		if (rest.length > 1 && SCOPES.contains(rest[last])) {
+			scope(matcher.group(1) + ":" + matcher.group(2), rest[last]);
 			last--;
 		}
 		String version = rest[last];
@@ -75,6 +82,20 @@ public final class DependencyTree {
 			families.put(group + ":" + version, new TreeSet<String>());
 		}
 		families.get(group + ":" + version).add(artifact);
+	}
+
+	private void scope(String coordinates, String token) {
+		String scope = "compile".equals(token) || "runtime".equals(token) ? "runtime"
+				: "test".equals(token) || "provided".equals(token) ? token : null;
+		String before = scopes.get(coordinates);
+		if (scope != null && (before == null || SCOPE_ORDER.indexOf(scope) < SCOPE_ORDER.indexOf(before))) {
+			scopes.put(coordinates, scope);
+		}
+	}
+
+	/** group:artifact의 범위(runtime, provided, test). 모르면 null입니다. */
+	public String scopeOf(String coordinates) {
+		return coordinates == null ? null : scopes.get(coordinates);
 	}
 
 	/** 그 jar 파일의 group:artifact. 모르면 null입니다. */

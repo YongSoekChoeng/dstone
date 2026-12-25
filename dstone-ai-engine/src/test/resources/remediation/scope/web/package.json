@@ -1,0 +1,1 @@
+{ "dependencies": { "lib-run": "1.0.0", "only-manifest": "1.0.0" }, "devDependencies": { "lib-dev": "1.0.0", "only-manifest-dev": "1.0.0" } }

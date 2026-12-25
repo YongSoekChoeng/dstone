@@ -129,6 +129,19 @@ public final class ComponentVersions {
 	public record Fix(String version, boolean above, boolean majorChange) {
 	}
 
+	/** <pre>installed가 해결 버전 이상(above면 그보다 뒤)이고 어느 영향 범위에도 들지 않는지</pre> */
+	static boolean fixedBy(String installed, Fix fix, List<? extends Map<?, ?>> ranges) {
+		if (!readable(installed) || compare(installed, fix.version()) < (fix.above() ? 1 : 0)) {
+			return false;
+		}
+		for (Map<?, ?> range : ranges) {
+			if (affected(range, installed, false)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** version(above면 그 바로 뒤)이 범위 안이면 true. 범위는 versionStart/End + Including/Excluding 칸입니다. */
 	private static boolean affected(Map<?, ?> range, String version, boolean above) {
 		return afterStart(range.get("versionStartIncluding"), version, above, true)

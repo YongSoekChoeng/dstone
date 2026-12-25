@@ -138,6 +138,62 @@ class ComponentFactsTest {
 		assertThat(none.findings().get(0).facts()).containsEntry("fixUnknown", "noCurrentVersion");
 	}
 
+	@Test
+	void lock의_설치_버전이_해결판인지_적는다() throws IOException {
+		lock("node_modules/lib-a", "1.2.9", "node_modules/lib-b", "1.2.9", "node_modules/x/node_modules/lib-b", "1.2.1",
+				"node_modules/lib-c", "1.2.5", "node_modules/x/node_modules/lib-c", "1.3.0");
+		List<Finding> findings = ComponentFacts.enrich(Arrays.asList(npm("1", "lib-a", "versionEndExcluding", "1.2.5"),
+				npm("2", "lib-b", "versionEndExcluding", "1.2.5"), npm("3", "lib-c", "versionEndExcluding", "1.2.5"),
+				npm("4", "lib-d", "versionEndExcluding", "1.2.5"), npm("5", "lib-a", "versionEndIncluding", "1.2.9")),
+				work.toFile(), new ArrayList<File>()).findings();
+
+		// lib-a의 두 번째 검출(1.2.9까지 영향)이 있어 설치 버전 1.2.9는 아직 해결판이 아닙니다.
+		assertThat(findings.get(0).facts()).containsEntry("lockedVersion", "1.2.9").containsEntry("lockedFixed", false)
+				.doesNotContainKey("lockedVersions");
+		assertThat(findings.get(4).facts()).containsEntry("lockedFixed", false);
+		assertThat(findings.get(1).facts()).containsEntry("lockedVersion", "1.2.1").containsEntry("lockedFixed", false)
+				.containsEntry("lockedVersions", Arrays.asList("1.2.1", "1.2.9"));
+		assertThat(findings.get(2).facts()).containsEntry("lockedVersion", "1.2.5").containsEntry("lockedFixed", true);
+		assertThat(findings.get(3).facts()).doesNotContainKeys("lockedVersion", "lockedFixed");
+	}
+
+	@Test
+	void 설치되는_버전이_해결판이면_올리지_않는다() throws IOException {
+		lock("node_modules/lib-a", "1.2.9", "node_modules/lib-b", "1.2.1");
+		Files.writeString(work.resolve("package.json"), "{\"dependencies\":{\"lib-a\":\"^1.2.0\",\"lib-b\":\"^1.2.0\"}}");
+		List<Finding> findings = ComponentFacts.enrich(Arrays.asList(npm("1", "lib-a", "versionEndExcluding", "1.2.5"),
+				npm("2", "lib-b", "versionEndExcluding", "1.2.5")), work.toFile(), new ArrayList<File>()).findings();
+		FindingFile.writeAll(work.resolve("findings.jsonl").toFile(), findings);
+		Files.writeString(work.resolve("groups.json"), "{\"groups\":[{\"id\":\"G0001\",\"ids\":[\"1\",\"2\"]}]}");
+
+		Map<String, Object> result = new BuildFileTool().updateBuildVersions(work.resolve("groups.json").toString(),
+				work.resolve("findings.jsonl").toString(), work.toString(), work.resolve("overlay").toString(), false, null, null,
+				null, null, null);
+
+		assertThat((List<?>) result.get("skipped")).hasSize(1);
+		assertThat(String.valueOf(result.get("skipped"))).contains("lib-a", "alreadyFixed");
+		assertThat(Files.readString(work.resolve("overlay/package.json"))).contains("\"lib-a\":\"^1.2.0\"", "1.2.5");
+	}
+
+	private void lock(String... entries) throws IOException {
+		StringBuilder json = new StringBuilder("{\"lockfileVersion\":3,\"packages\":{");
+		for (int i = 0; i < entries.length; i += 2) {
+			json.append(i == 0 ? "" : ",").append('"').append(entries[i]).append("\":{\"version\":\"").append(entries[i + 1])
+					.append("\"}");
+		}
+		Files.writeString(work.resolve("package-lock.json"), json.append("}}").toString());
+	}
+
+	private static Finding npm(String id, String name, String bound, String version) {
+		Finding.Builder b = Samples.builder(id, "t", "R" + id, "package.json", null);
+		b.targetKind = Finding.COMPONENT;
+		b.component = name;
+		b.componentVersion = "1.2.0";
+		b.purl = "pkg:npm/" + name + "@1.2.0";
+		b.raw.put("affected", Arrays.asList(range(bound, version)));
+		return b.build();
+	}
+
 	private static Finding library(String id, String rule, String version, Map<String, String> range) {
 		Finding.Builder b = Samples.builder(id, "t", rule, "sample-lib-1.0.jar", null);
 		b.targetKind = Finding.COMPONENT;

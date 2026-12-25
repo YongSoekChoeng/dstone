@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +27,10 @@ import java.util.regex.Pattern;
  *   fixUnknown                             fixVersion을 계산하지 못한 이유:
  *                                          noCurrentVersion(지금 버전을 모름), noRange(영향 범위가 없음), noFixedVersion(고쳐진 버전이 범위에 없음)
  *   fixRoute                               버전을 바꿀 곳(BuildFiles)
+ *   dependencyScope                        배포물에 들어가는지: runtime, dev(npm), test, provided(maven). 모르면 적지 않음
+ *   lockedVersion, lockedVersions          (npm) lock 파일이 실제로 설치하는 버전. 여럿이면 lockedVersion은 가장 낮은 것이고 전체는 lockedVersions
+ *   lockedFixed                            (npm) true면 설치되는 버전이 모두 componentFixVersion 이상(above면 뒤)이고 영향 범위 밖.
+ *                                          componentFixPartial이면 true로 보지 않음. lock 파일이 없으면 적지 않음
  *   publishedFixVersion                    저장소를 확인했을 때 실제로 올리게 될 버전(빌드 파일을 고칠 때와 같은 규칙)
  *   noPublishedFix, publishedHighest       같은 major에 해결 버전 이상으로 배포된 것이 없음, 그 major에서 배포된 가장 높은 버전
  *
@@ -36,7 +41,8 @@ public final class ComponentFacts {
 
 	private static final List<String> NAMES = Arrays.asList("fixVersion", "fixAbove", "majorChange", "componentFixVersion",
 			"componentFixAbove", "componentMajorChange", "componentFixPartial", "fixUnknown", "fixRoute", "publishedFixVersion",
-			"publishedHighest", "noPublishedFix");
+			"publishedHighest", "noPublishedFix", "dependencyScope",
+			"lockedVersion", "lockedVersions", "lockedFixed");
 
 	private static final Pattern VERSIONED = Pattern.compile("(.+?)-\\d+\\..*\\.jar");
 
@@ -137,6 +143,15 @@ public final class ComponentFacts {
 				String route = buildFiles.route(finding.component(), finding.purl(), finding.file());
 				b.facts.put("fixRoute", route);
 				routes.merge(route, 1, SUM);
+			}
+			if (buildFiles != null && finding.purl() != null && finding.purl().startsWith("pkg:npm/")) {
+				locked(b, buildFiles.npmLocked(finding.component()), rangesByLibrary.get(library(finding)),
+						ComponentVersions.readable(current) ? ComponentVersions.fix(current, rangesByLibrary.get(library(finding))) : null,
+						partial.contains(library(finding)));
+			}
+			String scope = scope(finding, buildFiles, tree);
+			if (scope != null) {
+				b.facts.put("dependencyScope", scope);
 			}
 			result.add(b.build());
 		}
@@ -248,6 +263,43 @@ public final class ComponentFacts {
 			}
 		}
 		return ranges;
+	}
+
+	/** <pre>lock의 설치 버전과, 그것이 이미 해결판인지를 적습니다. lock에 없으면 아무것도 적지 않습니다.</pre> */
+	private static void locked(Finding.Builder b, List<String> versions, List<Map<?, ?>> ranges, ComponentVersions.Fix fix,
+			boolean partial) {
+		if (versions.isEmpty()) {
+			return;
+		}
+		versions.sort(new Comparator<String>() {
+			@Override
+			public int compare(String left, String right) {
+				return ComponentVersions.compare(left, right);
+			}
+		});
+		b.facts.put("lockedVersion", versions.get(0));
+		if (versions.size() > 1) {
+			b.facts.put("lockedVersions", versions);
+		}
+		if (fix == null) {
+			return;
+		}
+		boolean fixed = !partial;
+		for (String version : versions) {
+			fixed = fixed && ComponentVersions.fixedBy(version, fix, ranges);
+		}
+		b.facts.put("lockedFixed", fixed);
+	}
+
+	/** npm은 빌드 파일과 lock에서, maven은 의존성 트리에서 범위를 읽습니다. */
+	private static String scope(Finding finding, BuildFiles buildFiles, DependencyTree tree) {
+		if (finding.purl() != null && finding.purl().startsWith("pkg:npm/")) {
+			return buildFiles == null ? null : buildFiles.npmScope(finding.component());
+		}
+		if (finding.purl() == null || finding.purl().startsWith("pkg:maven/")) {
+			return tree.scopeOf(finding.component());
+		}
+		return null;
 	}
 
 	/** group이 없는 maven 라이브러리에 의존성 트리의 group:artifact를 붙입니다. 붙일 것이 없으면 그대로 돌려줍니다. */

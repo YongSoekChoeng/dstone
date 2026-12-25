@@ -114,6 +114,13 @@ final class UpdatePlan {
 	static void collect(Finding finding, boolean allowMajor, Map<String, BuildFileEdit.Update> updates,
 			Map<String, String> skipped) {
 		Map<String, Object> facts = finding.facts();
+		// 이미 해결판이 설치되는 검출은 올릴 까닭이 없습니다. 같은 라이브러리의 다른 검출이 올려야 하면 그쪽을 따릅니다.
+		if (facts != null && Boolean.TRUE.equals(facts.get("lockedFixed"))) {
+			if (!updates.containsKey(finding.component()) && !skipped.containsKey(finding.component())) {
+				skipped.put(finding.component(), "alreadyFixed");
+			}
+			return;
+		}
 		Object target = facts == null ? null : facts.get("componentFixVersion");
 		String reason = null;
 		if (target == null) {
@@ -127,6 +134,7 @@ final class UpdatePlan {
 			skipped.put(finding.component(), reason);
 			return;
 		}
+		skipped.remove(finding.component(), "alreadyFixed");
 		BuildFileEdit.Update old = updates.get(finding.component());
 		if (old == null || ComponentVersions.compare(old.target(), target.toString()) < 0) {
 			updates.put(finding.component(), new BuildFileEdit.Update(finding.component(), finding.purl(), finding.componentVersion(),

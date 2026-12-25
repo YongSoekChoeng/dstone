@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -49,6 +51,9 @@ public class BuildFiles {
 	private final List<String> gradles = new ArrayList<String>();
 	private final List<JsonNode> packages = new ArrayList<JsonNode>();
 
+	/** package-lock.json들(읽기만 하고 고치지 않습니다) */
+	private final List<JsonNode> locks = new ArrayList<JsonNode>();
+
 	/** 소스 트리에 넣어 둔 jar 파일 이름(빌드 산출물 폴더 제외) */
 	private final Set<String> committedJars = new HashSet<String>();
 
@@ -88,6 +93,12 @@ public class BuildFiles {
 					packages.add(new ObjectMapper().readTree(child));
 				} catch (IOException e) {
 					// 읽지 못하는 package.json은 없는 것으로 봅니다.
+				}
+			} else if ("package-lock.json".equals(name)) {
+				try {
+					locks.add(new ObjectMapper().readTree(child));
+				} catch (IOException e) {
+					// 읽지 못하는 lock 파일은 없는 것으로 봅니다.
 				}
 			}
 		}
@@ -209,6 +220,60 @@ public class BuildFiles {
 			}
 		}
 		return "npmOverrides";
+	}
+
+	/**
+	 * <pre>
+	 * npm 패키지가 배포물에 들어가는지 가립니다: runtime, dev, 모르면 null.
+	 * lock 파일(packages)의 dev·devOptional 표시를 먼저 보고, 거기에 없으면 package.json의 직접 선언을 봅니다.
+	 * </pre>
+	 */
+	String npmScope(String component) {
+		boolean dev = false;
+		for (JsonNode entry : lockEntries(component)) {
+			if (!entry.path("dev").asBoolean() && !entry.path("devOptional").asBoolean()) {
+				return "runtime";
+			}
+			dev = true;
+		}
+		if (dev) {
+			return "dev";
+		}
+		for (JsonNode node : packages) {
+			if (node.path("dependencies").has(component)) {
+				return "runtime";
+			}
+			dev = dev || node.path("devDependencies").has(component);
+		}
+		return dev ? "dev" : null;
+	}
+
+	/** <pre>lock 파일이 실제로 설치한다고 적은 그 패키지의 버전들입니다. 중첩 설치까지 모으며, 없으면 빈 목록입니다.</pre> */
+	List<String> npmLocked(String component) {
+		List<String> versions = new ArrayList<String>();
+		for (JsonNode entry : lockEntries(component)) {
+			String version = entry.path("version").asText(null);
+			if (version != null && !versions.contains(version)) {
+				versions.add(version);
+			}
+		}
+		return versions;
+	}
+
+	/** <pre>lock 파일(packages)에서 그 패키지가 설치되는 자리들입니다.</pre> */
+	private List<JsonNode> lockEntries(String component) {
+		List<JsonNode> found = new ArrayList<JsonNode>();
+		for (JsonNode lock : locks) {
+			Iterator<Map.Entry<String, JsonNode>> entries = lock.path("packages").fields();
+			while (entries.hasNext()) {
+				Map.Entry<String, JsonNode> entry = entries.next();
+				String key = entry.getKey();
+				if (key.equals("node_modules/" + component) || key.endsWith("/node_modules/" + component)) {
+					found.add(entry.getValue());
+				}
+			}
+		}
+		return found;
 	}
 
 	private boolean defines(String property) {

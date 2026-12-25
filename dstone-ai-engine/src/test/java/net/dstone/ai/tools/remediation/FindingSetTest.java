@@ -213,7 +213,7 @@ class FindingSetTest {
 
 		Map<String, Object> result = tool.applyJudgements(groups.getPath(), Arrays.<Object>asList(Arrays.asList(record), ""), judged,
 				"key.done", map("branch", "drop"), Arrays.asList("sample"), requiredWhen, "sample", "branch",
-				map("dropped", map("branch", "drop")), "asks");
+				map("dropped", map("branch", "drop")), "asks", null, null, null);
 
 		assertThat(result.get("route")).isEqualTo("problem");
 		assertThat((List<Object>) result.get("missing")).containsExactly("G2");
@@ -225,7 +225,7 @@ class FindingSetTest {
 		Map<String, Object> other = map("id", "G2", "branch", "keep", "sample", "s2");
 		result = tool.applyJudgements(groups.getPath(), Arrays.<Object>asList(Arrays.asList(record), Arrays.asList(again, other)),
 				judged, "key.done", map("branch", "drop"), Arrays.asList("sample"), requiredWhen, "sample", "branch",
-				map("dropped", map("branch", "drop")), "asks");
+				map("dropped", map("branch", "drop")), "asks", null, null, null);
 
 		assertThat(result.get("route")).isEqualTo("ok");
 		assertThat((Map<String, Object>) result.get("counts")).containsEntry("drop", 1).containsEntry("keep", 1);

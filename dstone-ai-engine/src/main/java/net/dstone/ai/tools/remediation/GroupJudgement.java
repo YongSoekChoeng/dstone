@@ -26,6 +26,9 @@ final class GroupJudgement {
 		String countBy;
 		Map<String, Object> lists;
 		String collect;
+		/** 이 조건에 맞는 묶음은 판정 글에서 소스의 값을 가립니다. mask와 함께 씁니다. */
+		Map<String, Object> maskWhere;
+		VerdictMask mask;
 	}
 
 	private GroupJudgement() {
@@ -43,6 +46,7 @@ final class GroupJudgement {
 		List<Map<String, Object>> judged = new ArrayList<Map<String, Object>>();
 		List<Map<String, Object>> all = new ArrayList<Map<String, Object>>();
 		List<String> ids = new ArrayList<String>();
+		Map<String, Integer> masked = new LinkedHashMap<String, Integer>();
 		for (Map<String, Object> group : GroupDocument.groups(document)) {
 			Map<String, Object> merged = new LinkedHashMap<String, Object>(group);
 			String id = String.valueOf(group.get("id"));
@@ -66,6 +70,7 @@ final class GroupJudgement {
 					merged.put(entry.getKey(), entry.getValue());
 				}
 			}
+			mask(merged, verdict, id, verdicts, options, masked);
 			judged.add(merged);
 		}
 		if (!missing.isEmpty()) {
@@ -106,6 +111,9 @@ final class GroupJudgement {
 			}
 		}
 		result.put("lists", lists);
+		if (options.mask != null) {
+			result.put("masked", masked);
+		}
 		List<Object> collected = new ArrayList<Object>();
 		if (options.collect != null) {
 			for (Map<String, Object> group : judged) {
@@ -117,6 +125,29 @@ final class GroupJudgement {
 		}
 		result.put("collected", collected);
 		return result;
+	}
+
+	/** maskWhere에 맞는 묶음이면 판정 칸에서 소스의 값을 가립니다. 결과의 verdicts도 가린 것으로 바꿉니다. */
+	@SuppressWarnings("unchecked")
+	private static void mask(Map<String, Object> merged, Map<String, Object> verdict, String id,
+			Map<String, Map<String, Object>> verdicts, Options options, Map<String, Integer> masked) throws IOException {
+		if (options.mask == null) {
+			return;
+		}
+		List<Map<String, Object>> one = new ArrayList<Map<String, Object>>();
+		one.add(merged);
+		if (GroupDocument.select(one, options.maskWhere).isEmpty()) {
+			return;
+		}
+		int[] count = new int[1];
+		Map<String, Object> clean = (Map<String, Object>) VerdictMask.mask(verdict, options.mask.literals(merged), count);
+		for (Map.Entry<String, Object> entry : clean.entrySet()) {
+			if (!"id".equals(entry.getKey())) {
+				merged.put(entry.getKey(), entry.getValue());
+			}
+		}
+		verdicts.put(id, clean);
+		masked.put(id, count[0]);
 	}
 
 	/** 판정 목록, forEach 기록({success, result}), Agent 답({verdicts})이 섞여 와도 판정만 모읍니다. */

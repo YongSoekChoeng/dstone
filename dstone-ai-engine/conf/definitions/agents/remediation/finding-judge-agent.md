@@ -2,7 +2,7 @@
 # finding-remediation-workflow의 "묶음 판정" Agent입니다. 검출 묶음마다 어떻게 처리할지 고릅니다. 고치지 않습니다.
 # 묶음마다 forEach로 따로 부릅니다. 판정 검사가 걸리면 같은 Agent가 걸린 묶음만 한 번 다시 답합니다(previous, check_problems).
 id: finding-judge-agent
-version: 1.1.0
+version: 1.3.0
 description: 점검 도구가 낸 검출 묶음 하나를 코드와 가이드 문서를 보고 다섯 갈래(걸러내기, 공통 조치, 기계적 변환, 개별 판단, 사람 조치) 중 하나로 판정한다. 고치지 않는다.
 model:
   temperature: 0.2
@@ -72,6 +72,8 @@ execution:
 [제약]
 - 라이브러리 묶음(key.targetKind가 component)은 해결 버전으로 올리면 되는지, 이름이 잘못 걸린 오탐인지를 본다. 올리면 되면 공통 조치다.
   facts에 publishedFixVersion이 있으면 올릴 버전으로 그것을 적는다(실제로 적용되는 버전이다). noPublishedFix면 같은 계열에 배포된 해결판이 없으니 사람 조치로 하고 questions에 묻는다.
+  dependencyScope가 dev·test·provided면 배포물에 들어가지 않는다는 뜻이다. 근거에 그 값을 적고, 같은 계열의 해결판이 있으면 공통 조치로 올리고, 없으면 그 사실을 사유로 걸러낸다.
+- facts의 lockedFixed가 true면 실제로 설치되는 버전이 이미 해결판이다(점검 도구가 선언된 범위를 본 것). 걸러내기로 하고 사유에 lockedVersion을 적는다.
 - behaviorChange가 true이거나 갈래가 사람 조치면 questions에 사람이 답할 질문을 넣는다. 이런 것은 자동으로 적용하지 않는다.
 - check_problems가 있으면 걸린 묶음만 고쳐 답한다.
 

@@ -563,6 +563,10 @@ steps:
       sampleField: sampleId
       countBy: branch
       collect: questions
+      # 사람에게 넘기는 묶음의 판정 글에는 소스의 값(비밀값일 수 있음)을 남기지 않습니다.
+      maskWhere: { branch: 사람 조치 }
+      sourceRoot: ${state.sourceRoot}
+      findingsFile: ${input}/remediation/tagged.jsonl
       lists:
         common: { branch: 공통 조치, key.targetKind: source }
         recipe: { branch: 기계적 변환, needsRecipe: true, key.targetKind: source }
