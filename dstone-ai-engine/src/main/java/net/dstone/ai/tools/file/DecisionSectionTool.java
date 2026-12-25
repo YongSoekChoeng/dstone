@@ -34,7 +34,9 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   '지웠다'는 수정 이력과 어긋난 문서를 받은 Agent가 출력 한도까지 맴돌았습니다).
  * - 답한 항목은 '확정한 결정' 절로 옮깁니다. Agent가 다시 질문으로 적어도 같은 항목이면 돌아오지 않습니다.
  * - 같은 대상에 사람이 직접 고른 답이 있으면, 다른 항목의 '기본안대로'는 확정하지 않고 열어 둡니다(서로 어긋날 수 있어서).
- * - 기본안이 없는 항목('(임시안)'도 '기본안'도 적히지 않은 고르는 질문)의 '기본안대로'는 확정하지 않습니다(hasDefault).
+ * - 기본안이 없는 항목(고르는 질문)의 '기본안대로'는 확정하지 않습니다(hasDefault).
+ *   기본안은 항목의 default 칸으로 봅니다. 원본 목록의 임시안(provisional)이나 topics의 default에서 채우고, 없으면 빈 글입니다.
+ *   default 칸이 없는 항목(예전 목록, 문서의 절에서 읽은 항목)만 글에 '(임시안)'이나 '기본안'이 있는지로 봅니다.
  *
  * - '없음' 줄 아래에 적힌 글머리표는 확정한 내용의 기록이라 '확정' 절에 그대로 옮깁니다('(임시안)'과 '다른 안'을 함께 적은 줄만 항목. 화면 sm-run.js와 같은 규칙).
  *
@@ -44,6 +46,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  * items(원본 목록)를 넘기면 절 대신 그 목록을 합치고 문서는 읽지도 고치지도 않습니다(문서는 원본에서 따로 그립니다).
  * items의 values(정해지는 값들)는 항목에 함께 저장합니다. 열린 항목은 새 값을 따르고, 닫힌 항목의 값은 바꾸지 않습니다.
  * 사람이 직접 답하면 임시안의 값은 지우고, 그 뒤 임시안(provisional)이 아닌 항목이 적은 값을 받습니다.
+ * allowClose가 false면 closedBy가 있어도 닫지 않고 그 글을 AI의 임시안으로 둡니다. 이미 닫힌 항목은 그대로입니다.
  * </pre>
  */
 @AiTool(stepOnly = true)
@@ -72,9 +75,10 @@ public class DecisionSectionTool {
 			@ToolParam(description = "답한 결정을 모으는 절의 제목('#' 제외)") String confirmedHeading,
 			@ToolParam(required = false, description = "승인 결정 목록 또는 그것을 푼 글(${decisions}). 각 결정의 의견(comment)에서 답을 읽는다. 아직 없으면 비운다") Object history,
 			@ToolParam(required = false, description = "항목 글에서 대상을 읽는 정규식(첫 묶음이 대상)") String aboutPattern,
-			@ToolParam(required = false, description = "{name, pattern, note} 목록. pattern이 맞으면 종류가 name이고 첫 묶음이 같은 질문을 가르는 값. note를 적으면 그 종류 항목의 첫 줄 끝에 붙인다") List<Map<String, Object>> topics,
+			@ToolParam(required = false, description = "{name, pattern, note} 목록. pattern이 맞으면 종류가 name이고 첫 묶음이 같은 질문을 가르는 값. default를 적으면 그 종류의 기본안이 되고 첫 줄 끝에 '기본안: …'으로 붙인다. note는 덧붙일 글") List<Map<String, Object>> topics,
 			@ToolParam(required = false, description = "true면 돌려주는 글에서 topics에 들지 않는 열린 항목(문서를 쓴 쪽의 임시안 등 사람이 정하지 않은 것)을 뺀다") Boolean omitOtherOpen,
-			@ToolParam(required = false, description = "원본 항목 목록 {text, provisional?, values?, closedBy?}. 주면 문서의 절 대신 이것을 합친다(빈 글자는 빈 목록). values는 정해지는 값들, closedBy는 이미 답이 난 근거") Object items) {
+			@ToolParam(required = false, description = "원본 항목 목록 {text, provisional?, values?, closedBy?}. 주면 문서의 절 대신 이것을 합친다(빈 글자는 빈 목록). values는 정해지는 값들, closedBy는 이미 답이 난 근거") Object items,
+			@ToolParam(required = false, description = "false면 items의 closedBy로 항목을 닫지 않고 임시안으로 둔다(사람이 다음 승인에서 확인). 기본 true") Boolean allowClose) {
 		List<Object> list = itemsOf(items);
 		if (ledgerPath == null || ledgerPath.isBlank() || filePath == null || filePath.isBlank()) {
 			return "실패: filePath와 ledgerPath가 필요합니다.";
@@ -115,7 +119,7 @@ public class DecisionSectionTool {
 			dropGone(ledger, document, present);
 		}
 		if (list != null) {
-			dropGone(ledger, document, mergeItems(ledger, keys, list, document));
+			dropGone(ledger, document, mergeItems(ledger, keys, list, document, !Boolean.FALSE.equals(allowClose)));
 		}
 		Map<Object, Object> answered = answersOf(ledger);
 		// ${decisions}는 글로 풀려서 온다
@@ -183,6 +187,7 @@ public class DecisionSectionTool {
 			int end = text.indexOf('\n');
 			text = end < 0 ? text + " " + note : text.substring(0, end) + " " + note + text.substring(end);
 		}
+		String standing = keys.standing(text);
 		Map<String, Object> entry = byId(ledger, id);
 		if (entry == null) {
 			entry = byKey(ledger, key);
@@ -199,6 +204,9 @@ public class DecisionSectionTool {
 		} else if ("열림".equals(entry.get("status"))) {
 			entry.put("text", text);   // 문서를 다시 쓴 Agent의 새 글을 따른다
 		}
+		if (standing != null && "열림".equals(entry.get("status"))) {
+			entry.put("default", standing);
+		}
 		List<Object> documents = documentsOf(entry);
 		if (!documents.contains(document)) {
 			documents.add(document);
@@ -213,7 +221,7 @@ public class DecisionSectionTool {
 	}
 
 	/** 원본 목록의 항목들을 목록에 합치고 그 id들을 돌려준다. 글(text)이 없는 항목은 건너뛴다 */
-	private static List<String> mergeItems(List<Map<String, Object>> ledger, Keys keys, List<Object> items, String document) {
+	private static List<String> mergeItems(List<Map<String, Object>> ledger, Keys keys, List<Object> items, String document, boolean allowClose) {
 		List<String> present = new ArrayList<String>();
 		for (Object one : items) {
 			if (!(one instanceof Map)) {
@@ -226,6 +234,18 @@ public class DecisionSectionTool {
 			}
 			Object mark = item.get("provisional");
 			boolean provisional = mark != null && !"".equals(textOf(mark)) && !"false".equalsIgnoreCase(textOf(mark));
+			String closedBy = textOf(item.get("closedBy"));
+			String basis = null;
+			if (!allowClose && !closedBy.isEmpty()) {
+				// 닫지 못하는 자리에서는 closedBy가 AI가 고른 안입니다. 임시안이 따로 있으면 근거로만 덧붙입니다.
+				if (provisional && mark instanceof String && !"true".equalsIgnoreCase(textOf(mark))) {
+					basis = closedBy;
+				} else {
+					mark = closedBy;
+					provisional = true;
+				}
+				closedBy = "";
+			}
 			// 문서의 절에서 읽은 것과 같은 모양의 글로 만들어 같은 규칙(merge)으로 합친다
 			if (provisional) {
 				int end = text.indexOf('\n');
@@ -237,15 +257,47 @@ public class DecisionSectionTool {
 					text = text + "\n  - 임시안: " + textOf(mark);
 				}
 			}
-			String closedBy = textOf(item.get("closedBy"));
+			if (basis != null) {
+				text = text + "\n  - AI가 적은 근거: " + basis;
+			}
 			if (!closedBy.isEmpty()) {
 				text = text + "\n  ==>> " + closedBy;
 			}
 			String id = merge(ledger, keys, text, document);
 			present.add(id);
+			keepDefault(byId(ledger, id), keys, text, mark, provisional);
 			keepValues(byId(ledger, id), item.get("values"), provisional);
 		}
 		return present;
+	}
+
+	/** 원본 목록에서 온 열린 항목의 기본안을 적는다. 임시안, 종류에 정한 기본안 순서이고 둘 다 없으면 빈 글(기본안 없음) */
+	private static void keepDefault(Map<String, Object> entry, Keys keys, String text, Object mark, boolean provisional) {
+		if (!"열림".equals(entry.get("status"))) {
+			return;
+		}
+		String first = text.split("\n")[0];
+		String standing = null;
+		if (provisional && mark instanceof String && !"true".equalsIgnoreCase(textOf(mark))) {
+			standing = textOf(mark);
+		} else if (provisional || first.contains("(임시안)")) {
+			standing = provisionalLine(text);
+		}
+		if (standing == null || standing.isEmpty()) {
+			standing = keys.standing(text);
+		}
+		entry.put("default", standing == null ? "" : standing);
+	}
+
+	/** 글에 적힌 임시안. 둘째 줄부터 '임시안'이 든 줄을 찾고, 없으면 첫 줄 */
+	private static String provisionalLine(String text) {
+		String[] lines = text.split("\n");
+		for (int i = 1; i < lines.length; i++) {
+			if (lines[i].contains("임시안") && !ANSWER.matcher(lines[i]).matches()) {
+				return lines[i].replaceFirst("^\\s*(?:[-*]\\s*)?(?:\\(임시안\\)|임시안\\s*:)?\\s*", "").strip();
+			}
+		}
+		return lines[0].replace("(임시안)", "").strip();
 	}
 
 	/** 항목의 values를 저장한다. 열린 항목은 새 값을 따르고, 닫힌 항목은 값이 없을 때만 채운다(직접 답한 항목에는 임시안 값을 넣지 않는다) */
@@ -344,7 +396,7 @@ public class DecisionSectionTool {
 						if ("답함".equals(entry.get("status"))) {
 							continue;
 						}
-						if (!hasDefault(String.valueOf(entry.get("text")))) {
+						if (!hasDefault(entry)) {
 							// 기본안이 없는 항목(고르는 질문)은 '기본안대로'로 정할 수 없다. 앞서 그렇게 적혔어도 다시 연다
 							if ("기본안".equals(entry.get("status"))) {
 								entry.put("status", "열림");
@@ -370,9 +422,17 @@ public class DecisionSectionTool {
 		}
 	}
 
+	/** 항목에 기본안이 있는지. default 칸이 있으면 그 값이 비었는지로, 칸이 없으면 글로 본다 */
+	static boolean hasDefault(Map<String, Object> entry) {
+		if (entry.containsKey("default")) {
+			return !textOf(entry.get("default")).isEmpty();
+		}
+		return hasDefault(String.valueOf(entry.get("text")));
+	}
+
 	/**
 	 * <pre>
-	 * 항목에 기본안이 있는지. 글에 '(임시안)'이나 '기본안'이 있어야 있다(화면 sm-run.js의 hasDefault와 같은 규칙).
+	 * default 칸이 없는 항목의 글에 기본안이 있는지. 글에 '(임시안)'이나 '기본안'이 있어야 있다(화면 sm-run.js의 hasDefault와 같은 규칙).
 	 * 고르기만 하는 질문("(a) … (b) …")은 기본안이 없어 답하지 않으면 열린 채 다음 단계가 정한다.
 	 * </pre>
 	 */
@@ -539,12 +599,27 @@ public class DecisionSectionTool {
 			return matcher.find() ? matcher.group(1) : null;
 		}
 
-		/** 항목의 종류에 정해 둔 덧붙일 글. 없으면 null */
+		/** 항목의 종류에 정해 둔 덧붙일 글. default가 있으면 '기본안: …', 아니면 note. 없으면 null */
 		String note(String text) {
+			String standing = this.standing(text);
+			if (standing != null) {
+				return "기본안: " + standing;
+			}
+			Object note = this.topicValue(text, "note");
+			return note == null ? null : String.valueOf(note);
+		}
+
+		/** 항목의 종류에 정해 둔 기본안. 없으면 null */
+		String standing(String text) {
+			Object standing = this.topicValue(text, "default");
+			return standing == null || String.valueOf(standing).isBlank() ? null : String.valueOf(standing).strip();
+		}
+
+		private Object topicValue(String text, String name) {
 			String first = text.split("\n")[0].replace("*", "").trim();
 			for (Map<String, Object> topic : this.topics) {
-				if (topic.get("note") != null && Pattern.compile(String.valueOf(topic.get("pattern"))).matcher(first).find()) {
-					return String.valueOf(topic.get("note"));
+				if (topic.get(name) != null && Pattern.compile(String.valueOf(topic.get("pattern"))).matcher(first).find()) {
+					return topic.get(name);
 				}
 			}
 			return null;

@@ -319,6 +319,12 @@ public class SmController extends BaseObject {
 		return this.runService.documents(requestId);
 	}
 
+	/** 실행의 결정 목록에 적힌 기본안. 그 실행을 볼 수 있는 사람만 읽습니다 */
+	@GetMapping("/requests/{requestId}/runs/{executionId}/decisions")
+	public Map<String, Object> decisionDefaults(@PathVariable String requestId, @PathVariable String executionId, HttpServletRequest servletRequest) {
+		return this.assistService.decisionDefaults(requestId, executionId, this.user(servletRequest));
+	}
+
 	/* ============================== 도우미 ============================== */
 
 	/** 현업요청 검토 화면의 도우미 대화. 읽기만 하고 도우미를 부르지 않습니다 */

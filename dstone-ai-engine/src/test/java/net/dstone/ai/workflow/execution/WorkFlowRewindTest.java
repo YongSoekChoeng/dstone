@@ -220,6 +220,33 @@ public class WorkFlowRewindTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 되감으면_구간_안의_승인_의견은_빠지고_구간_앞의_것은_남는다() throws Exception {
+		// stamp -> choose("다시", 첫 의견) -> stamp -> choose("다시", 둘째 의견) -> stamp -> choose(대기)
+		WorkFlowExecution first = this.run("sample-approval-routes-loop", "되감기");
+		WorkFlowExecution second = this.decide(first, "다시", "첫 의견");
+		WorkFlowExecution third = this.decide(second, "다시", "둘째 의견");
+		assertThat(this.stepIds(third)).containsExactly("stamp", "choose", "stamp", "choose", "stamp");
+
+		RewindPoint point = this.workFlowExecutionService.rewindPoint(third, "choose");
+		assertThat(point.droppedDecisions()).isEmpty();
+		point = this.workFlowExecutionService.rewindPoint(third, "stamp");
+		assertThat(point.droppedDecisions()).isEmpty();
+
+		// 두 번째 stamp부터 되감으려면 실행을 끝낸 뒤 봅니다. 대기 중인 choose가 아닌 답한 choose 구간입니다.
+		WorkFlowExecution done = this.decide(third, "완료", "끝");
+		point = this.workFlowExecutionService.rewindPoint(done, "stamp");
+		assertThat(point.droppedDecisions()).hasSize(1);
+		assertThat(point.droppedDecisions().get(0)).contains("완료");
+		assertThat(point.warnings()).anyMatch(containing("승인 결정 1건"));
+
+		this.workFlowExecutionService.rewind(done.executionId(), "stamp", false);
+		WorkFlowExecution again = this.await(done.executionId());
+		List<Map<String, Object>> decisions = WorkFlowContext.decisions(again.context());
+		assertThat(decisions).extracting("comment").containsExactly("첫 의견", "둘째 의견");
+		assertThat(decisions.get(0).get("historyIndex")).isEqualTo(Integer.valueOf(1));
+	}
+
+	@Test
 	void 구간_앞의_반복이_만든_파일은_같은_step이_썼어도_지우지_않는다() throws Exception {
 		WorkFlowExecution done = this.run(TOOL_WORKFLOW, "SELECT 1 FROM dual");
 		String id = done.executionId();

@@ -52,7 +52,7 @@ class DecisionSectionToolTest {
 	}
 
 	private String sync(List<Object> history) {
-		return this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", history, ABOUT, TOPICS, null, null);
+		return this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", history, ABOUT, TOPICS, null, null, null);
 	}
 
 	private static List<Object> history(String comment) {
@@ -140,7 +140,7 @@ class DecisionSectionToolTest {
 	void 고른_것만_돌려줄_때_사람이_정하지_않은_임시안은_뺀다() throws Exception {
 		this.write("## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 어떻게**: 가\n- (임시안) (B-02) 지급 차단 단위: 에러 반환\n");
 
-		String listed = this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", null, ABOUT, TOPICS, Boolean.TRUE, null);
+		String listed = this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", null, ABOUT, TOPICS, Boolean.TRUE, null, null);
 
 		assertThat(listed).contains("한 건이 막힐 때").doesNotContain("지급 차단 단위");
 	}
@@ -152,7 +152,7 @@ class DecisionSectionToolTest {
 		this.write("## 결정 필요 사항\n\n- (B-02) 한 건이 막힐 때 어떻게\n");
 
 		for (int i = 0; i < 2; i++) {
-			this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", null, ABOUT, topics, null, null);
+			this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", null, ABOUT, topics, null, null, null);
 		}
 
 		assertThat(this.read()).containsOnlyOnce("답이 없으면 그대로.");
@@ -179,7 +179,65 @@ class DecisionSectionToolTest {
 	}
 
 	private String syncItems(List<Object> items, List<Object> history) {
-		return this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", history, ABOUT, TOPICS, null, items);
+		return this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", history, ABOUT, TOPICS, null, items, null);
+	}
+
+	private String syncClosing(List<Object> items, List<Object> history, boolean allowClose) {
+		return this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", history, ABOUT, TOPICS, null, items,
+				Boolean.valueOf(allowClose));
+	}
+
+	@Test
+	void 닫지_못하는_자리의_closedBy는_임시안으로_열어_둔다() throws Exception {
+		List<Object> items = List.of(Map.of("text", "(B-04) 단위", "closedBy", "건별로 처리", "values", List.of("z")));
+
+		String listing = this.syncClosing(items, null, false);
+
+		assertThat(listing).contains("[D-01] (열림) (B-04) 단위 (임시안)").contains("- 임시안: 건별로 처리");
+		assertThat(this.saved().get(0)).containsEntry("status", "열림").containsEntry("default", "건별로 처리");
+
+		// 사람이 다음 승인에서 확인하면 그때 확정한다
+		this.syncClosing(items, history("- [D-01] (B-04) 단위\n  ==>> 문서에 적힌 기본안(임시안)대로 합니다."), false);
+		assertThat(this.saved().get(0)).containsEntry("status", "기본안");
+	}
+
+	@Test
+	void 이미_닫힌_항목은_닫지_못하는_자리에서도_그대로다() throws Exception {
+		List<Object> items = List.of(Map.of("text", "(B-04) 단위", "closedBy", "B-06"));
+		this.syncClosing(items, null, true);
+
+		this.syncClosing(items, null, false);
+
+		assertThat(this.saved().get(0)).containsEntry("status", "답함").containsEntry("answer", "B-06");
+	}
+
+	@Test
+	void 기본안_칸이_비었으면_글에_기본안이라는_말이_있어도_기본안대로_확정하지_않는다() throws Exception {
+		List<Object> items = List.of(Map.of("text", "(B-02) 방식은? 기본안이 없다"));
+		this.syncItems(items, null);
+		assertThat(this.saved().get(0)).containsEntry("default", "");
+
+		this.syncItems(items, history("- [D-01] (B-02) 방식은? 기본안이 없다\n  ==>> 문서에 적힌 기본안(임시안)대로 합니다."));
+
+		assertThat(this.saved().get(0)).containsEntry("status", "열림");
+	}
+
+	@Test
+	void 종류에_정한_기본안은_칸과_첫_줄에_적는다() throws Exception {
+		List<Map<String, Object>> topics = List.of(Map.<String, Object>of("name", "batch", "pattern", "\\((B-\\d+)\\) 한 건이 막힐 때",
+				"default", "지금대로 둡니다."));
+
+		this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", null, ABOUT, topics, null,
+				List.of((Object) Map.of("text", "(B-02) 한 건이 막힐 때 어떻게")), null);
+
+		assertThat(this.saved().get(0)).containsEntry("default", "지금대로 둡니다.")
+				.containsEntry("text", "(B-02) 한 건이 막힐 때 어떻게 기본안: 지금대로 둡니다.");
+	}
+
+	@Test
+	void default_칸이_없는_예전_항목은_글로_본다() {
+		assertThat(DecisionSectionTool.hasDefault(new java.util.HashMap<String, Object>(Map.of("text", "방식 (임시안)")))).isTrue();
+		assertThat(DecisionSectionTool.hasDefault(new java.util.HashMap<String, Object>(Map.of("text", "(a) 또는 (b)")))).isFalse();
 	}
 
 	@SuppressWarnings("unchecked")
@@ -237,7 +295,7 @@ class DecisionSectionToolTest {
 				+ "- [D-02] (B-03) 이름: 나(임시안)\n  ==>> (답하지 않음) 문서에 적힌 기본안(임시안)대로 진행합니다."));
 		// Workflow에서 ${decisions}로 넘기면 Tool은 목록이 아니라 이 글을 받는다
 		String text = DecisionText.of(records);
-		String listing = this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", text, ABOUT, TOPICS, null, null);
+		String listing = this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", text, ABOUT, TOPICS, null, null, null);
 		assertThat(listing).contains("[D-01] (답함: (b) 막힌 건만 뺀다)").contains("[D-02] (기본안");
 		assertThat(this.read()).contains("## 확정한 결정").contains("답: (b) 막힌 건만 뺀다 (arch1)");
 	}

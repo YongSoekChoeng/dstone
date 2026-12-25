@@ -208,6 +208,11 @@ public final class WorkFlowContext {
 		return decision instanceof Map ? (Map<String, Object>) decision : null;
 	}
 
+	/** 실행 이력의 위치를 모르는 결정을 남깁니다(SUPERVISOR 판정처럼 되감기에서 가리지 않는 것). */
+	public static void recordDecision(Map<String, Object> context, String stepId, String stepName, String kind, String decision, String approver, String comment, String to) {
+		recordDecision(context, stepId, stepName, kind, decision, approver, comment, to, null);
+	}
+
 	/**
 	 * <pre>
 	 * 실행 중에 내려진 결정(APPROVAL의 승인, SUPERVISOR의 판정)을 기록하고, 다음에 LLM을 부를 step이 받도록 arrival로 둡니다.
@@ -225,7 +230,7 @@ public final class WorkFlowContext {
 	 * @param to       이 결정으로 가게 된 곳(step id, END, FAIL)
 	 */
 	@SuppressWarnings("unchecked")
-	public static void recordDecision(Map<String, Object> context, String stepId, String stepName, String kind, String decision, String approver, String comment, String to) {
+	public static void recordDecision(Map<String, Object> context, String stepId, String stepName, String kind, String decision, String approver, String comment, String to, Integer historyIndex) {
 		Map<String, Object> record = new LinkedHashMap<>();
 		record.put("step", stepId);
 		record.put("name", stepName);
@@ -235,6 +240,10 @@ public final class WorkFlowContext {
 		record.put("comment", comment);
 		record.put("to", to);
 		record.put("at", OffsetDateTime.now().toString());
+		// 실행 이력의 몇 번째 줄에서 나온 결정인지입니다. 되감을 때 구간 안의 결정을 가려냅니다.
+		if (historyIndex != null) {
+			record.put("historyIndex", historyIndex);
+		}
 		Object decisions = context.get(Context.DECISIONS);
 		if (!(decisions instanceof List)) {
 			decisions = new ArrayList<Object>();
@@ -242,6 +251,16 @@ public final class WorkFlowContext {
 		}
 		((List<Object>) decisions).add(record);
 		context.put(Context.ARRIVAL, record);
+	}
+
+	/**
+	 * 결정 기록을 주어진 목록으로 바꿉니다. 되감을 때 구간 안의 승인 결정을 빼는 데 씁니다.
+	 *
+	 * @param context   실행 컨텍스트
+	 * @param decisions 남길 결정들
+	 */
+	public static void replaceDecisions(Map<String, Object> context, List<Map<String, Object>> decisions) {
+		context.put(Context.DECISIONS, new ArrayList<Object>(decisions));
 	}
 
 	/**

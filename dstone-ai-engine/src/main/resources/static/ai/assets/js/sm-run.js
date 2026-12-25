@@ -64,6 +64,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	var request, run, session, detail, files;
 	var stepNames = {};
+	var ledgerDefaults = {};       // 결정 목록의 기본안 {D-01: 글}
 	var decisions = null;          // {primary: [이번에 확인할 문서의 항목 묶음], others: [묶음]} / null이면 읽는 중
 	var deletions = [];            // 지금 승인의 개발 결과가 지우겠다는 파일 경로
 	var decisionDocuments = {};    // 승인 step id → 이번에 확인할 문서 이름
@@ -238,11 +239,20 @@ document.addEventListener("DOMContentLoaded", function () {
 		var pending = detail.pendingApproval;
 		var wanted = pending ? decisionDocuments[String(pending.stepId).replace(/\[.*$/, "")] || [] : [];
 		var read = files.filter(function (file) { return file.written || wanted.indexOf(file.name) >= 0; });
+		// 결정 목록의 기본안. 읽지 못하면 글에서 알아봅니다
+		var defaults = Sm.api("GET", Sm.requestPath(requestId) + "/runs/" + encodeURIComponent(executionId) + "/decisions")
+			.then(function (result) {
+				ledgerDefaults = result.defaults || {};
+			}).catch(function () {
+				ledgerDefaults = {};
+			});
 		return Promise.all(read.map(function (file) {
 			return Sm.api("GET", executionUrl + "/files/content?path=" + encodeURIComponent(file.path)).then(function (content) {
 				return { file: file, items: decisionItems(content.text) };
 			});
 		})).then(function (documents) {
+			return defaults.then(function () { return documents; });
+		}).then(function (documents) {
 			var withSection = documents.filter(function (one) { return one.items !== null; });
 			withSection.sort(function (a, b) { return String(b.file.lastModified).localeCompare(String(a.file.lastModified)); });
 			// 문서를 정하지 않은 승인(개발 승인 등)은 펼치지 않는다. 대신 최근 문서를 펼치면 지난 단계의 질문이 지금 것처럼 보인다
@@ -865,10 +875,19 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	/**
-	 * 항목에 기본안이 있는지. 글에 '(임시안)'이나 '기본안'(표의 기본안 칸 포함)이 있어야 있다.
-	 * 고르기만 하는 질문은 기본안이 없다. 서버 DecisionSectionTool.hasDefault와 같은 규칙이다
+	 * 항목에 기본안이 있는지. 고르기만 하는 질문은 기본안이 없다.
+	 * 결정 목록의 항목([D-01])은 목록의 default 칸으로, 질문 표의 줄은 '기본안' 칸이 비었는지로 봅니다.
+	 * 둘 다 아니면 글에 '(임시안)'이나 '기본안'이 있는지로 봅니다. 서버 DecisionSectionTool.hasDefault와 같은 규칙입니다
 	 */
 	function hasDefault(item) {
+		var id = /^\**\[(D-\d+)\]/.exec(item);
+		if (id && Object.prototype.hasOwnProperty.call(ledgerDefaults, id[1])) {
+			return !!String(ledgerDefaults[id[1]]).trim();
+		}
+		var cell = /^\*\*[^*]*\*\* · .*?기본안: ([^\n]*?)(?= · |$)/m.exec(item);
+		if (cell) {
+			return !/^(-|없음)?$/.test(cell[1].trim());
+		}
 		return item.indexOf("(임시안)") >= 0 || item.indexOf("기본안") >= 0;
 	}
 

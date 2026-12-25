@@ -257,6 +257,8 @@
 #
 # [작업 폴더] "입력 폴더/실행 시각(yyyyMMdd-HHmm)"입니다. settings.startTime이 첫 step 전에 시각을 state.now에 넣습니다.
 #
+# 4.32.0(2026-12-25): 설계 쪽 결정 맞추기(step159, 161)는 closedBy로 항목을 닫지 않는다(allowClose: false). AI가 고른 안은 임시안으로 남아 다음 승인에서 사람이 확인한다.
+#                      기본안은 결정 항목의 default 칸으로 본다. 묶음 처리 질문의 note는 topics의 default로 바꿨다.
 # 4.31.0(2026-12-25): 기본안이 없는 결정 항목(고르는 질문)은 답하지 않아도 '기본안대로'로 확정하지 않는다(화면·syncDecisions 공통 규칙: 글에 '(임시안)'이나 '기본안'이 있어야 기본안이 있다).
 #                      그래서 묶음 처리 질문의 note를 '기본안: 지금 구조대로 둡니다.'로 바꿨다. 설계 뒤 DDL INSERT의 필수 칸 확인(step237, checkDdlInserts)을 더했다.
 # 4.30.0(2026-12-25): 개발 뒤 설계 크기 확인(step86)은 그린 md가 아니라 원본(03-1.design.json)을 보고 원본을 줄인다.
@@ -275,7 +277,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.31.0
+version: 4.32.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1282,7 +1284,7 @@ steps:
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', default: '지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
       # 문서를 쓴 Agent의 임시안은 사람이 정한 것이 아니다. 따라가 보는 Agent에게 보이면 "이미 올라옴"으로 넘겨 버려 뺀다
@@ -1652,7 +1654,7 @@ steps:
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', default: '지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step227
@@ -1819,7 +1821,7 @@ steps:
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', default: '지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step229
@@ -2185,9 +2187,11 @@ steps:
       items: ${state.designData.decisions:}
       confirmedHeading: 확정한 결정
       history: ${decisions:}
+      # 설계 Agent가 closedBy에 자기가 고른 안을 적어도 닫지 않는다. 임시안으로 남아 승인에서 사람이 확인한다
+      allowClose: false
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', default: '지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step210
@@ -4093,9 +4097,11 @@ steps:
       items: ${state.designData.decisions:}
       confirmedHeading: 확정한 결정
       history: ${decisions:}
+      # 설계 Agent가 closedBy에 자기가 고른 안을 적어도 닫지 않는다. 임시안으로 남아 승인에서 사람이 확인한다
+      allowClose: false
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', default: '지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step208

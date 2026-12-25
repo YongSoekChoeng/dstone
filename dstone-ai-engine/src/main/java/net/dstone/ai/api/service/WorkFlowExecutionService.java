@@ -2,6 +2,7 @@ package net.dstone.ai.api.service;
 
 import java.io.File;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +28,8 @@ import net.dstone.ai.api.dto.RewindPoint;
 
 import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
+import net.dstone.ai.common.expression.DecisionText;
+import net.dstone.ai.common.consts.StepType;
 import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
@@ -430,6 +433,9 @@ public class WorkFlowExecutionService extends BaseService {
 		boolean changesSet = latestDefinition && !set.id().equals(execution.definitionSetId());
 		WorkFlowDefinition workflow = set.resolveWorkflow(execution.workflowId(), execution.caller());
 		this.checkRoom();
+		// 구간 시작은 상태가 QUEUED로 바뀌기 전에 정합니다(승인 대기인지에 따라 달라집니다).
+		List<StepHistoryEntry> history = this.executionStore.findHistory(executionId);
+		int start = rangeStart(execution, history, point.fromStep());
 		if (!this.executionStore.markQueued(execution, point.stepIndex())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "실행[" + executionId + "]의 상태가 그사이 바뀌었습니다. 다시 조회하십시오.");
 		}
@@ -447,6 +453,14 @@ public class WorkFlowExecutionService extends BaseService {
 			for (String stepId : point.steps()) {
 				WorkFlowContext.clearApproval(context, stepId);
 			}
+			// 구간 안의 승인 결정을 뺍니다. 지시를 되살리기 전에 빼야 구간 안의 결정을 고르지 않습니다.
+			List<Map<String, Object>> kept = new ArrayList<>();
+			for (Map<String, Object> decision : WorkFlowContext.decisions(context)) {
+				if (!decidedInRange(decision, history, start)) {
+					kept.add(decision);
+				}
+			}
+			WorkFlowContext.replaceDecisions(context, kept);
 			// 다시 시작하는 step이 받을 지시(${arrival})를 되살립니다. 그 step으로 오게 했던 마지막 결정입니다.
 			WorkFlowContext.restoreArrival(context, this.arrivalFor(workflow, context, point.fromStep()));
 			WorkFlowContext.setCurrentStep(context, point.fromStep());
@@ -522,25 +536,9 @@ public class WorkFlowExecutionService extends BaseService {
 
 		// 1) 실행 기록에서 fromStep이 마지막으로 돈 자리를 찾습니다.
 		List<StepHistoryEntry> history = this.executionStore.findHistory(execution.executionId());
-		int start = -1;
-		for (int i = history.size() - 1; i >= 0; i--) {
-			if (fromStep.equals(baseStepId(history.get(i).stepId()))) {
-				start = i;
-				break;
-			}
-		}
+		int start = rangeStart(execution, history, fromStep);
 		if (start < 0) {
 			return RewindPoint.blocked(fromStep, "step[" + fromStep + "]은 이 실행의 기록에 없습니다. 이미 돈 step만 고를 수 있습니다.");
-		}
-		while (start > 0 && fromStep.equals(baseStepId(history.get(start - 1).stepId()))) {
-			start--;
-		}
-
-		// 지금 기다리는 승인 step으로 되돌리는 경우: 기록의 마지막 자리는 '이전에 답한' 승인이고, 그 뒤에 돈 step들은 지금 대기에 이른
-		// 결과(문서, 파일 기록)입니다. 다시 돌릴 것은 대기 중인 승인 하나뿐이므로 구간은 기록 끝에서 시작합니다.
-		// (이렇게 하지 않으면 그 뒤의 분석 결과가 다시 돌지도 않는데 파일 기록만 지워져 문서 목록에서 사라집니다.)
-		if (execution.status() == WorkFlowExecutionStatus.WAITING_APPROVAL && fromStep.equals(WorkFlowContext.currentStep(execution.context()))) {
-			start = history.size();
 		}
 
 		// 구간이 시작되는 시각: fromStep 바로 앞 step이 끝난 때(첫 step이면 실행을 만든 때). 이 앞에서 만든 파일은 구간의 것이 아닙니다.
@@ -619,6 +617,26 @@ public class WorkFlowExecutionService extends BaseService {
 				+ (latestDefinition ? " 새 정의로는 다시 돌지 않습니다." : ", 그 step이 저장한 state 이름은 알 수 없습니다(지우지 못합니다)."));
 		}
 
+		// 구간 안에서 사람이 내린 승인 결정은 되감으면 없던 일이 됩니다. 구간 바로 앞의 결정은 남습니다.
+		List<String> droppedDecisions = new ArrayList<>();
+		boolean byTime = false;
+		for (Map<String, Object> decision : WorkFlowContext.decisions(execution.context())) {
+			if (decidedInRange(decision, history, start)) {
+				droppedDecisions.add(DecisionText.of(decision));
+				byTime = byTime || !(decision.get("historyIndex") instanceof Number);
+			}
+		}
+		if (!droppedDecisions.isEmpty()) {
+			List<String> heads = new ArrayList<>();
+			for (String text : droppedDecisions) {
+				heads.add(text.split("\n")[0]);
+			}
+			warnings.add("이 구간의 승인 결정 " + droppedDecisions.size() + "건과 그 의견을 지웁니다: " + String.join(" / ", heads));
+		}
+		if (byTime) {
+			warnings.add("예전 결정에는 실행 기록의 위치가 없어 시각으로 구간을 가렸습니다. 지워지는 결정이 맞는지 확인하십시오.");
+		}
+
 		// 4) 그 구간의 step이 쓴 파일. 새로 만든 파일은 지우고, 원래 있던 파일을 고친 것은 그대로 둡니다.
 		List<String> deleteFiles = new ArrayList<>();
 		List<String> keptFiles = new ArrayList<>();
@@ -663,7 +681,54 @@ public class WorkFlowExecutionService extends BaseService {
 			}
 		}
 		StepDefinition step = definitionSteps.get(index);
-		return new RewindPoint(fromStep, step.type().name(), index, true, null, rangeSteps, savedNames, deleteFiles, keptFiles, warnings, since);
+		return new RewindPoint(fromStep, step.type().name(), index, true, null, rangeSteps, savedNames, deleteFiles, keptFiles, droppedDecisions, warnings, since);
+	}
+
+	/**
+	 * <pre>
+	 * 되감는 구간이 실행 기록의 몇 번째 줄에서 시작하는지 돌려줍니다. 기록에 없는 step이면 -1입니다.
+	 * fromStep이 마지막으로 돈 자리(forEach처럼 여러 줄이면 첫 줄)부터입니다.
+	 *
+	 * 지금 기다리는 승인 step으로 되돌리는 경우, 기록의 마지막 자리는 '이전에 답한' 승인이고 그 뒤에 돈 step들은 지금 대기에 이른
+	 * 결과(문서, 파일 기록)입니다. 다시 돌릴 것은 대기 중인 승인 하나뿐이므로 구간은 기록 끝에서 시작합니다(start == 기록 길이).
+	 * 그러지 않으면 다시 돌지도 않는 분석 결과의 파일 기록이 지워져 문서 목록에서 사라집니다.
+	 * </pre>
+	 */
+	private static int rangeStart(WorkFlowExecution execution, List<StepHistoryEntry> history, String fromStep) {
+		int start = -1;
+		for (int i = history.size() - 1; i >= 0; i--) {
+			if (fromStep.equals(baseStepId(history.get(i).stepId()))) {
+				start = i;
+				break;
+			}
+		}
+		if (start < 0) {
+			return start;
+		}
+		while (start > 0 && fromStep.equals(baseStepId(history.get(start - 1).stepId()))) {
+			start--;
+		}
+		if (execution.status() == WorkFlowExecutionStatus.WAITING_APPROVAL && fromStep.equals(WorkFlowContext.currentStep(execution.context()))) {
+			return history.size();
+		}
+		return start;
+	}
+
+	/**
+	 * <pre>
+	 * 이 결정이 되감는 구간(history의 start번째부터) 안의 승인에서 나왔는지 봅니다.
+	 * 기록 위치(historyIndex)가 없는 예전 결정은 구간 첫 줄이 끝난 시각 뒤에 내린 것을 구간 안으로 봅니다.
+	 * </pre>
+	 */
+	private static boolean decidedInRange(Map<String, Object> decision, List<StepHistoryEntry> history, int start) {
+		if (start >= history.size() || !StepType.APPROVAL.name().equals(String.valueOf(decision.get("kind")))) {
+			return false;
+		}
+		if (decision.get("historyIndex") instanceof Number number) {
+			return number.intValue() >= start;
+		}
+		Object at = decision.get("at");
+		return at != null && !OffsetDateTime.parse(at.toString()).toInstant().isBefore(history.get(start).executedAt());
 	}
 
 	/** step이 저장하는 이름 중 지금 state에 남아 있는 것을 모읍니다. step이 정의에 없으면(null) 아무것도 하지 않습니다. */

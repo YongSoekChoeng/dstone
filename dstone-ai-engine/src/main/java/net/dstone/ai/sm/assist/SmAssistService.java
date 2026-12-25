@@ -1138,6 +1138,36 @@ public class SmAssistService extends BaseObject {
 		return sha256(scene.stepId + "\n" + all);
 	}
 
+	/**
+	 * <pre>
+	 * 실행의 결정 목록(decisions.json)에서 항목마다 적힌 기본안을 돌려줍니다({defaults: {D-01: 글}}).
+	 * 화면이 '기본안대로'를 적용할 항목을 서버와 같은 기준으로 가르려고 읽습니다. 기본안 칸이 없는 예전 항목은 담지 않고,
+	 * 목록이 없거나 읽지 못하면 빈 목록입니다.
+	 * </pre>
+	 */
+	public Map<String, Object> decisionDefaults(String requestId, String executionId, SmUser user) {
+		this.requireRead(requestId, executionId, user);
+		Map<String, Object> defaults = new LinkedHashMap<String, Object>();
+		File workFolder = this.runService.workFolderOf(executionId);
+		File ledger = workFolder == null ? null : new File(workFolder, "decisions.json");
+		if (ledger != null && ledger.isFile()) {
+			try {
+				List<Map<String, Object>> entries = this.objectMapper.readValue(ledger, new TypeReference<List<Map<String, Object>>>() {
+				});
+				for (Map<String, Object> entry : entries) {
+					if (entry.containsKey("default")) {
+						defaults.put(SmContent.text(entry.get("id")), SmContent.text(entry.get("default")));
+					}
+				}
+			} catch (IOException e) {
+				this.info("결정 목록을 읽지 못했습니다(" + executionId + "): " + e.getMessage());
+			}
+		}
+		Map<String, Object> answer = new LinkedHashMap<String, Object>();
+		answer.put("defaults", defaults);
+		return answer;
+	}
+
 	/** 실행이 이 요청의 것이고 볼 수 있는 사람인지 */
 	private WorkFlowExecution requireRead(String requestId, String executionId, SmUser user) {
 		Map<String, Object> owner = this.store.one("selectRunOwner", SmStore.params("executionId", executionId));

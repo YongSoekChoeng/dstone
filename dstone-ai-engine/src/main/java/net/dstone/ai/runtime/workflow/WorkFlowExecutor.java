@@ -361,7 +361,7 @@ public class WorkFlowExecutor extends BaseObject {
 					6-1) 사람의 승인과 감독의 판정을 결정 기록에 남깁니다(${decisions}, ${arrival}).
 					     LLM을 부르는 step이 성공했으면, 그 step이 받아 쓴 결정(arrival)을 비웁니다.
 					****************************************************************************************/
-					this.noteDecision(currentExecution.context(), step, outcome, nextId);
+					this.noteDecision(currentExecution, step, outcome, nextId);
 
 					/****************************************************************************************
 					6-2) 다음 step에 "어디서 어떤 길로 왔는지"를 적어 둡니다. 다음 step의 실행 이력에 함께 남습니다.
@@ -975,13 +975,14 @@ public class WorkFlowExecutor extends BaseObject {
 	 *   TOOL step은 arrival을 건드리지 않으므로, 문서를 읽는 TOOL step을 거쳐도 다음 Agent step이 결정을 받습니다.
 	 * </pre>
 	 *
-	 * @param context 실행 컨텍스트입니다.
+	 * @param execution 지금 진행 중인 실행입니다.
 	 * @param step    방금 끝난 step의 정의입니다.
 	 * @param outcome 그 step의 결과입니다.
 	 * @param nextId  다음에 갈 곳입니다(step id, END, FAIL).
 	 */
 	@SuppressWarnings("unchecked")
-	private void noteDecision(Map<String, Object> context, StepDefinition step, StepOutcome outcome, String nextId) {
+	private void noteDecision(WorkFlowExecution execution, StepDefinition step, StepOutcome outcome, String nextId) {
+		Map<String, Object> context = execution.context();
 		boolean callsLlm = step instanceof AgentStepDefinition || step instanceof SupervisorStepDefinition || step instanceof RouterStepDefinition;
 		if (callsLlm && outcome.success()) {
 			WorkFlowContext.clearArrival(context);
@@ -991,7 +992,9 @@ public class WorkFlowExecutor extends BaseObject {
 		}
 		Map<String, Object> output = (Map<String, Object>) outcome.output();
 		if (step instanceof ApprovalStepDefinition) {
-			WorkFlowContext.recordDecision(context, step.id(), step.name(), step.type().name(), textOf(output.get("decision")), textOf(output.get("approver")), textOf(output.get("comment")), nextId);
+			WorkFlowContext.recordDecision(context, step.id(), step.name(), step.type().name(), textOf(output.get("decision")), textOf(output.get("approver")), textOf(output.get("comment")), nextId,
+				// 승인의 이력 줄은 방금 적었으므로 마지막 줄입니다.
+				Integer.valueOf(this.executionStore.findHistory(execution.executionId()).size() - 1));
 		} else if (step instanceof SupervisorStepDefinition) {
 			String verdict = Boolean.TRUE.equals(output.get("pass")) ? "통과" : "불통과";
 			WorkFlowContext.recordDecision(context, step.id(), step.name(), step.type().name(), verdict, null, textOf(output.get("reason")), nextId);
