@@ -120,6 +120,23 @@ class DecisionSectionToolTest {
 	}
 
 	@Test
+	void 기본안이_없는_고르는_질문은_기본안대로로_확정하지_않는다() throws Exception {
+		this.write("## 결정 필요 사항\n\n- (B-03) 해제 뒤 처리: (a) 바로 처리 (b) 다음 정기 처리\n- (임시안) (B-04) 상태 코드: 40\n");
+		this.sync(null);
+
+		String comment = "- (B-03) 해제 뒤 처리: (a) 바로 처리 (b) 다음 정기 처리\n  ==>> (답하지 않음) 문서에 적힌 기본안(임시안)대로 진행합니다.\n"
+			+ "- (임시안) (B-04) 상태 코드: 40\n  ==>> (답하지 않음) 문서에 적힌 기본안(임시안)대로 진행합니다.";
+		this.sync(history(comment));
+
+		String text = this.read();
+		// 고르는 질문은 열린 채로 남고, 임시안이 있는 항목만 기본안으로 확정된다
+		assertThat(text.substring(0, text.indexOf("## 확정한 결정"))).contains("해제 뒤 처리");
+		assertThat(text.substring(text.indexOf("## 확정한 결정"))).contains("상태 코드").doesNotContain("해제 뒤 처리");
+		assertThat(DecisionSectionTool.hasDefault("(B-03) 해제 뒤 처리: (a) 바로 (b) 나중")).isFalse();
+		assertThat(DecisionSectionTool.hasDefault("**(B-04) 한 건이 막힐 때**: (a) (b) 기본안: 지금 구조대로 둡니다.")).isTrue();
+	}
+
+	@Test
 	void 고른_것만_돌려줄_때_사람이_정하지_않은_임시안은_뺀다() throws Exception {
 		this.write("## 결정 필요 사항\n\n- **(B-02) 한 건이 막힐 때 어떻게**: 가\n- (임시안) (B-02) 지급 차단 단위: 에러 반환\n");
 

@@ -39,6 +39,10 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *     그렇게 볼 수 없는 INSERT(컬럼 목록 없음, 첫 값이 함수 등)는 테이블에 행이 하나라도 있는지만 봅니다.
  *     테이블은 있는데 데이터가 없으면 화면 목록이 비어 검증이 아무것도 볼 수 없습니다(실행 0fb4c669: 목록의 자료가 0건).
  * 확인은 읽기만 합니다.
+ *
+ * checkDdlInserts는 DDL을 반영하기 전(설계 직후)에 부릅니다. 이미 있는 테이블에 넣는 INSERT가 필수 칸
+ * (NULL 불가, 기본값·자동 증가 없음)을 빠뜨렸는지 DB 구조(메타데이터)만 보고 알려 줍니다. 행은 읽지 않습니다.
+ *   (설계를 쓰는 쪽은 DB 구조를 보지 않아, 필수 칸이 빠진 INSERT가 반영 단계에서야 실패했습니다.)
  * 결과: {route: none(볼 DDL·데이터 없음) | ok(모두 있음) | missing(없는 것이 있음), missing: [...], checked: [...],
  *        missingRows: [...], checkedRows: 건수, message}
  * </pre>
@@ -77,15 +81,7 @@ public class DdlCheckTool extends BaseObject {
 			result.put("message", "DDL 문서가 없습니다.");
 			return result;
 		}
-		Map<String, String> db = null;
-		if (projectId != null) {
-			for (Map.Entry<String, Map<String, String>> entry : this.projectStore.connections().entrySet()) {
-				if (entry.getKey().startsWith(projectId.trim() + ".")) {
-					db = entry.getValue();
-					break;
-				}
-			}
-		}
+		Map<String, String> db = this.projectDb(projectId);
 		String text;
 		try {
 			text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
@@ -164,6 +160,156 @@ public class DdlCheckTool extends BaseObject {
 			result.put("message", message.toString());
 		}
 		return result;
+	}
+
+	@ReplaySafe(read = { "ddlFile" })
+	@Tool(description = "DDL 문서의 INSERT가 이미 있는 테이블의 필수 칸(NULL을 허용하지 않고 기본값도 자동 증가도 없는 칸)을 빠뜨렸는지 프로젝트의 개발 DB 구조로 확인한다. "
+		+ "행 데이터는 읽지 않는다. {route: none | ok | problem, problems, message}")
+	public Map<String, Object> checkDdlInserts(@ToolParam(description = "프로젝트ID") String projectId,
+		@ToolParam(description = "DDL 문서(.sql 또는 .md)의 절대경로") String ddlFile) {
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		List<String> problems = new ArrayList<String>();
+		result.put("problems", problems);
+		File file = ddlFile == null ? null : new File(ddlFile.trim());
+		if (file == null || !file.isFile()) {
+			result.put("route", "none");
+			result.put("message", "DDL 문서가 없습니다.");
+			return result;
+		}
+		String text;
+		try {
+			text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+		} catch (IOException e) {
+			result.put("route", "none");
+			result.put("message", "DDL 문서를 읽지 못했습니다: " + e.getMessage());
+			return result;
+		}
+		Map<String, String> db;
+		try {
+			db = this.projectDb(projectId);
+		} catch (RuntimeException e) {
+			// 접속 정보를 읽지 못하면 막지 않는다(뒤의 DDL 반영 확인이 다시 본다)
+			result.put("route", "none");
+			result.put("message", "프로젝트의 DB 접속 정보를 읽지 못해 INSERT의 필수 칸을 확인하지 못했습니다: " + e.getMessage());
+			return result;
+		}
+		String url = db == null ? "" : String.valueOf(db.get("url"));
+		SandboxDdl.Dialect dialect = url.contains(":oracle:") ? SandboxDdl.Dialect.ORACLE : url.contains(":postgresql:") ? SandboxDdl.Dialect.POSTGRESQL : SandboxDdl.Dialect.MYSQL;
+		SandboxDdl.Script script = SandboxDdl.parse(file.getName(), text, dialect);
+		// {테이블: INSERT마다의 칸 목록}. 칸 목록이 없는 INSERT는 모든 칸에 값을 주므로 보지 않는다
+		Map<String, List<List<String>>> inserts = new LinkedHashMap<String, List<List<String>>>();
+		for (String raw : script.statements()) {
+			Matcher insert = INSERT_INTO.matcher(withoutLeadingComments(raw));
+			if (!insert.find() || insert.group(2) == null) {
+				continue;
+			}
+			List<String> columns = new ArrayList<String>();
+			for (String column : insert.group(2).split(",")) {
+				columns.add(name(column.trim()).toUpperCase(Locale.ROOT));
+			}
+			String table = name(insert.group(1));
+			if (!inserts.containsKey(table)) {
+				inserts.put(table, new ArrayList<List<String>>());
+			}
+			inserts.get(table).add(columns);
+		}
+		if (inserts.isEmpty()) {
+			result.put("route", "none");
+			result.put("message", "칸 목록을 적은 INSERT가 없습니다.");
+			return result;
+		}
+		if (db == null) {
+			// 볼 DB가 없으면 막지 않는다(뒤의 DDL 반영 확인이 DB 없음을 알린다)
+			result.put("route", "none");
+			result.put("message", "프로젝트 관리에 이 프로젝트의 DB가 없어 INSERT의 필수 칸을 확인하지 못했습니다.");
+			return result;
+		}
+		try (Connection connection = DriverManager.getConnection(url, db.get("username"), db.get("password"))) {
+			DatabaseMetaData meta = connection.getMetaData();
+			for (Map.Entry<String, List<List<String>>> entry : inserts.entrySet()) {
+				// 이 DDL이 새로 만드는 테이블이면 DB에 아직 없어 빈 목록이 온다
+				List<String[]> required = requiredColumns(meta, connection.getCatalog(), db.get("schema"), entry.getKey());
+				for (String[] column : required) {
+					int without = 0;
+					for (List<String> columns : entry.getValue()) {
+						if (!columns.contains(column[0].toUpperCase(Locale.ROOT))) {
+							without++;
+						}
+					}
+					if (without > 0) {
+						problems.add(entry.getKey() + "." + column[0] + "(" + column[1] + ", NULL 불가, 기본값 없음): INSERT " + entry.getValue().size() + "개 가운데 " + without + "개에 없음");
+					}
+				}
+			}
+		} catch (SQLException e) {
+			result.put("route", "none");
+			result.put("message", "개발 DB에 접속하지 못해 INSERT의 필수 칸을 확인하지 못했습니다: " + e.getMessage());
+			return result;
+		}
+		result.put("route", problems.isEmpty() ? "ok" : "problem");
+		result.put("message", problems.isEmpty() ? "INSERT가 필수 칸을 모두 채웁니다."
+			: "INSERT가 필수 칸을 빠뜨려 DB에 넣을 수 없습니다: " + String.join("; ", problems)
+				+ ". 빠진 칸을 INSERT의 칸 목록과 값에 더한다. 값은 대상 앱이 같은 테이블에 행을 넣는 곳(소스의 INSERT)이 그 칸에 넣는 방식을 따른다.");
+		return result;
+	}
+
+	/**
+	 * <pre>
+	 * 테이블의 필수 칸 목록입니다. 각 항목은 {이름, 타입}.
+	 * NULL을 허용하지 않고, 기본값이 없고, 자동 증가·생성 칸이 아닌 것만 넣습니다. 테이블이 없으면 빈 목록입니다.
+	 * 이름은 그대로, 대문자, 소문자로 찾습니다.
+	 * </pre>
+	 */
+	private static List<String[]> requiredColumns(DatabaseMetaData meta, String catalog, String schema, String table) throws SQLException {
+		List<String[]> required = new ArrayList<String[]>();
+		String[] tables = { table, table.toUpperCase(Locale.ROOT), table.toLowerCase(Locale.ROOT) };
+		String[] schemas = schema == null || schema.isBlank() ? new String[] { null } : new String[] { schema, schema.toUpperCase(Locale.ROOT), null };
+		for (String s : schemas) {
+			for (String t : tables) {
+				boolean found = false;
+				try (ResultSet rs = meta.getColumns(catalog, s, t, null)) {
+					while (rs.next()) {
+						// 찾는 이름의 '_'는 아무 글자와도 맞아, 이름이 비슷한 다른 테이블의 칸이 섞여 올 수 있다
+						if (!t.equalsIgnoreCase(rs.getString("TABLE_NAME"))) {
+							continue;
+						}
+						found = true;
+						boolean notNull = rs.getInt("NULLABLE") == DatabaseMetaData.columnNoNulls;
+						boolean noDefault = rs.getString("COLUMN_DEF") == null;
+						boolean generated = "YES".equalsIgnoreCase(text(rs, "IS_AUTOINCREMENT")) || "YES".equalsIgnoreCase(text(rs, "IS_GENERATEDCOLUMN"));
+						if (notNull && noDefault && !generated) {
+							required.add(new String[] { rs.getString("COLUMN_NAME"), rs.getString("TYPE_NAME") });
+						}
+					}
+				}
+				if (found) {
+					return required;
+				}
+			}
+		}
+		return required;
+	}
+
+	/** 드라이버가 주지 않는 메타데이터 칸은 null입니다 */
+	private static String text(ResultSet rs, String column) {
+		try {
+			return rs.getString(column);
+		} catch (SQLException e) {
+			return null;
+		}
+	}
+
+	/** 프로젝트 관리에 등록한 이 프로젝트의 첫째 DB 접속 정보입니다. 없으면 null입니다. */
+	private Map<String, String> projectDb(String projectId) {
+		if (projectId == null) {
+			return null;
+		}
+		for (Map.Entry<String, Map<String, String>> entry : this.projectStore.connections().entrySet()) {
+			if (entry.getKey().startsWith(projectId.trim() + ".")) {
+				return entry.getValue();
+			}
+		}
+		return null;
 	}
 
 	/** 문장 앞의 주석(--, #, 블록 주석)을 뗍니다. 남겨 두면 CREATE·ALTER·INSERT로 시작하는 문장으로 보지 못합니다. */

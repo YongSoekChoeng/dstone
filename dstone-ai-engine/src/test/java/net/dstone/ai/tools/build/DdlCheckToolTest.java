@@ -84,6 +84,27 @@ class DdlCheckToolTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
+	void 이미_있는_테이블의_필수_칸을_빠뜨린_INSERT를_찾는다() throws Exception {
+		this.sql("DROP TABLE IF EXISTS TB_CMM_CODE");
+		this.sql("CREATE TABLE TB_CMM_CODE (GRP_CD VARCHAR(10) NOT NULL, CD VARCHAR(10) NOT NULL, CD_NM VARCHAR(50), MB_ID VARCHAR(10) NOT NULL,"
+			+ " USE_YN CHAR(1) DEFAULT 'Y' NOT NULL, SEQ INT AUTO_INCREMENT, PRIMARY KEY (GRP_CD, CD))");
+		String missing = this.ddl("INSERT INTO TB_CMM_CODE (GRP_CD, CD, CD_NM) VALUES ('ST', '40', '정지');\n"
+			+ "CREATE TABLE TB_NEW (A INT NOT NULL);\nINSERT INTO TB_NEW (A) VALUES (1);");
+
+		Map<String, Object> result = this.tool.checkDdlInserts("testApp", missing);
+
+		assertThat(result.get("route")).isEqualTo("problem");
+		// 기본값이 있는 칸(USE_YN)과 자동 증가 칸(SEQ), 새로 만드는 테이블은 걸지 않는다
+		assertThat((List<String>) result.get("problems")).hasSize(1);
+		assertThat(((List<String>) result.get("problems")).get(0)).startsWith("TB_CMM_CODE.MB_ID");
+
+		String filled = this.ddl("INSERT INTO TB_CMM_CODE (GRP_CD, CD, CD_NM, MB_ID) VALUES ('ST', '40', '정지', 'system');");
+		assertThat(this.tool.checkDdlInserts("testApp", filled).get("route")).isEqualTo("ok");
+		assertThat(this.tool.checkDdlInserts("testApp", this.ddl("ALTER TABLE TB_ROOM ADD COLUMN X INT;")).get("route")).isEqualTo("none");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
 	void 문장_앞에_주석이_있어도_확인한다() throws Exception {
 		String file = this.ddl("-- 배송지\nCREATE TABLE IF NOT EXISTS tb_addr (addr_no INT);\n"
 			+ "/* 컬럼 */\n-- 추가\nALTER TABLE tb_room ADD COLUMN po_no VARCHAR(20);\n"

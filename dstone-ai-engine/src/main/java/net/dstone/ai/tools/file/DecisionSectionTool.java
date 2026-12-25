@@ -34,6 +34,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   '지웠다'는 수정 이력과 어긋난 문서를 받은 Agent가 출력 한도까지 맴돌았습니다).
  * - 답한 항목은 '확정한 결정' 절로 옮깁니다. Agent가 다시 질문으로 적어도 같은 항목이면 돌아오지 않습니다.
  * - 같은 대상에 사람이 직접 고른 답이 있으면, 다른 항목의 '기본안대로'는 확정하지 않고 열어 둡니다(서로 어긋날 수 있어서).
+ * - 기본안이 없는 항목('(임시안)'도 '기본안'도 적히지 않은 고르는 질문)의 '기본안대로'는 확정하지 않습니다(hasDefault).
  *
  * - '없음' 줄 아래에 적힌 글머리표는 확정한 내용의 기록이라 '확정' 절에 그대로 옮깁니다('(임시안)'과 '다른 안'을 함께 적은 줄만 항목. 화면 sm-run.js와 같은 규칙).
  *
@@ -343,6 +344,16 @@ public class DecisionSectionTool {
 						if ("답함".equals(entry.get("status"))) {
 							continue;
 						}
+						if (!hasDefault(String.valueOf(entry.get("text")))) {
+							// 기본안이 없는 항목(고르는 질문)은 '기본안대로'로 정할 수 없다. 앞서 그렇게 적혔어도 다시 연다
+							if ("기본안".equals(entry.get("status"))) {
+								entry.put("status", "열림");
+								entry.remove("answer");
+								entry.remove("by");
+								entry.remove("at");
+							}
+							continue;
+						}
 						if (hasExplicit(ledger, entry)) {
 							entry.put("status", "열림");
 							entry.put("conflict", Boolean.TRUE);
@@ -357,6 +368,16 @@ public class DecisionSectionTool {
 				}
 			}
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 항목에 기본안이 있는지. 글에 '(임시안)'이나 '기본안'이 있어야 있다(화면 sm-run.js의 hasDefault와 같은 규칙).
+	 * 고르기만 하는 질문("(a) … (b) …")은 기본안이 없어 답하지 않으면 열린 채 다음 단계가 정한다.
+	 * </pre>
+	 */
+	static boolean hasDefault(String text) {
+		return text != null && (text.contains("(임시안)") || text.contains("기본안"));
 	}
 
 	private static List<String[]> answers(String comment) {

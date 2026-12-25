@@ -26,7 +26,7 @@
 #                → 수정 필요 고르기(step101) → 판정 문서(step102) → 승인에 보일 요약(step103) → 영향도 승인(step09, 요구 명세 승인을 겸함) → 승인 때 답한 결정 반영(step160)
 #   07 [설계자] 설계        영향도분석서 읽기(step10) → 참고 기능 코드 모으기(step46, 48, 49: 영향도분석서 '## 참고 기능'의 원본 코드를 dstone-knowledge에서 모음)
 #                → 설계 원본이 있으면 기준 사본과 비교해 바뀐 곳만 맞추고(step11, 115, 117, 37) 없으면 태스크아이템·설계 원본을 비우고(step195, 200) 새로 씀(step12) → 기준 사본 남기기(step113)
-#                → DDL 문서 그리기(step201) → 설계 원본 모양 검사와 읽기(step202~205) → 크기·DDL 문장 확인(step50) → 태스크아이템 원본 검사(step196)
+#                → DDL 문서 그리기(step201) → 설계 원본 모양 검사와 읽기(step202~205) → 크기·DDL 문장 확인(step50) → 초기 데이터의 필수 칸 확인(step237) → 태스크아이템 원본 검사(step196)
 #                → 참조 검사(step206) → 태스크아이템 문서 그리기(step197). 검사는 걸리면 같은 step의 fix로 원본을 고칩니다. 구간 끝: 설계서 수정(step25)
 #   08 [설계자] 테스트 시나리오·설계 승인
 #                테스트 시나리오 원본 읽기·DB 연결 확인·쓰기·번호 매기기·확인·저장·문서 그리기(step148, 232, 149, 233, 150, 236, 234, 235, 151) → 결정 목록 맞추기(step207, 159) → 설계서 그리기(step208) → 설계 승인(step13) → 승인 때 답한 결정 반영(step209, 161, 210)
@@ -135,6 +135,7 @@
 #     원본 전체를 빌드하지 않고 리비전의 클래스 폴더와 의존성을 참조해 바뀐 파일(과 그것을 쓰는 원본 파일)만 컴파일합니다.
 #     실패해도 다음으로 가고, 실패 내용(state.compileError)은 다음 개발·설계 수정에 전달됩니다.
 #   설계 뒤(step50): checkDocuments가 DDL 문서의 형식과 DDL, 설계·태스크아이템 원본의 크기를 봅니다. 걸리면 원본을 고칩니다(step50의 fix, 결정마다 1번).
+#   이어서 step237: checkDdlInserts가 이미 있는 테이블에 넣는 INSERT가 필수 칸(NULL 불가, 기본값 없음)을 빠뜨렸는지 개발 DB 구조로 봅니다. 걸리면 원본의 ddl을 고칩니다.
 #   개발 뒤(step54): 개발 Agent가 손대지 못한 보류(unfinished)가 있으면 한 번 더 부릅니다(step57, 결정마다 1번).
 #     사람의 결정이나 DB 반영이 필요한 보류는 다시 불러도 할 일이 없어서 세지 않습니다. 답에 unfinished가 없으면 0으로 봅니다.
 #   컴파일 뒤(step53): checkSources가 XML, JSP의 <% %>와 태그 짝, JavaScript 구문을 봅니다. 걸리면 개발 Agent가 고치고 컴파일부터 다시 봅니다(step53의 fix, recheck step18, 결정마다 1번).
@@ -256,6 +257,8 @@
 #
 # [작업 폴더] "입력 폴더/실행 시각(yyyyMMdd-HHmm)"입니다. settings.startTime이 첫 step 전에 시각을 state.now에 넣습니다.
 #
+# 4.31.0(2026-12-25): 기본안이 없는 결정 항목(고르는 질문)은 답하지 않아도 '기본안대로'로 확정하지 않는다(화면·syncDecisions 공통 규칙: 글에 '(임시안)'이나 '기본안'이 있어야 기본안이 있다).
+#                      그래서 묶음 처리 질문의 note를 '기본안: 지금 구조대로 둡니다.'로 바꿨다. 설계 뒤 DDL INSERT의 필수 칸 확인(step237, checkDdlInserts)을 더했다.
 # 4.30.0(2026-12-25): 개발 뒤 설계 크기 확인(step86)은 그린 md가 아니라 원본(03-1.design.json)을 보고 원본을 줄인다.
 # 4.29.0(2026-12-25): 순서표의 줄은 시험 데이터를 이름으로 부르고, 줄 실행(step154)이 test_data로 값을 받는다.
 # 4.28.0(2026-12-25): 테스트 시나리오를 원본(03-4.testscenario.json)으로 둔다. 줄은 바뀌지 않는 id를 갖고 번호는 도구가 매긴다(step233~236).
@@ -272,7 +275,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.30.0
+version: 4.31.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1279,7 +1282,7 @@ steps:
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
       # 문서를 쓴 Agent의 임시안은 사람이 정한 것이 아니다. 따라가 보는 Agent에게 보이면 "이미 올라옴"으로 넘겨 버려 뺀다
@@ -1649,7 +1652,7 @@ steps:
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step227
@@ -1816,7 +1819,7 @@ steps:
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step229
@@ -2184,7 +2187,7 @@ steps:
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step210
@@ -3598,8 +3601,8 @@ steps:
         - path: ${input}/${state.now}/03-2.taskitems.json
           maxChars: 60000
     save: docCheck
-    next: step196
-    onFailure: step196
+    next: step237
+    onFailure: step237
     fix:
       name: 86-설계 문서 형식 고치기
       agent: document-revise-agent
@@ -3615,6 +3618,36 @@ steps:
           그렇게 해도 상한을 넘으면 더 줄이지 않고, 요청을 나눠야 한다고 답에 적는다.
           'DDL을 읽을 수 없음'은 원본 ddl 항목의 sql을 고친다(03-3 문서는 원본에서 그리므로 고치지 않는다).
           ${state.docCheck.message}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: revision
+      saveError: designFixError
+      recheck: step201
+
+  # 이미 있는 테이블에 넣는 INSERT가 필수 칸을 빠뜨렸는지 개발 DB의 구조로 봅니다(행은 읽지 않음).
+  # 설계를 쓰는 Agent는 DB 구조를 보지 않아, 빠진 칸이 DDL 반영 때에야 드러났습니다. 걸리면 원본의 ddl을 고칩니다.
+  - id: step237
+    name: 07-25-초기 데이터의 필수 칸 확인
+    type: TOOL
+    tool: checkDdlInserts
+    with:
+      projectId: ${state.projectId}
+      ddlFile: ${input}/${state.now}/03-3.ddl(데이터베이스).md
+    save: ddlInsertCheck
+    next: step196
+    onFailure: step196
+    fix:
+      name: 87-초기 데이터의 필수 칸 채우기
+      agent: document-revise-agent
+      with:
+        project_id: ${state.projectId}
+        documents:
+          - ${input}/${state.now}/03-1.design.json
+        request: ${state.request}
+        instruction: |-
+          기계 검사가 찾은 것만 고친다. 원본 ddl 항목의 sql에서 빠진 칸을 INSERT의 칸 목록과 값에 더하고, 다른 문장과 값은 바꾸지 않는다(03-3 문서는 원본에서 그리므로 고치지 않는다).
+          ${state.ddlInsertCheck.message}
         history: ${decisions:}
       max: 1
       scope: ${decisions:}
@@ -4062,7 +4095,7 @@ steps:
       history: ${decisions:}
       aboutPattern: '(B-\d+)'
       topics:
-        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '답이 없으면 지금 구조대로 둡니다.' }
+        - { name: batch, pattern: '(B-\d+)\) 한 건이 막힐 때', note: '기본안: 지금 구조대로 둡니다.' }
         - { name: done, pattern: '^완료 조건 확인 — ([^:]+)' }
         - { name: impact, pattern: '^영향 후보 확인 — (\S+)' }
     next: step208
@@ -4673,5 +4706,6 @@ state:
   referenceCode: 본뜰 기능의 코드 문서(02-1.reference-code.md, step49) 내용
   referenceError: 본뜰 기능의 코드를 모으지 못한 이유(step46~49 가운데 실패한 것. 모두 성공하면 비어 있다)
   docCheck: 설계 문서 형식 확인(step50) 결과({route, problems, checked, skipped, message})
+  ddlInsertCheck: DDL의 INSERT가 이미 있는 테이블의 필수 칸을 채우는지(step237. route는 none, ok, problem 가운데 하나, problems, message)
   develop: 개발 Agent(step17, 57, 58)가 돌려준 답(완료·보류 수와 보류 이유)
   sourceCheck: 개발 결과 형식 확인(step53) 결과({route, problems, checked, skipped, message})

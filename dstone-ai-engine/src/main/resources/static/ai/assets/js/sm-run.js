@@ -39,6 +39,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	var DECISION_HEADING = /^(#{1,6})\s+.*결정\s*필요/;
 	/** 본 실행에서 답하지 않고 보낸 결정 필요 사항에 남기는 답. 다음 승인에서는 답한 항목으로 보인다 */
 	var DEFAULT_ANSWER = "(답하지 않음) 문서에 적힌 기본안(임시안)대로 진행합니다.";
+	/** 덧붙인 말 없이 기본안대로 하겠다는 답 */
+	var DEFAULT_ONLY = /^(?:\(답하지 않음\)\s*)?(?:문서에 적힌\s*)?기본안(?:\(임시안\))?\s*대로(?:\s*(?:합니다|진행합니다|해 ?주세요))?\.?$/;
 	var STOP_RECEIVERS = ["종료(STOP)", "실패로 끝냄"];
 	var POLL_MILLIS = 3000;
 
@@ -103,7 +105,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		});
 		var deliverable = document.getElementById("wa-deliverable");
 		var guide = Sm.guide("run", ["꼭 할 일은 둘입니다. '이번에 볼 문서'를 읽고, 결정 하나를 골라 [결정 보내기]를 누릅니다.",
-				"결정 필요 사항에 답하기, 도우미 점검, 문서에 반영은 선택입니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해집니다.",
+				"결정 필요 사항에 답하기, 도우미 점검, 문서에 반영은 선택입니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해지고, 기본안이 없는 항목은 다음 단계에서 AI가 정합니다.",
 				"모르는 것은 오른쪽 도우미에게 물어보세요."], "'선택' 표시가 붙은 기능은 필요할 때만 쓰시면 됩니다. 도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
 			Sm.fill(app, [headBox, guide, splitBox, docsBox, deliverable, historyBox]);
 		return load();
@@ -538,7 +540,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			heldCount = splitDefaults(unansweredItems()).held.length;
 		}
 		if (hasItems) {
-			panel.appendChild(stepBlock(++number, "답하기", "문서가 묻는 '결정 필요 사항'에 답합니다. 답은 결정과 함께 전달됩니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해집니다."
+			panel.appendChild(stepBlock(++number, "답하기", "문서가 묻는 '결정 필요 사항'에 답합니다. 답은 결정과 함께 전달됩니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해지고, 기본안이 없는 항목은 다음 단계에서 AI가 정합니다."
 				+ (heldCount ? " 이 가운데 " + heldCount + "건은 같은 행동에 직접 고른 답이 있어 기본안으로 정하지 않고 열어 둡니다. 함께 답해 주세요." : ""), [decisionSection(editable)], heldCount ? "권장" : "선택", heldCount ? "advise" : null));
 		}
 		var fixes = blocked ? null : proposalBox();
@@ -842,6 +844,15 @@ document.addEventListener("DOMContentLoaded", function () {
 		return answers;
 	}
 
+	/**
+	 * 이 항목에 앞선 결정에서 답한 글. 답하지 않은 것으로 볼 때는 빈 글입니다.
+	 * 되감은 뒤에는 옛 의견에 '기본안대로'가 남아 있을 수 있는데, 기본안이 없는 항목에는 답이 아닙니다
+	 */
+	function answeredFor(item, answers) {
+		var answer = answers[itemTitle(item)] || "";
+		return !hasDefault(item) && DEFAULT_ONLY.test(answer.trim()) ? "" : answer;
+	}
+
 	/** 결정 목록이 붙인 '[D-01] ' 표시를 뗀 이름. 글 앞머리로 종류를 알아볼 때 씁니다 */
 	function plainTitle(item) {
 		return itemTitle(item).replace(/^\[D-\d+\]\s*/, "");
@@ -854,21 +865,30 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	/**
-	 * 답하지 않은 항목 가운데 기본안으로 정해도 되는 것과 열어 둘 것을 나눕니다. {defaults, held}
-	 * 같은 행동에 직접 고른 답이 있으면 다른 항목의 기본안은 그 답과 어긋날 수 있어 정하지 않습니다
+	 * 항목에 기본안이 있는지. 글에 '(임시안)'이나 '기본안'(표의 기본안 칸 포함)이 있어야 있다.
+	 * 고르기만 하는 질문은 기본안이 없다. 서버 DecisionSectionTool.hasDefault와 같은 규칙이다
+	 */
+	function hasDefault(item) {
+		return item.indexOf("(임시안)") >= 0 || item.indexOf("기본안") >= 0;
+	}
+
+	/**
+	 * 답하지 않은 항목 가운데 기본안으로 정해도 되는 것과 열어 둘 것을 나눕니다. {defaults, held, none}
+	 * 같은 행동에 직접 고른 답이 있으면 다른 항목의 기본안은 그 답과 어긋날 수 있어 정하지 않습니다(held).
+	 * 기본안이 없는 항목은 정할 기본안이 없어 열어 둡니다(none). 다음 단계가 정하고 그 단계의 승인에서 보입니다
 	 */
 	function splitDefaults(leftItems) {
 		var picked = {};
 		var answers = answeredBefore();
 		arranged().open.forEach(function (entry) {
-			var value = (input.answers[answerKey(entry.one, entry.item)] || answers[itemTitle(entry.item)] || "").trim();
+			var value = (input.answers[answerKey(entry.one, entry.item)] || answeredFor(entry.item, answers)).trim();
 			if (value && !/기본안.*대로/.test(value) && value.indexOf("정하지 않습니다") < 0 && aboutOf(entry.item)) {
 				picked[aboutOf(entry.item)] = true;
 			}
 		});
-		var result = { defaults: [], held: [] };
+		var result = { defaults: [], held: [], none: [] };
 		leftItems.forEach(function (entry) {
-			(picked[aboutOf(entry.item)] ? result.held : result.defaults).push(entry);
+			(!hasDefault(entry.item) ? result.none : picked[aboutOf(entry.item)] ? result.held : result.defaults).push(entry);
 		});
 		return result;
 	}
@@ -948,7 +968,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	 * "기본안대로 하되 …"처럼 덧붙인 말이 있으면 고칠 것이 있는 답이라, 글 전체가 맞을 때만 그렇게 본다
 	 */
 	function keepsDocument(answer) {
-		return /^(?:\(답하지 않음\)\s*)?(?:문서에 적힌\s*)?기본안(?:\(임시안\))?\s*대로(?:\s*(?:합니다|진행합니다|해 ?주세요))?\.?$/.test(answer)
+		return DEFAULT_ONLY.test(answer)
 			|| /^이번에는 정하지 않습니다\.(?:\s*결정 필요 사항에 남겨 주세요\.)?$/.test(answer);
 	}
 
@@ -975,7 +995,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		var answers = answeredBefore();
 		arranged().open.forEach(function (entry) {
 			var value = (input.answers[answerKey(entry.one, entry.item)] || "").trim();
-			if (!answers[itemTitle(entry.item)] && value && !keepsDocument(value)) {
+			if (!answeredFor(entry.item, answers) && value && !keepsDocument(value)) {
 				route = isSpecItem(entry.one, entry.item) || route === SPEC_ROUTE ? SPEC_ROUTE : IMPACT_ROUTE;
 			}
 		});
@@ -1010,7 +1030,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		var answers = answeredBefore();
 		function isOpen(item) {
-			return !answers[itemTitle(item)];
+			return !answeredFor(item, answers);
 		}
 		var grouped = isGrouped();
 		var parted = arranged();
@@ -1027,7 +1047,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				return;
 			}
 			one.items.forEach(function (item) {
-				if (!answers[itemTitle(item)]) {
+				if (isOpen(item)) {
 					section.appendChild(decisionCard(one, item, number++, editable));
 				}
 			});
@@ -1108,7 +1128,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			area.focus();
 		}
 		var quick = options.map(function (name) { return button(name, function () { fill(name + "로 합니다. "); }, "plain"); });
-		quick.push(button("문서에 적힌 기본안대로", function () { fill("문서에 적힌 기본안(임시안)대로 합니다."); }, "plain"));
+		if (hasDefault(item)) {
+			quick.push(button("문서에 적힌 기본안대로", function () { fill("문서에 적힌 기본안(임시안)대로 합니다."); }, "plain"));
+		}
 		quick.push(button("이번에는 정하지 않음", function () { fill("이번에는 정하지 않습니다. 결정 필요 사항에 남겨 주세요."); }, "plain"));
 		quick.push(button("도우미에게 묻기", function () { DstoneSmAssist.ask("이 결정 필요 사항에 어떻게 답하면 좋을지 추천해 주세요.\n" + itemTitle(item)); }, "plain"));
 		card.appendChild(el("div", { "class": "sm-quick" }, quick));
@@ -1124,7 +1146,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	function unansweredItems() {
 		var answers = answeredBefore();
 		return arranged().open.filter(function (entry) {
-			return !answers[itemTitle(entry.item)] && !isConfirmed(entry.item) && !(input.answers[answerKey(entry.one, entry.item)] || "").trim();
+			return !answeredFor(entry.item, answers) && !isConfirmed(entry.item) && !(input.answers[answerKey(entry.one, entry.item)] || "").trim();
 		});
 	}
 
@@ -1133,7 +1155,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		var node = document.getElementById("sm-answer-count");
 		if (node) {
 			var left = unanswered();
-			var total = arranged().open.filter(function (entry) { return !answeredBefore()[itemTitle(entry.item)]; }).length;
+			var total = arranged().open.filter(function (entry) { return !answeredFor(entry.item, answeredBefore()); }).length;
 			node.textContent = left ? "답한 항목 " + (total - left) + "건 · 아직 답하지 않은 항목 " + left + "건. 답은 아래 결정과 함께 전달됩니다."
 				: "모두 답했습니다. 아래에서 결정을 골라 보내 주십시오.";
 		}
@@ -1260,7 +1282,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	function answeredNow() {
 		var answers = answeredBefore();
 		return arranged().open.filter(function (entry) {
-			return !answers[itemTitle(entry.item)] && (input.answers[answerKey(entry.one, entry.item)] || "").trim();
+			return !answeredFor(entry.item, answers) && (input.answers[answerKey(entry.one, entry.item)] || "").trim();
 		}).length;
 	}
 
@@ -1467,7 +1489,9 @@ document.addEventListener("DOMContentLoaded", function () {
 				var names = leftItems.slice(0, 5).map(function (one) { return itemTitle(one.item).slice(0, 80); });
 				lines.push(el("div", { "class": "sm-warn" }, [
 					el("div", { text: "아직 답하지 않은 결정 필요 사항이 " + left + "건 있습니다. "
-						+ (recordDefaults ? "보내면 문서에 적힌 기본안(임시안)대로 정한 것으로 내 이름과 함께 남깁니다. 기본안이 없는 항목은 AI가 정합니다."
+						+ (recordDefaults ? "보내면 문서에 적힌 기본안(임시안)대로 정한 것으로 내 이름과 함께 남깁니다."
+							+ (split.none.length ? " 기본안이 없는 " + split.none.length + "건은 정하지 않고 두며, 다음 단계에서 AI가 정해 그 단계의 승인에서 보여 줍니다." : "")
+							: !review && split.none.length ? "기본안이 없는 항목이라 정하지 않고 둡니다. 다음 단계에서 AI가 정해 그 단계의 승인에서 보여 줍니다."
 							: review ? "검토용 분석이라 정하지 않고 둡니다. 현업이 정할 것은 요청 화면의 [현업에게 질문]으로 보내 주세요." : "정하지 않고 둡니다.") }),
 					!review && split.held.length ? el("div", { text: "이 가운데 " + split.held.length + "건은 같은 행동에 직접 고른 답이 있어 기본안으로 정하지 않고 열어 둡니다. 먼저 정하려면 취소하고 답해 주세요." }) : null,
 					el("ul", {}, names.map(function (name) { return el("li", { text: name }); })

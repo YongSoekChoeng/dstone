@@ -53,8 +53,8 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		// 실패해도 설계 승인으로 가는지 본다
 		this.answerWithoutFix();
 		flow.step("step50");
-		// 설계 문서 검사 다음은 태스크아이템 원본 검사와 그리기(step196, 197), 테스트 시나리오 쓰기(step148~151)를 지나 설계 승인이다
-		assertThat(flow.currentStepId()).isEqualTo("step196");
+		// 설계 문서 검사 다음은 초기 데이터의 필수 칸 확인(step237), 태스크아이템 원본 검사와 그리기(step196, 197), 테스트 시나리오 쓰기(step148~151)를 지나 설계 승인이다
+		assertThat(flow.currentStepId()).isEqualTo("step237");
 		assertThat(String.valueOf(flow.stateMap("docCheck").get("message"))).contains("03-3.ddl(데이터베이스).md:3").contains("닫히지 않음");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("03-3.ddl(데이터베이스).md:3");
 		assertThat((String) flow.state("designFixError")).isNotBlank();
@@ -63,7 +63,10 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		int asked = this.chatModel.prompts().size();
 		flow.jumpTo("step50");
 		flow.step("step50");
-		assertThat(flow.currentStepId()).isEqualTo("step196");
+		assertThat(flow.currentStepId()).isEqualTo("step237");
+		assertThat(this.chatModel.prompts()).hasSize(asked);
+		// 이 프로젝트에는 볼 DB가 없어 필수 칸 확인은 건너뛴다(none)
+		flow.step("step237");
 		assertThat(this.chatModel.prompts()).hasSize(asked);
 		flow.step("step196");
 		flow.step("step206");
@@ -88,6 +91,8 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		this.write("03-3.ddl(데이터베이스).md", "# DDL\n\n```sql\nCREATE TABLE t (id INT);\n```\n");
 		WorkflowStepper flow = this.atStep("step50");
 		flow.step("step50");
+		assertThat(flow.currentStepId()).isEqualTo("step237");
+		flow.step("step237");
 		assertThat(flow.currentStepId()).isEqualTo("step196");
 	}
 
