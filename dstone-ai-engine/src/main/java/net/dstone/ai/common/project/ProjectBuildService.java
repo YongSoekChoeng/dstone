@@ -46,7 +46,7 @@ import net.dstone.common.core.BaseObject;
 
 /**
  * <pre>
- * 프로젝트 관리의 [Build]를 처리합니다(리비전 빌드). 설계: docs/temp/dstone-ai-테스트관련재설계/01.설계.md 4장.
+ * 프로젝트 관리의 [Build]를 처리합니다(리비전 빌드).
  * [Build]는 백그라운드 스레드로(startBuild), Workflow의 리비전 갱신은 끝날 때까지 기다려(refresh) 같은 순서를 밟습니다.
  *
  * ## 순서(같은 프로젝트는 한 번에 하나)

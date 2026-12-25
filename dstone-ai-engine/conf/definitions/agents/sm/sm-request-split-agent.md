@@ -1,7 +1,6 @@
 ---
 # 업무 요청 화면(SM > 전산관리 > 현업요청 검토)의 [작업 나누기] Agent입니다(net.dstone.ai.sm.split.SmSplitService).
 # 현업의 넓고 거친 요청을 공통 사항, 기능 목록, 차례로 만들 단계, 현업 질문으로 펼칩니다. 답은 초안이며 전산 담당자가 고쳐 씁니다.
-# 설계와 시험 근거: docs/temp/dstone-ai-sm-request-split/01.설계.md
 #   첫 시험에서 지역·통화·언어처럼 모든 화면에 걸치는 것이 빠져 common을 먼저 찾게 했고, 현업 확인 없이 기능을 빼지 않게 했습니다.
 id: sm-request-split-agent
 version: 1.0.0

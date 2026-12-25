@@ -343,7 +343,7 @@ dstone:
                 # node 명령(빈칸으로 나눈 토큰). PATH에 없으면 전체 경로로 적는다
                 node-command: ${STATIC_CHECK_NODE_COMMAND:node}
             # 테스트 서버 Tool(tools.build.TestServerTool, startTestServer/stopTestServer)과 리비전 빌드(common.project.ProjectBuildService) 설정.
-            # 설계: docs/temp/dstone-ai-테스트관련재설계/01.설계.md. 프로젝트의 리비전([Build] 결과)에 개발 결과를 얹어 실행마다 서버 하나를 띄운다.
+            # 프로젝트의 리비전([Build] 결과)에 개발 결과를 얹어 실행마다 서버 하나를 띄운다.
             # 고객사 개발 DB를 테스트 드라이버(커밋하지 않는 연결)로 쓰고, 실행이 멈추거나 끝나면 원복한다. 테스트 중 DDL은 실행하지 않는다.
             test-server:
                 # 테스트 서버를 쓸지. false면 sm-workflow의 승인 화면에서 서버 검증 선택지(approval.requires)가 보이지 않아 서버 없이 기본 검증만 합니다.

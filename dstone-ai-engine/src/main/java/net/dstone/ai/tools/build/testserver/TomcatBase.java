@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 /**
  * <pre>
- * 실행 전용 CATALINA_BASE(runs/{실행ID}/tomcat)를 만듭니다. 설계: docs/temp/dstone-ai-테스트관련재설계/01.설계.md 5.1·5.2·5.6절.
+ * 실행 전용 CATALINA_BASE(runs/{실행ID}/tomcat)를 만듭니다.
  *
  * 설치된 Tomcat(CATALINA_HOME)의 conf를 복사하고, HTTP 포트만 빈 포트로 바꾸고, shutdown 포트와 AJP는 끄고, 사람이 등록한 다른 앱의 Context는 뺍니다.
  * 앱은 Context 파일(conf/Catalina/localhost/{이름}.xml) 하나로 올립니다.

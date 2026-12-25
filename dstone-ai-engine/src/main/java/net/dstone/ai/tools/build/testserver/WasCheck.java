@@ -19,7 +19,6 @@ import java.util.regex.Pattern;
 /**
  * <pre>
  * 원래 WAS용 앱을 Tomcat으로 띄울 수 있는지 판정하고, 띄울 때 필요한 것(javax/jakarta, 컨텍스트 경로)을 읽습니다.
- * 설계: docs/temp/dstone-ai-테스트관련재설계/01.설계.md 5.2·5.3절.
  *
  * 불가: EJB(javax.ejb·jakarta.ejb import, @Stateless 등, ejb-jar.xml), 벤더 API import(설정 vendor-api-prefixes),
  *       WebLogic startup/shutdown class. 플랫폼 이름이 아니라 코드로 판정합니다.

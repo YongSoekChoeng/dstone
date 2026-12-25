@@ -61,7 +61,6 @@ import net.dstone.common.core.BaseObject;
 /**
  * <pre>
  * 테스트 서버 Tool입니다. 프로젝트의 리비전(프로젝트 관리의 [Build] 결과) + 개발 결과로 서버를 띄우고, 고객사 개발 DB를 쓰되 끝나면 원복합니다.
- * 설계: docs/temp/dstone-ai-테스트관련재설계/01.설계.md 5·6장.
  *
  * ## 폴더({작업 루트}/{프로젝트ID}/runs/{실행ID})
  *   webapp/   실행 전용 docBase(개발 결과의 웹 파일, 바꾼 설정)       classes/  컴파일 결과와 바꾼 리소스(먼저 읽힘)

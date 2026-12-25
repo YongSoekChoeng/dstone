@@ -930,7 +930,7 @@ Java 애플리케이션을 정적 분석해서 **구조와 관계를 먼저 구�
 | 임베딩 | Ollama `bge-m3`(1,024차원). Spring AI의 `EmbeddingModel`만 쓴다 |
 | 배포 | VM 스타일(`bin/*.sh`). 분석 대상의 소스 폴더를 직접 읽어야 해서 Pod가 아니라 프로세스로 띄운다 |
 | 화면 | 이 모듈이 내려준다(`static/knowledge/**`, 4장). dstone-boot 메뉴는 로그인 사용자를 넘기는 링크만 둔다 |
-| 원 설계서 | `docs/temp/Java_Application_Knowledge_Graph_RAG_Analysis_Platform_설계서_v1.0.docx`. 이 문서는 그 설계를 이 저장소에 맞게 조정한 결과와 지금 상태를 적는다 |
+| 원 설계서 | 저장소에 두지 않는다. 이 문서는 그 설계를 이 저장소에 맞게 조정한 결과와 지금 상태를 적는다 |
 
 ### 1.1 할 수 있는 일
 

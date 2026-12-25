@@ -29,7 +29,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
  * <pre>
- * 화면을 따로 빌드하는 프로젝트(React·Vue 등)의 화면 빌드입니다. 설계: docs/temp/dstone-ai-화면빌드/01.설계.md.
+ * 화면을 따로 빌드하는 프로젝트(React·Vue 등)의 화면 빌드입니다.
  *
  * - [Build] 때: 리비전 소스의 화면 폴더에 의존성을 설치하고 빌드합니다({@link #install}, {@link #runScript}).
  * - 개발 결과 확인·테스트 서버: 작업 폴더에 리비전의 화면 소스를 복사하고 개발 결과를 덮어 빌드합니다({@link #buildOverlay}).

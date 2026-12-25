@@ -29,7 +29,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
 
 /**
  * <pre>
- * 설계의 DDL을 사람이 개발 DB에 반영했는지 확인합니다(TOOL step 전용). 설계: docs/temp/dstone-ai-테스트관련재설계/01.설계.md 7.3절.
+ * 설계의 DDL을 사람이 개발 DB에 반영했는지 확인합니다(TOOL step 전용).
  * 테스트 서버는 DDL을 실행하지 않으므로, 새 테이블·컬럼이 필요한 개발은 사람이 먼저 반영해야 테스트할 수 있습니다.
  *
  * DDL 문서(.sql 또는 ```sql 블록이 든 .md)를 SandboxDdl 규칙으로 읽어 CREATE TABLE과 ALTER TABLE … ADD의 대상,

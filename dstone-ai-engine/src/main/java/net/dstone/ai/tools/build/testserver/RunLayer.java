@@ -29,7 +29,7 @@ import net.dstone.ai.tools.build.sandbox.SandboxPaths;
 
 /**
  * <pre>
- * 테스트 서버의 실행 층(runs/{실행ID}의 webapp, classes)을 만듭니다. 설계: docs/temp/dstone-ai-테스트관련재설계/01.설계.md 5.1·5.5·6.2절.
+ * 테스트 서버의 실행 층(runs/{실행ID}의 webapp, classes)을 만듭니다.
  *
  * 1. 합친 변경(overlay): 리비전 소스 가운데 바꿔야 하는 파일 + 개발 결과(dev-resources). 바꾸는 것은 셋입니다.
  *    - 원본 소스 디렉토리의 절대경로 → runs/{실행ID}/data (테스트 중 업로드·삭제가 원본 폴더에서 일어나지 않게)
