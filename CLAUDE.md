@@ -214,7 +214,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 | `ai-engine-finding-remediation-plan.md` | 검출 목록 일괄 조치 Workflow(2026-12-25, Opus 설계·점검 · Sonnet 구현, 1.2.0까지 완료, 실제 LLM 7회 DONE, 레시피는 Java·스크립트 언어). AI·Tool 경계 기준, 입력 두 겹(SARIF/고정 형식, 처음 보는 형식은 변환 규칙), step 54개, Tool 패키지 `net.dstone.ai.tools.remediation`, 작업 항목. 이어서 할 때 14·15장부터 |
 | `ai-engine-speed-tuning-plan.md` | 속도 개선 계획(2026-12-23, Opus 계획 · Sonnet 실행): 측정 근거(LLM 93%, 출력 토큰·라운드 수가 좌우, 입력 크기는 무관, 동작 검증 순차 구간), 단계별 작업과 사용자 결정 항목. 이어서 할 때 먼저 읽는다 |
 
-현재 상태의 전체 설명은 `docs/05.dstone-ai-engine/14.definition-api-operations.html` (1부 개념·API 흐름, 2부 서브 모듈, 3부 정의 파일 레퍼런스·템플릿 10.4절, 4부 API·`application.yml`·운영). 구조를 처음 볼 때는 같은 폴더의 `00.index.html`(이해 가이드 00~17)부터.
+현재 상태의 전체 설명은 `docs/05.dstone-ai-engine/12.definition-api-operations.html` (1부 개념·API 흐름, 2부 서브 모듈, 3부 정의 파일 레퍼런스·템플릿 10.4절, 4부 API·`application.yml`·운영). 구조를 처음 볼 때는 같은 폴더의 `00.index.html`(이해 가이드 00~14)부터.
 
 ### dstone-knowledge: Java Analysis → Knowledge Graph → RAG
 

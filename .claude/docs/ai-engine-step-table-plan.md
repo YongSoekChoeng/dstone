@@ -81,7 +81,7 @@ REQ-20261217-001은 이 논의와 상관없이 **[승인(완료)]하면 안 된�
 - 범용 Agent 하나: 화면 동작 한 줄을 처리한다. SM 전용이 아니다.
 - `sm-workflow`: 설계서의 순서표를 읽는 TOOL step과 한 줄씩 처리하는 step을 "동작 검증" 앞에 둔다. step id는 최댓값+1로 정한다.
 - 순서표가 없는 기준은 지금처럼 `sm-verifier-agent`가 맡는다. 기존 경로를 없애지 않는다.
-- 문서: `ai-engine-features.md`, `ai-engine-packages.md`, `docs/05.dstone-ai-engine/14.definition-api-operations.html`.
+- 문서: `ai-engine-features.md`, `ai-engine-packages.md`, `docs/05.dstone-ai-engine/12.definition-api-operations.html`.
 
 ## 기대치 조정 (어느 단계든 실패하면)
 

@@ -128,7 +128,7 @@
 | 8 | provider·모델·추론 | 측정 | 결정마다 | D1~D3 결정 전 하지 않음 |
 | 9 | `knowledgeSearch` 지연, 사람 대기 | 분석 | 없음 | 보고만 |
 
-작업이 끝날 때마다 이 문서의 진행 기록, `ai-engine-tuning.md`(측정값), `ai-engine-features.md`(새 엔진 기능), `docs/05.dstone-ai-engine/14.definition-api-operations.html`(키·Tool·API)을 고친다. sm-workflow를 바꾸면 `Z01.dstone-ai-engine-sm-workflow.html`도 고친다.
+작업이 끝날 때마다 이 문서의 진행 기록, `ai-engine-tuning.md`(측정값), `ai-engine-features.md`(새 엔진 기능), `docs/05.dstone-ai-engine/12.definition-api-operations.html`(키·Tool·API)을 고친다. sm-workflow를 바꾸면 `Z01.dstone-ai-engine-sm-workflow.html`도 고친다.
 
 ## 5. 상세 설계
 
@@ -254,7 +254,7 @@ execution:
 - forEach에 선택 키 `idField`를 더한다. 항목이 맵이고 `id`가 없을 때 이 필드의 값을 항목 id(`StepRef.itemId`)로 쓴다. 기본은 지금처럼 `id`다. `WorkFlowExecutor.runForEach`/`startIteration`에서 `StepRef.iterationOfThread(index, itemId)`에 넘기는 값을 정하는 곳을 고친다.
 - step154에 `idField: line`을 준다. 줄 번호가 item이 되어 기록에 남는다.
 - 레지스트리 검증: `idField`는 forEach step에만 쓸 수 있다.
-- 디자이너(`workflow-designer.js`)의 키 목록·설명과 `14.definition-api-operations.html`의 step 키 표를 고친다.
+- 디자이너(`workflow-designer.js`)의 키 목록·설명과 `12.definition-api-operations.html`의 step 키 표를 고친다.
 
 #### 4-3. 기록 파일에 순서표 줄도 남긴다 (Tool, 결정적)
 - step178(`saveTestServerWrites`)의 `stepIds`에 `step154`를 더한다.
@@ -454,7 +454,7 @@ sm-workflow는 `SmVerifyLoopTest` 같은 기존 시험 틀로 흐름이 그대�
 1. D1: `spring.ai.openai.chat.options.extra-body`에 OpenRouter provider 설정(처리량 순, 허용 양자화)을 넣은 판과 지금 판을 비교한다. 저장된 요청 파일 20개 안팎(Agent 섞어서)을 각각 2회 다시 보낸다. 잴 것: 초당 출력 토큰, 첫 토큰까지 시간, 답 모양(Tool 호출/빈 답/맴돎). 양자화 조건을 꼭 함께 둔다.
 2. D2: 대상 Agent마다 step 재현테스트 2회로 판정 일치와 시간을 잰다(12-18 gemma-4-31b는 빨랐지만 얕았다). 판단이 기계적인 Agent부터.
 3. D3: 같은 방법. 12-22에 `sm-design-assist-agent`는 low가 더 빠르지 않았다. 작업 1의 `REASONING_TOKENS`로 생각이 긴 Agent부터 고른다.
-4. 폐쇄망 운영(vLLM 등)에서는 prefix caching이 켜져 있어야 1.1절의 "입력 크기와 무관"이 유지된다. 이 내용을 `14.definition-api-operations.html` 4부에 한 문단으로 적는다.
+4. 폐쇄망 운영(vLLM 등)에서는 prefix caching이 켜져 있어야 1.1절의 "입력 크기와 무관"이 유지된다. 이 내용을 `12.definition-api-operations.html` 4부에 한 문단으로 적는다.
 
 ### 5.9 작업 9: Tool 지연과 사람 대기 (보고만)
 - `knowledgeSearch`가 10초 넘게 걸린 호출의 시각과 dstone-knowledge 로그를 맞춰, 임베딩 모델이 메모리에서 내려간 뒤의 첫 호출인지 본다(`rag.EmbeddingGate`, Ollama `keep_alive`). 그렇다면 모델 유지 시간 설정이나 미리 데우기를 제안한다(`knowledge-search-incremental.md` 규칙).

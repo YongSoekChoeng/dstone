@@ -115,7 +115,7 @@
 
 ## 문서
 
-작업마다 함께 고친다: `docs/05.dstone-ai-engine/14.definition-api-operations.html`(forEach, 되돌리기 API), `Z01.dstone-ai-engine-sm-workflow.html`, `.claude/docs/ai-engine-features.md`(정의 묶음, sequential forEach 절), `ai-engine-history.md`.
+작업마다 함께 고친다: `docs/05.dstone-ai-engine/12.definition-api-operations.html`(forEach, 되돌리기 API), `Z01.dstone-ai-engine-sm-workflow.html`, `.claude/docs/ai-engine-features.md`(정의 묶음, sequential forEach 절), `ai-engine-history.md`.
 
 ## 사용자 결정 (2026-12-20)
 

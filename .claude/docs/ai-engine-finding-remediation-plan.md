@@ -356,7 +356,7 @@ Agent 프롬프트에 규칙·도구·프레임워크 이름을 넣지 않습니
 | 11. Agent·Skill | 10장 Agent 4개(첫 단계)와 Skill | 부팅 시 정의 검증 통과 | 13장 4번(정책 기본값)은 기본값 없음으로 시작 |
 | 12. Workflow | 10장 YAML(첫 단계 step 28개), 보고서 템플릿 | 부팅 검증 통과. `WorkflowTestBase` + `ScriptedChatModel`로 서버 없이 한 바퀴 | 13장 2번(이름)은 가칭으로 시작 |
 | 13. 실제 실행 | 시험 앱 하나(작은 것)로 실제 LLM 1회 | 묶음 판정·레시피·검토가 끝까지 돌고 보고서가 나옴. 실패는 `ai-engine-agent-principles.md`대로 분류해서 보고 | 비용이 드므로 시작 전에 사용자에게 알린다 |
-| 14. 문서 | `docs/05.dstone-ai-engine/14.definition-api-operations.html`의 Tool·정의 레퍼런스, `ai-engine-packages.md`의 `tools` 줄, 이 문서의 진행 기록 | 사용자 확인 | 없음 |
+| 14. 문서 | `docs/05.dstone-ai-engine/12.definition-api-operations.html`의 Tool·정의 레퍼런스, `ai-engine-packages.md`의 `tools` 줄, 이 문서의 진행 기록 | 사용자 확인 | 없음 |
 
 작업 3·4·5·7·8·9는 서로 독립이라 순서를 바꿔도 됩니다. 작업 6은 knowledge API 확인 결과에 따라 범위가 바뀝니다.
 
