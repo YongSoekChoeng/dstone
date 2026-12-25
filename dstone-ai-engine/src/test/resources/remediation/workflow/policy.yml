@@ -1,0 +1,5 @@
+policies:
+  - match:
+      rule: RULE_ECHO
+    disposition: 걸러내기
+    reason: 시험용 정책

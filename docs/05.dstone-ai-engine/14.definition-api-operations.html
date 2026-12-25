@@ -652,6 +652,13 @@
 <tr><td><code>JavaCompileTool</code></td><td><code>compileJava</code></td><td>바뀐 <code>.java</code>만 원본의 클래스 폴더·의존성을 참조해 컴파일(<code>javax.tools</code>). 바뀐 클래스를 쓰는 원본 파일도 함께, 삭제 목록의 클래스를 아직 쓰면 알림</td><td>JDK에서 돌아야 함(JRE면 실패로 기록)</td></tr>
 <tr><td><code>JspCompileTool</code></td><td><code>compileJsp</code></td><td>바뀐 <code>.jsp</code>만 Tomcat의 Jasper(JspC)로 서블릿 변환·컴파일해 스크립틀릿의 선언하지 않은 변수, 잘못 닫은 태그, 없는 클래스 같은 오류를 JSP 파일과 줄 번호로 알림. 서버를 띄우지 않고, 원본에는 쓰지 않는다. 웹 루트의 글자 파일(JSP·태그·TLD·web.xml)만 작업 폴더로 복사해 그 위에 변경 파일을 덮고, 앱 클래스·jar와 서버 jar(프로젝트 관리의 &#39;서버 제공 jar 폴더&#39;, 또는 <code>libs</code>)로 컴파일한다. 바뀐 JSP가 없으면 웹 루트나 jar를 찾지 않고 통과한다</td><td>Jasper(<code>jasper.jar</code>)가 든 서버 lib가 있어야 하고 없으면 확인하지 못한 것으로 실패한다. 바뀐 <code>.jsp</code>만 보며(<code>include</code>되는 <code>.jspf</code>·태그 파일을 쓰는 JSP는 보지 않음), 실행할 때 정해지는 EL·JavaScript 오류는 못 잡는다. Jasper가 상속하는 Ant 클래스와 Tomcat 로깅 클래스(<code>org.apache.juli</code>)는 엔진 것을 쓴다(pom의 <code>org.apache.ant:ant</code>)</td></tr>
 <tr><td><code>FrontendBuildTool</code></td><td><code>buildFrontend</code></td><td>화면을 따로 빌드하는 프로젝트(React·Vue 등)에서 리비전의 화면 소스에 개발 결과를 덮어 <code>npm run build</code>를 돌려 TypeScript 같은 빌드 오류를 알림. 설정(화면 폴더·도구·스크립트·산출물 폴더)은 리비전의 <code>build-layout.properties</code>에서 읽고, 없으면 건너뜀. <code>dependencies</code>·<code>devDependencies</code>의 라이브러리 추가는 받아 설치 스크립트를 끄고 설치한 뒤 잠금 파일을 개발 결과에 담음</td><td>개발 결과가 <code>scripts</code>나 설정 파일(<code>*.config.*</code>, <code>tsconfig*.json</code>, <code>.npmrc</code> 등)을 바꾸면 빌드하지 않고 &#39;확인하지 못함&#39;으로 알림. 화면 단위 테스트는 돌리지 않음. 엔진 서버에 Node.js가 있어야 하고, 폐쇄망에서는 내부 npm 저장소가 필요</td></tr>
+<tr><td><code>FindingConvertTool</code> (stepOnly)</td><td><code>detectFindingFormat</code>, <code>convertFindings</code></td><td>점검 결과를 한 가지 형식(JSON Lines, 한 줄이 검출 한 건)으로 바꾼다. <code>detectFindingFormat</code>: 결과 파일마다 형식(<code>sarif</code>, <code>dependency-check-json</code>, <code>sonar-issues</code>)을 알아본다. 결과 <code>files</code>, routes <code>known</code>·<code>unknown</code>. <code>convertFindings</code>: 고정 형식으로 바꾸고 경로를 소스 루트 기준 상대경로로 맞춘다. 결과 <code>count</code>, <code>byTool</code>, <code>byLevel</code>, <code>files</code>, <code>skipped</code>, <code>unresolvedPaths</code>, <code>warnings</code>, <code>outputFile</code>.</td><td>—</td></tr>
+<tr><td><code>FindingFactTool</code> (stepOnly)</td><td><code>enrichFindings</code></td><td>검출마다 사실(<code>facts</code>)을 채운다. 소스 검출에는 클래스·메소드, 레이어, 공통 부품 여부, HTTP 진입점, SQL 연결을 dstone-knowledge에서 읽고, 라이브러리 검출에는 해결 버전과 조치 경로를 적는다. 결과 <code>source</code>, <code>component</code>(요약), <code>outputFile</code>.</td><td><code>projectId</code>를 비우면 분석 결과는 읽지 않는다</td></tr>
+<tr><td><code>FindingSetTool</code> (stepOnly)</td><td><code>mergeFindings</code>, <code>applyFindingPolicy</code>, <code>groupFindings</code>, <code>applyJudgements</code>, <code>saveFindingPolicy</code>, <code>compareFindings</code></td><td>검출 목록을 합치고 묶고 판정을 붙인다. <code>mergeFindings</code>: 같은 곳의 같은 문제를 한 건으로(<code>before</code>, <code>after</code>). <code>applyFindingPolicy</code>: 정책 파일에 맞는 검출에 <code>disposition</code>을 적는다(<code>count</code>, <code>applied</code>, <code>byDisposition</code>). <code>groupFindings</code>: 키가 같은 검출을 묶는다(<code>findingCount</code>, <code>groupCount</code>, <code>groups</code> 또는 <code>judgeGroups</code>·<code>policyGroups</code>). <code>applyJudgements</code>: 판정을 묶음에 붙이고 검사한다(<code>problems</code>, <code>feedback</code>, <code>missing</code>, <code>verdicts</code>, <code>counts</code>, <code>lists</code>, <code>collected</code>, routes <code>ok</code>·<code>problem</code>). <code>saveFindingPolicy</code>: 판정과 레시피를 저장 폴더에 쌓는다(<code>savedPolicies</code>, <code>savedRecipes</code>, <code>policyFile</code>). <code>compareFindings</code>: 전후 검출을 견준다(<code>gone</code>, <code>remain</code>, <code>added</code>).</td><td><code>saveFindingPolicy</code>는 저장 폴더가 비면 아무것도 하지 않는다</td></tr>
+<tr><td><code>SuppressionTool</code> (stepOnly)</td><td><code>writeSuppressions</code></td><td>걸러낼 묶음의 검출을 점검 도구의 예외 설정 파일로 쓴다. 결과 <code>suppressedFindings</code>, <code>suppressedRecords</code>, <code>files</code>(형식별 항목 수와 함께 걸리는 건 <code>collateral</code>), 못 적은 건 <code>uncovered</code>.</td><td>형식: <code>findbugs-filter</code>, <code>dependency-check-xml</code>, <code>sonar-properties</code>, <code>sarif</code></td></tr>
+<tr><td><code>BuildFileTool</code> (stepOnly)</td><td><code>updateBuildVersions</code></td><td>라이브러리 검출의 해결 버전으로 <code>pom.xml</code>·<code>build.gradle</code>·<code>package.json</code>을 고쳐 바뀐 파일만 overlay 폴더에 쓴다. 결과 <code>changedFiles</code>, <code>updated</code>, <code>jarReplace</code>(jar를 직접 바꿀 것), <code>skipped</code>(이유 포함).</td><td>원본은 두고, major 올림은 <code>allowMajor</code>일 때만. <code>repositories</code>를 주면 배포된 버전 가운데서 고르고, 없으면 <code>noPublishedFix</code></td></tr>
+<tr><td><code>RecipeTool</code> (stepOnly)</td><td><code>applyRecipe</code></td><td>레시피(고치기 전 모양과 고친 뒤 모양, YAML)대로 검출 위치를 고쳐 바뀐 파일만 overlay 폴더에 쓴다. 결과 <code>fixed</code>, <code>skipped</code>, <code>failed</code>, <code>failedByReason</code>, <code>noRecipe</code>, <code>recipeFailed</code>, <code>held</code>, <code>changedFiles</code>, <code>outputFile</code>.</td><td>Java만. <code>mode</code>는 <code>sample</code>·<code>all</code>. <code>holdMarks</code>·<code>holdWhere</code>에 걸리면 적용하지 않는다</td></tr>
+<tr><td><code>RemediationCheckTool</code> (stepOnly)</td><td><code>compileBaseline</code>, <code>verifyChanges</code></td><td>원본의 작업 사본에서 빌드·재점검한다. <code>compileBaseline</code>: 조치 전 빌드 결과를 믿을 수 있는지 본다(<code>fresh</code>, <code>freshness</code>, <code>errorRatio</code>, <code>buildPassed</code>, <code>workDir</code>, <code>outputFile</code>, routes <code>ok</code>·<code>lowTrust</code>). <code>verifyChanges</code>: 바뀐 파일을 덮어 빌드하고 재점검 결과를 전과 견준다(<code>buildPassed</code>, <code>buildErrors</code>, <code>compared</code>, <code>gone</code>, <code>remain</code>, <code>added</code>, <code>addedTop</code>, <code>uncompared</code>, routes <code>ok</code>·<code>problem</code>).</td><td>받은 명령을 실행한다(재현테스트 불가). 재점검 명령이 없으면 비교를 건너뛴다</td></tr>
 <tr><td><code>ShellExecTool</code></td><td><code>runShellScript</code></td><td>허용 목록의 스크립트만 실행</td><td><code>dstone.ai.tool.shell.allowed-commands</code></td></tr>
 <tr><td><code>PythonExecTool</code></td><td><code>runPythonScript</code></td><td>허용 목록의 파이썬 스크립트만</td><td><code>dstone.ai.tool.python.allowed-scripts</code>, <code>python-bin</code></td></tr>
 <tr><td><code>HttpCallTool</code></td><td><code>httpGet</code></td><td>허용 호스트에만 GET. 엔진 자신(같은 컴퓨터의 <code>server.port</code>)은 허용 목록에 있어도 거부</td><td><code>dstone.ai.tool.http.allowed-hosts</code>, <code>timeout-seconds</code>, <code>max-response-chars</code></td></tr>
@@ -662,7 +669,7 @@
 <tr><td>(엔진이 붙임)</td><td><code>Skill</code>, <code>TaskOutput</code>, Sub Agent 이름</td><td>Skill 본문 읽기, 백그라운드 Sub Agent 결과 받기</td><td>Agent의 <code>skills</code>, <code>subAgents</code></td></tr>
 <tr><td>(MCP)</td><td>서버가 주는 Tool</td><td>예: filesystem 서버의 <code>list_directory</code>, <code>read_text_file</code></td><td><code>mcp/**.yml</code></td></tr>
 </table></div>
-<p><strong>Tool 이름·인자 표</strong> (코드의 <code>@AiTool</code> 클래스에서 뽑은 89개. 인자 뒤의 <code>?</code>는 생략할 수 있다. <code>toolContext</code>는 엔진이 넣어 주므로 뺐다. &quot;stepOnly&quot;는 TOOL step에서만 부를 수 있고 LLM에게 보이지 않는다. <code>@ReplaySafe</code>가 없는 Tool은 step [재현테스트]에서 실행되지 않는다.)</p>
+<p><strong>Tool 이름·인자 표</strong> (코드의 <code>@AiTool</code> 클래스에서 뽑은 113개. 인자 뒤의 <code>?</code>는 생략할 수 있다. <code>toolContext</code>는 엔진이 넣어 주므로 뺐다. &quot;stepOnly&quot;는 TOOL step에서만 부를 수 있고 LLM에게 보이지 않는다. <code>@ReplaySafe</code>가 없는 Tool은 step [재현테스트]에서 실행되지 않는다.)</p>
 <div class="wrap"><table>
 <tr><th>클래스</th><th>Tool</th><th>범위</th><th>재현테스트</th><th>인자</th></tr>
 <tr><td><code>BuildCheckTool</code></td><td><code>checkBuild</code></td><td>stepOnly</td><td></td><td><code>sourceRoot</code>, <code>overlayDir</code>, <code>outputDir</code>, <code>deleteList?</code></td></tr>
@@ -759,6 +766,20 @@
 <tr><td><code>KnowledgeTool</code></td><td><code>knowledgeImpact</code></td><td></td><td></td><td><code>projectId</code>, <code>targetKind</code>, <code>target</code>, <code>access?</code></td></tr>
 <tr><td><code>KnowledgeTool</code></td><td><code>knowledgeDatasources</code></td><td></td><td></td><td><code>projectId</code></td></tr>
 <tr><td><code>ProjectRevisionTool</code></td><td><code>resolveProjectRevision</code></td><td>stepOnly</td><td></td><td><code>projectId</code>, <code>refresh?</code>, <code>revision?</code></td></tr>
+<tr><td><code>FindingConvertTool</code></td><td><code>detectFindingFormat</code></td><td>stepOnly</td><td>@ReplaySafe(read={"scanDir"})</td><td><code>scanDir</code></td></tr>
+<tr><td><code>FindingConvertTool</code></td><td><code>convertFindings</code></td><td>stepOnly</td><td>@ReplaySafe(read={"scanDir","sourceRoot","mappingFile"},write={"outputFile"})</td><td><code>scanDir</code>, <code>outputFile</code>, <code>sourceRoot</code>, <code>mappingFile?</code></td></tr>
+<tr><td><code>FindingFactTool</code></td><td><code>enrichFindings</code></td><td>stepOnly</td><td>@ReplaySafe(read={"inputFile","sourceRoot","libDirs","dependencyFiles"},write={"outputFile"})</td><td><code>inputFile</code>, <code>outputFile</code>, <code>projectId?</code>, <code>sourceRoot</code>, <code>libDirs?</code>, <code>dependencyFiles?</code>, <code>commonCallers?</code></td></tr>
+<tr><td><code>FindingSetTool</code></td><td><code>mergeFindings</code></td><td>stepOnly</td><td>@ReplaySafe(read={"inputFile","shapeFile"},write={"outputFile"})</td><td><code>inputFile</code>, <code>outputFile</code>, <code>keys?</code>, <code>shapeFile?</code></td></tr>
+<tr><td><code>FindingSetTool</code></td><td><code>applyFindingPolicy</code></td><td>stepOnly</td><td>@ReplaySafe(read={"inputFile","policyFiles"},write={"outputFile"})</td><td><code>inputFile</code>, <code>outputFile</code>, <code>policyFiles?</code></td></tr>
+<tr><td><code>FindingSetTool</code></td><td><code>groupFindings</code></td><td>stepOnly</td><td>@ReplaySafe(read={"inputFile"},write={"outputFile","taggedFile"})</td><td><code>inputFile</code>, <code>outputFile</code>, <code>keys?</code>, <code>sampleSize?</code>, <code>taggedFile?</code>, <code>splitOnly?</code></td></tr>
+<tr><td><code>FindingSetTool</code></td><td><code>applyJudgements</code></td><td>stepOnly</td><td>@ReplaySafe(read={"groupFile"},write={"outputFile"})</td><td><code>groupFile</code>, <code>verdicts</code>, <code>outputFile</code>, <code>presetField?</code>, <code>preset?</code>, <code>required?</code>, <code>requiredWhen?</code>, <code>sampleField?</code>, <code>countBy?</code>, <code>lists?</code>, <code>collect?</code></td></tr>
+<tr><td><code>FindingSetTool</code></td><td><code>saveFindingPolicy</code></td><td>stepOnly</td><td>@ReplaySafe(read={"judgedFile","recipeDir"},write={"storeDir"})</td><td><code>judgedFile</code>, <code>storeDir?</code>, <code>where</code>, <code>disposition</code>, <code>matchKey?</code>, <code>recipeDir?</code>, <code>recipeSubfolder?</code></td></tr>
+<tr><td><code>FindingSetTool</code></td><td><code>compareFindings</code></td><td>stepOnly</td><td>@ReplaySafe(read={"beforeFile","afterFile"},write={"outputFile"})</td><td><code>beforeFile</code>, <code>afterFile</code>, <code>outputFile</code></td></tr>
+<tr><td><code>SuppressionTool</code></td><td><code>writeSuppressions</code></td><td>stepOnly</td><td>@ReplaySafe(read={"groupFile","decisionsFile","findingsFile"},write={"outputDir"})</td><td><code>groupFile</code>, <code>decisionsFile?</code>, <code>findingsFile</code>, <code>outputDir</code>, <code>formats</code>, <code>where?</code></td></tr>
+<tr><td><code>BuildFileTool</code></td><td><code>updateBuildVersions</code></td><td>stepOnly</td><td>@ReplaySafe(read={"groupFile","findingsFile","sourceRoot","dependencyFiles","repositories"},write={"overlayDir"})</td><td><code>groupFile</code>, <code>findingsFile</code>, <code>sourceRoot</code>, <code>overlayDir</code>, <code>allowMajor?</code>, <code>dependencyFiles?</code>, <code>repositories?</code>, <code>where?</code></td></tr>
+<tr><td><code>RecipeTool</code></td><td><code>applyRecipe</code></td><td>stepOnly</td><td>@ReplaySafe(read={"recipeFile","findingsFile","sourceRoot","libDirs","groupFile","baseOverlayDir"},write={"overlayDir","outputFile"})</td><td><code>recipeFile</code>, <code>findingsFile</code>, <code>sourceRoot</code>, <code>overlayDir</code>, <code>mode</code>, <code>sampleSize?</code>, <code>outputFile</code>, <code>libDirs?</code>, <code>groupFile?</code>, <code>baseOverlayDir?</code>, <code>holdMarks?</code>, <code>holdWhere?</code></td></tr>
+<tr><td><code>RemediationCheckTool</code></td><td><code>compileBaseline</code></td><td>stepOnly</td><td></td><td><code>sourceRoot</code>, <code>outputDir</code>, <code>buildCommand?</code>, <code>outputPaths?</code>, <code>maxErrorRatio?</code>, <code>sourceExtensions?</code>, <code>timeoutSeconds?</code></td></tr>
+<tr><td><code>RemediationCheckTool</code></td><td><code>verifyChanges</code></td><td>stepOnly</td><td></td><td><code>sourceRoot</code>, <code>overlayDir</code>, <code>outputDir</code>, <code>beforeFile?</code>, <code>buildCommand?</code>, <code>scanCommand?</code>, <code>scanDir?</code>, <code>files?</code>, <code>timeoutSeconds?</code>, <code>baseOverlayDir?</code></td></tr>
 <tr><td><code>PythonExecTool</code></td><td><code>runPythonScript</code></td><td></td><td></td><td><code>scriptName</code>, <code>args?</code></td></tr>
 <tr><td><code>DateTimeTool</code></td><td><code>getCurrentDateTime</code></td><td></td><td></td><td>—</td></tr>
 <tr><td><code>ShellExecTool</code></td><td><code>runShellScript</code></td><td></td><td></td><td><code>scriptName</code>, <code>args?</code></td></tr>
@@ -773,7 +794,7 @@
 ├── skills/&lt;폴더&gt;/&lt;name&gt;/SKILL.md      Skill (같은 폴더의 다른 파일은 참고 자료)
 └── mcp/&lt;폴더&gt;/&lt;id&gt;.yml                MCP 서버
 </code></pre>
-<p>폴더는 묶음일 뿐이고 구분은 <code>id</code>로 한다. 지금 묶음은 <code>common</code>(범용 Agent), <code>sm</code>(운영 요청 처리), <code>sample</code>(기능 예시), <code>test</code>. 자세한 항목은 3부.</p>
+<p>폴더는 묶음일 뿐이고 구분은 <code>id</code>로 한다. 지금 묶음은 <code>common</code>(범용 Agent), <code>sm</code>(운영 요청 처리), <code>remediation</code>(검출 목록 일괄 조치, 11.5절), <code>sample</code>(기능 예시), <code>test</code>. 자세한 항목은 3부.</p>
 <h3 id="86-staticai--ai-콘솔-화면">8.6 static/ai — AI 콘솔 화면</h3>
 <div class="wrap"><table>
 <tr><th>화면</th><th>주소</th><th>하는 일</th></tr>
@@ -1557,6 +1578,59 @@ myApp
 <li>비교한 뒤에 로컬 파일이 바뀌면 그 파일은 쓰지 않고 실패로 알린다.</li>
 <li><strong>로컬 맵핑과 반영은 Chrome·Edge에서 <code>https</code> 또는 <code>localhost</code>로 접속해야 한다</strong>(File System Access API). 아니면 단추가 꺼지고 이유가 보인다. <code>http://서버IP:8081</code>로 쓰려면 HTTPS를 설정하거나 브라우저 정책 <code>OverrideSecurityRestrictionsOnInsecureOrigin</code>에 주소를 등록한다.</li>
 <li>브라우저는 폴더의 전체 경로를 알려 주지 않아 화면에는 폴더 이름만 보인다. 다음 방문 때 쓰기 권한을 다시 물을 수 있다.</li>
+</ul>
+<h3 id="115-finding-remediation-workflow--검출-목록-일괄-조치">11.5 finding-remediation-workflow — 검출 목록 일괄 조치 (1.0.0)</h3>
+<p>점검 도구가 낸 검출 목록을 묶어 판정하고, 승인받은 조치(예외 설정, 라이브러리 버전, 공통 부품, 레시피)를 적용한 뒤 컴파일·재점검으로 확인한다. 파일은 <code>workflows/remediation/finding-remediation-workflow.yml</code>이고 step은 46개다.</p>
+<p><strong>입력</strong>은 작업 폴더의 절대경로 하나다. 작업 폴더에는 요청서 <code>00.request.md</code>와 점검 결과 폴더 <code>scan/</code>을 둔다. 기준선과 확인 단계가 소스를 작업 사본으로 복사하므로 작업 폴더는 소스 루트 밖에 둔다.</p>
+<div class="wrap"><table>
+<tr><th>요청서 칸</th><th>필수</th><th>내용</th></tr>
+<tr><td><code>## 프로젝트ID</code></td><td>✅</td><td>dstone-knowledge 프로젝트이자 프로젝트 Skill을 고르는 이름</td></tr>
+<tr><td><code>## 가이드 문서 묶음</code></td><td>✅</td><td>판정과 수정의 근거로 읽을 올린 문서 묶음</td></tr>
+<tr><td><code>## 소스 루트</code></td><td>✅</td><td>대상 앱 소스의 절대경로</td></tr>
+<tr><td><code>## 빌드 명령</code></td><td></td><td>작업 사본에서 돌릴 빌드 명령</td></tr>
+<tr><td><code>## 재점검 명령</code></td><td></td><td>작업 사본을 다시 점검해 결과를 <code>{scanDir}</code>에 쓰는 명령. 없으면 사라진 건을 세지 않는다</td></tr>
+<tr><td><code>## 판정 저장 폴더</code></td><td></td><td>거른 판정과 레시피를 다음 회차용으로 쌓는 곳</td></tr>
+<tr><td><code>## 값 목록</code></td><td>✅</td><td><code>| 종류 | 값 |</code> 표. 종류: <code>저장소</code>, <code>라이브러리 폴더</code>, <code>의존성 트리</code>, <code>빌드 결과</code>, <code>정책 파일</code>, <code>예외 형식</code>(이것은 꼭 있어야 한다)</td></tr>
+</table></div>
+<p>정책 파일에는 고치지 않기로 한 것만 적는다. 여기 걸린 검출은 판정하지 않고 예외 설정에 남긴다.</p>
+<p><strong>흐름</strong></p>
+<ol>
+<li>요청서를 읽고 확인한 뒤 <strong>기준선</strong>을 만든다(<code>compileBaseline</code>). 신뢰도가 낮으면 승인에서 계속할지 정한다.</li>
+<li>점검 결과를 고정 형식으로 바꾸고, 사실을 덧붙이고, 겹친 것을 합치고, 정책을 적용한 뒤 <strong>묶는다</strong>.</li>
+<li><strong>묶음 판정</strong>: <code>finding-judge-agent</code>가 묶음마다 걸러내기, 공통 조치, 기계적 변환, 개별 판단, 사람 조치 중 하나를 고른다. 검사에 걸리면 한 번 다시 답한다. 판정 문서(<code>judgement.md</code>)와 결정 필요 사항을 만든다.</li>
+<li>승인받은 뒤 <strong>예외 설정</strong>을 쓰고, <strong>라이브러리 버전</strong>을 올리고, <strong>공통 부품</strong>을 고친다.</li>
+<li><strong>레시피</strong>: <code>finding-recipe-agent</code>가 레시피를 쓰면 표본에 적용해 빌드·재점검하고, 통과하면 전체에 적용한다. 동작이 달라질 수 있는 묶음은 표본까지만 한다.</li>
+<li>전체를 빌드·재점검하고, 걸리면 <code>finding-fix-agent</code>가 한 번 고친다. <code>finding-review-agent</code>가 바뀐 줄을 검토한다.</li>
+<li>보고서를 만들고 판정·레시피를 저장한 뒤 최종 승인을 받는다.</li>
+</ol>
+<p><strong>승인 세 곳</strong></p>
+<div class="wrap"><table>
+<tr><th>step</th><th>언제</th><th>결정</th></tr>
+<tr><td>신뢰도 낮음 승인</td><td>기준선이 <code>lowTrust</code>일 때만</td><td>계속, 중지</td></tr>
+<tr><td>묶음 승인</td><td>판정 뒤</td><td>조치 진행, 다시 판정, 중지</td></tr>
+<tr><td>최종 승인</td><td>보고서 뒤. 결과 파일을 받는다(11.4절)</td><td>승인, 중지</td></tr>
+</table></div>
+<p><strong>결과 폴더</strong>(작업 폴더 아래)</p>
+<ul>
+<li><code>dev-resources/</code> — 바뀐 파일. 원본 소스 루트 기준 같은 경로다. 원본은 건드리지 않고 반영은 사람이 한다.</li>
+<li><code>remediation/</code> — 검출 목록(<code>*.jsonl</code>), 묶음과 판정(<code>groups.json</code>, <code>judged.json</code>, <code>judgement.md</code>, <code>decisions.json</code>), 예외 설정(<code>suppressions/</code>), 레시피(<code>recipes/</code>), 기준선·표본·확인 결과, 보고서(<code>report.json</code>, <code>report.md</code>).</li>
+</ul>
+<p><strong>Agent와 Skill</strong></p>
+<div class="wrap"><table>
+<tr><th>Agent</th><th>맡는 일</th><th>결과</th></tr>
+<tr><td>묶음 판정 <code>finding-judge-agent</code></td><td>코드와 가이드 문서를 읽고 처리 갈래를 고른다. 고치지 않는다</td><td><code>verdicts</code></td></tr>
+<tr><td>레시피 만들기 <code>finding-recipe-agent</code></td><td>묶음 하나를 고치는 레시피 파일을 쓴다. 소스는 고치지 않는다</td><td><code>recipes</code></td></tr>
+<tr><td>고치기 <code>finding-fix-agent</code></td><td>공통 부품과 설정, 빌드·재점검에서 걸린 곳을 overlay 폴더에 고친다</td><td><code>changes</code>, <code>unresolved</code></td></tr>
+<tr><td>바뀐 줄 검토 <code>finding-review-agent</code></td><td>조치 방향과 맞는지, 동작이 달라지는 곳이 있는지 본다. 고치지 않는다</td><td><code>notes</code>, <code>summary</code></td></tr>
+</table></div>
+<p>Skill <code>finding-recipe</code>(<code>skills/remediation/finding-recipe/SKILL.md</code>)는 레시피 형식, 작성법, 못 고침 이유의 뜻을 담는다. 레시피·고치기·검토 Agent가 처음부터 받는다.</p>
+<p><strong>지금 하지 않는 것</strong></p>
+<ul>
+<li>처음 보는 형식의 점검 결과는 변환하지 않고 실패로 끝낸다.</li>
+<li>모양 표(<code>shapeFile</code>)를 쓰지 않아 도구끼리 겹친 검출은 기본 키(위치와 고칠 모양)가 같을 때만 합친다.</li>
+<li>개별 판단과 사람 조치로 판정한 묶음은 고치지 않고 보고서의 '남은 일'에 남긴다.</li>
+<li>레시피는 Java 소스만 고친다.</li>
+<li>바뀐 파일을 원본에 직접 반영하지 않는다.</li>
 </ul>
 <hr>
 <h1 id="4부-운영">4부. 운영</h1>

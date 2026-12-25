@@ -92,6 +92,18 @@
 			<version>1.22.2</version>
 		</dependency>
 
+		<!-- 레시피 적용(tools.remediation.recipe): Java 소스를 구조로 맞추고 빈칸의 타입을 해석한다. 버전은 루트 pom(dstone-boot과 같음) -->
+		<dependency>
+			<groupId>com.github.javaparser</groupId>
+			<artifactId>javaparser-core</artifactId>
+			<version>${javaparser.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.github.javaparser</groupId>
+			<artifactId>javaparser-symbol-solver-core</artifactId>
+			<version>${javaparser.version}</version>
+		</dependency>
+
 		<!-- compileJsp(tools.build.JspCompileTool): Tomcat의 Jasper(JspC)가 Ant의 Task·BuildException을 상속·참조한다. Tomcat lib에는 없어서 엔진이 준다 -->
 		<dependency>
 			<groupId>org.apache.ant</groupId>

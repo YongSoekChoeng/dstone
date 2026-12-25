@@ -1,0 +1,4 @@
+{ "version": "2.1.0", "runs": [ { "tool": { "driver": { "name": "scanner-a" } }, "results": [
+  { "ruleId": "RULE_A", "message": { "text": "first" }, "locations": [ { "physicalLocation": { "artifactLocation": { "uri": "src/sample/One.java" }, "region": { "startLine": 3 } } } ] },
+  { "ruleId": "RULE_B", "message": { "text": "second" }, "locations": [ { "physicalLocation": { "artifactLocation": { "uri": "src/sample/Two.java" }, "region": { "startLine": 3 } } } ] }
+] } ] }

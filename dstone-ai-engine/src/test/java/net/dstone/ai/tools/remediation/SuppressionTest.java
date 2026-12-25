@@ -1,7 +1,6 @@
 package net.dstone.ai.tools.remediation;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.fail;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,7 +50,7 @@ class SuppressionTest {
 
 		Map<String, Object> result = new SuppressionTool().writeSuppressions(groups.toString(), decisions.toString(),
 				findings.toString(), work.resolve("out").toString(),
-				Arrays.asList("findbugs-filter", "dependency-check-xml", "sonar-properties", "sarif"));
+				Arrays.asList("findbugs-filter", "dependency-check-xml", "sonar-properties", "sarif"), null);
 
 		assertThat(result).containsEntry("suppressedFindings", 4);
 		assertThat((Map<?, ?>) result.get("uncovered")).isEmpty();
@@ -81,13 +80,10 @@ class SuppressionTest {
 				"{\"groupId\":\"G9\",\"suppress\":true,\"reason\":\"r\"}" }) {
 			Path decisions = work.resolve("decisions.json");
 			Files.writeString(decisions, "{\"decisions\":[" + decision + "]}");
-			try {
-				new SuppressionTool().writeSuppressions(groups.toString(), decisions.toString(), findings.toString(),
-						work.resolve("out").toString(), Arrays.asList("sarif"));
-				fail("실패해야 합니다: " + decision);
-			} catch (IllegalArgumentException e) {
-				assertThat(e.getMessage()).isNotBlank();
-			}
+			Map<String, Object> failed = new SuppressionTool().writeSuppressions(groups.toString(), decisions.toString(),
+					findings.toString(), work.resolve("out").toString(), Arrays.asList("sarif"), null);
+			assertThat(failed).as(decision).containsEntry("success", Boolean.FALSE);
+			assertThat(String.valueOf(failed.get("message"))).isNotBlank();
 		}
 	}
 

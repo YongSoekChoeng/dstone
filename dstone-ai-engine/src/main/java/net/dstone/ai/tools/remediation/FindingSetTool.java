@@ -15,6 +15,7 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.error.YAMLException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -99,7 +100,8 @@ public class FindingSetTool {
 			@ToolParam(description = "묶음 파일을 쓸 절대경로") String outputFile,
 			@ToolParam(required = false, description = "묶는 키 칸: disposition, fixUnit, targetKind, rule, tool, category, level, component, componentVersion, file, facts.이름") List<String> keys,
 			@ToolParam(required = false, description = "묶음마다 표본 수(기본 3)") Integer sampleSize,
-			@ToolParam(required = false, description = "groupKey를 적은 검출 목록도 쓸 때 그 절대경로") String taggedFile) {
+			@ToolParam(required = false, description = "groupKey를 적은 검출 목록도 쓸 때 그 절대경로") String taggedFile,
+			@ToolParam(required = false, description = "true면 결과에 groups는 빼고 judgeGroups(처리를 아직 정하지 않은 묶음)와 policyGroups만 담는다") Boolean splitOnly) {
 		try {
 			List<Finding> input = FindingFile.readAll(existing(inputFile));
 			FindingGroups.Result grouped = FindingGroups.group(input, keys, sampleSize == null || sampleSize < 1 ? 3 : sampleSize);
@@ -131,12 +133,99 @@ public class FindingSetTool {
 			Map<String, Object> result = new LinkedHashMap<String, Object>();
 			result.put("findingCount", input.size());
 			result.put("groupCount", summary.size());
-			result.put("groups", summary);
+			if (splitOnly == null || !splitOnly) {
+				result.put("groups", summary);
+			}
+			List<Object> judge = new ArrayList<Object>();
+			List<Object> preset = new ArrayList<Object>();
+			for (Map<String, Object> group : summary) {
+				Object disposition = GroupDocument.get(group, "key.disposition");
+				(GroupDocument.isEmpty(disposition) ? judge : preset).add(group);
+			}
+			result.put("judgeGroups", judge);
+			result.put("policyGroups", preset);
 			result.put("outputFile", outputFile);
 			return result;
 		} catch (IOException e) {
 			throw new UncheckedIOException("묶지 못했습니다: " + e.getMessage(), e);
 		}
+	}
+
+	/**
+	 * <pre>
+	 * YAML 예:
+	 *   tool: applyJudgements
+	 *   with: { groupFile: "${input}/remediation/groups.json", verdicts: [ "${state.judgements:}" ],
+	 *           outputFile: "${input}/remediation/judged.json", presetField: key.disposition, required: [ evidence ],
+	 *           lists: { fix: { branch: 고치기 } } }
+	 *   routes 대신 fix: { when: [ problem ], ... } 로 다시 답하게 할 수 있습니다.
+	 * </pre>
+	 */
+	@ReplaySafe(read = { "groupFile" }, write = { "outputFile" })
+	@Tool(description = "묶음 파일(groupFile)에 판정 목록(verdicts)을 id로 붙여 outputFile에 쓰고 검사한다. 같은 id는 뒤의 것이 이긴다. route(ok, problem), problems, feedback, missing(판정 없는 묶음 id), verdicts, counts, lists(이름별로 고른 묶음), collected를 돌려준다.")
+	public Map<String, Object> applyJudgements(
+			@ToolParam(description = "묶음 파일(groupFindings의 결과) 절대경로") String groupFile,
+			@ToolParam(description = "판정 목록. 판정({id, ...}) 목록, forEach 기록, 그런 목록의 목록이 올 수 있다") List<Object> verdicts,
+			@ToolParam(description = "판정을 붙인 묶음 파일을 쓸 절대경로") String outputFile,
+			@ToolParam(required = false, description = "이 필드가 비지 않은 묶음은 판정하지 않는 묶음이다") String presetField,
+			@ToolParam(required = false, description = "판정하지 않는 묶음에 적을 값") Map<String, Object> preset,
+			@ToolParam(required = false, description = "판정마다 비면 안 되는 필드") List<String> required,
+			@ToolParam(required = false, description = "조건별로 비면 안 되는 필드: [{where: {..}, fields: [..]}]") List<Map<String, Object>> requiredWhen,
+			@ToolParam(required = false, description = "그 묶음의 표본 id여야 하는 판정 필드") String sampleField,
+			@ToolParam(required = false, description = "판정한 묶음의 수를 값별로 셀 필드") String countBy,
+			@ToolParam(required = false, description = "결과에 담을 목록: 이름 → 조건(where)") Map<String, Object> lists,
+			@ToolParam(required = false, description = "판정의 이 필드(목록)를 모두 모아 collected에 담는다") String collect) {
+		GroupJudgement.Options options = new GroupJudgement.Options();
+		options.presetField = presetField;
+		options.preset = preset;
+		options.required = required;
+		options.requiredWhen = requiredWhen;
+		options.sampleField = sampleField;
+		options.countBy = countBy;
+		options.lists = lists;
+		options.collect = collect;
+		try {
+			return GroupJudgement.apply(existing(groupFile), verdicts, required(outputFile), options);
+		} catch (IllegalArgumentException e) {
+			return failure(e.getMessage());
+		} catch (IOException e) {
+			return failure("판정을 붙이지 못했습니다: " + e.getMessage());
+		}
+	}
+
+	@ReplaySafe(read = { "judgedFile", "recipeDir" }, write = { "storeDir" })
+	@Tool(description = "judgedFile에서 where에 맞는 묶음의 판정(match, reason)을 storeDir의 finding-policy.json에 합쳐 쓰고, recipeDir의 레시피를 storeDir/recipes 아래에 복사한다. storeDir이 비면 아무것도 하지 않는다.")
+	public Map<String, Object> saveFindingPolicy(
+			@ToolParam(description = "판정이 붙은 묶음 파일 절대경로") String judgedFile,
+			@ToolParam(required = false, description = "저장 폴더 절대경로") String storeDir,
+			@ToolParam(description = "저장할 묶음의 조건") Map<String, Object> where,
+			@ToolParam(description = "정책에 적을 disposition") String disposition,
+			@ToolParam(required = false, description = "같은 정책으로 보는 match의 칸(기본 rule)") String matchKey,
+			@ToolParam(required = false, description = "함께 저장할 레시피 폴더") String recipeDir,
+			@ToolParam(required = false, description = "storeDir/recipes 아래 폴더 이름") String recipeSubfolder) {
+		if (storeDir == null || storeDir.isBlank()) {
+			Map<String, Object> result = new LinkedHashMap<String, Object>();
+			result.put("skipped", Boolean.TRUE);
+			result.put("savedPolicies", 0);
+			result.put("savedRecipes", 0);
+			return result;
+		}
+		try {
+			return PolicyStore.save(existing(judgedFile), new File(storeDir.trim()), where, disposition,
+					matchKey == null || matchKey.isBlank() ? "rule" : matchKey,
+					recipeDir == null || recipeDir.isBlank() ? null : new File(recipeDir), recipeSubfolder);
+		} catch (IllegalArgumentException | YAMLException e) {
+			return failure(e.getMessage());
+		} catch (IOException e) {
+			return failure("정책을 저장하지 못했습니다: " + e.getMessage());
+		}
+	}
+
+	private static Map<String, Object> failure(String message) {
+		Map<String, Object> failure = new LinkedHashMap<String, Object>();
+		failure.put("success", Boolean.FALSE);
+		failure.put("message", message);
+		return failure;
 	}
 
 	@ReplaySafe(read = { "beforeFile", "afterFile" }, write = { "outputFile" })

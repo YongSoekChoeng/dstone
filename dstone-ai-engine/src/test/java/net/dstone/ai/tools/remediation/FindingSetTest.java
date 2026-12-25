@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -188,12 +189,66 @@ class FindingSetTest {
 		assertThat(tool.mergeFindings(input.getPath(), merged, null, shapes.getPath()).get("after")).isEqualTo(1);
 		assertThat(tool.applyFindingPolicy(merged, merged, Arrays.asList(resource("policy.yml").getPath())).get("applied")).isEqualTo(0);
 		Map<String, Object> grouped = tool.groupFindings(merged, work.resolve("groups.json").toString(), null, null,
-				work.resolve("tagged.jsonl").toString());
+				work.resolve("tagged.jsonl").toString(), null);
 		assertThat(grouped.get("groupCount")).isEqualTo(1);
 		assertThat(grouped.get("groups").toString()).doesNotContain("ids=");
 		assertThat(FindingFile.readAll(work.resolve("tagged.jsonl").toFile()).get(0).groupKey()).isEqualTo(" | one");
 		assertThat(tool.compareFindings(input.getPath(), merged, work.resolve("compare.jsonl").toString()).get("remain"))
 				.isEqualTo(2);
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void 판정을_묶음에_붙이고_검사한_뒤_정책으로_저장한다() throws Exception {
+		File groups = work.resolve("groups.json").toFile();
+		Files.writeString(groups.toPath(), "{\"groups\":["
+				+ "{\"id\":\"G1\",\"key\":{\"kind\":\"a\"},\"samples\":[{\"id\":\"s1\"}],\"ids\":[\"s1\"]},"
+				+ "{\"id\":\"G2\",\"key\":{\"kind\":\"a\"},\"samples\":[{\"id\":\"s2\"}],\"ids\":[\"s2\"]},"
+				+ "{\"id\":\"G3\",\"key\":{\"done\":\"yes\"},\"samples\":[],\"ids\":[\"s3\"]}]}");
+		String judged = work.resolve("judged.json").toString();
+		Map<String, Object> first = map("id", "G1", "branch", "drop", "sample", "s9", "match", map("rule", Arrays.asList("R1")));
+		Map<String, Object> record = map("success", Boolean.TRUE, "result", map("verdicts", Arrays.asList(first)));
+		List<Map<String, Object>> requiredWhen = Arrays.asList(map("where", map("branch", "drop"), "fields", Arrays.asList("reason")));
+		FindingSetTool tool = new FindingSetTool();
+
+		Map<String, Object> result = tool.applyJudgements(groups.getPath(), Arrays.<Object>asList(Arrays.asList(record), ""), judged,
+				"key.done", map("branch", "drop"), Arrays.asList("sample"), requiredWhen, "sample", "branch",
+				map("dropped", map("branch", "drop")), "asks");
+
+		assertThat(result.get("route")).isEqualTo("problem");
+		assertThat((List<Object>) result.get("missing")).containsExactly("G2");
+		assertThat(String.valueOf(result.get("feedback"))).contains("G1: reason", "s9");
+
+		// 다시 답한 판정이 앞의 것을 이긴다
+		Map<String, Object> again = map("id", "G1", "branch", "drop", "sample", "s1", "reason", "because",
+				"match", map("rule", Arrays.asList("R1")), "asks", Arrays.asList(map("text", "q")));
+		Map<String, Object> other = map("id", "G2", "branch", "keep", "sample", "s2");
+		result = tool.applyJudgements(groups.getPath(), Arrays.<Object>asList(Arrays.asList(record), Arrays.asList(again, other)),
+				judged, "key.done", map("branch", "drop"), Arrays.asList("sample"), requiredWhen, "sample", "branch",
+				map("dropped", map("branch", "drop")), "asks");
+
+		assertThat(result.get("route")).isEqualTo("ok");
+		assertThat((Map<String, Object>) result.get("counts")).containsEntry("drop", 1).containsEntry("keep", 1);
+		assertThat((List<Object>) ((Map<String, Object>) result.get("lists")).get("dropped")).hasSize(1);
+		assertThat((List<Object>) result.get("collected")).hasSize(1);
+		assertThat(Files.readString(Path.of(judged))).contains("\"preset\" : true");
+
+		File store = work.resolve("store").toFile();
+		Map<String, Object> saved = tool.saveFindingPolicy(judged, store.getPath(), map("branch", "drop"), "drop", null, null, null);
+		assertThat(saved).containsEntry("savedPolicies", 1);
+		// 다시 저장해도 같은 규칙은 한 항목이다
+		tool.saveFindingPolicy(judged, store.getPath(), map("branch", "drop"), "drop", null, null, null);
+		assertThat(Files.readString(store.toPath().resolve("finding-policy.json"))).containsOnlyOnce("because");
+		assertThat(tool.saveFindingPolicy(judged, "", map("branch", "drop"), "drop", null, null, null)).containsEntry("skipped",
+				Boolean.TRUE);
+	}
+
+	private static Map<String, Object> map(Object... pairs) {
+		Map<String, Object> map = new LinkedHashMap<String, Object>();
+		for (int i = 0; i < pairs.length; i += 2) {
+			map.put((String) pairs[i], pairs[i + 1]);
+		}
+		return map;
 	}
 
 	private File resource(String name) throws URISyntaxException {

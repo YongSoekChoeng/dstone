@@ -42,6 +42,12 @@ public final class SuppressionWriter {
 
 	public static Map<String, Object> write(File groupFile, File decisionsFile, List<Finding> findings, File outputDir,
 			List<String> formats) throws IOException {
+		return write(groupFile, MAPPER.readTree(decisionsFile), findings, outputDir, formats);
+	}
+
+	/** 결정을 파일 대신 값({decisions: [...]})으로 받습니다. */
+	public static Map<String, Object> write(File groupFile, JsonNode decisions, List<Finding> findings, File outputDir,
+			List<String> formats) throws IOException {
 		if (formats == null || formats.isEmpty()) {
 			throw new IllegalArgumentException("formats가 비었습니다.");
 		}
@@ -49,7 +55,7 @@ public final class SuppressionWriter {
 		for (String name : formats) {
 			parts.add(SuppressionFormats.of(name));
 		}
-		Map<String, String> reasons = reasons(MAPPER.readTree(groupFile), MAPPER.readTree(decisionsFile));
+		Map<String, String> reasons = reasons(MAPPER.readTree(groupFile), decisions);
 
 		List<Suppression> chosen = new ArrayList<Suppression>();
 		List<Suppression> others = new ArrayList<Suppression>();

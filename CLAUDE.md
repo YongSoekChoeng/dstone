@@ -211,7 +211,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 | `ai-engine-test-data-write.md` | 동작 검증에 필요한 사례를 테스트 서버 연결에서 SQL로 직접 만드는 설계(2026-12-21, 드라이버 `WRITE`·`dbWrite`·Skill). 테스트 데이터·검증 재료를 고치기 전에 읽는다 |
 | `ai-engine-sm-screen-clarity-plan.md` | SM 화면의 단추를 필수·선택·드묾 셋으로 나누고 안내를 '지금 할 일' 카드 하나로 모으는 계획(2026-12-22, Opus 설계 · Sonnet 실행). SM 화면을 고치기 전에 읽는다 |
 | `ai-engine-document-source-plan.md` | SM 산출물을 원본(JSON)과 사람용 문서(원본에서 그림)로 나누는 설계와 실행 계획(2026-12-24, Opus 설계 · Sonnet 구현). 산출물 문서·그것을 읽는 step을 고치기 전, 이어서 할 때 먼저 읽는다 |
-| `ai-engine-finding-remediation-plan.md` | 검출 목록 일괄 조치 Workflow(2026-12-25, Opus 설계·점검 · Sonnet 구현, 작업 1~7 완료). AI·Tool 경계 기준, 입력 두 겹(SARIF/고정 형식), step 32개, Tool 패키지 `net.dstone.ai.tools.remediation`, 작업 항목. 이어서 할 때 14·15장부터 |
+| `ai-engine-finding-remediation-plan.md` | 검출 목록 일괄 조치 Workflow(2026-12-25, Opus 설계·점검 · Sonnet 구현, 1단계 작업 1~14 완료, 실제 LLM 1회 끝까지 DONE). AI·Tool 경계 기준, 입력 두 겹(SARIF/고정 형식), step 46개, Tool 패키지 `net.dstone.ai.tools.remediation`, 작업 항목. 이어서 할 때 14·15장부터 |
 | `ai-engine-speed-tuning-plan.md` | 속도 개선 계획(2026-12-23, Opus 계획 · Sonnet 실행): 측정 근거(LLM 93%, 출력 토큰·라운드 수가 좌우, 입력 크기는 무관, 동작 검증 순차 구간), 단계별 작업과 사용자 결정 항목. 이어서 할 때 먼저 읽는다 |
 
 현재 상태의 전체 설명은 `docs/05.dstone-ai-engine/14.definition-api-operations.html` (1부 개념·API 흐름, 2부 서브 모듈, 3부 정의 파일 레퍼런스·템플릿 10.4절, 4부 API·`application.yml`·운영). 구조를 처음 볼 때는 같은 폴더의 `00.index.html`(이해 가이드 00~17)부터.

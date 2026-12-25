@@ -1,0 +1,1073 @@
+################################################################################################################
+# 검출 목록 일괄 조치 Workflow입니다. 점검 도구가 낸 검출 목록(SARIF 등)을 묶어 판정하고, 승인받은 만큼 고쳐 보고서를 만듭니다.
+# 설계: .claude/docs/ai-engine-finding-remediation-plan.md
+#
+# 입력은 작업 폴더의 절대경로 하나입니다. 폴더 안에 둘 것:
+#   00.request.md   요청서(아래 '## 제목'과 표)
+#   scan/           점검 결과 파일
+# 만들어지는 것:
+#   dev-resources/  바뀐 파일(원본 루트 기준 상대경로 그대로)
+#   remediation/    검출 목록, 묶음, 판정, 레시피, 예외 설정, 보고서
+# 작업 폴더는 소스 루트 밖에 두어야 합니다(기준선과 확인 단계가 소스를 작업 사본으로 복사합니다).
+#
+# 요청서 칸
+#   ## 프로젝트ID, ## 가이드 문서 묶음, ## 소스 루트            필수
+#   ## 빌드 명령, ## 재점검 명령, ## 판정 저장 폴더             없어도 됩니다
+#   ## 값 목록   | 종류 | 값 | 표. 종류: 저장소, 라이브러리 폴더, 의존성 트리, 빌드 결과, 정책 파일, 예외 형식(필수)
+#   정책 파일은 고치지 않기로 한 것만 적습니다(여기 걸린 검출은 판정하지 않고 예외 설정에 남깁니다).
+#
+# step id는 한 번 정하면 바꾸지 않습니다. 설계의 step01~32(06·07·25·28은 아직 없음)에 더해, 준비 step을 step33부터 붙였습니다
+# (지운 번호는 다시 쓰지 않습니다). name 앞 번호가 흐름 순서입니다.
+################################################################################################################
+id: finding-remediation-workflow
+version: 1.0.0
+description: 점검 도구의 검출 목록을 묶어 판정하고, 승인받은 조치(예외 설정, 라이브러리 버전, 공통 부품, 레시피)를 적용해 컴파일·재점검까지 확인한다.
+input: string, 요청서(00.request.md)와 점검 결과(scan/)가 들어 있는 작업 폴더의 절대경로
+settings:
+  checkpoint: true
+  startTime:
+    save: now
+    format: yyyyMMdd-HHmm
+  maxIterations: 200
+  onError: STOP
+state:
+  now: "시작 시각(저장 폴더 이름에 씁니다)"
+  projectId: "요청서의 프로젝트ID"
+  guideBundle: "요청서의 가이드 문서 묶음 이름"
+  sourceRoot: "요청서의 소스 루트"
+  buildCommand: "요청서의 빌드 명령(없으면 빈 값)"
+  scanCommand: "요청서의 재점검 명령(없으면 빈 값)"
+  storeDir: "요청서의 판정 저장 폴더(없으면 빈 값)"
+  listRows: "요청서의 '값 목록' 표"
+  repositories: "배포 버전을 확인할 저장소 목록"
+  libDirs: "라이브러리 jar 폴더 목록"
+  dependencyFiles: "의존성 트리 파일 목록"
+  outputPaths: "빌드 결과 위치 목록"
+  policyFiles: "정책 파일 목록"
+  suppressionFormats: "예외 설정 형식 목록"
+  requestCheck: "요청서 확인 결과"
+  baseline: "기준선 확인 결과"
+  baselineApproval: "신뢰도 낮음 승인의 결정"
+  detected: "결과 파일 형식 알아보기 결과"
+  converted: "고정 형식 변환 요약"
+  convertCheck: "변환 확인 결과"
+  enriched: "사실 덧붙이기 요약"
+  merged: "중복 합치기 요약"
+  policyApplied: "정책 적용 요약"
+  grouped: "묶은 결과(judgeGroups: 판정할 묶음, policyGroups: 정책으로 정한 묶음)"
+  judgements: "묶음 판정 Agent의 반복별 결과"
+  judgeError: "묶음 판정이 실패한 사유"
+  fixedVerdicts: "판정 확인에서 다시 답한 판정"
+  verdictFixError: "판정을 다시 답하지 못한 사유"
+  judged: "판정을 붙이고 확인한 결과({route, feedback, verdicts, counts, lists, collected})"
+  openDecisions: "결정 필요 사항 목록(글)"
+  judgementDocument: "묶음 판정 문서"
+  groupApproval: "묶음 승인의 결정"
+  suppression: "예외 설정 쓰기 결과"
+  suppressionError: "예외 설정을 쓰지 못한 사유"
+  componentUpdate: "라이브러리 버전 바꾸기 결과"
+  componentError: "빌드 파일을 고치지 못한 사유"
+  commonFixes: "공통 부품 고치기의 반복별 결과"
+  commonError: "공통 부품 고치기가 실패한 사유"
+  recipeExists: "레시피로 고칠 묶음이 있는지 확인한 결과"
+  recipeWrites: "레시피 만들기 Agent의 답"
+  recipeError: "레시피 만들기가 실패한 사유"
+  sampleApply: "표본 적용의 반복별 결과"
+  sampleApplyError: "표본 적용이 실패한 사유"
+  sampleApplyCheck: "표본 적용 확인 결과"
+  sampleVerify: "표본 컴파일·재점검 결과"
+  fullApply: "전체 적용의 반복별 결과"
+  fullApplyError: "전체 적용이 실패한 사유"
+  fullVerify: "전체 컴파일·재점검 결과"
+  fullFixes: "전체 확인에서 고친 Agent의 답"
+  fullFixError: "전체 확인에서 고치지 못한 사유"
+  finalDiff: "원본과 견준 바뀐 줄"
+  review: "바뀐 줄 검토 결과"
+  reviewError: "바뀐 줄 검토가 실패한 사유"
+  report: "보고서 원본 쓰기 결과"
+  reportDocument: "보고서 문서"
+  stored: "판정·레시피 저장 결과"
+  storeError: "정책을 저장하지 못한 사유"
+  finalApproval: "최종 승인의 결정"
+
+steps:
+
+  # ===== 01 요청서 =====
+
+  - id: step01
+    name: 01-요청서 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/00.request.md
+      heading: 프로젝트ID
+    save: projectId
+    next: step33
+    onFailure: FAIL
+
+  - id: step33
+    name: 01-2-가이드 문서 묶음 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/00.request.md
+      heading: 가이드 문서 묶음
+    save: guideBundle
+    next: step34
+    onFailure: FAIL
+
+  - id: step34
+    name: 01-3-소스 루트 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/00.request.md
+      heading: 소스 루트
+    save: sourceRoot
+    next: step35
+    onFailure: FAIL
+
+  - id: step35
+    name: 01-4-빌드 명령 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/00.request.md
+      heading: 빌드 명령
+      optional: true
+    save: buildCommand
+    next: step36
+    onFailure: FAIL
+
+  - id: step36
+    name: 01-5-재점검 명령 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/00.request.md
+      heading: 재점검 명령
+      optional: true
+    save: scanCommand
+    next: step37
+    onFailure: FAIL
+
+  - id: step37
+    name: 01-6-판정 저장 폴더 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/00.request.md
+      heading: 판정 저장 폴더
+      optional: true
+    save: storeDir
+    next: step38
+    onFailure: FAIL
+
+  - id: step38
+    name: 01-7-값 목록 읽기
+    type: TOOL
+    tool: readMarkdownTable
+    with:
+      fileFullPath: ${input}/00.request.md
+      heading: 값 목록
+      columns: { kind: 종류, value: 값 }
+      optional: true
+    save: listRows
+    next: step39
+    onFailure: FAIL
+
+  - id: step39
+    name: 01-8-저장소 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.listRows}
+      where: { kind: 저장소 }
+      pick: value
+    save: repositories
+    next: step40
+    onFailure: FAIL
+
+  - id: step40
+    name: 01-9-라이브러리 폴더 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.listRows}
+      where: { kind: 라이브러리 폴더 }
+      pick: value
+    save: libDirs
+    next: step41
+    onFailure: FAIL
+
+  - id: step41
+    name: 01-10-의존성 트리 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.listRows}
+      where: { kind: 의존성 트리 }
+      pick: value
+    save: dependencyFiles
+    next: step42
+    onFailure: FAIL
+
+  - id: step42
+    name: 01-11-빌드 결과 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.listRows}
+      where: { kind: 빌드 결과 }
+      pick: value
+    save: outputPaths
+    next: step43
+    onFailure: FAIL
+
+  - id: step43
+    name: 01-12-정책 파일 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.listRows}
+      where: { kind: 정책 파일 }
+      pick: value
+    save: policyFiles
+    next: step44
+    onFailure: FAIL
+
+  - id: step44
+    name: 01-13-예외 형식 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.listRows}
+      where: { kind: 예외 형식 }
+      pick: value
+    save: suppressionFormats
+    next: step02
+    onFailure: FAIL
+
+  - id: step02
+    name: 02-요청서 확인
+    type: TOOL
+    tool: checkData
+    with:
+      rules:
+        - rule: notEmpty
+          list:
+            - { name: 프로젝트ID, value: "${state.projectId:}" }
+            - { name: 가이드 문서 묶음, value: "${state.guideBundle:}" }
+            - { name: 소스 루트, value: "${state.sourceRoot:}" }
+            - { name: 값 목록의 예외 형식, value: "${state.suppressionFormats:}" }
+          field: value
+          label: name
+          message: 요청서에 꼭 있어야 하는 칸이 비었습니다
+        - rule: filesExist
+          list: [ "${state.sourceRoot:}", "${input}/scan" ]
+          message: 폴더가 없습니다
+    save: requestCheck
+    routes:
+      ok: step03
+      problem: FAIL
+    onFailure: FAIL
+
+  # ===== 03 기준선 =====
+  - id: step03
+    name: 03-기준선 만들기
+    type: TOOL
+    tool: compileBaseline
+    with:
+      sourceRoot: ${state.sourceRoot}
+      outputDir: ${input}/remediation/baseline
+      buildCommand: ${state.buildCommand:}
+      outputPaths: ${state.outputPaths}
+    save: baseline
+    routes:
+      ok: step05
+      lowTrust: step04
+    onFailure: FAIL
+
+  - id: step04
+    name: 04-신뢰도 낮음 승인
+    type: APPROVAL
+    approval:
+      artifact: 기준선의 신뢰도가 낮습니다. 이대로 계속할지 정합니다.
+      approverRole: ARCHITECT
+      hints:
+        계속: 지금 기준선으로 계속합니다. 점검 결과와 조치 확인이 부정확할 수 있습니다.
+        중지: 이 실행을 끝냅니다. 빌드 명령이나 소스를 손본 뒤 다시 실행하세요.
+      notes:
+        빌드 결과의 상태: ${state.baseline.freshness:}
+        오류가 난 소스 비율: ${state.baseline.errorRatio:}
+        빌드 오류: ${state.baseline.buildErrors:}
+        상세: ${state.baseline.outputFile:}
+    save: baselineApproval
+    routes:
+      계속: step05
+      중지: STOP
+
+  # ===== 05 변환 =====
+  - id: step05
+    name: 05-결과 형식 알아보기
+    type: TOOL
+    tool: detectFindingFormat
+    with:
+      scanDir: ${input}/scan
+    save: detected
+    routes:
+      known: step08
+      unknown: FAIL   # 처음 보는 형식의 변환 규칙 초안(step06·07)은 다음 단계에서 넣습니다
+    onFailure: FAIL
+
+  - id: step08
+    name: 08-고정 형식으로 변환
+    type: TOOL
+    tool: convertFindings
+    with:
+      scanDir: ${input}/scan
+      outputFile: ${input}/remediation/findings.jsonl
+      sourceRoot: ${state.sourceRoot}
+    save: converted
+    next: step09
+    onFailure: FAIL
+
+  - id: step09
+    name: 09-변환 확인
+    type: TOOL
+    tool: checkData
+    with:
+      rules:
+        - rule: none
+          list: [ { count: "${state.converted.count}" } ]
+          where: { count: "0" }
+          message: 변환한 검출이 한 건도 없습니다
+        - rule: notEmpty
+          list: ${state.converted.files}
+          field: count
+          label: path
+          message: 검출 수를 알 수 없는 결과 파일이 있습니다
+    save: convertCheck
+    routes:
+      ok: step10
+      problem: FAIL
+    onFailure: FAIL
+
+  - id: step10
+    name: 10-사실 덧붙이기
+    type: TOOL
+    tool: enrichFindings
+    with:
+      inputFile: ${input}/remediation/findings.jsonl
+      outputFile: ${input}/remediation/enriched.jsonl
+      projectId: ${state.projectId}
+      sourceRoot: ${state.sourceRoot}
+      libDirs: ${state.libDirs}
+      dependencyFiles: ${state.dependencyFiles}
+    save: enriched
+    next: step11
+    onFailure: FAIL
+
+  - id: step11
+    name: 11-중복 합치기
+    type: TOOL
+    tool: mergeFindings
+    with:
+      inputFile: ${input}/remediation/enriched.jsonl
+      outputFile: ${input}/remediation/merged.jsonl
+    save: merged
+    next: step12
+    onFailure: FAIL
+
+  - id: step12
+    name: 12-정책·지난 판정 적용
+    type: TOOL
+    tool: applyFindingPolicy
+    with:
+      inputFile: ${input}/remediation/merged.jsonl
+      outputFile: ${input}/remediation/policy.jsonl
+      policyFiles: ${state.policyFiles}
+    save: policyApplied
+    next: step13
+    onFailure: FAIL
+
+  # 결과 요약은 state에 두지 않고 파일(groups.json)을 다음 step에서 필요한 칸만 골라 씁니다.
+  - id: step13
+    name: 13-패턴으로 묶기
+    type: TOOL
+    tool: groupFindings
+    with:
+      inputFile: ${input}/remediation/policy.jsonl
+      outputFile: ${input}/remediation/groups.json
+      keys: [ disposition, targetKind, fixUnit ]
+      sampleSize: 3
+      taggedFile: ${input}/remediation/tagged.jsonl
+      splitOnly: true
+    save: grouped
+    next: step14
+    onFailure: FAIL
+
+
+
+
+
+  # ===== 14 판정 =====
+  - id: step14
+    name: 14-묶음 판정
+    type: AGENT
+    agent: finding-judge-agent
+    clear: [ judgements, fixedVerdicts, judged ]
+    forEach: ${state.grouped.judgeGroups}
+    with:
+      project_id: ${state.projectId}
+      source_dir: ${state.sourceRoot}
+      guide_bundle: ${state.guideBundle}
+      findings_file: ${input}/remediation/tagged.jsonl
+      groups: [ "${item}" ]
+      instruction: ${arrival:}
+      history: ${decisions:}
+    saveEach: judgements
+    saveError: judgeError
+    next: step15
+    onFailure: step15
+
+
+
+  - id: step15
+    name: 15-판정 확인
+    type: TOOL
+    tool: applyJudgements
+    with:
+      groupFile: ${input}/remediation/groups.json
+      verdicts:
+        - ${state.judgements:}
+        - ${state.fixedVerdicts.verdicts:}
+      outputFile: ${input}/remediation/judged.json
+      presetField: key.disposition
+      preset: { branch: 걸러내기, reason: 정해 둔 정책이나 지난 판정에 해당 }
+      required: [ sampleId, evidence, direction ]
+      requiredWhen:
+        - { where: { branch: 걸러내기 }, fields: [ reason, match.rule ] }
+      sampleField: sampleId
+      countBy: branch
+      collect: questions
+      lists:
+        common: { branch: 공통 조치, key.targetKind: source }
+        recipe: { branch: 기계적 변환, needsRecipe: true, key.targetKind: source }
+    save: judged
+    next: step16
+    onFailure: FAIL
+    fix:
+      name: 15-2-판정 다시 답하기
+      agent: finding-judge-agent
+      with:
+        project_id: ${state.projectId}
+        source_dir: ${state.sourceRoot}
+        guide_bundle: ${state.guideBundle}
+        findings_file: ${input}/remediation/tagged.jsonl
+        groups: ${state.grouped.judgeGroups}
+        previous: ${state.judged.verdicts}
+        check_problems: ${state.judged.feedback}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: fixedVerdicts
+      saveError: verdictFixError
+
+
+
+
+  - id: step16
+    name: 16-결정 필요 사항 정리
+    type: TOOL
+    tool: syncDecisions
+    with:
+      filePath: ${input}/remediation/judgement.md
+      ledgerPath: ${input}/remediation/decisions.json
+      heading: 결정 필요 사항
+      confirmedHeading: 확정한 결정
+      items: ${state.judged.collected:}
+      history: ${decisions:}
+      aboutPattern: '\((G\d+)\)'
+    save: openDecisions
+    next: step54
+    onFailure: step54
+
+  - id: step54
+    name: 16-2-판정 문서 그리기
+    type: TOOL
+    tool: renderTemplate
+    with:
+      data:
+        decisions: ${state.openDecisions:}
+      sources:
+        all: ${input}/remediation/judged.json
+      filters:
+        - { list: all.groups, whereNot: { preset: true }, outField: all.judged }
+        - { list: all.groups, where: { preset: true }, outField: all.policy }
+      outputFile: ${input}/remediation/judgement.md
+      template: |
+        # 묶음 판정
+
+        ## 판정한 묶음
+        | 묶음 | 대상 | 건수 | 갈래 | 동작 변화 | 조치 방향 | 근거 |
+        |---|---|---|---|---|---|---|
+        {{#all.judged}}
+        | {{id}} | {{key.fixUnit}} | {{count}} | {{branch}} | {{behaviorChange}} | {{direction}} | {{evidence}} |
+        {{/all.judged}}
+
+        ## 정책으로 이미 정한 묶음
+        {{#all.policy}}
+        - {{id}} {{key.fixUnit}}: {{count}}건 ({{key.disposition}})
+        {{/all.policy}}
+        {{^all.policy}}
+        없음
+        {{/all.policy}}
+
+        ## 결정 필요 사항
+        {{{decisions}}}
+    save: judgementDocument
+    next: step17
+    onFailure: step17
+
+  - id: step17
+    name: 17-묶음 승인
+    type: APPROVAL
+    approval:
+      artifact: 묶음 판정(judgement.md)을 확인합니다. 승인한 판정대로 예외 설정을 쓰고 코드를 고칩니다.
+      approverRole: ARCHITECT
+      hints:
+        조치 진행: 판정대로 진행합니다. 결정 필요 사항에 답이 있으면 의견에 "[D-01] 질문 ==>> 답" 모양으로 적으세요. 동작이 달라질 수 있는 레시피는 전체에 적용하지 않습니다.
+        다시 판정: 의견을 반영해 묶음 판정을 다시 합니다. 어느 묶음이 왜 틀렸는지 적어 주세요.
+        중지: 이 실행을 끝냅니다. 지금까지 만든 문서는 작업 폴더에 남습니다.
+      notes:
+        판정: ${state.judgementDocument:}
+        판정 확인에서 남은 문제: ${state.judged.feedback:}
+        판정하지 못한 묶음의 사유: ${state.judgeError:}
+    save: groupApproval
+    routes:
+      조치 진행: step55
+      다시 판정: step14
+      중지: STOP
+
+  - id: step55
+    name: 17-2-승인에서 답한 결정 반영
+    type: TOOL
+    tool: syncDecisions
+    with:
+      filePath: ${input}/remediation/judgement.md
+      ledgerPath: ${input}/remediation/decisions.json
+      heading: 결정 필요 사항
+      confirmedHeading: 확정한 결정
+      items: ${state.judged.collected:}
+      history: ${decisions:}
+      aboutPattern: '\((G\d+)\)'
+    save: openDecisions
+    next: step18
+    onFailure: step18
+
+  # ===== 18 걸러내기 =====
+
+
+
+  - id: step18
+    name: 18-예외 설정 쓰기
+    type: TOOL
+    tool: writeSuppressions
+    with:
+      groupFile: ${input}/remediation/judged.json
+      where: { branch: 걸러내기 }
+      findingsFile: ${input}/remediation/tagged.jsonl
+      outputDir: ${input}/remediation/suppressions
+      formats: ${state.suppressionFormats}
+    save: suppression
+    saveError: suppressionError
+    next: step19
+    onFailure: step19
+
+  # ===== 19 라이브러리 =====
+
+
+
+
+  - id: step19
+    name: 19-라이브러리 버전 바꾸기
+    type: TOOL
+    tool: updateBuildVersions
+    with:
+      groupFile: ${input}/remediation/judged.json
+      where: { branch: 공통 조치, key.targetKind: component }
+      findingsFile: ${input}/remediation/tagged.jsonl
+      sourceRoot: ${state.sourceRoot}
+      overlayDir: ${input}/dev-resources
+      dependencyFiles: ${state.dependencyFiles}
+      repositories: ${state.repositories}
+    save: componentUpdate
+    saveError: componentError
+    next: step20
+    onFailure: step20
+
+  # ===== 20 공통 부품 =====
+
+  - id: step20
+    name: 20-공통 부품 고치기
+    type: AGENT
+    agent: finding-fix-agent
+    forEach: ${state.judged.lists.common}
+    sequential: true   # 같은 파일을 두 묶음이 고칠 수 있어 하나씩 합니다
+    with:
+      project_id: ${state.projectId}
+      source_dir: ${state.sourceRoot}
+      guide_bundle: ${state.guideBundle}
+      findings_file: ${input}/remediation/tagged.jsonl
+      overlay_dir: ${input}/dev-resources
+      groups: [ "${item}" ]
+      instruction: ${arrival:}
+      history: ${decisions:}
+    saveEach: commonFixes
+    saveError: commonError
+    next: step65
+    onFailure: step65
+
+  # ===== 21~24 레시피 =====
+
+  - id: step65
+    name: 21-레시피 묶음이 있는지 확인
+    type: TOOL
+    tool: checkData
+    with:
+      rules:
+        - rule: none
+          list: ${state.judged.lists.recipe}
+          label: id
+          message: 레시피로 고칠 묶음
+    save: recipeExists
+    routes:
+      ok: step26
+      problem: step21
+    onFailure: FAIL
+
+  - id: step21
+    name: 21-2-레시피 만들기
+    type: AGENT
+    agent: finding-recipe-agent
+    forEach: ${state.judged.lists.recipe}
+    with:
+      project_id: ${state.projectId}
+      source_dir: ${state.sourceRoot}
+      guide_bundle: ${state.guideBundle}
+      findings_file: ${input}/remediation/tagged.jsonl
+      recipe_dir: ${input}/remediation/recipes
+      store_dir: ${state.storeDir:}
+      groups: [ "${item}" ]
+      instruction: ${arrival:}
+      history: ${decisions:}
+    saveEach: recipeWrites
+    saveError: recipeError
+    next: step66
+    onFailure: step66
+
+  # 표본은 매번 새로 만듭니다: 지난 표본을 지우고, 지금까지 바뀐 파일(dev-resources) 위에 표본만 적용합니다.
+  - id: step66
+    name: 22-표본 사본 지우기
+    type: TOOL
+    tool: deleteDir
+    with:
+      fileFullPath: ${input}/remediation/sample
+    next: step22
+    onFailure: step22
+
+
+
+
+  - id: step22
+    name: 22-2-표본에 적용
+    type: TOOL
+    tool: applyRecipe
+    forEach: ${state.judged.lists.recipe}
+    sequential: true
+    with:
+      recipeFile: ${input}/remediation/recipes/${item.id}.yml
+      findingsFile: ${input}/remediation/tagged.jsonl
+      sourceRoot: ${state.sourceRoot}
+      baseOverlayDir: ${input}/dev-resources
+      overlayDir: ${input}/remediation/sample
+      mode: sample
+      outputFile: ${input}/remediation/recipes/${item.id}.sample.json
+      libDirs: ${state.libDirs}
+      groupFile: ${input}/remediation/judged.json
+    saveEach: sampleApply
+    saveError: sampleApplyError
+    next: step70
+    onFailure: step70
+
+  - id: step70
+    name: 22-3-표본 적용 확인
+    type: TOOL
+    tool: checkData
+    with:
+      rules:
+        - rule: none
+          list: ${state.sampleApply}
+          where: { success: false }
+          label: item.id
+          message: 레시피를 적용하지 못한 묶음
+        - rule: none
+          list: ${state.sampleApply}
+          where: { success: true, result.recipeFailed: true }
+          label: item.id
+          message: 레시피 파일을 읽지 못한 묶음
+        - rule: none
+          list: ${state.sampleApply}
+          where: { success: true, result.recipeFailed: false, result.noRecipe: false, result.fixed: 0 }
+          label: item.id
+          message: 표본에서 한 곳도 고치지 못한 묶음
+    save: sampleApplyCheck
+    next: step23
+    onFailure: step23
+    fix:
+      name: 22-4-레시피 고치기
+      agent: finding-recipe-agent
+      with:
+        project_id: ${state.projectId}
+        source_dir: ${state.sourceRoot}
+        guide_bundle: ${state.guideBundle}
+        findings_file: ${input}/remediation/tagged.jsonl
+        recipe_dir: ${input}/remediation/recipes
+        groups: ${state.judged.lists.recipe}
+        problems:
+          check: ${state.sampleApplyCheck.feedback}
+          results: ${state.sampleApply}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: recipeWrites
+      saveError: recipeError
+      recheck: step66
+
+  - id: step23
+    name: 23-표본 확인
+    type: TOOL
+    tool: verifyChanges
+    with:
+      sourceRoot: ${state.sourceRoot}
+      baseOverlayDir: ${input}/dev-resources
+      overlayDir: ${input}/remediation/sample
+      outputDir: ${input}/remediation/verify-sample
+      beforeFile: ${input}/remediation/tagged.jsonl
+      buildCommand: ${state.buildCommand:}
+      scanCommand: ${state.scanCommand:}
+    save: sampleVerify
+    routes:
+      ok: step24
+      problem: step26   # 고친 뒤에도 걸리면 레시피를 전체에 적용하지 않습니다
+    onFailure: step26
+    fix:
+      name: 23-2-레시피 고치기
+      agent: finding-recipe-agent
+      with:
+        project_id: ${state.projectId}
+        source_dir: ${state.sourceRoot}
+        guide_bundle: ${state.guideBundle}
+        findings_file: ${input}/remediation/tagged.jsonl
+        recipe_dir: ${input}/remediation/recipes
+        groups: ${state.judged.lists.recipe}
+        problems: ${state.sampleVerify}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: recipeWrites
+      saveError: recipeError
+      recheck: step66
+
+  # 동작이 달라질 수 있는 묶음(판정이나 레시피의 표시)은 표본까지만 하고 전체에는 적용하지 않습니다(Tool이 건너뜁니다).
+
+
+
+  - id: step24
+    name: 24-전체에 적용
+    type: TOOL
+    tool: applyRecipe
+    forEach: ${state.judged.lists.recipe}
+    sequential: true
+    with:
+      recipeFile: ${input}/remediation/recipes/${item.id}.yml
+      findingsFile: ${input}/remediation/tagged.jsonl
+      sourceRoot: ${state.sourceRoot}
+      overlayDir: ${input}/dev-resources
+      mode: all
+      outputFile: ${input}/remediation/recipes/${item.id}.all.json
+      libDirs: ${state.libDirs}
+      groupFile: ${input}/remediation/judged.json
+      holdWhere: { behaviorChange: true }
+      holdMarks: [ behaviorChange ]
+    saveEach: fullApply
+    saveError: fullApplyError
+    next: step26
+    onFailure: step26
+
+  # ===== 26~27 확인 =====
+
+  - id: step26
+    name: 26-전체 컴파일·재점검
+    type: TOOL
+    tool: verifyChanges
+    with:
+      sourceRoot: ${state.sourceRoot}
+      overlayDir: ${input}/dev-resources
+      outputDir: ${input}/remediation/verify
+      beforeFile: ${input}/remediation/tagged.jsonl
+      buildCommand: ${state.buildCommand:}
+      scanCommand: ${state.scanCommand:}
+    save: fullVerify
+    routes:
+      ok: step73
+      problem: step73   # 남은 문제는 보고서와 최종 승인에서 사람이 봅니다
+    onFailure: step73
+    fix:
+      name: 26-2-걸린 곳 고치기
+      agent: finding-fix-agent
+      with:
+        project_id: ${state.projectId}
+        source_dir: ${state.sourceRoot}
+        guide_bundle: ${state.guideBundle}
+        findings_file: ${input}/remediation/tagged.jsonl
+        overlay_dir: ${input}/dev-resources
+        groups:
+          - ${state.judged.lists.common:}
+          - ${state.judged.lists.recipe:}
+        problems: ${state.fullVerify}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: fullFixes
+      saveError: fullFixError
+
+  - id: step73
+    name: 27-바뀐 줄 모으기
+    type: TOOL
+    tool: overlayDiff
+    with:
+      baseDir: ${state.sourceRoot}
+      overlayDir: ${input}/dev-resources
+    save: finalDiff
+    routes:
+      changed: step27
+      unchanged: step29
+    onFailure: step29
+
+  - id: step27
+    name: 27-2-바뀐 줄 검토
+    type: AGENT
+    agent: finding-review-agent
+    with:
+      project_id: ${state.projectId}
+      source_dir: ${state.sourceRoot}
+      overlay_dir: ${input}/dev-resources
+      groups:
+        - ${state.judged.lists.common:}
+        - ${state.judged.lists.recipe:}
+      changed: ${state.finalDiff.changed}
+      diff: ${state.finalDiff.diff}
+    save: review
+    saveError: reviewError
+    next: step29
+    onFailure: step29
+
+  # ===== 29~31 보고와 저장 =====
+  - id: step29
+    name: 29-보고서 원본 쓰기
+    type: TOOL
+    tool: writeJson
+    with:
+      filePath: ${input}/remediation/report.json
+      data:
+        projectId: ${state.projectId}
+        sourceRoot: ${state.sourceRoot}
+        baseline: ${state.baseline:}
+        converted: ${state.converted:}
+        decisions: ${state.openDecisions:}
+        suppression: ${state.suppression:}
+        component: ${state.componentUpdate:}
+        common: ${state.commonFixes:}
+        sampleApply: ${state.sampleApply:}
+        sampleVerify: ${state.sampleVerify:}
+        fullApply: ${state.fullApply:}
+        verify: ${state.fullVerify:}
+        review: ${state.review:}
+        errors:
+          - { name: 묶음 판정, message: "${state.judgeError:}" }
+          - { name: 예외 설정, message: "${state.suppressionError:}" }
+          - { name: 라이브러리 버전, message: "${state.componentError:}" }
+          - { name: 공통 부품, message: "${state.commonError:}" }
+          - { name: 레시피 만들기, message: "${state.recipeError:}" }
+          - { name: 표본 적용, message: "${state.sampleApplyError:}" }
+          - { name: 전체 적용, message: "${state.fullApplyError:}" }
+          - { name: 걸린 곳 고치기, message: "${state.fullFixError:}" }
+          - { name: 바뀐 줄 검토, message: "${state.reviewError:}" }
+    save: report
+    next: step30
+    onFailure: FAIL
+
+  - id: step30
+    name: 30-보고서 문서 그리기
+    type: TOOL
+    tool: renderTemplate
+    with:
+      data: { title: 검출 목록 일괄 조치 보고서 }
+      sources:
+        report: ${input}/remediation/report.json
+        judged: ${input}/remediation/judged.json
+      counts:
+        - { list: report.judged, field: branch, values: [ 걸러내기, 공통 조치, 기계적 변환, 개별 판단, 사람 조치 ], outField: report.byBranch }
+      filters:
+        - { list: judged.groups, whereNot: { preset: true }, outField: report.judged }
+        - { list: judged.groups, where: { branch: 개별 판단 }, outField: report.individual }
+        - { list: judged.groups, where: { branch: 사람 조치 }, outField: report.human }
+        - { list: report.fullApply, where: { result.held: true }, outField: report.held }
+        - { list: report.fullApply, whereNot: { result.held: true }, outField: report.applied }
+        - { list: report.errors, whereNot: { message: "" }, outField: report.failed }
+      outputFile: ${input}/remediation/report.md
+      template: |
+        # {{title}}
+        {{#report}}
+
+        - 프로젝트ID: {{projectId}}
+        - 소스 루트: {{sourceRoot}}
+        - 점검 결과: {{converted.count}}건
+        - 기준선: {{baseline.freshness}} (오류 비율 {{baseline.errorRatio}})
+
+        ## 판정 요약
+        | 갈래 | 묶음 수 |
+        |---|---|
+        | 걸러내기 | {{byBranch.by.걸러내기}} |
+        | 공통 조치 | {{byBranch.by.공통 조치}} |
+        | 기계적 변환 | {{byBranch.by.기계적 변환}} |
+        | 개별 판단 | {{byBranch.by.개별 판단}} |
+        | 사람 조치 | {{byBranch.by.사람 조치}} |
+
+        ## 예외 설정
+        거른 검출: {{suppression.suppressedFindings}}건
+        {{#suppression.files}}
+        - {{format}}: {{file}} (항목 {{entries}}, 함께 걸리는 건 {{collateral}})
+        {{/suppression.files}}
+
+        ## 라이브러리 버전
+        {{^component.updated}}
+        빌드 파일에서 버전을 바꾼 라이브러리는 없습니다.
+        {{/component.updated}}
+        {{#component.updated}}
+        - {{component}}: {{from}} → {{to}}
+        {{/component.updated}}
+        {{#component.jarReplace}}
+        - 직접 바꿔야 하는 jar: {{component}} {{from}} → {{to}}
+        {{/component.jarReplace}}
+        {{#component.skipped}}
+        - 올리지 않음: {{component}} ({{reason}})
+        {{/component.skipped}}
+
+        ## 공통 부품
+        {{#common}}
+        {{#result.changes}}
+        - {{.}}
+        {{/result.changes}}
+        {{#result.unresolved}}
+        - 남음: {{.}}
+        {{/result.unresolved}}
+        {{/common}}
+
+        ## 레시피
+        {{#applied}}
+        - {{item.id}}: 고침 {{result.fixed}}, 건너뜀 {{result.skipped}}, 못 고침 {{result.failed}}{{#result.noRecipe}} (레시피로 고칠 수 없음 — 남은 일로 넘김){{/result.noRecipe}}{{#result.message}} ({{result.message}}){{/result.message}}
+        {{/applied}}
+        {{^applied}}
+        전체에 적용한 레시피가 없습니다.
+        {{/applied}}
+        {{#held}}
+        - 동작이 달라질 수 있어 전체에 적용하지 않음: {{item.id}} {{item.key.fixUnit}} ({{item.count}}건)
+        {{/held}}
+
+        ## 컴파일·재점검
+        - 빌드 성공: {{verify.buildPassed}}
+        - 사라짐 {{verify.gone}}, 남음 {{verify.remain}}, 새로 생김 {{verify.added}}
+        {{#verify.notes}}
+        - {{.}}
+        {{/verify.notes}}
+
+        ## 바뀐 줄 검토
+        {{review.summary}}
+        {{#review.notes}}
+        - {{kind}} {{file}}: {{detail}}
+        {{/review.notes}}
+
+        ## 남은 일
+        {{#individual}}
+        - 개별 판단 {{id}} {{key.fixUnit}} ({{count}}건): {{direction}}
+        {{/individual}}
+        {{#human}}
+        - 사람 조치 {{id}} {{key.fixUnit}} ({{count}}건): {{direction}}
+        {{/human}}
+        {{^individual}}
+        {{^human}}
+        개별 판단이나 사람 조치로 남긴 묶음은 없습니다.
+        {{/human}}
+        {{/individual}}
+
+        ## 결정 필요 사항
+        {{{decisions}}}
+
+        ## 실행 중 실패
+        {{#failed}}
+        - {{name}}: {{message}}
+        {{/failed}}
+        {{^failed}}
+        없음
+        {{/failed}}
+        {{/report}}
+    save: reportDocument
+    next: step31
+    onFailure: step31
+
+
+
+
+
+
+
+  - id: step31
+    name: 31-판정·레시피 저장
+    type: TOOL
+    tool: saveFindingPolicy
+    with:
+      judgedFile: ${input}/remediation/judged.json
+      storeDir: ${state.storeDir:}
+      where: { branch: 걸러내기 }
+      disposition: 걸러내기
+      recipeDir: ${input}/remediation/recipes
+      recipeSubfolder: ${state.now}
+    save: stored
+    saveError: storeError
+    next: step32
+    onFailure: step32
+
+
+  - id: step32
+    name: 32-최종 승인
+    type: APPROVAL
+    approval:
+      artifact: 바뀐 파일(dev-resources)과 보고서(remediation/report.md)를 확인하고 원본에 반영할지 정합니다.
+      approverRole: ARCHITECT
+      hints:
+        승인: 결과를 확정합니다. 원본 반영은 내려받기 화면에서 직접 합니다.
+        중지: 결과를 반영하지 않고 끝냅니다.
+      notes:
+        보고서: ${state.reportDocument:}
+      deliverable:
+        dir: ${input}/dev-resources
+        baseDir: ${state.sourceRoot}
+        documentDir: ${input}/remediation
+        key: ${state.projectId}
+    save: finalApproval
+    routes:
+      승인: END
+      중지: STOP

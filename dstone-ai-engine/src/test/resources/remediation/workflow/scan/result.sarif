@@ -1,0 +1,225 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "scanner-a",
+          "version": "1.0",
+          "rules": []
+        }
+      },
+      "results": [
+        {
+          "ruleId": "RULE_NOTE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_NOTE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 27
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_NOTE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_NOTE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 29
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_NOTE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_NOTE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 31
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_NOTE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_NOTE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 33
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_TRACE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_TRACE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_TRACE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_TRACE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_TRACE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_TRACE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_SHARED",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_SHARED"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_SHARED",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_SHARED"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 23
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_COMPARE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_COMPARE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_ECHO",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_ECHO"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

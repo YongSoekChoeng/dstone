@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>com.example</groupId>
+  <artifactId>lib-c</artifactId>
+  <versioning>
+    <versions>
+      <version>1.0.0</version>
+      <version>1.0.2-alpha</version>
+      <version>1.0.2-beta2</version>
+      <version>1.0.3</version>
+    </versions>
+  </versioning>
+</metadata>

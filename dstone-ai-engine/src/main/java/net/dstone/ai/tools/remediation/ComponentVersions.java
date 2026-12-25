@@ -105,6 +105,16 @@ public final class ComponentVersions {
 		return "sp".equals(part) ? 1 : 0;
 	}
 
+	/** 정식판보다 앞선 시험판(alpha, beta, m, rc, snapshot 따위)인지 */
+	public static boolean preRelease(String version) {
+		for (String part : parts(version)) {
+			if (EARLY.contains(part)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** 앞의 숫자(major). 숫자가 없으면 빈 글자입니다. */
 	public static String major(String version) {
 		List<String> parts = parts(version);

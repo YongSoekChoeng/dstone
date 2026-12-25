@@ -1,0 +1,182 @@
+package net.dstone.ai.tools.remediation;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * <pre>
+ * 묶음 판정 목록을 묶음 파일에 붙여 쓰고, 판정이 제대로 되었는지 검사합니다.
+ * 어떤 칸에 어떤 값이 와야 하는지는 부르는 쪽이 인자로 정합니다.
+ * </pre>
+ */
+final class GroupJudgement {
+
+	/** 부르는 쪽이 정하는 것 */
+	static final class Options {
+		String presetField;
+		Map<String, Object> preset;
+		List<String> required;
+		List<Map<String, Object>> requiredWhen;
+		String sampleField;
+		String countBy;
+		Map<String, Object> lists;
+		String collect;
+	}
+
+	private GroupJudgement() {
+	}
+
+	@SuppressWarnings("unchecked")
+	static Map<String, Object> apply(File groupFile, Object answers, File outputFile, Options options) throws IOException {
+		Map<String, Object> document = GroupDocument.read(groupFile);
+		// 같은 id의 판정이 여럿이면 뒤의 것(다시 답한 것)을 씁니다.
+		Map<String, Map<String, Object>> verdicts = new LinkedHashMap<String, Map<String, Object>>();
+		flatten(answers, verdicts);
+
+		List<String> problems = new ArrayList<String>();
+		List<String> missing = new ArrayList<String>();
+		List<Map<String, Object>> judged = new ArrayList<Map<String, Object>>();
+		List<Map<String, Object>> all = new ArrayList<Map<String, Object>>();
+		List<String> ids = new ArrayList<String>();
+		for (Map<String, Object> group : GroupDocument.groups(document)) {
+			Map<String, Object> merged = new LinkedHashMap<String, Object>(group);
+			String id = String.valueOf(group.get("id"));
+			all.add(merged);
+			if (options.presetField != null && !GroupDocument.isEmpty(GroupDocument.get(group, options.presetField))) {
+				if (options.preset != null) {
+					merged.putAll(options.preset);
+				}
+				merged.put("preset", Boolean.TRUE);
+				continue;
+			}
+			ids.add(id);
+			Map<String, Object> verdict = verdicts.get(id);
+			if (verdict == null) {
+				missing.add(id);
+				continue;
+			}
+			check(group, verdict, options, problems);
+			for (Map.Entry<String, Object> entry : verdict.entrySet()) {
+				if (!"id".equals(entry.getKey())) {
+					merged.put(entry.getKey(), entry.getValue());
+				}
+			}
+			judged.add(merged);
+		}
+		if (!missing.isEmpty()) {
+			problems.add(0, "판정이 없는 묶음이 있습니다: " + String.join(", ", missing));
+		}
+		for (String id : verdicts.keySet()) {
+			if (!ids.contains(id)) {
+				problems.add("판정할 묶음에 없는 id입니다: " + id);
+			}
+		}
+		document.put("groups", all);
+		GroupDocument.write(outputFile, document);
+
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("route", problems.isEmpty() ? "ok" : "problem");
+		result.put("problems", problems);
+		result.put("feedback", String.join("\n", problems));
+		result.put("missing", missing);
+		result.put("outputFile", outputFile.getPath());
+		result.put("verdicts", new ArrayList<Object>(verdicts.values()));
+		if (options.countBy != null) {
+			Map<String, Integer> counts = new TreeMap<String, Integer>();
+			for (Map<String, Object> group : judged) {
+				String value = String.valueOf(GroupDocument.get(group, options.countBy));
+				Integer count = counts.get(value);
+				counts.put(value, count == null ? 1 : count + 1);
+			}
+			result.put("counts", counts);
+		}
+		Map<String, Object> lists = new LinkedHashMap<String, Object>();
+		if (options.lists != null) {
+			for (Map.Entry<String, Object> entry : options.lists.entrySet()) {
+				List<Object> items = new ArrayList<Object>();
+				for (Map<String, Object> group : GroupDocument.select(judged, (Map<String, Object>) entry.getValue())) {
+					items.add(GroupDocument.brief(group));
+				}
+				lists.put(entry.getKey(), items);
+			}
+		}
+		result.put("lists", lists);
+		List<Object> collected = new ArrayList<Object>();
+		if (options.collect != null) {
+			for (Map<String, Object> group : judged) {
+				Object value = group.get(options.collect);
+				if (value instanceof List) {
+					collected.addAll((List<Object>) value);
+				}
+			}
+		}
+		result.put("collected", collected);
+		return result;
+	}
+
+	/** 판정 목록, forEach 기록({success, result}), Agent 답({verdicts})이 섞여 와도 판정만 모읍니다. */
+	@SuppressWarnings("unchecked")
+	private static void flatten(Object value, Map<String, Map<String, Object>> verdicts) {
+		if (value instanceof List) {
+			for (Object item : (List<?>) value) {
+				flatten(item, verdicts);
+			}
+		} else if (value instanceof Map) {
+			Map<String, Object> map = (Map<String, Object>) value;
+			if (map.containsKey("success")) {
+				if (Boolean.TRUE.equals(map.get("success"))) {
+					flatten(map.get("result"), verdicts);
+				}
+			} else if (map.containsKey("verdicts")) {
+				flatten(map.get("verdicts"), verdicts);
+			} else if (map.get("id") != null) {
+				verdicts.put(String.valueOf(map.get("id")), map);
+			}
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static void check(Map<String, Object> group, Map<String, Object> verdict, Options options, List<String> problems) {
+		Object id = group.get("id");
+		if (options.required != null) {
+			for (String field : options.required) {
+				if (GroupDocument.isEmpty(GroupDocument.get(verdict, field))) {
+					problems.add(id + ": " + field + " 칸이 비었습니다");
+				}
+			}
+		}
+		if (options.requiredWhen != null) {
+			for (Map<String, Object> rule : options.requiredWhen) {
+				List<Map<String, Object>> one = new ArrayList<Map<String, Object>>();
+				one.add(verdict);
+				if (GroupDocument.select(one, (Map<String, Object>) rule.get("where")).isEmpty()) {
+					continue;
+				}
+				for (Object field : (List<?>) rule.get("fields")) {
+					if (GroupDocument.isEmpty(GroupDocument.get(verdict, String.valueOf(field)))) {
+						problems.add(id + ": " + field + " 칸이 비었습니다");
+					}
+				}
+			}
+		}
+		Object sample = options.sampleField == null ? null : GroupDocument.get(verdict, options.sampleField);
+		if (!GroupDocument.isEmpty(sample)) {
+			List<String> samples = new ArrayList<String>();
+			Object list = group.get("samples");
+			if (list instanceof List) {
+				for (Object item : (List<?>) list) {
+					samples.add(String.valueOf(GroupDocument.get(item, "id")));
+				}
+			}
+			if (!samples.contains(String.valueOf(sample))) {
+				problems.add(id + ": " + options.sampleField + " 값이 이 묶음의 표본에 없습니다: " + sample);
+			}
+		}
+	}
+
+}

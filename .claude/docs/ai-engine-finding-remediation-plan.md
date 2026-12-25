@@ -370,12 +370,13 @@ Agent 프롬프트에 규칙·도구·프레임워크 이름을 넣지 않습니
 6. 기준선 빌드가 불완전한 앱: step04 승인에서 계속/멈춤을 사람이 고름(설계에 반영)
 7. 실행 메뉴: 관리자 > Workflow 테스트(12-24 초안, 그렇게 진행)
 
-## 14. 다음에 이어서 할 것 (12-25 오후)
-1. 15장 진행 기록을 먼저 읽는다. 작업 1~7은 끝났고, 작업 8은 마무리만 남았다.
-2. 구현은 Sonnet이 하고, 묶음이 끝날 때마다 Opus가 점검한다(시험 재실행, 람다·앱 이름·규칙 이름 하드코딩 확인, 설계와 달라진 점 검토).
-3. 작업 8 마무리 → 9 → 10 → 11·12 → 13(실제 LLM, 시작 전 사용자에게 알림) → 14 순서로 진행한다.
-4. 설계와 다른 판단이 필요하면(Tool 경계, 클래스 나누기, 형식 칸) 멋대로 바꾸지 말고 이 문서의 해당 절과 함께 사용자에게 묻는다.
-5. 작업이 모두 끝나면 이 작업의 파일만 경로를 지정해 커밋·푸시한다(같은 작업 트리를 다른 세션이 쓰고 있다).
+## 14. 다음에 이어서 할 것 (12-25 저녁 기준)
+1단계(작업 1~14)는 끝났다. 남은 것과 권하는 순서:
+1. **재점검 실측:** 점검 도구가 있는 곳에서 `## 재점검 명령`을 주고 한 번 돌려 `verifyChanges`의 사라짐/남음/새로 생김을 실제로 센다(지금까지는 단위 시험만).
+2. **Agent 관찰 3건 확인(15장 작업 13):** 판정 갈래가 실행마다 한두 묶음 다름, 레시피의 `null` 동작 변화를 표시하지 않음, 결정 필요 사항의 버전 문구. 고치기 전에 `ai-engine-agent-principles.md`대로 실패를 분류하고, 같은 입력으로 다시 돌려 본다(경제적으로).
+3. **사용자 판단 필요:** 판정의 `behaviorChange`를 라이브러리 올림(step19)에도 적용할지(지금은 레시피의 전체 적용만 막음). 판정 결과 열린 결정이 있을 때 라이브러리 올림을 멈출지.
+4. **2단계:** 처음 보는 형식(step06·07), 개별 수정(step25), XML·화면 언어 부품, 테스트 서버 확인(step28). 화면 언어 레시피는 지금 `noRecipe`로 '남은 일'에 간다.
+5. 요청서 칸 12개를 한 번에 읽는 범용 Tool이 생기면 요청서 읽기 step을 줄인다.
 
 ## 15. 진행 기록
 
@@ -389,12 +390,40 @@ Agent 프롬프트에 규칙·도구·프레임워크 이름을 넣지 않습니
 - **설계와 달라진 인자:** `mergeFindings(shapeFile)`, `groupFindings(taggedFile)`, `writeSuppressions(findingsFile)`, `updateBuildVersions(findingsFile, allowMajor=false, dependencyFiles)`, `enrichFindings(dependencyFiles, commonCallers=5)`. 결정 파일 형식은 `{decisions:[{groupId|groupKey, disposition, suppress, reason}]}`.
 - **새 클래스(9장 외):** `FindingConvert`, `SourceIndex`, `FindingShape`, `FindingMembers`, `Glob`, `BuildFiles`, `ComponentFacts`, `SourceFacts`, `KnowledgeSource`, `DependencyTree`, `XmlText`(dstone-common에 안전한 XML 도구가 없어 글자 위치만 찾는 작은 도구), `recipe.Suppression*`.
 
-### 작업 8 남은 것 (바로 다음)
-1. `/app/dstone/temp/rem-test/app`을 새 폴더로 복사하고 `/app/dstone/temp/rem-test/overlay/`를 덮어쓴다(원본 앱 폴더는 건드리지 않는다).
-2. 그 사본에서 `mvn package`(올린 버전이 `~/.m2`에 없을 수 있어 `-o` 없이).
-3. jar의 `BOOT-INF/lib`과 `frontend`의 package.json·lock을 `ZZ.Reports/<앱>/20261225-upd/dependency-check/input/`에 두고, `20261225-sup/dependency-check/run.bat`을 본떠 `--suppression` 없이 재점검, 기준 46건과 비교.
-4. `package-lock.json`은 Tool이 고치지 않는다. npm 쪽 감소를 보려면 사본에서 `npm install`로 lock을 갱신한다.
-5. 재실행용 자료: `/app/dstone/temp/rem-test/`의 `Run.java`, `tree.txt`, `merged.jsonl`, `orig/`(temp라 지워졌으면 다시 만든다).
+### 12-25 오후: 작업 8 마무리
+- 시험 앱 사본에 Tool이 쓴 pom.xml·package.json을 덮어 빌드하니 **실패**했다. 검출 자료의 '이 버전부터 해결' 최솟값이 실제로 배포되지 않은 번호였다(한 라이브러리는 공개판이 그 앞에서 끝나고 뒤는 유료판, 다른 하나는 번호를 건너뜀).
+- 사용자 결정(12-25): `updateBuildVersions`에 선택 인자 `repositories`를 더해 '해결 버전 이상이면서 배포된 가장 낮은 정식 버전'을 고른다. 같은 major에 없으면 고치지 않고 `noPublishedFix`(사람 조치)로, 저장소를 못 읽으면 `availabilityUnknown` 표시. 인자가 없으면 이전과 같다(폐쇄망). 읽는 일은 순수 클래스 `RepositoryVersions`.
+- 손으로 배포된 버전으로 맞춘 사본은 빌드에 성공했고, `npm install --package-lock-only`로 lock을 갱신해 Dependency-Check로 다시 점검하니 **46 → 22건**. 남은 것: 같은 계열에 공개 해결판이 없는 라이브러리 17건(상위 프레임워크 major 올림이 필요), 영향 범위가 설명 글에만 있어(`noRange`) 해결 버전을 못 구한 4건, lock 갱신으로 새로 잡힌 1건.
+- 구현 뒤 Tool이 쓴 파일 그대로(`repositories`에 공개 Maven·npm 저장소) 사본 빌드 성공. 인자 형식: 문자열 목록, 앞말 없음/`maven:`은 Maven(`http(s)://`·`file:`·로컬 저장소 폴더), `npm:`은 npm 레지스트리. 저장소 하나를 못 읽었고 나머지에 해결판이 없으면 `availabilityUnknown`.
+- 알게 된 것: lock을 다시 만들면 다른 패키지 버전도 함께 움직여 새 검출이 생길 수 있다. 확인 단계(`verifyChanges`)의 '새로 생김'이 이것을 잡아야 한다.
+- 재점검 자료: 점검 PC `ZZ.Reports/<앱>/20261225-upd/dependency-check/`(run.bat은 `-sup`의 것에서 `--suppression`만 뺌), 사본 `/app/dstone/temp/rem-test/upd`.
+
+### 12-25 오후: 작업 9 레시피 엔진
+- `recipe.Recipe`·`LanguagePart`·`JavaPart`·`RecipeEngine`·`LineMap`, `RecipeTool.applyRecipe(recipeFile, findingsFile, sourceRoot, overlayDir, mode, sampleSize?, outputFile, libDirs?, groupFile?)`. 시험 46개 통과.
+- 설계와 달라진 것: `LexicalPreservingPrinter` 대신 일치한 글자 범위만 바꿔 끼우고 결과를 다시 파싱해 확인(나머지는 바이트 그대로). overlay에 고친 파일이 있으면 줄 번호를 옮겨 맞춤(`LineMap`). `replace` 모양이 이미 있으면 `skipWhen` 없이도 `alreadyFixed`. 타입 조건은 하위 타입도 맞음. 우선순위가 바뀔 자리는 괄호.
+- `where`: `{hole,type}`, `{hole,from:fact,fact}`, `{method}`, `{class}`, `{annotation}`. 못 고침 이유: `noMatch`·`typeUnresolved`·`factMissing`·`factInvalid`·`commentInside`·`importConflict`·`resultUnparsable`·`parseError`·`fileMissing`·`outsideRoot`·`encoding`·`otherLanguage`·`noLine`.
+- 한계: 빌드 때 생기는 메소드 같은 소스 밖 타입은 `typeUnresolved`, 어노테이션은 쓴 모양이 같아야 함, 문장 하나를 여러 문장으로 바꾸기는 못 함.
+- 실데이터: 손으로 쓴 레시피 두 개로 한 묶음 세 곳 중 두 곳을 고침, 다시 돌리면 `alreadyFixed`.
+
+### 12-25 오후: 작업 10 기준선·확인
+- `BaselineCheck`, `WorkCopy`(작업 사본 복사·overlay 덮기·명령 실행, 9장 외), `RemediationCheckTool`(`@ReplaySafe` 없음). 시험 55개 통과.
+- `compileBaseline(sourceRoot, outputDir, buildCommand?, outputPaths?, maxErrorRatio?=0.05, sourceExtensions?, timeoutSeconds?)` → `fresh`·`freshness`·`errorRatio`·`buildPassed`·`workDir`·…, route `ok`/`lowTrust`.
+- `verifyChanges(sourceRoot, overlayDir, outputDir, beforeFile?, buildCommand?, scanCommand?, scanDir?, files?, timeoutSeconds?)` → `gone`·`remain`·`added`·`addedTop`·`uncompared`, route `ok`/`problem`.
+- 설계와 달라진 것: 빌드는 원본이 아니라 작업 사본(`workDir`)에서 하므로 기준선 class도 `workDir`에 생긴다. 명령 자리표시자는 `{workDir}`·`{scanDir}`·`{sourceRoot}`(YAML에서 `${}`는 표현식이라 중괄호만). 비밀처럼 보이는 이름의 환경 변수는 명령에 넘기지 않는다. 재점검 결과에 없는 도구의 건은 '사라짐'이 아니라 `uncompared`.
+- 실데이터: 시험 앱 기준선 `ok`, 레시피 적용 overlay 빌드 성공. 재점검 명령으로 사라진 건을 실제로 센 것은 아직 없다(단위 시험만).
+
+### 12-25 오후: 작업 11·12 정의
+- Agent 4개(`finding-judge-agent`·`finding-recipe-agent`·`finding-fix-agent`·`finding-review-agent`), Skill `remediation/finding-recipe`, Workflow `remediation/finding-remediation-workflow.yml`(보고서 템플릿은 YAML 안), 시험 `workflow/remediation/FindingRemediationWorkflowTest`(서버·LLM 없이 처음부터 최종 승인까지, 새 Tool 이름 겹침 없음, 부팅 검증 통과).
+- 첫 구현은 Tool 사이 데이터 모양을 맞추는 준비 step 때문에 78개였다. 판정 결과가 state에만 있고 뒤 Tool은 묶음 파일을 받았기 때문이다. 판정을 묶음 파일에 붙이는 `applyJudgements`(→ `judged.json`)와 정책 저장 `saveFindingPolicy`를 두고, `writeSuppressions`·`updateBuildVersions`·`applyRecipe`가 `judged.json` + `where`(갈래 등)로 직접 고르게 해 **46개**로 줄였다(요청서 칸 읽기 12개는 여러 칸을 한 번에 읽는 기존 Tool이 없어 남김). `groupFindings` 결과에 `judgeGroups`·`policyGroups`, `applyRecipe`에 `baseOverlayDir`·`holdMarks`·`holdWhere`, `verifyChanges`에 `baseOverlayDir`.
+- 요청서 칸: `## 프로젝트ID`·`## 가이드 문서 묶음`·`## 소스 루트`(필수), `## 빌드 명령`·`## 재점검 명령`·`## 판정 저장 폴더`(선택), `## 값 목록`(`종류 | 값`: 저장소, 라이브러리 폴더, 의존성 트리, 빌드 결과, 정책 파일, 예외 형식). 1단계에서 처음 보는 형식은 FAIL, `shapeFile`은 쓰지 않음.
+
+### 12-25 오후: 작업 13 실제 LLM 1회
+- 서버 대신 시험 틀에 실제 LLM 스위치를 켜서 돌렸다: `FindingRemediationRealRunTest`(`-Ddstone.ai.test.llmcall=true -Dremediation.workDir=<작업 폴더>`, 속성이 없으면 건너뜀, 승인은 계속/조치 진행/승인 순으로 자동). 시험 앱 하나, 검출 129건 → 합친 뒤 128건 → 묶음 15개. 작업 폴더 `/app/dstone/temp/rem-run-20261225/`.
+- 첫 번째는 시험 틀의 승인 뒤 대기가 30초라 묶음 승인에서 끊겼다(그래서 시험 안에서 한 시간까지 기다림). 두 번째는 **처음부터 최종 승인까지 DONE**. 묶음 판정 15번(약 5분, LLM 140회, 입력 약 102만·출력 약 10만 토큰, qwen3.8-27b) 포함.
+- 결과: 판정 갈래 걸러내기 4·공통 조치 5·기계적 변환 3·개별 판단 2·사람 조치 1. 예외 설정 64건(형식 4개). 라이브러리 7개 올림, 공개 해결판이 없는 10개는 `noPublishedFix`로 건너뜀. 사본 빌드 성공. 보고서·결정 필요 사항 3건·정책 저장까지 나옴.
+- **결함(Tool, 고침):** 레시피 Agent는 언어 부품이 없는 묶음에 빈 레시피(`recipes: []`)를 바르게 썼는데 Tool이 실패로 돌려 순차 forEach가 첫 묶음에서 멈췄고, 다른 레시피는 설명용 `note` 칸 때문에 읽히지 않았다. 그래서 소스는 한 곳도 안 고쳐졌다. 빈 레시피·지원하지 않는 언어는 `noRecipe`, 레시피 파일 오류는 step 실패 대신 `recipeFailed`로 돌려주고, `note` 칸은 받는다. step70 조건과 보고서 줄도 맞췄다. 같은 레시피 3개를 고친 Tool에 넣어 2개 묶음이 한 곳씩 고쳐짐을 확인(LLM 재실행 없음, 결정적 변경이라 시험 + 실데이터 1회).
+- **Agent 관찰(고치지 않음, 다음 실행에서 볼 것):** 판정은 근거·표본 인용이 충실했으나 두 번의 실행에서 한두 묶음의 갈래가 달랐다(같은 묶음이 걸러내기 ↔ 개별 판단, 기계적 변환 ↔ 개별 판단). 레시피 Agent가 쓴 방어적 복사 레시피는 `null` 입력에서 동작이 달라지는데 `behaviorChange`를 붙이지 않았다. 판정 Agent가 결정 필요 사항에 Tool이 고른 버전이 아니라 검출 자료의 버전을 적었다. 판정의 `behaviorChange`는 라이브러리 올림(step19)에 쓰이지 않는다.
+- 재점검 명령은 이번에 주지 않아 사라진 건을 세지 않았다(점검 도구가 점검 PC에 있음).
 
 ### 아직 확인하지 않은 것
 - 새 Tool들이 엔진 부팅 때 정상 등록되는지(이름 중복 포함) — 작업 12의 부팅 검증에서 함께 본다.

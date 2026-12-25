@@ -117,9 +117,14 @@ public final class FindingGroups {
 		return group;
 	}
 
-	/** 파일이 표본 수보다 많으면 파일 목록에서 같은 간격으로, 적으면 파일마다 돌아가며 뽑습니다. */
-	private static List<Map<String, Object>> samples(List<List<Finding>> files, int size) {
-		List<Finding> picked = new ArrayList<Finding>();
+	/**
+	 * <pre>
+	 * 파일별 목록에서 size개를 고르게 뽑습니다. 파일이 size보다 많으면 파일 목록에서 같은 간격으로, 적으면 파일마다 돌아가며 뽑습니다.
+	 * 무작위가 없어 같은 입력이면 늘 같습니다.
+	 * </pre>
+	 */
+	public static <T> List<T> spread(List<List<T>> files, int size) {
+		List<T> picked = new ArrayList<T>();
 		if (files.size() >= size) {
 			for (int i = 0; i < size; i++) {
 				picked.add(files.get((int) ((long) i * files.size() / size)).get(0));
@@ -128,7 +133,7 @@ public final class FindingGroups {
 			boolean more = true;
 			for (int round = 0; more && picked.size() < size; round++) {
 				more = false;
-				for (List<Finding> file : files) {
+				for (List<T> file : files) {
 					if (round < file.size() && picked.size() < size) {
 						picked.add(file.get(round));
 						more = true;
@@ -136,6 +141,11 @@ public final class FindingGroups {
 				}
 			}
 		}
+		return picked;
+	}
+
+	private static List<Map<String, Object>> samples(List<List<Finding>> files, int size) {
+		List<Finding> picked = spread(files, size);
 		List<Map<String, Object>> samples = new ArrayList<Map<String, Object>>();
 		for (Finding finding : picked) {
 			Map<String, Object> sample = new LinkedHashMap<String, Object>();
