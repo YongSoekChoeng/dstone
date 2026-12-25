@@ -1,0 +1,24 @@
+{
+  "total": 5,
+  "issues": [
+    {
+      "key": "k-1",
+      "rule": "lang:R1",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "component": "sample-project:src/main/java/sample/Service.java",
+      "line": 30,
+      "textRange": { "startLine": 30, "endLine": 31 },
+      "tags": ["cwe"],
+      "status": "OPEN",
+      "message": "Fix this"
+    },
+    {
+      "key": "k-2",
+      "rule": "lang:R2",
+      "severity": "INFO",
+      "component": "sample-project",
+      "message": "Project level"
+    }
+  ]
+}

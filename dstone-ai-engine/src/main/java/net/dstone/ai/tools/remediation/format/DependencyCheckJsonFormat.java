@@ -5,10 +5,12 @@ import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -83,19 +85,46 @@ public class DependencyCheckJsonFormat implements FindingFormat {
 		if (url != null) {
 			b.raw.put("helpUri", url);
 		}
+		// 이 항목 아래로 묶여 나온 다른 파일. 예외 설정은 이것들도 함께 적어야 합니다(안 그러면 그 파일에 다시 나옵니다).
+		List<Map<String, String>> related = new ArrayList<Map<String, String>>();
+		for (JsonNode item : dependency.path("relatedDependencies")) {
+			Map<String, String> other = new LinkedHashMap<String, String>();
+			if (JsonShape.text(item, "fileName") != null) {
+				other.put("file", JsonShape.text(item, "fileName"));
+			}
+			String purl = JsonShape.text(item.path("packageIds").path(0), "id");
+			if (purl != null) {
+				other.put("purl", purl);
+			}
+			if (!other.isEmpty()) {
+				related.add(other);
+			}
+		}
+		if (!related.isEmpty()) {
+			b.raw.put("related", related);
+		}
 		return b.build();
 	}
 
 	/**
 	 * <pre>
-	 * 이 라이브러리에 실제로 걸린 항목(vulnerabilityIdMatched)의 버전 범위만 담습니다. 전체 목록은 수백 건이 되기도 합니다.
+	 * 이 라이브러리에 걸린 제품(vulnerabilityIdMatched인 항목의 vendor:product)의 버전 범위를 담습니다.
+	 * 걸린 범위 하나만 남기면, 다른 가지의 버전(예: 다음 minor)이 취약한지 알 수 없어 해결 버전을 잘못 고를 수 있습니다.
 	 * </pre>
 	 */
 	private static List<Map<String, String>> affectedRanges(JsonNode vulnerability) {
+		Set<String> products = new HashSet<String>();
+		for (JsonNode item : vulnerability.path("vulnerableSoftware")) {
+			JsonNode software = item.path("software");
+			if ("true".equals(JsonShape.text(software, "vulnerabilityIdMatched"))) {
+				products.add(productOf(JsonShape.text(software, "id")));
+			}
+		}
 		List<Map<String, String>> ranges = new ArrayList<Map<String, String>>();
 		for (JsonNode item : vulnerability.path("vulnerableSoftware")) {
 			JsonNode software = item.path("software");
-			if (!"true".equals(JsonShape.text(software, "vulnerabilityIdMatched"))) {
+			String id = JsonShape.text(software, "id");
+			if (!products.contains(productOf(id))) {
 				continue;
 			}
 			Map<String, String> range = new LinkedHashMap<String, String>();
@@ -106,11 +135,17 @@ public class DependencyCheckJsonFormat implements FindingFormat {
 				}
 			}
 			if (!range.isEmpty()) {
-				range.put("id", JsonShape.text(software, "id"));
+				range.put("id", id);
 				ranges.add(range);
 			}
 		}
 		return ranges;
+	}
+
+	/** cpe:2.3:a:vendor:product:... 에서 vendor:product만. 그 모양이 아니면 전체 글자입니다. */
+	private static String productOf(String cpe) {
+		String[] parts = String.valueOf(cpe).split(":");
+		return parts.length > 4 && "cpe".equals(parts[0]) ? parts[3] + ":" + parts[4] : String.valueOf(cpe);
 	}
 
 	/**

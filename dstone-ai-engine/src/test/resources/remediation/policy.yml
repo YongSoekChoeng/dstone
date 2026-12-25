@@ -1,0 +1,15 @@
+policies:
+  - match:
+      rule: "lang:*"
+      path: "**/generated/**"
+    disposition: ignore
+    reason: "generated code"
+  - match:
+      level: [ low, info ]
+      facts: { layer: data }
+    disposition: accept
+    reason: "data holder"
+  - match:
+      id: [ "old-key" ]
+    disposition: falsePositive
+    reason: "judged before"

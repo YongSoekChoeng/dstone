@@ -48,6 +48,7 @@ public record Finding(String id, String tool, String toolVersion, String rule, S
 	 * </pre>
 	 */
 	public static final class Builder {
+		public String id;
 		public String tool;
 		public String toolVersion;
 		public String rule;
@@ -67,16 +68,56 @@ public record Finding(String id, String tool, String toolVersion, String rule, S
 		public String message;
 		public String sourceKey;
 		public final Map<String, Object> raw = new LinkedHashMap<String, Object>();
+		public final Map<String, Object> facts = new LinkedHashMap<String, Object>();
+		public String groupKey;
+		public String disposition;
 
 		/**
 		 * <pre>
-		 * 채운 값으로 Finding을 만듭니다. id는 아직 비어 있습니다(withId로 붙입니다).
+		 * 채운 값으로 Finding을 만듭니다.
 		 * </pre>
 		 */
 		public Finding build() {
-			return new Finding(null, tool, toolVersion, rule, ruleName, category, severity, level.value(), targetKind, file, line,
-					endLine, className, methodName, component, componentVersion, purl, message, sourceKey, raw, null, null, null);
+			return new Finding(id, tool, toolVersion, rule, ruleName, category, severity, level.value(), targetKind, file, line,
+					endLine, className, methodName, component, componentVersion, purl, message, sourceKey, raw, facts, groupKey, disposition);
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 지금 값을 그대로 담은 Builder를 돌려줍니다. 몇 칸만 바꾼 새 Finding을 만들 때 씁니다.
+	 * </pre>
+	 */
+	public Builder toBuilder() {
+		Builder b = new Builder();
+		b.id = id;
+		b.tool = tool;
+		b.toolVersion = toolVersion;
+		b.rule = rule;
+		b.ruleName = ruleName;
+		b.category = category;
+		b.severity = severity;
+		b.level = FindingLevel.of(level);
+		b.targetKind = targetKind;
+		b.file = file;
+		b.line = line;
+		b.endLine = endLine;
+		b.className = className;
+		b.methodName = methodName;
+		b.component = component;
+		b.componentVersion = componentVersion;
+		b.purl = purl;
+		b.message = message;
+		b.sourceKey = sourceKey;
+		if (raw != null) {
+			b.raw.putAll(raw);
+		}
+		if (facts != null) {
+			b.facts.putAll(facts);
+		}
+		b.groupKey = groupKey;
+		b.disposition = disposition;
+		return b;
 	}
 
 	/**

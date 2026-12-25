@@ -23,6 +23,20 @@ public enum FindingLevel {
 
 	/**
 	 * <pre>
+	 * 고정 형식의 글자를 단계로 바꿉니다. 비었거나 모르는 글자면 info입니다.
+	 * </pre>
+	 */
+	public static FindingLevel of(String value) {
+		for (FindingLevel level : values()) {
+			if (level.value().equals(value)) {
+				return level;
+			}
+		}
+		return INFO;
+	}
+
+	/**
+	 * <pre>
 	 * 0~10 점수(CVSS 방식)를 단계로 바꿉니다. 7 이상 high, 4 이상 medium, 0보다 크면 low, 그 밖은 info입니다.
 	 * </pre>
 	 */

@@ -1,0 +1,29 @@
+{
+  "reportSchema": "1.1",
+  "scanInfo": { "engineVersion": "9.0.0" },
+  "dependencies": [
+    { "fileName": "clean.jar" },
+    {
+      "fileName": "sample-lib-1.0.jar",
+      "packages": [ { "id": "pkg:maven/org.sample/sample-lib@1.0" } ],
+      "vulnerabilities": [
+        {
+          "name": "ID-1",
+          "severity": "MEDIUM",
+          "cwes": ["CWE-20"],
+          "description": "Old library",
+          "references": [ { "url": "https://example.invalid/ID-1" } ],
+          "vulnerableSoftware": [
+            { "software": { "id": "cpe:a", "vulnerabilityIdMatched": "true", "versionEndExcluding": "1.4" } },
+            { "software": { "id": "cpe:b", "versionEndExcluding": "9.9" } }
+          ]
+        }
+      ]
+    },
+    {
+      "fileName": "package-lock.json?widget",
+      "packages": [ { "id": "pkg:npm/%40scope/widget@2.0.0" } ],
+      "vulnerabilities": [ { "name": "ID-2", "cvssv3": { "baseScore": 8.1 } } ]
+    }
+  ]
+}

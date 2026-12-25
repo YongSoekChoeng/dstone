@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "scanner-a",
+          "version": "1.2.0",
+          "rules": [
+            {
+              "id": "RULE_A",
+              "shortDescription": { "text": "Rule A" },
+              "messageStrings": { "default": { "text": "Problem in {0}" } },
+              "helpUri": "https://example.invalid/RULE_A",
+              "properties": { "tags": ["STYLE"] },
+              "relationships": [ { "target": { "id": "404", "toolComponent": { "name": "CWE" } } } ]
+            },
+            {
+              "id": "RULE_B",
+              "properties": { "tags": ["security", "external/cwe/cwe-089"], "security-severity": "9.1" }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "RULE_A",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": { "id": "default", "text": "short", "arguments": ["sample.Service"] },
+          "locations": [
+            {
+              "physicalLocation": { "artifactLocation": { "uri": "sample/Service.java" }, "region": { "startLine": 10, "endLine": 12 } },
+              "logicalLocations": [ { "kind": "function", "fullyQualifiedName": "sample.Service.run(String)" } ]
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_B",
+          "message": { "text": "Query is built from input" },
+          "partialFingerprints": { "hash": "abc" },
+          "locations": [
+            {
+              "physicalLocation": { "artifactLocation": { "uri": "file:///C:/work/My%20App/src/main/java/sample/Service.java" }, "region": { "startLine": 20 } },
+              "logicalLocations": [ { "kind": "function", "fullyQualifiedName": "new sample.Service()" } ]
+            }
+          ]
+        },
+        {
+          "ruleId": "ID-1",
+          "level": "warning",
+          "message": { "text": "Old library" },
+          "locations": [ { "physicalLocation": { "artifactLocation": { "uri": "file://C:\\work\\lib\\sample-lib-1.0.jar" } } } ]
+        }
+      ]
+    }
+  ],
+  "version": "2.1.0"
+}
