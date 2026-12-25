@@ -556,10 +556,21 @@ public class SmAssistService extends BaseObject {
 	 * <pre>
 	 * 요청이 지금 어느 상태이고 요청 화면에서 무엇을 할 수 있는지를 도우미에게 알려 줄 말입니다.
 	 * 이것이 없으면 이미 확정된 요청에 [현업에 확정 요청]을 누르라는 식의 안내가 나옵니다. 할 수 있는 일은 SmRequestService의 상태 검사와 맞춥니다.
+	 * 검토 중에는 검토용 분석을 이미 했는지(analysis, SmRunService.ANALYSIS_*)에 따라 [검토용 분석 시작]을 권할지가 달라집니다.
+	 * 화면이 [현업에 확정 요청]을 주 단추로 바꾸는 때와 같은 기준입니다.
 	 * </pre>
 	 */
-	private static String requestStatusText(Object status) {
+	private static String requestStatusText(Object status, String analysis) {
 		if (SmStatus.REVIEW.equals(status)) {
+			if (SmRunService.ANALYSIS_CURRENT.equals(analysis)) {
+				return "전산 담당자가 검토 중. 지금 요청 내용으로 검토용 분석을 이미 했습니다(분석 문서는 documents에 있습니다). 아직 현업에 확정을 요청하지 않았습니다."
+					+ " [검토용 분석 시작]은 이미 한 일이라 권하지 않습니다. 요청 화면에서 할 수 있는 일: [현업에게 질문], [현업에 확정 요청], [진행하지 않음]."
+					+ " 현업에게 더 물을 것이 없으면 다음 일은 [현업에 확정 요청]입니다.";
+			}
+			if (SmRunService.ANALYSIS_STALE.equals(analysis)) {
+				return "전산 담당자가 검토 중. 검토용 분석을 한 뒤에 요청 내용이 바뀌었거나 현업의 답이 더해졌습니다. 아직 현업에 확정을 요청하지 않았습니다."
+					+ " 요청 화면에서 할 수 있는 일: [현업에게 질문], [검토용 분석 시작](바뀐 내용으로 다시 분석), [현업에 확정 요청](다시 분석하지 않고 보내는 사유를 적어야 합니다), [진행하지 않음].";
+			}
 			return "전산 담당자가 검토 중. 아직 현업에 확정을 요청하지 않았습니다. 요청 화면에서 할 수 있는 일: [현업에게 질문], [검토용 분석 시작], [현업에 확정 요청], [진행하지 않음].";
 		}
 		if (SmStatus.FEEDBACK.equals(status)) {
@@ -587,7 +598,8 @@ public class SmAssistService extends BaseObject {
 		input.put("mode", mode);
 		input.put("stage", scene.stage);
 		input.put("run_type", scene.runType);
-		input.put("request_status", requestStatusText(scene.request == null ? null : scene.request.get("status")));
+		String analysis = scene.request == null ? SmRunService.ANALYSIS_NONE : this.runService.analysisState(scene.request, this.runService.runs(scene.requestId));
+		input.put("request_status", requestStatusText(scene.request == null ? null : scene.request.get("status"), analysis));
 		input.put("project_id", SmContent.text(scene.request.get("projectId")));
 		input.put("project_name", SmContent.text(scene.request.get("projectName")));
 		input.put("source_dir", scene.execution == null ? ""
