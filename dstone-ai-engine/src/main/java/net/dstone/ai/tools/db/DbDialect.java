@@ -140,6 +140,13 @@ final class DbDialect {
 
 	/* ============================== 표본 조회 ============================== */
 
+	/** 집계 조회를 거절할 때 알려 주는, 행 수를 막고 다시 쓰는 방법 */
+	static String boundedHint(int rows) {
+		return "행 수를 막은 안쪽 조회 위에서 집계하세요. 예: SELECT COUNT(*) FROM (SELECT 1 FROM 테이블 WHERE 조건 LIMIT " + rows + ") s "
+			+ "(Oracle은 LIMIT 대신 안쪽 WHERE에 AND ROWNUM <= " + rows + "). "
+			+ "결과가 " + rows + "이면 더 있을 수 있습니다. 값이 있는지만 알면 되면 한 건만 찾으세요.";
+	}
+
 	/** 앞쪽 n건의 컬럼 값만 읽는 문장. 다른 문장의 안쪽에 넣어 쓴다 */
 	String sample(String table, String column, int n) {
 		if (this.kind == Kind.ORACLE) {

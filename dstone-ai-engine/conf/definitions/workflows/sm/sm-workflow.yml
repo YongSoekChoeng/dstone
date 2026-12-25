@@ -39,7 +39,7 @@
 #                구간 끝: 보류 이어서 개발(step57), 수정 없는 개발 다시 시키기(step68)와 승인(step69)
 #   10 [개발자] 동작 변화 확인  개발이 바꾼 기존 코드 읽기(step126) → 요청하지 않은 동작 변화 확인(step127~129) → 갈 곳 정하기(step130). 확인하지 못했다고 남기기(step131)
 #   11 [개발자] 검증 준비   리비전·DDL 확인(step28, 60) → 검증 수준 고르기(step43, 64). DDL 반영 승인(step61)
-#   12 [개발자] 테스트 서버·순서표  검증 전 바뀐 파일 확인(step40) → 테스트 서버(step29) → 순서표 읽기·모양 확인·한 줄씩 실행·행동별 판정으로 모으기(step152~155)
+#   12 [개발자] 테스트 서버·순서표  검증 전 바뀐 파일 확인(step40) → 테스트 서버(step29) → 순서표 읽기·모양 확인·줄 id를 번호로·한 줄씩 실행·행동별 판정으로 모으기(step152, 153, 238, 154, 155)
 #   13 [개발자] 동작 검증   지난 회차 확인용 재료 읽기(step176) → 회귀만 후보를 확인 대상으로 만들어 행동에 잇기(step185, 186) → 동작 검증(행동별 step35, 나머지 step174, 답 잇기 step175) → 이번 회차 재료 적기(step178)
 #   14 [개발자] 판정 정리   결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 판정 없는 기준 채우기(step182~184, 187)
 #                → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124)
@@ -257,6 +257,8 @@
 #
 # [작업 폴더] "입력 폴더/실행 시각(yyyyMMdd-HHmm)"입니다. settings.startTime이 첫 step 전에 시각을 state.now에 넣습니다.
 #
+# 4.33.0(2026-12-25): 순서표의 흠을 문장 대신 장치로 막는다. 한 줄의 behavior에 행동 ID를 쉼표로 여러 개 적을 수 있고(step236 split, step155 judgeLines),
+#                      dbCheck는 볼 것이 없어도 '없음'을 적어야 하며(step150), 글에 적힌 줄 id는 문서(step151)와 줄 실행(step238)에서 번호로 바뀐다.
 # 4.32.0(2026-12-25): 설계 쪽 결정 맞추기(step159, 161)는 closedBy로 항목을 닫지 않는다(allowClose: false). AI가 고른 안은 임시안으로 남아 다음 승인에서 사람이 확인한다.
 #                      기본안은 결정 항목의 default 칸으로 본다. 묶음 처리 질문의 note는 topics의 default로 바꿨다.
 # 4.31.0(2026-12-25): 기본안이 없는 결정 항목(고르는 질문)은 답하지 않아도 '기본안대로'로 확정하지 않는다(화면·syncDecisions 공통 규칙: 글에 '(임시안)'이나 '기본안'이 있어야 기본안이 있다).
@@ -277,7 +279,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.32.0
+version: 4.33.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2742,6 +2744,7 @@ steps:
     clear:
       - scenarioRecords
       - scenarioFile
+      - scenarioLineRows
       - scenarioReadError
     next: step153
     onFailure: step176
@@ -2761,15 +2764,28 @@ steps:
         - expect
     save: scenarioRowsCheck
     routes:
-      ok: step154
+      ok: step238
       problem: step176
     onFailure: step176
 
+  # 글에 적힌 줄 id를 번호로 바꿉니다. 줄 Agent는 앞 줄을 번호로 읽습니다
+  - id: step238
+    name: 12-5-줄 글의 줄 id를 번호로
+    type: TOOL
+    tool: numberRefs
+    with:
+      items: ${state.scenarioFile.rows:}
+      fields: [task, expect, dbCheck]
+      suffix: 번 줄
+    save: scenarioLineRows
+    next: step154
+    onFailure: step176
+
   - id: step154
-    name: 12-5-확인 순서표 한 줄씩 실행
+    name: 12-6-확인 순서표 한 줄씩 실행
     type: AGENT
     agent: sm-scenario-line-agent
-    forEach: ${state.scenarioFile.rows}
+    forEach: ${state.scenarioLineRows}
     sequential: true
     dependsOn:
       field: needsLines
@@ -2793,7 +2809,7 @@ steps:
     onFailure: step155
 
   - id: step155
-    name: 12-6-순서표 결과를 행동별 판정으로 모으기
+    name: 12-7-순서표 결과를 행동별 판정으로 모으기
     type: TOOL
     tool: judgeLines
     with:
@@ -3913,6 +3929,7 @@ steps:
         - screen
         - task
         - expect
+        - dbCheck
     save: scenarioCheck
     routes:
       ok: step236
@@ -3951,6 +3968,7 @@ steps:
             - spec.behaviors[].id
             - spec.behaviors[].examples[].id
           kind: exists
+          split: true
           required: true
           message: 요구 명세에 없는 행동 ID입니다
     save: scenarioLinkCheck
@@ -3968,7 +3986,7 @@ steps:
         design: ${state.docs.design}
         current: ${state.scenario.rows:}
         feedback: |-
-          줄의 behavior가 요구 명세의 행동 ID나 예시 ID가 아니다. value가 문제의 값이고 where가 위치다.
+          줄의 behavior(여러 개면 쉼표로 이음)에 요구 명세의 행동 ID나 예시 ID가 아닌 것이 있다. value가 문제의 값이고 where가 위치다.
           ${state.scenarioLinkCheck.problems}
         db_aliases: ${state.dbAliases:}
       max: 1
@@ -4026,6 +4044,24 @@ steps:
           where:
             basis: 추측
           outField: guessRows
+        - list: scenario.rows
+          whereNot:
+            dbCheck: 없음
+          outField: dbRows
+      # 글에 적힌 줄 id는 문서에서 번호로 보입니다. 원본은 id를 그대로 둡니다(줄을 끼워도 어긋나지 않게)
+      labels:
+        - list: scenario.rows
+          textFields: [task, expect]
+          from: scenario.rows
+          suffix: 번 줄
+        - list: dbRows
+          textFields: [dbCheck]
+          from: scenario.rows
+          suffix: 번 줄
+        - list: scenario.testData
+          textFields: [condition]
+          from: scenario.rows
+          suffix: 번 줄
       outputFile: ${input}/${state.now}/03-4.testscenario.md
       template: |
         # 테스트 시나리오
@@ -4057,11 +4093,11 @@ steps:
 
         화면 말고 DB에서도 확인할 조건이 있는 줄만 적습니다.
 
-        {{#scenario.rows}}
+        {{#dbRows}}
         {{#dbCheck}}
         - {{line}}번 줄: {{dbCheck}}
         {{/dbCheck}}
-        {{/scenario.rows}}
+        {{/dbRows}}
 
         ## 조사 없이 추측한 줄
 
@@ -4596,6 +4632,7 @@ state:
   scenarioFile: 테스트 시나리오 원본 03-4.testscenario.json의 값({rows, testData}. step152). 동작 검증이 rows를 한 줄씩 실행한다
   scenarioReadError: 테스트 시나리오 원본을 읽지 못한 사유(step152). 개발완료 승인 화면에 보인다
   scenarioRowsCheck: 순서표의 줄 번호·앞 줄·빈 칸 검사 결과(step153)
+  scenarioLineRows: 줄 글의 줄 id를 번호로 바꾼 순서표 줄 목록(step238). step154가 이것을 한 줄씩 실행한다
   scenarioAnswers: 줄마다 줄 Agent의 답(step154)
   scenarioLines: 줄마다 {item, input, result, error, success}(step154)
   scenarioRecords: 순서표 결과를 행동마다 모은 판정(step155. 누적에 겹친 뒤 step124가 비움)

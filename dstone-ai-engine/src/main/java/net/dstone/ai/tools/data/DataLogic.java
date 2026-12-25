@@ -580,7 +580,7 @@ public final class DataLogic {
 	 * </pre>
 	 *
 	 * @param lines       줄 기록
-	 * @param key         같은 항목인지 가리는 필드(예: item.behavior)
+	 * @param key         같은 항목인지 가리는 필드(예: item.behavior). 값이 쉼표로 이은 글이면 항목마다 셉니다
 	 * @param omitBlocked true면 BLOCKED 항목은 빼고 돌려줍니다(다른 확인 수단에 맡길 때)
 	 */
 	public static List<Object> judgeLines(List<?> lines, String key, boolean omitBlocked) {
@@ -599,14 +599,18 @@ public final class DataLogic {
 		boolean prepares = prepareField != null && !prepareField.isBlank() && prepareValue != null && !prepareValue.isBlank();
 		Map<String, List<Object>> groups = new LinkedHashMap<>();
 		for (Object line : lines == null ? List.of() : lines) {
-			String id = line == null ? "" : keyOf(line, key);
-			if (id.isEmpty()) {
-				continue;
+			String ids = line == null ? "" : keyOf(line, key);
+			// 한 줄이 여러 항목을 확인하면 key에 쉼표로 적습니다. 그 줄은 항목마다 한 번씩 셉니다
+			for (String one : ids.split(",")) {
+				String id = one.strip();
+				if (id.isEmpty()) {
+					continue;
+				}
+				if (!groups.containsKey(id)) {
+					groups.put(id, new ArrayList<>());
+				}
+				groups.get(id).add(line);
 			}
-			if (!groups.containsKey(id)) {
-				groups.put(id, new ArrayList<>());
-			}
-			groups.get(id).add(line);
 		}
 		List<Object> result = new ArrayList<>();
 		for (Map.Entry<String, List<Object>> group : groups.entrySet()) {

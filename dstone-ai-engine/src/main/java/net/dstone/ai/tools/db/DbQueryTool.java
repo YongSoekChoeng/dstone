@@ -67,6 +67,8 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  * 어떤 DB를 등록해야 하는지는 KnowledgeTool.knowledgeDatasources(분석한 애플리케이션의 데이터소스 설정)로 찾습니다.
  * 분석 결과에는 비밀번호가 없으므로(****) 사람이 여기에 ENC(...)로 등록해야 접속할 수 있습니다.
  *
+ * 대상 DB는 대용량이라고 보고, 행 수를 막지 않은 입력의 집계는 dbQuery가 거절합니다(DbAggregateGuard).
+ *
  * 쓰기를 막는 장치는 세 겹입니다.
  *   1. DbSqlGuard: 실행 전에 조회 문장 하나인지 확인
  *   2. 읽기 전용 연결(Connection.setReadOnly)
@@ -283,7 +285,8 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 
 	@ReplaySafe
 	@Tool(description = "등록된 DB에서 조회(SELECT) 문장 하나를 실행하고 결과를 돌려준다. INSERT/UPDATE/DELETE/DDL과 여러 문장은 실행하지 않는다. "
-		+ "결과는 정해진 행 수까지만 오므로, 필요한 컬럼과 조건(WHERE)을 좁혀서 쓴다. 컬럼 이름을 모르면 dbDescribeTable을 먼저 부른다.")
+		+ "결과는 정해진 행 수까지만 오므로, 필요한 컬럼과 조건(WHERE)을 좁혀서 쓴다. 컬럼 이름을 모르면 dbDescribeTable을 먼저 부른다. "
+		+ "집계(COUNT, GROUP BY, DISTINCT 등)는 행 수를 막은 안쪽 조회(서브쿼리) 위에서만 실행한다.")
 	public String dbQuery(@ToolParam(description = "DB 별칭(dbListConnections 결과)") String alias,
 		@ToolParam(description = "실행할 SELECT 문장 하나. 세미콜론으로 여러 문장을 잇지 않는다") String sql,
 		@ToolParam(description = "돌려받을 최대 행 수. 생략하거나 상한보다 크면 상한까지", required = false) Integer maxRows) {
@@ -296,6 +299,11 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		if (problem != null) {
 			this.audit(alias, trimmed, "거부 " + problem);
 			return "실패: " + problem;
+		}
+		int scanRows = this.profileSampleRows();
+		if (DbAggregateGuard.aggregatesUnbounded(trimmed, scanRows)) {
+			this.audit(alias, trimmed, "거부 행 수를 막지 않은 집계");
+			return "실패: 테이블 전체를 읽을 수 있는 집계(COUNT·SUM·MIN·MAX·AVG·GROUP BY·DISTINCT)는 실행하지 않습니다. " + DbDialect.boundedHint(scanRows);
 		}
 		int limit = this.maxRows();
 		if (maxRows != null && maxRows.intValue() > 0 && maxRows.intValue() < limit) {

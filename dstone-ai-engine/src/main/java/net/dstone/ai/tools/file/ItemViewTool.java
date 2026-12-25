@@ -25,6 +25,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  * 앞 TOOL step이 값을 만들어 둡니다. 값을 받아 새 목록을 돌려주며 넘겨받은 목록은 바꾸지 않습니다. 파일을 쓰는 것은 numberItems에 filePath를 준 때뿐입니다.
  *
  *   labelIds       ID 칸을 "ID(이름)" 글로 만든다
+ *   numberRefs     글 속의 항목 ID를 그 항목의 번호("3번 줄")로 바꾼다
  *   diffPairs      변경 전·후 칸으로 unified diff 글을 만든다
  *   relativePaths  절대경로를 기준 폴더의 상대경로로 바꾼다
  *   sliceLines     항목이 가리키는 파일의 줄 범위를 원문 그대로 붙인다
@@ -136,6 +137,61 @@ public class ItemViewTool {
 	 *   with: { filePath: "${input}/out/note.json", list: rows, refField: needs, refNumberField: needsNumbers, strict: true }
 	 * </pre>
 	 */
+	@ReplaySafe
+	@Tool(description = "항목마다 fields의 글에 적힌 항목 ID를 그 항목의 번호와 suffix를 이은 글로 바꾼 새 목록을 돌려준다. ID와 번호는 dictionary(비우면 items)에서 찾는다. 사전에 없는 글자는 그대로다.")
+	public List<Object> numberRefs(
+			@ToolParam(required = false, description = "항목 목록") List<Object> items,
+			@ToolParam(description = "글을 바꿀 칸 이름들") List<String> fields,
+			@ToolParam(required = false, description = "ID와 번호가 든 항목 목록. 비우면 items") List<Object> dictionary,
+			@ToolParam(required = false, description = "사전의 ID 칸. 비우면 id") String idField,
+			@ToolParam(required = false, description = "사전의 번호 칸. 비우면 line") String numberField,
+			@ToolParam(required = false, description = "번호 뒤에 붙일 글") String suffix) {
+		return refs(items, fields, dictionary == null ? items : dictionary, idField, numberField, suffix);
+	}
+
+	/** numberRefs의 본체입니다. 같은 패키지의 문서 그리기(DocumentTool)도 씁니다. */
+	static List<Object> refs(List<?> items, List<?> fields, List<?> dictionary, String idField, String numberField, String suffix) {
+		String id = idField == null || idField.isBlank() ? "id" : idField.trim();
+		String number = numberField == null || numberField.isBlank() ? "line" : numberField.trim();
+		Map<String, String> numbers = new LinkedHashMap<String, String>();
+		if (dictionary != null) {
+			for (Object one : dictionary) {
+				if (one instanceof Map && !textOf(((Map<?, ?>) one).get(id)).isEmpty() && !textOf(((Map<?, ?>) one).get(number)).isEmpty()) {
+					numbers.put(textOf(((Map<?, ?>) one).get(id)), textOf(((Map<?, ?>) one).get(number)) + (suffix == null ? "" : suffix));
+				}
+			}
+		}
+		StringBuilder any = new StringBuilder();
+		for (String key : numbers.keySet()) {
+			any.append(any.length() == 0 ? "" : "|").append(Pattern.quote(key));
+		}
+		// ID 앞뒤에 영문자, 숫자, _, -가 붙어 있으면 다른 글자의 일부입니다
+		Pattern pattern = any.length() == 0 ? null : Pattern.compile("(?<![A-Za-z0-9_-])(" + any + ")(?![A-Za-z0-9_-])");
+		List<Object> result = new ArrayList<Object>();
+		for (Object one : items == null ? new ArrayList<Object>() : items) {
+			if (pattern == null || !(one instanceof Map)) {
+				result.add(one);
+				continue;
+			}
+			Map<Object, Object> item = new LinkedHashMap<Object, Object>((Map<?, ?>) one);
+			for (Object field : fields == null ? new ArrayList<Object>() : fields) {
+				Object value = item.get(field);
+				if (!(value instanceof String)) {
+					continue;
+				}
+				Matcher matcher = pattern.matcher((String) value);
+				StringBuilder text = new StringBuilder();
+				while (matcher.find()) {
+					matcher.appendReplacement(text, Matcher.quoteReplacement(numbers.get(matcher.group(1))));
+				}
+				matcher.appendTail(text);
+				item.put(field, text.toString());
+			}
+			result.add(item);
+		}
+		return result;
+	}
+
 	@ReplaySafe(write = { "filePath" })
 	@Tool(description = "목록의 차례대로 numberField(기본 line)에 1부터 번호를 매긴다. refField(앞 항목의 ID를 쉼표로 적은 칸. 없음·빈칸은 없음)를 적으면 번호로 옮겨 refNumberField에 넣는다. "
 		+ "items를 주면 새 목록을 돌려주고, filePath를 주면 그 JSON 파일(list를 적으면 객체의 그 목록)을 고쳐 쓰고 안내 문구를 돌려준다. "

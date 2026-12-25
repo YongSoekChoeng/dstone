@@ -96,6 +96,7 @@ public class DocumentTool {
 	 * 순서는 sources → filters → relative → slices → labels → diffs → counts이고, 모두 data(맵)의 사본에 더합니다.
 	 *   sources  {이름: JSON 파일 경로}. 읽은 값을 data.이름에 둡니다. 읽지 못한 이름은 빈 값이 되고 data.unread 목록에 남습니다.
 	 *   labels   {list, field, from, idField?, nameField?, outField} 목록. list의 항목마다 field의 ID에 from 목록의 이름을 붙입니다(labelIds와 같음).
+ *            {list, textFields, from, idField?, nameField?, suffix?}로 적으면 그 글 칸들에 나온 ID를 from의 번호(nameField, 기본 line)로 바꿉니다(numberRefs와 같음).
 	 *   counts   {list, field, values?, outField} 목록. list의 항목을 field 값별로 세어 data.outField에 둡니다(countBy와 같음).
 	 * list, from, outField는 data 안의 경로(a.b)입니다.
 	 *
@@ -119,7 +120,7 @@ public class DocumentTool {
 	@ReplaySafe(read = { "sources", "slices" }, write = { "outputFile" })
 	@Tool(description = "template에 data를 채운 글을 돌려준다. {{이름}} 값(표 칸에 맞게 줄바꿈과 |를 바꿈), {{{이름}}} 값 그대로, "
 		+ "{{#이름}}…{{/이름}} 목록이면 항목마다·값이 있으면 한 번, {{^이름}}…{{/이름}} 비었을 때만. outputFile을 적으면 그 파일에도 저장한다. "
-		+ "sources({이름: JSON 파일 경로})는 읽어서 data.이름에 두고(못 읽은 이름은 data.unread), labels({list, field, from, idField, nameField, outField})는 ID에 이름을 붙이고, "
+		+ "sources({이름: JSON 파일 경로})는 읽어서 data.이름에 두고(못 읽은 이름은 data.unread), labels({list, field, from, idField, nameField, outField})는 ID에 이름을 붙이고({list, textFields, from, nameField, suffix}면 글 속의 ID를 from의 번호로 바꾼다), "
 		+ "counts({list, field, values, outField})는 값별 수를 센다. "
 		+ "filters({list, where, whereNot, contains, outField})는 조건에 맞는 항목만 골라 두고, relative({list, field, root, outField})는 절대경로를 root 기준 상대경로로, diffs({list, beforeField, afterField, outField})는 두 글의 unified diff를 붙인다. "
 		+ "slices({list, pathField, rangeField, root, outField, context, maxLines})는 항목이 가리키는 파일의 줄 범위를 원문 그대로 붙인다. "
@@ -246,6 +247,11 @@ public class DocumentTool {
 					continue;
 				}
 				Object dictionary = lookup(view, textOf(label.get("from")));
+				if (label.get("textFields") instanceof List<?>) {
+					put(view, listPath, ItemViewTool.refs((List<?>) items, (List<?>) label.get("textFields"), dictionary instanceof List<?> ? (List<?>) dictionary : null,
+						textOf(label.get("idField")), textOf(label.get("nameField")), textOf(label.get("suffix"))));
+					continue;
+				}
 				put(view, listPath, ItemViewTool.label((List<?>) items, textOf(label.get("field")), dictionary instanceof List<?> ? (List<?>) dictionary : null,
 					textOf(label.get("idField")), textOf(label.get("nameField")), textOf(label.get("outField"))));
 			}

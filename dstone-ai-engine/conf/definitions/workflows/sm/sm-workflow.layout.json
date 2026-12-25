@@ -364,6 +364,10 @@
       "x" : 2586,
       "y" : 988
     },
+    "step238" : {
+      "x" : 2340,
+      "y" : 1037
+    },
     "step154" : {
       "x" : 2586,
       "y" : 1086
@@ -3254,7 +3258,7 @@
   }, {
     "title" : "[개발자] 테스트 서버·순서표",
     "color" : "blue",
-    "steps" : [ "step40", "step29", "step152", "step153", "step154", "step155" ]
+    "steps" : [ "step40", "step29", "step152", "step153", "step238", "step154", "step155" ]
   }, {
     "title" : "[개발자] 동작 검증",
     "color" : "blue",

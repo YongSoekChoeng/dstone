@@ -15,6 +15,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import net.dstone.ai.tools.data.DataLogic;
 import net.dstone.ai.support.ScriptedChatModel;
 import net.dstone.ai.support.WorkflowStepper;
 import net.dstone.ai.support.WorkflowTestBase;
@@ -52,9 +53,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		row.put("screen", "화면" + id);
 		row.put("task", "[버튼] " + id);
 		row.put("expect", "확인 " + id);
-		if ("S01".equals(id)) {
-			row.put("dbCheck", "DB 확인 1");
-		}
+		row.put("dbCheck", "S01".equals(id) ? "DB 확인 1" : "없음");
 		row.put("needs", needs);
 		row.put("basis", "S02".equals(id) ? "추측" : "근거");
 		return row;
@@ -129,8 +128,8 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step13");
 
 		String text = Files.readString(this.file("03-4.testscenario.md"), StandardCharsets.UTF_8);
-		assertThat(text).contains("| 1 | B-01 | 확인 | 화면S01 | [버튼] S01 | 확인 S01 | 없음 |");
-		assertThat(text).contains("| 2 | B-01-예1 | 확인 | 화면S02 | [버튼] S02 | 확인 S02 | 1 |");
+		assertThat(text).contains("| 1 | B-01 | 확인 | 화면S01 | [버튼] 1번 줄 | 확인 1번 줄 | 없음 |");
+		assertThat(text).contains("| 2 | B-01-예1 | 확인 | 화면S02 | [버튼] 2번 줄 | 확인 2번 줄 | 1 |");
 		assertThat(text).contains("- 1번 줄: DB 확인 1").doesNotContain("2번 줄:").doesNotContain("근거");
 		assertThat(text.substring(text.indexOf("## 조사 없이 추측한 줄"))).contains("- 2번 줄").doesNotContain("없음");
 		assertThat(Files.readString(this.file("03-4.testscenario.json"), StandardCharsets.UTF_8))
@@ -140,6 +139,8 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		flow.step("step152");
 		assertThat(flow.currentStepId()).isEqualTo("step153");
 		flow.step("step153");
+		assertThat(flow.currentStepId()).isEqualTo("step238");
+		flow.step("step238");
 		assertThat(flow.currentStepId()).isEqualTo("step154");
 		List<?> read = (List<?>) ((Map<?, ?>) flow.state("scenarioFile")).get("rows");
 		assertThat(((Map<?, ?>) read.get(0)).get("dbCheck")).isEqualTo("DB 확인 1");
@@ -156,7 +157,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		Files.writeString(this.file("03-1.design.json"), "{}", StandardCharsets.UTF_8);
 		Files.writeString(this.file("03-2.taskitems.json"), "{}", StandardCharsets.UTF_8);
 		flow.put("docs", Map.of("design", "{}"));
-		this.chatModel.answer("{\"rows\":[{\"id\":\"S01\",\"behavior\":\"B-01\",\"kind\":\"확인\",\"screen\":\"FIXED\",\"task\":\"t\",\"expect\":\"e\",\"needs\":\"없음\",\"basis\":\"b\",\"dbCheck\":\"\"}]}");
+		this.chatModel.answer("{\"rows\":[{\"id\":\"S01\",\"behavior\":\"B-01\",\"kind\":\"확인\",\"screen\":\"FIXED\",\"task\":\"t\",\"expect\":\"e\",\"needs\":\"없음\",\"basis\":\"b\",\"dbCheck\":\"없음\"}]}");
 		flow.step("step233");
 		flow.step("step150");
 		flow.step("step236");
@@ -194,6 +195,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		flow.jumpTo("step152");
 		flow.step("step152");
 		flow.step("step153");
+		flow.step("step238");
 		assertThat(flow.currentStepId()).isEqualTo("step154");
 		this.chatModel.answer("{\"done\":false,\"matched\":false,\"observed\":\"x\"}");
 		flow.step("step154");
@@ -217,6 +219,55 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		flow.jumpTo("step152");
 		flow.step("step152");
 		assertThat(flow.currentStepId()).isEqualTo("step153");
+	}
+
+	@Test
+	void 글에_적힌_줄_id는_문서와_줄_실행에서_번호가_되고_원본은_그대로다() throws IOException {
+		this.spec();
+		Map<String, Object> first = row("S01", "B-01, B-01-예1", "없음");
+		Map<String, Object> second = row("S02", "B-01", "S01");
+		second.put("task", "S01에서 연 창을 닫는다 (화면 S-01, KS01X는 그대로)");
+		second.put("expect", "S01과 같다");
+		second.put("dbCheck", "S01이 만든 행이 그대로");
+		Map<String, Object> scenario = scenario(first, second);
+		scenario.put("testData", List.of(Map.of("name", "대상", "condition", "S02에서 쓸 수 있음", "value", "없음", "basis", "b")));
+		WorkflowStepper flow = this.draw(scenario);
+
+		String text = Files.readString(this.file("03-4.testscenario.md"), StandardCharsets.UTF_8);
+		assertThat(text).contains("| 1 | B-01, B-01-예1 |", "1번 줄에서 연 창을 닫는다 (화면 S-01, KS01X는 그대로)", "1번 줄과 같다",
+			"- 2번 줄: 1번 줄이 만든 행이 그대로", "| 대상 | 2번 줄에서 쓸 수 있음 |");
+		assertThat(Files.readString(this.file("03-4.testscenario.json"), StandardCharsets.UTF_8)).contains("S01에서 연 창");
+
+		flow.jumpTo("step152");
+		flow.step("step152");
+		flow.step("step153");
+		flow.step("step238");
+		assertThat(flow.currentStepId()).isEqualTo("step154");
+		assertThat(((Map<?, ?>) ((List<?>) flow.state("scenarioLineRows")).get(1)).get("task")).isEqualTo("1번 줄에서 연 창을 닫는다 (화면 S-01, KS01X는 그대로)");
+	}
+
+	@Test
+	void DB에서_볼_것이_없는_줄은_문서의_DB_절에_나오지_않고_빈칸은_걸린다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		this.spec();
+		Map<String, Object> blank = row("S01", "B-01", "없음");
+		blank.put("dbCheck", "");
+		WorkflowStepper flow = this.atStep("step233");
+		flow.put("scenario", scenario(blank)).put("projectId", "myApp").put("scenarioFixError", "x");
+		flow.step("step233");
+		flow.step("step150");
+		assertThat(String.valueOf(flow.state("scenarioCheck"))).contains("dbCheck");
+	}
+
+	@Test
+	void 여러_행동을_확인하는_줄은_행동마다_판정에_들어간다() {
+		List<Object> lines = new ArrayList<Object>();
+		lines.add(line(1, "B-01, B-02", true, true));
+		lines.add(line(2, "B-02", true, false));
+		List<Object> records = DataLogic.judgeLines(lines, "item.behavior", false);
+		assertThat(records).hasSize(2);
+		assertThat(records.get(0).toString()).contains("id=B-01", "result=PASS");
+		assertThat(records.get(1).toString()).contains("id=B-02", "result=FAIL");
 	}
 
 	private static Map<String, Object> line(int no, String behavior, boolean done, boolean matched) {

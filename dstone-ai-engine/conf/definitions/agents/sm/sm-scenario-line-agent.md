@@ -12,8 +12,10 @@
 # 1.7.0(2026-12-25): 시험 데이터(test_data)를 받는다. 줄은 데이터를 이름으로만 부르고 키 값은 test_data에 있다. 값이 '없음'이면 테스트 DB에서
 #   조건에 맞는 한 건을 골라 observed에 '이름=키'로 남기고, 뒤 줄은 그 키를 이어 쓴다.
 #   line_no를 any로 바꿨다. 4.28.0부터 원본의 줄 번호가 숫자라 문자열로 받던 입력 검사에서 모든 줄이 실패했다.
+# 1.8.0(2026-12-25): 직접 고른 시험 데이터의 키를 keys 칸으로 낸다. observed 글에 '이름=키'로 적게 했더니 다른 모양으로 적혀 뒤 줄이 못 읽을 수 있었다.
+#   행 수를 막지 않은 집계는 dbQuery가 거절해 조회 규칙에서 뺐다.
 id: sm-scenario-line-agent
-version: 1.7.0
+version: 1.8.0
 description: 테스트 시나리오의 줄 하나(화면, 할 일, 확인할 것)를 테스트 서버의 화면에서 처리하고 본 것을 사실대로 적는다. 다음 줄은 하지 않는다.
 model:
   temperature: 0.2
@@ -28,7 +30,7 @@ input:
   kind?: string, 이번 줄의 구분(준비/확인). 없으면 확인
   task: string, 이번 줄에서 할 일
   expect: string, 이번 줄에서 확인할 것
-  db_check?: string, 이번 줄에서 DB로 확인할 것(테이블, 조건, 기대 값). 비어 있으면 없다
+  db_check?: string, 이번 줄에서 DB로 확인할 것(테이블, 조건, 기대 값). 비었거나 '없음'이면 없다
   needs?: string, 이번 줄이 쓰는 값을 만든 앞 줄 번호들(쉼표로). 없음이면 앞 줄이 필요 없다
   test_data?: any, 시험 데이터 목록. 항목은 name(줄에서 부르는 이름), condition(갖춰야 하는 조건), value(키 값. 못 정했으면 '없음')
   earlier?(array, 앞 줄들의 결과. 번호 순서이고 첫 항목이 1번 줄이다):
@@ -37,12 +39,18 @@ input:
     observed?: string
     dbObserved?: string
     problem?: string
+    keys?(array):
+      name: string
+      value: string
 output:
   done: boolean, 이번 줄의 할 일을 끝까지 했는가. 못 했거나 일부만 했으면 false
   matched: boolean, 확인할 것과 실제로 본 것이 같은가. 할 일을 못 했으면 false
   observed: string, 화면에서 본 것(글자, 알림 문구, 값). 테이블·칸 이름과 SQL은 쓰지 않는다. 화면이 없는 줄은 무슨 일이 일어났는지 말로 적는다. 다음 줄이 쓸 값(번호, 키 등)이 있으면 반드시 여기에 적는다
   dbObserved?: string, DB에서 본 것(조회 결과, 실행한 SQL 요지, 바뀐 행 수, 만든 키). DB를 보지 않았으면 비운다
   problem?: string, done이나 matched가 false일 때 무엇이 어떻게 달랐는지 또는 무엇이 막았는지
+  keys?(array, 이번 줄에서 테스트 DB를 보고 직접 고른 시험 데이터의 키. 없으면 뺀다):
+    name: string, test_data의 name 그대로
+    value: string, 고른 키 값
 tools:
   allowed:
     - startTestServer
@@ -92,12 +100,12 @@ execution:
 [하는 법]
 - 이번 줄: ${input.line_no}번 줄. 화면: ${input.screen}. 할 일: ${input.task}
 - 확인할 것: ${input.expect}
-- DB에서 확인할 것: ${input.db_check:}. 적혀 있으면 화면과 함께 확인하고, 본 것은 dbObserved에 적는다. matched는 둘 다 맞을 때만 true다.
-- 이번 줄이 쓰는 앞 줄: ${input.needs:}. earlier는 번호 순서라서 n번 줄의 결과는 earlier의 n번째 항목이다. 이 줄이 쓰는 앞 줄의 observed와 dbObserved만 읽는다(아래 '이름=키'는 어느 앞 줄의 것이든 읽는다).
+- DB에서 확인할 것: ${input.db_check:}. 적혀 있으면('없음'이 아니면) 화면과 함께 확인하고, 본 것은 dbObserved에 적는다. matched는 둘 다 맞을 때만 true다.
+- 이번 줄이 쓰는 앞 줄: ${input.needs:}. earlier는 번호 순서라서 n번 줄의 결과는 earlier의 n번째 항목이다. 이 줄이 쓰는 앞 줄의 observed와 dbObserved만 읽는다(keys는 어느 앞 줄의 것이든 읽는다).
 - 할 일·확인할 것·DB에서 확인할 것에 나오는 시험 데이터 이름은 test_data의 name이고, 화면과 DB에는 그 키 값을 쓴다. 키는 이 순서로 정한다:
-  earlier의 observed에 '이름=키'가 있으면 그 키, 없으면 test_data의 value, value가 '없음'이면 테스트 DB에서 condition에 맞는 것을 고른다.
-  고를 때는 조건을 좁힌 dbQuery(maxRows 1)로 한 건만 찾고 멈춘다. 테이블 전체를 읽는 조회(COUNT, GROUP BY, 조건 없는 정렬)는 하지 않는다. 이미 다른 이름이 쓰는 키는 고르지 않는다.
-  test_data의 value가 아니라 직접 고른 키는 observed에 '이름=키'로 적는다. 맞는 것이 없으면 하지 말고 done을 false로 내고 어떤 데이터가 없는지 problem에 적는다.
+  earlier의 keys에 그 이름이 있으면 그 키, 없으면 test_data의 value, value가 '없음'이면 테스트 DB에서 condition에 맞는 것을 고른다.
+  고를 때는 조건을 좁혀 한 건(LIMIT 1, maxRows 1)만 찾고 멈춘다. 이미 다른 이름이 쓰는 키는 고르지 않는다. 직접 고른 키는 keys에 낸다.
+  맞는 것이 없으면 하지 말고 done을 false로 내고 어떤 데이터가 없는지 problem에 적는다.
 - browser_navigate·browser_click 같은 조작의 결과에 화면(Snapshot)이 들어 있다. 그것을 보고 다음 조작을 하고, 결과에 화면이 없거나 화면이 늦게 바뀔 때만 browser_snapshot이나 browser_wait_for를 부른다.
 - 화면이 있는 줄은 사람처럼 눌러서 한다. 값을 정하라고 했으면 앞 줄에서 본 것과 이 줄의 할 일에 쓰인 값을 그대로 쓴다.
 - DB는 startTestServer 결과의 테스트 DB 별칭(test-…)으로만 조회한다.
@@ -108,4 +116,4 @@ execution:
 - done을 true로 내는 것은 이번 호출에서 직접 해 본 때만이다. 엔진이 미리 부른 것 말고 이번 줄의 할 일에 Tool을 쓰지 않았으면 done은 false다.
 
 [답]
-done, matched, observed, dbObserved, problem으로 답한다. 두 칸에는 본 그대로를 적고 해석을 섞지 않는다. dbWrite를 쓴 줄은 만든 키를 observed에도 적고, 실행한 SQL 요지와 바뀐 행 수는 dbObserved에 적는다(뒤 줄과 사람이 읽는다).
+done, matched, observed, dbObserved, problem, keys로 답한다. 두 칸에는 본 그대로를 적고 해석을 섞지 않는다. dbWrite를 쓴 줄은 만든 키를 observed에도 적고, 실행한 SQL 요지와 바뀐 행 수는 dbObserved에 적는다(뒤 줄과 사람이 읽는다).

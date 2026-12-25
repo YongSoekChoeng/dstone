@@ -126,6 +126,12 @@ class DbQueryToolTest {
 	}
 
 	@Test
+	void 행_수를_막지_않은_집계는_방법을_알려_주며_거절한다() {
+		assertThat(this.tool.dbQuery("test-db", "SELECT COUNT(*) FROM TB_USER", null)).startsWith("실패:").contains("LIMIT", "ROWNUM");
+		assertThat(this.tool.dbQuery("test-db", "SELECT COUNT(*) AS CNT FROM (SELECT 1 FROM TB_USER LIMIT 100) s", null)).contains("CNT", "5");
+	}
+
+	@Test
 	void SQL_오류는_실패_문구로_돌려준다() {
 		assertThat(this.tool.dbQuery("test-db", "SELECT NO_SUCH_COLUMN FROM TB_USER", null)).startsWith("실패: 쿼리 실행 오류");
 	}
