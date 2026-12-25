@@ -1,0 +1,5 @@
+name: table-report
+kind: csv
+accepts: { fileGlob: "*.csv", hasPath: "code" }
+fields: { rule: code, message: detail, file: path, line: row, severity: weight }
+severity: { high: high }

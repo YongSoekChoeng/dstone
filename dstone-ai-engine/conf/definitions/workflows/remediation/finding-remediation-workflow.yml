@@ -12,15 +12,17 @@
 #
 # 요청서 칸
 #   ## 프로젝트ID, ## 가이드 문서 묶음, ## 소스 루트            필수
-#   ## 빌드 명령, ## 재점검 명령, ## 판정 저장 폴더             없어도 됩니다
-#   ## 값 목록   | 종류 | 값 | 표. 종류: 저장소, 라이브러리 폴더, 의존성 트리, 빌드 결과, 정책 파일, 예외 형식(필수)
+#   ## 빌드 명령, ## 재점검 명령, ## 확인 명령, ## 판정 저장 폴더  없어도 됩니다
+#   ## 값 목록   | 종류 | 값 | 표. 종류: 저장소, 라이브러리 폴더, 의존성 트리, 빌드 결과, 정책 파일, 변환 규칙, 예외 형식(필수)
+#   처음 보는 형식의 점검 결과는 변환 규칙 초안을 만들어 승인받습니다. 승인한 규칙(remediation/formats)은 변환 규칙 칸에 적어 다시 쓸 수 있습니다.
+#   확인 명령은 조치 뒤 작업 사본에서 돌립니다(예: 단위 시험 명령).
 #   정책 파일은 고치지 않기로 한 것만 적습니다(여기 걸린 검출은 판정하지 않고 예외 설정에 남깁니다).
 #
-# step id는 한 번 정하면 바꾸지 않습니다. 설계의 step01~32(06·07·25·28은 아직 없음)에 더해, 준비 step을 step33부터 붙였습니다
+# step id는 한 번 정하면 바꾸지 않습니다. 설계의 step01~32에 더해, 준비 step을 step33부터 붙였습니다
 # (지운 번호는 다시 쓰지 않습니다). name 앞 번호가 흐름 순서입니다.
 ################################################################################################################
 id: finding-remediation-workflow
-version: 1.0.0
+version: 1.1.0
 description: 점검 도구의 검출 목록을 묶어 판정하고, 승인받은 조치(예외 설정, 라이브러리 버전, 공통 부품, 레시피)를 적용해 컴파일·재점검까지 확인한다.
 input: string, 요청서(00.request.md)와 점검 결과(scan/)가 들어 있는 작업 폴더의 절대경로
 settings:
@@ -38,6 +40,12 @@ state:
   buildCommand: "요청서의 빌드 명령(없으면 빈 값)"
   scanCommand: "요청서의 재점검 명령(없으면 빈 값)"
   storeDir: "요청서의 판정 저장 폴더(없으면 빈 값)"
+  checkCommand: "요청서의 확인 명령(없으면 빈 값)"
+  mappingFiles: "요청서의 변환 규칙 파일이나 폴더 목록"
+  formatRules: "변환 규칙 초안 Agent의 답"
+  formatError: "변환 규칙 초안이 실패한 사유"
+  mappingCheck: "변환 규칙 시험 결과"
+  mappingApproval: "변환 규칙 승인의 결정"
   listRows: "요청서의 '값 목록' 표"
   repositories: "배포 버전을 확인할 저장소 목록"
   libDirs: "라이브러리 jar 폴더 목록"
@@ -83,6 +91,9 @@ state:
   fullFixError: "전체 확인에서 고치지 못한 사유"
   finalDiff: "원본과 견준 바뀐 줄"
   review: "바뀐 줄 검토 결과"
+  individualFixes: "개별 수정의 반복별 결과"
+  individualError: "개별 수정이 실패한 사유"
+  checkResult: "확인 명령 결과"
   reviewError: "바뀐 줄 검토가 실패한 사유"
   report: "보고서 원본 쓰기 결과"
   reportDocument: "보고서 문서"
@@ -245,6 +256,30 @@ steps:
       where: { kind: 예외 형식 }
       pick: value
     save: suppressionFormats
+    next: step76
+    onFailure: FAIL
+
+  - id: step76
+    name: 01-14-변환 규칙 고르기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.listRows}
+      where: { kind: 변환 규칙 }
+      pick: value
+    save: mappingFiles
+    next: step77
+    onFailure: FAIL
+
+  - id: step77
+    name: 01-15-확인 명령 읽기
+    type: TOOL
+    tool: readMarkdownSection
+    with:
+      fileFullPath: ${input}/00.request.md
+      heading: 확인 명령
+      optional: true
+    save: checkCommand
     next: step02
     onFailure: FAIL
 
@@ -284,7 +319,7 @@ steps:
       outputPaths: ${state.outputPaths}
     save: baseline
     routes:
-      ok: step05
+      ok: step75
       lowTrust: step04
     onFailure: FAIL
 
@@ -304,21 +339,96 @@ steps:
         상세: ${state.baseline.outputFile:}
     save: baselineApproval
     routes:
-      계속: step05
+      계속: step75
       중지: STOP
 
   # ===== 05 변환 =====
+  # 지난 실행에서 승인받지 않고 남은 초안이 쓰이지 않게 지우고 시작합니다(승인 뒤 05로 돌아올 때는 지나가지 않습니다).
+  - id: step75
+    name: 04-2-지난 변환 규칙 초안 지우기
+    type: TOOL
+    tool: deleteDir
+    with:
+      fileFullPath: ${input}/remediation/formats
+    next: step05
+    onFailure: step05
+
   - id: step05
     name: 05-결과 형식 알아보기
     type: TOOL
     tool: detectFindingFormat
     with:
       scanDir: ${input}/scan
+      mappingFiles: [ "${input}/remediation/formats", "${state.mappingFiles}" ]
     save: detected
     routes:
       known: step08
-      unknown: FAIL   # 처음 보는 형식의 변환 규칙 초안(step06·07)은 다음 단계에서 넣습니다
+      unknown: step06
+      empty: FAIL      # 점검 결과 파일이 없으면 규칙 초안을 부르지 않고 끝냅니다
     onFailure: FAIL
+
+  - id: step06
+    name: 06-새 형식 변환 규칙 초안
+    type: AGENT
+    agent: finding-format-agent
+    with:
+      files: ${state.detected.files}
+      output_dir: ${input}/remediation/formats
+      instruction: ${arrival:}
+      history: ${decisions:}
+    save: formatRules
+    saveError: formatError
+    next: step74
+    onFailure: step74
+
+  - id: step74
+    name: 06-2-변환 규칙 시험
+    type: TOOL
+    tool: checkFindingMapping
+    with:
+      scanDir: ${input}/scan
+      mappingFiles: [ "${input}/remediation/formats", "${state.mappingFiles}" ]
+      sourceRoot: ${state.sourceRoot}
+      outputFile: ${input}/remediation/formats-preview.jsonl
+    save: mappingCheck
+    routes:
+      ok: step07
+      problem: step07   # 고친 뒤에도 남은 문제는 승인 화면에서 사람이 봅니다
+    onFailure: step07
+    fix:
+      name: 06-3-변환 규칙 고치기
+      agent: finding-format-agent
+      with:
+        files: ${state.detected.files}
+        output_dir: ${input}/remediation/formats
+        problems: ${state.mappingCheck.problems}
+        history: ${decisions:}
+      max: 1
+      scope: ${decisions:}
+      save: formatRules
+      saveError: formatError
+
+  - id: step07
+    name: 07-변환 규칙 승인
+    type: APPROVAL
+    approval:
+      artifact: 처음 보는 형식의 변환 규칙(remediation/formats)을 확인합니다. 승인한 규칙이 결과 전체에 적용됩니다.
+      approverRole: ARCHITECT
+      hints:
+        승인: 이 규칙으로 변환해 계속합니다.
+        다시 작성: 의견을 반영해 규칙을 다시 씁니다. 어느 칸이 왜 틀렸는지 적어 주세요.
+        중지: 이 실행을 끝냅니다.
+      notes:
+        파일별 건수와 빠진 칸: ${state.mappingCheck.files:}
+        남은 문제: ${state.mappingCheck.feedback:}
+        표본: ${state.mappingCheck.samples:}
+        규칙 파일: ${state.mappingCheck.ruleFiles:}
+        초안을 쓰지 못한 사유: ${state.formatError:}
+    save: mappingApproval
+    routes:
+      승인: step05
+      다시 작성: step06
+      중지: STOP
 
   - id: step08
     name: 08-고정 형식으로 변환
@@ -328,6 +438,7 @@ steps:
       scanDir: ${input}/scan
       outputFile: ${input}/remediation/findings.jsonl
       sourceRoot: ${state.sourceRoot}
+      mappingFiles: [ "${input}/remediation/formats", "${state.mappingFiles}" ]
     save: converted
     next: step09
     onFailure: FAIL
@@ -455,6 +566,7 @@ steps:
       lists:
         common: { branch: 공통 조치, key.targetKind: source }
         recipe: { branch: 기계적 변환, needsRecipe: true, key.targetKind: source }
+        individual: { branch: 개별 판단, key.targetKind: source }
     save: judged
     next: step16
     onFailure: FAIL
@@ -646,7 +758,7 @@ steps:
           message: 레시피로 고칠 묶음
     save: recipeExists
     routes:
-      ok: step26
+      ok: step25
       problem: step21
     onFailure: FAIL
 
@@ -760,11 +872,12 @@ steps:
       beforeFile: ${input}/remediation/tagged.jsonl
       buildCommand: ${state.buildCommand:}
       scanCommand: ${state.scanCommand:}
+      mappingFiles: [ "${input}/remediation/formats", "${state.mappingFiles}" ]
     save: sampleVerify
     routes:
       ok: step24
-      problem: step26   # 고친 뒤에도 걸리면 레시피를 전체에 적용하지 않습니다
-    onFailure: step26
+      problem: step25   # 고친 뒤에도 걸리면 레시피를 전체에 적용하지 않습니다
+    onFailure: step25
     fix:
       name: 23-2-레시피 고치기
       agent: finding-recipe-agent
@@ -806,6 +919,27 @@ steps:
       holdMarks: [ behaviorChange ]
     saveEach: fullApply
     saveError: fullApplyError
+    next: step25
+    onFailure: step25
+
+  # ===== 25 개별 수정 =====
+  - id: step25
+    name: 25-개별 수정
+    type: AGENT
+    agent: finding-fix-agent
+    forEach: ${state.judged.lists.individual}
+    sequential: true   # 같은 파일을 두 묶음이 고칠 수 있어 하나씩 합니다
+    with:
+      project_id: ${state.projectId}
+      source_dir: ${state.sourceRoot}
+      guide_bundle: ${state.guideBundle}
+      findings_file: ${input}/remediation/tagged.jsonl
+      overlay_dir: ${input}/dev-resources
+      groups: [ "${item}" ]
+      instruction: ${arrival:}
+      history: ${decisions:}
+    saveEach: individualFixes
+    saveError: individualError
     next: step26
     onFailure: step26
 
@@ -822,6 +956,7 @@ steps:
       beforeFile: ${input}/remediation/tagged.jsonl
       buildCommand: ${state.buildCommand:}
       scanCommand: ${state.scanCommand:}
+      mappingFiles: [ "${input}/remediation/formats", "${state.mappingFiles}" ]
     save: fullVerify
     routes:
       ok: step73
@@ -839,6 +974,7 @@ steps:
         groups:
           - ${state.judged.lists.common:}
           - ${state.judged.lists.recipe:}
+          - ${state.judged.lists.individual:}
         problems: ${state.fullVerify}
         history: ${decisions:}
       max: 1
@@ -856,8 +992,8 @@ steps:
     save: finalDiff
     routes:
       changed: step27
-      unchanged: step29
-    onFailure: step29
+      unchanged: step28
+    onFailure: step28
 
   - id: step27
     name: 27-2-바뀐 줄 검토
@@ -870,11 +1006,30 @@ steps:
       groups:
         - ${state.judged.lists.common:}
         - ${state.judged.lists.recipe:}
+        - ${state.judged.lists.individual:}
+      components: ${state.componentUpdate.updated:}
       changed: ${state.finalDiff.changed}
       diff: ${state.finalDiff.diff}
     save: review
     saveError: reviewError
-    next: step29
+    next: step28
+    onFailure: step28
+
+  # 확인 명령은 마지막 전체 컴파일·재점검에 쓴 작업 사본에서 돌립니다. 적지 않았으면 그냥 지나갑니다.
+  - id: step28
+    name: 28-확인 명령
+    type: TOOL
+    tool: runCheckCommand
+    with:
+      workDir: ${state.fullVerify.workDir:}
+      command: ${state.checkCommand:}
+      outputFile: ${input}/remediation/check.log
+      sourceRoot: ${state.sourceRoot}
+    save: checkResult
+    routes:
+      skipped: step29
+      ok: step29
+      problem: step29
     onFailure: step29
 
   # ===== 29~31 보고와 저장 =====
@@ -887,18 +1042,23 @@ steps:
       data:
         projectId: ${state.projectId}
         sourceRoot: ${state.sourceRoot}
+        requestRules: ${state.mappingFiles:}
+        formatRules: ${state.formatRules:}
         baseline: ${state.baseline:}
         converted: ${state.converted:}
         decisions: ${state.openDecisions:}
         suppression: ${state.suppression:}
         component: ${state.componentUpdate:}
         common: ${state.commonFixes:}
+        individualFixes: ${state.individualFixes:}
         sampleApply: ${state.sampleApply:}
         sampleVerify: ${state.sampleVerify:}
         fullApply: ${state.fullApply:}
         verify: ${state.fullVerify:}
         review: ${state.review:}
+        checkResult: ${state.checkResult:}
         errors:
+          - { name: 변환 규칙 초안, message: "${state.formatError:}" }
           - { name: 묶음 판정, message: "${state.judgeError:}" }
           - { name: 예외 설정, message: "${state.suppressionError:}" }
           - { name: 라이브러리 버전, message: "${state.componentError:}" }
@@ -906,6 +1066,7 @@ steps:
           - { name: 레시피 만들기, message: "${state.recipeError:}" }
           - { name: 표본 적용, message: "${state.sampleApplyError:}" }
           - { name: 전체 적용, message: "${state.fullApplyError:}" }
+          - { name: 개별 수정, message: "${state.individualError:}" }
           - { name: 걸린 곳 고치기, message: "${state.fullFixError:}" }
           - { name: 바뀐 줄 검토, message: "${state.reviewError:}" }
     save: report
@@ -925,7 +1086,7 @@ steps:
         - { list: report.judged, field: branch, values: [ 걸러내기, 공통 조치, 기계적 변환, 개별 판단, 사람 조치 ], outField: report.byBranch }
       filters:
         - { list: judged.groups, whereNot: { preset: true }, outField: report.judged }
-        - { list: judged.groups, where: { branch: 개별 판단 }, outField: report.individual }
+        - { list: judged.groups, where: { branch: 개별 판단, key.targetKind: component }, outField: report.individual }
         - { list: judged.groups, where: { branch: 사람 조치 }, outField: report.human }
         - { list: report.fullApply, where: { result.held: true }, outField: report.held }
         - { list: report.fullApply, whereNot: { result.held: true }, outField: report.applied }
@@ -940,6 +1101,12 @@ steps:
         - 프로젝트ID: {{projectId}}
         - 소스 루트: {{sourceRoot}}
         - 점검 결과: {{converted.count}}건
+        {{#requestRules}}
+        - 요청서의 변환 규칙: {{.}}
+        {{/requestRules}}
+        {{#formatRules.formats}}
+        - 이번에 승인한 변환 규칙: {{file}} ({{note}})
+        {{/formatRules.formats}}
         - 기준선: {{baseline.freshness}} (오류 비율 {{baseline.errorRatio}})
 
         ## 판정 요약
@@ -994,9 +1161,28 @@ steps:
         {{^applied}}
         전체에 적용한 레시피가 없습니다.
         {{/applied}}
+        {{#sampleVerify.notes}}
+        - 표본 확인: {{.}}
+        {{/sampleVerify.notes}}
         {{#held}}
         - 동작이 달라질 수 있어 전체에 적용하지 않음: {{item.id}} {{item.key.fixUnit}} ({{item.count}}건)
         {{/held}}
+
+        ## 개별 수정
+        {{#individualFixes}}
+        {{#result.changes}}
+        - {{.}}
+        {{/result.changes}}
+        {{#result.unresolved}}
+        - 남음: {{.}}
+        {{/result.unresolved}}
+        {{^success}}
+        - 고치지 못함: {{item.id}} {{error}}
+        {{/success}}
+        {{/individualFixes}}
+        {{^individualFixes}}
+        개별 판단으로 고친 묶음은 없습니다.
+        {{/individualFixes}}
 
         ## 컴파일·재점검
         - 빌드 성공: {{verify.buildPassed}}
@@ -1005,6 +1191,14 @@ steps:
         - {{.}}
         {{/verify.notes}}
 
+        {{#checkResult.ran}}
+        ## 확인 명령
+        - 결과: {{checkResult.message}}
+        - 전체 출력: {{checkResult.outputFile}}
+
+        {{checkResult.log}}
+
+        {{/checkResult.ran}}
         ## 바뀐 줄 검토
         {{review.summary}}
         {{#review.notes}}
@@ -1073,6 +1267,7 @@ steps:
         중지: 결과를 반영하지 않고 끝냅니다.
       notes:
         보고서: ${state.reportDocument:}
+        확인 명령: ${state.checkResult.message:}
       deliverable:
         dir: ${input}/dev-resources
         baseDir: ${state.sourceRoot}

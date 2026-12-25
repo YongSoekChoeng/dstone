@@ -56,8 +56,8 @@ class FindingConvertTest {
 	}
 
 	@Test
-	void 빈_폴더는_unknown이고_없는_폴더는_오류() {
-		assertThat(FindingConvert.detect(scan).get("route")).isEqualTo("unknown");
+	void 빈_폴더는_empty이고_없는_폴더는_오류() {
+		assertThat(FindingConvert.detect(scan).get("route")).isEqualTo("empty");
 		try {
 			FindingConvert.detect(work.resolve("none").toFile());
 			fail("예외가 나야 합니다");

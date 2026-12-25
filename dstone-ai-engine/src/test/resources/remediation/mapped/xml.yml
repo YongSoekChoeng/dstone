@@ -1,0 +1,6 @@
+name: tree-report
+kind: xml
+accepts: { fileGlob: "*.xml", hasPath: "report.group.entry" }
+items: "report.group.entry"
+fields: { rule: "@code", message: "text", file: "where.@path", line: "where.@line", severity: "@weight" }
+severity: { "1": high, "2": low }

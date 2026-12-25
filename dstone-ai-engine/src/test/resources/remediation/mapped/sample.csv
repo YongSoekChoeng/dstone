@@ -1,0 +1,4 @@
+﻿code,detail,path,row,weight
+C1,"has, comma and ""quote""
+second",sample/One.java,3,HIGH
+C2,plain,sample/One.java,x,high

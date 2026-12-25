@@ -27,6 +27,7 @@ import net.dstone.ai.common.knowledge.KnowledgeClient;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.support.ScriptedChatModel;
 import net.dstone.ai.support.WorkflowTestBase;
+import net.dstone.ai.tools.remediation.Finding;
 
 /**
  * <pre>
@@ -48,7 +49,7 @@ public class FindingRemediationWorkflowTest extends WorkflowTestBase {
 	@Test
 	void 새_Tool이_겹치는_이름_없이_등록된다() {
 		for (String name : Arrays.asList("detectFindingFormat", "convertFindings", "enrichFindings", "mergeFindings", "applyFindingPolicy",
-				"groupFindings", "applyJudgements", "saveFindingPolicy", "compareFindings", "writeSuppressions", "updateBuildVersions", "applyRecipe", "compileBaseline",
+				"groupFindings", "applyJudgements", "checkFindingMapping", "runCheckCommand", "saveFindingPolicy", "compareFindings", "writeSuppressions", "updateBuildVersions", "applyRecipe", "compileBaseline",
 				"verifyChanges")) {
 			assertThat(this.hasTool(name)).as(name).isTrue();
 		}
@@ -102,6 +103,65 @@ public class FindingRemediationWorkflowTest extends WorkflowTestBase {
 
 		execution = this.decide(execution, "승인", null);
 
+		assertThat(execution.status()).isEqualTo(WorkFlowExecutionStatus.DONE);
+	}
+
+	@Test
+	void 처음_보는_형식은_규칙_초안을_승인받고_개별_수정과_확인_명령을_거친다() throws Exception {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path source = this.folder.resolve("app");
+		Path work = this.folder.resolve("work");
+		Path store = this.folder.resolve("store");
+		this.prepare(source, work, store);
+		this.knowledge();
+		Files.delete(work.resolve("scan/result.sarif"));
+		Files.writeString(work.resolve("scan/list.json"), "{\"entries\":["
+				+ "{\"code\":\"RULE_LINE\",\"text\":\"시험 검출\",\"path\":\"sample/Service.java\",\"at\":6}]}", StandardCharsets.UTF_8);
+		Files.writeString(work.resolve("00.request.md"),
+				Files.readString(work.resolve("00.request.md"), StandardCharsets.UTF_8) + "\n## 확인 명령\ntest -f {workDir}/sample/Service.java\n",
+				StandardCharsets.UTF_8);
+
+		// 변환 규칙 초안: 파일을 쓰고 답합니다
+		String marker = "새 결과 형식의 변환 규칙을 쓰는 개발자";
+		String rule = path(work.resolve("remediation/formats/list-report.yml"));
+		String yaml = "name: list-report\\nkind: json\\naccepts: { hasPath: entries }\\nitems: entries\\n"
+				+ "fields: { rule: code, message: text, file: path, line: at }\\n";
+		this.chatModel.answerToolCallsWhen(marker, "writeFile", "{\"filePath\":\"" + rule + "\",\"fileContents\":\"" + yaml + "\"}");
+		this.chatModel.answerWhen(marker, "{\"formats\":[{\"name\":\"list-report\",\"file\":\"" + rule + "\",\"note\":\"시험\"}]}");
+
+		WorkFlowExecution execution = this.run(WORKFLOW_ID, path(work));
+
+		assertThat(execution.errorMessage()).isNull();
+		assertThat(this.pendingApproval(execution).stepId()).isEqualTo("step07");
+		assertThat(((Map<?, ?>) this.state(execution).get("mappingCheck")).get("route")).isEqualTo("ok");
+
+		// 검출 한 건의 표본 id는 내용으로 정해집니다
+		Finding.Builder expected = new Finding.Builder();
+		expected.tool = "list-report";
+		expected.rule = "RULE_LINE";
+		expected.message = "시험 검출";
+		expected.file = "sample/Service.java";
+		expected.line = 6;
+		this.chatModel.answerWhen("RULE_LINE", "{\"verdicts\":[" + verdict("G0001", "개별 판단", expected.build().hashId(), false, false, "") + "]}");
+		execution = this.decide(execution, "승인", null);
+		assertThat(execution.errorMessage()).isNull();
+		assertThat(this.pendingApproval(execution).stepId()).isEqualTo("step17");
+
+		// 개별 수정이 overlay에 파일을 쓰고, 바뀐 줄 검토가 봅니다
+		String overlay = path(work.resolve("dev-resources/sample/Service.java"));
+		this.chatModel.answerToolCalls("writeFile", "{\"filePath\":\"" + overlay + "\",\"fileContents\":\"package sample;\\n\"}");
+		this.chatModel.answer("{\"changes\":[\"한 곳을 고쳤습니다\"],\"unresolved\":[]}", "{\"notes\":[],\"summary\":\"검토했습니다\"}");
+		execution = this.decide(execution, "조치 진행", null);
+
+		assertThat(execution.errorMessage()).isNull();
+		assertThat(this.pendingApproval(execution).stepId()).isEqualTo("step32");
+		assertThat(this.stepIds(execution)).contains("step06", "step74", "step07", "step25[0]", "step27", "step28").doesNotContain("step20[0]");
+		assertThat(((Map<?, ?>) this.state(execution).get("checkResult")).get("route")).isEqualTo("ok");
+		assertThat(work.resolve("remediation/report.md")).content(StandardCharsets.UTF_8)
+				.contains("이번에 승인한 변환 규칙", "## 개별 수정\n- 한 곳을 고쳤습니다", "## 확인 명령\n- 결과: 통과");
+		assertThat(this.chatModel.remaining()).isZero();
+
+		execution = this.decide(execution, "승인", null);
 		assertThat(execution.status()).isEqualTo(WorkFlowExecutionStatus.DONE);
 	}
 

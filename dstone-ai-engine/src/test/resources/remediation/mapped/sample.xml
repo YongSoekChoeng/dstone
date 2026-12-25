@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<report>
+  <group>
+    <entry code="X1" weight="1"><text>one</text><where path="sample/One.java" line="1"/></entry>
+    <entry code="X2" weight="2"><text>two</text><where path="sample/One.java" line="2"/></entry>
+  </group>
+</report>

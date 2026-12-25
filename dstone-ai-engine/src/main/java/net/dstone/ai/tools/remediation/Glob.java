@@ -8,12 +8,12 @@ import java.util.regex.Pattern;
  * "**&#47;"는 폴더가 없어도 맞습니다. crossFolders가 true면 *도 /를 넘습니다(경로가 아닌 값에 씁니다).
  * </pre>
  */
-final class Glob {
+public final class Glob {
 
 	private Glob() {
 	}
 
-	static Pattern of(String glob, boolean crossFolders, boolean ignoreCase) {
+	public static Pattern of(String glob, boolean crossFolders, boolean ignoreCase) {
 		StringBuilder regex = new StringBuilder();
 		for (int i = 0; i < glob.length(); i++) {
 			char c = glob.charAt(i);

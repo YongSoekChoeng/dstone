@@ -1,0 +1,4 @@
+name: line-report
+kind: jsonl
+accepts: { fileGlob: "*.jsonl", hasPath: "code" }
+fields: { rule: code, message: text, component: lib, componentVersion: ver }

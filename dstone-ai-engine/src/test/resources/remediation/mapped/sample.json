@@ -1,0 +1,4 @@
+{"report":{"entries":[
+ {"code":"K1","text":"first","where":{"path":"/build/x/sample/One.java","line":2},"weight":"A","tags":["79"]},
+ {"code":"K2","where":{"path":"sample/One.java"},"weight":"Z"}
+]}}

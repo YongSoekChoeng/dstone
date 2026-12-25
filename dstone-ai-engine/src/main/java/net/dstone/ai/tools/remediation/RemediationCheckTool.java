@@ -26,8 +26,9 @@ import net.dstone.ai.tools.build.BuildCheckTool;
 /**
  * <pre>
  * 조치 전의 기준선을 만들고(compileBaseline), 조치 뒤에 빌드·재점검으로 확인하는(verifyChanges) Tool입니다.
+ * 작업 사본에서 정해 준 확인 명령을 돌리기도 합니다(runCheckCommand).
  *
- * 둘 다 받은 명령을 실행하므로 @ReplaySafe를 붙이지 않습니다. stepOnly라서 TOOL step에서만 부릅니다.
+ * 모두 받은 명령을 실행하므로 @ReplaySafe를 붙이지 않습니다. stepOnly라서 TOOL step에서만 부릅니다.
  * 원본 소스는 읽기만 합니다. 명령은 outputDir 아래에 만든 작업 사본에서 돌립니다.
  * 명령 안의 {workDir}(작업 사본), {scanDir}(재점검 결과 폴더), {sourceRoot}(원본)는 실제 경로로 바꿉니다.
  * YAML에 바로 적을 때는 ${...}가 Workflow 표현식이므로 중괄호만 쓰는 모양으로 적습니다.
@@ -46,6 +47,7 @@ public class RemediationCheckTool {
 	private static final String OK = "ok";
 	private static final String LOW_TRUST = "lowTrust";
 	private static final String PROBLEM = "problem";
+	private static final String SKIPPED = "skipped";
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -174,7 +176,8 @@ public class RemediationCheckTool {
 			@ToolParam(required = false, description = "재점검 결과 폴더(outputDir 아래, 기본 outputDir/scan). 명령 전에 비운다") String scanDir,
 			@ToolParam(required = false, description = "이 파일들(원본 루트 기준 상대경로)의 검출만 견준다. 비우면 전체") List<String> files,
 			@ToolParam(required = false, description = "명령 하나의 제한 시간(초, 기본 1800)") Integer timeoutSeconds,
-			@ToolParam(required = false, description = "overlayDir보다 먼저 덮어쓸 폴더 절대경로(앞서 바뀐 파일)") String baseOverlayDir) {
+			@ToolParam(required = false, description = "overlayDir보다 먼저 덮어쓸 폴더 절대경로(앞서 바뀐 파일)") String baseOverlayDir,
+			@ToolParam(required = false, description = "재점검 결과를 읽을 변환 규칙 파일이나 폴더 목록") List<Object> mappingFiles) {
 		File root = folder(sourceRoot, "sourceRoot");
 		File output = outside(root, outputDir);
 		if (blank(overlayDir)) {
@@ -246,7 +249,7 @@ public class RemediationCheckTool {
 					// 검출이 있으면 0이 아닌 코드로 끝나는 점검 도구도 있어, 결과 파일이 있으면 계속 갑니다
 					notes.add(run.timedOut() ? "재점검이 제한 시간을 넘었습니다." : "재점검 명령이 종료 코드 " + run.exitCode() + "로 끝났습니다.");
 				}
-				scanPassed = !run.timedOut() && this.compare(work, scan, output, new File(beforeFile), files, result, notes);
+				scanPassed = !run.timedOut() && this.compare(work, scan, output, new File(beforeFile), files, mappingFiles, result, notes);
 			}
 			boolean added = ((Integer) result.get("added")) > 0;
 			result.put("notes", notes);
@@ -258,6 +261,85 @@ public class RemediationCheckTool {
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException("확인이 중단되었습니다.", e);
 		}
+	}
+
+	/**
+	 * <pre>
+	 * YAML 예:
+	 *   tool: runCheckCommand
+	 *   with: { workDir: "${state.verify.workDir:}", command: "${state.checkCommand:}", outputFile: "${input}/check.log" }
+	 *   routes: { skipped: 다음step, ok: 다음step, problem: 다음step }
+	 *
+	 * 명령은 workDir에서 돕니다. {workDir}, {sourceRoot}는 실제 경로로 바꿉니다. 명령이 비면 아무것도 하지 않습니다.
+	 * </pre>
+	 */
+	@Tool(description = "workDir(빌드에 쓴 작업 사본)에서 command를 돌린다. exitCode, passed, timedOut, 출력 끝부분(log), ran, message, route(skipped - 명령 없음, ok, problem)를 돌려준다.")
+	public Map<String, Object> runCheckCommand(
+			@ToolParam(description = "명령을 돌릴 폴더의 절대경로(작업 사본)") String workDir,
+			@ToolParam(required = false, description = "돌릴 명령. 비우면 건너뜀") String command,
+			@ToolParam(description = "전체 출력을 쓸 파일의 절대경로") String outputFile,
+			@ToolParam(required = false, description = "제한 시간(초, 기본 1800)") Integer timeoutSeconds,
+			@ToolParam(required = false, description = "{sourceRoot}에 넣을 원본 소스 루트. 주면 workDir이 그 안이면 거절") String sourceRoot) {
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("ran", Boolean.FALSE);
+		result.put("passed", null);
+		result.put("exitCode", null);
+		result.put("timedOut", Boolean.FALSE);
+		result.put("log", "");
+		result.put("outputFile", "");
+		if (blank(command)) {
+			result.put("message", "확인 명령이 없어 건너뛰었습니다.");
+			result.put("route", SKIPPED);
+			return result;
+		}
+		if (blank(workDir) || !new File(workDir.trim()).isDirectory()) {
+			result.put("message", "작업 사본이 없어 확인 명령을 돌리지 못했습니다: " + workDir);
+			result.put("route", PROBLEM);
+			return result;
+		}
+		if (blank(outputFile)) {
+			throw new IllegalArgumentException("outputFile이 비었습니다.");
+		}
+		File work = new File(workDir.trim()).getAbsoluteFile();
+		File root = blank(sourceRoot) ? null : folder(sourceRoot, "sourceRoot");
+		if (root != null && work.toPath().normalize().startsWith(root.toPath().normalize())) {
+			throw new IllegalArgumentException("workDir은 원본 밖이어야 합니다: " + workDir);
+		}
+		try {
+			WorkCopy.Run run = WorkCopy.run(fill(command, work, null, root), work, new File(outputFile.trim()), seconds(timeoutSeconds));
+			result.put("ran", Boolean.TRUE);
+			result.put("passed", run.passed());
+			result.put("exitCode", run.exitCode());
+			result.put("timedOut", run.timedOut());
+			result.put("log", tail(run.log()));
+			result.put("outputFile", run.log().getPath());
+			result.put("message", run.passed() ? "통과" : run.timedOut() ? "제한 시간 초과" : "종료 코드 " + run.exitCode());
+			result.put("route", run.passed() ? OK : PROBLEM);
+			return result;
+		} catch (IOException e) {
+			throw new UncheckedIOException("확인 명령을 돌리지 못했습니다: " + e.getMessage(), e);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("확인이 중단되었습니다.", e);
+		}
+	}
+
+	/** 출력의 끝부분 몇 줄 */
+	private static String tail(File log) throws IOException {
+		LinkedList<String> lines = new LinkedList<String>();
+		try (BufferedReader reader = BaselineCheck.reader(log)) {
+			String line;
+			while ((line = reader.readLine()) != null) {
+				if (line.isBlank()) {
+					continue;
+				}
+				lines.add(line.length() > MAX_LINE_CHARS ? line.substring(0, MAX_LINE_CHARS) : line);
+				if (lines.size() > MAX_LINES) {
+					lines.removeFirst();
+				}
+			}
+		}
+		return String.join("\n", lines);
 	}
 
 	/** 빌드 명령이 있으면 작업 사본에서 돌리고, 없으면 checkBuild로 확인합니다. */
@@ -281,10 +363,11 @@ public class RemediationCheckTool {
 	}
 
 	/** 재점검 결과를 고정 형식으로 옮겨 앞 목록과 견줍니다. 결과 파일을 읽지 못했으면 false입니다. */
-	private boolean compare(File work, File scan, File output, File beforeFile, List<String> files, Map<String, Object> result,
+	private boolean compare(File work, File scan, File output, File beforeFile, List<String> files, List<Object> mappingFiles,
+			Map<String, Object> result,
 			List<String> notes) throws IOException {
 		File afterFile = new File(output, "after.jsonl");
-		Map<String, Object> converted = FindingConvert.convert(scan, afterFile, work);
+		Map<String, Object> converted = FindingConvert.convert(scan, afterFile, work, mappingFiles);
 		if (((List<?>) converted.get("files")).isEmpty()) {
 			notes.add("재점검 결과 폴더에 읽을 수 있는 파일이 없어 비교하지 못했습니다: " + scan);
 			return false;

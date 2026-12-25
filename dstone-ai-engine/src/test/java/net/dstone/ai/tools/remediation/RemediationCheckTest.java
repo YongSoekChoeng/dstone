@@ -61,7 +61,7 @@ class RemediationCheckTest {
 
 	private Map<String, Object> verify(String build, String scan, List<String> files) {
 		return this.tool.verifyChanges(this.root.getPath(), this.overlay.getPath(), this.output.getPath(), this.beforeFile.getPath(),
-				build, scan, null, files, 60, null);
+				build, scan, null, files, 60, null, null);
 	}
 
 	@Test
@@ -153,6 +153,27 @@ class RemediationCheckTest {
 
 	private Map<String, Object> baseline(String build, Double ratio) {
 		return this.tool.compileBaseline(this.root.getPath(), this.output.getPath(), build, Arrays.asList("out"), ratio, null, 60);
+	}
+
+	@Test
+	void runsCheckCommandInWorkCopy() throws IOException {
+		File log = this.temp.resolve("check.log").toFile();
+		Map<String, Object> ok = this.tool.runCheckCommand(this.root.getPath(), "test -f {workDir}/src/sample/One.java && echo done",
+				log.getPath(), 60, null);
+		assertEquals("ok", ok.get("route"));
+		assertEquals(true, ok.get("passed"));
+		assertEquals("done", ok.get("log"));
+
+		Map<String, Object> problem = this.tool.runCheckCommand(this.root.getPath(), "echo broken; exit 3", log.getPath(), 60, null);
+		assertEquals("problem", problem.get("route"));
+		assertEquals(3, problem.get("exitCode"));
+		assertEquals("broken", problem.get("log"));
+
+		Map<String, Object> skipped = this.tool.runCheckCommand("", "  ", log.getPath(), 60, null);
+		assertEquals("skipped", skipped.get("route"));
+		assertEquals(false, skipped.get("ran"));
+
+		assertEquals("problem", this.tool.runCheckCommand("", "true", log.getPath(), 60, null).get("route"));
 	}
 
 }

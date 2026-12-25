@@ -17,8 +17,10 @@ import java.util.TreeMap;
 import java.util.function.BiFunction;
 
 import net.dstone.ai.tools.remediation.format.DependencyCheckJsonFormat;
+import net.dstone.ai.tools.remediation.format.FileOutline;
 import net.dstone.ai.tools.remediation.format.FindingFormat;
 import net.dstone.ai.tools.remediation.format.FindingSink;
+import net.dstone.ai.tools.remediation.format.MappedFormat;
 import net.dstone.ai.tools.remediation.format.SarifFormat;
 import net.dstone.ai.tools.remediation.format.SonarIssuesFormat;
 
@@ -42,24 +44,43 @@ public final class FindingConvert {
 	 * <pre>
 	 * 폴더 안(하위 폴더 포함)의 파일마다 형식을 알아봅니다.
 	 * 결과: { files: [{path, format}], route: known | unknown }. 모르는 파일이 하나라도 있거나 파일이 없으면 unknown입니다.
+	 * 모르는 파일에는 outline(뼈대)을 붙입니다.
 	 * </pre>
 	 */
 	public static Map<String, Object> detect(File scanDir) {
+		return detect(scanDir, null);
+	}
+
+	/**
+	 * <pre>
+	 * 변환 규칙(파일이나 폴더 목록)까지 써서 형식을 알아봅니다. 읽지 못한 규칙은 mappingErrors에 적고 쓰지 않습니다.
+	 * </pre>
+	 */
+	public static Map<String, Object> detect(File scanDir, Object mappingFiles) {
+		List<String> mappingErrors = new ArrayList<String>();
+		List<FindingFormat> formats = formats(mappingFiles, mappingErrors);
 		List<Map<String, Object>> files = new ArrayList<Map<String, Object>>();
 		String route = "known";
 		for (File file : filesUnder(scanDir)) {
-			FindingFormat format = formatOf(file);
+			FindingFormat format = formatOf(formats, file);
 			if (format == null) {
 				route = UNKNOWN;
 			}
 			Map<String, Object> entry = new LinkedHashMap<String, Object>();
 			entry.put("path", relative(scanDir, file));
 			entry.put("format", format == null ? UNKNOWN : format.name());
+			if (format == null) {
+				entry.put("fullPath", file.getAbsolutePath().replace('\\', '/'));
+				entry.put("outline", FileOutline.of(file));
+			}
 			files.add(entry);
 		}
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
 		result.put("files", files);
-		result.put("route", files.isEmpty() ? UNKNOWN : route);
+		result.put("route", files.isEmpty() ? "empty" : route);
+		if (!mappingErrors.isEmpty()) {
+			result.put("mappingErrors", mappingErrors);
+		}
 		return result;
 	}
 
@@ -71,6 +92,17 @@ public final class FindingConvert {
 	 * </pre>
 	 */
 	public static Map<String, Object> convert(File scanDir, File outputFile, File sourceRoot) throws IOException {
+		return convert(scanDir, outputFile, sourceRoot, null);
+	}
+
+	/**
+	 * <pre>
+	 * 변환 규칙(파일이나 폴더 목록)까지 써서 옮깁니다. 규칙은 정해진 형식 뒤에 시험합니다.
+	 * </pre>
+	 */
+	public static Map<String, Object> convert(File scanDir, File outputFile, File sourceRoot, Object mappingFiles) throws IOException {
+		List<String> mappingErrors = new ArrayList<String>();
+		List<FindingFormat> formats = formats(mappingFiles, mappingErrors);
 		List<File> inputs = filesUnder(scanDir);
 		File output = outputFile.getCanonicalFile();
 		File temporary = new File(output.getPath() + ".tmp");
@@ -86,7 +118,7 @@ public final class FindingConvert {
 				if (canonical.equals(output) || canonical.equals(temporary)) {
 					continue;
 				}
-				FindingFormat format = formatOf(file);
+				FindingFormat format = formatOf(formats, file);
 				if (format == null) {
 					skipped.add(relative(scanDir, file));
 					continue;
@@ -116,6 +148,7 @@ public final class FindingConvert {
 		result.put("files", files);
 		result.put("skipped", skipped);
 		result.put("unresolvedPaths", collector.unresolved);
+		collector.warnings.addAll(mappingErrors);
 		result.put("warnings", collector.warnings);
 		result.put("outputFile", output.getPath());
 		return result;
@@ -186,8 +219,55 @@ public final class FindingConvert {
 		}
 	};
 
-	private static FindingFormat formatOf(File file) {
-		for (FindingFormat format : FORMATS) {
+	/** 정해진 형식 뒤에 변환 규칙으로 만든 형식을 붙입니다. */
+	private static List<FindingFormat> formats(Object mappingFiles, List<String> errors) {
+		List<FindingFormat> formats = new ArrayList<FindingFormat>(FORMATS);
+		for (File file : mappingRuleFiles(mappingFiles, errors)) {
+			try {
+				formats.add(MappedFormat.load(file));
+			} catch (IllegalArgumentException e) {
+				errors.add(e.getMessage());
+			}
+		}
+		return formats;
+	}
+
+	/**
+	 * <pre>
+	 * 글자나 (겹쳐 있어도 되는) 목록으로 받은 경로를 규칙 파일 목록으로 바꿉니다. 폴더는 그 안의 *.yml 전부입니다.
+	 * 없는 폴더는 건너뛰고, 없는 .yml 파일은 errors에 적습니다.
+	 * </pre>
+	 */
+	static List<File> mappingRuleFiles(Object mappingFiles, List<String> errors) {
+		List<File> files = new ArrayList<File>();
+		if (mappingFiles instanceof List) {
+			for (Object item : (List<?>) mappingFiles) {
+				files.addAll(mappingRuleFiles(item, errors));
+			}
+			return files;
+		}
+		if (mappingFiles == null || String.valueOf(mappingFiles).isBlank()) {
+			return files;
+		}
+		File path = new File(String.valueOf(mappingFiles).trim());
+		if (path.isDirectory()) {
+			File[] children = path.listFiles();
+			Arrays.sort(children);
+			for (File child : children) {
+				if (child.isFile() && child.getName().endsWith(".yml")) {
+					files.add(child);
+				}
+			}
+		} else if (path.isFile()) {
+			files.add(path);
+		} else if (path.getName().endsWith(".yml")) {
+			errors.add("변환 규칙 파일이 없습니다: " + path);
+		}
+		return files;
+	}
+
+	private static FindingFormat formatOf(List<FindingFormat> formats, File file) {
+		for (FindingFormat format : formats) {
 			if (format.accepts(file)) {
 				return format;
 			}
@@ -196,7 +276,7 @@ public final class FindingConvert {
 	}
 
 	/** 폴더 안의 모든 파일(이름 순). 점(.)으로 시작하는 것은 뺍니다. */
-	private static List<File> filesUnder(File folder) {
+	static List<File> filesUnder(File folder) {
 		File[] children = folder.listFiles();
 		if (children == null) {
 			throw new IllegalArgumentException("결과 폴더를 읽을 수 없습니다: " + folder);
@@ -216,7 +296,7 @@ public final class FindingConvert {
 		return files;
 	}
 
-	private static String relative(File folder, File file) {
+	static String relative(File folder, File file) {
 		return folder.toPath().relativize(file.toPath()).toString().replace('\\', '/');
 	}
 

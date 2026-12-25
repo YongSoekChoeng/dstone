@@ -1,0 +1,14 @@
+name: list-report
+tool: list-tool
+kind: json
+accepts: { fileGlob: "*.json", hasPath: "report.entries" }
+items: "report.entries"
+fields:
+  rule: "code"
+  message: "text"
+  file: "where.path"
+  line: "where.line"
+  severity: "weight"
+  cwe: "tags.0"
+  targetKind: "=source"
+severity: { A: high, B: medium }
