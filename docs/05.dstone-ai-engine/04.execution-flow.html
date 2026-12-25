@@ -520,6 +520,17 @@ steps:
   N --&gt; P
   P -- 승인(완료) --&gt; END_["END"]
   P -- 재개발·설계 수정 --&gt; I</pre></div>
+<h3 id="sm-docs">산출물: 원본과 그린 문서</h3>
+<p>sm-workflow의 문서는 <b>원본(JSON)</b>과 <b>사람이 읽는 문서(Markdown)</b>로 나뉩니다. Agent는 원본에만 항목 Tool(<code>recordItem</code>, <code>removeItem</code>, <code>setFields</code>, <code>editItemText</code>)로 쓰고, 문서는 TOOL step의 <code>renderTemplate</code>이 원본에서 그립니다. 뒤 step과 Agent가 정밀하게 읽는 것도 원본입니다. 요구 명세, 영향도분석서, 설계서(DDL 문서 포함), 태스크아이템, 테스트 시나리오가 이 모양이고, 동작 검증 결과는 state를 <code>05.verification.json</code>으로 저장해 문서를 그립니다.</p>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  A["Agent&lt;br/&gt;항목 Tool"] --&gt; J[("원본 *.json")]
+  J --&gt; C["checkJson(모양)&lt;br/&gt;checkLinks(참조)"]
+  C -- 문제 --&gt; F["fix: 그 항목만 고침"]
+  F --&gt; J
+  C --&gt; R["renderTemplate"]
+  R --&gt; M["사람용 *.md"]
+  H["도우미 [반영]"] --&gt; J</pre></div>
+<p>그린 문서는 사람도 Agent도 고치지 않습니다. 고친 내용이 다음 그리기에서 사라지기 때문입니다. 설계 뒤에는 <code>checkDdlInserts</code>가 초기 데이터 INSERT에 필수 칸이 빠졌는지 개발 DB의 구조로 확인합니다.</p>
 <p>step별 상세 지도는 <a href="12.dstone-ai-engine-sm-workflow.html">12 sm-workflow 개발자 가이드</a>와 <a href="13.sm-workflow-node-guide.html">13 노드별 해설</a>에 있습니다. 확인 순서표를 개발 뒤에 한 줄씩 돌리는 일은 sm-workflow의 동작 검증 구간이 <code>sequential</code> forEach로 합니다.</p>
 
 <h2 id="replay">9. step 재현테스트</h2>
@@ -567,7 +578,7 @@ steps:
 <tr><td>행동별 호출</td><td>한 대화로 모든 기준을 보면 라운드마다 앞 대화 전체를 다시 읽어 느려지고 빈 답·맴돎도 이 대화에서 났습니다. 그래서 행동 하나씩 짧은 호출로 나누고, 앞 호출이 바꾼 데이터는 <code>testServerWrites</code>와 앞 답(<code>${previous}</code>)으로 압니다. 어느 답에도 없는 기준은 BLOCKED("확인하지 않음")로 채웁니다.</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java">DataTool.addMissing()</a> <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java">DataTool.judgeLines()</a></td></tr>
 <tr><td>판정 다시 보기</td><td>이번 회차에 PASS로 판정된 기준만 기준 하나씩 Tool 없는 짧은 대화에서 따집니다. 근거가 조건·기대를 직접 본 것인지, 근거의 값이 손으로 적은 재료 값 위에서 나온 것은 아닌지 봅니다. <b>BLOCKED로만 바꾸고</b> 올리거나 FAIL로 바꾸지 않습니다(FAIL은 자동 수정을 부르기 때문). 이 확인이 실패하면 겹치지 않고 그대로 다음으로 갑니다.</td><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/data/DataTool.java">DataTool.mergeByKey()</a></td></tr>
 </table>
-<div class="note">결정 목록과 문서 비교도 같은 쪽 도구입니다. <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java">DecisionSectionTool.syncDecisions()</a>는 '결정 필요 사항' 절을 항목 목록으로 관리하고(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java">DecisionText</a>), <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/RowChanges.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/RowChanges.java">RowChanges</a>는 문서 두 개의 차이를 바뀐 칸만 적은 항목 목록으로 만들어 문서 맞춤 Agent가 차이부터 다시 따지다 맴도는 것을 줄입니다.</div>
+<div class="note">결정 목록과 문서 비교도 같은 쪽 도구입니다. <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/DecisionSectionTool.java">DecisionSectionTool.syncDecisions()</a>는 '결정 필요 사항' 절이나 원본 문서의 <code>decisions</code> 목록을 항목 목록(<code>decisions.json</code>)으로 관리하고(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/common/expression/DecisionText.java">DecisionText</a>), <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/RowChanges.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/file/RowChanges.java">RowChanges</a>는 문서 두 개의 차이를 바뀐 칸만 적은 항목 목록으로 만들어 문서 맞춤 Agent가 차이부터 다시 따지다 맴도는 것을 줄입니다.</div>
 <div class="scn"><b>예(구조만)</b>: 확인 대상이 '상태 A인 건'인데 그런 건이 없으면 → Agent가 이미 있는 건 한 벌을 복사 INSERT로 만들고 상태 칸만 바꿉니다(<code>dbWrite</code>) → 화면에서 확인 조작을 합니다 → 쓴 SQL과 조작이 기록에 쌓입니다 → 다음 회차는 <code>replayChecks</code>가 한 번에 되풀이해 마지막 화면을 돌려주고, Agent는 그 관측으로 판정합니다. 도중에 멈추면 멈춘 곳부터 평소처럼 이어서 확인합니다.</div>
 
 <div class="pager"><a href="03.package-class-map.html">← 03 패키지·클래스 맵</a><a href="05.data-flow.html">05 데이터 흐름 →</a></div>
