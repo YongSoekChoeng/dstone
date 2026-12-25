@@ -461,3 +461,8 @@ Agent 프롬프트에 규칙·도구·프레임워크 이름을 넣지 않습니
 - **갈래 흔들림 분류(입력 문제):** 라이브러리 묶음 하나를 판정만 세 번 돌리니(`FindingJudgeRepeatTest`, 판정 step만 되풀이) 공통 조치 1·걸러내기 2. 원인은 점검 도구가 선언된 범위(`^…`)를 보고 걸었는데 잠긴 버전은 이미 해결판이라는 것 — 판정 Agent가 lock을 읽은 회차만 걸러냈다. 사실로 넣었다: `dependencyScope`(runtime/dev/test/provided, npm lock·package.json, maven 트리), `lockedVersion`·`lockedVersions`·`lockedFixed`(설치 버전이 모두 해결판 이상이고 영향 범위 밖일 때만 true). `updateBuildVersions`는 `lockedFixed`면 `alreadyFixed`로 건너뛴다. 판정 Agent 1.3.0. 다시 세 번: **걸러내기 3/3**, 근거에 잠긴 버전을 적음.
 - 시험: 대상 84개 통과(건너뜀 2).
 
+
+### 12-25 밤: SpotBugs XML 67건·SARIF 66건 차이 확인(Opus 점검, Sonnet 구현)
+- **원인:** 변환 차이가 아니다. 두 형식 모두 변환 67건, 합치기 뒤 66건이다. 같은 메소드의 같은 규칙 두 줄(169·170)이 `FindingMerge` 기준(파일·메소드·모양)대로 한 건이 됐고, 원래 건은 `facts.mergedFrom`에 남아 레시피 적용·재점검 비교까지 간다.
+- **칸 차이:** 심각도 6건이 다르다(SARIF는 도구의 위험도 순위, AI가 쓴 XML 규칙은 확신도 칸). 보고서 정렬에만 쓰여 그대로 둔다.
+- **빈 곳 고침:** 레시피가 못 고친 위치(위 예의 170줄, `noMatch`)가 보고서에 숫자로만 나왔다. `RecipeEngine` 요약에 `failedAt`(`파일:줄 (이유)`, 20곳까지, 나머지는 `외 N곳`)을 더하고 보고서에 "못 고친 곳"으로 보인다. Workflow 1.1.1.

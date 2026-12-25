@@ -40,6 +40,7 @@ import net.dstone.ai.tools.remediation.FindingMembers;
  *   합친 검출은 원래 건(facts.mergedFrom)의 줄마다 한 위치입니다.
  * - overlay에 이미 있는 파일은 그것을 읽어 그 위에 고칩니다. 검출의 줄은 원본 기준이라 LineMap으로 옮깁니다.
  * - sample 모드는 여러 파일에서 고르게 몇 위치만 고칩니다.
+ * - 못 고친 곳은 결과의 failedAt에 "파일:줄 (이유)"로 담습니다. 20곳이 넘으면 나머지는 "외 N곳"으로 적습니다.
  * </pre>
  */
 public final class RecipeEngine {
@@ -54,6 +55,8 @@ public final class RecipeEngine {
 
 	private static final Charset LEGACY = Charset.forName("MS949");
 
+	private static final int FAILED_AT_LIMIT = 20;
+
 	private RecipeEngine() {
 	}
 
@@ -65,7 +68,7 @@ public final class RecipeEngine {
 
 	/**
 	 * <pre>
-	 * 목록 전체는 outputFile에 쓰고, 돌려주는 값에는 건수와 바뀐 파일만 담습니다.
+	 * 목록 전체는 outputFile에 쓰고, 돌려주는 값에는 건수, 못 고친 곳(failedAt), 바뀐 파일만 담습니다.
 	 * </pre>
 	 */
 	public static Map<String, Object> run(Request request) throws IOException {
@@ -176,6 +179,7 @@ public final class RecipeEngine {
 		int skipped = 0;
 		int failed = 0;
 		Map<String, Integer> reasons = new TreeMap<String, Integer>();
+		List<String> failedAt = new ArrayList<String>();
 		for (Map<String, Object> item : items) {
 			if (LanguagePart.FIXED.equals(item.get("result"))) {
 				fixed++;
@@ -189,6 +193,14 @@ public final class RecipeEngine {
 			String reason = String.valueOf(item.get("reason"));
 			Integer count = reasons.get(reason);
 			reasons.put(reason, count == null ? 1 : count + 1);
+			if (failedAt.size() < FAILED_AT_LIMIT) {
+				Object line = item.get("line");
+				String place = line == null ? String.valueOf(item.get("file")) : item.get("file") + ":" + line;
+				failedAt.add(place + " (" + reason + ")");
+			}
+		}
+		if (failed > FAILED_AT_LIMIT) {
+			failedAt.add("외 " + (failed - FAILED_AT_LIMIT) + "곳");
 		}
 		Map<String, Object> summary = new LinkedHashMap<String, Object>();
 		if (recipe != null) {
@@ -201,6 +213,7 @@ public final class RecipeEngine {
 		summary.put("skipped", skipped);
 		summary.put("failed", failed);
 		summary.put("failedByReason", reasons);
+		summary.put("failedAt", failedAt);
 		return summary;
 	}
 

@@ -61,6 +61,8 @@ class RecipeTest {
 		assertEquals(1, result.get("skipped"));
 		assertEquals(4, result.get("failed"));
 		assertEquals(Map.of("noMatch", 3, "typeUnresolved", 1), result.get("failedByReason"));
+		List<?> failedAt = (List<?>) result.get("failedAt");
+		assertTrue(failedAt.contains(ORDER + ":" + line("private BigDecimal") + " (noMatch)"), failedAt.toString());
 		assertEquals("behaviorChange", result.get("mark"));
 		assertEquals(List.of(ORDER), result.get("changedFiles"));
 		// 바꾼 두 곳 말고는 원본과 같고, 원본 파일은 그대로입니다.

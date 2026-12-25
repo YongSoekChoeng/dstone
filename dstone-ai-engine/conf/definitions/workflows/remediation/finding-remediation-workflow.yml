@@ -22,7 +22,7 @@
 # (지운 번호는 다시 쓰지 않습니다). name 앞 번호가 흐름 순서입니다.
 ################################################################################################################
 id: finding-remediation-workflow
-version: 1.1.0
+version: 1.1.1
 description: 점검 도구의 검출 목록을 묶어 판정하고, 승인받은 조치(예외 설정, 라이브러리 버전, 공통 부품, 레시피)를 적용해 컴파일·재점검까지 확인한다.
 input: string, 요청서(00.request.md)와 점검 결과(scan/)가 들어 있는 작업 폴더의 절대경로
 settings:
@@ -1161,6 +1161,9 @@ steps:
         ## 레시피
         {{#applied}}
         - {{item.id}}: 고침 {{result.fixed}}, 건너뜀 {{result.skipped}}, 못 고침 {{result.failed}}{{#result.noRecipe}} (레시피로 고칠 수 없음 — 남은 일로 넘김){{/result.noRecipe}}{{#result.message}} ({{result.message}}){{/result.message}}
+        {{#result.failedAt}}
+          - 못 고친 곳: {{.}}
+        {{/result.failedAt}}
         {{/applied}}
         {{^applied}}
         전체에 적용한 레시피가 없습니다.
