@@ -32,4 +32,12 @@ public class Service {
 
 	public String note4 = "g";
 
+	public boolean sameName(Object left, Object right) {
+		return left.equals(right);
+	}
+
+	public boolean sameCode(Object left, Object right) {
+		return left.equals(right);
+	}
+
 }

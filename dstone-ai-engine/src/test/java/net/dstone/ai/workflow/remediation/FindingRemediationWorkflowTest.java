@@ -95,7 +95,7 @@ public class FindingRemediationWorkflowTest extends WorkflowTestBase {
 		String changed = Files.readString(work.resolve("dev-resources/sample/Service.java"), StandardCharsets.UTF_8);
 		assertThat(changed).contains("e.toString();").doesNotContain("e.printStackTrace();").contains("left.equals(right)");
 		assertThat(work.resolve("remediation/report.md")).content(StandardCharsets.UTF_8)
-				.contains("| 걸러내기 | 1 |", "고침 3", "전체에 적용하지 않음: G0004", "## 실행 중 실패\n없음");
+				.contains("| 걸러내기 | 1 |", "고침 3", "전체에 적용하지 않음: G0002", "## 실행 중 실패\n없음");
 		assertThat(store.resolve("finding-policy.json")).content(StandardCharsets.UTF_8).contains("RULE_NOTE");
 		// 원본은 그대로다
 		assertThat(Files.readString(source.resolve("sample/Service.java"), StandardCharsets.UTF_8)).contains("e.printStackTrace();");
@@ -195,7 +195,8 @@ public class FindingRemediationWorkflowTest extends WorkflowTestBase {
 
 	/**
 	 * <pre>
-	 * 묶음 id는 건수가 많은 순서입니다: NOTE 4건(G0001), TRACE 3건, SHARED 2건, 나머지 1건씩.
+	 * 묶음 id는 건수가 많은 순서입니다: NOTE 4건(G0001), COMPARE 3건, TRACE 3건(건수가 같으면 규칙 이름순), SHARED 2건, ECHO 1건.
+	 * 건수가 적은 기계적 변환은 개별 판단으로 바뀌므로 레시피 묶음은 3건 이상입니다.
 	 * 표본 id는 검출 내용의 해시라 가짜 작업 폴더가 그대로면 늘 같습니다.
 	 * 첫 답 하나에서 표본 id를 빠뜨려, 판정 확인이 걸러 내고 다시 답하게 하는 길도 지나갑니다.
 	 * </pre>
@@ -214,22 +215,22 @@ public class FindingRemediationWorkflowTest extends WorkflowTestBase {
 	}
 
 	private static String traceVerdict() {
-		return verdict("G0002", "기계적 변환", "a1be905a0ca3b5e6", true, false, "");
+		return verdict("G0003", "기계적 변환", "a1be905a0ca3b5e6", true, false, "");
 	}
 
 	private static String sharedVerdict() {
-		return verdict("G0003", "공통 조치", "2be3dc9a7e5468cb", false, false, "");
+		return verdict("G0004", "공통 조치", "2be3dc9a7e5468cb", false, false, "");
 	}
 
 	private static String compareVerdict() {
-		return verdict("G0004", "기계적 변환", "b127dfb095dc0a7f", true, true,
-				",\"questions\":[{\"text\":\"(G0004) 비교 방식을 바꿀까요? (a) 바꾼다 (b) 둔다\"}]");
+		return verdict("G0002", "기계적 변환", "b127dfb095dc0a7f", true, true,
+				",\"questions\":[{\"text\":\"(G0002) 비교 방식을 바꿀까요? (a) 바꾼다 (b) 둔다\"}]");
 	}
 
 	private void recipes(Path work) throws Exception {
-		this.recipe(work, "G0002", "RULE_TRACE", "id: R-G0002\\nbundle: G0002\\nfind: \\\"$X.printStackTrace()\\\"\\nreplace: \\\"$X.toString()\\\"\\n");
-		this.recipe(work, "G0004", "RULE_COMPARE",
-				"id: R-G0004\\nbundle: G0004\\nfind: \\\"$X.equals($Y)\\\"\\nreplace: \\\"$X == $Y\\\"\\nmark: behaviorChange\\n");
+		this.recipe(work, "G0003", "RULE_TRACE", "id: R-G0003\\nbundle: G0003\\nfind: \\\"$X.printStackTrace()\\\"\\nreplace: \\\"$X.toString()\\\"\\n");
+		this.recipe(work, "G0002", "RULE_COMPARE",
+				"id: R-G0002\\nbundle: G0002\\nfind: \\\"$X.equals($Y)\\\"\\nreplace: \\\"$X == $Y\\\"\\nmark: behaviorChange\\n");
 	}
 
 	private void recipe(Path work, String group, String marker, String yaml) {

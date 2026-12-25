@@ -201,6 +201,44 @@
           ]
         },
         {
+          "ruleId": "RULE_COMPARE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_COMPARE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 36
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "RULE_COMPARE",
+          "level": "warning",
+          "message": {
+            "text": "시험 검출 RULE_COMPARE"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample/Service.java"
+                },
+                "region": {
+                  "startLine": 40
+                }
+              }
+            }
+          ]
+        },
+        {
           "ruleId": "RULE_ECHO",
           "level": "warning",
           "message": {

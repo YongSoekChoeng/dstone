@@ -213,7 +213,7 @@ class FindingSetTest {
 
 		Map<String, Object> result = tool.applyJudgements(groups.getPath(), Arrays.<Object>asList(Arrays.asList(record), ""), judged,
 				"key.done", map("branch", "drop"), Arrays.asList("sample"), requiredWhen, "sample", "branch",
-				map("dropped", map("branch", "drop")), "asks", null, null, null);
+				map("dropped", map("branch", "drop")), "asks", null, null, null, null);
 
 		assertThat(result.get("route")).isEqualTo("problem");
 		assertThat((List<Object>) result.get("missing")).containsExactly("G2");
@@ -225,7 +225,7 @@ class FindingSetTest {
 		Map<String, Object> other = map("id", "G2", "branch", "keep", "sample", "s2");
 		result = tool.applyJudgements(groups.getPath(), Arrays.<Object>asList(Arrays.asList(record), Arrays.asList(again, other)),
 				judged, "key.done", map("branch", "drop"), Arrays.asList("sample"), requiredWhen, "sample", "branch",
-				map("dropped", map("branch", "drop")), "asks", null, null, null);
+				map("dropped", map("branch", "drop")), "asks", null, null, null, null);
 
 		assertThat(result.get("route")).isEqualTo("ok");
 		assertThat((Map<String, Object>) result.get("counts")).containsEntry("drop", 1).containsEntry("keep", 1);
@@ -241,6 +241,32 @@ class FindingSetTest {
 		assertThat(Files.readString(store.toPath().resolve("finding-policy.json"))).containsOnlyOnce("because");
 		assertThat(tool.saveFindingPolicy(judged, "", map("branch", "drop"), "drop", null, null, null)).containsEntry("skipped",
 				Boolean.TRUE);
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void 건수가_적은_묶음은_판정을_바꿔_적는다() throws Exception {
+		File groups = work.resolve("groups.json").toFile();
+		Files.writeString(groups.toPath(), "{\"groups\":["
+				+ "{\"id\":\"G1\",\"count\":2,\"samples\":[],\"ids\":[\"s1\",\"s2\"]},"
+				+ "{\"id\":\"G2\",\"count\":3,\"samples\":[],\"ids\":[\"s3\",\"s4\",\"s5\"]}]}");
+		String judged = work.resolve("judged.json").toString();
+		List<Object> verdicts = Arrays.<Object>asList(map("id", "G1", "branch", "recipe", "needsRecipe", Boolean.TRUE),
+				map("id", "G2", "branch", "recipe", "needsRecipe", Boolean.TRUE));
+		List<Map<String, Object>> rewrite = Arrays.asList(map("where", map("branch", "recipe"), "countBelow", 3, "set",
+				map("branch", "each", "needsRecipe", Boolean.FALSE)));
+
+		Map<String, Object> result = new FindingSetTool().applyJudgements(groups.getPath(), verdicts, judged, null, null, null, null,
+				null, "branch", map("recipe", map("branch", "recipe", "needsRecipe", Boolean.TRUE), "each", map("branch", "each")),
+				null, null, null, null, rewrite);
+
+		Map<String, Object> lists = (Map<String, Object>) result.get("lists");
+		assertThat((List<Map<String, Object>>) lists.get("each")).extracting("id").containsExactly("G1");
+		assertThat((List<Map<String, Object>>) lists.get("recipe")).extracting("id").containsExactly("G2");
+		assertThat((Map<String, Object>) result.get("counts")).containsEntry("each", 1).containsEntry("recipe", 1);
+		assertThat((List<Object>) result.get("rewritten")).containsExactly(map("id", "G1", "from",
+				map("branch", "recipe", "needsRecipe", Boolean.TRUE), "to", map("branch", "each", "needsRecipe", Boolean.FALSE)));
+		assertThat(Files.readString(Path.of(judged))).containsOnlyOnce("rewrittenFrom");
 	}
 
 	@Test

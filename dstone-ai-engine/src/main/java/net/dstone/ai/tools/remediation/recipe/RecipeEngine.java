@@ -57,6 +57,8 @@ public final class RecipeEngine {
 
 	private static final int FAILED_AT_LIMIT = 20;
 
+	private static final List<String> SCRIPT_LANGUAGES = List.of("javascript", "typescript");
+
 	private RecipeEngine() {
 	}
 
@@ -88,19 +90,19 @@ public final class RecipeEngine {
 		List<String> unsupported = new ArrayList<String>();
 		for (Recipe recipe : recipes) {
 			// 언어 부품이 없는 레시피는 적용하지 않고 이름만 남깁니다(실패로 치면 다른 묶음까지 멈춥니다).
-			if (!"java".equals(recipe.language())) {
+			boolean java = "java".equals(recipe.language());
+			if (!java && !SCRIPT_LANGUAGES.contains(recipe.language())) {
 				unsupported.add(recipe.id() + ":" + recipe.language());
 				continue;
 			}
-			// 고친 파일의 선언이 먼저 보이도록 overlay를 앞에 둡니다.
-			List<File> roots = new ArrayList<File>(sourceRoots(overlay, null));
-			if (request.baseOverlayDir() != null) {
-				roots.addAll(sourceRoots(request.baseOverlayDir().getCanonicalFile().toPath(), null));
-			}
-			roots.addAll(sourceRoots(source, overlay));
 			String held = held(recipe, request);
-			List<Map<String, Object>> mine = held != null ? hold(recipe, request, held)
-					: apply(recipe, new JavaPart(recipe, roots, jars), request, source, overlay, changed);
+			List<Map<String, Object>> mine;
+			if (held != null) {
+				mine = hold(recipe, request, held);
+			} else {
+				LanguagePart part = java ? javaPart(recipe, request, source, overlay, jars) : new ScriptPart(recipe);
+				mine = apply(recipe, part, request, source, overlay, changed);
+			}
 			items.addAll(mine);
 			Map<String, Object> summary = summary(recipe, mine);
 			if (held != null) {
@@ -133,6 +135,17 @@ public final class RecipeEngine {
 		Files.createDirectories(request.outputFile().getAbsoluteFile().getParentFile().toPath());
 		Files.writeString(request.outputFile().toPath(), MAPPER.writeValueAsString(document), StandardCharsets.UTF_8);
 		return result;
+	}
+
+	private static LanguagePart javaPart(Recipe recipe, Request request, Path source, Path overlay, List<File> jars)
+			throws IOException {
+		// 고친 파일의 선언이 먼저 보이도록 overlay를 앞에 둡니다.
+		List<File> roots = new ArrayList<File>(sourceRoots(overlay, null));
+		if (request.baseOverlayDir() != null) {
+			roots.addAll(sourceRoots(request.baseOverlayDir().getCanonicalFile().toPath(), null));
+		}
+		roots.addAll(sourceRoots(source, overlay));
+		return new JavaPart(recipe, roots, jars);
 	}
 
 	/** 적용하지 않기로 한 레시피면 그 이유를, 아니면 null을 돌려줍니다. */

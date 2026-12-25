@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 /**
@@ -29,6 +30,8 @@ final class GroupJudgement {
 		/** 이 조건에 맞는 묶음은 판정 글에서 소스의 값을 가립니다. mask와 함께 씁니다. */
 		Map<String, Object> maskWhere;
 		VerdictMask mask;
+		/** 판정을 바꿔 적는 규칙. 항목은 {where, countBelow, set}이고 처음 맞는 하나만 씁니다. */
+		List<Map<String, Object>> rewrite;
 	}
 
 	private GroupJudgement() {
@@ -47,6 +50,8 @@ final class GroupJudgement {
 		List<Map<String, Object>> all = new ArrayList<Map<String, Object>>();
 		List<String> ids = new ArrayList<String>();
 		Map<String, Integer> masked = new LinkedHashMap<String, Integer>();
+		List<Map<String, Object>> rewritten = new ArrayList<Map<String, Object>>();
+		checkRewrite(options.rewrite);
 		for (Map<String, Object> group : GroupDocument.groups(document)) {
 			Map<String, Object> merged = new LinkedHashMap<String, Object>(group);
 			String id = String.valueOf(group.get("id"));
@@ -70,6 +75,7 @@ final class GroupJudgement {
 					merged.put(entry.getKey(), entry.getValue());
 				}
 			}
+			rewrite(merged, id, options, rewritten);
 			mask(merged, verdict, id, verdicts, options, masked);
 			judged.add(merged);
 		}
@@ -111,6 +117,9 @@ final class GroupJudgement {
 			}
 		}
 		result.put("lists", lists);
+		if (options.rewrite != null) {
+			result.put("rewritten", rewritten);
+		}
 		if (options.mask != null) {
 			result.put("masked", masked);
 		}
@@ -127,6 +136,58 @@ final class GroupJudgement {
 		return result;
 	}
 
+	private static void checkRewrite(List<Map<String, Object>> rules) {
+		if (rules == null) {
+			return;
+		}
+		for (Map<String, Object> rule : rules) {
+			if (!(rule.get("where") instanceof Map) || !(rule.get("countBelow") instanceof Number) || !(rule.get("set") instanceof Map)) {
+				throw new IllegalArgumentException("rewrite 항목은 {where, countBelow, set} 모양이어야 합니다: " + rule);
+			}
+		}
+	}
+
+	/**
+	 * <pre>
+	 * 건수가 적은 묶음처럼 부르는 쪽이 정한 조건에 맞으면 판정 칸을 바꿔 적습니다. 원래 값은 rewrittenFrom에 남깁니다.
+	 * </pre>
+	 */
+	@SuppressWarnings("unchecked")
+	private static void rewrite(Map<String, Object> merged, String id, Options options, List<Map<String, Object>> rewritten) {
+		if (options.rewrite == null) {
+			return;
+		}
+		List<Map<String, Object>> one = new ArrayList<Map<String, Object>>();
+		one.add(merged);
+		for (Map<String, Object> rule : options.rewrite) {
+			Object count = merged.get("count");
+			if (!(count instanceof Number)
+					|| ((Number) count).intValue() >= ((Number) rule.get("countBelow")).intValue()
+					|| GroupDocument.select(one, (Map<String, Object>) rule.get("where")).isEmpty()) {
+				continue;
+			}
+			Map<String, Object> from = new LinkedHashMap<String, Object>();
+			Map<String, Object> to = new LinkedHashMap<String, Object>();
+			for (Map.Entry<String, Object> entry : ((Map<String, Object>) rule.get("set")).entrySet()) {
+				Object old = merged.get(entry.getKey());
+				if (!Objects.equals(old, entry.getValue())) {
+					from.put(entry.getKey(), old);
+					to.put(entry.getKey(), entry.getValue());
+					merged.put(entry.getKey(), entry.getValue());
+				}
+			}
+			if (!from.isEmpty()) {
+				merged.put("rewrittenFrom", from);
+				Map<String, Object> item = new LinkedHashMap<String, Object>();
+				item.put("id", id);
+				item.put("from", from);
+				item.put("to", to);
+				rewritten.add(item);
+			}
+			return;
+		}
+	}
+
 	/** maskWhere에 맞는 묶음이면 판정 칸에서 소스의 값을 가립니다. 결과의 verdicts도 가린 것으로 바꿉니다. */
 	@SuppressWarnings("unchecked")
 	private static void mask(Map<String, Object> merged, Map<String, Object> verdict, String id,
@@ -141,8 +202,10 @@ final class GroupJudgement {
 		}
 		int[] count = new int[1];
 		Map<String, Object> clean = (Map<String, Object>) VerdictMask.mask(verdict, options.mask.literals(merged), count);
+		Map<?, ?> changed = (Map<?, ?>) merged.get("rewrittenFrom");
 		for (Map.Entry<String, Object> entry : clean.entrySet()) {
-			if (!"id".equals(entry.getKey())) {
+			// 바꿔 적은 칸은 원래 판정 값으로 되돌리지 않습니다.
+			if (!"id".equals(entry.getKey()) && (changed == null || !changed.containsKey(entry.getKey()))) {
 				merged.put(entry.getKey(), entry.getValue());
 			}
 		}

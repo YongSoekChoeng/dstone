@@ -19,7 +19,8 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
  *
  *   id: R-01                 레시피 이름
  *   bundle: G0003            대상 묶음(묶음 id 또는 groupKey)
- *   language: java           지금은 java만
+ *   language: java           java | javascript | typescript. 비우면 java
+ *                            (javascript·typescript는 facts 조건만 되고 imports는 안 됩니다. ScriptPart)
  *   find: "$X.equals($Y)"
  *   replace: "$X.compareTo($Y) == 0"
  *   where:                   빈칸 조건과 둘러싼 곳 조건. 모두 맞아야 고칩니다

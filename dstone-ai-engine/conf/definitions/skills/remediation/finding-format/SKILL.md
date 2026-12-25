@@ -15,7 +15,7 @@ description: 점검 결과 파일을 고정 형식으로 옮기는 변환 규칙
 | accepts | 이 규칙으로 읽을 파일 조건(필수). `fileGlob`(파일 이름 무늬), `hasPath`(이 경로가 있으면). 적은 것은 모두 맞아야 한다 |
 | items | 항목 목록의 위치. json은 배열까지의 점 경로(맨 바깥이 배열이면 비운다), xml은 맨 바깥부터의 요소 경로(필수). jsonl은 줄, csv는 행이 항목이라 쓰지 않는다 |
 | fields | 칸 이름: 항목 안의 경로 또는 `=상수`(필수) |
-| severity | 원본 값: `high` `medium` `low` `info` 가운데 하나. 표에 없는 값은 info |
+| severity | 원본 값: `high` `medium` `low` `info` 가운데 하나. 원본 값이 정수면 범위 키(`"1-4": high`, 양 끝 포함)로도 적는다. 값과 꼭 같은 키가 범위보다 먼저다. 표에 없는 값은 info |
 
 여기 없는 칸을 적으면 실패한다.
 
@@ -24,6 +24,9 @@ fields의 칸: `rule`, `ruleName`, `category`, `severity`, `message`, `file`, `l
 - `targetKind`는 `source`(소스 위치) 또는 `component`(라이브러리). 비우면 component 값이 있고 file 값이 없는 항목만 component다.
 - `file`은 도구가 적은 경로 그대로 둔다. 소스 루트 기준으로 맞추는 일은 도구가 한다.
 - 검출마다 `rule`, `message`, 그리고 위치(`file`과 `line`, 또는 `component`)가 있어야 한다.
+
+## severity로 쓸 칸
+severity에는 도구가 매긴 위험 정도(심각도·위험 순위) 칸을 쓴다. 확신도·신뢰도처럼 '얼마나 확실한가'를 뜻하는 칸은 쓰지 않는다. 둘 다 있으면 위험 정도 칸이다. 숫자 순위는 범위 키("1-4": high)로 적는다.
 
 ## 경로 적는 법
 - json·jsonl: 항목 기준 점 경로. 배열 안은 번호로 적는다(`tags.0`). 뼈대의 `[]`는 배열이라는 표시이고 items에는 `[]`를 빼고 적는다.

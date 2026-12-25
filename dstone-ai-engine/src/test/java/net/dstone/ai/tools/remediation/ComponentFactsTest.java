@@ -132,10 +132,17 @@ class ComponentFactsTest {
 				.containsEntry("componentFixPartial", true);
 		assertThat(result.findings().get(2).facts()).containsEntry("fixUnknown", "noRange");
 		assertThat(result.findings().get(3)).isEqualTo(source);
+		assertThat(filled.facts()).doesNotContainKey("noFixVersion");
 		assertThat(result.summary()).containsEntry("computed", 2).containsEntry("fromJar", 3);
 
 		ComponentFacts.Result none = ComponentFacts.enrich(Arrays.asList(first), null, Collections.<File> emptyList());
-		assertThat(none.findings().get(0).facts()).containsEntry("fixUnknown", "noCurrentVersion");
+		assertThat(none.findings().get(0).facts()).containsEntry("fixUnknown", "noCurrentVersion")
+				.containsEntry("noFixVersion", true);
+
+		// 검출 자료에 해결 버전이 전혀 없는 라이브러리
+		ComponentFacts.Result noData = ComponentFacts.enrich(Arrays.asList(third), null, Arrays.asList(work.toFile()));
+		assertThat(noData.findings().get(0).facts()).containsEntry("noFixVersion", true)
+				.doesNotContainKey("componentFixVersion");
 	}
 
 	@Test

@@ -72,7 +72,7 @@ class VerdictMaskTest {
 		return new FindingSetTool().applyJudgements(groups.getPath(), List.<Object>of(verdict),
 				work.resolve("judged.json").toString(), null, null, null, null, null, null, null, "questions",
 				mask ? Map.<String, Object>of("branch", "사람 조치") : null, mask ? root.getPath() : null,
-				mask ? findings.getPath() : null);
+				mask ? findings.getPath() : null, null);
 	}
 
 }

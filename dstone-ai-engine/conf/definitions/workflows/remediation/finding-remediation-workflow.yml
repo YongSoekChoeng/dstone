@@ -22,7 +22,7 @@
 # (지운 번호는 다시 쓰지 않습니다). name 앞 번호가 흐름 순서입니다.
 ################################################################################################################
 id: finding-remediation-workflow
-version: 1.1.2
+version: 1.2.0
 description: 점검 도구의 검출 목록을 묶어 판정하고, 승인받은 조치(예외 설정, 라이브러리 버전, 공통 부품, 레시피)를 적용해 컴파일·재점검까지 확인한다.
 input: string, 요청서(00.request.md)와 점검 결과(scan/)가 들어 있는 작업 폴더의 절대경로
 settings:
@@ -568,6 +568,9 @@ steps:
       maskWhere: { branch: 사람 조치 }
       sourceRoot: ${state.sourceRoot}
       findingsFile: ${input}/remediation/tagged.jsonl
+      # 검출이 1~2곳이면 레시피를 만들기보다 하나씩 고치는 편이 싸고 정확합니다.
+      rewrite:
+        - { where: { branch: 기계적 변환 }, countBelow: 3, set: { branch: 개별 판단, needsRecipe: false } }
       lists:
         common: { branch: 공통 조치, key.targetKind: source }
         recipe: { branch: 기계적 변환, needsRecipe: true, key.targetKind: source }
@@ -631,7 +634,7 @@ steps:
         | 묶음 | 대상 | 건수 | 갈래 | 동작 변화 | 조치 방향 | 근거 |
         |---|---|---|---|---|---|---|
         {{#all.judged}}
-        | {{id}} | {{key.fixUnit}} | {{count}} | {{branch}} | {{behaviorChange}} | {{direction}} | {{evidence}} |
+        | {{id}} | {{key.fixUnit}} | {{count}} | {{branch}}{{#rewrittenFrom}} (엔진이 바꿈: 원래 {{rewrittenFrom.branch}}){{/rewrittenFrom}} | {{behaviorChange}} | {{direction}} | {{evidence}} |
         {{/all.judged}}
 
         ## 정책으로 이미 정한 묶음

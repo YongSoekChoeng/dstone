@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
  *   componentFixPartial                    true면 계산하지 못한 취약점이 있어 위 버전으로 올려도 그것은 남을 수 있음
  *   fixUnknown                             fixVersion을 계산하지 못한 이유:
  *                                          noCurrentVersion(지금 버전을 모름), noRange(영향 범위가 없음), noFixedVersion(고쳐진 버전이 범위에 없음)
+ *   noFixVersion                           true면 올릴 버전을 정하지 못함(빌드 파일을 고칠 때 건너뛰는 조건과 같음)
  *   fixRoute                               버전을 바꿀 곳(BuildFiles)
  *   dependencyScope                        배포물에 들어가는지: runtime, dev(npm), test, provided(maven). 모르면 적지 않음
  *   lockedVersion, lockedVersions          (npm) lock 파일이 실제로 설치하는 버전. 여럿이면 lockedVersion은 가장 낮은 것이고 전체는 lockedVersions
@@ -40,7 +41,7 @@ import java.util.regex.Pattern;
 public final class ComponentFacts {
 
 	private static final List<String> NAMES = Arrays.asList("fixVersion", "fixAbove", "majorChange", "componentFixVersion",
-			"componentFixAbove", "componentMajorChange", "componentFixPartial", "fixUnknown", "fixRoute", "publishedFixVersion",
+			"componentFixAbove", "componentMajorChange", "componentFixPartial", "fixUnknown", "noFixVersion", "fixRoute", "publishedFixVersion",
 			"publishedHighest", "noPublishedFix", "dependencyScope",
 			"lockedVersion", "lockedVersions", "lockedFixed");
 
@@ -138,6 +139,9 @@ public final class ComponentFacts {
 					b.facts.put("componentFixPartial", partial.contains(library(finding)));
 					libraryMajor.put(library(finding), whole.majorChange());
 				}
+			}
+			if (UpdatePlan.hasNoFixVersion(b.facts)) {
+				b.facts.put("noFixVersion", Boolean.TRUE);
 			}
 			if (buildFiles != null) {
 				String route = buildFiles.route(finding.component(), finding.purl(), finding.file());

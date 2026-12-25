@@ -13,6 +13,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -52,6 +54,7 @@ import net.dstone.ai.tools.remediation.Glob;
  *   items: "items"                  # json: 배열까지의 점 경로("" = 맨 바깥 배열), xml: 요소 경로, jsonl·csv: 쓰지 않음
  *   fields: { rule: "code", file: "where.path", line: "where.line", targetKind: "=source" }
  *   severity: { A: high, B: medium }   # 원본 값 → high | medium | low | info
+ *   severity: { "1-4": high, "5-9": medium }   # 정수 값은 범위(양 끝 포함)로도 적습니다. 값과 꼭 같은 칸이 있으면 그것이 먼저입니다
  *
  * 경로는 항목 하나를 기준으로 합니다. json은 점 경로(배열은 번호), xml은 "요소.요소.@속성"("."은 요소의 글자),
  * csv는 머리줄의 이름입니다.
@@ -76,6 +79,16 @@ public class MappedFormat implements FindingFormat {
 	private String items;
 	private final Map<String, String> fields = new LinkedHashMap<String, String>();
 	private final Map<String, FindingLevel> severity = new LinkedHashMap<String, FindingLevel>();
+
+	private static final Pattern RANGE = Pattern.compile("\\s*(\\d{1,9})\\s*-\\s*(\\d{1,9})\\s*");
+	/** 숫자나 -로 시작하면서 -가 든 칸 이름은 범위를 적으려던 것으로 봅니다. */
+	private static final Pattern RANGE_LIKE = Pattern.compile("\\s*(\\d.*-.*|-.*\\d.*)");
+
+	private final List<Range> ranges = new ArrayList<Range>();
+
+	/** 양 끝을 포함하는 정수 범위와 그 단계 */
+	private record Range(int from, int to, FindingLevel level) {
+	}
 
 	/** 항목 하나에서 경로의 값을 읽는 방법 */
 	private interface Item {
@@ -168,7 +181,20 @@ public class MappedFormat implements FindingFormat {
 				if (!LEVELS.contains(level)) {
 					throw bad(file, "severity의 단계는 high, medium, low, info 가운데 하나입니다: " + entry.getValue());
 				}
-				format.severity.put(String.valueOf(entry.getKey()).toLowerCase(Locale.ROOT), FindingLevel.of(level));
+				String key = String.valueOf(entry.getKey());
+				Matcher range = RANGE.matcher(key);
+				if (range.matches()) {
+					int from = Integer.parseInt(range.group(1));
+					int to = Integer.parseInt(range.group(2));
+					if (from > to) {
+						throw bad(file, "severity의 범위는 작은 값-큰 값이어야 합니다: " + key);
+					}
+					format.ranges.add(new Range(from, to, FindingLevel.of(level)));
+				} else if (RANGE_LIKE.matcher(key).matches()) {
+					throw bad(file, "severity의 범위를 읽지 못했습니다(\"1-4\" 모양): " + key);
+				} else {
+					format.severity.put(key.toLowerCase(Locale.ROOT), FindingLevel.of(level));
+				}
 			}
 		}
 		return format;
@@ -292,7 +318,7 @@ public class MappedFormat implements FindingFormat {
 			b.raw.put("helpUri", helpUri);
 		}
 		if (b.severity != null) {
-			FindingLevel level = severity.get(b.severity.toLowerCase(Locale.ROOT));
+			FindingLevel level = level(b.severity);
 			if (level != null) {
 				b.level = level;
 			} else if (!unmapped.contains(b.severity) && unmapped.size() < 10) {
@@ -300,6 +326,21 @@ public class MappedFormat implements FindingFormat {
 			}
 		}
 		sink.accept(b.build());
+	}
+
+	/** 원본 값의 단계. 꼭 같은 칸이 먼저이고 그다음 범위입니다. 표에 없으면 null입니다. */
+	private FindingLevel level(String value) {
+		FindingLevel found = severity.get(value.toLowerCase(Locale.ROOT));
+		Integer number = number(value);
+		if (found != null || number == null) {
+			return found;
+		}
+		for (Range range : ranges) {
+			if (number >= range.from() && number <= range.to()) {
+				return range.level();
+			}
+		}
+		return null;
 	}
 
 	/** 칸의 값. "=글자"는 상수이고 그 밖은 항목 안의 경로입니다. 없거나 비었으면 null입니다. */

@@ -167,12 +167,13 @@ public class FindingSetTool {
 	 *   with: { groupFile: "${input}/remediation/groups.json", verdicts: [ "${state.judgements:}" ],
 	 *           outputFile: "${input}/remediation/judged.json", presetField: key.disposition, required: [ evidence ],
 	 *           lists: { fix: { branch: 고치기 } },
-	 *           maskWhere: { branch: 사람 조치 }, sourceRoot: "${state.sourceRoot}", findingsFile: "${input}/remediation/tagged.jsonl" }
+	 *           rewrite: [ { where: { branch: 고치기 }, countBelow: 3, set: { branch: 하나씩 } } ],
+ *           maskWhere: { branch: 사람 조치 }, sourceRoot: "${state.sourceRoot}", findingsFile: "${input}/remediation/tagged.jsonl" }
 	 *   routes 대신 fix: { when: [ problem ], ... } 로 다시 답하게 할 수 있습니다.
 	 * </pre>
 	 */
 	@ReplaySafe(read = { "groupFile", "sourceRoot", "findingsFile" }, write = { "outputFile" })
-	@Tool(description = "묶음 파일(groupFile)에 판정 목록(verdicts)을 id로 붙여 outputFile에 쓰고 검사한다. 같은 id는 뒤의 것이 이긴다. route(ok, problem), problems, feedback, missing(판정 없는 묶음 id), verdicts, counts, lists(이름별로 고른 묶음), collected를 돌려준다. maskWhere에 맞는 묶음은 그 검출이 가리키는 소스 줄의 값(따옴표 글자, 설정 값)을 판정 글에서 ****로 가리고 masked(묶음 id별 횟수)를 돌려준다.")
+	@Tool(description = "묶음 파일(groupFile)에 판정 목록(verdicts)을 id로 붙여 outputFile에 쓰고 검사한다. 같은 id는 뒤의 것이 이긴다. route(ok, problem), problems, feedback, missing(판정 없는 묶음 id), verdicts, counts, lists(이름별로 고른 묶음), collected를 돌려준다. rewrite를 주면 건수가 적은 묶음의 판정을 바꿔 적고(rewrittenFrom에 원래 값) rewritten을 돌려준다. maskWhere에 맞는 묶음은 그 검출이 가리키는 소스 줄의 값(따옴표 글자, 설정 값)을 판정 글에서 ****로 가리고 masked(묶음 id별 횟수)를 돌려준다.")
 	public Map<String, Object> applyJudgements(
 			@ToolParam(description = "묶음 파일(groupFindings의 결과) 절대경로") String groupFile,
 			@ToolParam(description = "판정 목록. 판정({id, ...}) 목록, forEach 기록, 그런 목록의 목록이 올 수 있다") List<Object> verdicts,
@@ -187,7 +188,8 @@ public class FindingSetTool {
 			@ToolParam(required = false, description = "판정의 이 필드(목록)를 모두 모아 collected에 담는다") String collect,
 			@ToolParam(required = false, description = "판정 글에서 소스의 값을 가릴 묶음의 조건(where). 주면 sourceRoot와 findingsFile이 필요하다") Map<String, Object> maskWhere,
 			@ToolParam(required = false, description = "대상 앱 소스 루트의 절대경로") String sourceRoot,
-			@ToolParam(required = false, description = "groupFindings에 넘긴 검출 목록(taggedFile)의 절대경로") String findingsFile) {
+			@ToolParam(required = false, description = "groupFindings에 넘긴 검출 목록(taggedFile)의 절대경로") String findingsFile,
+			@ToolParam(required = false, description = "판정을 바꿔 적는 규칙: [{where: {..}, countBelow: N, set: {..}}]. where에 맞고 건수(count)가 N보다 작은 묶음에 set을 적는다. 처음 맞는 규칙만 쓴다") List<Map<String, Object>> rewrite) {
 		GroupJudgement.Options options = new GroupJudgement.Options();
 		options.presetField = presetField;
 		options.preset = preset;
@@ -197,6 +199,7 @@ public class FindingSetTool {
 		options.countBy = countBy;
 		options.lists = lists;
 		options.collect = collect;
+		options.rewrite = rewrite;
 		try {
 			if (maskWhere != null && !maskWhere.isEmpty()) {
 				// 가릴 수 없는데 그대로 쓰면 값이 새어 나가므로 실패로 돌려줍니다.

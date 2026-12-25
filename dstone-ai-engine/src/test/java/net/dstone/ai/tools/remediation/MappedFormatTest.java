@@ -73,6 +73,46 @@ class MappedFormatTest {
 	}
 
 	@Test
+	void severityRangesWithExactKeyFirst() throws IOException {
+		Files.writeString(this.scan.toPath().resolve("ranked.json"), "{\"entries\":[" + entry("1") + "," + entry("4") + ","
+				+ entry("7") + "," + entry("20") + "," + entry("21") + "," + entry("x") + "]}");
+		File rule = rangeRule("{ \"1-4\": high, 5-9: medium, \"10-20\": low, \"7\": low }");
+		Map<String, Object> summary = FindingConvert.convert(this.scan, this.output, this.source, Arrays.asList(rule.getPath()));
+
+		List<String> levels = new java.util.ArrayList<String>();
+		for (Finding finding : FindingFile.readAll(this.output)) {
+			levels.add(finding.level());
+		}
+		assertEquals(Arrays.asList("high", "high", "low", "low", "info", "info"), levels);
+		assertTrue(String.valueOf(summary.get("warnings")).contains("21, x"));
+	}
+
+	@Test
+	void badSeverityRangeIsLoadError() throws IOException {
+		for (String table : new String[] { "{ \"9-1\": high }", "{ \"1-x\": high }", "{ \"1-\": high }" }) {
+			File rule = rangeRule(table);
+			IllegalArgumentException error = assertThrows(IllegalArgumentException.class, new org.junit.jupiter.api.function.Executable() {
+				@Override
+				public void execute() {
+					MappedFormat.load(rule);
+				}
+			});
+			assertTrue(error.getMessage().contains("severity의 범위"), error.getMessage());
+		}
+	}
+
+	private static String entry(String rank) {
+		return "{\"code\":\"R\",\"text\":\"m\",\"path\":\"sample/One.java\",\"line\":1,\"rank\":\"" + rank + "\"}";
+	}
+
+	private File rangeRule(String table) throws IOException {
+		File rule = this.temp.resolve("range.yml").toFile();
+		Files.writeString(rule.toPath(), "name: ranked\nkind: json\naccepts: { hasPath: entries }\nitems: entries\n"
+				+ "fields: { rule: code, message: text, file: path, line: line, severity: rank }\nseverity: " + table + "\n");
+		return rule;
+	}
+
+	@Test
 	void jsonLinesWithComponents() throws IOException {
 		copy("sample.jsonl");
 		convert("jsonl.yml");

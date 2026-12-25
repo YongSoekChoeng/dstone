@@ -110,6 +110,11 @@ final class UpdatePlan {
 		return result;
 	}
 
+	/** 모든 출처를 봐도 올릴 버전을 정하지 못한 라이브러리 검출입니다. */
+	static boolean hasNoFixVersion(Map<String, Object> facts) {
+		return facts == null || facts.get("componentFixVersion") == null;
+	}
+
 	/** 라이브러리마다 가장 높은 해결 버전 하나로 모읍니다. */
 	static void collect(Finding finding, boolean allowMajor, Map<String, BuildFileEdit.Update> updates,
 			Map<String, String> skipped) {
@@ -123,7 +128,7 @@ final class UpdatePlan {
 		}
 		Object target = facts == null ? null : facts.get("componentFixVersion");
 		String reason = null;
-		if (target == null) {
+		if (hasNoFixVersion(facts)) {
 			reason = "noFixVersion";
 		} else if (Boolean.TRUE.equals(facts.get("componentFixAbove"))) {
 			reason = "noExactVersion";
