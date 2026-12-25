@@ -22,7 +22,7 @@
 # (지운 번호는 다시 쓰지 않습니다). name 앞 번호가 흐름 순서입니다.
 ################################################################################################################
 id: finding-remediation-workflow
-version: 1.1.1
+version: 1.1.2
 description: 점검 도구의 검출 목록을 묶어 판정하고, 승인받은 조치(예외 설정, 라이브러리 버전, 공통 부품, 레시피)를 적용해 컴파일·재점검까지 확인한다.
 input: string, 요청서(00.request.md)와 점검 결과(scan/)가 들어 있는 작업 폴더의 절대경로
 settings:
@@ -499,6 +499,7 @@ steps:
       inputFile: ${input}/remediation/merged.jsonl
       outputFile: ${input}/remediation/policy.jsonl
       policyFiles: ${state.policyFiles}
+      storeDir: ${state.storeDir:}
     save: policyApplied
     next: step13
     onFailure: FAIL
@@ -1093,6 +1094,8 @@ steps:
         - { list: judged.groups, where: { branch: 개별 판단, key.targetKind: component }, outField: report.individual }
         - { list: judged.groups, where: { branch: 사람 조치 }, outField: report.human }
         - { list: report.fullApply, where: { result.held: true }, outField: report.held }
+        - { list: report.fullApply, where: { result.noRecipe: true }, outField: report.noRecipe }
+        - { list: report.fullApply, whereNot: { result.failed: 0 }, outField: report.unfixed }
         - { list: report.fullApply, whereNot: { result.held: true }, outField: report.applied }
         - { list: report.errors, whereNot: { message: "" }, outField: report.failed }
         - { list: report.component.held, where: { reason: openDecision }, outField: report.heldByDecision }
@@ -1219,9 +1222,36 @@ steps:
         {{#human}}
         - 사람 조치 {{id}} {{key.fixUnit}} ({{count}}건): {{direction}}
         {{/human}}
+        {{#noRecipe}}
+        - 레시피로 고칠 수 없음 {{item.id}} {{item.key.fixUnit}} ({{item.count}}건): {{item.direction}}
+        {{/noRecipe}}
+        {{#held}}
+        - 동작이 달라질 수 있어 레시피를 적용하지 않음 {{item.id}} {{item.key.fixUnit}} ({{item.count}}건): {{item.direction}}
+        {{/held}}
+        {{#unfixed}}
+        {{#result.failedAt}}
+        - 레시피가 못 고친 곳 {{item.id}}: {{.}}
+        {{/result.failedAt}}
+        {{/unfixed}}
+        {{#heldByBehavior}}
+        - 동작이 달라질 수 있어 버전을 올리지 않음 {{id}} {{component}}
+        {{/heldByBehavior}}
+        {{#heldByDecision}}
+        - 결정에 답하지 않아 버전을 올리지 않음 {{id}} {{component}}
+        {{/heldByDecision}}
         {{^individual}}
         {{^human}}
-        개별 판단이나 사람 조치로 남긴 묶음은 없습니다.
+        {{^noRecipe}}
+        {{^held}}
+        {{^heldByBehavior}}
+        {{^heldByDecision}}
+        {{^unfixed}}
+        남은 일이 없습니다.
+        {{/unfixed}}
+        {{/heldByDecision}}
+        {{/heldByBehavior}}
+        {{/held}}
+        {{/noRecipe}}
         {{/human}}
         {{/individual}}
 

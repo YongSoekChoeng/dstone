@@ -187,7 +187,7 @@ class FindingSetTest {
 		String merged = work.resolve("merged.jsonl").toString();
 
 		assertThat(tool.mergeFindings(input.getPath(), merged, null, shapes.getPath()).get("after")).isEqualTo(1);
-		assertThat(tool.applyFindingPolicy(merged, merged, Arrays.asList(resource("policy.yml").getPath())).get("applied")).isEqualTo(0);
+		assertThat(tool.applyFindingPolicy(merged, merged, Arrays.asList(resource("policy.yml").getPath()), null).get("applied")).isEqualTo(0);
 		Map<String, Object> grouped = tool.groupFindings(merged, work.resolve("groups.json").toString(), null, null,
 				work.resolve("tagged.jsonl").toString(), null);
 		assertThat(grouped.get("groupCount")).isEqualTo(1);
@@ -241,6 +241,42 @@ class FindingSetTest {
 		assertThat(Files.readString(store.toPath().resolve("finding-policy.json"))).containsOnlyOnce("because");
 		assertThat(tool.saveFindingPolicy(judged, "", map("branch", "drop"), "drop", null, null, null)).containsEntry("skipped",
 				Boolean.TRUE);
+	}
+
+	@Test
+	void 저장해_둔_판정을_다음_실행에서_적용한다() throws IOException {
+		File judged = work.resolve("judged.json").toFile();
+		Files.writeString(judged.toPath(), "{\"groups\":[{\"id\":\"G1\",\"branch\":\"drop\",\"reason\":\"because\","
+				+ "\"match\":{\"rule\":[\"R1\"]}}]}");
+		File input = work.resolve("in.jsonl").toFile();
+		FindingFile.writeAll(input, Arrays.asList(Samples.source("1", "a", "R1", "p/A.java", "run", 10),
+				Samples.source("2", "a", "R2", "p/A.java", "stop", 30)));
+		File output = work.resolve("out.jsonl").toFile();
+		File store = work.resolve("store").toFile();
+		FindingSetTool tool = new FindingSetTool();
+
+		// 저장 폴더가 아직 없어도, 비어 있어도 아무것도 적용하지 않는다
+		for (int i = 0; i < 2; i++) {
+			Map<String, Object> first = tool.applyFindingPolicy(input.getPath(), output.getPath(), null, store.getPath());
+			assertThat(first).containsEntry("applied", 0).containsEntry("storedPolicyFile", null);
+			Files.createDirectories(store.toPath());
+		}
+
+		tool.saveFindingPolicy(judged.getPath(), store.getPath(), map("branch", "drop"), "drop", null, null, null);
+		Map<String, Object> next = tool.applyFindingPolicy(input.getPath(), output.getPath(), Collections.<String>emptyList(),
+				store.getPath());
+
+		assertThat(next).containsEntry("applied", 1)
+				.containsEntry("storedPolicyFile", new File(store, "finding-policy.json").getPath());
+		List<Finding> findings = FindingFile.readAll(output);
+		assertThat(findings.get(0).disposition()).isEqualTo("drop");
+		assertThat(findings.get(1).disposition()).isNull();
+
+		// 요청의 정책 파일이 저장해 둔 판정보다 먼저다
+		File request = work.resolve("request.yml").toFile();
+		Files.writeString(request.toPath(), "policies:\n  - match: { rule: R1 }\n    disposition: keep\n    reason: y\n");
+		tool.applyFindingPolicy(input.getPath(), output.getPath(), Arrays.asList(request.getPath()), store.getPath());
+		assertThat(FindingFile.readAll(output).get(0).disposition()).isEqualTo("keep");
 	}
 
 	private static Map<String, Object> map(Object... pairs) {

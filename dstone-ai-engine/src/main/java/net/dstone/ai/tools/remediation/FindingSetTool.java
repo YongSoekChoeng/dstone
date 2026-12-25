@@ -55,18 +55,26 @@ public class FindingSetTool {
 		}
 	}
 
-	@ReplaySafe(read = { "inputFile", "policyFiles" }, write = { "outputFile" })
-	@Tool(description = "정책 파일(policyFiles, 앞이 우선)에 맞는 검출에 disposition을 적어 outputFile에 쓴다. disposition별 건수를 돌려준다.")
+	@ReplaySafe(read = { "inputFile", "policyFiles", "storeDir" }, write = { "outputFile" })
+	@Tool(description = "정책 파일(policyFiles, 앞이 우선. storeDir에 저장해 둔 판정이 있으면 그 뒤)에 맞는 검출에 disposition을 적어 outputFile에 쓴다. disposition별 건수를 돌려준다.")
 	public Map<String, Object> applyFindingPolicy(
 			@ToolParam(description = "검출 목록의 절대경로") String inputFile,
 			@ToolParam(description = "결과를 쓸 파일의 절대경로") String outputFile,
-			@ToolParam(required = false, description = "정책 파일 절대경로 목록. 비면 아무것도 적용하지 않는다") List<String> policyFiles) {
+			@ToolParam(required = false, description = "정책 파일 절대경로 목록. 비면 아무것도 적용하지 않는다") List<String> policyFiles,
+			@ToolParam(required = false, description = "판정 저장 폴더 절대경로. 그 안의 finding-policy.json이 있으면 policyFiles 뒤에 읽는다") String storeDir) {
 		try {
 			List<File> files = new ArrayList<File>();
 			if (policyFiles != null) {
 				for (String path : policyFiles) {
 					files.add(existing(path));
 				}
+			}
+			// 처음 실행처럼 저장해 둔 판정이 없으면 건너뜁니다.
+			File stored = storeDir == null || storeDir.isBlank() ? null : new File(storeDir.trim(), PolicyStore.FILE_NAME);
+			if (stored != null && stored.isFile()) {
+				files.add(stored);
+			} else {
+				stored = null;
 			}
 			FindingPolicy policy = FindingPolicy.load(files);
 			List<Finding> output = new ArrayList<Finding>();
@@ -86,6 +94,7 @@ public class FindingSetTool {
 			result.put("count", output.size());
 			result.put("applied", applied);
 			result.put("byDisposition", counts);
+			result.put("storedPolicyFile", stored == null ? null : stored.getPath());
 			result.put("outputFile", outputFile);
 			return result;
 		} catch (IOException e) {
