@@ -303,3 +303,11 @@ Claude 쪽은 구독 사용량이라 달러로 잡지 않는다.
   - 다음 할 일: 전체 시험 확인 → 작업 4 측정 준비(사용자가 Windows 8081 엔진 pull·빌드·재기동).
   - 전체 시험 905건 통과(실패 0, 건너뜀 5). 다음 할 일: 사용자 허락 받아 커밋·푸시 → Windows 8081 pull·빌드·재기동 → 작업 4 측정 (가).
 - 2026-12-26 커밋·푸시 9c47e8e2(사용자 허락). 다음 할 일: 사용자가 Windows 8081 pull·빌드·재기동 → 작업 4 측정 (가) REQ-20261226-001을 'DDL 반영 승인'까지 되감기(그 전에 최종 개발 결과 받아 두기).
+- 2026-12-26 19:00 작업 4 (가) 진행 상황(이어서 할 때 여기부터).
+  - Windows 엔진 조작은 WSL에서 cmd.exe/powershell.exe로 한다(사용자 허락). 빌드: `cmd.exe /c "cd /d D:\AppHome\framework\dstone\dstone-ai-engine && mvn -q -o clean package -DskipTests"`, 기동: powershell `Start-Process cmd.exe /c startApp.bat -WorkingDirectory ...\bin -WindowStyle Hidden`, 중지: `stopApp.bat`. D: 클론의 수정 표시는 줄바꿈 차이뿐(pull 막히면 `git diff --ignore-cr-at-eol`로 확인 뒤 그 파일만 checkout).
+  - 로그인: scratchpad의 login-dev1.json·login-admin.json으로 `/console/login`(쿠키 cj-*.txt). 비밀번호는 출력하지 않는다.
+  - 백업: 되감기 전 요청 폴더 → `/app/dstone/temp/tuning-1226/REQ-20261226-001-before-rewind`.
+  - 1차 시도: 본 실행 f1ba1ca2를 step61로 되감기(clearState, latestDefinition, 정의 묶음 7ef8f42c594f77c9) → [DDL 반영함] → 테스트 서버 기동 실패(엔진을 startApp.bat으로 띄워 SPRING_PROFILES_ACTIVE='-Dspring.profiles.active=local'을 대상 앱이 물려받음, 환경 문제) → 자동 수정으로 감 → PAUSED로 멈춤(19:07).
+  - 고침 343d84ba: TestServerService가 SPRING_ 환경 변수를 빼고, startApp.bat 세 개의 변수 이름을 PROFILE_OPTS로. Windows pull·빌드 끝, 엔진 다시 기동 중.
+  - 다음 할 일: 엔진 기동 확인 → f1ba1ca2를 다시 step61로 되감기(clearState, latestDefinition) → dev1로 [DDL 반영함] → 진행 지켜보기. 1차 시도의 자동 수정 비용은 측정에서 뺀다.
+  - 따로 볼 것: 환경 탓인 기동 실패(프로필 값 오류)를 기동 실패 판정(step30)이 '개발 결과 탓'으로 보내 자동 수정이 돌았다.
