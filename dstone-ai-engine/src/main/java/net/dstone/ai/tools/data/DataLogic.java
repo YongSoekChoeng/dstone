@@ -815,6 +815,19 @@ public final class DataLogic {
 	 * </pre>
 	 */
 	public static List<Object> judgeLines(List<?> lines, String key, boolean omitBlocked, String prepareField, String prepareValue) {
+		return judgeLines(lines, key, omitBlocked, prepareField, prepareValue, false);
+	}
+
+	/**
+	 * <pre>
+	 * judgeLines()와 같고, quotesOnScreen이 true면 확인 줄의 item.expect에 따옴표('…', "…", ‘…’, “…”)로 적힌 문구를
+	 * 그 줄의 화면 관측(result.observed)에서 찾습니다. 하나라도 없으면 matched가 true여도 그 줄은 확인하지 못한 줄(BLOCKED)입니다.
+	 * 화면 밖에서 본 것(콘솔, 응답, 로그: result.otherObserved)에만 있는 문구는 화면에 표시된 것이 아니기 때문입니다.
+	 * 빈칸은 견주지 않고, 문구 끝의 마침표·느낌표는 떼고 찾습니다.
+	 * FAIL로 하지 않는 까닭: 문구를 다르게 옮겨 적었을 수도 있어서, 고칠 일인지는 다른 확인 수단(동작 검증)이 다시 보고 정합니다.
+	 * </pre>
+	 */
+	public static List<Object> judgeLines(List<?> lines, String key, boolean omitBlocked, String prepareField, String prepareValue, boolean quotesOnScreen) {
 		boolean prepares = prepareField != null && !prepareField.isBlank() && prepareValue != null && !prepareValue.isBlank();
 		Map<String, List<Object>> groups = new LinkedHashMap<>();
 		for (Object line : lines == null ? List.of() : lines) {
@@ -850,8 +863,9 @@ public final class DataLogic {
 				if (problem.isEmpty()) {
 					problem = text(get(line, "error"));
 				}
+				String other = text(get(line, "result.otherObserved"));
 				steps.add(number + "번 줄: " + text(get(line, "item.task")));
-				evidence.add(number + "번 줄: " + observed + (problem.isEmpty() ? "" : " (" + problem + ")"));
+				evidence.add(number + "번 줄: " + observed + (other.isEmpty() ? "" : " [화면 밖: " + other + "]") + (problem.isEmpty() ? "" : " (" + problem + ")"));
 				String dbObserved = text(get(line, "result.dbObserved"));
 				if (!dbObserved.isEmpty()) {
 					dbEvidence.add(number + "번 줄: " + dbObserved);
@@ -872,6 +886,12 @@ public final class DataLogic {
 					blocked.add(number + "번 줄: 준비가 되지 않았습니다" + (problem.isEmpty() ? (observed.isEmpty() ? "" : " - " + observed) : " - " + problem));
 				} else if (!matched) {
 					mismatch = true;
+				} else if (quotesOnScreen && !preparing) {
+					List<String> missing = quotesMissing(text(get(line, "item.expect")), observed);
+					if (!missing.isEmpty()) {
+						notDone = true;
+						blocked.add(number + "번 줄: 확인할 문구가 화면에서 본 것에 없습니다 - " + String.join(", ", missing));
+					}
 				}
 			}
 			if (!checked) {
@@ -898,6 +918,27 @@ public final class DataLogic {
 			result.add(record);
 		}
 		return result;
+	}
+
+	/** 따옴표로 묶은 문구(두 글자 이상)를 찾는 모양입니다. */
+	private static final Pattern QUOTED = Pattern.compile("'([^'\\n]{2,}?)'|\"([^\"\\n]{2,}?)\"|\u2018([^\u2019\\n]{2,}?)\u2019|\u201C([^\u201D\\n]{2,}?)\u201D");
+
+	/** expect의 따옴표 문구 가운데 observed에 없는 것을 돌려줍니다(빈칸은 보지 않고, 끝의 마침표·느낌표는 뗌). */
+	static List<String> quotesMissing(String expect, String observed) {
+		List<String> missing = new ArrayList<>();
+		String seen = squeeze(observed);
+		java.util.regex.Matcher matcher = QUOTED.matcher(expect == null ? "" : expect);
+		while (matcher.find()) {
+			String quote = null;
+			for (int i = 1; i <= matcher.groupCount() && quote == null; i++) {
+				quote = matcher.group(i);
+			}
+			String wanted = squeeze(quote).replaceAll("[.!。]+$", "");
+			if (!wanted.isEmpty() && !seen.contains(wanted)) {
+				missing.add(quote.strip());
+			}
+		}
+		return missing;
 	}
 
 	/**

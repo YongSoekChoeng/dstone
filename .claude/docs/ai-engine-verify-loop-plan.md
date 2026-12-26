@@ -324,3 +324,4 @@ Claude 쪽은 구독 사용량이라 달러로 잡지 않는다.
 - 2026-12-26 사용자 결정: 측정은 다음 실제 요청에서 잰다. B-07 판정 문제는 원인 조사 후 보고.
   - 조사: 줄 실행(`sm-scenario-line-agent`)의 observed는 "콘솔에 'Error: (기대 문구)'가 표시, 화면에는 문구 없음"인데 matched=true. PASS 다시 보기(`sm-verdict-review-agent`, step171)도 keep. 리뷰 규칙 2("기대 결과를 직접 본 관측이 없다")가 있는데도 기대 문구가 글자로 들어 있어 넘어갔다. 분류: 정의 빈틈("표시된다"의 관측이 무엇인지 정해 두지 않음) + 모델 판정.
   - 작업 5 문서: ai-engine-history에 4.35~4.38 항목.
+- 2026-12-26 B-07 판정 문제 (가) 구조로 막기 구현: sm-workflow 4.39.0, `sm-scenario-line-agent` 1.9.0(otherObserved), `judgeLines` quotesOnScreen(따옴표 문구가 observed에 없으면 그 줄 BLOCKED → omitBlocked로 동작 검증에 맡김). 시험 132건 통과, 지난 줄 답 7개 대입에서 오탐 없음. 효과 확인은 다음 실제 요청(측정과 함께).

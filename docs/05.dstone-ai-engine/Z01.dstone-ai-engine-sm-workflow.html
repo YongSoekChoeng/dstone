@@ -212,7 +212,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 <div class="page">
 <header class="top">
   <h1>sm-workflow 개발자 가이드</h1>
-  <span class="meta">정의 <code style="background:#374151;color:#e5e7eb">sm-workflow.yml</code> version 4.38.0 · step 188개 · TOOL 156(분기 27 포함) · AGENT 25 · SUPERVISOR 1 · APPROVAL 6 · 구간 16개</span>
+  <span class="meta">정의 <code style="background:#374151;color:#e5e7eb">sm-workflow.yml</code> version 4.39.0 · step 188개 · TOOL 156(분기 27 포함) · AGENT 25 · SUPERVISOR 1 · APPROVAL 6 · 구간 16개</span>
   <nav class="tabs">
     <button data-tab="t1" class="on">한눈에 보기</button>
     <button data-tab="t2">step 지도·상세</button>
@@ -229,7 +229,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 <div class="box">
   <h2>sm-workflow는 무엇을 하나</h2>
 <p>운영 요청서 한 장(<code>00.request.md</code>)을 받아 <b>요구 명세 → 영향도 → 설계 → 개발 → 컴파일 → 동작 검증</b>까지 이어 가는 SM(운영 유지보수) 업무 Workflow다. 고비마다 사람이 결정하고, 나머지는 엔진·Agent·Tool이 한다. 기본 결정은 <b>영향도 승인, 설계 승인, 개발완료 승인</b> 세 번이다. 명세 리뷰가 불통과일 때, 개발 DB에 DDL이 없을 때, 두 번 개발해도 바뀐 파일이 없을 때는 결정이 더해진다.</p>
-  <p class="note">정의 파일: <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>(구간 상자는 <code>sm-workflow.layout.json</code>) · 엔진 전체: <a href="12.definition-api-operations.html">12 정의 파일·API·운영</a>. 이 페이지의 step 카드, 표, 버전은 정의 파일 4.38.0 기준으로 생성한 것이다.</p>
+  <p class="note">정의 파일: <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>(구간 상자는 <code>sm-workflow.layout.json</code>) · 엔진 전체: <a href="12.definition-api-operations.html">12 정의 파일·API·운영</a>. 이 페이지의 step 카드, 표, 버전은 정의 파일 4.39.0 기준으로 생성한 것이다.</p>
 </div>
 <div class="box">
   <h2>구간 16개와 맡은 역할</h2>
@@ -2081,9 +2081,11 @@ ${state.develop.pendingReasons:}</code></td></tr></table></details>
 <div class="card k-TOOL" id="step155" data-q="step155 12-7-순서표 결과를 행동별 판정으로 모으기 judgelines 줄 기록을 행동마다 판정 하나로 모은다(judgelines). 어긋난 줄이 있으면 fail, 모두 하고 모두 맞으면 pass, 나머지는 blocked다. 준비 줄이 어긋나면 fail이 아니라 blocked이고 blocked는 뺀다.">
 <div class="ch"><span class="badge k-TOOL">TOOL</span><span class="sid">step155</span><span class="sname">12-7-순서표 결과를 행동별 판정으로 모으기</span><span class="tgt">judgeLines</span></div>
 <div class="what">줄 기록을 행동마다 판정 하나로 모은다(<code>judgeLines</code>). 어긋난 줄이 있으면 FAIL, 모두 하고 모두 맞으면 PASS, 나머지는 BLOCKED다. 준비 줄이 어긋나면 FAIL이 아니라 BLOCKED이고 BLOCKED는 뺀다.</div>
+<ul class="more"><li>확인 줄의 확인할 것에 따옴표로 적힌 문구가 줄 답의 화면 관측(<code>observed</code>)에 없으면 그 줄은 확인하지 못한 줄이다(<code>quotesOnScreen</code>). 그 기준은 순서표로 PASS가 되지 않고 행동별 동작 검증이 다시 본다.</li><li>콘솔·네트워크 응답·서버 로그에서 본 것(<code>otherObserved</code>)은 근거에 [화면 밖: …]으로 붙는다.</li></ul>
+<div class="why">💡 콘솔에만 찍힌 오류 문구가 "문구가 표시된다"의 PASS가 됐다(4.39.0).</div>
 <div class="meta">save <code>scenarioRecords</code></div>
 <div class="go in"><b class="dir">From</b><ul><li><a class="chip k-AGENT" href="#step154" title="12-6-확인 순서표 한 줄씩 실행">12-6 확인 순서표 한 줄씩 실행 <small>step154</small></a><span class="via">다음</span></li><li><a class="chip k-AGENT" href="#step154" title="12-6-확인 순서표 한 줄씩 실행">12-6 확인 순서표 한 줄씩 실행 <small>step154</small></a><span class="via">실패</span></li></ul></div>
-<details class="args"><summary>넘기는 값 (5)</summary><table><tr><td><code>lines</code></td><td><code>${state.scenarioLines}</code></td></tr><tr><td><code>key</code></td><td><code>item.behavior</code></td></tr><tr><td><code>omitBlocked</code></td><td><code>true</code></td></tr><tr><td><code>prepareField</code></td><td><code>item.kind</code></td></tr><tr><td><code>prepareValue</code></td><td><code>준비</code></td></tr></table></details>
+<details class="args"><summary>넘기는 값 (6)</summary><table><tr><td><code>lines</code></td><td><code>${state.scenarioLines}</code></td></tr><tr><td><code>key</code></td><td><code>item.behavior</code></td></tr><tr><td><code>omitBlocked</code></td><td><code>true</code></td></tr><tr><td><code>prepareField</code></td><td><code>item.kind</code></td></tr><tr><td><code>prepareValue</code></td><td><code>준비</code></td></tr><tr><td><code>quotesOnScreen</code></td><td><code>true</code></td></tr></table></details>
 <details class="srv"><summary>서버 클래스 · 메소드</summary><table class="chain"><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.step.ToolStepExecutor</code> <code class="m">run()</code></td><td class="note">인자를 JSON으로 바꿔 Tool을 부르고 success·route로 결과를 판정</td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.tool.ToolExecutor</code> <code class="m">call()</code></td><td class="note">common.config.ConfigTool.findByName()으로 Tool을 찾아 직접 호출</td></tr><tr><td class="who">Tool</td><td><code>net.dstone.ai.tools.data.DataTool</code> <code class="m">judgeLines()</code></td><td class="note"></td></tr><tr><td class="who">엔진</td><td><code>net.dstone.ai.runtime.workflow.execution.WorkFlowContext</code> <code class="m">saveOutput()</code></td><td class="note">save·saveError로 state에 저장</td></tr></table></details>
 <div class="go to"><b class="dir">To</b><ul><li><span class="lbl">다음</span><a class="chip k-TOOL" href="#step176" title="13-1-지난 회차 재료 기록과 지금 적용된 재료 읽기">13-1 지난 회차 재료 기록과 지금 적용된 재료 읽기 <small>step176</small></a></li><li><span class="lbl f">실패</span><a class="chip k-TOOL" href="#step176" title="13-1-지난 회차 재료 기록과 지금 적용된 재료 읽기">13-1 지난 회차 재료 기록과 지금 적용된 재료 읽기 <small>step176</small></a></li></ul></div>
 </div></div></section>

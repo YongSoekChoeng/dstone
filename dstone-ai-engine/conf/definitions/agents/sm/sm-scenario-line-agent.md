@@ -12,10 +12,12 @@
 # 1.7.0(2026-12-25): 시험 데이터(test_data)를 받는다. 줄은 데이터를 이름으로만 부르고 키 값은 test_data에 있다. 값이 '없음'이면 테스트 DB에서
 #   조건에 맞는 한 건을 골라 observed에 '이름=키'로 남기고, 뒤 줄은 그 키를 이어 쓴다.
 #   line_no를 any로 바꿨다. 4.28.0부터 원본의 줄 번호가 숫자라 문자열로 받던 입력 검사에서 모든 줄이 실패했다.
+# 1.9.0(2026-12-26): 콘솔·네트워크 응답·서버 로그에서 본 것은 observed가 아니라 otherObserved에 적는다. 확인할 것의 따옴표 문구는 엔진이 observed(화면)에서
+#   찾는다(judgeLines quotesOnScreen). 콘솔에만 찍힌 오류 문구를 "문구가 표시된다"로 보고 matched를 낸 일이 있었다(REQ-20261226-001 지급주기 변경 줄).
 # 1.8.0(2026-12-25): 직접 고른 시험 데이터의 키를 keys 칸으로 낸다. observed 글에 '이름=키'로 적게 했더니 다른 모양으로 적혀 뒤 줄이 못 읽을 수 있었다.
 #   행 수를 막지 않은 집계는 dbQuery가 거절해 조회 규칙에서 뺐다.
 id: sm-scenario-line-agent
-version: 1.8.0
+version: 1.9.0
 description: 테스트 시나리오의 줄 하나(화면, 할 일, 확인할 것)를 테스트 서버의 화면에서 처리하고 본 것을 사실대로 적는다. 다음 줄은 하지 않는다.
 model:
   temperature: 0.2
@@ -45,8 +47,9 @@ input:
 output:
   done: boolean, 이번 줄의 할 일을 끝까지 했는가. 못 했거나 일부만 했으면 false
   matched: boolean, 확인할 것과 실제로 본 것이 같은가. 할 일을 못 했으면 false
-  observed: string, 화면에서 본 것(글자, 알림 문구, 값). 테이블·칸 이름과 SQL은 쓰지 않는다. 화면이 없는 줄은 무슨 일이 일어났는지 말로 적는다. 다음 줄이 쓸 값(번호, 키 등)이 있으면 반드시 여기에 적는다
+  observed: string, 화면에서 본 것(화면 글자, 알림·확인창 문구, 값). 콘솔·네트워크 응답·서버 로그에서 본 것은 넣지 않는다. 테이블·칸 이름과 SQL은 쓰지 않는다. 화면이 없는 줄은 무슨 일이 일어났는지 말로 적는다. 다음 줄이 쓸 값(번호, 키 등)이 있으면 반드시 여기에 적는다
   dbObserved?: string, DB에서 본 것(조회 결과, 실행한 SQL 요지, 바뀐 행 수, 만든 키). DB를 보지 않았으면 비운다
+  otherObserved?: string, 화면 밖에서 본 것(브라우저 콘솔, 네트워크 응답의 상태와 본문, 서버 로그). 보지 않았으면 비운다
   problem?: string, done이나 matched가 false일 때 무엇이 어떻게 달랐는지 또는 무엇이 막았는지
   keys?(array, 이번 줄에서 테스트 DB를 보고 직접 고른 시험 데이터의 키. 없으면 뺀다):
     name: string, test_data의 name 그대로
@@ -111,9 +114,11 @@ execution:
 - DB는 startTestServer 결과의 테스트 DB 별칭(test-…)으로만 조회한다.
 - screen이 DB인 준비 줄(구분 ${input.kind:확인})은 할 일대로 test-environment 6절에 따라 dbWrite로 만들고 dbQuery로 확인할 것을 본다. 기존 행을 복사할 때는 INSERT … SELECT를 쓴다. 확인 줄과 화면 줄에서는 dbWrite를 쓰지 않는다.
 - 확인할 것은 실제로 본 것으로만 판단한다. 코드만 읽고 "이렇게 될 것"이라고 적지 않는다.
+- 문구가 "표시된다", "보인다"는 사람이 화면에서 읽는다는 뜻이다. 콘솔, 네트워크 응답, 서버 로그에만 있는 문구는 화면에 표시된 것이 아니다. 그런 것은 otherObserved에 적는다.
+  확인할 것에 따옴표로 적힌 문구는 엔진이 observed에서 찾으므로, 화면에서 읽은 문구는 고치지 말고 글자 그대로 옮긴다.
 - 앞 줄이 저장한 일은 다시 하지 않고 순서도 바꾸지 않는다. 저장되지 않은 화면 입력이 사라졌으면 이 줄에서 다시 넣는다. 앞 줄이 저장한 결과가 없어서 못 하면 하지 말고 done을 false로 낸다.
 - 코드나 설정은 고치지 않는다.
 - done을 true로 내는 것은 이번 호출에서 직접 해 본 때만이다. 엔진이 미리 부른 것 말고 이번 줄의 할 일에 Tool을 쓰지 않았으면 done은 false다.
 
 [답]
-done, matched, observed, dbObserved, problem, keys로 답한다. 두 칸에는 본 그대로를 적고 해석을 섞지 않는다. dbWrite를 쓴 줄은 만든 키를 observed에도 적고, 실행한 SQL 요지와 바뀐 행 수는 dbObserved에 적는다(뒤 줄과 사람이 읽는다).
+done, matched, observed, dbObserved, otherObserved, problem, keys로 답한다. 본 것을 적는 칸에는 본 그대로를 적고 해석을 섞지 않는다. dbWrite를 쓴 줄은 만든 키를 observed에도 적고, 실행한 SQL 요지와 바뀐 행 수는 dbObserved에 적는다(뒤 줄과 사람이 읽는다).
