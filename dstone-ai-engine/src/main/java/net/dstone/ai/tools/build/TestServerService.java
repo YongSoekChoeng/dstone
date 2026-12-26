@@ -725,6 +725,9 @@ public class TestServerService extends BaseObject implements StepEndListener {
 		String current = env.get("JAVA_TOOL_OPTIONS");
 		env.put("JAVA_TOOL_OPTIONS", isBlank(current) ? run.guard.jvmOptions() : current + " " + run.guard.jvmOptions());
 		env.remove("_JAVA_OPTIONS");
+		// 엔진을 띄울 때 쓴 Spring 환경 변수(SPRING_PROFILES_ACTIVE 등)가 대상 앱 설정으로 새지 않게 뺍니다.
+		// 물려받으면 대상 앱이 엔진의 프로필로 뜨거나, 값 모양이 달라 기동부터 실패합니다(2026-12-26).
+		withoutSpringEnv(env);
 		run.process = builder.start();
 		Files.writeString(new File(run.dir, "server.pid").toPath(), String.valueOf(run.process.pid()), StandardCharsets.UTF_8);
 		run.url = "http://localhost:" + run.port + ("/".equals(run.contextPath) ? "/" : run.contextPath + "/");
@@ -740,6 +743,20 @@ public class TestServerService extends BaseObject implements StepEndListener {
 			return "앱 JVM에 외부 접속 차단 옵션이 들어갔는지 확인할 수 없습니다";
 		}
 		return null;
+	}
+
+	/**
+	 * <pre>
+	 * 엔진 프로세스에서 물려받은 SPRING_으로 시작하는 환경 변수를 지웁니다. 대상 앱의 설정은 대상 앱의 것과 엔진이 명령줄로 넘긴 값뿐이어야 합니다.
+	 * </pre>
+	 */
+	static void withoutSpringEnv(Map<String, String> env) {
+		List<String> names = new ArrayList<String>(env.keySet());
+		for (String name : names) {
+			if (name.toUpperCase(java.util.Locale.ROOT).startsWith("SPRING_")) {
+				env.remove(name);
+			}
+		}
 	}
 
 	/**
