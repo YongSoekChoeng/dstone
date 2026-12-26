@@ -311,3 +311,5 @@ Claude 쪽은 구독 사용량이라 달러로 잡지 않는다.
   - 고침 343d84ba: TestServerService가 SPRING_ 환경 변수를 빼고, startApp.bat 세 개의 변수 이름을 PROFILE_OPTS로. Windows pull·빌드 끝, 엔진 다시 기동 중.
   - 다음 할 일: 엔진 기동 확인 → f1ba1ca2를 다시 step61로 되감기(clearState, latestDefinition) → dev1로 [DDL 반영함] → 진행 지켜보기. 1차 시도의 자동 수정 비용은 측정에서 뺀다.
   - 따로 볼 것: 환경 탓인 기동 실패(프로필 값 오류)를 기동 실패 판정(step30)이 '개발 결과 탓'으로 보내 자동 수정이 돌았다.
+- 2026-12-26 19:44 측정 (가) 2차 시도 시작. bat 문제 두 가지 더 고침: 한글 rem 줄 제거(528d489f), .gitattributes에 *.bat CRLF(ae5665a5). Windows 엔진은 WMI(Invoke-CimMethod Win32_Process Create)로 띄워야 WSL 호출이 끝나도 살아 있다.
+  - f1ba1ca2를 step61로 다시 되감기(clearState, latestDefinition, 묶음 7ef8f42c594f77c9) → dev1 [DDL 반영함] 19:44:55. 측정 구간은 step history id 19475 뒤부터. 테스트 서버 기동 정상.

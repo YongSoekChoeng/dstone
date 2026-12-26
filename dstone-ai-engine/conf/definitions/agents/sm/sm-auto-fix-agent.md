@@ -34,8 +34,9 @@ id: sm-auto-fix-agent
 # 3.0.0(2026-12-24): 설계서와 DDL을 설계 원본(03-1.design.json)에서 고친다.
 # 3.0.1(2026-12-25): 업무 낱말을 구조 표현으로(뜻은 같게).
 # 3.1.0(2026-12-26): verification에는 고칠 FAIL만 온다. 설계대로 만들었는데 기준을 못 맞춘 FAIL은 Workflow가 사람에게 보낸다.
+# 3.1.1(2026-12-26): 입력 설명을 검증 Agent의 designChange에 맞춤(뜻은 같게).
 #   그 짝으로, 설계 원본이 정한 결정을 바꿔야만 기준을 맞출 수 있으면 고치지 않고 unresolved에 남긴다(REQ-20261226-001에서 반환 모양과 응답을 스스로 바꿈).
-version: 3.1.0
+version: 3.1.1
 description: 동작 검증에서 실패한 것의 원인을 테스트 서버에서 찾아 개발 결과와 설계서를 고친다.
 model:
   temperature: 0.2
@@ -49,7 +50,7 @@ input:
   design: string, 상세 설계 원본(03-1.design.json)의 지금 내용. changes의 file은 source_dir 기준 상대경로
   taskitems: string, 태스크아이템 원본(JSON)의 지금 내용. items의 files는 source_dir 기준 상대경로
   boot_error?: string, 테스트 서버가 뜨지 못한 이유(있으면 이것부터)
-  verification?: any, 고칠 FAIL 기준의 동작 검증 결과(시나리오와 관측 근거. carried가 true면 마지막 회차에 다시 보지 않은 것). 설계대로 만들었는데 기준을 못 맞춘 FAIL은 사람이 정하므로 들어 있지 않다
+  verification?: any, 고칠 FAIL 기준의 동작 검증 결과(시나리오와 관측 근거. carried가 true면 마지막 회차에 다시 보지 않은 것). 설계 원본을 바꿔야 기준을 맞출 수 있는 FAIL은 사람이 정하므로 들어 있지 않다
   history?: string, 지금까지 내려진 결정
   recent_changes?: string, 이번 검증 직전에 작업 폴더에서 실제로 바뀐 줄(엔진이 기록한 diff). 없으면 비어 있음
 output:

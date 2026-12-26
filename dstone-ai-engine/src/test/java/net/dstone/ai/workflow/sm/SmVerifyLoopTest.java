@@ -485,14 +485,14 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 
 	/**
 	 * <pre>
-	 * 설계대로 만들었는데 기준을 못 맞춘 FAIL(designFollowed 예)은 자동 수정에 가지 않고 개발완료 승인 화면에 보입니다(4.36.0).
+	 * 설계 원본을 바꿔야 기준을 맞출 수 있는 FAIL(designChange 필요)은 자동 수정에 가지 않고 개발완료 승인 화면에 보입니다(4.36.0, 4.38.0).
 	 * 코드를 고쳐서 풀 일이 아니라 사람이 설계를 정할 일이기 때문입니다.
 	 * </pre>
 	 */
 	@Test
-	void 설계대로인_FAIL만_남으면_자동_수정하지_않고_승인_화면에_보인다() {
+	void 설계를_바꿔야_풀리는_FAIL만_남으면_자동_수정하지_않고_승인_화면에_보인다() {
 		WorkflowStepper flow = this.atStep("step240");
-		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "FAIL", "designFollowed", "예", "designRef", "CH-01"),
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "FAIL", "designChange", "필요", "designRef", "CH-01"),
 			Map.of("id", "B-02", "result", "PASS")));
 		flow.step("step240");
 		flow.step("step241");
@@ -503,14 +503,14 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step19");
 		Map<String, List<String>> notes = this.pendingApproval(flow.execution()).notes();
 		String first = notes.keySet().iterator().next();
-		assertThat(first).startsWith("설계대로 만들었지만 요구 명세의 기준을 맞추지 못한 것");
-		assertThat(notes.get(first)).containsExactly("설계대로 만들었지만 기준을 맞추지 못함: B-01");
+		assertThat(first).startsWith("설계 원본을 바꿔야 요구 명세의 기준을 맞출 수 있는 것");
+		assertThat(notes.get(first)).containsExactly("설계 원본을 바꿔야 기준을 맞출 수 있음: B-01");
 	}
 
 	/**
 	 * <pre>
 	 * 설계와 다르게 만든 FAIL(아니오)과 가르지 못한 FAIL(모름, 칸 없음)은 지금처럼 자동 수정에 갑니다.
-	 * 자동 수정 Agent는 고칠 FAIL만 받고, 설계대로인 FAIL은 받지 않습니다.
+	 * 자동 수정 Agent는 고칠 FAIL만 받고, 설계를 바꿔야 풀리는 FAIL은 받지 않습니다.
 	 * </pre>
 	 */
 	@Test
@@ -522,8 +522,8 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step240");
 		flow.put("input", this.workDir.toString().replace("\\", "/"));
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
-		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "FAIL", "designFollowed", "예", "evidence", "MARK_DESIGN_CONFLICT"),
-			Map.of("id", "B-02", "result", "FAIL", "designFollowed", "아니오", "evidence", "MARK_CODE_SLIP"),
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "FAIL", "designChange", "필요", "evidence", "MARK_DESIGN_CONFLICT"),
+			Map.of("id", "B-02", "result", "FAIL", "designChange", "불필요", "evidence", "MARK_CODE_SLIP"),
 			Map.of("id", "B-03", "result", "FAIL", "evidence", "MARK_UNSORTED"),
 			Map.of("id", "B-04", "result", "PASS")));
 		flow.step("step240");

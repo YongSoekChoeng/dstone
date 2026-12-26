@@ -2,6 +2,8 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.38.0(2026-12-26): FAIL을 가르는 칸을 designFollowed(설계대로인가)에서 designChange(기준을 맞추려면 설계 원본을 바꿔야 하는가)로 바꾼다(sm-verifier-agent 4.9.0).
+#   설계가 정하지 않은 화면 코드의 빠짐이 "설계대로"로 적혀 자동 수정이 고칠 일이 사람에게 갔다. 자동 수정에 보내지 않는 것은 designChange가 필요인 FAIL뿐이다.
 # 4.37.0(2026-12-26): 자동 수정 뒤 다시 검증할 때 고친 파일에 걸린 항목만 다시 확인한다(step242, 243, 범용 Tool pickTouched). 지난 판정이 PASS가 아니거나
 #   어디에 닿는지 모르는 파일이 바뀌었으면 모두 확인한다. 고르지 않은 항목은 지난 판정을 이어받는다. 지난 실행에 대입하면 마지막 바퀴가 15개에서 3개로 준다.
 # 4.36.0(2026-12-26): 자동 수정 앞에서 FAIL을 둘로 가른다(step240, 241). 검증 Agent가 FAIL마다 "지금 코드가 설계대로인가"(designFollowed)를 적고,
@@ -55,7 +57,7 @@
 #   14 [개발자] 판정 정리   결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 판정 없는 기준 채우기(step182~184, 187)
 #                → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124)
 #                → 검증 결과 원본 저장·문서 그리기(step188~194: 05.verification.json·05.verification.md)
-#                → FAIL 가르기(step240: 자동 수정할 것, step241: 설계대로인데 기준을 못 맞춰 사람이 정할 것)
+#                → FAIL 가르기(step240: 자동 수정할 것, step241: 설계 원본을 바꿔야 기준을 맞출 수 있어 사람이 정할 것)
 #   15 [개발자] 실패 처리·변경 검토  자동 수정할 FAIL 확인(step36), 기동 실패 원인 확인(step30) → 변경 검토: 재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #                구간 끝: 자동 수정(step34)과 코드를 바꿨는지 확인(step162)
 #   16 [개발자] 개발완료 승인  개발 승인(step19). [승인]이면 끝. 나중에 현업의 전체 완료 승인 step을 이 뒤에 붙일 수 있습니다
@@ -293,7 +295,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.37.0
+version: 4.38.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2495,7 +2497,7 @@ steps:
       links:
         테스트 서버(마지막으로 반영한 코드): ${state.serverCheck.url:}
       notes:
-        설계대로 만들었지만 요구 명세의 기준을 맞추지 못한 것(자동 수정하지 않았습니다. 설계를 바꿀지 정해 [설계 수정]이나 [요구사항 수정]을 고르거나, 의견을 적어 재개발하세요. 자세한 것은 동작 검증 결과 문서에): ${state.designConflicts.notices:}
+        설계 원본을 바꿔야 요구 명세의 기준을 맞출 수 있는 것(자동 수정하지 않았습니다. 설계를 바꿀지 정해 [설계 수정]이나 [요구사항 수정]을 고르거나, 의견을 적어 재개발하세요. 자세한 것은 동작 검증 결과 문서에): ${state.designConflicts.notices:}
         전에 하지 않던 처리를 하거나, 하던 처리를 하지 않거나, 새 코드가 기존 처리의 일을 빠뜨린 경우(그래도 되는지 확인하고, 아니면 재개발): ${state.sideEffectScope:}
         요청에 없는데 처리 내용이 달라진 경우: ${state.sideEffectContent:}
         요청하지 않은 동작 변화를 확인하지 못했습니다(사유): ${state.sideEffectError:}
@@ -2870,7 +2872,7 @@ steps:
       design: ${state.docs.design}
       taskitems: ${state.docs.taskitems}
       boot_error: ${state.serverError:}
-      # 고칠 FAIL만 넘깁니다(step240). 설계대로인데 기준을 못 맞춘 FAIL은 사람이 정하므로 넣지 않습니다(4.36.0).
+      # 고칠 FAIL만 넘깁니다(step240). 설계 원본을 바꿔야 풀리는 FAIL은 사람이 정하므로 넣지 않습니다(4.36.0, 4.38.0).
       verification: ${state.fixTargets}
       history: ${decisions:}
       recent_changes: ${state.workChanges.diff:}
@@ -3536,9 +3538,9 @@ steps:
     next: step240
     onFailure: step240
 
-  # 자동 수정에 보낼 FAIL과 사람이 정할 FAIL을 가릅니다(4.36.0). 검증 Agent가 FAIL마다 지금 코드가 설계 원본대로인지(designFollowed) 적습니다.
-  # 설계대로 만들었는데 요구 명세의 기준을 못 맞춘 것(예)은 코드를 고쳐서 풀 일이 아니라 설계를 정할 일이라 자동 수정에 보내지 않습니다.
-  # 설계와 다르게 만들었거나(아니오) 가르지 못한 것(모름, 칸이 없음: 순서표 판정 그대로인 FAIL 등)은 지금처럼 자동 수정에 갑니다.
+  # 자동 수정에 보낼 FAIL과 사람이 정할 FAIL을 가릅니다(4.36.0). 검증 Agent가 FAIL마다 기준을 맞추려면 설계 원본에 적힌 것을 바꿔야 하는지(designChange) 적습니다(4.38.0).
+  # 바꿔야 하는 것(필요)은 코드를 고쳐서 풀 일이 아니라 설계를 정할 일이라 자동 수정에 보내지 않습니다.
+  # 코드만 고치면 되는 것(불필요)과 가르지 못한 것(모름, 칸이 없음: 순서표 판정 그대로인 FAIL 등)은 지금처럼 자동 수정에 갑니다.
   - id: step240
     name: 14-22-자동 수정할 FAIL 고르기
     type: TOOL
@@ -3551,14 +3553,14 @@ steps:
       where:
         result: FAIL
       whereNot:
-        designFollowed: 예
+        designChange: 필요
     save: fixTargets
     next: step241
     onFailure: step241
 
-  # 설계대로인데 기준을 못 맞춘 FAIL을 개발완료 승인 화면에 한 줄씩 보일 글로 만듭니다(checkData의 notices. 없으면 빈 목록이라 화면에 나오지 않습니다).
+  # 설계 원본을 바꿔야 기준을 맞출 수 있는 FAIL을 개발완료 승인 화면에 한 줄씩 보일 글로 만듭니다(checkData의 notices. 없으면 빈 목록이라 화면에 나오지 않습니다).
   - id: step241
-    name: 14-23-설계대로인데 기준을 못 맞춘 FAIL 모으기
+    name: 14-23-설계를 바꿔야 풀리는 FAIL 모으기
     type: TOOL
     tool: checkData
     with:
@@ -3567,15 +3569,15 @@ steps:
           list: ${state.verificationAll:}
           where:
             result: FAIL
-            designFollowed: 예
+            designChange: 필요
           label: id
-          message: 설계대로 만들었지만 기준을 맞추지 못함
+          message: 설계 원본을 바꿔야 기준을 맞출 수 있음
           notice: true
     save: designConflicts
     next: step36
     onFailure: step36
 
-  # 자동 수정할 FAIL(step240)만 봅니다. 설계대로인데 기준을 못 맞춘 FAIL만 남았으면 자동 수정을 건너뛰고 개발완료 승인으로 갑니다(4.36.0).
+  # 자동 수정할 FAIL(step240)만 봅니다. 설계를 바꿔야 풀리는 FAIL만 남았으면 자동 수정을 건너뛰고 개발완료 승인으로 갑니다(4.36.0).
   - id: step36
     name: 15-1-자동 수정할 FAIL이 있는지
     type: TOOL
@@ -4849,8 +4851,8 @@ state:
   verificationView: verificationAll에 ID 이름(label)을 붙인 문서용 목록(step190)
   verificationStats: 검증 결과 개수({total, by}, step191)
   verificationFails: 문서 앞에 보일 FAIL 기준(step192)
-  fixTargets: 자동 수정에 보낼 FAIL(step240). 설계와 다르게 만들었거나 설계대로인지 가르지 못한 것
-  designConflicts: 설계대로 만들었지만 기준을 맞추지 못한 FAIL(step241, checkData의 notices). 개발완료 승인 화면에 보인다
+  fixTargets: 자동 수정에 보낼 FAIL(step240). 설계 원본을 그대로 두고 코드만 고치면 되거나 가르지 못한 것
+  designConflicts: 설계 원본을 바꿔야 기준을 맞출 수 있는 FAIL(step241, checkData의 notices). 개발완료 승인 화면에 보인다
   verificationUnchecked: 문서 앞에 보일 확인 안 된 기준(BLOCKED와 코드만 읽고 판정한 것, step193)
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)
