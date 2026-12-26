@@ -2,7 +2,9 @@ package net.dstone.ai.common.config;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
@@ -16,6 +18,7 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
+import org.springframework.ai.model.openai.autoconfigure.OpenAiChatProperties;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -146,6 +149,76 @@ public class ConfigChatClient {
 				return bean;
 			}
 		};
+	}
+
+	/**
+	 * <pre>
+	 * spring.ai.openai.chat.options.extra-body에 적은 목록을 목록 그대로 보내게 고칩니다.
+	 *
+	 * extra-body는 Map으로 묶이는데, Spring은 그 안의 목록(예: order: [ a, b ])을 목록이 아니라
+	 * {"0": a, "1": b} 같은 번호 묶음으로 읽어 들입니다. 그대로 보내면 받는 쪽이
+	 * "목록이 와야 하는데 객체가 왔다"며 요청을 거절합니다(OpenRouter의 provider.order 등).
+	 * 그래서 설정을 읽어 들인 직후에 열쇠가 0, 1, 2 … 차례로만 된 묶음을 목록으로 되돌립니다.
+	 * BeanPostProcessor는 다른 빈보다 먼저 만들어져야 해서 static 메소드로 둡니다.
+	 * </pre>
+	 */
+	@Bean
+	static BeanPostProcessor openAiExtraBodyListPostProcessor() {
+		return new BeanPostProcessor() {
+			@Override
+			public Object postProcessAfterInitialization(Object bean, String beanName) {
+				if (bean instanceof OpenAiChatProperties) {
+					OpenAiChatProperties.Options options = ((OpenAiChatProperties) bean).getOptions();
+					if (options != null && options.getExtraBody() != null && !options.getExtraBody().isEmpty()) {
+						@SuppressWarnings("unchecked")
+						Map<String, Object> restored = (Map<String, Object>) restoreLists(options.getExtraBody());
+						options.setExtraBody(restored);
+					}
+				}
+				return bean;
+			}
+		};
+	}
+
+	/**
+	 * <pre>
+	 * 값 안의 번호 묶음({"0": a, "1": b})을 목록([a, b])으로 되돌립니다. 안쪽까지 모두 살핍니다.
+	 * 열쇠가 0부터 빠짐없이 이어진 숫자일 때만 목록으로 봅니다. 그 밖의 묶음과 값은 그대로 둡니다.
+	 * </pre>
+	 *
+	 * @param value 살펴볼 값
+	 * @return 번호 묶음을 목록으로 바꾼 값
+	 */
+	static Object restoreLists(Object value) {
+		if (!(value instanceof Map)) {
+			if (value instanceof List) {
+				List<Object> items = new ArrayList<Object>();
+				for (Object item : (List<?>) value) {
+					items.add(restoreLists(item));
+				}
+				return items;
+			}
+			return value;
+		}
+		Map<?, ?> map = (Map<?, ?>) value;
+		boolean indexed = !map.isEmpty();
+		for (int i = 0; indexed && i < map.size(); i++) {
+			if (!map.containsKey(String.valueOf(i))) {
+				indexed = false;
+			}
+		}
+		if (indexed) {
+			List<Object> items = new ArrayList<Object>();
+			for (int i = 0; i < map.size(); i++) {
+				items.add(restoreLists(map.get(String.valueOf(i))));
+			}
+			return items;
+		}
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		for (Map.Entry<?, ?> entry : map.entrySet()) {
+			result.put(String.valueOf(entry.getKey()), restoreLists(entry.getValue()));
+		}
+		return result;
 	}
 
 	/**
