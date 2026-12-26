@@ -147,6 +147,9 @@ public class AgentExecutor extends BaseObject {
 	private StepSnapshotRecorder snapshotRecorder;
 
 	@Autowired
+	private AnswerReuse answerReuse;
+
+	@Autowired
 	private ConfigProviders configProviders;
 	@Autowired
 	private LlmCallGate llmCallGate;
@@ -216,20 +219,35 @@ public class AgentExecutor extends BaseObject {
 		int maxAttempts = agent.maxAttempts();
 		boolean emptyRetried = false;
 		AgentContractException last = null;
+		// 같은 입력의 지난 답을 다시 쓸 수 있으면 LLM을 부르지 않습니다(AnswerReuse). 쓸 수 없으면 이번 답을 남길 자리(reuseSlot)를 받습니다.
+		ReuseSlot reuseSlot = null;
+		boolean reusable = this.answerReuse.eligible(agent, conversationId, media != null && !media.isEmpty(), extraTools, stepRef, this.availableToolNames(agent, caller));
+		if (reusable) {
+			ReuseCheck check = this.reuseCheck(conversationId, caller, agent, input, modelOverride, engineRule, stepRef, budget, userMessage);
+			if (check.answer != null) {
+				return check.answer;
+			}
+			reuseSlot = check.slot;
+		}
 		for (int attempt = 1; attempt <= maxAttempts; attempt++) {
 			SubAgentTasks tasks = this.newTasks(agent);
 			Set<String> succeededTools = ConcurrentHashMap.newKeySet();
 			Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
 			ToolCallLog callLog = new ToolCallLog();
 			StringBuilder preToolNotes = new StringBuilder();
+			// 첫 시도만 남깁니다. 다시 부른 시도의 답에는 앞 시도의 사정이 섞여 있습니다
+			AnswerReuse.Trace trace = reuseSlot != null && attempt == 1 ? new AnswerReuse.Trace(false) : null;
 			try {
-				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths, callLog, budget, preToolNotes);
+				ChatClient.ChatClientRequestSpec spec = this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths, callLog, budget, preToolNotes, trace);
 				// 다시 부를 때는 지난 시도가 왜 실패했고 무엇을 답했는지 함께 보냅니다. 지난 시도가 조사해 둔 내용을 처음부터 다시 조사하지 않게 하려는 것입니다.
 				String message = (last == null ? userMessage : userMessage + this.retryNote(last)) + preToolNotes;
 				this.snapshotRecorder.prompt(stepRef, agent.id(), "user", this.questionOf(message, agent.outputSchema()));
 				Object answer = this.ask(spec, message, agent.outputSchema(), agent, modelOverride, media);
 				this.checkRequiredTools(agent, succeededTools, answer);
 				this.checkRequiredWrites(agent, input, writtenPaths, answer);
+				if (trace != null && trace.safe() && reuseSlot.key.equals(this.reuseKeyOf(agent, modelOverride, trace, userMessage))) {
+					this.answerReuse.save(agent.id(), reuseSlot.key, reuseSlot.occurrence, answer, trace.calls());
+				}
 				return answer;
 			} catch (AgentContractException e) {
 				last = e;
@@ -254,6 +272,88 @@ public class AgentExecutor extends BaseObject {
 			throw new AgentContractException(maxAttempts + "번 불렀지만 계약에 맞는 답을 받지 못했습니다. 마지막 사유: " + last.getMessage());
 		}
 		throw last;
+	}
+
+	/** 같은 입력의 답을 남길 자리(열쇠와 몇 번째 호출인지)입니다. */
+	private static final class ReuseSlot {
+		private final String key;
+		private final int occurrence;
+
+		private ReuseSlot(String key, int occurrence) {
+			this.key = key;
+			this.occurrence = occurrence;
+		}
+	}
+
+	/** 다시 쓸 수 있는지 본 결과입니다. answer가 있으면 그 답을 쓰고, 없으면 slot에 이번 답을 남깁니다. */
+	private static final class ReuseCheck {
+		private Object answer;
+		private ReuseSlot slot;
+	}
+
+	private String reuseKeyOf(AgentDefinition agent, String modelOverride, AnswerReuse.Trace trace, String userMessage) {
+		String model = !StringUtil.isEmpty(modelOverride) ? modelOverride : this.agentRegistry.modelOf(agent);
+		String provider = this.configProviders.resolve(agent.providerName());
+		return AnswerReuse.keyOf(agent, provider + ":" + model, trace.systemPrompt, userMessage, trace.toolNames);
+	}
+
+	/**
+	 * <pre>
+	 * 같은 입력의 지난 답을 다시 쓸 수 있는지 봅니다(AnswerReuse).
+	 * 실제와 같은 요청을 만들되(시스템 프롬프트, Tool 포장) LLM은 부르지 않고, 지난번에 부른 Tool을 같은 차례로 다시 실행합니다.
+	 * 결과가 하나라도 다르면 쓰지 않습니다. 이때 다시 실행한 흔적(이미 읽은 범위, 호출 횟수)은 이 시험용 요청에만 남고,
+	 * 실제로 LLM을 부를 때는 요청을 새로 만들므로 섞이지 않습니다.
+	 * </pre>
+	 */
+	private ReuseCheck reuseCheck(String conversationId, String caller, AgentDefinition agent, Object input, String modelOverride, String engineRule, StepRef stepRef, ToolBudget budget, String userMessage) {
+		ReuseCheck check = new ReuseCheck();
+		AnswerReuse.Trace probe = new AnswerReuse.Trace(true);
+		SubAgentTasks tasks = this.newTasks(agent);
+		Set<String> succeededTools = ConcurrentHashMap.newKeySet();
+		Set<String> writtenPaths = ConcurrentHashMap.newKeySet();
+		try {
+			this.buildSpec(conversationId, caller, agent, input, null, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths, null, budget, new StringBuilder(), probe);
+			String key = this.reuseKeyOf(agent, modelOverride, probe, userMessage);
+			int occurrence = this.answerReuse.nextOccurrence(stepRef, key);
+			check.slot = new ReuseSlot(key, occurrence);
+			AnswerReuse.Sample sample = this.answerReuse.load(agent.id(), key, occurrence);
+			if (sample == null || sample.answer == null) {
+				return check;
+			}
+			for (AnswerReuse.Call call : sample.calls) {
+				ToolCallback callback = probe.callables.get(call.tool);
+				if (callback == null) {
+					return check;
+				}
+				String result;
+				try {
+					result = callback.call(call.args, probe.toolContext);
+				} catch (RuntimeException e) {
+					return check;
+				}
+				if (!AnswerReuse.sha256(result).equals(call.result)) {
+					this.info("agent[" + agent.id() + "] 지난 답을 다시 쓰지 않습니다: " + call.tool + "의 결과가 지난번과 다릅니다.");
+					return check;
+				}
+			}
+			if (!probe.safe()) {
+				return check;
+			}
+			this.checkRequiredTools(agent, succeededTools, sample.answer);
+			this.checkRequiredWrites(agent, input, writtenPaths, sample.answer);
+			this.info("agent[" + agent.id() + "] 입력과 Tool 결과(" + sample.calls.size() + "건)가 지난번(" + sample.at + ")과 같아 그 답을 다시 씁니다(LLM 부르지 않음).");
+			this.snapshotRecorder.prompt(stepRef, agent.id(), "system", probe.systemPrompt);
+			this.snapshotRecorder.prompt(stepRef, agent.id(), "reuse", "입력과 Tool 결과 " + sample.calls.size() + "건이 지난번(" + sample.at + ")과 같아 LLM을 부르지 않고 그 답을 다시 썼습니다.");
+			check.answer = sample.answer;
+			return check;
+		} catch (AgentContractException e) {
+			// 지난 답이 지금 계약에 맞지 않으면 새로 부른다
+			return check;
+		} finally {
+			if (tasks != null) {
+				tasks.close();
+			}
+		}
 	}
 
 	/**
@@ -693,6 +793,14 @@ public class AgentExecutor extends BaseObject {
 	 * @param preToolNotes  엔진이 미리 부른 Tool의 결과를 적어 줄 곳. 부른 쪽이 사용자 메시지 끝에 붙입니다
 	 */
 	private ChatClient.ChatClientRequestSpec buildSpec(String conversationId, String caller, AgentDefinition agent, Object input, List<String> extraTools, String modelOverride, String engineRule, SubAgentTasks tasks, StepRef stepRef, Set<String> succeededTools, Set<String> writtenPaths, ToolCallLog callLog, ToolBudget budget, StringBuilder preToolNotes) {
+		return this.buildSpec(conversationId, caller, agent, input, extraTools, modelOverride, engineRule, tasks, stepRef, succeededTools, writtenPaths, callLog, budget, preToolNotes, null);
+	}
+
+	/**
+	 * buildSpec()과 같되, 같은 입력의 답을 다시 쓰려고 Tool 호출을 trace에 적습니다(AnswerReuse). trace가 null이면 적지 않습니다.
+	 * trace가 시험 삼아 만든 것(probe)이면 보낸 글과 호출 지표를 남기지 않습니다. 실제로 LLM을 부르지 않기 때문입니다.
+	 */
+	private ChatClient.ChatClientRequestSpec buildSpec(String conversationId, String caller, AgentDefinition agent, Object input, List<String> extraTools, String modelOverride, String engineRule, SubAgentTasks tasks, StepRef stepRef, Set<String> succeededTools, Set<String> writtenPaths, ToolCallLog callLog, ToolBudget budget, StringBuilder preToolNotes, AnswerReuse.Trace trace) {
 
 		String model = !StringUtil.isEmpty(modelOverride) ? modelOverride : this.agentRegistry.modelOf(agent);
 		
@@ -818,6 +926,19 @@ public class AgentExecutor extends BaseObject {
 			}
 			preToolNotes.append(this.runPreTools(agent, input, callable, new ToolContext(StepRef.toolContextOf(caller, stepRef))));
 		}
+		if (trace != null) {
+			// 가장 바깥에서 감싸 모델이 본 결과 그대로 적습니다. 다시 실행할 때도 이 포장을 거칩니다
+			List<ToolCallback> recorded = new ArrayList<ToolCallback>();
+			for (ToolCallback budgetedTool : budgetedTools) {
+				String name = budgetedTool.getToolDefinition().name();
+				ToolCallback wrapped = new AnswerReuse.RecordingCallback(budgetedTool, trace, this.answerReuse.readOnly(name));
+				recorded.add(wrapped);
+				trace.callables.put(name, wrapped);
+				trace.toolNames.add(name);
+			}
+			budgetedTools = recorded;
+			trace.toolContext = new ToolContext(StepRef.toolContextOf(caller, stepRef));
+		}
 		List<ToolCallback> callbacks = new ArrayList<>(budgetedTools);
 		for (ToolCallback subAgentCallback : this.subAgentCallbacks(agent, caller, tasks, stepRef)) {
 			// Sub Agent와 TaskOutput은 세지 않습니다. 다만 사이에 불렸으면 "연달아"가 끊기도록 셈을 처음부터 다시 하게 감쌉니다.
@@ -826,7 +947,12 @@ public class AgentExecutor extends BaseObject {
 		// 3번의 시스템 프롬프트를 여기서 붙입니다. 횟수를 세는 Tool이 하나라도 있으면 그 한도를 엔진 규칙에 알립니다(EnginePrompt.toolBudget()).
 		String rule = budgetedTools.isEmpty() ? engineRule : EnginePrompt.join(engineRule, EnginePrompt.toolBudget(maxCalls));
 		String systemPrompt = EnginePrompt.compose(rule, taskPrompt);
-		this.snapshotRecorder.prompt(stepRef, agent.id(), "system", systemPrompt);
+		if (trace != null) {
+			trace.systemPrompt = systemPrompt;
+		}
+		if (trace == null || !trace.probe) {
+			this.snapshotRecorder.prompt(stepRef, agent.id(), "system", systemPrompt);
+		}
 		spec = spec.system(systemPrompt);
 
 		if (!callbacks.isEmpty()) {
@@ -866,7 +992,9 @@ public class AgentExecutor extends BaseObject {
 		// LLM 호출 횟수, Tool별 호출 횟수, 토큰을 로그에 남깁니다(Tool이 없어도 붙입니다).
 		// 지표에 적는 모델 이름입니다. Agent나 호출이 모델을 정하지 않았으면 provider의 기본 모델을 쓴다는 뜻으로 provider 이름을 적습니다.
 		String metricModel = model != null ? model : provider + ":(기본)";
-		this.executionMetrics.call(stepRef, agent.id(), metricModel);
+		if (trace == null || !trace.probe) {
+			this.executionMetrics.call(stepRef, agent.id(), metricModel);
+		}
 		spec = spec.advisors(new AgentCallStatsAdvisor(agent.id(), this.executionMetrics, stepRef, metricModel));
 
 		// LLM 요청 한 번마다 provider별 동시 요청 수를 묶고, 429를 받으면 쉬었다가 다시 보냅니다(LlmCallGate).

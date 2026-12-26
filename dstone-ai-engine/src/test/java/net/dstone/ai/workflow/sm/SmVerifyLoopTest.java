@@ -161,6 +161,9 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat((List<?>) flow.state("verifyTargets")).hasSize(2);
 		flow.step("step239");
 		assertThat((List<?>) flow.state("verifyItems")).hasSize(2);
+		// 처음 검증이라 고친 파일을 모르므로 모두 확인한다
+		flow.step("step242").step("step243");
+		assertThat((List<?>) flow.state("verifyItems")).hasSize(2);
 		flow.step("step35");
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(2);
 		assertThat(flow.currentStepId()).isEqualTo("step174");
@@ -212,7 +215,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 			"{\"scenarios\":[{\"id\":\"B-1\",\"task\":\"B-1\",\"result\":\"PASS\",\"steps\":\"MARK_STEPS\",\"evidence\":\"MARK_EVIDENCE\",\"observed\":\"화면\"}]}",
 			"{\"scenarios\":[]}");
 
-		flow.step("step185").step("step186").step("step239").step("step35");
+		flow.step("step185").step("step186").step("step239").step("step242").step("step243").step("step35");
 
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(2);
 		String first = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
@@ -221,6 +224,59 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		String second = ScriptedChatModel.textOf(this.chatModel.prompts().get(1));
 		assertThat(second).contains("MARK_PREV_TEN", "MARK_LINE_TEN", "MARK_PREPARED_TEN", "MARK_STEPS")
 			.doesNotContain("MARK_PREV_ONE", "MARK_PREPARED_ONE", "MARK_EVIDENCE");
+	}
+
+	/**
+	 * <pre>
+	 * 자동 수정 뒤 다시 검증할 때는 고친 파일에 걸린 항목과 지난번에 통과하지 못한 항목만 다시 확인하는지 봅니다(4.37.0).
+	 * 행동은 설계 원본의 변경(changes)에 적힌 파일로, 회귀 대상은 영향도 판정 기록에 적힌 파일 이름으로 고릅니다.
+	 * 고르지 않은 항목은 결과 누적에서 지난 판정을 이어받습니다.
+	 * </pre>
+	 */
+	@Test
+	void 자동_수정_뒤에는_고친_파일에_걸린_항목만_다시_확인한다() throws Exception {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
+		Files.writeString(runDir.resolve("03-1.design.json"), "{\"changes\":["
+			+ "{\"id\":\"CH-01\",\"file\":\"src/a/One.java\",\"behaviors\":[\"B-01\"]},"
+			+ "{\"id\":\"CH-02\",\"file\":\"src/a/Two.java\",\"behaviors\":[\"B-02\"]},"
+			+ "{\"id\":\"CH-03\",\"file\":\"web/three.vue\",\"behaviors\":[\"B-03\"]}]}", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step185");
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "check", "하나"), Map.of("id", "B-02", "check", "둘"), Map.of("id", "B-03", "check", "셋"))));
+		Map<String, Object> touchedRegression = judged("C-01", "Two를 부르는 곳", "회귀만", "그대로다");
+		touchedRegression.put("item", Map.of("id", "C-01", "title", "Two를 부르는 곳", "brief", "### C-01\n- 닿은 길: src/a/Two.java"));
+		flow.put("impactJudgeRecords", List.of(touchedRegression, judged("C-02", "다른 곳", "회귀만", "그대로다")));
+		flow.put("verificationAll", List.of(
+			Map.of("id", "B-01", "result", "PASS"), Map.of("id", "B-02", "result", "PASS"),
+			Map.of("id", "B-03", "result", "FAIL"), Map.of("id", "회귀-C-01", "result", "PASS"), Map.of("id", "회귀-C-02", "result", "PASS")));
+		flow.put("fixChanges", Map.of("route", "changed", "changed", List.of("dev-resources/src/a/Two.java")));
+
+		flow.step("step185").step("step186").step("step239").step("step242").step("step243");
+
+		List<Object> ids = new java.util.ArrayList<Object>();
+		for (Object item : (List<?>) flow.state("verifyItems")) {
+			ids.add(((Map<?, ?>) item).get("id"));
+		}
+		// Two.java에 걸린 B-02와 회귀-C-01, 지난번에 FAIL인 B-03만 다시 본다
+		assertThat(ids).as("실행 오류: " + flow.errorMessage()).containsExactly("B-02", "B-03", "회귀-C-01");
+		assertThat(flow.currentStepId()).isEqualTo("step35");
+
+		// 어디에도 걸리지 않는 파일이 바뀌면 모두 다시 본다
+		flow.put("fixChanges", Map.of("route", "changed", "changed", List.of("dev-resources/src/a/Two.java", "03-3.ddl(데이터베이스).md")));
+		flow.jumpTo("step239");
+		flow.step("step239").step("step242").step("step243");
+		assertThat((List<?>) flow.state("verifyItems")).hasSize(5);
+	}
+
+	@Test
+	void 개발을_다시_하면_고친_파일_기록을_비운다() {
+		WorkflowStepper flow = this.atStep("step16");
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
+		flow.put("fixChanges", Map.of("route", "changed", "changed", List.of("dev-resources/a.java")));
+		flow.step("step16");
+		assertThat(flow.state("fixChanges")).isNull();
 	}
 
 	/** 영향도 판정 기록(step166의 모양) 하나입니다. */
@@ -272,7 +328,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step186");
 		assertThat((List<?>) flow.state("verifyTargets")).hasSize(3);
 
-		flow.step("step239").step("step35");
+		flow.step("step239").step("step242").step("step243").step("step35");
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(3);
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("회귀-C-01").contains("OrderController");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(2))).contains("회귀-C-03");
@@ -405,8 +461,10 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 
 	@Test
 	void FAIL이_있으면_자동_수정으로_간다() {
-		WorkflowStepper flow = this.atStep("step36");
+		WorkflowStepper flow = this.atStep("step240");
 		flow.put("verificationAll", List.of(Map.of("id", "T1", "result", "PASS"), Map.of("id", "T2", "result", "FAIL")));
+		flow.step("step240");
+		flow.step("step241");
 		flow.step("step36");
 
 		assertThat(flow.currentStepId()).isEqualTo("step34");
@@ -414,13 +472,71 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 
 	@Test
 	void FAIL이_없으면_사람에게_간다() {
-		WorkflowStepper flow = this.atStep("step36");
+		WorkflowStepper flow = this.atStep("step240");
 		flow.put("verificationAll", List.of(Map.of("id", "T1", "result", "PASS"), Map.of("id", "T2", "result", "BLOCKED")));
+		flow.step("step240");
+		flow.step("step241");
 		flow.step("step36");
 
 		assertThat(flow.currentStepId()).isEqualTo("step19");
 		// "FAIL 없음"은 좋은 결과라 이력에 실패로 남지 않는다(2.6.1)
 		assertThat(this.lastHistory(flow, "step36").success()).isTrue();
+	}
+
+	/**
+	 * <pre>
+	 * 설계대로 만들었는데 기준을 못 맞춘 FAIL(designFollowed 예)은 자동 수정에 가지 않고 개발완료 승인 화면에 보입니다(4.36.0).
+	 * 코드를 고쳐서 풀 일이 아니라 사람이 설계를 정할 일이기 때문입니다.
+	 * </pre>
+	 */
+	@Test
+	void 설계대로인_FAIL만_남으면_자동_수정하지_않고_승인_화면에_보인다() {
+		WorkflowStepper flow = this.atStep("step240");
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "FAIL", "designFollowed", "예", "designRef", "CH-01"),
+			Map.of("id", "B-02", "result", "PASS")));
+		flow.step("step240");
+		flow.step("step241");
+		flow.step("step36");
+
+		assertThat(flow.currentStepId()).isEqualTo("step19");
+		assertThat(flow.state("fixTargets")).isEqualTo(List.of());
+		flow.step("step19");
+		Map<String, List<String>> notes = this.pendingApproval(flow.execution()).notes();
+		String first = notes.keySet().iterator().next();
+		assertThat(first).startsWith("설계대로 만들었지만 요구 명세의 기준을 맞추지 못한 것");
+		assertThat(notes.get(first)).containsExactly("설계대로 만들었지만 기준을 맞추지 못함: B-01");
+	}
+
+	/**
+	 * <pre>
+	 * 설계와 다르게 만든 FAIL(아니오)과 가르지 못한 FAIL(모름, 칸 없음)은 지금처럼 자동 수정에 갑니다.
+	 * 자동 수정 Agent는 고칠 FAIL만 받고, 설계대로인 FAIL은 받지 않습니다.
+	 * </pre>
+	 */
+	@Test
+	void 설계와_다르거나_가르지_못한_FAIL만_자동_수정이_받는다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300"));
+		Files.writeString(runDir.resolve("03-1.design.json"), "# 설계서", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-2.taskitems.json"), "{\"items\": []}", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step240");
+		flow.put("input", this.workDir.toString().replace("\\", "/"));
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "FAIL", "designFollowed", "예", "evidence", "MARK_DESIGN_CONFLICT"),
+			Map.of("id", "B-02", "result", "FAIL", "designFollowed", "아니오", "evidence", "MARK_CODE_SLIP"),
+			Map.of("id", "B-03", "result", "FAIL", "evidence", "MARK_UNSORTED"),
+			Map.of("id", "B-04", "result", "PASS")));
+		flow.step("step240");
+		flow.step("step241");
+		flow.step("step36");
+
+		assertThat(flow.currentStepId()).isEqualTo("step34");
+		for (int i = 0; i < 10; i++) {
+			this.chatModel.answer("{\"causes\":[],\"changes\":[],\"unresolved\":[]}");
+		}
+		flow.step("step34");
+		String prompt = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
+		assertThat(prompt).contains("MARK_CODE_SLIP", "MARK_UNSORTED").doesNotContain("MARK_DESIGN_CONFLICT");
 	}
 
 	/**
@@ -486,7 +602,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 			flow.step(step);
 		}
 
-		assertThat(flow.currentStepId()).isEqualTo("step36");
+		assertThat(flow.currentStepId()).isEqualTo("step240");
 		assertThat(Files.readString(folder.resolve("05.verification.json"), StandardCharsets.UTF_8)).contains("회귀-C-01");
 		String document = Files.readString(folder.resolve("05.verification.md"), StandardCharsets.UTF_8);
 		assertThat(document).contains("| 3 | 2 | 0 | 1 |", "FAIL로 판정한 기준은 없습니다.",

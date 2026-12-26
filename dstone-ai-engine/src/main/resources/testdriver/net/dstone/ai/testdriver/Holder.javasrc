@@ -82,6 +82,8 @@ final class Holder {
 	private synchronized Connection ensurePhysical() throws SQLException {
 		if (this.physical == null || this.physical.isClosed()) {
 			this.physical = connectReal(this.url, this.info);
+			// autocommit을 끄기 전에 건다. PostgreSQL의 SET은 트랜잭션을 따라 되돌아가므로, 먼저 확정해 둔다
+			applyRowLockTimeout(this.physical);
 			this.physical.setAutoCommit(false);
 			this.physicalCount.incrementAndGet();
 			this.unit = null;
@@ -222,7 +224,7 @@ final class Holder {
 				statement.close();
 			}
 		} catch (SQLException e) {
-			return "FAIL " + e.getMessage();
+			return "FAIL " + explainRowLock(e).getMessage();
 		} finally {
 			try {
 				if (savepoint != null) {
@@ -294,10 +296,89 @@ final class Holder {
 			} catch (SQLException ignored) {
 				// 되돌리지 못해도 시험이 끝날 때 ROLLBACK이 모두 되돌린다
 			}
-			return "FAIL " + e.getMessage();
+			return "FAIL " + explainRowLock(e).getMessage();
 		} finally {
 			this.lock.unlock();
 		}
+	}
+
+	/**
+	 * <pre>
+	 * DB의 행 잠금 대기에 상한을 겁니다(dstone.testdriver.rowLockTimeoutSeconds, 기본 10초, 0이면 걸지 않음).
+	 * 여러 테스트 서버나 사람이 같은 개발 DB를 쓰면, 다른 쪽이 잡은 행을 끝없이 기다리다 화면이 시간 초과로 끝나 개발 결과의 결함처럼 보입니다.
+	 * PostgreSQL과 Oracle은 기본으로 끝없이, MySQL은 50초를 기다립니다.
+	 * 세션 단위로 걸 수 있는 DB만 겁니다. Oracle은 세션 설정이 없어 그대로 둡니다. 걸지 못해도 연결은 그대로 씁니다.
+	 * </pre>
+	 */
+	static void applyRowLockTimeout(Connection connection) {
+		int seconds = TestDriver.intProperty("dstone.testdriver.rowLockTimeoutSeconds", 10);
+		if (seconds <= 0) {
+			return;
+		}
+		String sql = rowLockTimeoutSql(productOf(connection), seconds);
+		if (sql == null) {
+			return;
+		}
+		try {
+			Statement statement = connection.createStatement();
+			try {
+				statement.execute(sql);
+			} finally {
+				statement.close();
+			}
+		} catch (SQLException e) {
+			// 상한을 걸지 못해도 시험은 할 수 있다(DB 기본 대기로 돈다)
+		}
+	}
+
+	/** DB 종류별 행 잠금 대기 상한 문장입니다. 세션 단위로 걸 수 없는 DB는 null입니다. */
+	static String rowLockTimeoutSql(String product, int seconds) {
+		String name = product == null ? "" : product.toLowerCase();
+		if (name.contains("postgresql")) {
+			return "SET lock_timeout = '" + seconds + "s'";
+		}
+		if (name.contains("mysql") || name.contains("mariadb")) {
+			return "SET SESSION innodb_lock_wait_timeout = " + seconds;
+		}
+		return null;
+	}
+
+	private static String productOf(Connection connection) {
+		try {
+			return connection.getMetaData().getDatabaseProductName();
+		} catch (SQLException e) {
+			return null;
+		}
+	}
+
+	/** 행 잠금 대기 상한에 걸린 오류인가(PostgreSQL 55P03, MySQL·MariaDB 1205) */
+	static boolean isRowLockTimeout(SQLException e) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			if (t instanceof SQLException) {
+				SQLException sql = (SQLException) t;
+				if ("55P03".equals(sql.getSQLState()) || sql.getErrorCode() == 1205) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * <pre>
+	 * 행 잠금 대기 상한에 걸린 오류를, 테스트 환경 문제로 읽히는 글로 바꿉니다. 아니면 그대로 돌려줍니다.
+	 * SQLState와 오류 번호는 그대로 두어 앱이 오류를 다루는 방식은 바뀌지 않습니다.
+	 * </pre>
+	 */
+	static SQLException explainRowLock(SQLException e) {
+		if (!isRowLockTimeout(e)) {
+			return e;
+		}
+		int seconds = TestDriver.intProperty("dstone.testdriver.rowLockTimeoutSeconds", 10);
+		SQLException wrapped = new SQLException("dstone 테스트 DB: 다른 테스트 서버나 사용자가 같은 행을 쓰고 있어 " + seconds
+			+ "초를 기다렸지만 풀리지 않았습니다(행 잠금 대기). 테스트 환경의 차이이며 개발 결과의 결함이 아닐 수 있습니다. 원래 오류: " + e.getMessage(),
+			e.getSQLState(), e.getErrorCode(), e);
+		return wrapped;
 	}
 
 	static void checkNotDdl(String sql) throws SQLException {
@@ -584,7 +665,8 @@ final class Holder {
 				ok = true;
 				return result;
 			} catch (InvocationTargetException e) {
-				throw e.getCause();
+				Throwable cause = e.getCause();
+				throw cause instanceof SQLException ? explainRowLock((SQLException) cause) : cause;
 			} finally {
 				if (this.connection.autoCommit && !already) {
 					holder.end(ok);

@@ -2,6 +2,14 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.37.0(2026-12-26): 자동 수정 뒤 다시 검증할 때 고친 파일에 걸린 항목만 다시 확인한다(step242, 243, 범용 Tool pickTouched). 지난 판정이 PASS가 아니거나
+#   어디에 닿는지 모르는 파일이 바뀌었으면 모두 확인한다. 고르지 않은 항목은 지난 판정을 이어받는다. 지난 실행에 대입하면 마지막 바퀴가 15개에서 3개로 준다.
+# 4.36.0(2026-12-26): 자동 수정 앞에서 FAIL을 둘로 가른다(step240, 241). 검증 Agent가 FAIL마다 "지금 코드가 설계대로인가"(designFollowed)를 적고,
+#   설계대로인데 기준을 못 맞춘 것은 자동 수정에 보내지 않고 개발완료 승인 화면에 보인다. 사람이 설계를 정할 일이기 때문이다.
+#   REQ-20261226-001에서 자동 수정이 설계에 정한 반환 모양과 응답을 스스로 바꿔 기준을 맞췄다. 가르지 못한 FAIL(모름, 칸 없음)은 지금처럼 자동 수정에 간다.
+# 4.35.0(2026-12-26): 전체 실행 상한(settings.maxIterations)을 100에서 300으로 올린다. 검증 한 바퀴가 step 50~60번이고 자동 수정은 두 번까지라
+#   허락된 경로 끝까지 약 180번이 든다. 12-24·12-26 실행이 이 상한에 걸려 실패했다. 루프는 step마다 붙은 limit가 막는다.
+#
 # 4.34.0(2026-12-25): 행동별 동작 검증(step35)의 입력 줄이기. 지난 결과·순서표 판정·지난 회차 재료를 전체가 아니라 그 항목의 것만 넘긴다(step239, attachByKey).
 #   앞 호출들의 답(earlier)은 뒤 호출이 쓰는 칸(기준 id, 결과, 누른 순서, 환경 문제)만 남긴다(previousFields). 화면 스냅샷 줄이기는 엔진 설정(dstone.ai.agent.tool.snapshot)이 따로 한다.
 #
@@ -43,11 +51,12 @@
 #   10 [개발자] 동작 변화 확인  개발이 바꾼 기존 코드 읽기(step126) → 요청하지 않은 동작 변화 확인(step127~129) → 갈 곳 정하기(step130). 확인하지 못했다고 남기기(step131)
 #   11 [개발자] 검증 준비   리비전·DDL 확인(step28, 60) → 검증 수준 고르기(step43, 64). DDL 반영 승인(step61)
 #   12 [개발자] 테스트 서버·순서표  검증 전 바뀐 파일 확인(step40) → 테스트 서버(step29) → 순서표 읽기·모양 확인·줄 id를 번호로·한 줄씩 실행·행동별 판정으로 모으기(step152, 153, 238, 154, 155)
-#   13 [개발자] 동작 검증   지난 회차 확인용 재료 읽기(step176) → 회귀만 후보를 확인 대상으로 만들어 행동에 잇기(step185, 186) → 항목마다 자기 자료 붙이기(step239) → 동작 검증(행동별 step35, 나머지 step174, 답 잇기 step175) → 이번 회차 재료 적기(step178)
+#   13 [개발자] 동작 검증   지난 회차 확인용 재료 읽기(step176) → 회귀만 후보를 확인 대상으로 만들어 행동에 잇기(step185, 186) → 항목마다 자기 자료 붙이기(step239) → 자동 수정 뒤면 고친 파일에 걸린 항목만 고르기(step242, 243) → 동작 검증(행동별 step35, 나머지 step174, 답 잇기 step175) → 이번 회차 재료 적기(step178)
 #   14 [개발자] 판정 정리   결과 누적(step62) → 순서표 판정 겹치기(step163, 156) → 검증 중 적어 둔 결과 겹치기(step164) → 판정 없는 기준 채우기(step182~184, 187)
 #                → PASS 판정 다시 보기(step169~173) → 확인 안 된 것 모으기(step124)
 #                → 검증 결과 원본 저장·문서 그리기(step188~194: 05.verification.json·05.verification.md)
-#   15 [개발자] 실패 처리·변경 검토  FAIL 확인(step36), 기동 실패 원인 확인(step30) → 변경 검토: 재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
+#                → FAIL 가르기(step240: 자동 수정할 것, step241: 설계대로인데 기준을 못 맞춰 사람이 정할 것)
+#   15 [개발자] 실패 처리·변경 검토  자동 수정할 FAIL 확인(step36), 기동 실패 원인 확인(step30) → 변경 검토: 재개발(기본 검증)의 바뀐 줄 확인(step73) → 검토(step74) → 보완(step75, 76) → 컴파일(step77)
 #                구간 끝: 자동 수정(step34)과 코드를 바꿨는지 확인(step162)
 #   16 [개발자] 개발완료 승인  개발 승인(step19). [승인]이면 끝. 나중에 현업의 전체 완료 승인 step을 이 뒤에 붙일 수 있습니다
 #   검사 step의 fix(고치기)는 따로 step이 없고 그 검사 step 안에서 돕니다. 진행 기록에는 "검사 step id.fix"로 남습니다(3.11.0).
@@ -284,7 +293,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.34.0
+version: 4.37.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -297,7 +306,8 @@ settings:
   startTime:
     save: now
     format: yyyyMMdd-HHmm
-  maxIterations: 100
+  # 한 번 이어서 돌 때 step 실행 횟수의 상한입니다. 루프는 step마다 붙은 limit가 막고, 이 값은 허락된 경로(약 180번)보다 넉넉하게 둡니다.
+  maxIterations: 300
   onError: STOP
   # 요청하지 않은 동작 변화 확인(step127~129)은 뒤에서 돌립니다. 결과를 읽거나 지우는 동작 검증(나머지), 확인하지 못함 표시, 개발완료 승인 앞에서 기다립니다.
   background:
@@ -2429,6 +2439,8 @@ steps:
     clear:
       - verificationAll
       - verifyGaps
+      # 개발을 다시 하면 다음 검증은 모두 확인합니다(step243)
+      - fixChanges
     next: step65
 
   - id: step17
@@ -2483,6 +2495,7 @@ steps:
       links:
         테스트 서버(마지막으로 반영한 코드): ${state.serverCheck.url:}
       notes:
+        설계대로 만들었지만 요구 명세의 기준을 맞추지 못한 것(자동 수정하지 않았습니다. 설계를 바꿀지 정해 [설계 수정]이나 [요구사항 수정]을 고르거나, 의견을 적어 재개발하세요. 자세한 것은 동작 검증 결과 문서에): ${state.designConflicts.notices:}
         전에 하지 않던 처리를 하거나, 하던 처리를 하지 않거나, 새 코드가 기존 처리의 일을 빠뜨린 경우(그래도 되는지 확인하고, 아니면 재개발): ${state.sideEffectScope:}
         요청에 없는데 처리 내용이 달라진 경우: ${state.sideEffectContent:}
         요청하지 않은 동작 변화를 확인하지 못했습니다(사유): ${state.sideEffectError:}
@@ -2857,7 +2870,8 @@ steps:
       design: ${state.docs.design}
       taskitems: ${state.docs.taskitems}
       boot_error: ${state.serverError:}
-      verification: ${state.verificationAll}
+      # 고칠 FAIL만 넘깁니다(step240). 설계대로인데 기준을 못 맞춘 FAIL은 사람이 정하므로 넣지 않습니다(4.36.0).
+      verification: ${state.fixTargets}
       history: ${decisions:}
       recent_changes: ${state.workChanges.diff:}
     save: autoFix
@@ -2994,8 +3008,43 @@ steps:
           list: ${state.testWritesBefore.applied:}
           field: item
     save: verifyItems
-    next: step35
+    next: step242
     onFailure: step163
+
+  # 자동 수정 뒤 다시 검증할 때는 고친 파일에 걸린 항목만 다시 확인합니다(4.37.0). 고르지 않은 항목은 결과 누적(step62)이 지난 판정을 이어받습니다(carried).
+  # 행동은 설계 원본의 변경(changes)마다 적힌 파일과 행동 번호로, 회귀 대상은 영향도 판정 기록에 그 파일 이름이 있는지로 고릅니다.
+  # 자동 수정이 설계 원본을 고쳤을 수 있으므로 여기서 다시 읽습니다. 읽지 못하면 연결을 모르니 모두 다시 확인합니다(step243).
+  - id: step242
+    name: 13-5-다시 고를 때 볼 설계 원본 읽기
+    type: TOOL
+    tool: readJson
+    clear:
+      - designData
+    with:
+      filePath: ${input}/${state.now}/03-1.design.json
+    save: designData
+    next: step243
+    onFailure: step243
+
+  # 처음 검증이거나 개발을 다시 했으면 fixChanges가 비어 있어 모두 확인합니다(step16이 비움). 지난 판정이 없거나 PASS가 아닌 항목은 늘 다시 봅니다.
+  # 설계 원본에도, 어느 회귀 대상 기록에도 걸리지 않는 파일(DDL 문서 포함)이 바뀌었으면 어디에 닿는지 모르니 모두 확인합니다.
+  - id: step243
+    name: 13-6-고친 파일에 걸린 항목만 고르기
+    type: TOOL
+    tool: pickTouched
+    with:
+      items: ${state.verifyItems}
+      changed: ${state.fixChanges.changed:}
+      stripPrefix: [ dev-resources/ ]
+      links:
+        - list: ${state.designData.changes:}
+          path: file
+          keys: behaviors
+      mentionFields: [ target.brief, target.evidence, target.title ]
+      recheck: { field: previous, result: result, passed: [ PASS ] }
+    save: verifyItems
+    next: step35
+    onFailure: step35
 
   # 동작 검증은 행동 하나마다 짧은 호출로 차례로 돕니다(4.14.0). 한 대화가 모든 기준을 보면 라운드마다 앞 대화를 다시 읽어 끝 무렵에는 한 라운드가
   # 13만 토큰이 되고, 앞에서 정한 것을 놓쳐 맴돌았습니다. 테스트 서버의 DB와 브라우저는 하나라 sequential입니다.
@@ -3003,7 +3052,7 @@ steps:
   # 설계서와 요구 명세는 내용이 아니라 파일 경로로 넘기고 Agent가 필요한 곳만 읽습니다.
   # 한 호출이라도 실패하면 거기서 멈추고 step163으로 갑니다(검증 중 적어 둔 결과만 건짐).
   - id: step35
-    name: 13-5-동작 검증(행동별)
+    name: 13-7-동작 검증(행동별)
     type: AGENT
     agent: sm-verifier-agent
     forEach: ${state.verifyItems}
@@ -3036,7 +3085,7 @@ steps:
   # 행동으로 나눌 수 없는 것(사람이 알린 오류, 회귀 테스트 대상, 코드 확인에서 찾은 것, 환경 문제)을 한 번 봅니다.
   # 알릴 것이 없으면 빈 목록으로 바로 답합니다. 실패해도 행동별 답은 남기고 이어 갑니다.
   - id: step174
-    name: 13-6-동작 검증(나머지)
+    name: 13-8-동작 검증(나머지)
     type: AGENT
     agent: sm-verifier-agent
     with:
@@ -3063,7 +3112,7 @@ steps:
 
   # 행동별 답의 scenarios와 나머지의 scenarios를 한 목록으로 잇습니다. 결과 누적(step62)이 이 목록을 받습니다.
   - id: step175
-    name: 13-7-동작 검증 답 잇기
+    name: 13-9-동작 검증 답 잇기
     type: TOOL
     tool: joinLists
     with:
@@ -3082,7 +3131,7 @@ steps:
   # 이번에 만든 행동은 이번 기록으로 바뀌고, 이번에 만들지 않은 행동의 지난 기록은 그대로 둡니다. 실패한 쓰기는 기록에 없습니다.
   # 이 step이 실패해도 검증은 이어 갑니다.
   - id: step178
-    name: 13-8-이번 회차 확인용 재료를 지난 기록과 합쳐 저장
+    name: 13-10-이번 회차 확인용 재료를 지난 기록과 합쳐 저장
     type: TOOL
     tool: saveTestServerWrites
     with:
@@ -3322,7 +3371,7 @@ steps:
 
   # 검증 결과를 요청 폴더에 남깁니다(4.22.0). 검증 중 적는 기록 파일은 step163(takeRecords)이 가져가며 지워서, 폴더에는 결과가 남지 않았습니다.
   # 05.verification.json은 누적 결과 그대로이고, 05.verification.md는 사람이 읽을 문서라 step194가 그립니다(직접 고치지 않습니다).
-  # 이 구간(step188~194)은 문서만 만듭니다. 어느 step이 실패해도 검증 흐름은 그대로 step36으로 갑니다.
+  # 이 구간(step188~194)은 문서만 만듭니다. 어느 step이 실패해도 검증 흐름은 그대로 FAIL 가르기(step240)로 갑니다.
   - id: step188
     name: 14-15-검증 결과 원본 저장
     type: TOOL
@@ -3331,7 +3380,7 @@ steps:
       filePath: ${input}/${state.now}/05.verification.json
       data: ${state.verificationAll}
     next: step189
-    onFailure: step36
+    onFailure: step240
 
   # 문서에서 ID 옆에 붙일 이름 사전입니다. 행동은 '언제', 예시는 '사례', 회귀 확인 대상은 후보 이름을 씁니다. 사전에 없는 ID는 ID만 적습니다.
   - id: step189
@@ -3356,7 +3405,7 @@ steps:
             name: title
     save: verificationNames
     next: step190
-    onFailure: step36
+    onFailure: step240
 
   - id: step190
     name: 14-17-검증 결과에 ID 이름 붙이기
@@ -3369,7 +3418,7 @@ steps:
       outField: label
     save: verificationView
     next: step191
-    onFailure: step36
+    onFailure: step240
 
   - id: step191
     name: 14-18-검증 결과 개수 세기
@@ -3384,7 +3433,7 @@ steps:
         - BLOCKED
     save: verificationStats
     next: step192
-    onFailure: step36
+    onFailure: step240
 
   - id: step192
     name: 14-19-FAIL 기준 고르기
@@ -3396,7 +3445,7 @@ steps:
         result: FAIL
     save: verificationFails
     next: step193
-    onFailure: step36
+    onFailure: step240
 
   - id: step193
     name: 14-20-확인 안 된 기준 고르기
@@ -3414,7 +3463,7 @@ steps:
             result: BLOCKED
     save: verificationUnchecked
     next: step194
-    onFailure: step36
+    onFailure: step240
 
   - id: step194
     name: 14-21-동작 검증 결과 문서 그리기
@@ -3484,15 +3533,55 @@ steps:
         {{/steps}}
 
         {{/items}}
+    next: step240
+    onFailure: step240
+
+  # 자동 수정에 보낼 FAIL과 사람이 정할 FAIL을 가릅니다(4.36.0). 검증 Agent가 FAIL마다 지금 코드가 설계 원본대로인지(designFollowed) 적습니다.
+  # 설계대로 만들었는데 요구 명세의 기준을 못 맞춘 것(예)은 코드를 고쳐서 풀 일이 아니라 설계를 정할 일이라 자동 수정에 보내지 않습니다.
+  # 설계와 다르게 만들었거나(아니오) 가르지 못한 것(모름, 칸이 없음: 순서표 판정 그대로인 FAIL 등)은 지금처럼 자동 수정에 갑니다.
+  - id: step240
+    name: 14-22-자동 수정할 FAIL 고르기
+    type: TOOL
+    tool: filterList
+    clear:
+      - fixTargets
+      - designConflicts
+    with:
+      list: ${state.verificationAll:}
+      where:
+        result: FAIL
+      whereNot:
+        designFollowed: 예
+    save: fixTargets
+    next: step241
+    onFailure: step241
+
+  # 설계대로인데 기준을 못 맞춘 FAIL을 개발완료 승인 화면에 한 줄씩 보일 글로 만듭니다(checkData의 notices. 없으면 빈 목록이라 화면에 나오지 않습니다).
+  - id: step241
+    name: 14-23-설계대로인데 기준을 못 맞춘 FAIL 모으기
+    type: TOOL
+    tool: checkData
+    with:
+      rules:
+        - rule: none
+          list: ${state.verificationAll:}
+          where:
+            result: FAIL
+            designFollowed: 예
+          label: id
+          message: 설계대로 만들었지만 기준을 맞추지 못함
+          notice: true
+    save: designConflicts
     next: step36
     onFailure: step36
 
+  # 자동 수정할 FAIL(step240)만 봅니다. 설계대로인데 기준을 못 맞춘 FAIL만 남았으면 자동 수정을 건너뛰고 개발완료 승인으로 갑니다(4.36.0).
   - id: step36
-    name: 15-1-실패한 완료 기준이 있는지
+    name: 15-1-자동 수정할 FAIL이 있는지
     type: TOOL
     tool: containsValue
     with:
-      value: ${state.verificationAll}
+      value: ${state.fixTargets:}
       field: result
       expected: FAIL
     routes:
@@ -4737,7 +4826,7 @@ state:
   scenarioNumbered: 번호를 매긴 테스트 시나리오 줄 목록(step233). 확인을 지나면 원본에 저장한다
   scenarioLinkCheck: 테스트 시나리오의 행동 ID가 요구 명세에 있는지 본 결과(step236, checkLinks의 답)
   scenarioSaveError: 테스트 시나리오 원본을 저장하거나 번호를 맞추지 못한 사유(step234, 235)
-  designData: 설계 원본(03-1.design.json)의 내용(step203, 207, 209)
+  designData: 설계 원본(03-1.design.json)의 내용(step203, 207, 209, 동작 검증 범위를 고를 때 step242)
   designCheck: 설계 원본의 모양 검사 결과(step202, checkJson의 {route, problems})
   designLinkCheck: 설계 원본의 참조 검사 결과(step206, checkLinks의 {route, problems})
   designNaBehaviors: 구분이 '해당 없음'인 구분 항목(step204)
@@ -4760,6 +4849,8 @@ state:
   verificationView: verificationAll에 ID 이름(label)을 붙인 문서용 목록(step190)
   verificationStats: 검증 결과 개수({total, by}, step191)
   verificationFails: 문서 앞에 보일 FAIL 기준(step192)
+  fixTargets: 자동 수정에 보낼 FAIL(step240). 설계와 다르게 만들었거나 설계대로인지 가르지 못한 것
+  designConflicts: 설계대로 만들었지만 기준을 맞추지 못한 FAIL(step241, checkData의 notices). 개발완료 승인 화면에 보인다
   verificationUnchecked: 문서 앞에 보일 확인 안 된 기준(BLOCKED와 코드만 읽고 판정한 것, step193)
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)

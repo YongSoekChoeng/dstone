@@ -292,6 +292,15 @@ dstone:
         ##########################################################################################
         agent:
             keep-reasoning: false
+            # 같은 입력이면 지난 답을 다시 쓴다(runtime.agent.AnswerReuse). 입력·Agent 정의·모델이 같고, 지난번에 부른 Tool을 다시 실행해
+            # 결과가 모두 같을 때만 LLM을 부르지 않는다. 같은 입력을 일부러 여러 번 따로 판정하는 step은 몇 번째 호출인지까지 맞춘다.
+            # 쓸 수 있는 Tool이 모두 읽기 전용(@ReplaySafe, write 없음)인 Agent만 대상이다. 기록은 dir(비우면 {사용자 홈}/.dstone-ai-engine/agent-reuse)에 파일로,
+            # keep-days(0은 지우지 않음)가 지나면 쓰지 않고 지운다. 새로 생각하게 할 Agent는 exclude-agents(쉼표로 이음)에 적는다.
+            reuse:
+                enabled: true
+                dir: ${AGENT_REUSE_DIR:}
+                keep-days: 30
+                exclude-agents:
             # 긴 생각(3000자 이상) 뒤에 답 글 없이 Tool만 부른 라운드는, 생각의 끝부분을 이 글자 수만큼 남긴다(0은 끔).
             # 모두 빼면 앞에서 정한 것을 몰라 라운드마다 계획을 처음부터 다시 세운다(2026-12-21).
             carry-reasoning-chars: 1500
@@ -385,6 +394,9 @@ dstone:
                 db-hold-minutes: 60
                 # 테스트 DB 연결 차례를 기다리는 시간(초). 넘으면 그 요청만 실패한다
                 db-lock-wait-seconds: 30
+                # 개발 DB의 행 잠금을 기다리는 시간(초). 다른 테스트 서버나 사람이 같은 행을 잡고 있으면 이만큼만 기다리고 그 문장만 실패한다.
+                # 실패는 환경 문제(BLOCKED)로 읽히는 글로 바뀐다. PostgreSQL·MySQL·MariaDB만 걸리고 Oracle은 DB 기본 동작 그대로다. 0이면 걸지 않는다
+                db-row-lock-timeout-seconds: 10
                 # Java 버전별 JDK 경로. 버전은 프로젝트 관리의 Java 버전 → 원본 pom.xml → 원본 클래스 파일 순서로 정한다.
                 # 경로는 서버(PC)마다 달라서 DB가 아니라 env*.properties에 둔다. 비어 있으면 엔진과 같은 JDK로 띄운다.
                 java-home-6: ${JAVA_HOME_6:}

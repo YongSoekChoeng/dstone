@@ -59,7 +59,8 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
 		// 아래는 대역(TestEngineConfig)을 쓰기 위해 테스트에서만 바꾸는 값입니다.
 		"spring.data.redis.enabled=false",              // ConfigRedis, RedisChatMemoryRepository를 끕니다(대화 기억은 메모리)
 		"spring.data.redis.repositories.enabled=false", // Redis 저장소 자동 설정은 실제 연결을 요구합니다
-		"spring.sql.init.mode=never"                    // DataSource가 대역이라 초기화 스크립트를 돌리지 않습니다
+		"spring.sql.init.mode=never",                   // DataSource가 대역이라 초기화 스크립트를 돌리지 않습니다
+		"dstone.ai.agent.reuse.enabled=false"           // 시험마다 대본 답을 따로 주므로 지난 답을 다시 쓰지 않습니다(다시 쓰기는 그 시험이 직접 켭니다)
 	})
 @Import(TestEngineConfig.class)
 public abstract class WorkflowTestBase {

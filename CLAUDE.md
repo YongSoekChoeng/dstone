@@ -200,7 +200,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 | `ai-engine-agent-principles.md` | Agent 정의·프롬프트·Skill을 만들거나 고칠 때, Agent 실패를 분석할 때(실패 분류, 프롬프트 원칙) |
 | `ai-engine-packages.md` | 패키지별 역할, 정의 파일 키(Agent/Workflow/Step), 레지스트리 검증 규칙 |
 | `ai-engine-dataflow.md` | Step 간 데이터 흐름(state 모델), Tool 호출 구조, timeout, 거버넌스 확장 지점 |
-| `ai-engine-features.md` | 일시정지/재개/되감기, `requiredTools`, Step 파일 기록·문서 팝업, step 재현테스트, Agent별 provider, 올린 문서는 Tool로 읽기(자동 RAG 없음), Skill·백그라운드 Sub Agent, 무재시작 정의 편집(디자이너) |
+| `ai-engine-features.md` | 일시정지/재개/되감기, 같은 입력이면 지난 답 다시 쓰기(AnswerReuse), `requiredTools`, Step 파일 기록·문서 팝업, step 재현테스트, Agent별 provider, 올린 문서는 Tool로 읽기(자동 RAG 없음), Skill·백그라운드 Sub Agent, 무재시작 정의 편집(디자이너) |
 | `ai-engine-testing.md` | 서버 없이 Workflow 테스트(`WorkflowTestBase`, `ScriptedChatModel`, `stepper`), 문서 위치 |
 | `ai-engine-tuning.md` | Tool 호출 예산·결과 압축·reasoning, `sm-workflow` 측정과 개선 내역 |
 | `ai-engine-history.md` | 형식 변경 이력과 과거 검증 기록 |
@@ -213,6 +213,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 | `ai-engine-document-source-plan.md` | SM 산출물을 원본(JSON)과 사람용 문서(원본에서 그림)로 나누는 설계와 실행 계획(2026-12-24, Opus 설계 · Sonnet 구현). 산출물 문서·그것을 읽는 step을 고치기 전, 이어서 할 때 먼저 읽는다 |
 | `ai-engine-finding-remediation-plan.md` | 검출 목록 일괄 조치 Workflow(2026-12-25, Opus 설계·점검 · Sonnet 구현, 1.2.0까지 완료, 실제 LLM 7회 DONE, 레시피는 Java·스크립트 언어). AI·Tool 경계 기준, 입력 두 겹(SARIF/고정 형식, 처음 보는 형식은 변환 규칙), step 54개, Tool 패키지 `net.dstone.ai.tools.remediation`, 작업 항목. 이어서 할 때 14·15장부터 |
 | `ai-engine-speed-tuning-plan.md` | 속도 개선 계획(2026-12-23, Opus 계획 · Sonnet 실행): 측정 근거(LLM 93%, 출력 토큰·라운드 수가 좌우, 입력 크기는 무관, 동작 검증 순차 구간), 단계별 작업과 사용자 결정 항목. 이어서 할 때 먼저 읽는다 |
+| `ai-engine-verify-loop-plan.md` | [튜닝-1226] 동작 검증 → 자동 수정 → 다시 검증 구간 개선 계획(2026-12-26, Opus 계획·구현): 전체 상한 300, 자동 수정 앞 FAIL 원인 가르기(설계대로인 FAIL은 사람에게), 다시 검증 범위를 엔진이 고르기, 같은 입력이면 지난 답 다시 쓰기(엔진 공통), 테스트 DB 행 잠금 상한. "튜닝-1226 이어서"는 0장 상태표부터 |
 
 현재 상태의 전체 설명은 `docs/05.dstone-ai-engine/12.definition-api-operations.html` (1부 개념·API 흐름, 2부 서브 모듈, 3부 정의 파일 레퍼런스·템플릿 10.4절, 4부 API·`application.yml`·운영). 구조를 처음 볼 때는 같은 폴더의 `00.index.html`(이해 가이드 00~14)부터.
 

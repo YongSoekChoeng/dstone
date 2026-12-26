@@ -183,7 +183,7 @@ def decisions(c):
         + _box('앞 문서를 고치면 뒤 문서는?',
             '<p>뒤 문서를 새로 쓰면 재개발·자동 수정으로 고친 것이 사라진다. 그래서 원본이 있으면 맞추고, 없을 때만 새로 쓴다. 쓰거나 맞춘 직후 기준이 된 앞 문서를 사본으로 남겨 두고(%s, %s), 다음에 사본과 지금 문서를 비교해(%s, %s) 바뀐 줄만 Agent에 넘긴다. 사본이 없으면 맞추지 않고 다음 승인 화면에 그렇다고 알린다.</p>' % (chip('step108'), chip('step113'), chip('step111'), chip('step115')))
         + _box('자동으로 되풀이하는 고리와 횟수 한도',
-            '<p>기계가 고칠 수 있는 것은 사람에게 가기 전에 고치되, 무한히 돌지 않게 한도를 둔다. <code>limit</code>은 step을 실행하기 전에 세고 넘으면 실행하지 않고 <code>over</code>로 보낸다. <code>fix.max</code>는 고치기를 몇 번 부를지다. 둘 다 scope가 <code>${decisions:}</code>이라 <b>사람의 결정 하나마다</b> 다시 센다. 한 실행에서 step을 도는 총 횟수는 <code>settings.maxIterations: 100</code>이 막는다.</p><table class="grid"><tr><th>step</th><th>방식</th><th>한도</th><th>다시 하는 법 · 넘으면</th></tr>%s</table>' % ''.join(loops))
+            '<p>기계가 고칠 수 있는 것은 사람에게 가기 전에 고치되, 무한히 돌지 않게 한도를 둔다. <code>limit</code>은 step을 실행하기 전에 세고 넘으면 실행하지 않고 <code>over</code>로 보낸다. <code>fix.max</code>는 고치기를 몇 번 부를지다. 둘 다 scope가 <code>${decisions:}</code>이라 <b>사람의 결정 하나마다</b> 다시 센다. 한 실행에서 step을 도는 총 횟수는 <code>settings.maxIterations: 300</code>이 막는다(검증 한 바퀴 50~60번, 자동 수정 두 번까지 허락된 경로가 약 180번).</p><table class="grid"><tr><th>step</th><th>방식</th><th>한도</th><th>다시 하는 법 · 넘으면</th></tr>%s</table>' % ''.join(loops))
         + _box('실패하면 어디로 가나',
             '<p>"실패"는 Tool이 실패를 돌려주거나 Agent가 계약(필수 Tool, 출력 모양)을 어긴 경우다. routes로 갈리는 정상 결과와 한도로 건너뛴 것은 실패가 아니다. 외부 연결이 끊기는 시스템 오류는 <code>settings.onError: STOP</code>에 따라 실행을 바로 멈춘다. step마다 실패했을 때 가는 곳은 각 카드의 To에 있다. 앞 단계 산출물이 없으면 진행할 수 없는 step은 <code>FAIL</code>, 덤인 step(비교·고르기·그리기)은 원래 갈 곳으로 이어 가고 사유를 <code>saveError</code>에 남겨 승인 화면에 보인다. 검증하지 못한 것은 통과로 치지 않는다.</p>')
         + _box('자주 묻는 것', ''.join('<h3>%s</h3><p>%s</p>' % (q, md(a).replace('&lt;a href=', '<a href=').replace('&lt;/a&gt;', '</a>').replace('"&gt;', '">')) for q, a in faq))
@@ -232,7 +232,7 @@ def server_tab(c):
     desc = dict(re.findall(r'<tr><td><code>(\w+)</code></td><td><code>[\w.]+</code>.<code class="m">\w+\(\)</code></td><td class="note">(.*?)</td>', t))
     desc.update({'readSettings': '환경에서 켜진 기능을 읽는다', 'deleteFile': '파일을 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
                  'numberItems': '차례대로 번호를 매기고 id 참조를 번호로 옮긴다', 'numberRefs': '글에 적힌 id를 번호로 바꾼다', 'addItems': '원본의 목록에 항목을 더한다', 'countBy': '값마다 개수를 센다',
-                 'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다'})
+                 'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다', 'attachByKey': '목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙인다', 'pickTouched': '바뀐 파일에 걸린 항목만 고르고, 어디에 닿는지 모르면 모두 고른다'})
     use = {}
     order = lambda i: [int(x) for x in re.match(r'(\d+)-(\d+)', STEPS[i]['name']).groups()]
     for i in sorted(STEPS, key=order):

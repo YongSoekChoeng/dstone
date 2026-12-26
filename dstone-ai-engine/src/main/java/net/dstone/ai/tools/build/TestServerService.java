@@ -679,7 +679,8 @@ public class TestServerService extends BaseObject implements StepEndListener {
 	private String startProcess(Run run) throws IOException {
 		List<String> command = new ArrayList<String>();
 		String driverProps = "-Ddstone.testdriver.control=" + new File(run.dir, CONTROL_FILE).getAbsolutePath()
-			+ " -Ddstone.testdriver.lockWaitSeconds=" + this.config("db-lock-wait-seconds", "30");
+			+ " -Ddstone.testdriver.lockWaitSeconds=" + this.config("db-lock-wait-seconds", "30")
+			+ " -Ddstone.testdriver.rowLockTimeoutSeconds=" + this.config("db-row-lock-timeout-seconds", "10");
 		if (!run.originalDrivers.isEmpty()) {
 			driverProps += " -Ddstone.testdriver.drivers=" + String.join(",", run.originalDrivers);
 		}

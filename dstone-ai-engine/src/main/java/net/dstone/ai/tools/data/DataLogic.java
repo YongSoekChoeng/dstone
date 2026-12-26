@@ -268,6 +268,148 @@ public final class DataLogic {
 		return result;
 	}
 
+	/**
+	 * <pre>
+	 * 바뀐 파일에 걸린 항목만 고릅니다(DataTool.pickTouched). 다시 확인할 것만 골라 돌리고, 고르지 않은 항목은 지난 결과를 이어 쓰려는 것입니다.
+	 *
+	 * 항목을 고르는 경우(하나라도 맞으면):
+	 *   1. links: 파일과 항목 id를 이은 목록에서, 바뀐 파일의 줄이 그 항목 id를 가리킨다
+	 *   2. mentionFields: 항목의 그 칸 글에 바뀐 파일의 이름이 들어 있다
+	 *   3. recheck: 항목의 지난 결과가 없거나, 통과(passed)가 아닌 것이 하나라도 있다
+	 * 모두 고르는 경우(안전한 쪽):
+	 *   - changed가 비었다(바뀐 것을 모름, 처음 확인)
+	 *   - 바뀐 파일 가운데 links에도, 어느 항목의 mentionFields에도 걸리지 않는 것이 있다(어디에 닿는지 모르는 변경)
+	 * 파일 경로는 \를 /로 바꾸고 stripPrefix를 떼고 견줍니다. 한쪽이 다른 쪽의 끝(/ 경계)과 같으면 같은 파일로 봅니다.
+	 * </pre>
+	 *
+	 * @param items        고를 항목 목록
+	 * @param idField      항목에서 id를 읽을 칸(비우면 id)
+	 * @param changed      바뀐 파일 경로 목록
+	 * @param stripPrefix  바뀐 파일 경로 앞에서 뗄 글(먼저 맞는 하나)
+	 * @param links        파일과 id를 이은 목록들. {list: 목록, path: 파일 경로 칸, keys: id 칸(목록이거나 하나)}
+	 * @param mentionFields 바뀐 파일 이름을 찾을 항목의 칸
+	 * @param recheck      {field: 항목의 지난 결과 목록 칸, result: 결과 칸, passed: [통과로 볼 값]}
+	 */
+	@SuppressWarnings("unchecked")
+	public static List<Object> pickTouched(List<Object> items, String idField, List<Object> changed, List<Object> stripPrefix, List<Map<String, Object>> links, List<Object> mentionFields, Map<String, Object> recheck) {
+		List<Object> all = items == null ? new ArrayList<Object>() : new ArrayList<Object>(items);
+		List<String> paths = new ArrayList<>();
+		for (Object one : changed == null ? List.<Object>of() : changed) {
+			String path = normalizedPath(text(one), stripPrefix);
+			if (!path.isEmpty()) {
+				paths.add(path);
+			}
+		}
+		if (paths.isEmpty()) {
+			return all;
+		}
+		String keyField = idField == null || idField.isBlank() ? "id" : idField.strip();
+		// 바뀐 파일마다 links가 가리키는 id
+		Set<String> linkedIds = new LinkedHashSet<>();
+		Set<String> knownPaths = new LinkedHashSet<>();
+		for (Map<String, Object> link : links == null ? List.<Map<String, Object>>of() : links) {
+			String pathField = text(link.get("path")).strip();
+			String keysField = text(link.get("keys")).strip();
+			if (pathField.isEmpty() || keysField.isEmpty()) {
+				throw new IllegalArgumentException("links의 항목에는 path와 keys를 적어야 합니다: " + link);
+			}
+			if (!(link.get("list") instanceof List)) {
+				continue;
+			}
+			for (Object row : (List<Object>) link.get("list")) {
+				String rowPath = normalizedPath(text(get(row, pathField)), null);
+				if (rowPath.isEmpty()) {
+					continue;
+				}
+				for (String path : paths) {
+					if (samePath(path, rowPath)) {
+						knownPaths.add(path);
+						Object keys = get(row, keysField);
+						for (Object key : keys instanceof List ? (List<Object>) keys : java.util.Collections.singletonList(keys)) {
+							if (!isEmpty(key)) {
+								linkedIds.add(text(key).strip());
+							}
+						}
+					}
+				}
+			}
+		}
+		List<Object> picked = new ArrayList<>();
+		for (Object item : all) {
+			boolean touched = linkedIds.contains(text(get(item, keyField)).strip());
+			for (Object field : mentionFields == null ? List.<Object>of() : mentionFields) {
+				String said = text(get(item, text(field).strip()));
+				for (String path : paths) {
+					if (!said.isEmpty() && said.contains(fileName(path))) {
+						knownPaths.add(path);
+						touched = true;
+					}
+				}
+			}
+			if (touched || needsRecheck(item, recheck)) {
+				picked.add(item);
+			}
+		}
+		if (knownPaths.size() < paths.size()) {
+			return all;
+		}
+		return picked;
+	}
+
+	/** 지난 결과가 없거나 통과가 아닌 것이 하나라도 있으면 true입니다. recheck를 적지 않았으면 false입니다. */
+	@SuppressWarnings("unchecked")
+	private static boolean needsRecheck(Object item, Map<String, Object> recheck) {
+		if (recheck == null || recheck.isEmpty()) {
+			return false;
+		}
+		String field = text(recheck.get("field")).strip();
+		String resultField = text(recheck.get("result")).strip();
+		if (field.isEmpty() || resultField.isEmpty()) {
+			throw new IllegalArgumentException("recheck에는 field와 result를 적어야 합니다: " + recheck);
+		}
+		Set<String> passed = new LinkedHashSet<>();
+		Object values = recheck.get("passed");
+		for (Object one : values instanceof List ? (List<Object>) values : java.util.Collections.singletonList(values)) {
+			if (!isEmpty(one)) {
+				passed.add(text(one).strip());
+			}
+		}
+		Object previous = get(item, field);
+		if (!(previous instanceof List) || ((List<Object>) previous).isEmpty()) {
+			return true;
+		}
+		for (Object one : (List<Object>) previous) {
+			if (!passed.contains(text(get(one, resultField)).strip())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String normalizedPath(String path, List<Object> stripPrefix) {
+		String made = path == null ? "" : path.strip().replace('\\', '/');
+		for (Object prefix : stripPrefix == null ? List.<Object>of() : stripPrefix) {
+			String one = text(prefix).strip().replace('\\', '/');
+			if (!one.isEmpty() && made.startsWith(one)) {
+				made = made.substring(one.length());
+				break;
+			}
+		}
+		while (made.startsWith("/") || made.startsWith("./")) {
+			made = made.startsWith("/") ? made.substring(1) : made.substring(2);
+		}
+		return made;
+	}
+
+	private static boolean samePath(String a, String b) {
+		return a.equals(b) || a.endsWith("/" + b) || b.endsWith("/" + a);
+	}
+
+	private static String fileName(String path) {
+		int slash = path.lastIndexOf('/');
+		return slash < 0 ? path : path.substring(slash + 1);
+	}
+
 	/** {key}와 *를 쓴 모양들을 정규식으로 바꿉니다. 그 밖의 글자는 그대로 견줍니다. */
 	private static List<Pattern> keyPatterns(List<Object> patterns, String key) {
 		List<Object> source = patterns == null || patterns.isEmpty() ? List.<Object>of("{key}") : patterns;

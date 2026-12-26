@@ -751,6 +751,22 @@
     "step231" : {
       "x" : 1682,
       "y" : 1688
+    },
+    "step240" : {
+      "x" : 2874,
+      "y" : 2634
+    },
+    "step241" : {
+      "x" : 2874,
+      "y" : 2720
+    },
+    "step242" : {
+      "x" : 2586,
+      "y" : 1946
+    },
+    "step243" : {
+      "x" : 2586,
+      "y" : 2032
     }
   },
   "edges" : {
@@ -1432,13 +1448,6 @@
       "x" : 2850,
       "y" : 227
     } ],
-    "step239|onFailure|" : [ {
-      "x" : 2850,
-      "y" : 1885
-    }, {
-      "x" : 2850,
-      "y" : 227
-    } ],
     "step35|onFailure|" : [ {
       "x" : 2850,
       "y" : 2229
@@ -1866,62 +1875,6 @@
     }, {
       "x" : 2522,
       "y" : 1369
-    } ],
-    "step188|onFailure|" : [ {
-      "x" : 3168,
-      "y" : 1713
-    }, {
-      "x" : 3168,
-      "y" : 141
-    } ],
-    "step189|onFailure|" : [ {
-      "x" : 3168,
-      "y" : 1799
-    }, {
-      "x" : 3168,
-      "y" : 141
-    } ],
-    "step190|onFailure|" : [ {
-      "x" : 3168,
-      "y" : 2229
-    }, {
-      "x" : 3168,
-      "y" : 141
-    } ],
-    "step191|onFailure|" : [ {
-      "x" : 3168,
-      "y" : 2315
-    }, {
-      "x" : 3168,
-      "y" : 141
-    } ],
-    "step192|onFailure|" : [ {
-      "x" : 3168,
-      "y" : 2401
-    }, {
-      "x" : 3168,
-      "y" : 141
-    } ],
-    "step193|onFailure|" : [ {
-      "x" : 3168,
-      "y" : 2487
-    }, {
-      "x" : 3168,
-      "y" : 141
-    } ],
-    "step194|next|" : [ {
-      "x" : 3168,
-      "y" : 2573
-    }, {
-      "x" : 3168,
-      "y" : 141
-    } ],
-    "step194|onFailure|" : [ {
-      "x" : 3168,
-      "y" : 2573
-    }, {
-      "x" : 3168,
-      "y" : 141
     } ]
   },
   "ports" : {
@@ -2765,14 +2718,6 @@
       "source" : "right",
       "target" : "left"
     },
-    "step239|next|" : {
-      "source" : "out",
-      "target" : "in"
-    },
-    "step239|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
-    },
     "step35|next|" : {
       "source" : "out",
       "target" : "in"
@@ -3176,62 +3121,6 @@
     "step77|onFailure|" : {
       "source" : "left",
       "target" : "right"
-    },
-    "step188|next|" : {
-      "source" : "out",
-      "target" : "in"
-    },
-    "step188|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
-    },
-    "step189|next|" : {
-      "source" : "out",
-      "target" : "in"
-    },
-    "step189|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
-    },
-    "step190|next|" : {
-      "source" : "out",
-      "target" : "in"
-    },
-    "step190|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
-    },
-    "step191|next|" : {
-      "source" : "out",
-      "target" : "in"
-    },
-    "step191|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
-    },
-    "step192|next|" : {
-      "source" : "out",
-      "target" : "in"
-    },
-    "step192|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
-    },
-    "step193|next|" : {
-      "source" : "out",
-      "target" : "in"
-    },
-    "step193|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
-    },
-    "step194|next|" : {
-      "source" : "right",
-      "target" : "left"
-    },
-    "step194|onFailure|" : {
-      "source" : "right",
-      "target" : "left"
     }
   },
   "groups" : [ {
@@ -3285,11 +3174,11 @@
   }, {
     "title" : "[개발자] 동작 검증",
     "color" : "blue",
-    "steps" : [ "step176", "step185", "step186", "step239", "step35", "step174", "step175", "step178" ]
+    "steps" : [ "step176", "step185", "step186", "step239", "step242", "step243", "step35", "step174", "step175", "step178" ]
   }, {
     "title" : "[개발자] 판정 정리",
     "color" : "blue",
-    "steps" : [ "step62", "step163", "step156", "step164", "step182", "step183", "step184", "step187", "step169", "step170", "step171", "step172", "step173", "step124", "step188", "step189", "step190", "step191", "step192", "step193", "step194" ]
+    "steps" : [ "step62", "step163", "step156", "step164", "step182", "step183", "step184", "step187", "step169", "step170", "step171", "step172", "step173", "step124", "step188", "step189", "step190", "step191", "step192", "step193", "step194", "step240", "step241" ]
   }, {
     "title" : "[개발자] 실패 처리·변경 검토",
     "color" : "blue",

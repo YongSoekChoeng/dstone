@@ -33,7 +33,9 @@ id: sm-auto-fix-agent
 # 2.12.1(2026-12-21): 본문은 그대로다. test-environment Skill에 6절(확인 재료 만들기)이 생겨 전후를 가르려고 버전을 올린다. dbWrite는 받지 않는다.
 # 3.0.0(2026-12-24): 설계서와 DDL을 설계 원본(03-1.design.json)에서 고친다.
 # 3.0.1(2026-12-25): 업무 낱말을 구조 표현으로(뜻은 같게).
-version: 3.0.1
+# 3.1.0(2026-12-26): verification에는 고칠 FAIL만 온다. 설계대로 만들었는데 기준을 못 맞춘 FAIL은 Workflow가 사람에게 보낸다.
+#   그 짝으로, 설계 원본이 정한 결정을 바꿔야만 기준을 맞출 수 있으면 고치지 않고 unresolved에 남긴다(REQ-20261226-001에서 반환 모양과 응답을 스스로 바꿈).
+version: 3.1.0
 description: 동작 검증에서 실패한 것의 원인을 테스트 서버에서 찾아 개발 결과와 설계서를 고친다.
 model:
   temperature: 0.2
@@ -47,7 +49,7 @@ input:
   design: string, 상세 설계 원본(03-1.design.json)의 지금 내용. changes의 file은 source_dir 기준 상대경로
   taskitems: string, 태스크아이템 원본(JSON)의 지금 내용. items의 files는 source_dir 기준 상대경로
   boot_error?: string, 테스트 서버가 뜨지 못한 이유(있으면 이것부터)
-  verification?: any, 기준마다 모은 동작 검증 결과(시나리오와 관측 근거. carried가 true면 마지막 회차에 다시 보지 않은 것)
+  verification?: any, 고칠 FAIL 기준의 동작 검증 결과(시나리오와 관측 근거. carried가 true면 마지막 회차에 다시 보지 않은 것). 설계대로 만들었는데 기준을 못 맞춘 FAIL은 사람이 정하므로 들어 있지 않다
   history?: string, 지금까지 내려진 결정
   recent_changes?: string, 이번 검증 직전에 작업 폴더에서 실제로 바뀐 줄(엔진이 기록한 diff). 없으면 비어 있음
 output:
@@ -128,6 +130,7 @@ deleteList ${input.base_dir}/dev-resources/_delete-files.txt)를 부르고, 그 
 [고치는 법]
 - 원본은 읽기만 한다. 결과는 ${input.base_dir}/dev-resources/ 아래 원본 루트 기준 같은 경로에 쓴다. 원본 파일을 처음 고칠 때는 copyFileWithReplace로 복사한 뒤 고친다.
 - 실패를 없애는 데 필요한 것만 고친다. 테스트를 통과시키려고 요구된 검사나 기능을 빼지 않는다.
+- 설계 원본에 적힌 결정(메소드의 반환 모양, 응답의 모양, 화면에 보일 내용)을 다르게 바꿔야만 기준을 맞출 수 있으면 고치지 않는다. 무엇을 바꿔야 하는지 unresolved에 적는다. 그 결정은 사람이 내린다.
 - DB 구조가 원인이면 설계 원본 ${input.base_dir}/03-1.design.json의 ddl 항목 sql을 editItemText(list "ddl", field "sql")로 고치고, 사람이 개발 DB에 반영해야 한다고 unresolved에 적는다.
   테스트 서버는 DDL을 실행하지 않는다.
 - 고친 것은 설계 원본 ${input.base_dir}/03-1.design.json의 해당 변경 after에도 editItemText(list "changes", field "after")로 같은 before/after를 적용하고,

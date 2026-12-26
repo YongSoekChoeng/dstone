@@ -111,6 +111,40 @@ public class DataTool {
 
 	/**
 	 * <pre>
+	 * 바뀐 파일에 걸린 항목만 고릅니다(DataLogic.pickTouched). 고치고 나서 다시 확인할 때, 바뀐 것과 상관없는 항목까지 다시 돌지 않으려는 것입니다.
+	 * 어디에 닿는지 모르는 파일이 바뀌었거나 바뀐 것을 모르면 모두 돌려줍니다.
+	 *
+	 * YAML 예: 바뀐 파일에 걸린 항목과 지난번에 통과하지 못한 항목만 다시 확인한다
+	 *   tool: pickTouched
+	 *   with:
+	 *     items: ${state.targets}
+	 *     changed: ${state.changes.changed:}
+	 *     stripPrefix: [ work/ ]
+	 *     links: [ { list: "${state.plan.changes:}", path: file, keys: targets } ]
+	 *     mentionFields: [ target.note ]
+	 *     recheck: { field: previous, result: result, passed: [ PASS ] }
+	 * </pre>
+	 */
+	@ReplaySafe
+	@SuppressWarnings("unchecked")
+	@Tool(description = "바뀐 파일(changed)에 걸린 항목만 items에서 골라 돌려준다. links(파일과 id를 이은 목록: {list, path: 파일 칸, keys: id 칸})가 항목 id를 가리키거나, "
+		+ "항목의 mentionFields 칸 글에 바뀐 파일 이름이 있거나, recheck({field: 지난 결과 목록 칸, result: 결과 칸, passed: [통과 값]})로 보아 지난 결과가 없거나 통과가 아닌 항목을 고른다. "
+		+ "changed가 비었거나, 어디에도 걸리지 않는 바뀐 파일이 있으면 모두 돌려준다. 경로는 stripPrefix를 떼고 끝이 같으면 같은 파일로 본다.")
+	public List<Object> pickTouched(
+			@ToolParam(required = false, description = "고를 항목 목록") List<Object> items,
+			@ToolParam(required = false, description = "항목에서 id를 읽을 칸(비우면 id)") String idField,
+			@ToolParam(required = false, description = "바뀐 파일 경로 목록. 비면(빈 글자도) 모두 돌려준다") Object changed,
+			@ToolParam(required = false, description = "바뀐 파일 경로 앞에서 뗄 글") List<Object> stripPrefix,
+			@ToolParam(required = false, description = "파일과 id를 이은 목록들 {list, path, keys}") List<Map<String, Object>> links,
+			@ToolParam(required = false, description = "바뀐 파일 이름을 찾을 항목의 칸(a.b처럼 안쪽도 됨)") List<Object> mentionFields,
+			@ToolParam(required = false, description = "{field, result, passed}. 지난 결과가 없거나 통과가 아닌 것이 있는 항목도 고른다") Map<String, Object> recheck) {
+		// 앞 step이 없어 ${...:}가 빈 글자로 오면 바뀐 것을 모른다는 뜻이라 빈 목록으로 봅니다
+		List<Object> changedList = changed instanceof List ? (List<Object>) changed : new ArrayList<Object>();
+		return DataLogic.pickTouched(items, idField, changedList, stripPrefix, links, mentionFields, recheck);
+	}
+
+	/**
+	 * <pre>
 	 * 값(목록이면 그 항목들, 하나면 그 값)에 expected와 같은 것이 있는지 봅니다. 있으면 true, 없으면 false입니다.
 	 * 없는 것도 정상 결과라서 실패로 돌려주지 않습니다. TOOL step은 이 값을 routes로 받아 갈 곳을 나눕니다.
 	 *

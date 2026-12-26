@@ -1787,7 +1787,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
   <h3>3. step 루프 — <code>runtime.workflow.WorkFlowExecutor.run()</code></h3>
   <ol>
     <li>일시정지 요청이 있으면 멈춘다(<code>isPauseRequested</code>).</li>
-    <li>실행 횟수가 <code>settings.maxIterations</code>(sm-workflow는 100)를 넘으면 FAILED.</li>
+    <li>실행 횟수가 <code>settings.maxIterations</code>(sm-workflow는 300)를 넘으면 FAILED.</li>
     <li><code>countLimit()</code> — step에 <code>limit</code>이 있으면 <code>${decisions:}</code> 기준으로 세고, 넘으면 실행하지 않고 <code>limit.over</code>로.</li>
     <li><code>runOne()</code>(forEach면 <code>runForEach()</code>) → <code>resolveInput()</code>이 <code>common.expression.ContextResolver.resolve()</code>로 <code>${…}</code>를 채움 → <code>runSnapshotted()</code>(step 기록) → <code>runStep()</code>.</li>
     <li>검사 TOOL step에 <code>fix</code>가 있으면 <code>fixIfNeeded()</code>가 결과를 저장한 뒤 "step id.fix" AGENT로 고치고 다시 검사한다(<code>fix.max</code>를 <code>scope</code> 안에서 센다). 고치기가 실패하거나 한도를 다 쓰면 마지막 검사 결과로 원래 흐름을 따른다.</li>

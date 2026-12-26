@@ -132,6 +132,19 @@ public class ReplayGate {
 		}
 	}
 
+	/**
+	 * <pre>
+	 * 다시 실행해도 바깥을 바꾸지 않는 Tool인가(@ReplaySafe가 있고 write 인자가 없음). 같은 입력의 답을 다시 쓸지 정할 때 씁니다(AnswerReuse).
+	 * MCP Tool처럼 @ReplaySafe를 붙일 수 없는 Tool은 false입니다.
+	 * </pre>
+	 *
+	 * @param toolName Tool 이름
+	 */
+	public boolean readOnly(String toolName) {
+		ReplaySafe policy = toolName == null ? null : this.policies().get(toolName);
+		return policy != null && policy.write().length == 0;
+	}
+
 	private Map<String, ReplaySafe> policies() {
 		Map<String, ReplaySafe> result = this.policies;
 		if (result != null) {
