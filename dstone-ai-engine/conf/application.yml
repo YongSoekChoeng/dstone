@@ -122,7 +122,7 @@ spring:
              chat:
                  options:
                      # OpenRouter의 모델 이름. 이름 끝에 :free 를 붙이면 무료로 부르지만 요청 한도가 낮다(아래 llm.gate도 함께 줄인다).
-                     # google/gemma-4-26b-a4b-it | deepseek/deepseek-v4.1-flash | qwen/qwen3.8-27b | qwen/qwen3.8-flash | openai/gpt-oss-120b
+                     # google/gemma-4-26b-a4b-it | deepseek/deepseek-v4.1-flash | qwen/qwen3.8-27b | qwen/qwen3.8-flash | qwen/qwen4-35b-a3b | openai/gpt-oss-120b
                      model: qwen/qwen3.8-27b
                      temperature: 0.4
                      max-tokens: 60000
