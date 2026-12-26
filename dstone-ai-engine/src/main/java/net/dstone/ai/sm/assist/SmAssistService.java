@@ -462,10 +462,33 @@ public class SmAssistService extends BaseObject {
 		return value instanceof Map ? (Map<String, Object>) value : new LinkedHashMap<String, Object>();
 	}
 
-	/** 원본에서 항목을 가리는 칸. 제안에 없으면 id */
+	/**
+	 * <pre>
+	 * 원본에서 항목을 가리는 칸의 이름입니다. 제안에 없으면 id입니다.
+	 * Agent가 칸 이름 대신 항목의 값(예: key에 "T-11")을 적는 일이 있습니다.
+	 * 그 값이 item의 어느 칸 값과 같으면 그 칸을, 지울 항목(remove)과 같으면 id를 가리는 칸으로 읽습니다.
+	 * 그래야 내용이 맞는 제안이 형식 하나 때문에 버려지지 않습니다.
+	 * </pre>
+	 */
 	private static String keyOf(Map<?, ?> item) {
 		String key = SmContent.text(item.get("key")).trim();
-		return key.isEmpty() ? "id" : key;
+		if (key.isEmpty()) {
+			return "id";
+		}
+		if (item.get("item") instanceof Map<?, ?> fields) {
+			if (fields.containsKey(key)) {
+				return key;
+			}
+			for (Map.Entry<?, ?> field : fields.entrySet()) {
+				if (key.equals(SmContent.text(field.getValue()).trim())) {
+					return String.valueOf(field.getKey());
+				}
+			}
+		}
+		if (key.equals(SmContent.text(item.get("remove")).trim())) {
+			return "id";
+		}
+		return key;
 	}
 
 	/** 원본 글의 list에서 key 칸의 값이 value인 항목. 없으면 null */
@@ -779,31 +802,51 @@ public class SmAssistService extends BaseObject {
 	}
 
 	private boolean keeps(Scene scene, Map<?, ?> item) {
-		Doc doc = scene.doc(SmContent.text(item.get("document")).trim());
-		if (doc == null || !doc.editable || doc.original == null) {
-			return false;
-		}
-		if (SmContent.text(item.get("list")).trim().isEmpty()) {
-			return false;
-		}
-		if (!SmContent.text(item.get("remove")).trim().isEmpty()) {
-			return true;
-		}
-		return item.get("item") instanceof Map<?, ?> fields && !SmContent.text(fields.get(keyOf(item))).isEmpty();
+		return dropReason(scene, item) == null;
 	}
 
-	/** 고칠 수 있는 문서에 대한 제안만 남깁니다. 나머지는 몇 건 뺐는지 답 끝에 알립니다. */
+	/** 제안을 뺄 까닭입니다. 남길 제안이면 null, 고칠 수 없는 문서면 DROP_DOCUMENT, 항목을 가리지 못하면 DROP_FORM */
+	private static String dropReason(Scene scene, Map<?, ?> item) {
+		Doc doc = scene.doc(SmContent.text(item.get("document")).trim());
+		if (doc == null || !doc.editable || doc.original == null) {
+			return DROP_DOCUMENT;
+		}
+		if (SmContent.text(item.get("list")).trim().isEmpty()) {
+			return DROP_FORM;
+		}
+		if (!SmContent.text(item.get("remove")).trim().isEmpty()) {
+			return null;
+		}
+		boolean named = item.get("item") instanceof Map<?, ?> fields && !SmContent.text(fields.get(keyOf(item))).isEmpty();
+		return named ? null : DROP_FORM;
+	}
+
+	private static final String DROP_DOCUMENT = "document";
+	private static final String DROP_FORM = "form";
+
+	/**
+	 * <pre>
+	 * 고칠 수 있는 문서에 대한 제안만 남깁니다. 뺀 제안은 몇 건인지, 왜 뺐는지 답 끝에 알립니다.
+	 * 하나도 남지 않으면 답 본문이 [반영]을 말해도 화면에는 누를 것이 없다고 분명히 적습니다.
+	 * </pre>
+	 */
 	private List<Map<String, Object>> proposalsOf(Scene scene, Object raw, StringBuilder reply) {
 		List<Map<String, Object>> proposals = new ArrayList<Map<String, Object>>();
-		int dropped = 0;
+		int lockedDocs = 0;
+		int badForms = 0;
 		if (raw instanceof List<?> list) {
 			for (Object one : list) {
 				if (!(one instanceof Map<?, ?> item)) {
 					continue;
 				}
 				String name = SmContent.text(item.get("document")).trim();
-				if (!this.keeps(scene, item)) {
-					dropped++;
+				String reason = dropReason(scene, item);
+				if (DROP_DOCUMENT.equals(reason)) {
+					lockedDocs++;
+					continue;
+				}
+				if (DROP_FORM.equals(reason)) {
+					badForms++;
 					continue;
 				}
 				Map<String, Object> proposal = new LinkedHashMap<String, Object>();
@@ -815,10 +858,29 @@ public class SmAssistService extends BaseObject {
 				proposals.add(proposal);
 			}
 		}
-		if (dropped > 0) {
-			reply.append("\n\n(이 단계에서 바로 고칠 수 없는 문서에 대한 제안 ").append(dropped).append("건은 뺐습니다. 필요하면 의견 초안을 요청해 주십시오.)");
-		}
+		reply.append(droppedNotice(lockedDocs, badForms, proposals.size()));
 		return proposals;
+	}
+
+	/** 뺀 제안을 알리는 글입니다. 뺀 것이 없으면 빈 글 */
+	static String droppedNotice(int lockedDocs, int badForms, int kept) {
+		if (lockedDocs + badForms == 0) {
+			return "";
+		}
+		List<String> parts = new ArrayList<String>();
+		if (lockedDocs > 0) {
+			parts.add("이 단계에서 고칠 수 없는 문서에 대한 제안 " + lockedDocs + "건");
+		}
+		if (badForms > 0) {
+			parts.add("고칠 항목을 가리키지 못한 제안 " + badForms + "건");
+		}
+		String notice = "\n\n(" + String.join(", ", parts) + "은 뺐습니다.";
+		if (kept == 0) {
+			notice += " 그래서 이 답에는 [반영]할 제안이 없습니다. 고칠 내용은 의견으로 보내 주시고, 필요하면 의견 초안을 요청해 주십시오.)";
+		} else {
+			notice += " 남은 제안 " + kept + "건만 [반영]할 수 있습니다. 뺀 내용이 필요하면 의견 초안을 요청해 주십시오.)";
+		}
+		return notice;
 	}
 
 	/** 원본 제안을 옮겨 담고, 화면이 보일 이름(label)과 '지금'·'바꾼 뒤' 글을 채웁니다. */
