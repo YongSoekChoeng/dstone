@@ -344,3 +344,13 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 도우미 [반영]: 글의 before·after로 문서를 바꾸던 길과 `withTabEscapes`를 지웠다. 원본 항목 제안만 반영한다. 원본 없이 읽은 문서는 고칠 수 없는 문서이고, 옛 제안을 [반영]하면 "이 실행은 옛 형식이라 반영할 수 없습니다. 의견으로 적어 주세요."로 거절한다. `sm-design-assist-agent` 1.16.0. `DecisionSectionTool`의 md 절 읽기와 `DocumentTool.readMarkdownTable`은 남긴다.
 - Java·JS·화면 안내와 주석, Agent·Skill 본문의 특정 앱·업무 낱말을 구조 표현으로 바꿨다. 샘플 Workflow·Agent의 소재는 그대로다. 본문을 바꾼 Agent는 버전을 올렸다. 실제 LLM 재현은 하지 않았고 다음 전체 실행에서 함께 확인한다.
 - 도우미(현업요청 검토)의 `request_status`가 검토용 분석을 이미 했는지(`SmRunService.analysisState`)를 반영한다. 분석이 끝났는데도 [검토용 분석 시작]을 "할 수 있는 일"로 적어, 점검 답이 이미 한 분석을 다시 누르라고 안내했다. 지금 요청 내용으로 분석했으면 이 단추를 권하지 않고 다음 일을 [현업에 확정 요청]으로 말한다. 화면이 확정 요청을 주 단추로 바꾸는 기준(CURRENT)과 같다. Agent 본문은 그대로이고 실제 LLM 재현은 엔진을 다시 띄운 뒤 점검 요청 한 번으로 확인한다.
+
+## 2026-12-26 [튜닝-1226] 동작 검증 되풀이 구간 (sm-workflow 4.35.0 ~ 4.38.0)
+
+계획과 진행 기록은 `ai-engine-verify-loop-plan.md`.
+- 4.35.0: 전체 실행 상한(`settings.maxIterations`) 100 → 300. REQ-20261226-001이 거의 끝난 상태에서 상한에 걸려 실패로 끝났다.
+- 4.36.0: 자동 수정 앞에서 FAIL을 가른다(step240·241). 설계 원본을 바꿔야 풀리는 FAIL은 자동 수정에 보내지 않고 개발완료 승인 화면 notes 맨 위에 보인다. `sm-verifier-agent` 4.8.0, `sm-auto-fix-agent` 3.1.0(설계의 결정을 바꿔야만 풀리면 고치지 않고 unresolved에).
+- 4.37.0: 자동 수정 뒤 다시 검증할 때 고친 파일에 걸린 항목만 다시 확인한다(step242·243, 범용 Tool `pickTouched`). 행동은 설계 원본 `changes[].file`·`behaviors`로, 회귀 대상은 영향도 판정 기록의 파일 이름으로 고른다. 지난 판정이 PASS가 아니거나 어디에도 걸리지 않는 파일이 바뀌면 모두. 개발을 다시 하면(step16) 고친 파일 기록을 비운다.
+- 4.38.0: 가르는 칸을 `designFollowed`(설계대로인가) → `designChange`(기준을 맞추려면 설계 원본에 적힌 것을 바꿔야 하는가: 필요/불필요/모름). 측정 실행에서 설계가 정하지 않은 화면 코드의 빠짐이 "설계대로"로 적혀 사람에게 갔다. `sm-verifier-agent` 4.9.0.
+- 엔진: 같은 입력이면 지난 답 다시 쓰기(`runtime.agent.AnswerReuse`, `dstone.ai.agent.reuse.*`, features 문서 "Answer reuse"). 테스트 드라이버 행 잠금 대기 상한(`db-row-lock-timeout-seconds`, 기본 10초). 테스트 서버(대상 앱)는 엔진의 `SPRING_` 환경 변수를 물려받지 않는다(`TestServerService.withoutSpringEnv`). `startApp.bat`의 변수 이름은 `PROFILE_OPTS`, bat·cmd는 `.gitattributes`로 CRLF.
+- 측정: 지난 실행을 되감아 잰 것은 쓸 수 없었다. 되감기의 clearState가 누적 결과(`verificationAll`)를 지우지 않아 앞 시도의 판정이 이어졌다. 다음 실제 요청에서 잰다(사용자 결정).
