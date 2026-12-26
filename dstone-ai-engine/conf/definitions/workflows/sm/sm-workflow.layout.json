@@ -288,6 +288,10 @@
       "x" : 2278,
       "y" : 202
     },
+    "step244" : {
+      "x" : 2478,
+      "y" : 245
+    },
     "step65" : {
       "x" : 2278,
       "y" : 288
@@ -3121,6 +3125,14 @@
     "step77|onFailure|" : {
       "source" : "left",
       "target" : "right"
+    },
+    "step244|next|" : {
+      "source" : "out",
+      "target" : "in"
+    },
+    "step244|onFailure|" : {
+      "source" : "right",
+      "target" : "right"
     }
   },
   "groups" : [ {
@@ -3158,7 +3170,7 @@
   }, {
     "title" : "[개발자] 개발",
     "color" : "blue",
-    "steps" : [ "step14", "step16", "step65", "step70", "step17", "step66", "step54", "step18", "step53", "step86", "step57", "step68", "step69", "step199", "step198", "step211", "step212", "step213", "step214" ]
+    "steps" : [ "step14", "step16", "step244", "step65", "step70", "step17", "step66", "step54", "step18", "step53", "step86", "step57", "step68", "step69", "step199", "step198", "step211", "step212", "step213", "step214" ]
   }, {
     "title" : "[개발자] 동작 변화 확인",
     "color" : "blue",

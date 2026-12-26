@@ -232,7 +232,7 @@ def server_tab(c):
     desc = dict(re.findall(r'<tr><td><code>(\w+)</code></td><td><code>[\w.]+</code>.<code class="m">\w+\(\)</code></td><td class="note">(.*?)</td>', t))
     desc.update({'readSettings': '환경에서 켜진 기능을 읽는다', 'deleteFile': '파일을 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
                  'numberItems': '차례대로 번호를 매기고 id 참조를 번호로 옮긴다', 'numberRefs': '글에 적힌 id를 번호로 바꾼다', 'addItems': '원본의 목록에 항목을 더한다', 'countBy': '값마다 개수를 센다',
-                 'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다', 'attachByKey': '목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙인다', 'pickTouched': '바뀐 파일에 걸린 항목만 고르고, 어디에 닿는지 모르면 모두 고른다'})
+                 'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다', 'attachByKey': '목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙인다', 'pickTouched': '바뀐 파일에 걸린 항목만 고르고, 어디에 닿는지 모르면 모두 고른다', 'clearItemFields': 'JSON 목록의 모든 항목에서 정한 칸을 지운다'})
     use = {}
     order = lambda i: [int(x) for x in re.match(r'(\d+)-(\d+)', STEPS[i]['name']).groups()]
     for i in sorted(STEPS, key=order):

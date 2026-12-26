@@ -1118,6 +1118,58 @@ public class FileTool {
 		}
 	}
 
+	/**
+	 * <pre>
+	 * JSON 목록의 모든 항목에서 fields 칸을 지웁니다. 다른 칸과 항목 순서는 그대로입니다.
+	 * 결과 폴더를 비우고 처음부터 다시 만들 때, 항목에 남은 지난 진행 표시(상태, 메모)가 "이미 했다"로 읽히지 않게 하려고 씁니다.
+	 * 파일이 없으면 지울 것이 없으므로 아무것도 하지 않습니다.
+	 * </pre>
+	 */
+	@ReplaySafe(write = { "filePath" })
+	@Tool(description = "filePath의 JSON 목록(list를 적으면 객체 파일의 그 이름의 목록, 비우면 파일 전체 목록)의 모든 항목에서 fields 칸을 지운다. "
+		+ "다른 칸은 그대로다. 파일이 없으면 아무것도 하지 않는다. 지운 항목 수 안내 문구를 돌려준다.")
+	public synchronized String clearItemFields(@ToolParam(description = "JSON 파일의 절대경로(파일명 포함)") String filePath,
+			@ToolParam(required = false, description = "객체 파일 안의 목록 이름. 비우면 파일 전체가 목록") String list,
+			@ToolParam(description = "지울 칸 이름들") List<String> fields) {
+		if (filePath == null || filePath.isBlank() || fields == null || fields.isEmpty()) {
+			return "실패: filePath와 fields가 필요합니다.";
+		}
+		File file = new File(filePath.trim());
+		if (!file.isFile()) {
+			return "지울 것이 없습니다(파일 없음): " + filePath;
+		}
+		try {
+			Object document = RECORDS.readValue(Files.readString(file.toPath(), StandardCharsets.UTF_8), Object.class);
+			Object target = document;
+			if (list != null && !list.isBlank()) {
+				target = document instanceof Map ? ((Map<?, ?>) document).get(list.trim()) : null;
+			}
+			if (!(target instanceof List)) {
+				return "실패: 목록을 찾지 못했습니다" + (list == null || list.isBlank() ? "" : "(" + list + ")") + ": " + filePath;
+			}
+			int cleared = 0;
+			for (Object item : (List<?>) target) {
+				if (!(item instanceof Map)) {
+					continue;
+				}
+				boolean touched = false;
+				for (String field : fields) {
+					if (((Map<?, ?>) item).containsKey(field)) {
+						((Map<?, ?>) item).remove(field);
+						touched = true;
+					}
+				}
+				if (touched) {
+					cleared++;
+				}
+			}
+			this.writeRecords(file, document);
+			return "지웠습니다: 항목 " + cleared + "개의 " + String.join(", ", fields);
+		} catch (Exception e) {
+			return "실패: 지우지 못했습니다(" + e.getClass().getSimpleName() + ": " + e.getMessage() + "): " + filePath;
+		}
+	}
+
 	/** 객체 파일을 읽습니다. 파일이 없으면 빈 객체, 객체가 아니면 null입니다. */
 	@SuppressWarnings("unchecked")
 	private Map<String, Object> readRecordObject(File file) throws IOException {

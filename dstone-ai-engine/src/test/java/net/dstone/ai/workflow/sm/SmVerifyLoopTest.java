@@ -569,7 +569,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 
 		flow.jumpTo("step16");
 		flow.step("step16");
-		assertThat(flow.currentStepId()).isEqualTo("step65");
+		assertThat(flow.currentStepId()).isEqualTo("step244");
 		assertThat(flow.state("verificationAll")).isNull();
 	}
 

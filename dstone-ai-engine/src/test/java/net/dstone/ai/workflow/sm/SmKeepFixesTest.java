@@ -288,10 +288,16 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		this.write("dev-resources/A.java", "class A {}");
 		WorkflowStepper flow = this.atStep("step16");
 		flow.put("compileError", "A.java:1 OLD_ERROR");
+		this.write("03-2.taskitems.json", "{\"items\": [{\"id\": \"TASK-ITEM-01\", \"status\": \"완료\", \"note\": \"지난 개발\", \"files\": [\"A.java\"]}]}");
 		flow.step("step16");
-
-		assertThat(flow.currentStepId()).isEqualTo("step65");
+		assertThat(flow.currentStepId()).isEqualTo("step244");
 		assertThat(flow.state("compileError")).isNull();
+
+		// 폴더를 비웠으니 지난 개발의 '완료'도 지운다(4.40.0). 남으면 개발 Agent가 이미 한 일로 읽고 건너뛴다
+		flow.step("step244");
+		assertThat(flow.currentStepId()).isEqualTo("step65");
+		String taskitems = Files.readString(this.workDir.resolve(NOW).resolve("03-2.taskitems.json"), StandardCharsets.UTF_8);
+		assertThat(taskitems).contains("TASK-ITEM-01").contains("A.java").doesNotContain("완료").doesNotContain("지난 개발");
 	}
 
 	@Test

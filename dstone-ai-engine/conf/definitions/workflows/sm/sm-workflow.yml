@@ -2,6 +2,8 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.40.0(2026-12-27): 개발 폴더를 비운 뒤(step16) 태스크아이템 원본의 status·note도 비운다(step244, clearItemFields). [설계 수정] 뒤 재개발에서 폴더는 비었는데
+#   지난 개발의 '완료'가 남아, 개발 Agent가 새로 더한 변경만 만들고 나머지를 건너뛰었다(REQ-20261226-002, FAIL 1→5).
 # 4.39.0(2026-12-26): 순서표 줄의 확인할 것에 따옴표로 적힌 문구가 줄 답의 화면 관측(observed)에 없으면 그 기준을 순서표로 PASS라 하지 않는다(step155 quotesOnScreen).
 #   못 박은 기준은 행동별 동작 검증이 다시 본다. 콘솔에만 찍힌 오류 문구가 "문구가 표시된다"의 PASS가 됐다(sm-scenario-line-agent 1.9.0, otherObserved).
 # 4.38.0(2026-12-26): FAIL을 가르는 칸을 designFollowed(설계대로인가)에서 designChange(기준을 맞추려면 설계 원본을 바꿔야 하는가)로 바꾼다(sm-verifier-agent 4.9.0).
@@ -48,7 +50,7 @@
 #                테스트 시나리오(원본 03-4.testscenario.json, 문서 03-4.testscenario.md): 행동마다 화면에서 누르는 순서표입니다. 설계 승인 화면에서 사람이 읽고 도우미나 의견으로 보완합니다.
 #                설계가 바뀌어 이 길을 다시 지나면 지금 문서를 current로 넘겨 사람이 고친 줄을 남기고 맞춥니다. 쓰기나 모양 확인이 실패하면 시나리오 없이 승인으로 갑니다(승인 화면에 사유).
 #                개발 뒤 동작 검증은 이 표를 한 줄씩 실행합니다(동작 검증 구간).
-#   09 [개발자] 개발        문서 읽기(step14) → 개발 폴더와 지난 결과 비우기(step16, 65, 70) → 개발(step17) → 바뀐 파일·보류 확인(step66, 54) → 컴파일(step18, Java·JSP·화면 빌드)
+#   09 [개발자] 개발        문서 읽기(step14) → 개발 폴더와 지난 결과 비우기(step16, 244, 65, 70) → 개발(step17) → 바뀐 파일·보류 확인(step66, 54) → 컴파일(step18, Java·JSP·화면 빌드)
 #                → 형식 확인(step53) → 설계서 크기 확인(step86) → 태스크아이템·설계서·DDL 문서 다시 그리기(step198, 211, 212. 컴파일 실패 길은 step199, 213, 214).
 #                형식과 크기는 걸리면 같은 step의 fix로 고칩니다
 #                구간 끝: 보류 이어서 개발(step57), 수정 없는 개발 다시 시키기(step68)와 승인(step69)
@@ -297,7 +299,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.39.0
+version: 4.40.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2445,10 +2447,22 @@ steps:
       - verifyGaps
       # 개발을 다시 하면 다음 검증은 모두 확인합니다(step243)
       - fixChanges
+    next: step244
+
+  - id: step244
+    name: 09-3-태스크아이템 진행 표시 비우기
+    type: TOOL
+    tool: clearItemFields
+    # 폴더를 비웠으니 지난 개발의 '완료'·메모도 지운다. 남아 있으면 개발 Agent가 이미 한 일로 읽고 건너뛴다(4.40.0)
+    with:
+      filePath: ${input}/${state.now}/03-2.taskitems.json
+      list: items
+      fields: [ status, note ]
     next: step65
+    onFailure: step65
 
   - id: step17
-    name: 09-5-개발
+    name: 09-6-개발
     type: AGENT
     agent: sm-developer-agent
     read: docs
@@ -2469,7 +2483,7 @@ steps:
     onFailure: FAIL
 
   - id: step18
-    name: 09-8-컴파일 확인(Java, JSP, 화면 빌드)
+    name: 09-9-컴파일 확인(Java, JSP, 화면 빌드)
     type: TOOL
     tool: checkBuild
     with:
@@ -2620,7 +2634,7 @@ steps:
       중지: STOP
 
   - id: step65
-    name: 09-3-개발에 넘길 검증 결과 고르기(PASS 제외)
+    name: 09-4-개발에 넘길 검증 결과 고르기(PASS 제외)
     type: TOOL
     tool: filterList
     with:
@@ -2636,7 +2650,7 @@ steps:
     onFailure: step70
 
   - id: step70
-    name: 09-4-개발 전 개발 폴더 상태 남기기
+    name: 09-5-개발 전 개발 폴더 상태 남기기
     type: TOOL
     tool: fileChanges
     with:
@@ -2647,7 +2661,7 @@ steps:
     onFailure: step17
 
   - id: step66
-    name: 09-6-개발이 바꾼 파일 확인
+    name: 09-7-개발이 바꾼 파일 확인
     type: TOOL
     tool: fileChanges
     with:
@@ -2661,7 +2675,7 @@ steps:
     onFailure: step54
 
   - id: step68
-    name: 09-12-수정 없는 개발 다시 시키기
+    name: 09-13-수정 없는 개발 다시 시키기
     type: AGENT
     agent: sm-developer-agent
     with:
@@ -2688,7 +2702,7 @@ steps:
     onFailure: step69
 
   - id: step69
-    name: 09-13-코드 수정 없음 승인
+    name: 09-14-코드 수정 없음 승인
     type: APPROVAL
     approval:
       approverRole: DEVELOPER
@@ -4287,7 +4301,7 @@ steps:
     onFailure: step13
 
   - id: step53
-    name: 09-9-개발 결과 형식 확인
+    name: 09-10-개발 결과 형식 확인
     type: TOOL
     tool: checkSources
     with:
@@ -4320,7 +4334,7 @@ steps:
 
   # 그린 md(03-1.design.md)는 뒤의 step211이 원본에서 다시 그리므로, 크기는 원본에서 보고 원본을 줄입니다.
   - id: step86
-    name: 09-10-설계서 크기 확인
+    name: 09-11-설계서 크기 확인
     type: TOOL
     tool: checkDocuments
     with:
@@ -4355,7 +4369,7 @@ steps:
       saveError: devFixError
 
   - id: step198
-    name: 09-14-태스크아이템 문서 다시 그리기
+    name: 09-15-태스크아이템 문서 다시 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -4421,7 +4435,7 @@ steps:
     onFailure: step211
 
   - id: step211
-    name: 09-16-설계서 다시 그리기
+    name: 09-17-설계서 다시 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -4432,7 +4446,7 @@ steps:
     onFailure: step212
 
   - id: step212
-    name: 09-17-DDL 문서 다시 그리기
+    name: 09-18-DDL 문서 다시 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -4444,7 +4458,7 @@ steps:
 
   # 컴파일 확인이 실패해 개발 승인 쪽으로 빠지는 길에서도 문서가 원본과 맞게 다시 그립니다.
   - id: step199
-    name: 09-15-컴파일 실패 때 태스크아이템 문서 그리기
+    name: 09-16-컴파일 실패 때 태스크아이템 문서 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -4510,7 +4524,7 @@ steps:
     onFailure: step213
 
   - id: step213
-    name: 09-18-컴파일 실패 때 설계서 그리기
+    name: 09-19-컴파일 실패 때 설계서 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -4521,7 +4535,7 @@ steps:
     onFailure: step214
 
   - id: step214
-    name: 09-19-컴파일 실패 때 DDL 문서 그리기
+    name: 09-20-컴파일 실패 때 DDL 문서 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -4627,7 +4641,7 @@ steps:
     onFailure: step19
 
   - id: step54
-    name: 09-7-손대지 못한 보류가 없는지
+    name: 09-8-손대지 못한 보류가 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -4639,7 +4653,7 @@ steps:
     onFailure: step18
 
   - id: step57
-    name: 09-11-보류 이어서 개발
+    name: 09-12-보류 이어서 개발
     type: AGENT
     agent: sm-developer-agent
     with:
