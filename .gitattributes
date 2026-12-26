@@ -1,0 +1,3 @@
+# Windows cmd는 LF 줄바꿈의 bat 파일을 잘못 읽는다(줄이 잘리고 한글 줄 뒤가 깨짐). 받을 때 늘 CRLF로 둔다.
+*.bat text eol=crlf
+*.cmd text eol=crlf
