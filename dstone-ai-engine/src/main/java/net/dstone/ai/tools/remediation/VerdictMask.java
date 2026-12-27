@@ -104,7 +104,13 @@ final class VerdictMask {
 	}
 
 	private void collect(String file, Set<Integer> numbers, Set<String> values) throws IOException {
-		File source = new File(sourceRoot, file).getCanonicalFile();
+		File source;
+		try {
+			source = new File(sourceRoot, file).getCanonicalFile();
+		} catch (IOException e) {
+			// 라이브러리 검출의 file 칸('이름:버전' 등)처럼 경로가 될 수 없는 값은 Windows에서 예외가 납니다. 소스가 아니므로 건너뜁니다.
+			return;
+		}
 		// 소스 루트 밖이나 없는 파일은 읽지 않습니다.
 		if (numbers.isEmpty() || !source.toPath().startsWith(sourceRoot.toPath()) || !source.isFile()) {
 			return;

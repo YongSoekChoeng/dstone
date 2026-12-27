@@ -54,13 +54,27 @@ class VerdictMaskTest {
 		assertThat(result).doesNotContainKey("masked");
 	}
 
+	@Test
+	void 경로가_될_수_없는_file_값은_건너뛰고_나머지를_가린다() throws Exception {
+		// 라이브러리 검출의 file 칸('이름:버전')은 Windows에서 경로 문법 오류를 낸다. Linux에서는 NUL 문자로 같은 상황을 만든다.
+		Map<String, Object> result = apply("사람 조치", true, "axios\u00001.21.1");
+
+		assertThat(String.valueOf(result.get("collected"))).doesNotContain("fake-");
+		assertThat((Map<?, ?>) result.get("masked")).isEqualTo(Map.of("G0001", 4));
+	}
+
 	private Map<String, Object> apply(String branch, boolean mask) throws IOException, URISyntaxException {
+		return apply(branch, mask, null);
+	}
+
+	private Map<String, Object> apply(String branch, boolean mask, String extraFile) throws IOException, URISyntaxException {
 		File root = new File(VerdictMaskTest.class.getResource("/remediation/mask").toURI());
 		File findings = work.resolve("tagged.jsonl").toFile();
 		FindingFile.writeAll(findings, Arrays.asList(Samples.source("1", "a", "R1", "src/Sample.java", "connect", 3),
-				Samples.source("2", "a", "R1", "src/application.yml", null, 2)));
+				Samples.source("2", "a", "R1", "src/application.yml", null, 2),
+				Samples.source("3", "a", "R1", extraFile == null ? "src/Sample.java" : extraFile, null, 1)));
 		File groups = work.resolve("groups.json").toFile();
-		GroupDocument.write(groups, Map.of("groups", List.of(Map.of("id", "G0001", "ids", List.of("1", "2")))));
+		GroupDocument.write(groups, Map.of("groups", List.of(Map.of("id", "G0001", "ids", List.of("1", "2", "3")))));
 
 		Map<String, Object> verdict = new LinkedHashMap<String, Object>();
 		verdict.put("id", "G0001");

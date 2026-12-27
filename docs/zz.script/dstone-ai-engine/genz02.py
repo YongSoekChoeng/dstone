@@ -12,20 +12,49 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import genz02_text as X
+import genz02_detail as DET
 
 ROOT = '/app/dstone/dstone-ai-engine'
 DOCS = '/app/dstone/docs/05.dstone-ai-engine'
 OUT = DOCS + '/Z02.dstone-ai-engine-finding-remediation-workflow.html'
 DEFS_OUT = DOCS + '/assets/remediation-agent-defs.js'
 BASE = open(DOCS + '/Z01.dstone-ai-engine-sm-workflow.html', encoding='utf-8').read()
+# Z01 틀의 문서 목록이 옛 이름이거나 Z01·Z02 항목이 빠져 있을 수 있어, 목록을 이 문서가 기대하는 모양으로 맞춘다
+BASE = re.sub(r'<li><a href="12\.dstone-ai-engine-sm-workflow\.html">[^<]*</a></li>\s*', '', BASE)
+if 'href="Z02.dstone-ai-engine-finding-remediation-workflow.html"' not in BASE:
+    BASE = BASE.replace('<li><a href="14.class-method-reference.html">14 클래스·메소드 사전</a></li>',
+                        '<li><a href="14.class-method-reference.html">14 클래스·메소드 사전</a></li>\n'
+                        '<li><a href="Z01.dstone-ai-engine-sm-workflow.html">Z01 sm-workflow 개발자 가이드</a></li>\n'
+                        '<li><a href="Z02.dstone-ai-engine-finding-remediation-workflow.html">Z02 finding-remediation-workflow 개발자 가이드</a></li>')
 WF = yaml.safe_load(open(ROOT + '/conf/definitions/workflows/remediation/finding-remediation-workflow.yml', encoding='utf-8'))
 STEPS = {s['id']: s for s in WF['steps']}
 esc = lambda s: html.escape(str(s), quote=True)
 R = 'net.dstone.ai.runtime.'
 
 
+def step_label(i):
+    return '「%s」' % re.sub(r'^\d+(?:-\d+)?-', '', STEPS[i]['name'])
+
+
 def md(s):
+    # {stepNN}과 옛 글의 'NN번'은 번호 대신 step 이름으로 바꾼다(번호만으로는 뜻을 알 수 없다)
+    s = re.sub(r'\{(step\d+)\}', lambda m: step_label(m.group(1)), s)
+    s = re.sub(r'(?<![\d.])(\d{2})번', lambda m: step_label('step' + m.group(1)) if ('step' + m.group(1)) in STEPS else m.group(0), s)
     return re.sub(r'`([^`]*)`', lambda m: '<code>%s</code>' % m.group(1), s.replace('<', '&lt;').replace('>', '&gt;'))
+
+
+def detail(i):
+    d = DET.D[i]
+    o = ['<div class="det">']
+    for key, title, tag in (('inp', '받는 것', 'ul'), ('do', '하는 일(차례대로)', 'ol'), ('out', '남기는 것', 'ul'), ('stop', '막히면 · 갈림길', 'ul')):
+        if d.get(key):
+            o.append('<div class="dsec"><b>%s</b><%s>%s</%s></div>' % (title, tag, ''.join('<li>%s</li>' % md(x) for x in d[key]), tag))
+    if d.get('ex'):
+        o.append('<div class="dex"><b>예</b> %s</div>' % md(d['ex']))
+    if d.get('tip'):
+        o.append('<div class="dtip"><b>알아 둘 점</b> %s</div>' % md(d['tip']))
+    o.append('</div>')
+    return ''.join(o)
 
 
 # ---------------------------------------------------------------- Tool, Agent 자료
@@ -51,6 +80,8 @@ if sorted(placed) != sorted(STEPS) or len(placed) != len(set(placed)):
 for i in STEPS:
     if i not in X.T:
         sys.exit('설명이 없는 step: %s %s' % (i, STEPS[i]['name']))
+    if i not in DET.D:
+        sys.exit('자세한 설명이 없는 step: %s %s' % (i, STEPS[i]['name']))
 SEC_OF = {i: n + 1 for n, g in enumerate(GROUPS) for i in g['steps']}
 SIDE = {'step75', 'step66'}
 
@@ -164,14 +195,12 @@ def card(i):
     what, more, why = X.T[i]
     tgt = s.get('tool') or s.get('agent') or ''
     k = kind(i)
-    q = esc(('%s %s %s %s' % (i, s['name'], tgt, re.sub(r'<[^>]+>', '', md(what)))).lower())
+    q = esc(('%s %s %s %s %s' % (i, s['name'], tgt, re.sub(r'<[^>]+>', '', md(what)), re.sub(r'<[^>]+>', '', detail(i)))).lower())
     o = ['<div class="card k-%s" id="%s" data-q="%s">' % (k, i, q),
          '<div class="ch"><span class="badge k-%s">%s</span><span class="sid">%s</span><span class="sname">%s</span><span class="tgt">%s</span></div>' % (k, 'TOOL·분기' if k == 'ROUTE' else k, i, esc(s['name']), tgt),
          '<div class="what">%s</div>' % md(what)]
-    if more:
-        o.append('<ul class="more">%s</ul>' % ''.join('<li>%s</li>' % md(x) for x in more))
-    if why:
-        o.append('<div class="why">💡 %s</div>' % md(why))
+    # 더 읽을 것(more)·왜(why)는 자세한 설명(detail)에 모두 풀어 썼으므로 카드에는 싣지 않는다
+    o.append(detail(i))
     if meta(s):
         o.append(meta(s))
     if FROM.get(i):
@@ -308,7 +337,7 @@ def tab1():
         ('1.0.0', '1단계 완성. 점검 결과 변환, 사실·합치기·묶기, 묶음 판정과 승인, 예외 설정, 라이브러리 버전, 공통 부품, 레시피(Java), 컴파일·재점검, 보고서, 판정 저장.'),
         ('1.1.0', '라이브러리 버전 올림 보류(답하지 않은 결정, 동작 변화), 배포된 해결 버전 확인, 처음 보는 형식의 변환 규칙 Agent, 개별 수정, 확인 명령.'),
         ('1.1.1', '레시피가 못 고친 위치를 보고서에 "못 고친 곳"으로 표시(`failedAt`).'),
-        ('1.1.2', '저장한 판정을 다음 실행이 다시 읽음(12번 `storeDir`). 보고서 "남은 일"에 레시피로 고칠 수 없는 묶음, 못 고친 곳, 버전을 올리지 않은 라이브러리까지 모두 표시.'),
+        ('1.1.2', '저장한 판정을 다음 실행이 다시 읽음(「정책·지난 판정 적용」이 `storeDir`을 읽음). 보고서 "남은 일"에 레시피로 고칠 수 없는 묶음, 못 고친 곳, 버전을 올리지 않은 라이브러리까지 모두 표시.'),
         ('1.2.0', '스크립트 언어(JS·TS·Vue) 레시피, 검출 3곳 미만인 기계적 변환을 개별 판단으로 바꾸는 `rewrite`, 해결 버전을 모르는 라이브러리는 사람 조치, 변환 규칙의 심각도 숫자 범위.')])
     return '''<!-- 한눈에 보기 -->
 <main class="tab on" id="t1">
@@ -476,7 +505,7 @@ def tab3():
     engine = re.search(r'<div class="box">\s*<h3>2\. 대기열과 실행.*?</div>\s*</div>\s*(?=<div class="box">)', BASE, re.S)
     parts = re.findall(r'<div class="box">\s*<h3>[234]\. .*?</div>(?=\s*<div class="box">|\s*</div>\s*<div class="box">)', BASE[BASE.index('<main class="tab" id="t3">'):], re.S)
     mid = ''.join(parts)
-    mid = mid.replace('(sm-workflow는 100)', '(이 Workflow는 200)').replace('<h3>3. step 루프', '<h3>2. step 루프').replace('<h3>2. 대기열', '<h3>1. 대기열').replace('<h3>4. step 종류별', '<h3>3. step 종류별')
+    mid = re.sub(r'\(sm-workflow는 \d+\)', '(이 Workflow는 200)', mid).replace('<h3>3. step 루프', '<h3>2. step 루프').replace('<h3>2. 대기열', '<h3>1. 대기열').replace('<h3>4. step 종류별', '<h3>3. step 종류별')
     if 'sm-workflow' in mid or 'SM' in mid:
         sys.exit('엔진 설명에 SM 낱말이 남았다: %s' % re.findall(r'.{30}(?:sm-workflow|SM).{30}', mid)[:3])
     return '''<main class="tab" id="t3">
@@ -522,9 +551,9 @@ def tab4():
     ]
     tb = ''.join('<tr><td style="white-space:nowrap">%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % (a, b, c, md(d)) for a, b, c, d in rows)
     alt = ''.join('<tr><td>%s</td><td>%s</td></tr>' % (md(a), md(b)) for a, b in [
-        ('기준선 오류 비율이 한도를 넘었다면', '`lowTrust`로 신뢰도 낮음 승인(04)을 받는다. `계속`을 고르면 재점검 숫자가 부정확할 수 있음을 알고 진행한다.'),
-        ('점검 결과가 처음 보는 형식이었다면', '05번이 `unknown`으로 06번에서 규칙 초안을 쓰고, 시험(06-2)을 거쳐 승인(07)을 받은 뒤 05번으로 돌아와 이번에는 아는 형식으로 변환한다.'),
-        ('판정 검사(15)에서 필수 칸이 비었다면', '같은 Agent가 걸린 묶음만 한 번 다시 답한다. 그래도 걸리면 FAIL이다.'),
+        ('기준선 오류 비율이 한도를 넘었다면', '`lowTrust`로 「신뢰도 낮음 승인」에서 사람이 정한다. `계속`을 고르면 재점검 숫자가 부정확할 수 있음을 알고 진행한다.'),
+        ('점검 결과가 처음 보는 형식이었다면', '「결과 형식 알아보기」가 `unknown`을 내면 「새 형식 변환 규칙 초안」에서 규칙 초안을 쓰고, 「변환 규칙 시험」을 거쳐 「변환 규칙 승인」을 받은 뒤 「결과 형식 알아보기」로 돌아와 이번에는 아는 형식으로 변환한다.'),
+        ('「판정 확인」에서 필수 칸이 비었다면', '같은 Agent가 걸린 묶음만 한 번 다시 답한다. 그래도 걸리면 FAIL이다.'),
         ('승인에서 `다시 판정`을 골랐다면', '의견을 `instruction`·`history`로 넘겨 모든 묶음을 다시 판정한다.'),
         ('레시피 표본이 통과하지 못했다면', '레시피 Agent가 한 번 고친 뒤 표본을 다시 만든다. 그래도 걸리면 전체 적용을 건너뛰고 보고서에 "표본 확인" 사유가 남는다.'),
         ('레시피가 동작 변화(`behaviorChange`)로 표시되었다면', '표본까지만 하고 전체에는 적용하지 않는다. 보고서 "남은 일"에 올라가고 사람이 결정한다.'),
@@ -575,6 +604,7 @@ def build():
                     % (WF['version'], len(STEPS), count('TOOL'), ROUTES, count('AGENT'), len(AGENTS), count('APPROVAL'), len(GROUPS)), header, count=1, flags=re.S)
     tail = BASE[BASE.index('<div id="pop"'):]
     tail = tail.replace('assets/sm-agent-defs.js', 'assets/remediation-agent-defs.js').replace('window.SM_AGENT_DEFS', 'window.AGENT_DEFS')
+    head = head.replace('</style>', '.det{margin:8px 0;font-size:13px;color:#1f2937}\n.det .dsec{margin:8px 0}\n.det .dsec>b{display:block;font-size:12px;color:#1d4ed8;border-bottom:1px solid #dbeafe;margin-bottom:3px;padding-bottom:1px}\n.det ul,.det ol{margin:3px 0;padding-left:20px}\n.det li{margin:3px 0;line-height:1.55}\n.det .dex{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:5px 9px;margin:6px 0;white-space:pre-wrap;line-height:1.55}\n.det .dtip{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:5px 9px;margin:6px 0;line-height:1.55}\n.det .dex>b,.det .dtip>b{margin-right:6px}\n' + '</style>', 1)
     out = head + header + '\n\n' + tab1() + tab2() + tab5() + tab6() + tab3() + tab4() + tail
     for bad in ('sm-workflow', 'SM 화면', 'step183'):
         if bad in out.replace('Z01 sm-workflow 개발자 가이드', '').replace('Z01.dstone-ai-engine-sm-workflow.html', ''):
