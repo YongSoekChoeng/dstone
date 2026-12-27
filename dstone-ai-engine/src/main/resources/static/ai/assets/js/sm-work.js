@@ -327,8 +327,24 @@
 				var architect = userSelect("sm-architect", options.architects, request.architectId);
 				var developer = userSelect("sm-developer", options.developers, request.developerId);
 				var begin = button("설계 시작", function () {
-					Sm.confirmBox("설계 시작", ["확정한 요청서로 설계를 처음부터 실행합니다.",
-						"결정은 설계자(" + (architect.selectedOptions[0] ? architect.selectedOptions[0].text : "-") + ")와 개발자(" + (developer.selectedOptions[0] ? developer.selectedOptions[0].text : "-") + ")가 합니다."], "설계 시작").then(function (ok) {
+					var lines = ["확정한 요청서로 설계를 처음부터 실행합니다.",
+						"결정은 설계자(" + (architect.selectedOptions[0] ? architect.selectedOptions[0].text : "-") + ")와 개발자(" + (developer.selectedOptions[0] ? developer.selectedOptions[0].text : "-") + ")가 합니다."];
+					// 도우미가 분석 문서에 고칠 것이 있다고 했는데 아직 그대로면 먼저 보여 준다. 설계를 시작하면 검토용 실행이 끝나고
+					// 지금 문서가 그대로 설계로 넘어가서, 도우미와 확인한 사실이 사라진다(REQ-20261228-001)
+					Sm.api("GET", Sm.requestPath(requestId, "/assist")).then(function (assist) {
+						return assist && assist.openFixes ? assist.openFixes : [];
+					}, function () {
+						return [];
+					}).then(function (fixes) {
+						if (fixes.length) {
+							lines = [el("div", { "class": "sm-warn" }, [
+								el("p", { text: "도우미가 분석 문서에서 고칠 것이 있다고 했는데, 문서가 아직 그대로입니다." }),
+								el("ul", {}, fixes.map(function (fix) { return el("li", { text: fix }); })),
+								el("p", { text: "지금 설계를 시작하면 검토용 분석이 끝나고 이 문서가 그대로 설계로 넘어갑니다. 먼저 [분석 문서 고치기]에서 [요구사항 수정]으로 고치기를 권합니다."
+									+ " 고치지 않고 시작하면 설계자에게 이 내용을 따로 알려 주세요." })])].concat(lines);
+						}
+						return Sm.confirmBox("설계 시작", lines, fixes.length ? "고치지 않고 설계 시작" : "설계 시작", fixes.length > 0);
+					}).then(function (ok) {
 						if (ok) {
 							act("/main-run", { architectId: architect.value, developerId: developer.value }, "설계를 시작했습니다.", begin);
 						}

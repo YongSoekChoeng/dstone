@@ -488,6 +488,18 @@
       "x" : 3182,
       "y" : 288
     },
+    "step261" : {
+      "x" : 3440,
+      "y" : 116
+    },
+    "step262" : {
+      "x" : 3440,
+      "y" : 202
+    },
+    "step263" : {
+      "x" : 3440,
+      "y" : 460
+    },
     "step162" : {
       "x" : 3182,
       "y" : 374
@@ -3266,7 +3278,7 @@
   }, {
     "title" : "[개발자] 실패 처리·변경 검토",
     "color" : "blue",
-    "steps" : [ "step36", "step30", "step73", "step74", "step75", "step76", "step77", "step34", "step215", "step216", "step162" ]
+    "steps" : [ "step36", "step30", "step73", "step74", "step75", "step76", "step77", "step261", "step262", "step34", "step263", "step215", "step216", "step162" ]
   }, {
     "title" : "[개발자] 개발완료 승인",
     "color" : "blue",

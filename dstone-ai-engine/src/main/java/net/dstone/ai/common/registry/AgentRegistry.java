@@ -58,6 +58,7 @@ import net.dstone.common.utils.StringUtil;
  *   execution.toolPrerequisites의 이름이 tools.allowed에 없음
  *   execution.preTools의 Tool이 등록되지 않았거나 LLM에게 줄 수 없음, visible이 false가 아닌데 tools.allowed에 없음, with가 input 말고 다른 것을 읽음
  *   execution.requiredWrites가 ${input.…} 표현식이 아니거나, 그 경로가 Agent input에 없음
+ *   execution.writeScope의 path·files가 ${input.…} 표현식이 아니거나, files를 폴더가 아닌 path에 적음
  *   subAgents의 id가 없는 Agent임                            부모를 쓸 수 있는 caller가 Sub Agent는 쓸 수 없음
  *   Sub Agent가 자기 subAgents를 가짐(깊이는 한 단계뿐)
  *   Sub Agent에 description이 없음
@@ -147,6 +148,7 @@ public class AgentRegistry extends BaseObject {
 			this.checkRequiredTools(definition, registeredTools);
 			this.checkToolPrerequisites(definition, registeredTools);
 			this.checkRequiredWrites(definition);
+			this.checkWriteScope(definition);
 			this.checkPreTools(definition, registeredTools);
 			this.checkSubAgents(definition, resolved, registeredTools);
 			this.checkSkills(definition, skills, registeredTools, emptyFolders);
@@ -429,6 +431,52 @@ public class AgentRegistry extends BaseObject {
 				if (problem != null) {
 					throw new IllegalStateException(where + "의 '" + entry + "' - " + problem);
 				}
+			}
+		}
+	}
+
+	/**
+	 * <pre>
+	 * execution.writeScope(써도 되는 곳)를 검사합니다. path는 꼭 적고, path와 files 모두 이 Agent의 input만 읽는 표현식이어야 합니다.
+	 * files는 폴더(path가 /로 끝남)에만 적습니다. 틀린 채로 두면 써야 할 곳까지 막히거나 막으려던 곳이 열리므로 기동할 때 실패시킵니다.
+	 * </pre>
+	 *
+	 * @param definition 검사할 Agent 정의
+	 */
+	private void checkWriteScope(AgentDefinition definition) {
+		String where = "agent[" + definition.id() + "]의 execution.writeScope";
+		for (AgentDefinition.WriteScopeEntry entry : definition.writeScope()) {
+			if (entry == null || entry.path() == null || entry.path().isBlank()) {
+				throw new IllegalStateException(where + " - 항목마다 path를 적습니다. 예: {path: ${input.base_dir}/out/}");
+			}
+			this.checkInputExpression(definition, where, entry.path());
+			if (entry.files() != null && !entry.files().isBlank()) {
+				if (!entry.path().trim().endsWith("/")) {
+					throw new IllegalStateException(where + "의 '" + entry.path() + "' - files는 폴더(path가 /로 끝남)에만 적습니다.");
+				}
+				this.checkInputExpression(definition, where, entry.files());
+			}
+		}
+	}
+
+	/** 표현식이 하나 이상 있고 모두 이 Agent의 input 안을 가리키는지 봅니다. */
+	private void checkInputExpression(AgentDefinition definition, String where, String entry) {
+		List<ContextResolver.Reference> references;
+		try {
+			references = ContextResolver.references(entry);
+		} catch (RuntimeException e) {
+			throw new IllegalStateException(where + "의 '" + entry + "' - " + e.getMessage());
+		}
+		if (references.isEmpty()) {
+			throw new IllegalStateException(where + "의 '" + entry + "' - 입력을 가리키는 표현식으로 적습니다. 예: ${input.base_dir}/out/");
+		}
+		for (ContextResolver.Reference reference : references) {
+			if (!"input".equals(reference.root())) {
+				throw new IllegalStateException(where + "의 '" + entry + "' - 이 Agent가 받은 input만 읽을 수 있습니다(" + reference.text() + ").");
+			}
+			String problem = JsonSchemaUtil.checkPath(definition.inputSchema(), "input", reference.path());
+			if (problem != null) {
+				throw new IllegalStateException(where + "의 '" + entry + "' - " + problem);
 			}
 		}
 	}

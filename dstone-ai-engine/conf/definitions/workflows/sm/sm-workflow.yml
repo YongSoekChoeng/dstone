@@ -2,6 +2,13 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.47.0(2026-12-28): 틀린 목표를 받은 자동 수정이 상한까지 도는 고리를 끊는다(REQ-20261228-001: 화면에 들어올 수 없는 사용자의 동작을 기대한 FAIL을 맞추려고
+#   자동 수정이 로그인 공통 코드를 열며 97라운드, 18분을 돌았다).
+#   - 자동 수정은 태스크아이템에 적힌 파일만 고친다(step261·262 → sm-auto-fix-agent 3.2.0의 execution.writeScope). 그 밖에 쓰는 호출은 엔진이 막고,
+#     범위 밖 시도가 거듭되면 그 호출을 끝내 사람에게 보낸다(onFailure step131 → step19).
+#   - 자동 수정이 사람에게 넘긴 FAIL(handOver)은 쌓아 두고(step263) 다음 회차의 자동 수정 대상에서 뺀다(step240). 다시 개발하면 비운다(step16).
+#   - 검증이 요구가 지금 시스템과 맞지 않는다고 본 FAIL(designChange 요구확인, sm-verifier-agent 4.12.0)도 자동 수정에 보내지 않는다.
+#   셋 모두 개발완료 승인 화면의 같은 알림(step241)에 보인다. 자동 수정이 풀지 못한 것(autoFix.unresolved)도 그 화면에 보인다.
 # 4.46.0(2026-12-28): 줄 실행이 '앞 단계 빠짐'(sm-scenario-line-agent 1.10.0 blockedBy)으로 막힌 줄을 내면 순서표를 한 번 고쳐 다시 돈다(12-7~12-18, step249~260).
 #   쓰기 Agent가 막힌 줄과 까닭을 받아 빠진 조작을 넣고, 번호·준비 줄 행동 ID·모양·행동 ID 확인을 거쳐 원본과 문서를 다시 쓴 뒤, 테스트 서버를 내려 시험 데이터를
 #   되돌리고 처음부터 다시 실행한다. 고치기는 결정마다 한 번이다. 지금까지는 막힌 줄의 행동을 검증 Agent가 행동마다 바퀴마다 흐름을 직접 돌며 떠맡아,
@@ -328,7 +335,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.46.0
+version: 4.47.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2474,6 +2481,8 @@ steps:
     clear:
       - verificationAll
       - verifyGaps
+      # 다시 개발하면 자동 수정이 사람에게 넘긴 실패도 새로 봅니다(step263)
+      - handOversAll
       # 개발을 다시 하면 다음 검증은 모두 확인합니다(step243)
       - fixChanges
     next: step244
@@ -2542,7 +2551,7 @@ steps:
       links:
         테스트 서버(마지막으로 반영한 코드): ${state.serverCheck.url:}
       notes:
-        설계 원본을 바꿔야 요구 명세의 기준을 맞출 수 있는 것(자동 수정하지 않았습니다. 설계를 바꿀지 정해 [설계 수정]이나 [요구사항 수정]을 고르거나, 의견을 적어 재개발하세요. 자세한 것은 동작 검증 결과 문서에): ${state.designConflicts.notices:}
+        설계 원본을 바꿔야 요구 명세의 기준을 맞출 수 있는 것, 요구가 지금 시스템과 맞지 않는 것(자동 수정하지 않았습니다. 설계나 요구를 바꿀지 정해 [설계 수정]이나 [요구사항 수정]을 고르거나, 의견을 적어 재개발하세요. 요구가 맞지 않으면 [요구사항 수정]에서 그 기준을 빼거나 고치세요. 자세한 것은 동작 검증 결과 문서에): ${state.designConflicts.notices:}
         전에 하지 않던 처리를 하거나, 하던 처리를 하지 않거나, 새 코드가 기존 처리의 일을 빠뜨린 경우(그래도 되는지 확인하고, 아니면 재개발): ${state.sideEffectScope:}
         요청에 없는데 처리 내용이 달라진 경우: ${state.sideEffectContent:}
         요청하지 않은 동작 변화를 확인하지 못했습니다(사유): ${state.sideEffectError:}
@@ -2562,6 +2571,7 @@ steps:
         마지막 개발이 반영하지 않은 지시: ${state.develop.notApplied:}
         개발할 때 확인하지 못한 것(뒤의 검증 전에 적은 글): ${state.develop.unresolved:}
         가장 최근의 자동 수정이 고친 것: ${state.autoFix.changes:}
+        자동 수정이 풀지 못한 것: ${state.autoFix.unresolved:}
       deliverable:
         dir: ${input}/${state.now}/dev-resources
         deleteList: ${input}/${state.now}/dev-resources/_delete-files.txt
@@ -3152,9 +3162,37 @@ steps:
       value: ${state.serverCheck.cause:}
       expected: code
     routes:
-      "true": step34
+      "true": step261
       "false": step19
     onFailure: step19
+
+  # 자동 수정이 고쳐도 되는 파일은 태스크아이템에 적힌 파일뿐입니다(4.47.0). 엔진이 그 밖에 쓰는 호출을 막습니다(sm-auto-fix-agent의 execution.writeScope).
+  # 맡은 파일 밖을 고쳐야만 풀리는 실패는 설계를 바꿀 일이라 사람이 정합니다. 목록을 읽지 못하면 빈 목록이라 코드는 고치지 못하고 사람에게 갑니다.
+  - id: step261
+    name: 15-12-태스크아이템 원본 읽기(자동 수정 범위)
+    type: TOOL
+    tool: readJson
+    clear:
+      - taskitemsData
+      - autoFixFiles
+    with:
+      filePath: ${input}/${state.now}/03-2.taskitems.json
+    save: taskitemsData
+    next: step262
+    onFailure: step34
+
+  - id: step262
+    name: 15-13-자동 수정이 고칠 수 있는 파일 모으기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.taskitemsData.items:}
+          pick: files
+          spread: true
+    save: autoFixFiles
+    next: step34
+    onFailure: step34
 
   - id: step34
     name: 15-8-자동 수정
@@ -3178,9 +3216,24 @@ steps:
       verification: ${state.fixTargets}
       history: ${decisions:}
       recent_changes: ${state.workChanges.diff:}
+      write_files: ${state.autoFixFiles:}
     save: autoFix
-    next: step215
+    next: step263
     onFailure: step131
+
+  # 자동 수정이 사람에게 넘긴 실패(handOver)를 쌓아 둡니다(4.47.0). 다음 회차의 자동 수정 대상 고르기(step240)가 이것을 빼서,
+  # 고칠 수 없다고 판단한 같은 실패로 검증과 자동 수정을 다시 돌지 않습니다. 개발 폴더를 새로 만들면(step16) 비웁니다.
+  - id: step263
+    name: 15-14-사람에게 넘긴 실패 쌓기
+    type: TOOL
+    tool: mergeByKey
+    with:
+      previous: ${state.handOversAll:}
+      current: ${state.autoFix.handOver:}
+      key: id
+    save: handOversAll
+    next: step215
+    onFailure: step215
 
   - id: step215
     name: 15-9-자동 수정 뒤 DDL 문서 그리기
@@ -3912,6 +3965,11 @@ steps:
         result: FAIL
       whereNot:
         designChange: 필요
+      # 요구가 지금 시스템과 맞지 않는 실패(요구확인)와 자동 수정이 이미 사람에게 넘긴 실패는 보내지 않습니다(step263, 4.47.0)
+      notIn:
+        id: ${state.handOversAll:}
+        designChange: [ 요구확인 ]
+      notInField: id
     save: fixTargets
     next: step241
     onFailure: step241
@@ -3931,6 +3989,21 @@ steps:
           label: id
           message: 설계 원본을 바꿔야 기준을 맞출 수 있음
           notice: true
+        # 기준이 가정한 상황이 지금 시스템에서 일어나지 않는 실패(4.47.0, sm-verifier-agent 4.12.0)
+        - rule: none
+          list: ${state.verificationAll:}
+          where:
+            result: FAIL
+            designChange: 요구확인
+          label: id
+          message: 요구가 지금 시스템과 맞지 않음(기준이 가정한 사용자나 상태를 시스템이 만들지 않음. 근거는 동작 검증 결과 문서)
+          notice: true
+        # 자동 수정이 맡은 파일 밖을 고쳐야 하거나 요구가 지금 시스템과 맞지 않는다고 넘긴 실패(step263, 4.47.0)
+        - rule: none
+          list: ${state.handOversAll:}
+          label: id
+          message: 자동 수정이 사람에게 넘김(맡은 파일 밖을 고쳐야 하거나 요구가 지금 시스템과 맞지 않음. 까닭은 아래 '자동 수정이 풀지 못한 것')
+          notice: true
     save: designConflicts
     next: step36
     onFailure: step36
@@ -3945,7 +4018,7 @@ steps:
       field: result
       expected: FAIL
     routes:
-      "true": step34
+      "true": step261
       "false": step19
     onFailure: step19
 
@@ -5157,6 +5230,9 @@ state:
   verifyItems: verifyTargets에 항목마다 자기 자료를 붙인 것({id, target, previous, line_results, prepared, applied}, step239). 다시 검증이면 step243이 고친 파일에 걸린 것만 남긴다
   engineRecheck: 확인 명세로 지난 PASS를 다시 확인한 결과({items, results, summary}, step245). items는 step35가 돌 항목, results는 엔진이 낸 PASS. 없으면 step35는 verifyItems를 돈다
   autoFix: 자동 수정(step34)이 돌려준 답
+  taskitemsData: 자동 수정 범위를 정하려고 읽은 태스크아이템 원본(step261)
+  autoFixFiles: 자동 수정이 고쳐도 되는 파일(태스크아이템 items의 files를 이은 것, source_dir 기준 상대경로, step262)
+  handOversAll: 자동 수정이 사람에게 넘긴 실패({id, reason})를 쌓은 것(step263). 다음 자동 수정 대상에서 빠진다(step240). 다시 개발하면 비운다(step16)
   verificationRecords: 검증 Agent가 확인할 때마다 적어 둔 결과(step163, takeRecords)
   reviewTargets: 이번 회차에 PASS로 판정된 기준(step169. 지난 회차에서 넘어온 PASS는 뺌)
   reviewWrites: 테스트 서버 DB에 지금 남아 있는 재료 문장(step170, testServerWrites)
@@ -5230,7 +5306,7 @@ state:
   verificationStats: 검증 결과 개수({total, by}, step191)
   verificationFails: 문서 앞에 보일 FAIL 기준(step192)
   fixTargets: 자동 수정에 보낼 FAIL(step240). 설계 원본을 그대로 두고 코드만 고치면 되거나 가르지 못한 것
-  designConflicts: 설계 원본을 바꿔야 기준을 맞출 수 있는 FAIL(step241, checkData의 notices). 개발완료 승인 화면에 보인다
+  designConflicts: 설계 원본을 바꿔야 기준을 맞출 수 있는 FAIL과 자동 수정이 사람에게 넘긴 FAIL(step241, checkData의 notices). 개발완료 승인 화면에 보인다
   verificationUnchecked: 문서 앞에 보일 확인 안 된 기준(BLOCKED와 코드만 읽고 판정한 것, step193)
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)

@@ -46,7 +46,7 @@ public class PreToolsTest extends WorkflowTestBase {
 	private AgentDefinition agent(List<String> allowed, Boolean visible, Map<String, List<String>> prerequisites, Map<String, Object> with) {
 		AgentDefinition base = this.agentRegistry.find("sample-basic-echo-agent");
 		AgentDefinition.PreTool preTool = new AgentDefinition.PreTool("readFileTail", with, visible);
-		AgentDefinition.Execution execution = new AgentDefinition.Execution(null, null, null, null, null, null, prerequisites, null, null, List.of(preTool), null);
+		AgentDefinition.Execution execution = new AgentDefinition.Execution(null, null, null, null, null, null, prerequisites, null, null, List.of(preTool), null, null);
 		return new AgentDefinition(base.id(), base.version(), base.role(), base.description(), base.model(), base.prompt(), base.input(), base.output(),
 			new AgentDefinition.Tools(allowed), base.skills(), base.subAgents(), base.allowedCallers(), execution);
 	}

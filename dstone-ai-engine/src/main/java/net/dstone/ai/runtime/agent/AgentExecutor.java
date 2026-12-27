@@ -63,6 +63,7 @@ import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.runtime.prompt.EnginePrompt;
 import net.dstone.ai.runtime.tool.StepRef;
 import net.dstone.ai.runtime.workflow.snapshot.StepSnapshotRecorder;
+import net.dstone.ai.runtime.replay.ReplayGate;
 import net.dstone.ai.runtime.workflow.file.FileAccessRule;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.utils.StringUtil;
@@ -167,6 +168,8 @@ public class AgentExecutor extends BaseObject {
 	private ExecutionMetrics executionMetrics;
 	@Autowired
 	private Environment environment;
+	@Autowired
+	private ReplayGate replayGate;
 
 	/** 백그라운드로 맡긴 Sub Agent 일을 돌리는 스레드 풀입니다. 처음 쓸 때 만듭니다(백그라운드를 쓰는 Agent가 없으면 만들지 않습니다). */
 	private ExecutorService backgroundPool;
@@ -905,7 +908,10 @@ public class AgentExecutor extends BaseObject {
 			budget.track(usedCalls, maxCalls);
 		}
 		GuardCounter guardCounter = new GuardCounter(this.executionMetrics, stepRef, agent.id());
-		List<ToolCallback> budgetedTools = this.budgeted(agent, tools, succeededTools, writtenPaths, readHistory, repeatTracker, usedCalls, maxCalls, guardCounter);
+		// 써도 되는 곳(execution.writeScope)을 이번 input으로 풉니다. 적지 않은 Agent는 null이라 막지 않습니다.
+		WriteScope writeScope = WriteScope.of(agent.writeScope(), input);
+		AtomicInteger scopeRefusals = new AtomicInteger();
+		List<ToolCallback> budgetedTools = this.budgeted(agent, tools, succeededTools, writtenPaths, readHistory, repeatTracker, usedCalls, maxCalls, guardCounter, writeScope, scopeRefusals);
 		Set<String> budgetedNames = new HashSet<String>();
 		for (ToolCallback budgetedTool : budgetedTools) {
 			budgetedNames.add(budgetedTool.getToolDefinition().name());
@@ -919,7 +925,7 @@ public class AgentExecutor extends BaseObject {
 			for (AgentDefinition.PreTool preTool : agent.preTools()) {
 				if (!preTool.shownToAgent() && !callable.containsKey(preTool.tool())) {
 					List<ToolCallback> hidden = this.configTool.toolCallbacks(caller, List.of(preTool.tool()));
-					for (ToolCallback wrapped : this.budgeted(agent, hidden, succeededTools, writtenPaths, readHistory, repeatTracker, usedCalls, maxCalls, guardCounter)) {
+					for (ToolCallback wrapped : this.budgeted(agent, hidden, succeededTools, writtenPaths, readHistory, repeatTracker, usedCalls, maxCalls, guardCounter, writeScope, scopeRefusals)) {
 						callable.put(wrapped.getToolDefinition().name(), wrapped);
 					}
 				}
@@ -1274,9 +1280,11 @@ public class AgentExecutor extends BaseObject {
 	 * @param used           지금까지 부른 횟수. 여기서 감싼 Tool들과 RedundantToolCallAdvisor가 함께 봅니다
 	 * @param maxCalls       부를 수 있는 횟수(maxToolCalls())
 	 * @param counter        가드가 막을 때 실행 지표에 세는 도구
+	 * @param writeScope     써도 되는 곳(execution.writeScope). 없으면 null이고 막지 않습니다
+	 * @param scopeRefusals  범위 밖이라 막은 횟수. 이 호출의 Tool들이 함께 씁니다
 	 */
 	private List<ToolCallback> budgeted(AgentDefinition agent, List<ToolCallback> callbacks, Set<String> succeededTools, Set<String> writtenPaths, ReadHistory readHistory,
-			RepeatCallGuardCallback.Tracker repeatTracker, AtomicInteger used, int maxCalls, GuardCounter counter) {
+			RepeatCallGuardCallback.Tracker repeatTracker, AtomicInteger used, int maxCalls, GuardCounter counter, WriteScope writeScope, AtomicInteger scopeRefusals) {
 		// 꼭 해야 하는 Tool(requiredTools)을 아직 못 했으면 마지막 몇 번은 그 Tool 몫으로 남겨 둡니다(ToolCallBudgetCallback).
 		AtomicInteger reserveRefusals = new AtomicInteger();
 		// 같은 Tool을 같은 인자로 다시 불러 또 실패할 호출을 막는 기억입니다(RepeatFailureGuardCallback). 이 호출의 Tool들이 함께 씁니다.
@@ -1288,6 +1296,11 @@ public class AgentExecutor extends BaseObject {
 		for (ToolCallback callback : callbacks) {
 			// 다시 읽기 막기는 횟수 세기보다 안쪽에 둡니다. 막은 호출도 한 번으로 셉니다.
 			ToolCallback inner = readHistory == null ? callback : new RereadGuardCallback(callback, readHistory, agent.id()).counter(counter);
+			// 써도 되는 곳 밖에 쓰는 호출은 실행하지 않습니다. 막은 호출도 바깥의 횟수 세기에서 한 번으로 셉니다.
+			if (writeScope != null) {
+				String toolName = callback.getToolDefinition().name();
+				inner = new WriteScopeGuardCallback(inner, writeScope, this.replayGate.writeArgsOf(toolName), scopeRefusals, agent.id()).counter(counter);
+			}
 			// 같은 인자로 이미 실패한 호출은 실행하지 않습니다. 막은 호출도 바깥의 횟수 세기에서 한 번으로 셉니다.
 			inner = new RepeatFailureGuardCallback(inner, failures, agent.id()).counter(counter);
 			// 같은 호출·같은 결과가 연달아 나오면 안내하거나 중단합니다. 안쪽 포장지가 돌려준 같은 안내가 되풀이되는 것도 셉니다.

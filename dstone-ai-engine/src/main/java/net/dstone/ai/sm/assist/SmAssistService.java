@@ -84,6 +84,12 @@ public class SmAssistService extends BaseObject {
 
 	/** 현업요청 검토 화면에서 도우미를 부를 때의 단계 이름 */
 	public static final String STAGE_REQUEST = "request";
+
+	/** 현업요청 검토 장면의 요청서 문서 이름(파일이 아니라 지금 내용으로 만듭니다) */
+	private static final String REQUEST_DOCUMENT = "00.request.md";
+
+	/** 도우미가 한 번에 남기는 '분석 문서에서 고칠 것'의 최대 수 */
+	private static final int MAX_DOCUMENT_FIXES = 5;
 	/** 대화 기록에 남기는 단계 이름의 사람용 말 */
 	private static final Map<String, String> STAGE_NAMES = Map.of(STAGE_REQUEST, "현업요청 검토", "spec", "리뷰 불통과 처리",
 		"impact", "영향도 분석 승인", "design", "설계 승인", "develop", "개발 승인");
@@ -191,6 +197,9 @@ public class SmAssistService extends BaseObject {
 		view.put("canTalk", Boolean.valueOf(canTalk));
 		view.put("busy", Boolean.valueOf(this.busy.contains(requestId)));
 		view.put("editable", scene == null ? Collections.emptyList() : this.settings.assistEditable(scene.stage));
+		if (executionId == null) {
+			view.put("openFixes", scene == null ? Collections.emptyList() : openFixesOf(this.requestMessagesWithHashes(requestId), analysisHashesOf(scene)));
+		}
 		List<Map<String, Object>> messages = this.messages(requestId, executionId == null);
 		this.showNumbers(scene, messages);
 		view.put("messages", messages);
@@ -669,7 +678,13 @@ public class SmAssistService extends BaseObject {
 			if (!followups.isEmpty()) {
 				detail.put("followups", followups);
 			}
-			if (briefing) {
+			// 현업요청 검토 화면에서 분석 문서에 고칠 것이 있다고 본 것. [설계 시작] 확인 창이 고치지 않은 채 시작하지 않게 보여 줍니다(openFixes).
+			// 현업요청 검토의 말은 그때 문서가 무엇이었는지도 남겨, 그 뒤에 문서를 고쳤는지 가립니다.
+			boolean requestStage = STAGE_REQUEST.equals(scene.stage);
+			if (requestStage) {
+				detail.put("documentFixes", textsOf(answer.get("documentFixes"), MAX_DOCUMENT_FIXES, 400));
+			}
+			if (briefing || requestStage) {
 				detail.put("docHashes", docHashes);
 			}
 			this.save(scene, "assistant", briefing ? "briefing" : "chat", null, reply.length() == 0 ? "(답이 비어 있습니다)" : reply.toString(), detail,
@@ -689,6 +704,55 @@ public class SmAssistService extends BaseObject {
 	}
 
 	/** 답 아래에 단추로 보일 '이어서 물어볼 말' */
+	/** 목록 속 글만 앞뒤 공백을 지워 모읍니다. 빈 글은 빼고 max개까지, 글마다 cut자까지입니다. */
+	static List<String> textsOf(Object raw, int max, int cut) {
+		List<String> texts = new ArrayList<String>();
+		if (raw instanceof List<?> list) {
+			for (Object item : list) {
+				String text = SmContent.text(item).trim();
+				if (!text.isEmpty() && texts.size() < max) {
+					texts.add(SmContent.cut(text, cut));
+				}
+			}
+		}
+		return texts;
+	}
+
+	/**
+	 * <pre>
+	 * 현업요청 검토의 도우미가 분석 문서에서 고칠 것이 있다고 했는데 아직 문서가 그대로면 그 목록, 아니면 빈 목록입니다.
+	 * 도우미의 가장 최근 답만 봅니다(나중 답이 "고칠 것 없음"이면 빈 목록). 그 답 뒤로 분석 문서가 바뀌었으면 고친 것으로 봅니다.
+	 * [설계 시작]은 기다리던 검토용 실행을 끝내고 그때의 문서를 설계로 넘기므로, 고치지 않은 채 시작하면 도우미와 확인한 사실이 사라집니다.
+	 * 요청서(00.request.md)는 보지 않습니다. 확정 뒤에는 바뀌지 않고, 고칠 대상은 분석 문서입니다.
+	 * </pre>
+	 */
+	@SuppressWarnings("unchecked")
+	static List<String> openFixesOf(List<Map<String, Object>> messages, Map<String, String> currentHashes) {
+		for (int i = messages.size() - 1; i >= 0; i--) {
+			Map<String, Object> message = messages.get(i);
+			if (!"assistant".equals(message.get("role")) || "failed".equals(message.get("kind"))) {
+				continue;
+			}
+			Object detail = message.get("detail");
+			Map<String, Object> map = detail instanceof Map<?, ?> ? (Map<String, Object>) detail : Collections.<String, Object>emptyMap();
+			List<String> fixes = textsOf(map.get("documentFixes"), MAX_DOCUMENT_FIXES, 400);
+			if (fixes.isEmpty()) {
+				return fixes;
+			}
+			Object then = map.get("docHashes");
+			if (then instanceof Map<?, ?> thenHashes) {
+				for (Map.Entry<String, String> entry : currentHashes.entrySet()) {
+					Object before = thenHashes.get(entry.getKey());
+					if (before != null && !before.equals(entry.getValue())) {
+						return new ArrayList<String>();
+					}
+				}
+			}
+			return fixes;
+		}
+		return new ArrayList<String>();
+	}
+
 	private static List<String> followupsOf(Object raw) {
 		List<String> followups = new ArrayList<String>();
 		if (raw instanceof List<?> list) {
@@ -1133,7 +1197,7 @@ public class SmAssistService extends BaseObject {
 		}
 		// 요청서는 파일이 아니라 지금 내용으로 만듭니다(실행에 넘긴 뒤에 고쳤을 수 있습니다).
 		Doc request = new Doc();
-		request.name = "00.request.md";
+		request.name = REQUEST_DOCUMENT;
 		request.text = this.requestService.document(scene.request);
 		request.hash = sha256(request.text);
 		scene.docs.add(request);
@@ -1303,6 +1367,26 @@ public class SmAssistService extends BaseObject {
 			}
 		}
 		return result;
+	}
+
+	/** 현업요청 검토 화면의 말을 저장된 detail(docHashes 포함)을 풀어 돌려줍니다(openFixesOf용) */
+	private List<Map<String, Object>> requestMessagesWithHashes(String requestId) {
+		List<Map<String, Object>> messages = conversationOf(this.store.list("selectAssistMessageList", SmStore.params("requestId", requestId)), true);
+		for (Map<String, Object> message : messages) {
+			message.put("detail", this.mapOf(SmContent.text(message.get("detailJson"))));
+		}
+		return messages;
+	}
+
+	/** 장면의 분석 문서(요청서 빼고) 이름 → 지문 */
+	private static Map<String, String> analysisHashesOf(Scene scene) {
+		Map<String, String> hashes = new LinkedHashMap<String, String>();
+		for (Doc doc : scene.docs) {
+			if (!REQUEST_DOCUMENT.equals(doc.name)) {
+				hashes.put(doc.name, doc.hash);
+			}
+		}
+		return hashes;
 	}
 
 	/** 화면에 보낼 대화. 저장 형식(detailJson, docHash)은 풀어서 보냅니다 */

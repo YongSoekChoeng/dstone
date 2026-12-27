@@ -287,10 +287,28 @@ public record AgentDefinition(
 	 * @param carryReasoningChars 답 글 없이 Tool만 부른 라운드의 긴 생각에서 다음 라운드에 남길 끝부분 글자 수입니다. 0은 남기지 않습니다. 비워두면 엔진 공통값을 씁니다.
 	 * @param hiddenInputs    LLM에게 보내는 글에서 뺄 input 칸 이름입니다. 엔진이 미리 부르는 Tool에만 필요한 큰 값에 씁니다.
 	 * @param preTools        LLM을 처음 부르기 전에 엔진이 대신 부르는 Tool들입니다. 적은 순서대로 부르고 결과를 사용자 메시지에 붙입니다. 비워두면 부르지 않습니다.
+	 * @param writeScope      이 Agent가 파일을 써도 되는 곳입니다(WriteScopeEntry). 적으면 그 밖에 쓰는 Tool 호출은 실행하지 않습니다. 비워두면 막지 않습니다.
 	 */
 	public record Execution(Integer maxAttempts, Integer timeoutSeconds, String onInvalidOutput, Integer maxToolCalls, List<String> requiredTools,
 		List<String> requiredWrites, Map<String, List<String>> toolPrerequisites, Boolean salvage,
-		Integer carryReasoningChars, List<PreTool> preTools, List<String> hiddenInputs) {
+		Integer carryReasoningChars, List<PreTool> preTools, List<String> hiddenInputs, List<WriteScopeEntry> writeScope) {
+	}
+
+	/**
+	 * <pre>
+	 * execution.writeScope의 한 항목입니다. 맡은 범위 밖의 파일을 고치며 상한까지 도는 일을 엔진이 막으려고 둡니다(runtime.agent.WriteScope).
+	 * </pre>
+	 *
+	 * @param path  파일이나 폴더의 경로. 이 호출의 input만 읽는 표현식으로 적습니다(예: ${input.base_dir}/out/). /로 끝나면 폴더입니다.
+	 * @param files 폴더일 때만: 그 폴더 아래에서 써도 되는 상대경로 목록을 가리키는 표현식(예: ${input.files}). 목록 안의 목록은 펼칩니다.
+	 *              비우면 폴더 아래 전부를 허용합니다.
+	 */
+	public record WriteScopeEntry(String path, String files) {
+	}
+
+	/** 파일을 써도 되는 곳입니다(execution.writeScope). 적지 않았으면 빈 목록이고, 그때는 막지 않습니다. */
+	public List<WriteScopeEntry> writeScope() {
+		return this.execution == null || this.execution.writeScope() == null ? List.of() : this.execution.writeScope();
 	}
 
 	/**

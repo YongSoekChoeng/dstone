@@ -480,7 +480,8 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.put("serverCheck", Map.of("success", Boolean.FALSE, "cause", "code", "message", "컴파일 오류"));
 		flow.step("step30");
 
-		assertThat(flow.currentStepId()).isEqualTo("step34");
+		// 자동 수정 앞에서 고칠 수 있는 파일 목록을 만든다(4.47.0)
+		assertThat(flow.currentStepId()).isEqualTo("step261");
 	}
 
 	@Test
@@ -491,7 +492,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step241");
 		flow.step("step36");
 
-		assertThat(flow.currentStepId()).isEqualTo("step34");
+		assertThat(flow.currentStepId()).isEqualTo("step261");
 	}
 
 	@Test
@@ -553,6 +554,8 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step240");
 		flow.step("step241");
 		flow.step("step36");
+		flow.step("step261");
+		flow.step("step262");
 
 		assertThat(flow.currentStepId()).isEqualTo("step34");
 		for (int i = 0; i < 10; i++) {
@@ -741,6 +744,126 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		String first = notes.keySet().iterator().next();
 		assertThat(first).startsWith("확인 안 된 것");
 		assertThat(notes.get(first)).containsExactly("코드만 읽고 PASS로 낸 기준(실행해서 보지 않음): B-02", "확인하지 못한 기준(BLOCKED, 이유는 검증 결과에): B-03");
+	}
+
+	/**
+	 * <pre>
+	 * 자동 수정이 고쳐도 되는 파일은 태스크아이템에 적힌 파일뿐입니다(4.47.0, sm-auto-fix-agent 3.2.0의 execution.writeScope).
+	 * 그 밖에 쓰는 Tool 호출은 엔진이 실행하지 않습니다. 2026-12-28 자동 수정이 맡은 파일이 아닌 로그인 공통 코드를 고치며 97라운드를 돌았습니다.
+	 * </pre>
+	 */
+	@Test
+	void 자동_수정은_태스크아이템에_적힌_파일만_고칠_수_있다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300/dev-resources")).getParent();
+		Files.writeString(runDir.resolve("03-1.design.json"), "{\"history\": []}", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-2.taskitems.json"),
+			"{\"items\": [{\"id\": \"T-01\", \"files\": [\"src/a/Service.java\"]}, {\"id\": \"T-02\", \"files\": []}]}", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step261");
+		flow.put("input", this.workDir.toString().replace("\\", "/"));
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		flow.put("fixTargets", List.of(Map.of("id", "B-01", "result", "FAIL")));
+		flow.step("step261");
+		flow.step("step262");
+		assertThat(flow.state("autoFixFiles")).isEqualTo(List.of("src/a/Service.java"));
+
+		String dev = runDir.resolve("dev-resources").toString().replace("\\", "/");
+		this.chatModel.answerToolCalls("writeFile", "{\"filePath\": \"" + dev + "/src/common/Login.java\", \"fileContents\": \"x\"}");
+		this.chatModel.answerToolCalls("writeFile", "{\"filePath\": \"" + dev + "/src/a/Service.java\", \"fileContents\": \"class Service {}\"}");
+		this.chatModel.answerToolCalls("recordItem", "{\"filePath\": \"" + runDir.toString().replace("\\", "/")
+			+ "/03-1.design.json\", \"list\": \"history\", \"item\": {\"id\": \"HIS-01\", \"text\": \"자동 수정\"}}");
+		this.chatModel.answer("{\"causes\":[],\"changes\":[],\"unresolved\":[],\"handOver\":[]}");
+		flow.step("step34");
+
+		assertThat(Files.exists(runDir.resolve("dev-resources/src/common/Login.java"))).isFalse();
+		assertThat(Files.exists(runDir.resolve("dev-resources/src/a/Service.java"))).isTrue();
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("쓸 수 있는 곳 밖");
+	}
+
+	/**
+	 * <pre>
+	 * 맡은 파일 밖을 거듭 고치려 하면 엔진이 자동 수정 호출을 끝내고 사람(개발완료 승인)에게 보냅니다(4.47.0).
+	 * 상한(Tool 호출 120번)까지 돌지 않게 하려는 것입니다.
+	 * </pre>
+	 */
+	@Test
+	void 맡은_파일_밖을_거듭_고치려_하면_자동_수정을_끝내고_사람에게_간다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path runDir = Files.createDirectories(this.workDir.resolve("20261122-2300/dev-resources")).getParent();
+		Files.writeString(runDir.resolve("03-1.design.json"), "{\"history\": []}", StandardCharsets.UTF_8);
+		Files.writeString(runDir.resolve("03-2.taskitems.json"), "{\"items\": [{\"id\": \"T-01\", \"files\": [\"src/a/Service.java\"]}]}", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step261");
+		flow.put("input", this.workDir.toString().replace("\\", "/"));
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
+		flow.put("fixTargets", List.of(Map.of("id", "B-01", "result", "FAIL")));
+		flow.step("step261");
+		flow.step("step262");
+		String dev = runDir.resolve("dev-resources").toString().replace("\\", "/");
+		for (int i = 0; i < 10; i++) {
+			this.chatModel.answerToolCalls("writeFile", "{\"filePath\": \"" + dev + "/src/common/F" + i + ".java\", \"fileContents\": \"x\"}");
+		}
+		flow.step("step34");
+
+		// 범위 밖 시도는 3번까지 안내하고 4번째에 호출을 끝낸다(WriteScopeGuardCallback.MAX_REFUSALS)
+		assertThat(this.chatModel.prompts()).hasSize(4);
+		assertThat(flow.currentStepId()).isEqualTo("step131");
+		assertThat(this.lastHistory(flow, "step34").failureReason()).contains("writeScope");
+	}
+
+	/**
+	 * <pre>
+	 * 자동 수정이 사람에게 넘긴 FAIL(handOver)은 다음 회차의 자동 수정 대상에서 빠지고, 개발완료 승인 화면에 보입니다(4.47.0).
+	 * 고칠 수 없다고 판단한 같은 FAIL로 검증과 자동 수정을 다시 돌지 않게 하려는 것입니다.
+	 * </pre>
+	 */
+	@Test
+	void 자동_수정이_사람에게_넘긴_FAIL은_다시_자동_수정에_가지_않는다() {
+		WorkflowStepper flow = this.atStep("step263");
+		flow.put("autoFix", Map.of("handOver", List.of(Map.of("id", "B-08", "reason", "기준이 가정한 사용자를 시스템이 만들지 않음"))));
+		flow.step("step263");
+		assertThat(flow.currentStepId()).isEqualTo("step215");
+
+		flow.put("verificationAll", List.of(Map.of("id", "B-08", "result", "FAIL", "designChange", "불필요"),
+			Map.of("id", "B-09", "result", "FAIL", "designChange", "불필요")));
+		flow.jumpTo("step240");
+		flow.step("step240");
+		assertThat(String.valueOf(flow.state("fixTargets"))).contains("B-09").doesNotContain("B-08");
+		flow.step("step241");
+		assertThat(String.valueOf(flow.state("designConflicts"))).contains("자동 수정이 사람에게 넘김", "B-08");
+	}
+
+	/**
+	 * <pre>
+	 * 요구가 지금 시스템과 맞지 않는 FAIL(designChange 요구확인)은 자동 수정에 가지 않고 개발완료 승인 화면에 보입니다(4.47.0, sm-verifier-agent 4.12.0).
+	 * 기준이 가정한 상황을 시스템이 만들지 않으면, 코드로 그 길을 여는 것은 요구를 바꾸는 일이라 사람이 정합니다.
+	 * </pre>
+	 */
+	@Test
+	void 요구가_시스템과_맞지_않는_FAIL은_자동_수정하지_않고_승인_화면에_보인다() {
+		WorkflowStepper flow = this.atStep("step240");
+		flow.put("verificationAll", List.of(Map.of("id", "B-08", "result", "FAIL", "designChange", "요구확인"),
+			Map.of("id", "B-02", "result", "PASS")));
+		flow.step("step240");
+		flow.step("step241");
+		flow.step("step36");
+
+		assertThat(flow.state("fixTargets")).isEqualTo(List.of());
+		assertThat(flow.currentStepId()).isEqualTo("step19");
+		flow.step("step19");
+		Map<String, List<String>> notes = this.pendingApproval(flow.execution()).notes();
+		String first = notes.keySet().iterator().next();
+		assertThat(notes.get(first)).hasSize(1);
+		assertThat(notes.get(first).get(0)).startsWith("요구가 지금 시스템과 맞지 않음").endsWith(": B-08");
+	}
+
+	/** 다시 개발하면 사람에게 넘긴 FAIL 기록도 비웁니다(새 코드에서는 다시 볼 일입니다). */
+	@Test
+	void 개발을_다시_하면_사람에게_넘긴_FAIL_기록을_비운다() {
+		WorkflowStepper flow = this.atStep("step16");
+		flow.put("handOversAll", List.of(Map.of("id", "B-08", "reason", "x")));
+		flow.step("step16");
+
+		assertThat(flow.state("handOversAll")).isNull();
 	}
 
 	@Test
