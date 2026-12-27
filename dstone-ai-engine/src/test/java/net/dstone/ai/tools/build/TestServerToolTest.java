@@ -157,6 +157,9 @@ public class TestServerToolTest {
 		// 새 매퍼가 하나 들어와도 리비전의 매퍼가 같은 폴더에 남고, 같은 파일은 개발 결과가 덮는다
 		assertThat(new File(spec.stageDir, "classes/sqlmap/login/LoginDao.xml")).hasContent("<login/>");
 		assertThat(new File(spec.stageDir, "classes/sqlmap/catalog/EquipmentDao.xml")).hasContent("<new/>");
+		// 개발 결과를 덮어 띄웠다는 것을 안내에 적는다(리비전만 보고 원래 코드로 돈다고 오해하지 않게)
+		assertThat(result.notes).contains("개발 결과를 리비전 위에 덮어 띄웠습니다(설정·SQL 등 리소스 1개, 웹 파일 1개). "
+			+ "서버는 개발 결과 코드로 돕니다. 소스를 읽을 때는 개발 결과 폴더의 파일이 리비전의 같은 파일보다 우선입니다.");
 
 		File live = this.dir.resolve("run/webapp").toFile();
 		assertThat(RunLayer.sync(new File(spec.stageDir, "webapp"), live)).containsExactlyInAnyOrder("list.jsp", "WEB-INF/rewrite.config");
@@ -191,6 +194,7 @@ public class TestServerToolTest {
 			.contains("nodefault: jdbc:mysql://${DB_HOST}:3306/shop\n");
 		assertThat(result.urlsFound).containsExactly("jdbc:mysql://localhost:3306/shop");
 		assertThat(result.bootDatasource).isTrue();
+		assertThat(String.join("\n", result.notes)).as("개발 결과가 없으면 덮었다는 안내도 없다").doesNotContain("개발 결과를 리비전 위에");
 	}
 
 	private static void write(File file, String text) throws IOException {

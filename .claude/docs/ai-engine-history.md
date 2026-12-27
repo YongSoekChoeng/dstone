@@ -369,6 +369,14 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - step178(이번 회차 확인용 재료 저장)이 `${input}/${state.now}/test-writes-rounds`를 준다. 흐름은 그대로다.
 - 시험: `TestServerWritesToolTest`에 따로 남기기·같은 초 두 번·주지 않으면 안 남김을 더했다.
 
+## 2026-12-27 잘린 검색 결과와 빠진 서버 안내가 부른 오진, 줄 실행 Agent 1차 상한 (sm-scenario-line-agent 1.9.1, [튜닝-1227] 실측 2 뒤 분석)
+
+- 증상: 실측 2(실행 8f5e830d) 첫 검증에서 `sm-verifier-agent`가 개발 결함(필드 이름이 열 이름 자동 변환과 맞지 않음)을 "테스트 서버가 원래 리비전 코드로 돈다, 서버 로그의 SQL에 새 칸이 없다"로 보고 BLOCKED 7을 냈다.
+- 원인(step 기록 `step35[2]-1/trace.json`): `searchInFiles`가 1,162자 SQL 줄을 일치한 곳 주변 200자로만 보여 새 칸(582번째 글자)이 안 보였고, 잘렸다는 말이 없었다. `startTestServer` 안내에는 리비전과 "바뀐 화면을 빌드해 올렸습니다"만 있어 서버 코드도 덮었다는 사실이 빠져 있었다. 분류: Tool + 엔진(사실 안내).
+- 고침: `FileTool.matchedPart`가 긴 줄을 잘라 보일 때 "이 줄은 전체 n자라 일치한 곳 주변만 보였습니다…"를 붙이고, 앞뒤 줄 자르기(`shorten`)도 전체 길이를 적는다. `RunLayer.build`가 개발 결과 가운데 서버에 놓은 파일 수(Java 소스, 리소스, 웹 파일)를 세어 "개발 결과를 리비전 위에 덮어 띄웠습니다(…)"를 안내(notes)에 넣는다. 다시 쓰는 서버의 안내에도 같이 실린다.
+- 버린 라운드 18번(1,284초) 분석: 다시 부른 라운드는 18/18 바로 행동했다. 줄 실행 Agent의 1차 상한만 규칙('정상 최대의 두 배쯤')에서 벗어나 있어(3만, 정상 상위 1% 3,526) 8천으로 낮췄다. 검증 Agent의 상한은 규칙대로라 두었다.
+- 시험: `FileToolSearchTest`(긴 줄 안내), `TestServerToolTest`(덮어 띄운 안내, 개발 결과가 없으면 안내 없음).
+
 ## 2026-12-27 적어 둔 기록이 답의 근거를 지우던 것 (sm-workflow 4.44.0, sm-verifier-agent 4.11.0, [튜닝-1227] 실측 2)
 
 - 증상: 실측 2 첫 바퀴(WSL 사본 8181, 실행 7fc079b9) 첫 검증이 PASS 6·FAIL 2·BLOCKED 11. BLOCKED 10건이 PASS 판정 다시 보기에서 "evidence·dbEvidence가 비어 있다"로 내려갔다.

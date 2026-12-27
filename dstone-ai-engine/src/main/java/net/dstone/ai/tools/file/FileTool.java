@@ -76,6 +76,15 @@ public class FileTool {
 	private static final int MATCH_EXCERPT_BEFORE = 120;
 	/** 긴 줄에서 일치한 곳 하나를 보여 줄 때, 일치한 곳부터 보여 주는 글자 수입니다. */
 	private static final int MATCH_EXCERPT_AFTER = 200;
+	/**
+	 * <pre>
+	 * 긴 줄을 일치한 곳 주변만 잘라 보여 줄 때 붙이는 안내입니다({n}은 줄 전체 글자 수).
+	 * 잘린 SQL 줄을 보고 "그 칸이 SQL에 없다"고 판단한 일이 있었습니다(2026-12-27).
+	 * </pre>
+	 */
+	static final String PARTIAL_LINE_NOTE = "이 줄은 전체 {n}자라 일치한 곳 주변만 보였습니다. 보이지 않은 부분에 무엇이 있는지는 "
+		+ "그 낱말로 다시 찾거나 readFileLines로 이 줄을 읽어 확인하세요";
+
 	/** 긴 줄 하나에서 보여 주는 일치한 곳의 수입니다. 나머지는 몇 곳이 더 있는지만 알립니다. */
 	private static final int MAX_MATCH_EXCERPTS = 5;
 	/** 파일 하나를 콕 집어 검색할 때는 이 크기까지 검색합니다(10MB). 폴더 검색의 크기 상한보다 넉넉합니다. */
@@ -2381,6 +2390,8 @@ public class FileTool {
 		if (hidden > 0) {
 			text.append("  (이 줄에 일치하는 곳이 ").append(hidden).append("곳 더 있습니다. keyword를 더 구체적으로 하세요)");
 		}
+		// 잘린 줄을 "그 낱말이 없다"로 읽지 않게, 일부만 보였다는 사실을 알립니다(2026-12-27).
+		text.append("  (").append(PARTIAL_LINE_NOTE.replace("{n}", String.valueOf(line.length()))).append(")");
 		return text.toString();
 	}
 
@@ -2414,7 +2425,7 @@ public class FileTool {
 		if (line.length() <= MAX_MATCH_LINE_CHARS) {
 			return line;
 		}
-		return line.substring(0, MAX_MATCH_LINE_CHARS) + "...";
+		return line.substring(0, MAX_MATCH_LINE_CHARS) + "...(전체 " + line.length() + "자 중 앞부분만)";
 	}
 
 	/** 목록/검색에서 뺄 폴더 이름들입니다(dstone.ai.tool.file.exclude-dirs, 콤마 구분. 없으면 기본값). */

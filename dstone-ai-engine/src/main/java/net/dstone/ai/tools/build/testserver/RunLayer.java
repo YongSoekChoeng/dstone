@@ -122,8 +122,10 @@ public final class RunLayer {
 			}
 		}
 		// 2) 개발 결과(바꾸기도 함께)
+		Set<String> devFiles = new LinkedHashSet<String>();
 		if (spec.overlayDir != null && spec.overlayDir.isDirectory()) {
-			for (String rel : listFiles(spec.overlayDir)) {
+			devFiles.addAll(listFiles(spec.overlayDir));
+			for (String rel : devFiles) {
 				File from = new File(spec.overlayDir, rel);
 				File to = new File(overlay, rel);
 				if (isText(rel)) {
@@ -149,22 +151,36 @@ public final class RunLayer {
 		List<String> resourceSources = resourceSourcesOf(spec);
 		boolean hasJava = false;
 		List<String> ignored = new ArrayList<String>();
+		// 개발 결과 가운데 서버에 놓은 파일 수(안내용). 서버가 원래 리비전 코드로 돈다고 오해하지 않게 알립니다
+		int devJava = 0;
+		int devResources = 0;
+		int devWeb = 0;
 		for (String rel : listFiles(overlay)) {
 			if (deleted.contains(rel) || (front != null && rel.startsWith(front.dir + "/"))) {
 				continue;
 			}
+			boolean dev = devFiles.contains(rel);
 			if (rel.endsWith(".java")) {
 				hasJava = true;
+				if (dev) {
+					devJava++;
+				}
 				continue;
 			}
 			File from = new File(overlay, rel);
 			if (webSource != null && rel.startsWith(webSource + "/")) {
 				copy(from, new File(webapp, rel.substring(webSource.length() + 1)));
+				if (dev) {
+					devWeb++;
+				}
 				continue;
 			}
 			String resourceRoot = prefixOf(rel, resourceSources);
 			if (resourceRoot != null) {
 				copy(from, new File(classes, rel.substring(resourceRoot.length() + 1)));
+				if (dev) {
+					devResources++;
+				}
 				continue;
 			}
 			ignored.add(rel);
@@ -192,6 +208,10 @@ public final class RunLayer {
 			if (compiled.isDirectory()) {
 				copyTree(compiled.toPath(), classes.toPath());
 			}
+		}
+		String applied = appliedNote(devJava, devResources, devWeb);
+		if (applied != null) {
+			result.notes.add(applied);
 		}
 		if (front != null) {
 			buildFront(spec, front, deleted, webapp, classes, result);
@@ -656,6 +676,30 @@ public final class RunLayer {
 			out.append(String.format("%02x", Integer.valueOf(b & 0xff)));
 		}
 		return out.toString();
+	}
+
+	/**
+	 * <pre>
+	 * 개발 결과를 서버에 얹었다는 안내입니다. 얹은 것이 없으면 null입니다.
+	 * 안내에 리비전만 있고 이 말이 없자, 검증 Agent가 "서버가 원래 리비전 코드로 돈다"고 판단한 일이 있었습니다(2026-12-27).
+	 * </pre>
+	 */
+	static String appliedNote(int java, int resources, int web) {
+		if (java + resources + web == 0) {
+			return null;
+		}
+		List<String> parts = new ArrayList<String>();
+		if (java > 0) {
+			parts.add("Java 소스 " + java + "개를 컴파일해 덮음");
+		}
+		if (resources > 0) {
+			parts.add("설정·SQL 등 리소스 " + resources + "개");
+		}
+		if (web > 0) {
+			parts.add("웹 파일 " + web + "개");
+		}
+		return "개발 결과를 리비전 위에 덮어 띄웠습니다(" + String.join(", ", parts)
+			+ "). 서버는 개발 결과 코드로 돕니다. 소스를 읽을 때는 개발 결과 폴더의 파일이 리비전의 같은 파일보다 우선입니다.";
 	}
 
 	/** 결과 맵(테스트용) */

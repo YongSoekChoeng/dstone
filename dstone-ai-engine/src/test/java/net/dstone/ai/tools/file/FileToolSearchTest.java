@@ -86,6 +86,8 @@ class FileToolSearchTest {
 
 		String match = String.valueOf(((List<?>) result.get("matches")).get(0));
 		assertThat(match).contains("…(5001번째 글자) ").contains("bindClick(\"a.btn-\"+name)").contains("defaultClass");
+		// 일부만 보였다는 것과 줄 전체 길이를 알린다(잘린 줄을 "그 낱말이 없다"로 읽지 않게)
+		assertThat(match).contains("이 줄은 전체 " + line.length() + "자라 일치한 곳 주변만 보였습니다");
 		assertThat(match.length()).isLessThan(1000);
 	}
 
