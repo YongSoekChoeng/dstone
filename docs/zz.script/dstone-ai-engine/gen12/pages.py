@@ -87,6 +87,7 @@ def overview(c):
         '<table class="grid"><tr><th>단계</th><th>step</th><th>하는 일</th></tr>'
         + ''.join('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (a, ' '.join(chip(i) for i in b), md(t)) for a, b, t in [
             ('순서표 한 줄씩', ['step154'], '설계 승인에서 사람이 읽은 확인 순서표를 테스트 서버의 화면에서 한 줄씩 실행한다. 구분이 \'준비\'인 줄은 확인용 데이터를 만들고, 줄 기록은 행동마다 판정 하나로 모은다.'),
+            ('빠진 앞 단계 넣기', ['step249', 'step252', 'step259'], '줄 Agent가 \'앞 단계 빠짐\'(앞 줄을 다 해도 이 줄의 화면이 요구하는 상태가 생기지 않음)으로 막힌 줄을 내면, `sm-scenario-write-agent`가 막힌 줄과 까닭을 받아 빠진 조작을 넣는다. 모양·행동 ID 확인을 거쳐 원본과 문서를 다시 쓰고, 테스트 서버를 내려 시험 데이터를 되돌린 뒤 처음부터 다시 돈다. 사람의 결정마다 1번이다.'),
             ('행동별 검증', ['step176', 'step185', 'step186', 'step245', 'step35'], '지난 회차 확인용 재료를 읽고, \'회귀만\' 후보를 확인 대상으로 바꿔 행동 뒤에 잇는다. 다시 검증이면 지난 PASS를 확인 명세로 엔진이 먼저 확인하고, 남은 대상만 `sm-verifier-agent`가 하나씩 확인한다.'),
             ('나머지 검증', ['step174', 'step175'], '대상 없이 한 번 더 부른다. 사람이 알린 증상, 설계에만 있는 회귀, 코드 확인에서 찾은 것, 환경 문제를 본다.'),
             ('재료와 절차 남기기', ['step246', 'step178'], '이번에 적힌 확인 명세를 바로 한 번 돌려 맞지 않는 것을 버리고, 행동 호출이 만든 확인용 데이터와 성공한 조회·화면 조작·대화 상자 응답을 `test-writes.json`에 남긴다. 다음 회차에 `replayChecks`(Agent)나 확인 명세(엔진)로 다시 실행해 본다.'),
@@ -231,7 +232,7 @@ def server_tab(c):
     t = BASE[a:b]
     desc = dict(re.findall(r'<tr><td><code>(\w+)</code></td><td><code>[\w.]+</code>.<code class="m">\w+\(\)</code></td><td class="note">(.*?)</td>', t))
     desc.update({'readSettings': '환경에서 켜진 기능을 읽는다', 'deleteFile': '파일을 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
-                 'numberItems': '차례대로 번호를 매기고 id 참조를 번호로 옮긴다', 'numberRefs': '글에 적힌 id를 번호로 바꾼다', 'addItems': '원본의 목록에 항목을 더한다', 'countBy': '값마다 개수를 센다',
+                 'stopTestServer': '이 실행의 테스트 서버를 내리고 시험 데이터를 되돌린다', 'numberItems': '차례대로 번호를 매기고 id 참조를 번호로 옮긴다', 'numberRefs': '글에 적힌 id를 번호로 바꾼다', 'addItems': '원본의 목록에 항목을 더한다', 'countBy': '값마다 개수를 센다',
                  'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다', 'attachByKey': '목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙인다', 'pickTouched': '바뀐 파일에 걸린 항목만 고르고, 어디에 닿는지 모르면 모두 고른다', 'clearItemFields': 'JSON 목록의 모든 항목에서 정한 칸을 지운다', 'recheckBySpec': '지난 PASS를 지난 확인 절차 다시 실행과 확인 명세로 엔진이 확인한다', 'checkRecheckSpecs': '이번에 적힌 확인 명세 SQL을 바로 돌려 맞지 않는 것을 기록에서 뺀다', 'fillFromDependents': '빈 칸을 그 줄을 앞 줄로 삼는 뒤 줄들의 값으로 채운다'})
     use = {}
     order = lambda i: [int(x) for x in re.match(r'(\d+)-(\d+)', STEPS[i]['name']).groups()]
@@ -284,7 +285,7 @@ def scenario_tab(c):
         'step10 step46 step48 step49 step11 step195 step200 step12 step113 step201 step202 step203 step204 step205 step230 step231 step50 step237 step196 step206 step197',
         'step148 step232 step149 step233 step248 step150 step236 step234 step235 step151 step207 step159 step208 step13 step209 step161 step210',
         'step14 step16 step65 step70 step17 step66 step54 step18 step53 step86 step198 step211 step212 step126 step130 step28 step60 step43 step64',
-        'step40 step29 step152 step153 step238 step154 step155 step176 step185 step186 step35 step174 step175 step178 step62 step163 step156 step164 step182 step183 step184 step187 step169 step170 step171 step172 step173 step124 step188 step189 step190 step191 step192 step193 step194',
+        'step40 step29 step152 step153 step238 step154 step249 step250 step251 step252 step253 step254 step255 step256 step257 step258 step259 step260 step155 step176 step185 step186 step35 step174 step175 step178 step62 step163 step156 step164 step182 step183 step184 step187 step169 step170 step171 step172 step173 step124 step188 step189 step190 step191 step192 step193 step194',
         'step36 step34 step215 step216 step162 step18 step53',
         'step36 step19',
     ]
