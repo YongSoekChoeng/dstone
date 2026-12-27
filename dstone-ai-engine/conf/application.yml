@@ -119,9 +119,9 @@ spring:
              # Openrouter
              base-url: https://openrouter.ai/api/v1
              # My Key
-             #api-key: ENC(5jqSbTq/PbjnMvBpVAEYIlURuhiynSmmJUqHmoXZbdiFJsTdCRzX9iEOyNdvhsMGUefD5MtBtoyThqFTKEvfiJxNU1x3f+UFFH4pmNRJ0iGLcijIkSa5d/4YJfPRu8m+)
+             api-key: ENC(5jqSbTq/PbjnMvBpVAEYIlURuhiynSmmJUqHmoXZbdiFJsTdCRzX9iEOyNdvhsMGUefD5MtBtoyThqFTKEvfiJxNU1x3f+UFFH4pmNRJ0iGLcijIkSa5d/4YJfPRu8m+)
              # H&L Key
-             api-key: ENC(WYAKJ42DRmP+AiCMIh0KKsUkl7YTg787aDdkxfPnzwmgwmK3qi/OJ0sLc55XQLeJ5IbfbTSW+Nkm0q+h+4SIiVvu7/daBhrnVEg93GoXe3CIRvZ1nVrGQLqTwGKIFU//)
+             #api-key: ENC(WYAKJ42DRmP+AiCMIh0KKsUkl7YTg787aDdkxfPnzwmgwmK3qi/OJ0sLc55XQLeJ5IbfbTSW+Nkm0q+h+4SIiVvu7/daBhrnVEg93GoXe3CIRvZ1nVrGQLqTwGKIFU//)
              
              # DeepInfra
              #base-url: https://api.deepinfra.com/v1/openai
