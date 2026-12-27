@@ -60,6 +60,16 @@ if last_msg and last_msg.strip():
     else:
         lines.append(('assistant', last_msg.strip()))
 
+# 대화에 붙여 넣은 API 키·토큰은 기록에 남기지 않는다(푸시 보호에 막히고, 저장소에 비밀값을 두지 않는다).
+# OpenRouter 키가 든 줄은 통째로 빼고, 다른 키 모양은 값만 가린다(낱말 안의 'sk-' 같은 것은 건드리지 않게 앞이 글자가 아닐 때만).
+import re
+OPENROUTER = re.compile(r'sk-or-v1-[0-9a-f]{32,}')
+SECRET = re.compile(r'(?<![A-Za-z0-9])(sk-ant-[A-Za-z0-9]+-|sk-proj-|sk-|ghp_|gho_|github_pat_|xox[bpas]-|AKIA)[A-Za-z0-9_\-]{20,}')
+def clean(text):
+    kept = [l for l in text.split('\n') if not OPENROUTER.search(l)]
+    return SECRET.sub(lambda m: m.group(1) + '****', '\n'.join(kept))
+lines = [(role, clean(content)) for role, content in lines]
+
 out = []
 for role, content in lines:
     if role == 'user':
