@@ -997,7 +997,11 @@ public class SmAssistService extends BaseObject {
 			return "검토용 분석의 요구 명세 리뷰가 통과하지 못해 처리를 기다립니다. 처리는 이 화면의 '분석 리뷰 불통과' 카드에서 합니다."
 				+ " 리뷰가 짚은 대로 고치려면 [고치기](더 고칠 것은 카드의 '덧붙일 말' 칸에 적고 누릅니다), 고치지 않고 영향도 분석으로 넘어가려면 [그대로 진행]입니다.";
 		}
-		return (SmRunService.REVIEW.equals(waiting.runType) ? "검토용 실행" : "본 실행") + "이 '" + place + "' 승인에서 결정을 기다립니다."
+		// 검토용 실행의 승인은 설계자의 승인이 아니라 전산 담당자가 지금 열 수 있는 화면이다. 그 화면을 여는 단추를 말해 주지 않으면 설계자의 일로 읽는다.
+		String where = SmRunService.REVIEW.equals(waiting.runType)
+			? " 이 승인은 설계자가 아니라 전산 담당자가 처리하고, 설계자를 정하기 전에도 이 화면의 [분석 문서 고치기]를 눌러 열 수 있습니다. 안내할 때는 '" + place + "' 이름만 말하지 말고 [분석 문서 고치기]로 연다고 함께 말합니다."
+			: "";
+		return (SmRunService.REVIEW.equals(waiting.runType) ? "검토용 실행" : "본 실행") + "이 '" + place + "' 승인에서 결정을 기다립니다." + where
 			+ " 분석 문서를 고치거나 다시 분석하는 일은 이 화면이 아니라 그 승인에서 합니다. 그 승인에서 고를 수 있는 결정(이것 말고는 고를 수 없습니다):\n"
 			+ this.decisionsText(waiting);
 	}
