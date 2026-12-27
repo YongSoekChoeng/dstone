@@ -146,7 +146,8 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 			this.promptTokens += prompt;
 			this.completionTokens += completion;
 			reasoning = reasoningTokensOf(usage);
-			roundTokens = ", 입력 " + prompt + "토큰, 출력 " + completion + "토큰" + (reasoning > 0 ? "(생각 " + reasoning + ")" : "");
+			long cached = cachedTokensOf(usage);
+			roundTokens = ", 입력 " + prompt + "토큰" + (cached > 0 ? "(캐시 " + cached + ")" : "") + ", 출력 " + completion + "토큰" + (reasoning > 0 ? "(생각 " + reasoning + ")" : "");
 		}
 		if (this.metrics != null) {
 			// provider가 응답에 모델명을 담아 주면 그것을, 아니면 호출할 때 알려 준 이름(Agent의 모델, 없으면 provider 기본)을 씁니다.
@@ -172,6 +173,20 @@ public class AgentCallStatsAdvisor implements CallAdvisor {
 			return 0;
 		}
 		Optional<Long> tokens = nativeUsage.completionTokensDetails().get().reasoningTokens();
+		return tokens.isPresent() ? tokens.get().longValue() : 0;
+	}
+
+	/**
+	 * <pre>
+	 * provider가 캐시에서 읽었다고 알려 준 입력 토큰 수입니다(OpenAI 호환 응답의 prompt_tokens_details.cached_tokens).
+	 * 라운드마다 같은 앞부분을 다시 보내므로, 이 값이 입력의 대부분이면 캐시가 맞고 있는 것입니다. 알 수 없으면 0입니다.
+	 * </pre>
+	 */
+	static long cachedTokensOf(Usage usage) {
+		if (!(usage.getNativeUsage() instanceof CompletionUsage nativeUsage) || !nativeUsage.promptTokensDetails().isPresent()) {
+			return 0;
+		}
+		Optional<Long> tokens = nativeUsage.promptTokensDetails().get().cachedTokens();
 		return tokens.isPresent() ? tokens.get().longValue() : 0;
 	}
 

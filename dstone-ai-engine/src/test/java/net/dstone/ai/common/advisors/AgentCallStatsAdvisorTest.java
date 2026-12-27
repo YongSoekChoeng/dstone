@@ -65,4 +65,13 @@ public class AgentCallStatsAdvisorTest {
 		assertThat(AgentCallStatsAdvisor.reasoningTokensOf(new DefaultUsage(10, 8, 18))).isZero();
 	}
 
+	@Test
+	void 캐시_토큰은_provider가_알려_줄_때만_읽는다() {
+		CompletionUsage nativeUsage = CompletionUsage.builder().promptTokens(100).completionTokens(8).totalTokens(108)
+			.promptTokensDetails(CompletionUsage.PromptTokensDetails.builder().cachedTokens(90).build()).build();
+
+		assertThat(AgentCallStatsAdvisor.cachedTokensOf(new DefaultUsage(100, 8, 108, nativeUsage))).isEqualTo(90L);
+		assertThat(AgentCallStatsAdvisor.cachedTokensOf(new DefaultUsage(100, 8, 108))).isZero();
+	}
+
 }
