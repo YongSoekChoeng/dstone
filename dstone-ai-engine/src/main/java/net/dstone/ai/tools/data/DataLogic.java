@@ -536,13 +536,16 @@ public final class DataLogic {
 	 *             filesAbsent  값(파일 경로)마다 파일이 없어야 한다
 	 *             notEmpty     목록의 항목마다 field가 비어 있지 않아야 한다(빈 항목이 걸립니다)
 	 *             containedIn  항목마다 field 값이 inText 글 안에 그대로 들어 있어야 한다(빈칸은 빼고 견줍니다. 빈 값은 보지 않습니다)
+	 *             notContainedIn  containedIn의 반대. 항목의 field 값을 as의 {value} 자리에 넣은 글이 inText 안에 있으면 걸립니다
+	 *                          (예: as "제외({value})"면 글에 "제외(A-02)"가 있는 A-02 항목). 사람이 빼라고 한 항목이 남았는지 볼 때 씁니다
 	 *             none         목록에 (where에 맞는) 항목이 하나도 없어야 한다(있는 항목마다 걸립니다)
 	 *   list      볼 목록
 	 *   where     목록에서 이 조건(필드 → 값)에 맞는 항목만 봅니다(없어도 됩니다)
 	 *   field     항목의 어느 필드를 값으로 볼지. 그 필드가 목록이면 안의 값을 하나씩 봅니다. 빼면 항목 자체가 값입니다.
 	 *   inList / inField   allIn에서 견줄 쪽의 목록과 필드
-	 *   inText    containedIn에서 찾을 글. 글 하나나 글 목록(목록이면 이어 붙여 봅니다)
-	 *   label     notEmpty·containedIn에서 걸린 항목을 무엇으로 보일지(필드 이름, 예: id). 빼면 몇 번째 항목인지
+	 *   inText    containedIn·notContainedIn에서 찾을 글. 글 하나나 글 목록(목록이면 이어 붙여 봅니다)
+	 *   as        notContainedIn에서 찾을 글의 모양. {value} 자리에 값이 들어갑니다. 빼면 값 그대로
+	 *   label     notEmpty·containedIn·notContainedIn에서 걸린 항목을 무엇으로 보일지(필드 이름, 예: id). 빼면 몇 번째 항목인지
 	 *   message   걸렸을 때 보여 줄 말
 	 *   notice    true면 이 규칙에 걸린 것은 문제로 치지 않고 알림으로만 둡니다(checkAll의 notices. route를 problem으로 만들지 않음)
 	 * 비어 있는 값은 보지 않습니다(예: 본뜰 파일이 없는 항목의 빈 경로).
@@ -603,13 +606,26 @@ public final class DataLogic {
 						caught.add(labelOf(items.get(i), rule.get("label"), i) + " \"" + text(value) + "\"");
 					}
 				}
+			} else if ("notContainedIn".equals(name)) {
+				if (isEmpty(rule.get("field"))) {
+					throw new IllegalArgumentException("notContainedIn 규칙에는 field를 적습니다.");
+				}
+				String text = squeeze(joinText(rule.get("inText")));
+				String shape = isEmpty(rule.get("as")) ? "{value}" : text(rule.get("as"));
+				List<Object> items = items(rule.get("list"), rule.get("where"));
+				for (int i = 0; i < items.size(); i++) {
+					Object value = get(items.get(i), text(rule.get("field")));
+					if (!isEmpty(value) && text.contains(squeeze(shape.replace("{value}", text(value))))) {
+						caught.add(labelOf(items.get(i), rule.get("label"), i));
+					}
+				}
 			} else if ("none".equals(name)) {
 				List<Object> items = items(rule.get("list"), rule.get("where"));
 				for (int i = 0; i < items.size(); i++) {
 					caught.add(labelOf(items.get(i), rule.get("label"), i));
 				}
 			} else {
-				throw new IllegalArgumentException("모르는 rule입니다: " + name + " (unique, allIn, filesExist, filesAbsent, notEmpty, containedIn, none 중에서 적습니다)");
+				throw new IllegalArgumentException("모르는 rule입니다: " + name + " (unique, allIn, filesExist, filesAbsent, notEmpty, containedIn, notContainedIn, none 중에서 적습니다)");
 			}
 			boolean notice = "true".equals(text(rule.get("notice")).strip());
 			for (String value : caught) {

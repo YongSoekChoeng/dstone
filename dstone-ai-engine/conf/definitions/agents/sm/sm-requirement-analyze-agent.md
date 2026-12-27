@@ -20,7 +20,10 @@
 #   다섯 개까지 따라가다가 같은 말을 되풀이해 10분을 썼다(REQ-20261218-001). Workflow가 조건마다 한 번씩 부른다.
 id: sm-requirement-analyze-agent
 # 3.4.0(2026-12-25): 완료 조건 ID를 D-에서 DONE-로 바꿨다. D-는 결정 목록 번호와 겹쳤다.
-version: 3.4.0
+# 3.5.0(2026-12-28): 사람이 결정 카드에서 '해당 없음(B-..)'으로 답한 행동을 behaviors에서 빼고 notApplicable에 옮긴다.
+#   질문이 가정한 경우가 이 시스템에서 일어나지 않는데 답할 길이 기본안뿐이라, 일어날 수 없는 행동이 '명시'로 굳어 개발·검증까지 갔다(REQ-20261228-001).
+#   남아 있으면 Workflow의 연결 검사(checkData notContainedIn)가 잡아 한 번 고치게 한다.
+version: 3.5.0
 description: 고객의 요청서를 요구 명세(요청 항목, 화면과 컨트롤, 행동, 질문)로 펼쳐 JSON으로 답한다. previous가 있으면 그 명세를 지시대로 고쳐 전체를 다시 답한다. 소스는 조사하지 않는다.
 model:
   temperature: 0.2
@@ -78,6 +81,10 @@ output:
     text: string, 질문
     default: string, 답이 없을 때 따를 안. 사람이 그대로 승인하면 이대로 개발한다
   outOfScope?(array, 요청서에 언급됐지만 이번에 하지 않는 것과 그 이유. 없으면 빈 목록): string
+  notApplicable?(array, 사람이 해당 없음으로 답해 behaviors에서 뺀 행동. previous의 것은 그대로 두고 덧붙인다. 없으면 빈 목록):
+    id: string, 뺀 행동 ID(B-08). 이 번호는 다시 쓰지 않는다
+    what: string, 뺀 행동의 언제 → 하는 일을 한 줄로
+    reason: string, 사람이 적은 이유(그대로 옮김)
   changes?(array, 수정 이력. previous의 것을 그대로 두고 이번 것을 한 줄 덧붙인다. 처음 쓸 때는 빈 목록): string
   notApplied?(array, 반영하지 않은 지시와 이유. 없으면 빈 목록): string
 skills:
@@ -116,6 +123,8 @@ previous가 있으면 고치는 일이다. 아래 [고칠 때]를 따른다.
 - previous의 ID와 내용은 그대로 두고, instruction과 check_problems가 가리키는 곳만 고친다. 고치지 않은 항목을 다시 쓰거나 순서를 바꾸지 않는다.
 - 새 행동은 가장 큰 번호 다음 번호를 붙인다. 지운 행동의 번호는 다시 쓰지 않는다.
 - 사람이 질문에 답했으면 그 답대로 행동을 고치고 근거를 명시로 바꾼 뒤(why에 "결정: …"), 그 질문을 questions와 행동의 fromQuestions에서 뺀다.
+- 답이 '해당 없음(B-..)'이면 그 경우가 이 시스템에서 일어나지 않는다는 뜻이다. 그 행동을 예시와 함께 behaviors에서 빼고 notApplicable에 옮긴다.
+  그 행동만 다루던 질문은 questions에서 빼고, 남은 행동의 fromQuestions에서도 그 질문 ID를 뺀다. 다른 행동은 고치지 않는다.
 - changes에 previous의 이력을 그대로 두고 한 줄을 덧붙인다. 모양: "{결정 이름}: 반영 - {요약} / 반영하지 않음 - {요약 또는 없음}"
   이력에 결정으로 고쳤다고 적힌 내용은 요청서에 다시 적혀 있지 않아도 유지한다.
 

@@ -11,7 +11,7 @@
 | A3. Workflow: 자동 수정이 사람에게 넘긴 FAIL은 다시 자동 수정에 안 보냄 | 끝(커밋 전) | step263, step240 notIn, step241 알림, step16 비움. `SmVerifyLoopTest` 37건 통과 |
 | B. FAIL 원인에 "요구가 이 시스템과 맞지 않음" 더하기 | 끝(커밋 전) | sm-verifier-agent 4.12.0 designChange `요구확인`, step240·241. `SmVerifyLoopTest` 38건 |
 | C-a. 도우미가 본 '분석 문서에서 고칠 것'을 [설계 시작] 전에 보이기 | 끝(커밋 전) | sm-design-assist-agent 1.17.0 `documentFixes`, `SmAssistService.openFixesOf`, `sm-work.js` 설계 시작 확인 창. `SmAssistOpenFixesTest` 4건 |
-| C-b. 결정 카드에 "해당 없음(전제가 틀림)" 답 | 사용자 합의 대기 | 5장. 결정 흐름(`decisions.json`, `syncDecisions`)과 분석 Agent가 함께 바뀌어 구조 방향을 먼저 정한다 |
+| C-b. 결정 카드에 "해당 없음(전제가 틀림)" 답 | 끝(커밋 전, 12-28 사용자 합의) | 5장. sm-workflow 4.48.0, sm-requirement-analyze-agent 3.5.0, reviewer 2.2.0, checkData `notContainedIn`, `sm-run.js` |
 | 도우미 안내 결함(화면에 없는 "아래 의견 초안") | 끝(커밋 전) | C-a와 같이 1.17.0. request 화면에 있는 단추만 말하고 의견 글은 reply에 직접 |
 | 문서 | 끝(커밋 전) | `12.definition-api-operations.html` writeScope 두 줄, Z01은 gen12.py·gen_agent_defs.py로 다시 만듦, layout.json에 step261~263 |
 | 전체 테스트 | A·B 뒤 943건 통과(C-a 전). C-a 뒤에는 `SmAssist*`·`DefinitionBootTest`만 | |
@@ -88,9 +88,23 @@
 
 남는 빈틈: 도우미에게 점검을 받지 않았거나 도우미가 `documentFixes`를 놓치면 경고가 없다. 그때는 B·A가 뒤에서 끊는다.
 
-### C-b. 결정 카드에 "해당 없음(전제가 틀림)" 답 (사용자 합의 대기)
+### C-b. 결정 카드에 "해당 없음(전제가 틀림)" 답 (끝)
 
 사건에서 arch1은 Q-04에 [문서에 적힌 기본안대로]를 눌렀고, 이 답이 B-08을 '추정'에서 '명시'로 올렸다. 질문의 전제(그런 사용자가 있다) 자체가 틀렸다고 답할 길이 없다.
 더할 것은 결정 카드의 답 하나("해당 없음 - 이 경우는 일어나지 않음")이고, 그 답을 받은 결정은 묶인 행동을 요구 명세에서 빼거나 '해당 없음'으로 표시하게 한다.
 바뀌는 곳이 `sm-run.js` 결정 카드, `decisions.json` 항목 모양(`syncDecisions`), 요구 명세를 고치는 Agent의 지시 읽기 셋이라, 구조 방향을 먼저 사용자와 정한다(no-patchwork-steps).
+
+사용자 결정(12-28): AI가 짐작한 행동(근거 추정)은 설계자가 바로 빼고, 요청서나 사람이 정한 행동(명시·함축)은 요청한 쪽에 먼저 확인한다.
+
+만든 것:
+- 화면 `sm-run.js`: 행동 ID가 있는 결정 카드에 [해당 없음]. 근거는 `/runs/{id}/decisions`의 `basis`(설정 `decision-basis-file`·`decision-basis-list`, 원본의 behaviors에서 읽음)로 본다.
+  `decision-removable-basis`(추정)면 의견에 `해당 없음(B-..): … 이유: `를 채우고 이유는 사람이 적는다. 그 밖이면 빼지 않고 확인 안내만 띄운다(검토용 실행은 [현업에게 질문], 본 실행은 멈추고 확인).
+  `해당 없음(B-..)`이 든 의견은 요구 명세부터 고치는 결정(fix-chain의 첫 문서에서 시작)으로만 보낼 수 있다.
+- `sm-requirement-analyze-agent` 3.5.0: 그 행동과 예시를 behaviors에서 빼고 `notApplicable{id, what, reason}`에 옮기며, 그 행동만 다룬 질문도 뺀다.
+- sm-workflow 4.48.0: 연결 검사(step89)에 `notContainedIn`(as `해당 없음({value})`, inText `${decisions:}`) — 남았으면 fix로 한 번 고친다.
+  요구 명세 문서에 '해당 없음으로 뺀 행동' 절, 개발완료 승인 알림(step241)에 뺀 행동 한 줄씩.
+- `sm-requirement-analyze-reviewer-agent` 2.2.0: 뺀 행동을 '빠졌다'고 보지 않는다.
+- 테스트: `DataLogicCheckRuleTest`(notContainedIn), `SmAssistBasisTest`, `SmDecisionFlowTest`(남으면 한 번 고치고 문서에 보임).
+
+남는 빈틈: 화면 문구를 쓰지 않고 의견에 손으로 "해당 없음"을 적으면 기계 검사가 모른다(모양 `해당 없음(B-..)`만 찾음). 그때도 Agent는 [고칠 때] 규칙대로 뺄 수 있고, 남으면 B·A가 뒤에서 끊는다.
 

@@ -65,6 +65,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	var request, run, session, detail, files;
 	var stepNames = {};
 	var ledgerDefaults = {};       // 결정 목록의 기본안 {D-01: 글}
+	var itemBasis = {};            // 항목이 가리키는 행동의 근거 {B-08: 추정} ([해당 없음]이 바로 뺄 수 있는지 가림)
+	var removableBasis = [];       // 설계자가 [해당 없음]으로 바로 뺄 수 있는 근거
 	var decisions = null;          // {primary: [이번에 확인할 문서의 항목 묶음], others: [묶음]} / null이면 읽는 중
 	var deletions = [];            // 지금 승인의 개발 결과가 지우겠다는 파일 경로
 	var decisionDocuments = {};    // 승인 step id → 이번에 확인할 문서 이름
@@ -243,8 +245,12 @@ document.addEventListener("DOMContentLoaded", function () {
 		var defaults = Sm.api("GET", Sm.requestPath(requestId) + "/runs/" + encodeURIComponent(executionId) + "/decisions")
 			.then(function (result) {
 				ledgerDefaults = result.defaults || {};
+				itemBasis = result.basis || {};
+				removableBasis = result.removableBasis || [];
 			}).catch(function () {
 				ledgerDefaults = {};
+				itemBasis = {};
+				removableBasis = [];
 			});
 		return Promise.all(read.map(function (file) {
 			return Sm.api("GET", executionUrl + "/files/content?path=" + encodeURIComponent(file.path)).then(function (content) {
@@ -1150,11 +1156,39 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (hasDefault(item)) {
 			quick.push(button("문서에 적힌 기본안대로", function () { fill("문서에 적힌 기본안(임시안)대로 합니다."); }, "plain"));
 		}
+		var about = aboutOf(item);
+		if (about) {
+			quick.push(button("해당 없음", function () { notApplicable(about, fill); }, "plain"));
+		}
 		quick.push(button("이번에는 정하지 않음", function () { fill("이번에는 정하지 않습니다. 결정 필요 사항에 남겨 주세요."); }, "plain"));
 		quick.push(button("도우미에게 묻기", function () { DstoneSmAssist.ask("이 결정 필요 사항에 어떻게 답하면 좋을지 추천해 주세요.\n" + itemTitle(item)); }, "plain"));
 		card.appendChild(el("div", { "class": "sm-quick" }, quick));
 		card.appendChild(area);
 		return card;
+	}
+
+	/** [해당 없음]이 의견에 남기는 표시. 요구 명세를 고치는 Agent와 Workflow의 연결 검사(notContainedIn)가 이 모양으로 찾습니다 */
+	function notApplicableMark(about) {
+		return "해당 없음(" + about + ")";
+	}
+
+	/**
+	 * 질문이 가정한 경우가 이 시스템에서 일어나지 않을 때. AI가 짐작한 행동이면 요구 명세에서 빼도록 답을 채우고(이유는 사람이 적음),
+	 * 요청서나 사람의 결정에서 나온 행동이면 빼지 않고 요청한 쪽에 먼저 확인하도록 안내합니다. 요청한 쪽이 정한 것을 설계자가 혼자 바꾸지 않게 합니다
+	 */
+	function notApplicable(about, fill) {
+		var basis = itemBasis[about] || "";
+		if (basis && removableBasis.indexOf(basis) >= 0) {
+			fill(notApplicableMark(about) + ": 이 경우는 이 시스템에서 일어나지 않습니다. " + about + "을(를) 요구 명세에서 빼 주세요. 이유: ");
+			return;
+		}
+		var review = !!run && run.runType === "REVIEW";
+		Sm.confirmBox("해당 없음", [
+			about + (basis ? "은(는) 근거가 '" + basis + "'인 행동입니다. 요청서에 적혀 있거나 사람이 정한 것이라 여기서 바로 빼지 않습니다."
+				: "의 근거를 확인하지 못했습니다. 요청서에 적힌 것일 수 있어 여기서 바로 빼지 않습니다."),
+			review ? "[검토 화면으로 돌아가기]를 누른 뒤 [현업에게 질문]으로 빼도 되는지 물어 주세요."
+				: "빼려면 요청한 쪽의 확인이 먼저입니다. 실행을 멈추고 요청 화면에서 확인하거나, 확인을 받았으면 그 내용을 의견에 적어 [요구사항 수정]으로 보내 주세요.",
+			"이대로 진행하면 이 행동은 개발과 검증 대상에 남습니다."], "알겠습니다");
 	}
 
 	function unanswered() {
@@ -1508,6 +1542,14 @@ document.addEventListener("DOMContentLoaded", function () {
 			// 검토용 실행의 수정 결정은 무엇을 고칠지 알아야 한다
 			if (review && (run.reviseDecisions || []).indexOf(choice) >= 0 && !body) {
 				Sm.toast("무엇을 고칠지 의견이나 결정 필요 사항의 답을 적어 주십시오.");
+				return;
+			}
+			// [해당 없음]은 요구 명세에서 행동을 빼라는 답이라, 요구 명세부터 고치는 결정으로만 보낸다. 다른 결정으로 보내면 그 행동이 남아 개발·검증까지 간다
+			if (!stop && /해당 없음\(B-\d+\)/.test(body || "") && startOf(choice) !== 0) {
+				Sm.toast("해당 없음으로 답한 항목이 있어 요구 명세를 고쳐야 합니다. 요구 명세부터 고치는 결정(예: [요구사항 수정])을 골라 주세요. 그런 결정이 없는 승인이면 그 답을 지우고 의견에 적어 주세요.");
+				if (hooks.onCancel) {
+					hooks.onCancel();
+				}
 				return;
 			}
 			// 기본안은 문서에 이미 있고 본 실행이 답 없는 항목을 기본안으로 정하므로, 검토용 실행에서는 다시 분석할 것이 없다

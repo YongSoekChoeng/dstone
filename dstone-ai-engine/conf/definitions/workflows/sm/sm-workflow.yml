@@ -2,6 +2,10 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.48.0(2026-12-28): 결정 카드의 [해당 없음](sm-run.js). 질문이 가정한 경우가 이 시스템에서 일어나지 않으면 설계자가 그 행동을 요구 명세에서 뺀다.
+#   요구 명세 원본에 뺀 행동을 남기고(notApplicable, sm-requirement-analyze-agent 3.5.0) 문서와 개발완료 승인 화면(step241)에 보인다.
+#   '해당 없음(B-..)'으로 답한 행동이 명세에 남아 있으면 연결 검사(step89)가 잡아 한 번 고치게 한다(checkData notContainedIn).
+#   REQ-20261228-001에서 이 답이 없어 설계자가 [문서에 적힌 기본안대로]를 눌렀고, 일어날 수 없는 행동이 '명시'로 굳어 개발·검증까지 갔다.
 # 4.47.0(2026-12-28): 틀린 목표를 받은 자동 수정이 상한까지 도는 고리를 끊는다(REQ-20261228-001: 화면에 들어올 수 없는 사용자의 동작을 기대한 FAIL을 맞추려고
 #   자동 수정이 로그인 공통 코드를 열며 97라운드, 18분을 돌았다).
 #   - 자동 수정은 태스크아이템에 적힌 파일만 고친다(step261·262 → sm-auto-fix-agent 3.2.0의 execution.writeScope). 그 밖에 쓰는 호출은 엔진이 막고,
@@ -335,7 +339,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.47.0
+version: 4.48.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -546,6 +550,15 @@ steps:
           inList: ${state.spec.behaviors}
           inField: fromQuestions
           message: 기본안을 따르는 행동이 없는 질문입니다. 그 기본안대로 행동을 적고(새 동작이면 새 행동) 그 행동의 fromQuestions에 질문 ID를 적으세요
+        # 사람이 결정 카드에서 '해당 없음(B-..)'으로 답한 행동이 남았으면 잡는다(4.48.0). 고치기는 한 번(fix.max), 그래도 남으면 승인 화면의 명세에 그대로 보인다
+        - rule: notContainedIn
+          list: ${state.spec.behaviors}
+          field: id
+          inText:
+            - ${decisions:}
+          as: 해당 없음({value})
+          label: id
+          message: 사람이 해당 없음으로 답한 행동이 아직 behaviors에 있습니다. 그 행동과 예시를 behaviors에서 빼고 notApplicable에 옮기세요
         # 완료 조건마다 '요청한 결과' 관점으로 따라가 본다(step140). 비면 그 확인이 통째로 빠진다
         - rule: notEmpty
           list:
@@ -706,6 +719,15 @@ steps:
         | - | - | 없음 | - |
         {{/dataScope.questions}}
         {{/questions}}
+
+        ## 해당 없음으로 뺀 행동
+        질문이 가정한 경우가 이 시스템에서 일어나지 않는다고 사람이 답해 뺀 행동입니다. 설계·개발·검증은 이 행동을 만들거나 확인하지 않습니다.
+        {{#notApplicable}}
+        - {{id}}: {{{what}}} — {{{reason}}}
+        {{/notApplicable}}
+        {{^notApplicable}}
+        없음
+        {{/notApplicable}}
 
         ## 범위 밖
         {{#outOfScope}}
@@ -2551,7 +2573,7 @@ steps:
       links:
         테스트 서버(마지막으로 반영한 코드): ${state.serverCheck.url:}
       notes:
-        설계 원본을 바꿔야 요구 명세의 기준을 맞출 수 있는 것, 요구가 지금 시스템과 맞지 않는 것(자동 수정하지 않았습니다. 설계나 요구를 바꿀지 정해 [설계 수정]이나 [요구사항 수정]을 고르거나, 의견을 적어 재개발하세요. 요구가 맞지 않으면 [요구사항 수정]에서 그 기준을 빼거나 고치세요. 자세한 것은 동작 검증 결과 문서에): ${state.designConflicts.notices:}
+        설계 원본을 바꿔야 요구 명세의 기준을 맞출 수 있는 것, 요구가 지금 시스템과 맞지 않는 것, 해당 없음으로 뺀 행동(앞의 둘은 자동 수정하지 않았습니다. 설계나 요구를 바꿀지 정해 [설계 수정]이나 [요구사항 수정]을 고르거나, 의견을 적어 재개발하세요. 요구가 맞지 않으면 [요구사항 수정]에서 그 기준을 빼거나 고치세요. 뺀 행동이 실제로 일어나는 경우면 [요구사항 수정]으로 되살리세요. 자세한 것은 동작 검증 결과 문서와 요구 명세에): ${state.designConflicts.notices:}
         전에 하지 않던 처리를 하거나, 하던 처리를 하지 않거나, 새 코드가 기존 처리의 일을 빠뜨린 경우(그래도 되는지 확인하고, 아니면 재개발): ${state.sideEffectScope:}
         요청에 없는데 처리 내용이 달라진 경우: ${state.sideEffectContent:}
         요청하지 않은 동작 변화를 확인하지 못했습니다(사유): ${state.sideEffectError:}
@@ -4004,6 +4026,12 @@ steps:
           label: id
           message: 자동 수정이 사람에게 넘김(맡은 파일 밖을 고쳐야 하거나 요구가 지금 시스템과 맞지 않음. 까닭은 아래 '자동 수정이 풀지 못한 것')
           notice: true
+        # 결정 카드에서 해당 없음으로 답해 요구 명세에서 뺀 행동(4.48.0). 판단이 틀렸으면 여기서 알아챌 수 있게 보인다
+        - rule: none
+          list: ${state.spec.notApplicable:}
+          label: id
+          message: 해당 없음으로 답해 요구 명세에서 뺀 행동(만들지도 검증하지도 않음. 이유는 요구 명세의 '해당 없음으로 뺀 행동')
+          notice: true
     save: designConflicts
     next: step36
     onFailure: step36
@@ -5242,7 +5270,7 @@ state:
   workChanges: 지난 동작 검증 뒤로 작업 폴더에서 바뀐 파일(step40, {first, changed, snapshot, summary, diff})
   request: 고객 요청서 내용
   requirement: 요구 명세 문서(01.customer_requirement.md, step92가 spec에서 그린 것) 내용
-  spec: 요구 명세 원본(01.customer_requirement.json. 요청 항목 requests, 화면 screens, 행동 behaviors, 질문 questions, 수정 이력 changes). sm-requirement-analyze-agent의 답
+  spec: 요구 명세 원본(01.customer_requirement.json. 요청 항목 requests, 화면 screens, 행동 behaviors, 질문 questions, 해당 없음으로 뺀 행동 notApplicable, 수정 이력 changes). sm-requirement-analyze-agent의 답
   specCheck: 요구 명세의 ID 연결 검사(step89, checkData 결과 {ok, problems, text, feedback})
   specGuess: 요구 명세의 행동 가운데 근거가 명시가 아닌 것(함축·추정, step93)
   specDigest: 영향도 승인(step09)에 보일 함축·추정 행동과 질문 요약(step94)
@@ -5306,7 +5334,7 @@ state:
   verificationStats: 검증 결과 개수({total, by}, step191)
   verificationFails: 문서 앞에 보일 FAIL 기준(step192)
   fixTargets: 자동 수정에 보낼 FAIL(step240). 설계 원본을 그대로 두고 코드만 고치면 되거나 가르지 못한 것
-  designConflicts: 설계 원본을 바꿔야 기준을 맞출 수 있는 FAIL과 자동 수정이 사람에게 넘긴 FAIL(step241, checkData의 notices). 개발완료 승인 화면에 보인다
+  designConflicts: 설계 원본을 바꿔야 기준을 맞출 수 있는 FAIL, 자동 수정이 사람에게 넘긴 FAIL, 해당 없음으로 뺀 행동(step241, checkData의 notices). 개발완료 승인 화면에 보인다
   verificationUnchecked: 문서 앞에 보일 확인 안 된 기준(BLOCKED와 코드만 읽고 판정한 것, step193)
   verifyGaps: 누적 검증 결과에서 확인 안 된 것(step124, checkData의 notices = 코드만 보고 PASS로 낸 기준과 BLOCKED 기준). 개발완료 승인 화면 맨 위에 보인다
   impactCandidates: 변경 대상마다 영향도를 돌려 모은 영향 후보(step99, knowledgeImpactAll의 답. candidates가 판정할 묶음)

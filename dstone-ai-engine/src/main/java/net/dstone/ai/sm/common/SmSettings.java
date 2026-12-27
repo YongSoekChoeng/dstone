@@ -162,6 +162,26 @@ public class SmSettings {
 		return documents;
 	}
 
+	/**
+	 * <pre>
+	 * 결정 카드의 [해당 없음]이 항목의 대상(행동 ID 등)이 어디서 나왔는지 읽을 원본 파일 이름입니다(작업 폴더 기준, decision-basis-file).
+	 * 원본의 decision-basis-list 목록에서 id가 같은 항목의 basis를 읽습니다. 비우면 근거를 읽지 않고, 화면은 바로 빼지 않게 안내합니다.
+	 * </pre>
+	 */
+	public String decisionBasisFile() {
+		return this.get("decision-basis-file", "");
+	}
+
+	/** 근거를 읽을 원본 안의 목록 이름(decision-basis-list) */
+	public String decisionBasisList() {
+		return this.get("decision-basis-list", "");
+	}
+
+	/** 설계자가 [해당 없음]으로 바로 뺄 수 있는 근거 값(decision-removable-basis, 쉼표로 여럿). 그 밖의 근거는 요청한 쪽의 확인이 먼저입니다 */
+	public List<String> decisionRemovableBasis() {
+		return this.list("decision-removable-basis", "");
+	}
+
 	/** 적은 의견을 읽고 보낼 결정을 추천하는 Agent */
 	public String routeAdvisorAgent() {
 		return this.get("route-advisor-agent", "sm-route-advisor-agent");

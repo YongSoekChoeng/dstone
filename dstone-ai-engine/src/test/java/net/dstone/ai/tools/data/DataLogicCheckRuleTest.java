@@ -81,6 +81,25 @@ public class DataLogicCheckRuleTest {
 	}
 
 	@Test
+	void notContainedIn은_빼라고_적힌_항목이_남았으면_잡는다() {
+		List<Object> behaviors = List.<Object>of(
+			behavior("B-01", "동작", null, "명시", "q"),
+			behavior("B-1", "동작", null, "추정", ""),
+			behavior("B-08", "규칙", null, "추정", ""));
+		Map<String, Object> rule = new LinkedHashMap<String, Object>();
+		rule.put("rule", "notContainedIn");
+		rule.put("list", behaviors);
+		rule.put("field", "id");
+		rule.put("inText", List.of("- Q-04 (B-08) 질문\n  ==>> 해당 없음( B-08 ): 이 경우는 일어나지 않습니다", "B-01은 그대로"));
+		rule.put("as", "해당 없음({value})");
+		rule.put("label", "id");
+		rule.put("message", "해당 없음으로 답한 행동이 남았습니다");
+
+		// 모양에 괄호까지 들어가 B-1이 B-08에 잘못 걸리지 않고, 모양 밖에서 이름만 나온 B-01도 걸리지 않는다
+		assertThat(problemsOf(rule)).containsExactly("해당 없음으로 답한 행동이 남았습니다: B-08");
+	}
+
+	@Test
 	void label이_없으면_몇_번째_항목인지_보인다() {
 		Map<String, Object> rule = new LinkedHashMap<String, Object>();
 		rule.put("rule", "notEmpty");

@@ -613,6 +613,11 @@ dstone:
             decision-documents-spec: "01.customer_requirement.md"
             decision-documents-impact: "01.customer_requirement.md, 02.impact.md"
             decision-documents-design: "03-1.design.md, 03-2.taskitems.md, 03-3.ddl(데이터베이스).md"
+            # 결정 카드의 [해당 없음](질문이 가정한 경우가 이 시스템에서 일어나지 않음). 항목이 가리키는 행동의 근거를 이 원본의 목록에서 읽고,
+            # 근거가 decision-removable-basis(AI가 짐작한 것)면 설계자가 바로 뺀다. 그 밖(요청서나 사람이 정한 것)은 요청한 쪽에 먼저 확인하게 안내한다
+            decision-basis-file: "01.customer_requirement.json"
+            decision-basis-list: behaviors
+            decision-removable-basis: "추정"
             assist-documents-request: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             # 현업요청 검토 화면에서 할 수 있는 일. 승인이 없는 화면이라 도우미는 이 글을 결정(decisions) 자리에서 받는다.
             # 이 화면에 없는 승인 단추를 안내하지 않게 하려는 것이다(2026-12-15). 줄바꿈을 그대로 넘긴다

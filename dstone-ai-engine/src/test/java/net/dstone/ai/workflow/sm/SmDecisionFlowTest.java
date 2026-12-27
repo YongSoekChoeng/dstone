@@ -180,6 +180,43 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
+	@SuppressWarnings("unchecked")
+	void 해당_없음으로_답한_행동이_명세에_남으면_한_번_고치게_하고_뺀_행동은_문서에_보인다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
+		Path folder = this.folder();
+		// 처음 고친 답은 B-02를 그대로 두고, 연결 검사가 잡은 뒤 고친 답은 B-02와 그 질문을 빼고 notApplicable에 옮긴다
+		Map<String, Object> fixed = (Map<String, Object>) this.json(SPEC);
+		List<Object> behaviors = new java.util.ArrayList<Object>((List<Object>) fixed.get("behaviors"));
+		behaviors.remove(1);
+		fixed.put("behaviors", behaviors);
+		fixed.put("questions", List.of());
+		fixed.put("notApplicable", List.of(Map.of("id", "B-02", "what", "빈 줄 클릭 → 등록 팝업을 연다", "reason", "목록에 빈 줄이 없음")));
+		this.chatModel.answer(SPEC);
+		this.chatModel.answer(this.objectMapper.writeValueAsString(fixed));
+		this.chatModel.answer(DATA_SCOPE);
+
+		WorkflowStepper flow = this.atStep("step06");
+		flow.put("spec", this.json(SPEC));
+		flow.step("step06");
+		flow.decide("요구사항분석서 수정", "- Q-01 (B-02) 빈 줄 클릭을 막을까요?\n  ==>> 해당 없음(B-02): 이 경우는 이 시스템에서 일어나지 않습니다. B-02을(를) 요구 명세에서 빼 주세요. 이유: 목록에 빈 줄이 없음");
+		flow.step("step39");
+		flow.step("step88");
+		flow.step("step89");
+
+		// 연결 검사가 남은 B-02를 잡아 같은 step 안의 fix가 한 번 고친다
+		assertThat(flow.currentStepId()).isEqualTo("step88");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("사람이 해당 없음으로 답한 행동이 아직 behaviors에 있습니다").contains("notApplicable에 옮기세요: B-02");
+		for (String stepId : List.of("step88", "step89", "step125", "step92")) {
+			assertThat(flow.currentStepId()).isEqualTo(stepId);
+			flow.step(stepId);
+		}
+		assertThat(String.valueOf(flow.stateMap("specCheck").get("problems"))).doesNotContain("해당 없음");
+		String doc = Files.readString(folder.resolve("01.customer_requirement.md"), StandardCharsets.UTF_8);
+		assertThat(doc).contains("## 해당 없음으로 뺀 행동").contains("- B-02: 빈 줄 클릭 → 등록 팝업을 연다 — 목록에 빈 줄이 없음")
+			.doesNotContain("| B-02 | R-01");
+	}
+
+	@Test
 	void 요구_명세의_ID가_끊기면_한_번_고치게_하고_그래도_남으면_그대로_간다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		this.folder();

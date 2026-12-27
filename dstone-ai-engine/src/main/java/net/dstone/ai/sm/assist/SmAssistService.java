@@ -1307,7 +1307,39 @@ public class SmAssistService extends BaseObject {
 		}
 		Map<String, Object> answer = new LinkedHashMap<String, Object>();
 		answer.put("defaults", defaults);
+		// 결정 카드의 [해당 없음]이 바로 뺄 수 있는 항목인지 가립니다. 근거를 못 읽은 대상은 화면이 바로 빼지 않게 안내합니다
+		String basisFile = this.settings.decisionBasisFile();
+		answer.put("basis", workFolder == null || basisFile.isEmpty() ? Collections.emptyMap()
+			: this.basisOf(new File(workFolder, basisFile), this.settings.decisionBasisList()));
+		answer.put("removableBasis", this.settings.decisionRemovableBasis());
 		return answer;
+	}
+
+	/** 원본 JSON의 목록(listName)에서 id → basis. 파일이 없거나 읽지 못하면 빈 맵입니다 */
+	private Map<String, String> basisOf(File original, String listName) {
+		if (!original.isFile() || listName.isEmpty()) {
+			return Collections.emptyMap();
+		}
+		try {
+			return basisOf(this.objectMapper.readValue(original, new TypeReference<Map<String, Object>>() {
+			}).get(listName));
+		} catch (IOException e) {
+			this.info("근거를 읽을 원본을 읽지 못했습니다(" + original + "): " + e.getMessage());
+			return Collections.emptyMap();
+		}
+	}
+
+	/** 목록의 항목마다 id → basis. id나 basis가 빈 항목은 뺍니다 */
+	static Map<String, String> basisOf(Object list) {
+		Map<String, String> basis = new LinkedHashMap<String, String>();
+		for (Map<String, Object> item : listOfMaps(list)) {
+			String id = SmContent.text(item.get("id")).trim();
+			String value = SmContent.text(item.get("basis")).trim();
+			if (!id.isEmpty() && !value.isEmpty()) {
+				basis.put(id, value);
+			}
+		}
+		return basis;
 	}
 
 	/** 실행이 이 요청의 것이고 볼 수 있는 사람인지 */
