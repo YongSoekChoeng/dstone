@@ -104,12 +104,14 @@ public class TestServerWritesTool extends BaseObject {
 	 * 지난 기록 가운데 이번에 다시 만든 항목(item 값이 같은 것)은 빠지고 이번 것으로 바뀌며, 다시 만들지 않은 항목은 그대로 남습니다.
 	 * 파일이 없으면 이번 것만 저장합니다. 파일이 깨졌으면 지난 기록 없이 이번 것으로 덮어쓰고 그 사실을 답에 적습니다.
 	 * 테스트 서버가 되돌아가면 재료 기록이 사라지므로 그 전에 불러야 합니다.
+	 * historyDir를 주면 이번 회차 기록 전부(모든 step, 합치기 전)를 그 폴더에 저장 시각 이름의 파일로 따로 남깁니다.
+	 * 위 파일은 항목마다 마지막 회차 것만 남으므로, 회차끼리 견줄 때 씁니다. 따로 남기지 못해도 본 저장은 그대로 하고 답에 적습니다.
 	 * 저장하지 못하면 "실패: ..."로 답합니다.
 	 * </pre>
 	 */
-	@ReplaySafe(write = { "filePath" })
+	@ReplaySafe(write = { "filePath", "historyDir" })
 	@Tool(description = "이번 회차 테스트 서버 재료 가운데 stepIds에 든 step에서 나온 것만 골라, filePath의 지난 기록 가운데 이번에 다시 만들지 않은 항목(step과 item 기준)과 합쳐 JSON 목록 파일로 저장한다. "
-		+ "items를 주면 itemsStep이 돈 항목마다 그 내용(itemFields)도 함께 남긴다. "
+		+ "items를 주면 itemsStep이 돈 항목마다 그 내용(itemFields)도 함께 남긴다. historyDir를 주면 이번 회차 기록 전부를 그 폴더에 시각 이름 파일로 따로 남긴다. "
 		+ "저장 결과 안내 문구를 돌려주고, 못 하면 '실패: ...'이다.")
 	public String saveTestServerWrites(
 			@ToolParam(description = "저장할 기록 파일의 절대경로") String filePath,
@@ -120,6 +122,7 @@ public class TestServerWritesTool extends BaseObject {
 			@ToolParam(required = false, description = "items를 돈 step id") String itemsStep,
 			@ToolParam(required = false, description = "항목 id가 든 칸 이름(비우면 id)") String idField,
 			@ToolParam(required = false, description = "남길 칸 이름 목록") List<String> itemFields,
+			@ToolParam(required = false, description = "이번 회차 기록 전부를 따로 남길 폴더의 절대경로") String historyDir,
 			ToolContext toolContext) {
 		if (filePath == null || filePath.isBlank()) {
 			return "실패: filePath가 비어 있습니다.";
@@ -146,7 +149,37 @@ public class TestServerWritesTool extends BaseObject {
 		if (saved.startsWith("실패")) {
 			return saved;
 		}
+		String history = this.saveHistory(historyDir, made);
+		if (!history.isEmpty()) {
+			saved = saved + " (" + history + ")";
+		}
 		return problem[0].isEmpty() ? saved : saved + " (지난 기록 파일이 깨져 이번 것만 저장함: " + problem[0] + ")";
+	}
+
+	/**
+	 * <pre>
+	 * 이번 회차 기록을 historyDir 아래 '저장시각.json'으로 남깁니다. 같은 초에 두 번 불리면 뒤에 -2, -3을 붙입니다.
+	 * historyDir가 비면 아무것도 하지 않고 빈 글을 돌려줍니다. 결과 안내 문구(실패면 "회차 기록 실패: ...")를 돌려줍니다.
+	 * </pre>
+	 */
+	private String saveHistory(String historyDir, List<Map<String, Object>> made) {
+		if (historyDir == null || historyDir.isBlank()) {
+			return "";
+		}
+		String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date());
+		File target = new File(historyDir.trim(), stamp + ".json");
+		int n = 2;
+		while (target.exists()) {
+			target = new File(historyDir.trim(), stamp + "-" + n + ".json");
+			n++;
+		}
+		String written;
+		try {
+			written = this.fileTool.writeFile(target.getAbsolutePath(), MAPPER.writeValueAsString(withoutSequence(new ArrayList<Object>(made))));
+		} catch (Exception e) {
+			return "회차 기록 실패: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+		}
+		return written.startsWith("실패") ? "회차 기록 " + written : "회차 기록: " + target.getAbsolutePath();
 	}
 
 	/**

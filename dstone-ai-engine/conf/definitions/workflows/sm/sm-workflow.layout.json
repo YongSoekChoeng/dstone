@@ -414,7 +414,7 @@
     },
     "step178" : {
       "x" : 2586,
-      "y" : 2462
+      "y" : 2548
     },
     "step62" : {
       "x" : 2874,
@@ -434,19 +434,19 @@
     },
     "step182" : {
       "x" : 2874,
-      "y" : 472
+      "y" : 558
     },
     "step183" : {
       "x" : 2874,
-      "y" : 558
+      "y" : 644
     },
     "step184" : {
       "x" : 2874,
-      "y" : 644
+      "y" : 730
     },
     "step187" : {
       "x" : 2874,
-      "y" : 730
+      "y" : 816
     },
     "step169" : {
       "x" : 2874,
@@ -771,6 +771,18 @@
     "step243" : {
       "x" : 2586,
       "y" : 2032
+    },
+    "step245" : {
+      "x" : 2586,
+      "y" : 2118
+    },
+    "step246" : {
+      "x" : 2586,
+      "y" : 2462
+    },
+    "step247" : {
+      "x" : 2874,
+      "y" : 472
     }
   },
   "edges" : {
@@ -1475,14 +1487,14 @@
     } ],
     "step178|next|" : [ {
       "x" : 2860,
-      "y" : 2487
+      "y" : 2573
     }, {
       "x" : 2860,
       "y" : 141
     } ],
     "step178|onFailure|" : [ {
       "x" : 2860,
-      "y" : 2487
+      "y" : 2573
     }, {
       "x" : 2860,
       "y" : 141
@@ -1517,28 +1529,28 @@
     } ],
     "step182|onFailure|" : [ {
       "x" : 3108,
-      "y" : 497
+      "y" : 583
     }, {
       "x" : 3108,
       "y" : 927
     } ],
     "step183|onFailure|" : [ {
       "x" : 3108,
-      "y" : 583
+      "y" : 669
     }, {
       "x" : 3108,
       "y" : 927
     } ],
     "step184|onFailure|" : [ {
       "x" : 3088,
-      "y" : 669
+      "y" : 755
     }, {
       "x" : 3088,
-      "y" : 755
+      "y" : 841
     } ],
     "step187|onFailure|" : [ {
       "x" : 3108,
-      "y" : 755
+      "y" : 841
     }, {
       "x" : 3108,
       "y" : 927
@@ -3162,15 +3174,15 @@
   }, {
     "title" : "[설계자] 설계",
     "color" : "purple",
-    "steps" : [ "step10", "step46", "step48", "step49", "step11", "step115", "step117", "step37", "step195", "step12", "step113", "step50", "step237", "step25", "step196", "step197", "step200", "step201", "step202", "step203", "step204", "step205", "step230", "step231", "step206" ]
+    "steps" : [ "step10", "step46", "step48", "step49", "step11", "step115", "step117", "step37", "step195", "step200", "step12", "step113", "step201", "step202", "step203", "step204", "step205", "step230", "step231", "step50", "step237", "step196", "step206", "step197", "step25" ]
   }, {
     "title" : "[설계자] 테스트 시나리오·설계 승인",
     "color" : "purple",
-    "steps" : [ "step148", "step232", "step149", "step233", "step150", "step236", "step234", "step235", "step151", "step159", "step13", "step161", "step207", "step208", "step209", "step210" ]
+    "steps" : [ "step148", "step232", "step149", "step233", "step150", "step236", "step234", "step235", "step151", "step207", "step159", "step208", "step13", "step209", "step161", "step210" ]
   }, {
     "title" : "[개발자] 개발",
     "color" : "blue",
-    "steps" : [ "step14", "step16", "step244", "step65", "step70", "step17", "step66", "step54", "step18", "step53", "step86", "step57", "step68", "step69", "step199", "step198", "step211", "step212", "step213", "step214" ]
+    "steps" : [ "step14", "step16", "step244", "step65", "step70", "step17", "step66", "step54", "step18", "step53", "step86", "step198", "step211", "step212", "step199", "step213", "step214", "step57", "step68", "step69" ]
   }, {
     "title" : "[개발자] 동작 변화 확인",
     "color" : "blue",
@@ -3186,15 +3198,15 @@
   }, {
     "title" : "[개발자] 동작 검증",
     "color" : "blue",
-    "steps" : [ "step176", "step185", "step186", "step239", "step242", "step243", "step35", "step174", "step175", "step178" ]
+    "steps" : [ "step176", "step185", "step186", "step239", "step242", "step243", "step245", "step35", "step174", "step175", "step246", "step178" ]
   }, {
     "title" : "[개발자] 판정 정리",
     "color" : "blue",
-    "steps" : [ "step62", "step163", "step156", "step164", "step182", "step183", "step184", "step187", "step169", "step170", "step171", "step172", "step173", "step124", "step188", "step189", "step190", "step191", "step192", "step193", "step194", "step240", "step241" ]
+    "steps" : [ "step62", "step163", "step156", "step164", "step247", "step182", "step183", "step184", "step187", "step169", "step170", "step171", "step172", "step173", "step124", "step188", "step189", "step190", "step191", "step192", "step193", "step194", "step240", "step241" ]
   }, {
     "title" : "[개발자] 실패 처리·변경 검토",
     "color" : "blue",
-    "steps" : [ "step36", "step30", "step73", "step74", "step75", "step76", "step77", "step34", "step162", "step215", "step216" ]
+    "steps" : [ "step36", "step30", "step73", "step74", "step75", "step76", "step77", "step34", "step215", "step216", "step162" ]
   }, {
     "title" : "[개발자] 개발완료 승인",
     "color" : "blue",

@@ -356,3 +356,30 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - 측정: 지난 실행을 되감아 잰 것은 쓸 수 없었다. 되감기의 clearState가 누적 결과(`verificationAll`)를 지우지 않아 앞 시도의 판정이 이어졌다. 다음 실제 요청에서 잰다(사용자 결정).
 - 4.39.0: 순서표 줄의 확인할 것에 따옴표로 적힌 문구가 줄 답의 화면 관측(`observed`)에 없으면 그 기준을 순서표로 PASS라 하지 않는다(step155 `judgeLines` `quotesOnScreen`, 그 기준은 행동별 동작 검증이 다시 본다). `sm-scenario-line-agent` 1.9.0은 콘솔·응답·로그를 `otherObserved`에 따로 적는다. 측정 실행에서 콘솔에만 찍힌 오류 문구가 "문구가 표시된다"의 PASS가 됐다(사용자 결정 (가): 구조로 막기). 지난 실행의 줄 답 7개에 대입해 정상 줄이 막히지 않음을 확인했다. 그 실행의 해당 줄은 옛 Agent가 콘솔 문구를 observed에 섞어 적어 이 검사만으로는 걸리지 않으므로, 효과는 다음 실제 요청에서 본다.
 - 4.40.0(2026-12-27): 개발 폴더를 비운 뒤(step16) 태스크아이템 원본의 status·note를 비운다(새 step244 "09-3-태스크아이템 진행 표시 비우기", 새 범용 Tool `FileTool.clearItemFields`, 뒤 09-x 이름은 하나씩 밀림). 측정 실행(REQ-20261226-002)에서 [설계 수정] → 설계 승인 → 개발 때 폴더는 비었는데 지난 '완료'가 남아 `sm-developer-agent`가 새 변경(CH-21)만 만들고 36초 만에 끝났고, FAIL이 1건에서 5건으로 늘었다(사용자 결정: 폴더를 비울 때 완료 표시도 비움).
+
+## 2026-12-27 검증 수준 갈래 결함, 기본 검증의 확인 순서, 구간 정리 (sm-workflow 4.41.0)
+
+- 결함: 개발완료 승인에서 [요구사항 수정]을 고르고 새 설계 승인에서 기본 검증을 골라도 서버 검증으로 갔다. 검증 수준 고르기(step43)가 지난 개발 승인 선택을 먼저 보는데, 갈래에 '요구사항 수정'이 없어 실패로 보고 `onFailure: step40`(서버 검증)을 따랐다. '설계 수정'처럼 설계 승인의 선택(step64)을 따르게 했다. 테스트 서버를 끈 환경(`dstone.ai.tool.test-server.enabled=false`)에서는 서버 기동이 환경 탓 실패로 끝나 개발완료 승인에 "테스트 서버 기동 실패"가 잘못 보였다. 시험 `SmVerifyLoopTest` 1건 추가.
+- 테스트 시나리오는 서버 없이 쓴다(설계 단계, 프로젝트 DB 연결만 씀). 서버 없이 확인할 때 쓸 순서표라서 건너뛰지 않고, 설계 승인과 개발완료 승인의 기본 검증 안내에 `03-4.testscenario.md`를 가리키는 문장을 넣었다.
+- 구간 정리: 디자이너는 저장할 때 구간 목록(`layout.json`의 `groups.steps`) 차례로 이름 번호를 다시 붙인다. 요청 접수(01-2 두 개), 설계, 테스트 시나리오·설계 승인, 개발, 실패 처리·변경 검토 구간의 목록 차례와 이름 번호가 서로 달라, 저장하면 번호가 뒤섞일 상태였다. 목록을 흐름 차례(들어오는 곳 → 본 흐름 → 되돌아와 고치는 step은 끝)로 맞추고 이름을 그 차례로 다시 매겼다. step id는 그대로다. 189개 step이 모두 한 구간에 들어 있다. 머리 주석의 흐름 요약에 빠져 있던 step(환경 설정, 영향도 원본 검사·그리기, 결정 원장, 자동 수정 뒤 문서 그리기 등)을 넣었다.
+
+## 2026-12-27 회차별 재료 기록 (sm-workflow 4.42.0, [튜닝-1227])
+
+- `TestServerWritesTool.saveTestServerWrites`에 선택 인자 `historyDir`를 더했다. 주면 이번 회차 기록 전부(모든 step, 합치기 전)를 그 폴더에 `yyyyMMdd-HHmmss.json`으로 따로 남긴다. `test-writes.json`은 항목마다 마지막 회차 것만 남아 회차끼리 견줄 수 없었다.
+- step178(이번 회차 확인용 재료 저장)이 `${input}/${state.now}/test-writes-rounds`를 준다. 흐름은 그대로다.
+- 시험: `TestServerWritesToolTest`에 따로 남기기·같은 초 두 번·주지 않으면 안 남김을 더했다.
+
+## 2026-12-27 적어 둔 기록이 답의 근거를 지우던 것 (sm-workflow 4.44.0, sm-verifier-agent 4.11.0, [튜닝-1227] 실측 2)
+
+- 증상: 실측 2 첫 바퀴(WSL 사본 8181, 실행 7fc079b9) 첫 검증이 PASS 6·FAIL 2·BLOCKED 11. BLOCKED 10건이 PASS 판정 다시 보기에서 "evidence·dbEvidence가 비어 있다"로 내려갔다.
+- 원인: 검증 Agent가 recordItem에 `id, result, steps, recheck`만 적었고, 4.10.0 규칙대로 마지막 답도 짧게 썼다. 적어 둔 결과 겹치기(step164)는 항목을 통째로 바꾸므로 근거가 어디에도 남지 않았다. 답에 근거가 있던 기준도 짧은 기록에 덮였다. 분류: Workflow 구조(통째로 겹치기) + 프롬프트(답 줄이기).
+- 고침: step247 "14-5-적어 둔 결과에 빠진 칸 채우기"(`mergeByKey`, previous = 이번 회차 답, current = 누적 결과, `overlay: true`). 누적 결과의 칸이 이기고 빠진 칸만 이번 답에서 채운다. 이번 답에 없는 항목은 그대로. 뒤 14-x 이름은 하나씩 밀림. `sm-verifier-agent` 4.11.0은 답 줄이기를 되돌리고(`task`, `observed` 다시 필수), `recheck`만 기록에 둔다.
+- 시험: `SmVerifyLoopTest` 1건 추가(기록에 빠진 칸은 이번 답에서 채운다), `SmEngineRecheckTest` 답에 필수 칸. 전체 926건 통과.
+
+## 2026-12-27 확인 명세로 지난 PASS를 엔진이 다시 확인, 검증 답 줄이기 (sm-workflow 4.43.0, sm-verifier-agent 4.10.0, [튜닝-1227] 1부·2부)
+
+- 근거(계획서 `ai-engine-tuning-1227-plan.md` 2·5장): 둘째 바퀴부터 지난 PASS를 Agent가 다시 보는 몫이 실행 입력의 21~29%였고, 다시 본 PASS가 BLOCKED로 흔들렸다. 다시 실행(`replayChecks`)이 성공해도 Agent는 평균 17라운드를 더 돌았다(무엇을 견줄지를 다시 정함). 검증 Agent는 같은 결과를 recordItem과 마지막 답에 두 번 써서 답 라운드가 LLM 시간의 23%였다.
+- 1부: 새 Tool 클래스 `tools.build.RecheckSpecTool`(stepOnly). `recheckBySpec`은 항목의 기준이 모두 지난 PASS이고 확인 명세(`recheck`: `[{alias, sql, expect}]` 또는 `[{screen}]`)가 있으면 `replayChecks`로 지난 절차를 다시 실행하고 명세를 견준다. 모두 맞으면 PASS(근거 머리 '엔진 다시 확인', `checkedBy: engine`)로 내고 항목을 Agent 목록에서 뺀다. 일부만 맞으면 맞은 것을 `line_results`에 붙여 넘기고, 깨지거나 안 맞으면 그대로 넘긴다(길 A). FAIL은 내지 않는다. `checkRecheckSpecs`는 이번 회차 기록의 SQL 명세를 바로 돌려 맞지 않는 것을 지운다.
+- Workflow: step245 "13-7-확인 명세로 지난 PASS 다시 확인"(13-6 고르기 뒤), step246 "13-11-이번 회차 확인 명세 바로 확인"(답 잇기 뒤), step35 forEach는 `${state.engineRecheck.items:${state.verifyItems}}`, 답 잇기(step175)가 엔진 PASS를 앞에 잇고, PASS 판정 다시 보기(step169)는 `checkedBy: engine`을 뺀다. 뒤 13-x 이름은 하나씩 밀림.
+- 2부: `sm-verifier-agent` 4.10.0. recordItem 항목에 모든 칸(PASS면 `recheck`), 마지막 답은 기록한 기준을 `id, result, steps`만(`task`, `observed`를 선택 칸으로). 나머지 칸은 적어 둔 결과 겹치기(step164)가 채운다. 기록을 빼먹은 기준만 칸을 모두 적는다. 계획서의 "답 잇기 앞 기록 읽기 step"은 step164가 이미 같은 일(기록이 이김)을 해서 새로 두지 않았다. 확인 명세 쓰는 법은 프롬프트 [확인 명세] 절.
+- 시험: `RecheckSpecToolTest` 9건(맞음·다름·다시 실행 깨짐·일부만·명세 없음·이미 판정·서버 없음·결과 풀기·명세 바로 확인), `SmEngineRecheckTest` 2건(맞은 항목은 Agent를 부르지 않고 일부면 붙여 부름·엔진 PASS는 다시 보기에서 뺌, 서버 없으면 그대로), `SmVerifyLoopTest` 4건을 새 흐름에 맞춤. 실제 LLM 측정은 실측 2.

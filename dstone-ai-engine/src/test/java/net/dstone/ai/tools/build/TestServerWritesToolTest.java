@@ -101,18 +101,32 @@ public class TestServerWritesToolTest {
 	void 저장은_이번_재료가_없으면_지난_기록을_그대로_다시_쓰고_인자가_틀리면_실패한다() throws Exception {
 		Path file = dir.resolve("save.json");
 		Files.writeString(file, "[{\"sql\":\"KEEP\",\"step\":\"step35\",\"item\":\"B-01\"}]", StandardCharsets.UTF_8);
-		String result = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null, null, null, null, null);
+		String result = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null, null, null, null, null, null);
 		assertThat(result).doesNotStartWith("실패");
 		assertThat(Files.readString(file, StandardCharsets.UTF_8)).contains("KEEP");
-		assertThat(tool().saveTestServerWrites(file.toString(), "P", null, List.of(), null, null, null, null, null)).startsWith("실패");
-		assertThat(tool().saveTestServerWrites(" ", "P", null, List.of("step35"), null, null, null, null, null)).startsWith("실패");
+		assertThat(tool().saveTestServerWrites(file.toString(), "P", null, List.of(), null, null, null, null, null, null)).startsWith("실패");
+		assertThat(tool().saveTestServerWrites(" ", "P", null, List.of("step35"), null, null, null, null, null, null)).startsWith("실패");
 		// 깨진 파일은 이번 것으로 덮어쓰고 그 사실을 답에 적는다
 		Files.writeString(file, "깨짐", StandardCharsets.UTF_8);
-		String broken = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null, null, null, null, null);
+		String broken = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null, null, null, null, null, null);
 		assertThat(broken).contains("깨져");
 		assertThat(Files.readString(file, StandardCharsets.UTF_8).trim()).isEqualTo("[ ]");
 	}
 
+	@Test
+	void historyDir를_주면_이번_회차_기록을_따로_남기고_주지_않으면_남기지_않는다() throws Exception {
+		Path file = dir.resolve("save.json");
+		Path history = dir.resolve("rounds");
+		String result = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null, null, null, null, history.toString(), null);
+		assertThat(result).doesNotStartWith("실패").contains("회차 기록:");
+		String again = tool().saveTestServerWrites(file.toString(), "P", null, List.of("step35"), null, null, null, null, history.toString(), null);
+		assertThat(again).contains("회차 기록:");
+		// 같은 초에 두 번 불러도 서로 덮어쓰지 않는다
+		assertThat(Files.list(history).count()).isEqualTo(2);
+		assertThat(Files.readString(Files.list(history).findFirst().get(), StandardCharsets.UTF_8).trim()).isEqualTo("[ ]");
+		Path other = dir.resolve("save2.json");
+		assertThat(tool().saveTestServerWrites(other.toString(), "P", null, List.of("step35"), null, null, null, null, null, null)).doesNotContain("회차 기록");
+	}
 
 	@Test
 	void 조작이_있는_항목의_내용만_남기고_같은_step_항목_기록을_바꾼다() {

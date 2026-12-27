@@ -120,6 +120,25 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step19");
 	}
 
+	/**
+	 * <pre>
+	 * 개발 승인에서 [요구사항 수정]을 고른 뒤에도 새 설계 승인에서 고른 검증 수준을 따릅니다.
+	 * 이 갈래가 없을 때는 실패로 보고 onFailure(서버 검증)로 가서, 기본 검증을 골라도 서버를 띄웠습니다(4.41.0).
+	 * </pre>
+	 */
+	@Test
+	void 개발_승인에서_요구사항_수정을_고른_뒤에도_새_설계_승인의_검증_수준을_따른다() {
+		WorkflowStepper flow = this.atStep("step43");
+		flow.put("designApproval", Map.of("decision", "승인(개발진행, 기본 검증)"));
+		flow.put("developApproval", Map.of("decision", "요구사항 수정"));
+		flow.step("step43");
+
+		assertThat(flow.currentStepId()).isEqualTo("step64");
+		flow.step("step64");
+
+		assertThat(flow.currentStepId()).isEqualTo("step19");
+	}
+
 	@Test
 	void 테스트_서버를_띄울_수_없으면_통과로_치지_않고_이유를_남긴다() {
 		WorkflowStepper flow = this.atStep("step29");
@@ -164,6 +183,9 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		// 처음 검증이라 고친 파일을 모르므로 모두 확인한다
 		flow.step("step242").step("step243");
 		assertThat((List<?>) flow.state("verifyItems")).hasSize(2);
+		// 지난 결과가 없으니 엔진이 끝낼 항목이 없어 모두 그대로 넘어간다
+		flow.step("step245");
+		assertThat((List<?>) ((Map<?, ?>) flow.state("engineRecheck")).get("items")).hasSize(2);
 		flow.step("step35");
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(2);
 		assertThat(flow.currentStepId()).isEqualTo("step174");
@@ -176,6 +198,8 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		assertThat(this.chatModel.prompts()).hasSize(3);
 		assertThat(flow.currentStepId()).isEqualTo("step175");
 		flow.step("step175");
+		assertThat(flow.currentStepId()).isEqualTo("step246");
+		flow.step("step246");
 		assertThat(flow.currentStepId()).isEqualTo("step178");
 		List<?> scenarios = (List<?>) flow.state("verifyScenarios");
 		assertThat(scenarios).hasSize(2);
@@ -215,7 +239,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 			"{\"scenarios\":[{\"id\":\"B-1\",\"task\":\"B-1\",\"result\":\"PASS\",\"steps\":\"MARK_STEPS\",\"evidence\":\"MARK_EVIDENCE\",\"observed\":\"화면\"}]}",
 			"{\"scenarios\":[]}");
 
-		flow.step("step185").step("step186").step("step239").step("step242").step("step243").step("step35");
+		flow.step("step185").step("step186").step("step239").step("step242").step("step243").step("step245").step("step35");
 
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(2);
 		String first = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
@@ -261,7 +285,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		}
 		// Two.java에 걸린 B-02와 회귀-C-01, 지난번에 FAIL인 B-03만 다시 본다
 		assertThat(ids).as("실행 오류: " + flow.errorMessage()).containsExactly("B-02", "B-03", "회귀-C-01");
-		assertThat(flow.currentStepId()).isEqualTo("step35");
+		assertThat(flow.currentStepId()).isEqualTo("step245");
 
 		// 어디에도 걸리지 않는 파일이 바뀌면 모두 다시 본다
 		flow.put("fixChanges", Map.of("route", "changed", "changed", List.of("dev-resources/src/a/Two.java", "03-3.ddl(데이터베이스).md")));
@@ -328,7 +352,7 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step186");
 		assertThat((List<?>) flow.state("verifyTargets")).hasSize(3);
 
-		flow.step("step239").step("step242").step("step243").step("step35");
+		flow.step("step239").step("step242").step("step243").step("step245").step("step35");
 		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).hasSize(3);
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("회귀-C-01").contains("OrderController");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(2))).contains("회귀-C-03");
@@ -653,6 +677,44 @@ public class SmVerifyLoopTest extends WorkflowTestBase {
 		flow.step("step124");
 		assertThat(flow.state("scenarioRecords")).isNull();
 		assertThat(flow.state("verificationRecords")).isNull();
+	}
+
+	/**
+	 * <pre>
+	 * 적어 둔 기록에 근거 칸이 빠져도 이번 답의 근거가 남는지 봅니다(4.44.0).
+	 * 기록의 판정·명세는 이기고, 기록에 없는 칸만 이번 답에서 채웁니다. 이번 답에 없는 지난 항목은 그대로 둡니다.
+	 * </pre>
+	 */
+	@Test
+	@SuppressWarnings("unchecked")
+	void 적어_둔_기록에_빠진_칸은_이번_답에서_채운다() throws Exception {
+		Path records = Files.createDirectories(this.workDir.resolve("20261122-2300")).resolve("verification-records.json");
+		Files.writeString(records, "[{\"id\":\"B-02\",\"result\":\"PASS\",\"steps\":\"REC_STEPS\",\"recheck\":[{\"screen\":\"저장\"}]}]", StandardCharsets.UTF_8);
+		WorkflowStepper flow = this.atStep("step62");
+		flow.put("now", "20261122-2300").put("input", this.workDir.toString());
+		flow.put("verificationAll", List.of(Map.of("id", "B-01", "result", "PASS", "evidence", "OLD_EVIDENCE")));
+		flow.put("verifyScenarios", List.of(Map.of("id", "B-02", "result", "FAIL", "steps", "ANSWER_STEPS", "evidence", "ANSWER_EVIDENCE",
+			"dbEvidence", "ANSWER_DB")));
+		for (String step : List.of("step62", "step163", "step156", "step164", "step247")) {
+			flow.step(step);
+		}
+
+		assertThat(flow.currentStepId()).isEqualTo("step182");
+		List<Map<String, Object>> all = (List<Map<String, Object>>) flow.state("verificationAll");
+		Map<String, Object> filled = null;
+		Map<String, Object> kept = null;
+		for (Map<String, Object> one : all) {
+			if ("B-02".equals(one.get("id"))) {
+				filled = one;
+			}
+			if ("B-01".equals(one.get("id"))) {
+				kept = one;
+			}
+		}
+		assertThat(all).hasSize(2);
+		assertThat(filled).containsEntry("result", "PASS").containsEntry("steps", "REC_STEPS")
+			.containsEntry("evidence", "ANSWER_EVIDENCE").containsEntry("dbEvidence", "ANSWER_DB").containsKey("recheck");
+		assertThat(kept).containsEntry("evidence", "OLD_EVIDENCE").containsEntry("carried", true);
 	}
 
 	/**
