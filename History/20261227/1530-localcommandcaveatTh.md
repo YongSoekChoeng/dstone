@@ -240,7 +240,6 @@ Windows 쪽은 같은 시각에 LLM 호출이 잘 됐습니다. 프로필(wsl)�
 
 ## 질문
 
-openrouter 키는 sk-or-v1-**** 야. 그리고 db 패스워드는 모두 db2admin!@ 야.
 
 ---
 
