@@ -142,7 +142,7 @@ spring:
                      # allow_fallbacks: 앞의 곳이 막히면 fp8인 다른 곳으로 넘어간다.
                      extra-body:
                          provider:
-                             order: [ near-ai, wafer, chutes, io-net, modal, tenstorrent, deepinfra ]
+                             order: [ tenstorrent, near-ai, wafer, chutes, io-net, modal, deepinfra ]
                              quantizations: [ fp8 ]
                              allow_fallbacks: true
              # timeout / max-retries: Spring AI의 기본값은 60초 / 3회다. Tool 호출이 여러 번 붙은 요청은 응답이
