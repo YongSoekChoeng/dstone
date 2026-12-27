@@ -87,9 +87,9 @@ def overview(c):
         '<table class="grid"><tr><th>단계</th><th>step</th><th>하는 일</th></tr>'
         + ''.join('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (a, ' '.join(chip(i) for i in b), md(t)) for a, b, t in [
             ('순서표 한 줄씩', ['step154'], '설계 승인에서 사람이 읽은 확인 순서표를 테스트 서버의 화면에서 한 줄씩 실행한다. 구분이 \'준비\'인 줄은 확인용 데이터를 만들고, 줄 기록은 행동마다 판정 하나로 모은다.'),
-            ('행동별 검증', ['step176', 'step185', 'step186', 'step35'], '지난 회차 확인용 재료를 읽고, \'회귀만\' 후보를 확인 대상으로 바꿔 행동 뒤에 잇고, `sm-verifier-agent`가 대상 하나마다 확인한다.'),
+            ('행동별 검증', ['step176', 'step185', 'step186', 'step245', 'step35'], '지난 회차 확인용 재료를 읽고, \'회귀만\' 후보를 확인 대상으로 바꿔 행동 뒤에 잇는다. 다시 검증이면 지난 PASS를 확인 명세로 엔진이 먼저 확인하고, 남은 대상만 `sm-verifier-agent`가 하나씩 확인한다.'),
             ('나머지 검증', ['step174', 'step175'], '대상 없이 한 번 더 부른다. 사람이 알린 증상, 설계에만 있는 회귀, 코드 확인에서 찾은 것, 환경 문제를 본다.'),
-            ('재료와 절차 남기기', ['step178'], '행동 호출이 만든 확인용 데이터와 성공한 조회·화면 조작·대화 상자 응답을 `test-writes.json`에 남기고 다음 회차에 `replayChecks`로 다시 실행해 본다.'),
+            ('재료와 절차 남기기', ['step246', 'step178'], '이번에 적힌 확인 명세를 바로 한 번 돌려 맞지 않는 것을 버리고, 행동 호출이 만든 확인용 데이터와 성공한 조회·화면 조작·대화 상자 응답을 `test-writes.json`에 남긴다. 다음 회차에 `replayChecks`(Agent)나 확인 명세(엔진)로 다시 실행해 본다.'),
             ('누적과 채우기', ['step62', 'step156', 'step164', 'step183'], '판정을 기준 ID로 누적에 겹치고, 판정 없는 행동·예시·회귀 대상을 BLOCKED로 채운다.'),
             ('PASS 다시 보기', ['step171'], '이번 회차 PASS를 `sm-verdict-review-agent`가 근거만 보고 한 번 더 따진다. BLOCKED로만 내린다.'),
             ('확인 안 된 것', ['step124'], '코드만 읽고 PASS로 낸 기준과 BLOCKED 기준을 개발완료 승인 화면에 보인다.'),
@@ -232,7 +232,7 @@ def server_tab(c):
     desc = dict(re.findall(r'<tr><td><code>(\w+)</code></td><td><code>[\w.]+</code>.<code class="m">\w+\(\)</code></td><td class="note">(.*?)</td>', t))
     desc.update({'readSettings': '환경에서 켜진 기능을 읽는다', 'deleteFile': '파일을 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
                  'numberItems': '차례대로 번호를 매기고 id 참조를 번호로 옮긴다', 'numberRefs': '글에 적힌 id를 번호로 바꾼다', 'addItems': '원본의 목록에 항목을 더한다', 'countBy': '값마다 개수를 센다',
-                 'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다', 'attachByKey': '목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙인다', 'pickTouched': '바뀐 파일에 걸린 항목만 고르고, 어디에 닿는지 모르면 모두 고른다', 'clearItemFields': 'JSON 목록의 모든 항목에서 정한 칸을 지운다'})
+                 'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다', 'attachByKey': '목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙인다', 'pickTouched': '바뀐 파일에 걸린 항목만 고르고, 어디에 닿는지 모르면 모두 고른다', 'clearItemFields': 'JSON 목록의 모든 항목에서 정한 칸을 지운다', 'recheckBySpec': '지난 PASS를 지난 확인 절차 다시 실행과 확인 명세로 엔진이 확인한다', 'checkRecheckSpecs': '이번에 적힌 확인 명세 SQL을 바로 돌려 맞지 않는 것을 기록에서 뺀다'})
     use = {}
     order = lambda i: [int(x) for x in re.match(r'(\d+)-(\d+)', STEPS[i]['name']).groups()]
     for i in sorted(STEPS, key=order):
