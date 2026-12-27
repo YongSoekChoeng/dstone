@@ -65,4 +65,36 @@ public class TableToolTest {
 		assertThat(String.valueOf(result.get("feedback"))).contains("줄이 하나도 없습니다");
 	}
 
+	private static Map<String, Object> line(int no, String kind, String target, String refs) {
+		Map<String, Object> row = new LinkedHashMap<String, Object>();
+		row.put("line", Integer.valueOf(no));
+		row.put("kind", kind);
+		row.put("target", target);
+		row.put("refs", refs);
+		return row;
+	}
+
+	@Test
+	void 빈_칸은_그_줄을_앞_줄로_삼는_뒤_줄들의_값으로_채운다() {
+		List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
+		rows.add(line(1, "준비", "", "없음"));
+		rows.add(line(2, "준비", "", "1"));
+		rows.add(line(3, "확인", "A-01", "2"));
+		rows.add(line(4, "준비", "", "없음"));
+		rows.add(line(5, "확인", "A-02, A-01", "2, 4"));
+		rows.add(line(6, "준비", "", "없음"));
+		rows.add(line(7, "확인", "", "6"));
+
+		List<Map<String, Object>> filled = this.tool.fillFromDependents(rows, "line", "refs", "target", "kind", "준비");
+
+		// 뒤 줄이 비었으면(2번) 그 뒤 줄(3·5번)까지 따라가고, 값은 겹치지 않게 처음 나온 차례로 잇는다
+		assertThat(filled.get(0).get("target")).isEqualTo("A-01, A-02");
+		assertThat(filled.get(1).get("target")).isEqualTo("A-01, A-02");
+		assertThat(filled.get(3).get("target")).isEqualTo("A-02, A-01");
+		// 따라간 뒤 줄도 모두 비었으면 그대로 둔다(모양 확인이 잡는다)
+		assertThat(filled.get(5).get("target")).isEqualTo("");
+		// whereField에 맞지 않는 줄은 채우지 않고, 원래 목록은 바꾸지 않는다
+		assertThat(filled.get(6).get("target")).isEqualTo("");
+		assertThat(rows.get(0).get("target")).isEqualTo("");
+	}
 }

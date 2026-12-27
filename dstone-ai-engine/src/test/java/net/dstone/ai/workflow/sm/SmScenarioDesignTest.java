@@ -25,7 +25,7 @@ import net.dstone.ai.support.WorkflowTestBase;
  * sm-workflow가 설계 승인 앞에서 테스트 시나리오(03-4.testscenario.md)를 쓰는 길을 봅니다(LLM 없음).
  * - 지난 시나리오 원본이 없어도 멈추지 않고 쓰기로 간다(step148).
  * - 쓰기 전에 볼 수 있는 DB 별칭을 확인해 쓰기 Agent에 넘긴다(step232).
- * - 줄에 번호를 매기고(step233) 모양과 행동 ID를 확인한 뒤(step150, 236) 원본으로 저장해(step234, 235) 문서를 그린다(step151).
+ * - 줄에 번호를 매기고(step233) 준비 줄의 빈 행동 ID를 뒤 줄에서 채우고(step248) 모양과 행동 ID를 확인한 뒤(step150, 236) 원본으로 저장해(step234, 235) 문서를 그린다(step151).
  * - 동작 검증은 원본을 한 줄씩 읽는다(step152).
  * 쓰기 Agent의 조사와 도우미의 고치기는 실제 LLM이 필요해서 여기서 다루지 않습니다.
  * </pre>
@@ -76,7 +76,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 	private WorkflowStepper draw(Map<String, Object> scenario) {
 		WorkflowStepper flow = this.atStep("step233");
 		flow.put("scenario", scenario).put("projectId", "myApp");
-		for (String stepId : List.of("step233", "step150", "step236", "step234", "step235", "step151")) {
+		for (String stepId : List.of("step233", "step248", "step150", "step236", "step234", "step235", "step151")) {
 			assertThat(flow.currentStepId()).as("" + flow.state("scenarioCheck") + flow.state("scenarioLinkCheck")).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -159,10 +159,11 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		flow.put("docs", Map.of("design", "{}"));
 		this.chatModel.answer("{\"rows\":[{\"id\":\"S01\",\"behavior\":\"B-01\",\"kind\":\"확인\",\"screen\":\"FIXED\",\"task\":\"t\",\"expect\":\"e\",\"needs\":\"없음\",\"basis\":\"b\",\"dbCheck\":\"없음\"}]}");
 		flow.step("step233");
+		flow.step("step248");
 		flow.step("step150");
 		flow.step("step236");
 		assertThat(flow.currentStepId()).as("" + flow.state("scenarioFixError") + flow.state("scenarioLinkCheck")).isEqualTo("step233");
-		for (String stepId : List.of("step233", "step150", "step236", "step234", "step235", "step151")) {
+		for (String stepId : List.of("step233", "step248", "step150", "step236", "step234", "step235", "step151")) {
 			flow.step(stepId);
 		}
 		assertThat(Files.readString(this.file("03-4.testscenario.md"), StandardCharsets.UTF_8)).contains("FIXED");
@@ -176,6 +177,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		flow.put("scenario", scenario(row("S01", "B-01", "S02"), row("S02", "B-01", "없음"))).put("projectId", "myApp")
 			.put("scenarioFixError", "x");
 		flow.step("step233");
+		flow.step("step248");
 		flow.step("step150");
 		assertThat(flow.currentStepId()).isNotEqualTo("step236");
 		assertThat(Files.readString(this.file("03-4.testscenario.json"), StandardCharsets.UTF_8)).isEqualTo("OLD");
@@ -247,6 +249,21 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 	}
 
 	@Test
+	void 준비_줄의_빈_행동_ID는_그_재료를_쓰는_뒤_줄에서_채워_원본으로_남는다() throws IOException {
+		this.spec();
+		Map<String, Object> make = row("S01", "", "없음");
+		make.put("kind", "준비");
+		Map<String, Object> approve = row("S02", "", "S01");
+		approve.put("kind", "준비");
+		WorkflowStepper flow = this.draw(scenario(make, approve, row("S03", "B-01", "S02"), row("S04", "B-01-예1", "S01")));
+
+		assertThat(flow.currentStepId()).isEqualTo("step207");
+		// 준비 줄 1은 뒤 줄 2(빈칸이라 그 뒤 3까지)와 4가 쓰고, 준비 줄 2는 3이 쓴다
+		String json = Files.readString(this.file("03-4.testscenario.json"), StandardCharsets.UTF_8);
+		assertThat(json).contains("\"behavior\" : \"B-01, B-01-예1\"", "\"behavior\" : \"B-01\"");
+	}
+
+	@Test
 	void DB에서_볼_것이_없는_줄은_문서의_DB_절에_나오지_않고_빈칸은_걸린다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		this.spec();
@@ -255,6 +272,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step233");
 		flow.put("scenario", scenario(blank)).put("projectId", "myApp").put("scenarioFixError", "x");
 		flow.step("step233");
+		flow.step("step248");
 		flow.step("step150");
 		assertThat(String.valueOf(flow.state("scenarioCheck"))).contains("dbCheck");
 	}

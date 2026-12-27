@@ -2,6 +2,9 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.45.0(2026-12-27): 준비 줄의 행동 ID(behavior)를 엔진이 채운다(step248, fillFromDependents). 쓰기 Agent가 준비 줄의 behavior를 거듭 비워 모양 확인(step150)을
+#   고치기까지 두 번 못 넘었고, 순서표 원본이 없어 동작 검증이 순서표 없이 돌았다(실행 0f33cd84). 준비 줄이 무엇을 위한 줄인지는 그 줄을 앞 줄(needs)로
+#   삼는 뒤 줄이 안다. 뒤 줄도 준비 줄이면 그 뒤를 따라간다. 따라갈 뒤 줄이 없으면 비운 채 두어 모양 확인이 그대로 잡는다.
 # 4.44.0(2026-12-27): 적어 둔 결과가 검증 Agent 답의 근거 칸을 지우던 것을 고친다([튜닝-1227] 실측 2 첫 바퀴). 적어 둔 결과 겹치기(step164)는 항목을 통째로 바꾸는데,
 #   검증 Agent가 recordItem에 id·result·steps·recheck만 적어 답에 있던 evidence·dbEvidence가 사라졌고, PASS 판정 다시 보기가 BLOCKED 10건으로 내렸다.
 #   step247이 이번 회차 답을 바탕으로 누적 결과를 칸 단위로 겹쳐 빠진 칸만 답에서 채운다(누적 결과의 칸이 이김). 답을 짧게 쓰라는 4.43.0 규칙도 되돌렸다(sm-verifier-agent 4.11.0).
@@ -321,7 +324,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.44.0
+version: 4.45.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2170,7 +2173,7 @@ steps:
     onFailure: step50
 
   - id: step13
-    name: 08-13-설계 승인
+    name: 08-14-설계 승인
     type: APPROVAL
     approval:
       artifact: 2차 승인 · 설계서와 태스크아이템을 확인하고 개발을 시작할지 결정합니다. (영향도 분석 승인은 끝남)
@@ -2210,7 +2213,7 @@ steps:
       중지: STOP
 
   - id: step209
-    name: 08-14-설계 원본 읽기(승인 답 반영)
+    name: 08-15-설계 원본 읽기(승인 답 반영)
     type: TOOL
     tool: readJson
     clear:
@@ -2222,7 +2225,7 @@ steps:
     onFailure: step210
 
   - id: step161
-    name: 08-15-승인 때 답한 결정 반영
+    name: 08-16-승인 때 답한 결정 반영
     type: TOOL
     tool: syncDecisions
     with:
@@ -2243,7 +2246,7 @@ steps:
     onFailure: step210
 
   - id: step210
-    name: 08-16-답을 반영해 설계서 다시 그리기
+    name: 08-17-답을 반영해 설계서 다시 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -4136,11 +4139,28 @@ steps:
       refField: needs
       refNumberField: needsLines
     save: scenarioNumbered
-    next: step150
+    next: step248
     onFailure: step207
 
+  # 준비 줄(재료만 만드는 줄)의 behavior가 비었으면, 그 줄을 앞 줄로 삼는 뒤 줄들의 behavior로 채웁니다.
+  # 준비 줄이 무엇을 위한 줄인지는 그 재료를 쓰는 뒤 줄이 압니다. 채울 것이 없으면 비운 채 두어 모양 확인(step150)이 잡습니다.
+  - id: step248
+    name: 08-5-준비 줄의 행동 ID 채우기
+    type: TOOL
+    tool: fillFromDependents
+    with:
+      rows: ${state.scenarioNumbered:}
+      numberField: line
+      refField: needsLines
+      field: behavior
+      whereField: kind
+      whereValue: 준비
+    save: scenarioNumbered
+    next: step150
+    onFailure: step150
+
   - id: step150
-    name: 08-5-테스트 시나리오 모양 확인
+    name: 08-6-테스트 시나리오 모양 확인
     type: TOOL
     tool: checkSequenceRows
     with:
@@ -4179,7 +4199,7 @@ steps:
 
   # 줄이 가리키는 행동(행동 ID나 예시 ID)이 요구 명세에 있는지 봅니다.
   - id: step236
-    name: 08-6-순서표의 행동 ID 확인
+    name: 08-7-순서표의 행동 ID 확인
     type: TOOL
     tool: checkLinks
     with:
@@ -4222,7 +4242,7 @@ steps:
 
   # 확인을 지난 것만 저장합니다. 실패하면 지난 원본과 문서가 그대로 남습니다.
   - id: step234
-    name: 08-7-순서표 원본 저장
+    name: 08-8-순서표 원본 저장
     type: TOOL
     tool: writeJson
     with:
@@ -4238,7 +4258,7 @@ steps:
   # 원본의 번호를 다시 매깁니다. 도우미의 [반영]도 문서를 그리기 전에 이 step을 돌립니다(application.yml assist-originals).
   # 앞 줄을 잃거나 칸이 비면 실패해, [반영]이 원본을 되돌립니다.
   - id: step235
-    name: 08-8-순서표 원본 번호 맞추기
+    name: 08-9-순서표 원본 번호 맞추기
     type: TOOL
     tool: numberItems
     with:
@@ -4258,7 +4278,7 @@ steps:
     onFailure: step207
 
   - id: step151
-    name: 08-9-테스트 시나리오 문서 그리기
+    name: 08-10-테스트 시나리오 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -4336,7 +4356,7 @@ steps:
     onFailure: step207
 
   - id: step207
-    name: 08-10-설계 원본 읽기
+    name: 08-11-설계 원본 읽기
     type: TOOL
     tool: readJson
     clear:
@@ -4348,7 +4368,7 @@ steps:
     onFailure: step208
 
   - id: step159
-    name: 08-11-설계서의 결정 목록 맞추기
+    name: 08-12-설계서의 결정 목록 맞추기
     type: TOOL
     tool: syncDecisions
     with:
@@ -4369,7 +4389,7 @@ steps:
     onFailure: step208
 
   - id: step208
-    name: 08-12-설계서 그리기
+    name: 08-13-설계서 그리기
     type: TOOL
     tool: renderTemplate
     clear:

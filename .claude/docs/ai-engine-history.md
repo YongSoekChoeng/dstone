@@ -369,6 +369,13 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - step178(이번 회차 확인용 재료 저장)이 `${input}/${state.now}/test-writes-rounds`를 준다. 흐름은 그대로다.
 - 시험: `TestServerWritesToolTest`에 따로 남기기·같은 초 두 번·주지 않으면 안 남김을 더했다.
 
+## 2026-12-27 준비 줄의 행동 ID를 엔진이 채움 (sm-workflow 4.45.0, [튜닝-1227] 효과 확인 실측)
+
+- 증상: 효과 확인 실측(실행 0f33cd84)에서 `sm-scenario-write-agent`가 준비 줄 12개의 behavior를 비웠다. 모양 확인(step150)이 고치기까지 두 번 막았고, 순서표 원본(03-4.testscenario.json)이 만들어지지 않아 동작 검증이 순서표 없이 돌았다(줄 실행 Agent 0회).
+- 원인: 준비 줄은 재료만 만들어 "무엇을 확인하는 줄인지"가 줄 안에 없다. 프롬프트에 "준비 줄은 그 재료를 쓰는 행동의 ID다"가 이미 있었지만 지켜지지 않았다. 그 답은 줄의 앞 줄 참조(needs)로 기계가 구할 수 있다. 분류: Workflow 구조(기계가 할 일을 Agent에 맡김).
+- 고침: `TableTool.fillFromDependents`(범용: 빈 칸을, 그 줄을 앞 줄로 삼는 뒤 줄들의 같은 칸 값으로 채움. 뒤 줄도 비면 그 뒤를 따라감, whereField로 채울 줄을 고름). step248 "08-5-준비 줄의 행동 ID 채우기"를 번호 매기기(step233)와 모양 확인(step150) 사이에 두었다. 고치기 뒤 다시 번호를 매길 때도 지난다. 뒤 08-x 이름은 하나씩 밀림.
+- 시험: `TableToolTest` 1건, `SmScenarioDesignTest` 1건(준비 줄 behavior가 원본에 채워짐), 순서 목록에 step248.
+
 ## 2026-12-27 잘린 검색 결과와 빠진 서버 안내가 부른 오진, 줄 실행 Agent 1차 상한 (sm-scenario-line-agent 1.9.1, [튜닝-1227] 실측 2 뒤 분석)
 
 - 증상: 실측 2(실행 8f5e830d) 첫 검증에서 `sm-verifier-agent`가 개발 결함(필드 이름이 열 이름 자동 변환과 맞지 않음)을 "테스트 서버가 원래 리비전 코드로 돈다, 서버 로그의 SQL에 새 칸이 없다"로 보고 BLOCKED 7을 냈다.
