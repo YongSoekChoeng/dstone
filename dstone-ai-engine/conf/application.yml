@@ -119,7 +119,7 @@ spring:
              # Openrouter
              base-url: https://openrouter.ai/api/v1
              # My Key
-             api-key: ENC(5jqSbTq/PbjnMvBpVAEYIlURuhiynSmmJUqHmoXZbdiFJsTdCRzX9iEOyNdvhsMGUefD5MtBtoyThqFTKEvfiJxNU1x3f+UFFH4pmNRJ0iGLcijIkSa5d/4YJfPRu8m+)
+             api-key: ENC(5M4YprtRcB9jtCyJFF4edoqAm/AVLkoVouHNYXkZMTJtIR9eIkHn2sUTi674Jjf43hRcP5SotBxoUWn2a4rk8Y8PTUsWyjfGwdDQ6YjbiL0bI7FLJUymoxUUvFlSywB9)
              # H&L Key
              #api-key: ENC(WYAKJ42DRmP+AiCMIh0KKsUkl7YTg787aDdkxfPnzwmgwmK3qi/OJ0sLc55XQLeJ5IbfbTSW+Nkm0q+h+4SIiVvu7/daBhrnVEg93GoXe3CIRvZ1nVrGQLqTwGKIFU//)
              
