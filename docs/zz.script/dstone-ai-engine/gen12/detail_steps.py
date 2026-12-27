@@ -148,28 +148,68 @@ def flatten_output(schema, depth=0, out=None):
     return out
 
 
-def build(i, ctx, resolve_labels):
+def tokens(text):
+    return set(w for w in re.findall(r'[0-9A-Za-z가-힣_]{2,}', re.sub(r'<[^>]+>', ' ', text)))
+
+
+def overlap(a, b):
+    ta = tokens(a)
+    return len(ta & tokens(b)) / float(len(ta)) if ta else 1.0
+
+
+def build(i, ctx, resolve_labels, what='', more=()):
     """step i의 자세한 설명 HTML."""
     STEPS, WF, AGENTS, TOOLINFO, md, chip, AGENT_TEXT = (ctx[k] for k in ('STEPS', 'WF', 'AGENTS', 'TOOLINFO', 'md', 'chip', 'AGENT_TEXT'))
     s = STEPS[i]
     t = s['type']
     o = []
 
-    # ---- 하는 일
-    do = []
+    # ---- 하는 일: 손으로 쓴 한 줄 설명(what)과 덧붙임(more)에 뽑은 설명을 합친다
+    known = what + ' ' + ' '.join(more)
+    gen = []
     if t == 'TOOL':
         info = TOOLINFO.get(s['tool'])
         if info and info[0]:
             # Tool 설명은 LLM이 Tool을 고르는 문장이라 '사용자가 …를 요청할 때 사용한다' 같은 끝말은 사람에게 필요 없다
             text = re.sub(r"\s*사용자가 [^.]*?(?:요청|말)(?:할|하면) (?:때 )?사용한다\.", '', info[0]).strip()
-            do.append(md(resolve_labels(text)))
+            if overlap(text, known) < 0.45:
+                gen.append(md(resolve_labels(text)))
     elif t in ('AGENT', 'SUPERVISOR'):
         path, fm = AGENTS[s['agent']]
-        if fm.get('description'):
-            do.append(md(resolve_labels(fm['description'])))
+        if fm.get('description') and overlap(fm["description"], known) < 0.45:
+            gen.append(md(resolve_labels(fm['description'])))
         for line in agent_steps(AGENT_TEXT.get(s['agent'], '')):
-            do.append(md(resolve_labels(line)))
-    o.append(sec('하는 일', do, 'ul' if t == 'TOOL' else 'ol'))
+            gen.append(md(resolve_labels(line)))
+    # To 칸에 없는 동작(목록 반복, 고치기, 한도 …)은 하는 일 끝에 잇는다. 다음·분기·실패 줄은 To와 겹치므로 싣지 않는다
+    extra = []
+    f = s.get('fix') or {}
+    if t == 'APPROVAL':
+        a = s.get('approval') or {}
+        extra.append('Workflow가 여기서 멈추고 사람의 선택을 기다린다. 담당 역할은 `%s`다. 선택이 오면 그 자리에서 이어 간다.' % a.get('approverRole', ''))
+    else:
+        if s.get('forEach'):
+            extra.append('`%s`의 항목마다 이 step을 한 번씩 실행한다%s.' % (s['forEach'], '(차례로, 앞 항목이 끝난 뒤 다음 항목)' if s.get('sequential') else '(서로 기다리지 않고 함께)'))
+        if s.get('dependsOn'):
+            extra.append('항목 사이에 순서 조건이 있다(`dependsOn %s`). 앞 항목이 끝나야 뒤 항목이 시작된다.' % (s['dependsOn'] if isinstance(s['dependsOn'], str) else json.dumps(s['dependsOn'], ensure_ascii=False)))
+        if s.get('read'):
+            extra.append('실행 직전에 `%s`를 파일에서 다시 읽어 최신 값으로 쓴다.' % s['read'])
+        if f:
+            extra.append('검사에 걸리면 고치기(`%s`)가 작동한다: `%s`가 걸린 곳을 고치고 다시 검사한다. `%s` 값이 같은 동안 최대 %s번이다.' % (f.get('name', 'fix'), f['agent'], f.get('scope', ''), f['max']))
+        if s.get('limit'):
+            l = s['limit']
+            extra.append('이 step을 지나는 횟수에 한도가 있다. `%s` 값이 같은 동안 %s번까지는 지나가고, 넘으면 다른 길로 간다(To 칸의 한도 넘음).' % (l.get('scope', ''), l['max']))
+        if s.get('maxToolCalls'):
+            extra.append('Agent가 Tool을 부를 수 있는 횟수는 최대 %s번이다. 넘으면 그 시점의 답으로 끝낸다.' % s['maxToolCalls'])
+    do_html = ''
+    if what:
+        do_html += '<p class="dlead">%s</p>' % what
+    if more:
+        do_html += '<ul>%s</ul>' % li(more)
+    steps_ = gen + [md(x) for x in extra]
+    if steps_:
+        do_html += '<ol>%s</ol>' % li(steps_)
+    if do_html:
+        o.append('<div class="dsec"><b>하는 일</b>%s</div>' % do_html)
 
     # ---- 받는 것
     inp = []
@@ -225,39 +265,6 @@ def build(i, ctx, resolve_labels):
     if t == 'TOOL' and not names:
         out.append('state에 저장하지 않는다. 파일이나 다른 곳을 바꾸는 일만 한다.')
     o.append(sec('남기는 것', [md(resolve_labels(x)) if not x.startswith('Agent가') else resolve_labels(x) for x in out]))
-
-    # ---- 막히면 · 갈림길
-    go = []
-    if t == 'APPROVAL':
-        a = s.get('approval') or {}
-        go.append('Workflow가 여기서 멈추고 사람의 선택을 기다린다. 담당 역할은 `%s`다. 선택이 오면 그 자리에서 이어 간다.' % a.get('approverRole', ''))
-        hints = a.get('hints') or {}
-        for k, v in s['routes'].items():
-            go.append('`%s` → %s%s' % (k, chip(v), (' — ' + esc(hints[k])) if hints.get(k) else ''))
-    else:
-        if s.get('forEach'):
-            go.append('`%s`의 항목마다 이 step을 한 번씩 실행한다%s.' % (s['forEach'], '(차례로, 앞 항목이 끝난 뒤 다음 항목)' if s.get('sequential') else '(서로 기다리지 않고 함께)'))
-        if s.get('dependsOn'):
-            go.append('항목 사이에 순서 조건이 있다(`dependsOn %s`). 앞 항목이 끝나야 뒤 항목이 시작된다.' % (s['dependsOn'] if isinstance(s['dependsOn'], str) else json.dumps(s['dependsOn'], ensure_ascii=False)))
-        if s.get('read'):
-            go.append('실행 직전에 `%s`를 파일에서 다시 읽어 최신 값으로 쓴다.' % s['read'])
-        if s.get('next'):
-            go.append('끝나면 → %s' % chip(s['next']))
-        for k, v in (s.get('routes') or {}).items():
-            key = str(k).lower() if isinstance(k, bool) else str(k)
-            mean = {'ok': '검사나 실행이 통과했을 때', 'problem': '문제가 있다고 나왔을 때', 'true': '조건이 참일 때', 'false': '조건이 거짓일 때', 'skipped': '할 일이 없어 건너뛰었을 때'}.get(key.lower(), '')
-            go.append('분기값 `%s`%s → %s' % (key, (' (%s)' % mean) if mean else '', chip(v)))
-        if f:
-            go.append('검사에 걸리면 고치기(`%s`)가 작동한다: `%s`가 걸린 곳을 고치고 다시 검사한다. `%s` 값이 같은 동안 최대 %s번이다.%s' % (
-                f.get('name', 'fix'), f['agent'], f.get('scope', ''), f['max'], (' 고친 뒤에는 %s부터 다시 지난다.' % chip(f['recheck'])) if f.get('recheck') else ''))
-        if s.get('limit'):
-            l = s['limit']
-            go.append('이 step을 지나는 횟수에 한도가 있다. `%s` 값이 같은 동안 %s번까지는 지나가고, 넘으면 → %s' % (l.get('scope', ''), l['max'], chip(l['over'])))
-        if s.get('onFailure'):
-            go.append('이 step이 실패하면 → %s' % chip(s['onFailure']))
-        if s.get('maxToolCalls'):
-            go.append('Agent가 Tool을 부를 수 있는 횟수는 최대 %s번이다. 넘으면 그 시점의 답으로 끝낸다.' % s['maxToolCalls'])
-    o.append(sec('막히면 · 갈림길', [md(x) if '<' not in x else re.sub(r'`([^`]*)`', r'<code>\1</code>', x) for x in go]))
 
     ex = EXTRA.get(i, {})
     if ex.get('ex'):

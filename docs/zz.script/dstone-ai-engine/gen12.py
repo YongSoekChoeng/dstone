@@ -231,26 +231,23 @@ def approval_table(s):
     return ''.join('<tr><td><code>%s</code></td><td>%s</td><td>%s</td></tr>' % (esc(k), chip(v), esc(hints.get(k, ''))) for k, v in s['routes'].items())
 
 
-def step_detail(i):
-    return detail_steps.build(i, dict(STEPS=STEPS, WF=WF, AGENTS=AGENTS, TOOLINFO=TOOLINFO, md=md, chip=chip, AGENT_TEXT=AGENT_TEXT), resolve_labels)
+def step_detail(i, what, more):
+    return detail_steps.build(i, dict(STEPS=STEPS, WF=WF, AGENTS=AGENTS, TOOLINFO=TOOLINFO, md=md, chip=chip, AGENT_TEXT=AGENT_TEXT), resolve_labels, what, more)
 
 
 def card(i):
     s = STEPS[i]
     what, more, why, detail = prose(i)
     tgt = s.get('tool') or s.get('agent') or ''
-    q = esc(('%s %s %s %s %s' % (i, s['name'], tgt, plain(what), plain(step_detail(i)))).lower())
+    q = esc(('%s %s %s %s %s' % (i, s['name'], tgt, plain(what), plain(step_detail(i, what, more)))).lower())
     k = kind(i)
     o = ['<div class="card k-%s" id="%s" data-q="%s">' % (k, i, q),
          '<div class="ch"><span class="badge k-%s">%s</span><span class="sid">%s</span><span class="sname">%s</span><span class="tgt">%s</span></div>' % (k, 'TOOL·분기' if k == 'ROUTE' else k, i, esc(s['name']), tgt)]
     if detail:
         o.append(detail)
-    o.append('<div class="what">%s</div>' % what)
-    if more:
-        o.append('<ul class="more">%s</ul>' % ''.join('<li>%s</li>' % x for x in more))
     if why:
         o.append('<div class="why">💡 %s</div>' % why)
-    o.append(step_detail(i))
+    o.append(step_detail(i, what, more))
     if meta(s):
         o.append(meta(s))
     if FROM.get(i):
@@ -297,7 +294,7 @@ def build():
     head = BASE[:BASE.index('<header class="top">')]
     head = re.sub(r'<li[^>]*><a href="13\.sm-workflow-node-guide\.html">[^<]*</a></li>', '', head)
     if '.det{' not in head:
-        head = head.replace('</style>', '.det{margin:8px 0;font-size:13px;color:#1f2937}\n.det .dsec{margin:8px 0}\n.det .dsec>b{display:block;font-size:12px;color:#1d4ed8;border-bottom:1px solid #dbeafe;margin-bottom:3px;padding-bottom:1px}\n.det ul,.det ol{margin:3px 0;padding-left:20px}\n.det li{margin:3px 0;line-height:1.55}\n.det .dv{color:#6b7280;font-size:12px}\n.det .dpre{margin:4px 0;padding:6px 8px;background:#f3f4f6;border-radius:6px;font-size:12px;white-space:pre-wrap;line-height:1.5}\n.det .dex{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:5px 9px;margin:6px 0;white-space:pre-wrap;line-height:1.55}\n.det .dtip{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:5px 9px;margin:6px 0;line-height:1.55}\n' + '</style>', 1)
+        head = head.replace('</style>', '.det{margin:8px 0;font-size:13px;color:#1f2937}\n.det .dsec{margin:8px 0}\n.det .dlead{margin:4px 0 6px;line-height:1.6}\n.det .dsec>b{display:block;font-size:12px;color:#1d4ed8;border-bottom:1px solid #dbeafe;margin-bottom:3px;padding-bottom:1px}\n.det ul,.det ol{margin:3px 0;padding-left:20px}\n.det li{margin:3px 0;line-height:1.55}\n.det .dv{color:#6b7280;font-size:12px}\n.det .dpre{margin:4px 0;padding:6px 8px;background:#f3f4f6;color:#374151;border-radius:6px;font-size:12px;white-space:pre-wrap;line-height:1.5}\n.det .dex{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:5px 9px;margin:6px 0;white-space:pre-wrap;line-height:1.55}\n.det .dtip{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:5px 9px;margin:6px 0;line-height:1.55}\n' + '</style>', 1)
     count = lambda t: sum(1 for s in STEPS.values() if s['type'] == t)
     routes = sum(1 for i in STEPS if kind(i) == 'ROUTE')
     header = BASE[BASE.index('<header class="top">'):BASE.index('</header>') + 9]

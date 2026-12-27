@@ -43,12 +43,21 @@ def md(s):
     return re.sub(r'`([^`]*)`', lambda m: '<code>%s</code>' % m.group(1), s.replace('<', '&lt;').replace('>', '&gt;'))
 
 
-def detail(i):
+def route_only(x):
+    """To 칸과 겹치는 줄('`ok` → …로 간다.')인지"""
+    plain = re.sub(r'[`「」]|\{step\d+\}', '', x)
+    return len(plain) <= 60 and '→' in x and re.search(r'간다|FAIL|STOP|끝난다|END|진행한다|돌아간다', x) is not None
+
+
+def detail(i, what):
     d = DET.D[i]
+    # 한 줄 설명(what)을 '하는 일'의 첫 문장으로 합치고, To와 겹치는 갈림길 줄은 뺀다. 조건·결과를 설명하는 줄은 하는 일 끝에 잇는다
+    steps = list(d.get('do') or []) + [x for x in (d.get('stop') or []) if not route_only(x)]
     o = ['<div class="det">']
-    for key, title, tag in (('inp', '받는 것', 'ul'), ('do', '하는 일(차례대로)', 'ol'), ('out', '남기는 것', 'ul'), ('stop', '막히면 · 갈림길', 'ul')):
+    o.append('<div class="dsec"><b>하는 일</b><p class="dlead">%s</p>%s</div>' % (md(what), '<ol>%s</ol>' % ''.join('<li>%s</li>' % md(x) for x in steps) if steps else ''))
+    for key, title in (('inp', '받는 것'), ('out', '남기는 것')):
         if d.get(key):
-            o.append('<div class="dsec"><b>%s</b><%s>%s</%s></div>' % (title, tag, ''.join('<li>%s</li>' % md(x) for x in d[key]), tag))
+            o.append('<div class="dsec"><b>%s</b><ul>%s</ul></div>' % (title, ''.join('<li>%s</li>' % md(x) for x in d[key])))
     if d.get('ex'):
         o.append('<div class="dex"><b>예</b> %s</div>' % md(d['ex']))
     if d.get('tip'):
@@ -195,12 +204,12 @@ def card(i):
     what, more, why = X.T[i]
     tgt = s.get('tool') or s.get('agent') or ''
     k = kind(i)
-    q = esc(('%s %s %s %s %s' % (i, s['name'], tgt, re.sub(r'<[^>]+>', '', md(what)), re.sub(r'<[^>]+>', '', detail(i)))).lower())
+    q = esc(('%s %s %s %s %s' % (i, s['name'], tgt, re.sub(r'<[^>]+>', '', md(what)), re.sub(r'<[^>]+>', '', detail(i, what)))).lower())
     o = ['<div class="card k-%s" id="%s" data-q="%s">' % (k, i, q),
          '<div class="ch"><span class="badge k-%s">%s</span><span class="sid">%s</span><span class="sname">%s</span><span class="tgt">%s</span></div>' % (k, 'TOOL·분기' if k == 'ROUTE' else k, i, esc(s['name']), tgt),
-         '<div class="what">%s</div>' % md(what)]
+         ]
     # 더 읽을 것(more)·왜(why)는 자세한 설명(detail)에 모두 풀어 썼으므로 카드에는 싣지 않는다
-    o.append(detail(i))
+    o.append(detail(i, what))
     if meta(s):
         o.append(meta(s))
     if FROM.get(i):
@@ -604,7 +613,7 @@ def build():
                     % (WF['version'], len(STEPS), count('TOOL'), ROUTES, count('AGENT'), len(AGENTS), count('APPROVAL'), len(GROUPS)), header, count=1, flags=re.S)
     tail = BASE[BASE.index('<div id="pop"'):]
     tail = tail.replace('assets/sm-agent-defs.js', 'assets/remediation-agent-defs.js').replace('window.SM_AGENT_DEFS', 'window.AGENT_DEFS')
-    head = head.replace('</style>', '.det{margin:8px 0;font-size:13px;color:#1f2937}\n.det .dsec{margin:8px 0}\n.det .dsec>b{display:block;font-size:12px;color:#1d4ed8;border-bottom:1px solid #dbeafe;margin-bottom:3px;padding-bottom:1px}\n.det ul,.det ol{margin:3px 0;padding-left:20px}\n.det li{margin:3px 0;line-height:1.55}\n.det .dex{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:5px 9px;margin:6px 0;white-space:pre-wrap;line-height:1.55}\n.det .dtip{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:5px 9px;margin:6px 0;line-height:1.55}\n.det .dex>b,.det .dtip>b{margin-right:6px}\n' + '</style>', 1)
+    head = head.replace('</style>', '.det{margin:8px 0;font-size:13px;color:#1f2937}\n.det .dsec{margin:8px 0}\n.det .dlead{margin:4px 0 6px;line-height:1.6}\n.det .dsec>b{display:block;font-size:12px;color:#1d4ed8;border-bottom:1px solid #dbeafe;margin-bottom:3px;padding-bottom:1px}\n.det ul,.det ol{margin:3px 0;padding-left:20px}\n.det li{margin:3px 0;line-height:1.55}\n.det .dex{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:5px 9px;margin:6px 0;white-space:pre-wrap;line-height:1.55}\n.det .dtip{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:5px 9px;margin:6px 0;line-height:1.55}\n.det .dex>b,.det .dtip>b{margin-right:6px}\n' + '</style>', 1)
     out = head + header + '\n\n' + tab1() + tab2() + tab5() + tab6() + tab3() + tab4() + tail
     for bad in ('sm-workflow', 'SM 화면', 'step183'):
         if bad in out.replace('Z01 sm-workflow 개발자 가이드', '').replace('Z01.dstone-ai-engine-sm-workflow.html', ''):
