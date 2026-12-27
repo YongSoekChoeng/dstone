@@ -17,7 +17,7 @@ public class TestBean {
 
 	public static void main(String[] args) {
 		
-		TestBean.테스트();
+		TestBean.암복호화();
 		
 		//TestBean.테스트();
 		//TestBean.암복호화();
@@ -74,8 +74,8 @@ public class TestBean {
 
 		try {
 
-			String plainStr = "";
-			String encStr = "NY+sJtk3ncS4BARnhaHgJKF/oAbqpjdILYPvFhyShAc=";
+			String plainStr = "sk-di-6nQdMBdA9KSAS2J5eLW2EkwFfGBWDHrZ";
+			String encStr = "";
 			String decStr = "";
 
 			if (!net.dstone.common.utils.StringUtil.isEmpty(plainStr)) {
