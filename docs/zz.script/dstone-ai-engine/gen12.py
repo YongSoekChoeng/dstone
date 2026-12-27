@@ -14,6 +14,7 @@ sys.path.insert(0, HERE)
 from text_steps import T
 from detail_fix import FIX
 import pages
+import detail_steps
 
 ROOT = '/app/dstone/dstone-ai-engine'
 DOC = '/app/dstone/docs/05.dstone-ai-engine/Z01.dstone-ai-engine-sm-workflow.html'
@@ -44,10 +45,31 @@ for f in glob.glob(ROOT + '/src/main/java/net/dstone/ai/tools/**/*.java', recurs
         TOOLS[nm.group(1) if nm else m.group(2)] = (cls, m.group(2))
 
 AGENTS = {}
+AGENT_TEXT = {}
 for f in glob.glob(ROOT + '/conf/definitions/agents/*/*.md'):
     txt = open(f, encoding='utf-8').read()
     fm = yaml.safe_load(txt.split('---')[1]) if txt.startswith('---') else {}
     AGENTS[os.path.basename(f)[:-3]] = (os.path.relpath(f, ROOT), fm)
+    AGENT_TEXT[os.path.basename(f)[:-3]] = txt.split('---', 2)[2] if txt.startswith('---') else txt
+TOOLINFO = detail_steps.parse_tools(ROOT)
+
+# 이름 앞 번호('04-7')만 적힌 참조는 step 이름으로 바꿔 보인다(번호만으로는 뜻을 알 수 없다)
+PREFIX = {}
+_dup = set()
+for _s in WF['steps']:
+    _m = re.match(r'(\d+-\d+)-(.*)', _s['name'])
+    if _m:
+        if _m.group(1) in PREFIX:
+            _dup.add(_m.group(1))
+        PREFIX[_m.group(1)] = _m.group(2)
+for _k in _dup:
+    del PREFIX[_k]
+
+
+def resolve_labels(s):
+    # 'step59'처럼 번호만 적힌 참조도 이름으로(링크·id·칩 안의 것은 건드리지 않는다)
+    s = re.sub(r'(?<![#\w">])step(\d+)(?!\d)', lambda m: '「%s」' % re.sub(r'^\d+(?:-\d+)?-', '', STEPS['step' + m.group(1)]['name']) if ('step' + m.group(1)) in STEPS else m.group(0), s)
+    return re.sub(r'(?<![\d.\-])(\d{2}-\d{1,2})(?![\d\-])', lambda m: '「%s」' % PREFIX[m.group(1)] if m.group(1) in PREFIX else m.group(0), s)
 
 # ---------------------------------------------------------------- 구간·순서
 GROUPS = [dict(g, steps=list(g['steps'])) for g in LAYOUT['groups']]
@@ -199,6 +221,7 @@ def prose(i):
     detail = old['detail']
     for a, b in FIX.get(i, []):
         detail = detail.replace(a, b)
+    what, more, why, detail = resolve_labels(what), [resolve_labels(x) for x in more], resolve_labels(why), resolve_labels(detail)
     return what, more, why, detail
 
 
@@ -208,11 +231,15 @@ def approval_table(s):
     return ''.join('<tr><td><code>%s</code></td><td>%s</td><td>%s</td></tr>' % (esc(k), chip(v), esc(hints.get(k, ''))) for k, v in s['routes'].items())
 
 
+def step_detail(i):
+    return detail_steps.build(i, dict(STEPS=STEPS, WF=WF, AGENTS=AGENTS, TOOLINFO=TOOLINFO, md=md, chip=chip, AGENT_TEXT=AGENT_TEXT), resolve_labels)
+
+
 def card(i):
     s = STEPS[i]
     what, more, why, detail = prose(i)
     tgt = s.get('tool') or s.get('agent') or ''
-    q = esc(('%s %s %s %s' % (i, s['name'], tgt, plain(what))).lower())
+    q = esc(('%s %s %s %s %s' % (i, s['name'], tgt, plain(what), plain(step_detail(i)))).lower())
     k = kind(i)
     o = ['<div class="card k-%s" id="%s" data-q="%s">' % (k, i, q),
          '<div class="ch"><span class="badge k-%s">%s</span><span class="sid">%s</span><span class="sname">%s</span><span class="tgt">%s</span></div>' % (k, 'TOOL·분기' if k == 'ROUTE' else k, i, esc(s['name']), tgt)]
@@ -223,6 +250,7 @@ def card(i):
         o.append('<ul class="more">%s</ul>' % ''.join('<li>%s</li>' % x for x in more))
     if why:
         o.append('<div class="why">💡 %s</div>' % why)
+    o.append(step_detail(i))
     if meta(s):
         o.append(meta(s))
     if FROM.get(i):
@@ -268,6 +296,8 @@ ctx = dict(WF=WF, STEPS=STEPS, GROUPS=GROUPS, AGENTS=AGENTS, TOOLS=TOOLS, chip=c
 def build():
     head = BASE[:BASE.index('<header class="top">')]
     head = re.sub(r'<li[^>]*><a href="13\.sm-workflow-node-guide\.html">[^<]*</a></li>', '', head)
+    if '.det{' not in head:
+        head = head.replace('</style>', '.det{margin:8px 0;font-size:13px;color:#1f2937}\n.det .dsec{margin:8px 0}\n.det .dsec>b{display:block;font-size:12px;color:#1d4ed8;border-bottom:1px solid #dbeafe;margin-bottom:3px;padding-bottom:1px}\n.det ul,.det ol{margin:3px 0;padding-left:20px}\n.det li{margin:3px 0;line-height:1.55}\n.det .dv{color:#6b7280;font-size:12px}\n.det .dpre{margin:4px 0;padding:6px 8px;background:#f3f4f6;border-radius:6px;font-size:12px;white-space:pre-wrap;line-height:1.5}\n.det .dex{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:5px 9px;margin:6px 0;white-space:pre-wrap;line-height:1.55}\n.det .dtip{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:5px 9px;margin:6px 0;line-height:1.55}\n' + '</style>', 1)
     count = lambda t: sum(1 for s in STEPS.values() if s['type'] == t)
     routes = sum(1 for i in STEPS if kind(i) == 'ROUTE')
     header = BASE[BASE.index('<header class="top">'):BASE.index('</header>') + 9]
