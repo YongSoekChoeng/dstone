@@ -1,0 +1,1919 @@
+# localcommandcaveatTh
+
+> 생성일시: 2026-12-27 20:19
+
+## 질문
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+---
+
+## 질문
+
+<command-name>/clear</command-name>
+            <command-message>clear</command-message>
+            <command-args></command-args>
+
+---
+
+## 질문
+
+[튜닝-1227] 이어서 진행해.
+
+---
+
+## 답변
+
+Plan 0장 상태표 기준으로 다음은 **구현(6.4 작업 1~5)** 입니다. 사용자 지시대로 제가 직접 구현합니다. 먼저 관련 코드와 정의를 읽겠습니다.
+
+---
+
+## 답변
+
+Tool 코드를 작성합니다. 파일: `dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/RecheckSpecTool.java` (다시 확인 `recheckBySpec`, 명세 바로 확인 `checkRecheckSpecs`).
+
+---
+
+## 답변
+
+Tool 단위 시험을 작성합니다(맞음/다름/다시 실행 깨짐/일부만/명세 없음, 명세 바로 확인).
+
+---
+
+## 답변
+
+단위 시험 9건 모두 통과했습니다. 이제 Workflow 정의(`sm-workflow.yml`)에 step 둘을 넣습니다.
+
+---
+
+## 답변
+
+Workflow를 고칩니다(step245·step246 추가, step35·step175·step169 연결, 상태 이름, 이름 번호, 머리 주석, 버전 4.43.0).
+
+---
+
+## 답변
+
+Workflow 반영을 마쳤습니다. 이제 검증 Agent(`sm-verifier-agent.md`)에 확인 명세 쓰는 법과 짧아진 답 규칙을 넣습니다(4.10.0).
+
+---
+
+## 답변
+
+상태 설명 글에 `: `가 들어가 YAML이 깨졌습니다. 고치고 다시 돌립니다.
+
+---
+
+## 답변
+
+예상한 실패입니다(기존 시험이 step243 다음을 step35로 가정). 시험 쪽을 고치고, Workflow 시험에서 Tool을 바꿔 끼우는 방법이 있는지 봅니다.
+
+---
+
+## 답변
+
+Workflow 시험 34건(기존 32 + 새 2) 모두 통과했습니다. 다른 곳이 깨지지 않았는지 전체 시험을 돌립니다(몇 분 걸립니다).
+
+---
+
+## 답변
+
+전체 시험이 도는 동안 문서(작업 5)를 고칩니다. 먼저 12번 문서에서 Tool 표 위치를 찾습니다.
+
+---
+
+## 답변
+
+문서 생성 스크립트 구조를 파악했습니다. `pages.py`(개요 표)와 `text_steps.py`(step 설명)에 새 step 둘을 적고 Z01 문서를 다시 생성하겠습니다.
+
+---
+
+## 답변
+
+Z01 생성 스크립트에 새 step 설명과 바뀐 step 설명을 넣고 다시 생성합니다.
+
+---
+
+## 답변
+
+Z01 문서와 Agent 팝업 자료를 다시 생성했습니다. 이제 12번 문서의 Tool 표 두 곳에 새 Tool을 적습니다.
+
+---
+
+## 답변
+
+전체 시험 결과를 기다리는 동안 계획서 0.1 상태표와 5장 진행 기록을 고칩니다.
+
+---
+
+## 답변
+
+[튜닝-1227]의 구현 단계(계획서 6.4의 작업 1~5)를 마쳤습니다. 전체 시험 925건이 모두 통과했습니다(실패 0, 건너뜀 5건은 원래부터 실제 LLM이 있어야 도는 시험). 커밋은 하지 않았습니다.
+
+## 무엇이 달라졌나
+
+**1부: 지난 PASS를 엔진이 다시 확인 (sm-workflow 4.43.0)**
+
+- 검증 Agent(`sm-verifier-agent`)는 기준을 PASS로 기록할 때 "확인 명세"를 함께 남깁니다. 다음 회차에 기계로 견줄 조회와 기대 결과, 또는 마지막 화면에 보여야 할 글입니다.
+- 다음 회차에는 새 step "13-7-확인 명세로 지난 PASS 다시 확인"(step245)이 먼저 돕니다. 엔진이 지난 확인 절차를 그대로 다시 실행하고 명세를 견줍니다.
+  - **모두 맞으면** 그 기준들을 이번 PASS로 냅니다. 그 행동은 검증 Agent를 아예 부르지 않습니다. 근거 머리에 "엔진 다시 확인"이 붙어 승인 화면에서 따로 셀 수 있습니다.
+  - **일부만 맞으면** 맞은 기준을 "이미 판정한 기준"으로 붙여 Agent에게 넘깁니다. Agent는 남은 기준만 봅니다.
+  - **다시 실행이 깨지거나 명세가 안 맞으면** 지금처럼 Agent가 확인합니다(합의한 길 A). 엔진은 FAIL을 내지 않습니다.
+- 새 step "13-11-이번 회차 확인 명세 바로 확인"(step246)은 그 회차 끝에 명세 조회를 한 번 돌려 봅니다. 맞지 않는 명세는 버려서, 잘못 쓴 조회가 다음 회차로 가지 않습니다.
+
+**2부: 같은 결과를 두 번 쓰지 않기 (sm-verifier-agent 4.10.0)**
+
+- 기록에는 칸을 모두 적고, 마지막 답에는 기록한 기준을 `id, result, steps`만 적습니다. 나머지 칸은 기존 step "14-4-적어 둔 결과 겹치기"가 기록에서 채웁니다.
+- 기록을 빠뜨린 기준만 답에 칸을 모두 적습니다.
+
+## 설계(6장)와 다르게 한 것 네 가지
+
+1. **"답 잇기 앞 기록 읽기" step은 만들지 않았습니다.** 기존 step164가 이미 "같은 id면 기록이 이긴다"로 겹치고 있었습니다.
+2. **엔진은 한 행동의 기준을 모두 끝낼 수 있을 때만 다시 실행합니다.** 일부만 끝낼 수 있는 행동까지 다시 실행하면, Agent가 같은 절차를 한 번 더 실행해 화면 조작과 데이터가 두 번 쌓입니다.
+3. **엔진이 낸 PASS는 "PASS 판정 다시 보기" 대상에서 뺐습니다.** 지난 회차에 이미 따진 근거를 같은 절차로 확인한 것이라, 또 따지면 LLM 호출만 늘어납니다.
+4. **엔진이 이미 다시 실행한 행동은 Agent가 `replayChecks`를 또 부르지 않게** 프롬프트에 적었습니다.
+
+## 바뀐 파일
+
+- 새 Tool: `dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/RecheckSpecTool.java`
+  - `recheckBySpec`: 다시 확인
+  - `checkRecheckSpecs`: 명세 바로 확인
+- Workflow: `conf/definitions/workflows/sm/sm-workflow.yml`
+  - step245·step246 추가
+  - step35의 forEach, step175, step169 수정
+  - state에 `engineRecheck` 선언
+  - 13구간 이름 번호 다시 매김
+  - 구간 배치(`sm-workflow.layout.json`)도 맞춤
+- Agent: `conf/definitions/agents/sm/sm-verifier-agent.md`
+  - [확인 명세] 절 추가(쓰는 법: 기대 결과를 직접 견줄 것, 회차마다 바뀌는 값은 넣지 않을 것)
+  - 답 줄이기와 `recheck` 칸 추가
+- 시험:
+  - `RecheckSpecToolTest`(새로 9건)
+  - `SmEngineRecheckTest`(새로 2건): 명세가 모두 맞은 행동은 Agent를 부르지 않는지, 일부만 맞으면 맞은 기준을 붙여 부르는지, 깨지면 지금처럼 부르는지 봅니다.
+  - `SmVerifyLoopTest`(기존 4건을 새 흐름에 맞춤)
+- 문서: 12번 Tool 표, Z01 문서와 Agent 팝업 자료(생성 스크립트로 다시 만듦), `.claude/docs/ai-engine-history.md`, 계획서 상태표와 진행 기록
+
+## 다음 단계는 실측 2이고, 크레딧이 듭니다
+
+- WSL 엔진 사본(8181)에 새 jar와 정의를 복사해 띄웁니다. 기준선 실행(290df998)과 같은 요청을 첫 바퀴 → 재개발(서버 검증)로 돌립니다.
+- 볼 것:
+  - 첫 바퀴: PASS 기록에 명세가 얼마나 남는지, 바로 확인에서 몇 건이 버려지는지
+  - 둘째 바퀴: 엔진이 끝낸 행동 수, 다시 실행 성공률, 입력 토큰과 시간, 판정이 기준선과 같은지
+- 예상 비용은 계획서대로 $3~5이고, 최대 $10입니다.
+
+실측 2를 지금 진행할까요? 커밋도 원하시면 말씀해 주세요.
+
+---
+
+## 질문
+
+진행해.
+
+---
+
+## 답변
+
+실측 2 준비 중입니다. 지난 대화에서 WSL 사본(8181)을 어떻게 띄우고 요청을 넣었는지 기록을 찾고 있습니다.
+
+---
+
+## 답변
+
+That was this conversation. Checking the other transcript.
+
+---
+
+## 답변
+
+WSL 엔진으로 요청을 돌리는 도구(`/app/testRuns/tools/run.py`)가 있습니다. 사용법과 기준선 요청(REQ-20261226-002)의 요청서를 확인합니다.
+
+---
+
+## 답변
+
+실측 2 환경을 준비합니다. 새 jar를 빌드해 `temp/ae-1227`에 정의와 함께 복사하고 8181로 띄웁니다.
+
+---
+
+## 답변
+
+실행 49cb41ae가 시작됐습니다. 사람의 결정이 필요한 곳(승인)에 닿거나 끝나면 알려 주는 감시 스크립트를 띄웁니다.
+
+---
+
+## 답변
+
+기다리는 동안 기준선(290df998)과 견줄 측정 스크립트를 찾습니다(지난 대화의 scratchpad).
+
+---
+
+## 답변
+
+LLM 호출이 401(사용자 없음)로 실패했습니다. WSL 설정의 API 키 쪽을 봅니다(값은 출력하지 않습니다).
+
+---
+
+## 답변
+
+Windows 쪽은 같은 시각에 LLM 호출이 잘 됐습니다. 프로필(wsl)별 설정 차이를 봅니다.
+
+---
+
+## 답변
+
+실측 2가 첫 LLM 호출에서 멈췄습니다. 실행 49cb41ae가 `401: User not found`로 실패했고, 아직 쓴 크레딧은 없습니다.
+
+**원인:** 지금 `dstone-ai-engine/conf/application.yml`에서 켜져 있는 OpenRouter 키를 OpenRouter가 거절하고 있습니다. 오늘 12:08 커밋(7ea6b940)에서 켜진 키를 `5jqS…`로 바꾸셨고, 예전 키 `WYAK…`는 주석으로 돌아가 있습니다. 바꾼 키는 밤 00:58에도 같은 401을 냈고, 그래서 00:59 커밋(0605723f)에서 예전 키로 되돌렸던 키입니다. Windows 엔진도 12:09에 다시 띄운 뒤로는 LLM을 부른 기록이 없어서, 지금 그쪽도 같은 키로 막혀 있을 수 있습니다.
+
+키는 요금이 어느 계정으로 나가는지와 연결된 일이라 제가 임의로 바꾸지 않았습니다. 어떻게 할지 정해 주세요.
+
+1. **WSL 사본만 예전 키(`WYAK…`)로 실측 2를 돌리기.** 저장소 파일은 건드리지 않고 사본의 기동 인자에만 넣습니다. 다만 예전 키로 되돌리면 그쪽 계정으로 비용이 나갑니다.
+2. **새 키를 직접 바꾼 뒤 알려 주기.** `application.yml`을 고치시거나, 별도 터미널에서 `EncUtil`로 `ENC(...)` 값을 만들어 넣으시면 됩니다. 그 뒤 사본을 다시 띄워 제출하겠습니다.
+
+준비는 끝나 있어서 키만 정해지면 바로 다시 제출할 수 있습니다.
+- WSL 엔진 사본: 8181에서 새 jar와 정의(4.43.0)로 떠 있습니다.
+- 실행 폴더: `/app/dstone/temp/tuning-1227/REQ-M2`. 기준선과 같은 요청서와 이어받을 자료(carry-over)를 넣었고, 제목 끝 날짜만 20261227로 바꿨습니다.
+
+한 가지 미리 알려 드립니다. testVue DB는 Windows와 함께 쓰는 MySQL입니다. 실행이 DDL 반영 승인에 닿으면 갱신 옵션 칸(`TB_CT_CPRT_MEM_CTR_D.CTR_AUTO_RNWT_YN`)을 그 DB에 실제로 더하게 됩니다. 측정이 끝나면 그 칸을 다시 지워 되돌리겠습니다.
+
+---
+
+## 질문
+
+openrouter 키는 ************************************************************************* 야. 그리고 db 패스워드는 모두 db2admin!@ 야.
+
+---
+
+## 답변
+
+키는 저장소 파일에 적지 않고, WSL 사본 프로세스의 환경 변수로만 넘깁니다. 사본을 다시 띄웁니다.
+
+---
+
+## 답변
+
+여전히 401입니다. 키 자체가 문제인지, 엔진이 환경 변수를 안 읽은 것인지 가르려고 OpenRouter 키 확인 주소(비용 없음)를 직접 불러 봅니다.
+
+---
+
+## 답변
+
+실측 2를 시작하지 못했습니다. 알려 주신 OpenRouter 키를 OpenRouter가 거절합니다. 크레딧은 아직 쓰지 않았습니다.
+
+- **어떻게 확인했나:** 엔진을 거치지 않고 OpenRouter의 키 확인 주소(`/api/v1/key`, 비용 없음)를 이 키로 바로 불렀습니다. 답은 `401 User not found`였습니다. 그래서 엔진 설정 문제가 아니라 키 자체가 막힌 것입니다. 키가 지워졌거나, 키를 만든 계정이 없어졌거나 정지됐을 때 OpenRouter가 이렇게 답합니다.
+- **키를 넘긴 방법:** 저장소 파일에는 적지 않았습니다. WSL 사본 프로세스의 환경 변수로만 넣었고, 그 사본은 지금 내려 두었습니다. 두 번째로 낸 실행 b37cff80도 첫 LLM 호출에서 같은 401로 실패했습니다.
+- **Windows 엔진도 막혀 있을 수 있습니다.** 지금 `application.yml`에서 켜진 키(`5jqS…`)도 같은 401을 냅니다.
+
+**부탁드릴 것**
+1. OpenRouter 화면(Settings → Keys)에서 키가 살아 있는지 확인하시거나, 새로 만든 키를 알려 주세요. 받으면 사본을 다시 띄워 바로 제출합니다. 실행 폴더와 jar, 정의는 그대로 준비돼 있습니다.
+2. 이 키는 대화창에 그대로 적혔습니다. 기록이 남으니, 새로 쓰실 키는 대화창 말고 별도 터미널에서 `EncUtil`로 `ENC(...)`를 만들어 `application.yml`에 넣으시는 편이 안전합니다. 그렇게 넣으셨다고 알려 주시면 그 설정을 그대로 쓰겠습니다.
+
+DB 비밀번호는 이번 일에 쓸 곳이 없어 쓰지 않았고, 메모에도 적지 않았습니다.
+
+---
+
+## 질문
+
+다시 진행해봐. key 값을 바꿨어.
+
+---
+
+## 답변
+
+The new key is in the committed config (30760e64). Submitting again.
+
+---
+
+## 답변
+
+LLM 호출이 정상으로 돌기 시작했습니다(실행 7fc079b9). 승인에 닿을 때까지 기다립니다.
+
+---
+
+## 답변
+
+기다리는 동안 기준선과 견줄 측정 스크립트(지난 대화의 `wheels.py`)를 확인합니다.
+
+---
+
+## 질문
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Read, Write</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   - User message 1: "[튜닝-1227] 이어서 진행해." → Continue the [튜닝-1227] work per `.claude/docs/ai-engine-tuning-1227-plan.md` 0장 상태표. The next item was step 5 "구현 1부+2부(6.4 작업 1~5)". The plan says the user wants Opus to implement directly in this session (Sonnet sub-agents only if a usage warning appears).
+   - User message 2: "진행해." → After I reported that implementation was done and asked whether to run 실측 2 (which costs credits) and whether to commit, the user said to proceed. This approves 실측 2 (measurement 2). It does NOT approve a commit: commit/push happens only when the user asks.
+   - Standing constraints, preserved verbatim from the plan doc and memory:
+     - "작업은 WSL에서만 한다(사용자 지시 12-27). Windows 8081 인스턴스는 사용자가 다른 일에 쓰므로 빌드·기동·요청을 하지 않는다. Windows 로그(`/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine`)와 요청 폴더(`/mnt/c/Users/jysn007/.dstone-ai-engine/sm-requests`)는 읽기만 한다. 실측은 WSL 엔진 사본(다른 포트)으로."
+     - "커밋·푸시는 시킬 때만. OpenRouter는 실측 1·2에서만 쓴다."
+     - "진행상황을 물어도 작업을 멈추지 않는다."
+     - CLAUDE.md: "실행 중인 `target/*.jar|war`를 그 자리에서 다시 빌드하지 않는다. 사본을 다른 포트로 띄워 시험한다."
+     - Economical measurement (memory HARD RULE): spend credits as economically as possible; replay only up to the changed step; stop if an earlier round fails.
+     - Never log or store passwords; no plaintext secrets in the repo. Local credentials are in memory reference_local-dev-credentials.md and must not go into the repo.
+     - Respond in Korean in every turn, including progress narration and the final summary.
+     - Java: no lambdas or method references, no Lombok, Javadoc text inside `<pre>`.
+     - Keep everything generic: no wording tied to a specific Workflow, app, or business domain in the engine, Tools, or comments.
+     - Refer to steps by name for the user; give file and location when reporting changes; no circled digits; no bare numbers.
+
+2. Key Technical Concepts:
+   - dstone-ai-engine: Workflow → Step → Agent → Tool. Definitions live in `conf/definitions`. TOOL steps call `@AiTool(stepOnly=true)` tools through `ToolExecutor.call(caller, stepRef, name, json)`.
+   - sm-workflow verify section (group 13), new order:
+     - step176 13-1, step185 13-2, step186 13-3, step239 13-4, step242 13-5, step243 13-6 (pickTouched)
+     - NEW step245 13-7 (recheckBySpec)
+     - step35 13-8 (sm-verifier-agent forEach, sequential)
+     - step174 13-9, step175 13-10 (joinLists)
+     - NEW step246 13-11 (checkRecheckSpecs)
+     - step178 13-12 (saveTestServerWrites)
+     - then step62 mergeByKey → step163 takeRecords (reads and deletes verification-records.json) → step156 line results overlay → step164 records overlay (records win) → … → step169 picks PASS for sm-verdict-review-agent.
+   - Test server: step29 starts it (TOOL). `TestServerService.endpoint(key, revision)` is keyed per execution (`keyOf(stepRef, projectId)`). `TestServerRegistry` records write/read/browser/dialog entries with step and item (the forEach item id). test-writes.json holds step35 records per item. `replayChecks` replays one item's records (filter by stepId).
+   - `dbQuery` returns text in the form "열: A | B\n1) v | v\nN행\n", or "…행까지만 보였습니다…" when it hits the row limit.
+   - Expressions allow nested defaults, e.g. `${state.engineRecheck.items:${state.verifyItems}}`. forEach over an empty list succeeds.
+   - filterList `whereNot`: an item is excluded if any listed key matches.
+   - `mergeByKey` replaces whole items unless `overlay: true`.
+
+3. Files and Code Sections:
+   - NEW `dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/RecheckSpecTool.java` (`@AiTool(stepOnly = true)`)
+     - Autowired: `ReplayChecksTool`, `DbQueryTool`, `TestServerService`, `FileTool`.
+     - `recheckBySpec(items, idField, criteriaFields, previousField=previous, lineField=line_results, replayFile, recordStep, projectId, revision, resultField=result, passed=[PASS], specField=recheck, markField=checkedBy, markValue=engine, ToolContext)` returns `{items, results, summary[{item, outcome(passed|partial|replayFailed|specMismatch|skipped), note}]}`.
+     - `notByEngine` lets the engine take an item only when every criterion is either a line PASS, or a previous PASS that has a spec. Any non-PASS previous entry outside the criteria blocks the item, and so does having nothing open.
+     - It replays once per item via `replayChecksTool.replayChecks(replayFile, key, projectId, revision, recordStep, ctx)` and requires found and ok.
+     - Spec checks: `{screen}` checks that the snapshot contains the text (whitespace squeezed). `{alias, sql, expect}` runs `dbQuery`; `expect` is `{count:n}` or a row list matched as a multiset on the listed columns (case-insensitive column names, numeric comparison through BigDecimal, null equals "NULL").
+     - An engine PASS copies the previous entry, removes `carried`, sets evidence to "엔진 다시 확인: 지난 확인 절차 n단계를 다시 실행했고 확인 명세 k건이 같았습니다. 지난 근거: …", sets `checkedBy=engine`, and keeps `recheck`.
+     - Partial result: the matched entries are appended to the item's `line_results`.
+     - Writes a log line "dstone-ai-engine tool: recheckBySpec | item outcome note".
+     - `checkRecheckSpecs(recordsFile, projectId, revision, idField, resultField, passed, specField, ctx)` is `@ReplaySafe(read/write recordsFile)`. It checks SQL specs of PASS records against the DB now, removes a spec that fails and writes `recheckProblem`, removes specs from non-PASS records, keeps screen specs unchecked, and rewrites the file through `fileTool.writeFile`. Returns `{checked, kept, dropped, problems, message}` and logs "checkRecheckSpecs checked= kept= dropped=". It does not touch the file when there is no server.
+     - Static helpers: `parseRows`, `compare`, `sameValue`, `collect(root, path)`.
+   - NEW `src/test/java/net/dstone/ai/tools/build/RecheckSpecToolTest.java`: 9 tests (mocks for replay, db, service, FileTool). All pass.
+   - NEW `src/test/java/net/dstone/ai/workflow/sm/SmEngineRecheckTest.java` (extends `WorkflowTestBase`; `@MockitoSpyBean` on `TestServerService` and `ReplayChecksTool`): 2 tests, both pass.
+     - Test one: B-01 is fully matched (removed from the list), B-02 partially matched, B-03 replay fails. The LLM is called twice, `verifyScenarios` order is B-01, B-01-예1, B-02, B-02-예1, B-03, B-03-예1, and step169 reviewTargets exclude the engine results.
+     - Test two: with no server, items pass through unchanged.
+   - MODIFIED `src/test/java/net/dstone/ai/workflow/sm/SmVerifyLoopTest.java`: inserted `.step("step245")` after step243, step175 now goes to step246, one assertion changed from expecting `currentStepId` step35 to step245, and a check on `engineRecheck.items` size was added.
+   - MODIFIED `conf/definitions/workflows/sm/sm-workflow.yml`
+     - Version 4.43.0 with a header comment, and a section comment on 확인 명세로 다시 확인.
+     - step243 next/onFailure → step245. New step245 (`tool: recheckBySpec`, clear engineRecheck, with items `${state.verifyItems}`, criteriaFields `[target.id, target.examples.id]`, replayFile `${input}/${state.now}/test-writes.json`, recordStep step35, projectId, revision; save engineRecheck; next and onFailure step35).
+     - step35 forEach `${state.engineRecheck.items:${state.verifyItems}}`, plus a comment line.
+     - step175 parts now begin with `${state.engineRecheck.results:}`; next → step246.
+     - New step246 (`checkRecheckSpecs`, recordsFile `${input}/${state.now}/verification-records.json`; next and onFailure step178).
+     - step169 whereNot adds `checkedBy: engine`.
+     - State `engineRecheck` declared; the `verifyItems` description updated.
+     - Names renumbered 13-7 through 13-12.
+   - MODIFIED `conf/definitions/workflows/sm/sm-workflow.layout.json`: nodes step245 (2586, 2118) and step246 (2586, 2462); step178 moved to y 2548 and its edge start y 2487→2573; group 13 steps list updated.
+   - MODIFIED `conf/definitions/agents/sm/sm-verifier-agent.md` (version 4.10.0 with comment)
+     - `line_results` description mentions `checkedBy` engine.
+     - `task` and `observed` are now optional.
+     - Added `recheck?: any` output field.
+     - [이미 판정한 기준]: record all fields (with recheck when PASS); the final answer lists recorded criteria as id/result/steps only; an engine-PASS line means do not call `replayChecks`.
+     - The replay section has a matching clause.
+     - New [확인 명세] section, placed before [기준 밖에서 찾은 잘못].
+   - Docs:
+     - `docs/zz.script/dstone-ai-engine/gen12/text_steps.py`: entries for step245, step246, step175, step169.
+     - `gen12/pages.py`: overview rows include step245 and step246; tool descriptions added for recheckBySpec and checkRecheckSpecs.
+     - `gen12/base.html`: example changed to 13-8.
+     - `docs/05.dstone-ai-engine/Z01…html` regenerated (`python3 gen12.py`: steps 191, no orphans).
+     - `docs/05.dstone-ai-engine/assets/sm-agent-defs.js` regenerated with gen_agent_defs.py.
+     - `docs/05.dstone-ai-engine/12.definition-api-operations.html`: two RecheckSpecTool rows in each of the two Tool tables.
+     - `.claude/docs/ai-engine-history.md`: new section for 4.43.0 / 4.10.0.
+     - `.claude/docs/ai-engine-tuning-1227-plan.md`: status row 5 marked done (4.43.0, not committed), row 6 실측 2 marked "다음", progress log entry added with the four deviations and the 실측 2 watch items.
+   - Memory: `project_tuning-1227.md` and the MEMORY.md line updated (implementation done, next is 실측 2).
+   - Pre-existing uncommitted changes from before this session: the 4.41.0 / 4.42.0 work (TestServerWritesTool historyDir, etc.) and `.claude/docs/ai-engine-tuning-1227-plan.md` (untracked).
+
+4. Errors and fixes:
+   - Test compile error, generic capture (`List<?>` with containsEntry): fixed by casting to `List<Map<String,Object>>` with `@SuppressWarnings`.
+   - YAML "mapping values are not allowed here": the state description for engineRecheck contained "items: …". Reworded it to "({items, results, summary}, step245). items는 …".
+   - Four expected SmVerifyLoopTest failures: the step after step243 is now step245. Updated the tests.
+   - gen12.py assertion: tool descriptions were missing for recheckBySpec and checkRecheckSpecs. Added them to the pages.py desc map.
+   - Checks run and their results:
+     - RecheckSpecToolTest 9/9 pass.
+     - SmVerifyLoopTest 32/32 pass.
+     - SmEngineRecheckTest 2/2 pass.
+     - Full `mvn -o test -DskipTests=false`: 925 tests, 0 failures, 0 errors, 5 skipped, BUILD SUCCESS.
+
+5. Problem Solving:
+   - Design deviations, recorded in the plan doc:
+     - No new "records read before join" step, because step164 already makes records win.
+     - The engine replays only when it can resolve the whole item.
+     - Engine PASS is excluded from step169.
+     - The prompt forbids a second `replayChecks` after the engine has replayed.
+
+6. All user messages:
+   - "[튜닝-1227] 이어서 진행해."
+   - "진행해." (reply to my question whether to run 실측 2 at a cost of $3~5, max $10, and whether to commit)
+
+7. Pending Tasks:
+   - 실측 2 (approved). Run on the WSL engine copy, port 8181, with the 만기 자동 갱신 request (same text as REQ-20261226-002, testVueApp). The second round goes through [재개발(서버 검증)]. Baseline is 290df998.
+   - Watch items:
+     - First round: share of PASS records that carry `recheck`; step246 dropped count.
+     - Second round: step245 summary outcomes, replay success rate, second-round input tokens and time, whether verdicts match the baseline.
+     - Log lines: `recheckBySpec` and `checkRecheckSpecs`.
+   - Afterwards, update the plan doc's 상태표 and 진행 기록 and report in Korean.
+   - Commit only if the user asks.
+
+8. Current Work:
+   - Just started 실측 2 preparation.
+   - Found that `temp/ae-1227` exists with engine.jar (old build from 12:54), definitions/, engine.out, and engine.pid (an earlier copy that was started and then stopped).
+   - Other temp dirs exist (ai8181, ae-e2e), but none of them is set up for this run.
+   - Was searching for how earlier measurements submitted requests. grep of REQ-20261226-002 found: verify-loop-plan.md:329 "2026-12-26 밤 측정(REQ-20261226-002 만기 자동 갱신, testVueApp, 정답표는 AI에 주지 않음). 검토 2회 + 본 실행 1회(98분, LLM 131회, 입력 42.8M·출력 1.29M …)".
+   - Plan launch command for the copy: run from `temp/ae-1227` on port 8181 with `-Dspring.profiles.active=wsl -Ddstone.ai.definition.location=file:$W/definitions`.
+
+9. Optional Next Step:
+   - The user said "진행해." to my question "실측 2를 지금 진행할까요?". Next:
+     1. Build the jar (`cd dstone-ai-engine && mvn -o clean package -DskipTests`; nothing in WSL is running from target).
+     2. Copy `target/dstone-ai-engine.jar` and `conf/definitions` into `/app/dstone/temp/ae-1227` (replacing engine.jar and definitions).
+     3. Start it on 8181 with `-Dspring.profiles.active=wsl -Ddstone.ai.definition.location=file:$W/definitions`, following the plan doc.
+     4. Find out how REQ-20261226-002 was submitted. Read `.claude/docs/ai-engine-verify-loop-plan.md` around line 329, plus the request folder on the Windows side, read-only.
+     5. Submit the same request text to the 8181 instance and drive it through the first round, then [재개발(서버 검증)] for the second round.
+     6. Collect the measurements listed above.
+   - Never touch the Windows 8081 instance.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /home/jysn007/.claude/projects/-app-dstone/1ac4d2e1-fe1b-43e9-b54d-cda02684ed67.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+---
+
+## 답변
+
+새 키로 바꾸신 설정(커밋 30760e64)으로 WSL 사본을 다시 띄웠고, 이번에는 LLM 호출이 정상으로 돌아갑니다. 실측 2를 실행 7fc079b9로 시작했습니다.
+
+- **지금까지:** 요구사항 분석에서 Agent 응답이 정상으로 오고 있습니다. 예를 들어 `sm-data-scope-agent`는 입력 1.9만 토큰 중 1.8만이 캐시에서 읽혔습니다.
+- **다음 할 일:** 사람의 결정을 기다리는 승인에서는 제가 기준선과 같은 길로 고릅니다. 순서는 영향도 승인 → 설계 승인(서버 검증) → DDL 반영 → 첫 검증입니다. 그 뒤 개발완료 승인에서 [재개발(서버 검증)]을 골라 둘째 바퀴를 돌립니다. 실행이 승인에 닿거나 끝나면 알림이 오도록 감시를 걸어 두었습니다.
+- **볼 것:**
+  - 첫 바퀴: PASS 기록에 확인 명세(`recheck`)가 얼마나 붙는지, 명세 바로 확인(`checkRecheckSpecs`)에서 몇 건이 빠지는지
+  - 둘째 바퀴: 엔진 다시 확인(`recheckBySpec`)의 결과별 건수, 다시 실행 성공 비율, 입력 토큰과 걸린 시간, 판정이 기준선(290df998)과 같은지
+- **끝난 뒤:** 시험 DB에 더해질 갱신 옵션 칸은 측정이 끝나면 다시 지워 되돌리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b7qkp4bz7</task-id>
+<tool-use-id>toolu_01XnhbUPv84phfmwNy9MXWuv</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/3b59008e-6e91-4deb-a880-4eb80cbf4bb6/tasks/b7qkp4bz7.output</output-file>
+<status>completed</status>
+<summary>Background command "python3 /tmp/claude-1000/s/623785862460/scratchpad/waitrun.py $(cat /tmp/claude-1000/s/623785862460/scratchpad/eid)" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+운전 스크립트가 영향도 승인을 넘겼습니다. 스크립트가 멈추거나 끝나면 알림이 오도록 걸어 둡니다.
+
+---
+
+## 답변
+
+실측 2는 영향도 승인을 넘겨 지금 설계 단계를 돌고 있습니다.
+
+- **영향도 승인:** 14:17에 '승인(설계진행)'으로 넘겼습니다.
+- **요구 명세:** 요청서에 없던 행동 둘과 질문 둘이 나왔습니다.
+  - 갱신 옵션을 저장하는 행동
+  - 갱신하지 않는 계약은 원금을 지급하고 끝내는 행동
+  - 질문: 새 계약도 다시 갱신되는가(답이 없으면 '된다')
+  - 질문: 해지된 계약도 갱신되는가(답이 없으면 '안 된다')
+- **영향 후보:** 수정이 필요한 곳으로 두 군데를 짚었습니다.
+  - 정산 대상 계약을 고르는 조회(`IncomeCalcMapper.xml`의 `selectTargetContracts`)에 갱신 옵션 칸을 더하기
+  - 계약 등록(`ContractController.createContract`)에서 갱신 옵션 값을 받아 넘기기
+
+남은 승인은 운전 스크립트가 기준선과 같은 길로 넘깁니다. 설계 승인은 서버 검증, DDL 승인은 반영 뒤 'DDL 반영함', 첫 개발완료 승인은 재개발(서버 검증)입니다. 두 번째 개발완료 승인에 닿거나 실행이 멈추면 알림이 옵니다. 그때 기록을 모아 기준선과 견주어 보고드리겠습니다.
+
+---
+
+## 질문
+
+진행사항 보고해.
+
+---
+
+## 답변
+
+실측 2는 14:35에 설계 승인을 넘겨 개발 단계에 들어갔습니다. 지금은 개발이 돌고 있고, 엔진 다시 확인(`recheckBySpec`)과 명세 바로 확인(`checkRecheckSpecs`)은 아직 실제 실행에서 한 번도 돌지 않았습니다. 로그에 찍힌 `checkRecheckSpecs` 줄은 아까 돌린 단위 시험이 남긴 기록입니다.
+
+**지금까지 흐름 (실행 7fc079b9, WSL 사본 8181)**
+
+| 시각 | 단계 | 내용 |
+|---|---|---|
+| 14:13 | 제출 | 기준선과 같은 요청서 |
+| 14:17 | 영향도 승인 | 승인(설계진행), 영향 후보 7묶음 중 수정 필요 2곳 |
+| 14:35 | 설계 승인 | 승인(개발진행, 서버 검증) |
+| 지금 | 개발 | 이어서 DDL 반영 승인 → 첫 검증 → 재개발(서버 검증) → 둘째 검증 |
+
+**설계 승인 화면에 올라온 알림 두 가지.** 기준선과 같은 길을 가려고 그대로 넘겼습니다.
+1. **설계 원본의 모양 어긋남 6곳:** 결정 항목 하나의 선택지(`decisions/0/values`)가 글이어야 하는데 묶음으로 적혔습니다. 설계 문서를 쓰는 Agent의 답 모양 문제입니다. 이번 측정이 보려는 검증 구간과는 상관이 없어 측정은 그대로 이어 갑니다. 끝난 뒤 따로 원인을 보겠습니다.
+2. **시험 데이터를 다 정하지 못한 줄이 있습니다:**
+   - 상품의 지급 시기 코드를 DB에서 찾지 못했습니다.
+   - 중도해지·종료 상태의 계약은 수익금 산출 대상(상태 30만)에서 빠져서 화면으로 확인할 줄을 만들 수 없습니다.
+   - 구좌당 원금 1원인 상품이 없습니다.
+
+   이 줄들은 검증에서 BLOCKED로 남을 수 있습니다.
+
+**다음 확인 시점.** 첫 검증이 끝나면 PASS 기록에 확인 명세(`recheck`)가 얼마나 붙었는지 봅니다. 기준선 흐름을 보면 약 40~60분 뒤입니다. 그 뒤 재개발을 거쳐 둘째 검증에서 엔진이 몇 건을 LLM 없이 끝내는지 봅니다. 운전 스크립트가 두 번째 개발완료 승인에 닿거나 멈추면 알림이 오고, 그때 기준선과 견준 숫자로 보고드리겠습니다.
+
+---
+
+## 질문
+
+진행사항 보고해.
+
+---
+
+## 답변
+
+실측 2는 첫 바퀴 검증 중입니다(14:51 기준). 설계 승인 뒤 DDL 반영 승인까지 넘겼고, 지금은 검증 Agent(`sm-verifier-agent`)가 행동별 검증을 차례로 돌고 있습니다. 아직 결과를 판단할 단계는 아닙니다.
+
+**지금까지 흐름 (실행 7fc079b9, WSL 사본 8181)**
+
+| 시각 | 단계 | 내용 |
+|---|---|---|
+| 14:13 | 제출 | |
+| 14:17 | 영향도 승인 | 승인(설계진행) |
+| 14:35 | 설계 승인 | 승인(개발진행, 서버 검증) |
+| 14:41 | DDL 반영 승인 | 시험 DB에 `CTR_AUTO_RNWT_YN` 칸을 더함(성공) → 'DDL 반영함' |
+| 14:45 | 엔진 다시 확인(`recheckBySpec`) | 첫 바퀴라 다시 확인할 지난 결과가 없음 → 10개 항목 모두 검증 Agent로 넘김(설계대로) |
+| 14:45~지금 | 행동별 검증 | 10개 항목 중 셋째 항목 진행 중 |
+
+**새 장치는 첫 바퀴에서 설계대로 움직이고 있습니다.**
+- 엔진 다시 확인은 항목마다 '지난 결과가 없음'으로 건너뛰었습니다.
+- B-01만 '이미 모두 판정됨'으로 나왔습니다. 순서표 줄 실행이 앞에서 B-01의 기준을 모두 PASS로 끝냈기 때문이고, 이것도 설계대로입니다.
+- 첫 바퀴에서 볼 숫자 두 가지는 검증이 끝나야 나옵니다.
+  - PASS 기록에 확인 명세(`recheck`)가 붙은 비율
+  - 명세 바로 확인(`checkRecheckSpecs`)에서 빠지는 명세 수
+
+**앞으로 남은 시간.** 검증 Agent는 항목 하나에 대략 3~5분이 걸립니다.
+
+| 남은 구간 | 예상 |
+|---|---|
+| 첫 검증 끝 | 약 15:20~15:30 |
+| 재개발 뒤 둘째 검증 | 약 16:30 전후 |
+
+둘째 검증이 이번 측정의 핵심입니다. 엔진이 몇 항목을 LLM 없이 끝내는지, 그만큼 입력과 시간이 얼마나 줄었는지를 봅니다. 두 번째 개발완료 승인에 닿거나 실행이 멈추면 알림이 오고, 그때 기준선(290df998)과 견준 숫자로 보고드리겠습니다.
+
+---
+
+## 질문
+
+진행사항 보고해.
+
+---
+
+## 답변
+
+첫 검증 결과에 BLOCKED가 11건으로 많습니다. 이번 프롬프트 변경 탓인지 보려고 BLOCKED 항목의 근거 칸을 확인합니다.
+
+---
+
+## 답변
+
+검증 Agent의 답을 이은 결과(`verifyScenarios`)까지는 근거가 있고, PASS 다시 보기 대상(`reviewTargets`)에서는 빠져 있습니다. 그 사이의 step들을 확인합니다.
+
+---
+
+## 답변
+
+원인을 찾았습니다. 실행이 멈췄는지 확인합니다.
+
+---
+
+## 답변
+
+실측 2는 첫 바퀴에서 판정 품질이 떨어져 측정으로 쓸 수 없게 됐습니다. 크레딧을 더 쓰지 않으려고 15:27에 실행 7fc079b9에 일시정지를 걸었습니다. 일시정지는 지금 돌고 있는 step이 끝나야 걸려서 아직 RUNNING이고, 멈추면 알림이 옵니다. 원인은 이번에 고친 검증 Agent 프롬프트(4.10.0)입니다.
+
+**무슨 일이 있었나**
+
+첫 검증 결과가 PASS 6, FAIL 2, BLOCKED 11이었습니다. BLOCKED 11건 가운데 10건이 같은 이유로 막혔습니다. PASS 다시 보기 Agent(`sm-verdict-review-agent`)가 "근거(evidence·dbEvidence)가 비어 있어 기대 결과를 본 관측이 없다"며 막은 것입니다. 회귀-C-02를 예로 따라가 보면 근거가 이렇게 사라졌습니다.
+
+1. 검증 Agent(`sm-verifier-agent`)는 확인을 마치면 중간에 `recordItem`으로 판정을 적어 둡니다. 이때 id, result, steps, recheck만 적고 근거 칸은 빼 버렸습니다.
+2. 마지막 답에는 근거를 다 적었습니다. 답을 이은 결과(`verifyScenarios`)까지는 근거가 남아 있습니다.
+3. 적어 둔 결과 겹치기(step164, `mergeByKey`)는 같은 기준이면 적어 둔 기록이 답을 **통째로** 덮습니다. 그래서 근거 없는 기록이 근거 있는 답을 덮었습니다.
+4. PASS 다시 보기는 근거가 빈 PASS를 받아 BLOCKED로 돌렸습니다.
+
+원래부터 적어 둔 기록이 답을 통째로 덮는 구조였는데, 4.10.0에서 두 문장을 바꾸면서 이 구조의 약점이 드러났습니다(파일 `dstone-ai-engine/conf/definitions/agents/sm/sm-verifier-agent.md`).
+- "recordItem으로 적은 기준은 마지막 답에 id, result, steps만 적는다": 답을 짧게 해 시간을 줄이려고 넣었습니다.
+- "기록에는 칸을 모두 채운다": 넣었지만 모델이 지키지 않은 경우가 생겼습니다.
+
+모델이 기록을 짧게 적으면 근거가 어디에도 남지 않는 구조입니다. 실패 분류로는 Workflow 구조(통째로 덮는 겹치기)와 프롬프트(답 줄이기 규칙)가 겹친 것입니다.
+
+**새 장치는 첫 바퀴에서 설계대로 동작했습니다**
+- 엔진 다시 확인(`recheckBySpec`)은 첫 바퀴라 모두 건너뛰었습니다.
+- 명세 바로 확인(`checkRecheckSpecs`)은 확인 명세 15건을 지금 DB에 돌려 15건 모두 맞았고, 버린 것은 0건입니다.
+- PASS 기록에는 확인 명세가 붙었습니다. 다만 BLOCKED 기준에도 명세가 붙어 있었습니다. 엔진은 PASS만 쓰니 해는 없습니다.
+
+**고치는 방법 (권장 순서)**
+1. **적어 둔 결과 겹치기를 칸 단위로 바꾸기:** step164에 `overlay: true`를 줍니다. 적어 둔 기록에 있는 칸만 이기고, 기록에 없는 근거 칸은 답에서 가져옵니다. 정의 한 줄이고 엔진 기능은 이미 있습니다.
+2. **마지막 답 줄이기 규칙을 되돌리기:** 답에는 언제나 칸을 모두 채우게 합니다. 기록이 짧더라도 근거가 답에 남아, 1번과 함께면 근거를 잃지 않습니다. 대신 답 라운드 시간을 줄이려던 효과(LLM 시간의 약 23%)는 포기합니다.
+3. 그다음 시험을 고치고 실측 2를 처음부터 다시 돌립니다. 크레딧은 처음 예상과 같은 $3~5입니다. 지금까지 쓴 것은 첫 검증까지 대략 $1~1.5로 짐작되며, 정확한 값은 OpenRouter 기록을 봐야 합니다.
+
+1번과 2번을 함께 고치고 다시 측정하기를 권합니다. 1번만 하면 모델이 기록과 답을 둘 다 짧게 쓰는 경우에 또 같은 일이 생길 수 있습니다. 이렇게 고치고 다시 돌릴지 정해 주세요.
+
+그 밖에 DDL로 더한 시험 DB 칸(`CTR_AUTO_RNWT_YN`)은 아직 그대로 둡니다. 다시 측정할 때 같은 칸을 또 더하게 되니, 다시 돌리기 직전에 지웠다가 실행이 더하게 하겠습니다.
+
+---
+
+## 질문
+
+진행해.
+
+---
+
+## 답변
+
+두 가지를 고칩니다. 하나는 적어 둔 결과 겹치기(step164)를 칸 단위로 바꾸는 것이고, 다른 하나는 검증 Agent의 답 줄이기 규칙을 되돌리는 것입니다. 먼저 `mergeByKey`의 `overlay`가 어떻게 동작하는지 확인합니다.
+
+---
+
+## 답변
+
+이제 레이아웃 파일에 step247 노드를 넣습니다.
+
+---
+
+## 답변
+
+Layout 형식이 원래대로 맞습니다. 이제 검증 Agent 프롬프트에서 답을 짧게 쓰라는 규칙을 되돌립니다.
+
+---
+
+## 답변
+
+4.10.0에서 선택 칸으로 바꿨던 `task`와 `observed`도 원래대로 필수 칸으로 되돌립니다.
+
+---
+
+## 답변
+
+이 결함을 막는 시험을 하나 더합니다. 먼저 기존 시험이 적어 둔 기록을 어떻게 다루는지 봅니다.
+
+---
+
+## 답변
+
+Add a test right after line 680.
+
+---
+
+## 답변
+
+Run the full test suite.
+
+---
+
+## 답변
+
+전체 시험 926건이 통과했습니다(실패 0, 건너뜀 5). 이제 문서를 맞춥니다. Z01 step 설명과 Agent 정의 페이지를 다시 만들고, history에 기록합니다.
+
+---
+
+## 답변
+
+문서 기록을 끝내고 바로 실측 2를 다시 돌리겠습니다.
+
+---
+
+## 답변
+
+이제 실측 2를 다시 돌립니다. 먼저 지난 실행이 멈췄는지 확인합니다.
+
+---
+
+## 답변
+
+시험 DB에서 갱신 옵션 칸을 지워 처음 상태로 되돌렸습니다. 끊긴 실행이 띄워 둔 테스트 서버(대상 앱)가 남아 있는지 확인합니다.
+
+---
+
+## 답변
+
+Nothing left over. Starting the new jar and submitting.
+
+---
+
+## 답변
+
+근거 칸이 사라지던 결함을 고쳤고, 15:39에 실측 2를 처음부터 다시 시작했습니다. 시험은 전체 926건이 통과했습니다(실패 0, 건너뜀 5). 커밋은 하지 않았습니다.
+
+**고친 것**
+
+1. **적어 둔 기록에 빠진 칸 채우기:** `sm-workflow.yml`을 4.44.0으로 올리고 새 step247 "14-5-적어 둔 결과에 빠진 칸 채우기"를 넣었습니다.
+   - 위치는 적어 둔 결과 겹치기(step164) 바로 뒤입니다. step164는 기록이 이기면 항목을 통째로 바꿉니다.
+   - step247은 이번 회차 검증 Agent의 답을 바탕에 깔고, 그 위에 누적 결과를 칸 단위로 겹칩니다(`mergeByKey`, `overlay: true`). 기록에 있는 판정과 확인 명세는 그대로 이기고, 기록에 빠진 근거 칸만 이번 답에서 채웁니다.
+   - 지난 회차에서 이어 온 항목에는 손대지 않습니다.
+   - 처음 생각한 'step164에 `overlay`만 주기'는 쓰지 않았습니다. 답에서 빠지고 기록에만 있는 기준에 지난 회차의 칸과 '이어 온 것' 표시가 남는 빈틈이 있었기 때문입니다.
+   - 뒤 step들의 이름 번호는 하나씩 밀렸고, 레이아웃에 노드를 하나 더했습니다.
+2. **답을 짧게 쓰라는 규칙 되돌리기:** `sm-verifier-agent.md`를 4.11.0으로 올렸습니다.
+   - 마지막 답에는 다시 칸을 모두 채웁니다. `task`와 `observed`도 다시 필수 칸입니다.
+   - 확인 명세(`recheck`)만 기록에 적습니다.
+   - 대신 답 라운드 시간을 줄이려던 효과(LLM 시간의 약 23%)는 이번에 포기했습니다.
+3. **시험 고침**
+   - `SmVerifyLoopTest`에 "적어 둔 기록에 빠진 칸은 이번 답에서 채운다"를 더했습니다.
+   - `SmEngineRecheckTest`는 준비해 둔 답에 필수 칸을 넣었습니다.
+4. **문서:** Z01(step247 설명, `gen12.py`로 다시 만듦), Agent 정의 페이지, `ai-engine-history.md`의 4.44.0 항목을 고쳤습니다.
+
+**지난 실행 정리**
+- 실행 7fc079b9는 일시정지가 40분 넘게 걸리지 않아, WSL 사본 프로세스를 내려서 끊었습니다.
+- 시험 DB에 더했던 갱신 옵션 칸은 지워 처음 상태로 되돌렸습니다.
+- 남은 테스트 서버 프로세스는 없습니다.
+
+**다시 시작한 실측 2 (실행 8f5e830d)**
+- 실행 폴더는 `/app/dstone/temp/tuning-1227/REQ-M3`이고, 요청서는 같은 내용입니다.
+- 승인은 운전 스크립트가 기준선과 같은 길로 넘깁니다.
+- 이번에는 첫 검증이 끝나는 시점에도 알림이 옵니다. 그때 BLOCKED가 다시 근거 없음으로 쏟아지지 않는지 먼저 봅니다. 나쁘면 둘째 바퀴로 가기 전에 멈춥니다.
+- 첫 검증 끝은 대략 16:40 전후로 예상합니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>b3jx1tf49</task-id>
+<tool-use-id>toolu_01PoMAVZKXmbtMMPMKm27ean</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/3b59008e-6e91-4deb-a880-4eb80cbf4bb6/tasks/b3jx1tf49.output</output-file>
+<status>completed</status>
+<summary>Background command "E=$(cat /tmp/claude-1000/s/623785862460/scratchpad/eid); while true; do s=$(curl -s localhost:8181/api/ai/workflow/executions/$E | python3 -c "import json,sys;print(json.load(sys.stdin)['status'])"); [ "$s" != "RUNNING" ] &amp;&amp; break; sleep 20; done; date +%H:%M:%S; echo $s" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
+
+---
+
+## 답변
+
+No response requested.
+
+---
+
+## 질문
+
+진행사항 보고해.
+
+---
+
+## 답변
+
+다시 시작한 실측 2(실행 8f5e830d)는 지금 첫 바퀴 동작 검증의 앞부분을 돌고 있습니다. 이번 측정의 판단 재료(첫 검증 결과, 둘째 바퀴 숫자)는 아직 나오지 않았습니다(16:08 기준).
+
+**지금까지 흐름**
+
+| 시각 | 단계 | 내용 |
+|---|---|---|
+| 15:39 | 제출 | 고친 정의(sm-workflow 4.44.0, 검증 Agent 4.11.0)로 |
+| 15:41 | 영향도 승인 | 승인(설계진행). 요구 명세의 함축 행동과 질문은 지난번과 같습니다 |
+| 15:58 | 설계 승인 | 승인(개발진행, 서버 검증) |
+| 16:03 | DDL 반영 승인 | 시험 DB에 갱신 옵션 칸(`CTR_AUTO_RNWT_YN`)을 더함(성공) → 'DDL 반영함' |
+| 지금 | 동작 검증 | 순서표 줄 실행(`sm-scenario-line-agent`)이 화면을 한 줄씩 누르는 중 |
+
+**지난번과 달라진 점**
+- 설계 승인 화면에 지난번처럼 '설계 원본 모양 어긋남' 알림이 나오지 않았습니다. 지난번 6곳은 그 회차에만 생긴 일로 보입니다.
+- 시험 데이터를 다 정하지 못한 줄은 두 개로 줄었습니다. 지난번에는 세 가지였습니다.
+  - 중도해지 계약인데 갱신을 고른 경우
+  - 원금 1원 계약
+
+  이 두 줄은 검증에서 BLOCKED로 남을 수 있습니다. 이번 결함과는 관계없는, 설계대로인 BLOCKED입니다.
+
+**다음 확인 시점**
+- 첫 검증이 끝나면(약 16:40 전후) 알림이 옵니다.
+- 그때 먼저 BLOCKED가 '근거 없음'으로 몰리지 않았는지 보고, 같이 볼 것은 아래 두 가지입니다.
+  - 적어 둔 기록에 빠진 칸 채우기(step247)가 근거를 채웠는지
+  - PASS 기록에 확인 명세가 얼마나 붙었는지
+- 결과가 괜찮으면 재개발(서버 검증)로 둘째 바퀴를 돌립니다. 나쁘면 그 자리에서 멈추고 보고드리겠습니다.
+
+---
+
+## 질문
+
+진행사항 보고해.
+
+---
+
+## 답변
+
+실측 2(실행 8f5e830d)는 첫 바퀴 행동별 검증 중입니다(16:31 기준). 아직 문제는 보이지 않습니다.
+
+**지금까지 흐름**
+
+| 시각 | 단계 | 내용 |
+|---|---|---|
+| 16:03 | DDL 반영 승인 | 'DDL 반영함' |
+| 16:03~16:10 | 순서표 줄 실행 | 화면을 한 줄씩 누름 |
+| 16:10 | 엔진 다시 확인(`recheckBySpec`) | 설계대로 모두 건너뜀(아래) |
+| 16:10~지금 | 행동별 검증(`sm-verifier-agent`) | 10개 항목 중 다섯째 항목 진행 중 |
+
+**엔진 다시 확인이 건너뛴 이유**
+- B-01은 순서표 줄 실행이 기준을 모두 판정해 '이미 모두 판정됨'입니다.
+- B-02는 순서표 줄 판정에 PASS가 아닌 것이 있어 '이번에 통과가 아님'입니다.
+- 나머지 8개는 첫 바퀴라 '지난 결과가 없음'입니다.
+
+모두 설계대로이고, 이 10개 항목은 검증 Agent가 봅니다.
+
+**남은 시간**
+- 검증 Agent는 항목 하나에 대략 4~5분이 걸리고, 남은 항목은 다섯입니다. 행동별 검증은 약 16:55 전후에 끝나고, 나머지 검증과 판정 정리를 거쳐 첫 검증 결과는 17:00 전후에 나올 것으로 봅니다.
+- 그 시점에 알림이 옵니다.
+
+**그때 볼 것과 다음 단계**
+- 먼저 BLOCKED가 '근거 없음'으로 몰리지 않았는지 확인합니다. 지난번에는 11건 가운데 10건이었습니다.
+- 함께 볼 것은 두 가지입니다.
+  - 적어 둔 기록에 빠진 칸 채우기(step247)가 근거를 채웠는지
+  - PASS 기록에 확인 명세가 얼마나 붙었는지
+- 괜찮으면 재개발(서버 검증)로 둘째 바퀴를 돌립니다. 나쁘면 그 자리에서 멈추고 보고드리겠습니다.
+
+---
+
+## 질문
+
+진행사항 보고해.
+
+---
+
+## 답변
+
+실측 2(실행 8f5e830d)는 아직 첫 바퀴 행동별 검증 중입니다(16:46 기준). 지난 보고보다 느려서, 첫 검증 결과는 17:20 전후에 나올 것으로 다시 봅니다.
+
+**진행 상황**
+- 검증 Agent(`sm-verifier-agent`)가 10개 항목 가운데 여섯째 항목을 확인하고 있습니다. 지금은 화면에 값을 넣고 단추를 누르는 단계입니다.
+- 각 항목을 시작한 시각은 다음과 같습니다.
+
+  | 항목 | 시작 |
+  |---|---|
+  | 첫째~셋째 | 16:10~16:11 |
+  | 넷째 | 16:27 |
+  | 다섯째 | 16:30 |
+  | 여섯째 | 16:40 |
+
+  첫째~셋째 항목은 몇 초에서 1분 만에 끝났습니다. B-01처럼 순서표가 이미 판정한 항목이라 바로 답한 것으로 보입니다. 셋째 항목(16:11)부터 넷째 항목 시작까지는 15분이 걸렸습니다.
+
+**지난 보고의 예상이 빗나간 이유**
+- 항목 하나에 4~5분으로 잡았는데, 실제로는 6~15분이 걸리고 있습니다.
+- 이 사이 모델 쪽 이상 응답이 4번 있었습니다.
+  - 빈 답(SILENT) 3번
+  - 출력이 끝없이 길어진 경우(RUNAWAY) 1번
+
+  엔진은 이런 응답을 버리고 다시 묻습니다. 그만큼 시간과 크레딧이 더 들었습니다. 지난 실행 7fc079b9에서도 같은 종류가 나왔습니다. 이번 수정 탓이 아니라 모델 쪽 현상으로 보지만, 측정 결과를 정리할 때 횟수와 걸린 시간을 따로 적겠습니다.
+
+**다음 확인 시점**
+- 남은 항목 4개와 나머지 검증, 판정 정리를 거쳐 첫 검증 결과는 17:20 전후로 봅니다. 그때 알림이 옵니다.
+- 알림이 오면 먼저 BLOCKED가 '근거 없음'으로 몰리지 않았는지 봅니다. 함께 보는 것은 두 가지입니다.
+  - 적어 둔 기록에 빠진 칸 채우기(step247)가 근거를 채웠는지
+  - PASS 기록에 확인 명세가 얼마나 붙었는지
+- 괜찮으면 둘째 바퀴로 가고, 나쁘면 그 자리에서 멈추고 보고드리겠습니다.
+
+---
+
+## 질문
+
+모델 출력이 빈답 이거나 끝없이 길어지는 현상 때문에 이 장치가 생긴걸로 기억하는데... 만일 이에 대한 솔루션이 없다면 지금 하는 이 작업에 대한 의미가 있을까?
+
+---
+
+## 답변
+
+의미가 있다고 봅니다. 지금 시험하는 장치는 빈 답이나 끝없이 길어지는 출력 때문에 만든 것이 아니라 다른 문제를 풀려고 만든 것이고, 그 현상이 이번 측정을 흔들 만큼 크지도 않습니다.
+
+**기억하신 장치는 따로 있습니다**
+- 빈 답과 끝없이 길어지는 출력은 `RunawayRetryAdvisor`가 맡습니다(12월 초 `ai-engine-tuning.md`).
+  - 그런 라운드를 버리고 다시 묻습니다.
+  - 같은 말을 되풀이하면 일찍 끊습니다. 12월 맴돈 기록 47건 가운데 44건을 잡았습니다.
+  - 버린 라운드의 요청과 추론 글은 `-SILENT`·`-RUNAWAY` 파일로 남깁니다.
+- 이것이 해결책입니다. 다만 모델 쪽 현상이라 없애지는 못하고, 생겼을 때 버리고 다시 묻는 데까지입니다.
+
+**지금 시험하는 장치(확인 명세로 엔진이 다시 확인)를 만든 이유는 다릅니다** (`ai-engine-tuning-1227-plan.md` 1·2장)
+- 둘째 바퀴부터 검증 Agent가 지난 PASS를 처음부터 다시 보는 데 입력의 21~29%가 들었습니다.
+- 다시 본 PASS가 BLOCKED로 흔들리기도 했습니다.
+- 폐쇄망 자사 GPU에서는 GPU 하나가 감당하는 설계자 수가 곧 비용입니다. 그래서 LLM이 할 필요가 없는 확인을 엔진(Java)이 맡게 한 것입니다.
+
+**이번 실행에서 빈 답과 끝없는 출력이 든 몫** (실행 8f5e830d, 16:50까지, 엔진 집계)
+
+| 항목 | 값 |
+|---|---|
+| LLM 라운드 | 334번 |
+| 버린 라운드 | 4번 |
+| LLM 시간 | 2,239초 |
+| 버린 라운드에 든 시간 | 131초(약 6%) |
+
+지난 보고에서 항목 하나가 6~15분 걸린 까닭을 이 현상 탓처럼 말씀드렸는데, 정정합니다. 대부분은 정상 라운드였습니다. 검증 Agent가 화면을 누르고 DB를 조회하며 수십 라운드를 돈 시간입니다.
+
+**두 문제의 관계**
+- 빈 답과 끝없는 출력은 LLM 라운드 수에 비례해 생깁니다.
+- 이번 장치는 둘째 바퀴의 LLM 라운드를 줄이려는 것입니다. 엔진이 끝낸 기준은 LLM을 아예 부르지 않습니다.
+- 그래서 장치가 효과를 내면 그 현상에 노출되는 횟수도 함께 줄어듭니다. 서로 막는 관계가 아니라 같은 방향입니다.
+
+**권장**
+- 실측 2는 그대로 이어 가겠습니다.
+- 결과를 정리할 때 버린 라운드의 횟수와 시간을 바퀴별로 따로 적겠습니다. 장치 효과와 모델 현상이 섞여 보이지 않게 하려는 것입니다.
+- 빈 답과 끝없는 출력이 나중에 6%보다 커지면 그것은 따로 다룰 일입니다. 다룰 방향은 Agent별 출력 상한을 두거나 모델·provider를 바꾸는 것입니다. 그때는 근거를 숫자로 모아 따로 말씀드리겠습니다.
+
+---
+
+## 질문
+
+그래 알았어.  계속 진행해.
+
+---
+
+## 답변
+
+네, 그대로 이어 가겠습니다. 첫 검증 결과는 17:20 전후에 나올 것으로 봅니다. 그때 판정 품질을 먼저 확인하고, 괜찮으면 둘째 바퀴로 넘어가겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>byf4u1ihz</task-id>
+<tool-use-id>toolu_01BaWwG2Pe2axEZpEejp2F6N</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/3b59008e-6e91-4deb-a880-4eb80cbf4bb6/tasks/byf4u1ihz.output</output-file>
+<status>completed</status>
+<summary>Background command "L=/app/dstone/LOGS/dstone-ai-engine/execution/execution.log; n=$(wc -l &lt; $L); while true; do if tail -n +$n $L | grep -q "tool: checkRecheckSpecs"; then echo "first verify done $(date +%H:%M)"; break; fi; if ! pgrep -f scratchpad/drive.py &gt;/dev/null; then echo "driver ended"; tail -5 /tmp/claude-1000/s/623785862460/scratchpad/drive.log | cut -c1-800; break; fi; sleep 30; done" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+첫 검증이 16:56에 끝났습니다. 근거 칸이 사라지던 결함은 이번 수정으로 막혔습니다. 다만 검증 Agent가 실제 개발 결함을 환경 문제로 잘못 판정한 것이 새로 보였습니다.
+
+**첫 검증 결과 (실행 8f5e830d)**
+
+| 판정 | 건수 | 근거 칸 | 확인 명세 |
+|---|---|---|---|
+| PASS | 10 | 10건 모두 있음 | 9건에 붙음(B-01만 없음, 순서표 줄 실행이 판정해서) |
+| FAIL | 1 | 있음 | 없음(FAIL이라 설계대로) |
+| BLOCKED | 8 | 모두 있음 | 1건(B-04) |
+
+- **근거 칸:** 지난번에는 BLOCKED 11건 가운데 10건이 '근거 없음'이었습니다. 이번에는 판정 19건 모두 근거 칸이 있고, '근거 없음'으로 막힌 것은 0건입니다. 적어 둔 기록에 빠진 칸 채우기(step247)가 제대로 동작했습니다.
+- **명세 바로 확인(`checkRecheckSpecs`):** 확인 명세 10건을 지금 DB에 돌려 10건 모두 맞았습니다. 버린 것은 0건입니다.
+- **FAIL 1건(B-02):** 계약 상세 화면에 갱신 옵션 표시가 없다는 실제 결함입니다. 바르게 잡았습니다.
+
+**잘못 판정한 BLOCKED 7건**
+
+BLOCKED 7건(B-03, B-04의 예시 둘, B-05와 그 예시들)의 이유가 모두 "테스트 서버가 개발 결과(오버레이)를 반영하지 않은 기본 코드로 돈다"입니다. 확인해 보니 사실이 아닙니다.
+- 테스트 서버 로그의 조회 SQL(`selectTargetContracts`)에는 갱신 옵션 칸이 들어 있습니다.
+- `IncomeCalculator`도 개발 결과로 다시 컴파일돼 있습니다.
+
+실제 원인은 개발 결과의 결함입니다.
+- 계약 객체의 필드 이름을 `autoRnwtYn`으로 지었습니다.
+- 그런데 앱은 DB 칸 이름을 자동으로 필드에 잇습니다(`map-underscore-to-camel-case`). `CTR_AUTO_RNWT_YN`은 `ctrAutoRnwtYn`으로 잇게 되니 값이 들어가지 않습니다.
+- 그래서 갱신 분기가 늘 꺼져 있고, 갱신을 고른 계약도 원금을 받고 끝났습니다.
+
+이것은 FAIL로 판정해 자동 수정으로 보냈어야 할 결함입니다. 검증 Agent(`sm-verifier-agent`)가 로그를 잘못 읽고 환경 탓으로 돌렸습니다.
+
+- **분류:** Agent 판정 문제입니다. 이번 장치나 근거 칸 수정과는 관계가 없고, 전부터 있던 종류입니다.
+- **처리:** 실측이 끝난 뒤 따로 원인을 보고, 고칠 방향을 함께 정하겠습니다. 덧붙이기 식 땜질은 하지 않습니다.
+
+**측정은 그대로 이어 갑니다**
+- 이번 측정이 보려는 것은 둘째 바퀴에서 엔진이 지난 PASS를 LLM 없이 끝내는지입니다. PASS 10건 가운데 9건에 확인 명세가 있어 그 재료는 충분합니다.
+- 운전 스크립트는 개발완료 승인에서 재개발(서버 검증)을 고르도록 되어 있습니다. 두 번째 개발완료 승인에 닿거나 실행이 멈추면 알림이 옵니다.
+- 알림이 오면 둘째 바퀴의 아래 숫자를 기준선(290df998)과 견주어 보고드리겠습니다.
+  - 엔진 다시 확인의 결과별 건수
+  - 다시 실행 성공 비율
+  - 입력 토큰과 걸린 시간
+  - 판정이 바뀐 것
+
+---
+
+## 질문
+
+진행사항 보고해.
+
+---
+
+## 답변
+
+실측 2는 자동 수정 뒤 다시 검증하는 중입니다(17:16 기준). 엔진 다시 확인이 실제 실행에서 처음 돌았는데, 대상이 된 항목은 하나뿐이었고 그마저 명세가 어긋나 검증 Agent에게 넘어갔습니다.
+
+**16:56 첫 검증 뒤 흐름**
+
+| 시각 | 단계 | 내용 |
+|---|---|---|
+| 16:57 | PASS 판정 다시 보기 | 3번 |
+| 16:57~17:02 | 자동 수정(`sm-auto-fix-agent`) | FAIL 1건(B-02, 계약 상세에 갱신 옵션 표시 없음)을 고침 |
+| 17:02 | 테스트 서버 다시 기동 | 고친 결과로 |
+| 17:02 | 다시 볼 범위 고르기 | 자동 수정이 건드린 파일에 걸린 6개 항목만 다시 봄(설계대로) |
+| 17:02 | 엔진 다시 확인(`recheckBySpec`) | 아래 |
+| 17:02~지금 | 검증 Agent(`sm-verifier-agent`) | 6개 항목을 다시 보는 중. 앞의 셋은 각각 30초 안에 끝났고, 넷째(17:09), 다섯째(17:14) 진행 중 |
+
+**엔진 다시 확인이 실제 실행에서 처음 돈 결과**
+
+| 항목 | 결과 | 이유 |
+|---|---|---|
+| B-01 | 건너뜀 | 확인 명세 없음(순서표 줄 실행이 판정한 것) |
+| B-02~B-05 | 건너뜀 | 지난 판정이 PASS가 아님(FAIL, BLOCKED) |
+| 회귀-C-03 | 명세 어긋남(specMismatch) | 아래 |
+
+회귀-C-03은 대상이 된 유일한 항목이었고, 이렇게 진행됐습니다.
+- 지난 절차를 다시 실행하는 데는 성공했습니다.
+- 명세를 견주니 행 수가 달랐습니다. 명세는 2행을 기대했는데 지금은 1행이었습니다.
+- 그래서 엔진이 PASS를 내지 않고 검증 Agent에게 넘겼습니다. 안전한 쪽으로 동작한 것입니다.
+- 행 수가 달라진 원인은 아직 모릅니다. 명세 조회가 다른 기준이 만든 행까지 함께 셌을 수 있습니다. 끝난 뒤 따로 보겠습니다.
+
+**지금까지 본 한계**
+- 이번 바퀴는 자동 수정 뒤라 다시 볼 범위가 이미 6개 항목으로 좁혀져 있었습니다.
+- 그 가운데 지난 PASS는 하나뿐이었습니다. 나머지 PASS(B-06, 회귀-C-02·C-04·C-07)는 건드린 파일과 관계가 없어 원래부터 다시 보지 않습니다.
+- 그래서 이 바퀴에서는 엔진이 줄일 몫이 처음부터 작았습니다.
+- 장치 효과가 크게 드러날 곳은 사람이 재개발을 고른 뒤의 바퀴입니다. 그때는 모든 항목을 다시 보기 때문입니다. 개발완료 승인에서 운전 스크립트가 재개발(서버 검증)을 고르면 그 바퀴가 시작됩니다.
+
+**다음 확인 시점**
+- 지금 바퀴는 약 17:30 전후에 끝날 것으로 봅니다.
+- 개발완료 승인에서 재개발을 고른 뒤의 전체 다시 검증까지 끝나면 알림이 옵니다. 그때 결과를 모아 보고드리겠습니다.
+
+---
+
+## 질문
+
+진행사항 보고해.
+
+---
+
+## 답변
+
+실측 2는 자동 수정 뒤 다시 검증하는 바퀴를 아직 돌고 있습니다(17:27 기준). 지난 보고 뒤로 새로 끝난 단계는 없고, 이상 징후도 보이지 않습니다.
+
+**진행 상황**
+- 검증 Agent(`sm-verifier-agent`)가 다시 볼 6개 항목 가운데 마지막 여섯째 항목을 17:26에 시작했습니다.
+- 각 항목을 시작한 시각은 다음과 같습니다.
+
+  | 항목 | 시작 |
+  |---|---|
+  | 첫째~셋째 | 17:02~17:03(각 30초 안에 끝남) |
+  | 넷째 | 17:09 |
+  | 다섯째 | 17:14 |
+  | 여섯째 | 17:26 |
+
+- 다섯째 항목이 12분 걸려 지난 보고에서 잡은 17:30보다 조금 늦어지고 있습니다.
+
+**다음 순서**
+1. 여섯째 항목이 끝나면 나머지 검증과 판정 정리를 거쳐 이 바퀴의 결과가 나옵니다. 약 17:40 전후로 봅니다.
+2. 결과에 따라 길이 갈립니다.
+   - FAIL이 남으면 자동 수정이 한 번 더 돕니다.
+   - FAIL이 없으면 개발완료 승인으로 갑니다. 운전 스크립트가 재개발(서버 검증)을 골라 모든 항목을 다시 보는 바퀴가 시작됩니다. 엔진 다시 확인의 효과가 크게 드러날 곳이 이 바퀴입니다.
+3. 그 바퀴까지 끝나면 알림이 오고, 기준선(290df998)과 견준 숫자로 보고드리겠습니다.
+
+---
+
+## 질문
+
+진행사항 보고해.
+
+---
+
+## 답변
+
+실측 2는 이번 측정의 핵심인 '재개발 뒤 바퀴'에 들어섰습니다(17:45 기준). 이 바퀴에서 엔진이 지난 PASS 2개 항목을 LLM 없이 끝냈습니다.
+
+**17:27 뒤 흐름**
+
+| 시각 | 단계 | 내용 |
+|---|---|---|
+| 17:28 | 자동 수정 뒤 다시 검증 끝 | 명세 바로 확인 8건 모두 맞음 |
+| 17:28 | 개발완료 승인 | 운전 스크립트가 재개발(서버 검증)을 고름 |
+| 17:29 | 재개발 | 개발 Agent(`sm-developer-agent`)가 다시 개발 |
+| 17:29~17:36 | 테스트 서버 기동, 순서표 줄 실행 | |
+| 17:36 | 엔진 다시 확인 | 아래 |
+| 17:36~지금 | 검증 Agent | 남은 4개 항목 확인 중 |
+
+**좋은 소식: 자동 수정이 결함을 고쳤습니다.** 지난 보고에서 말씀드린, 검증 Agent가 환경 탓으로 잘못 본 결함(갱신 옵션 칸이 필드에 이어지지 않음)을 자동 수정이 고쳤습니다. 매퍼 두 곳에 `AS AUTO_RNWT_YN`을 붙였습니다. 계약 상세 화면의 갱신 옵션 표시(B-02 FAIL)도 같이 고쳤습니다. 그 뒤 개발완료 승인 화면에 올라온 항목은 다음과 같습니다.
+- 설계를 바꿔야 풀리는 것 1건(B-03-예1)
+- 확인 못 한 것 3건(B-04, B-04-예2, B-05-예2)
+- 요청하지 않은 동작 변화 2건. 둘 다 이번 요청이 바라던 변화입니다.
+  - 갱신 계약은 원금을 산출하지 않음
+  - 원금 상환 대신 새 계약이 생김
+
+**엔진 다시 확인 결과 (재개발 뒤 바퀴, 17:36)**
+
+| 항목 | 결과 | 내용 |
+|---|---|---|
+| B-02 | 엔진 PASS | 지난 절차 8단계를 다시 실행하고 명세가 같음 → 검증 Agent를 부르지 않음 |
+| 회귀-C-03 | 엔진 PASS | 지난 절차 6단계를 다시 실행하고 명세가 같음 → 검증 Agent를 부르지 않음 |
+| B-01 | 넘김 | 순서표 줄 실행이 이미 판정함 |
+| B-03, B-04, B-05 | 넘김 | 기준 가운데 지난번 PASS가 아닌 것이 있음 |
+
+- 다시 볼 6개 항목 가운데 2개를 엔진이 LLM 없이 끝냈습니다. 각각 몇 초 걸렸습니다.
+- 지난 바퀴에서 행 수가 어긋났던 회귀-C-03은 이번에는 명세가 맞았습니다.
+- 다시 볼 범위가 6개 항목으로 좁혀진 이유도 확인했습니다. 재개발이 바꾼 파일(`ContractDetail.vue`, 매퍼 두 개)에 걸린 항목만 고르는 설계대로입니다. B-06, 회귀-C-02·C-04·C-07은 원래부터 다시 보지 않습니다.
+
+**다음 확인 시점**
+- 남은 4개 항목은 지난 바퀴 기준으로 약 20~30분 걸려, 이 바퀴는 18:05~18:15쯤 끝날 것으로 봅니다.
+- 그 뒤 두 번째 개발완료 승인에서 운전 스크립트가 멈추고 알림이 옵니다.
+- 그때 이 바퀴의 입력 토큰, 걸린 시간, 판정을 기준선(290df998)의 같은 바퀴와 견주어 정리해 보고드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bmh550z94</task-id>
+<tool-use-id>toolu_0174fwsB7BvLMA6wnbGqppja</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/3b59008e-6e91-4deb-a880-4eb80cbf4bb6/tasks/bmh550z94.output</output-file>
+<status>completed</status>
+<summary>Background command "while pgrep -f "scratchpad/drive.py" &gt;/dev/null; do sleep 30; done; tail -6 /tmp/claude-1000/s/623785862460/scratchpad/drive.log | cut -c1-2000" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+실측 2가 끝났습니다. 운전 스크립트가 두 번째 개발완료 승인에서 정해 둔 대로 멈췄습니다. 이제 바퀴별 숫자를 모아 기준선과 견줍니다.
+
+---
+
+## 답변
+
+시험 DB는 처음 상태로 돌아왔습니다. 검증이 만든 계약 행도 남지 않았습니다. 이제 계획서와 메모를 고칩니다.
+
+---
+
+## 답변
+
+실측 2가 끝났습니다. 확인 명세로 다시 확인하는 장치는 설계대로 동작하지만, 이번 실행에서 줄인 비용은 실행 전체의 1%에도 못 미쳤습니다. 측정 중에 근거 칸이 사라지는 결함을 하나 찾아 고쳤고, 검증 Agent가 개발 결함을 환경 탓으로 잘못 본 판정 문제도 하나 보였습니다. 바꾼 것은 모두 커밋하지 않았습니다.
+
+## 1차 시도에서 찾아 고친 결함 (sm-workflow 4.44.0)
+
+- **증상:** 첫 검증의 BLOCKED 11건 가운데 10건이 '근거 없음'이었습니다.
+- **원인:** 검증 Agent(`sm-verifier-agent`)가 중간 기록(`recordItem`)에 근거 칸을 빼고 적었고, 마지막 답도 짧게 썼습니다. 적어 둔 결과 겹치기(step164)는 기록으로 항목을 통째로 바꾸기 때문에 근거가 어디에도 남지 않았습니다.
+- **고침:**
+  - 새 step247 "14-5-적어 둔 결과에 빠진 칸 채우기"가 이번 회차 답에서 빠진 칸을 채웁니다.
+  - 답을 짧게 쓰라는 규칙은 되돌렸습니다(`sm-verifier-agent` 4.11.0).
+  - 시험 926건이 통과했습니다.
+- **2차 확인:** 판정 19건 모두 근거 칸이 있었고, '근거 없음' BLOCKED는 0건이었습니다.
+
+## 2차 시도 결과 (실행 8f5e830d, 134분)
+
+**흐름**
+
+| 시각 | 단계 |
+|---|---|
+| 16:03~16:57 | 첫 검증 |
+| 16:57~17:28 | FAIL 1건 자동 수정, 다시 검증 |
+| 17:28 | 개발완료 승인에서 재개발(서버 검증) |
+| 17:29~17:53 | 다시 검증 |
+| 17:53 | 두 번째 개발완료 승인에서 멈춤 |
+
+**장치는 설계대로 동작했습니다**
+
+| 볼 것 | 결과 |
+|---|---|
+| PASS에 붙은 확인 명세 | 10건 중 9건(B-01은 순서표 줄 실행이 판정해 명세 없음) |
+| 명세 바로 확인에서 버린 명세 | 세 번 모두 0건 |
+| 지난 절차 다시 실행 | 3번 중 3번 성공 |
+| 다시 실행 뒤 명세가 맞은 것 | 3번 중 2번 |
+| 엔진 PASS | 재개발 뒤 바퀴에서 B-02, 회귀-C-03(각 몇 초, 검증 Agent를 부르지 않음) |
+
+명세가 어긋난 한 번(자동 수정 뒤 바퀴의 회귀-C-03)은 엔진이 PASS를 내지 않고 검증 Agent에게 넘겼습니다. 안전한 쪽으로 동작한 것입니다.
+
+**줄인 몫은 아주 작았습니다**
+
+- 엔진이 대신 끝낸 두 항목을 지난 바퀴에 검증 Agent가 다시 볼 때 든 입력은 0.08M과 0.13M입니다.
+- 합치면 재개발 뒤 바퀴 입력(4.4M)의 약 5%, 실행 전체 입력(39.7M)의 1%가 안 됩니다.
+- 계획에서 기대한 21~29%가 나타나지 않은 까닭은 셋입니다.
+  1. **다시 볼 범위가 이미 좁았습니다.** 다시 볼 범위 고르기가 바뀐 파일에 걸린 항목만 남겨 10개 항목이 6개로 줄었고, 지난 PASS 대부분은 처음부터 다시 보지 않았습니다.
+  2. **비싼 항목은 엔진 대상이 아니었습니다.** 입력을 많이 쓴 B-03(4.3M, 1.8M, 0.95M)과 B-05(3.6M, 6.0M, 1.5M)는 예시 기준에 BLOCKED나 FAIL이 섞여 있었습니다. 엔진은 항목의 기준이 모두 지난 PASS일 때만 맡습니다.
+  3. **지난 PASS뿐인 항목은 원래 쌌습니다.** 검증 Agent도 순서표 판정을 받아 0.1M 안팎으로 이미 짧게 끝내고 있었습니다.
+
+**기준선과 견주기 어렵습니다**
+
+| 실행 | 첫 검증 | 둘째 바퀴 | 셋째 바퀴 |
+|---|---|---|---|
+| 이번 | 17.3M | 12.9M(자동 수정 뒤) | 4.4M(재개발 뒤) |
+| 기준선 290df998 | 18.7M | 6.8M(설계 수정 뒤 재개발) | 7.3M(자동 수정 뒤) |
+
+두 실행은 둘째와 셋째 바퀴의 순서가 반대입니다. 그래서 바퀴끼리 견주어 효과를 말하기 어렵습니다.
+
+**전체 숫자**
+- LLM 8,857초, 라운드 1,003번, 입력 39.7M(캐시 93%), 출력 1.50M입니다.
+- 비용은 1차 시도까지 합쳐 대략 $3.5~5로 짐작합니다. 정확한 값은 OpenRouter 기록을 봐야 합니다.
+
+## 측정 중에 보인 다른 문제 두 가지
+
+1. **버린 라운드가 LLM 시간의 15%였습니다.** 빈 답이나 끝없이 길어진 출력을 버리고 다시 물은 라운드가 19번, 1,286초입니다. 지난번 '6%'라고 말씀드린 것은 실행 초반까지의 숫자였습니다. 끝까지 보니 장치가 줄인 몫(1% 미만)보다 훨씬 큽니다.
+2. **검증 Agent가 개발 결함을 환경 탓으로 봤습니다.**
+   - 실제 결함은 필드 이름이었습니다. 필드를 `autoRnwtYn`으로 지었는데, 앱은 DB 칸을 `ctrAutoRnwtYn`으로 잇기 때문에 값이 들어가지 않았습니다.
+   - 검증 Agent는 이를 "개발 결과가 서버에 반영 안 됨"으로 보고 BLOCKED 7건을 냈습니다. 서버 로그에는 그 칸이 있었습니다.
+   - 이번에는 자동 수정이 다른 FAIL을 고치다가 같이 고쳐서 다음 바퀴에 PASS가 됐습니다. 운이 좋았던 경우입니다.
+
+## 정리한 것
+
+- 실행은 '실패'로 끝내 테스트 서버를 내렸습니다.
+- 시험 DB의 갱신 옵션 칸을 지웠고, 검증이 만든 계약 행이 남지 않은 것도 확인했습니다.
+- WSL 사본(8181)을 내렸습니다.
+- 계획서(`.claude/docs/ai-engine-tuning-1227-plan.md` 상태표와 진행 기록)와 메모를 고쳤습니다.
+
+## 정해 주실 것
+
+1. **4.44.0을 커밋할까요?** 근거 칸 결함은 이 장치와 관계없이 고쳐야 하는 것이라, 커밋을 권합니다. 확인 명세 장치도 해가 없고 맞게 동작하므로 함께 남겨 두기를 권합니다.
+2. **다음에 무엇을 할까요?** 권장 순서는 이렇습니다.
+   - (가) 버린 라운드 15%: 이번 실행에서 가장 큰 낭비가 확인된 곳입니다. 크레딧 없이 남은 `-SILENT`·`-RUNAWAY` 기록 19건부터 분류해 원인과 기대 효과를 숫자로 세운 뒤 제안하겠습니다.
+   - (나) 검증 Agent의 오진: 품질 문제입니다. 크레딧 없이 그 호출 기록으로 왜 로그를 잘못 읽었는지부터 가르겠습니다.
+   - (다) 장치의 대상 넓히기, 즉 기준이 섞인 항목에서 PASS 기준만 엔진이 맡기: 큰 항목의 비용은 대부분 BLOCKED·FAIL 기준 쪽이라 효과가 불확실해 뒤로 미루기를 권합니다.
+
+---
+
+## 질문
+
+1 커밋해줘. 2번에 대해서는 자세한 설명해줘.
+
+---
+
+## 답변
+
+다른 세션이 17:02에 Z01 문서를 커밋했습니다(3f3f3213). 그 커밋에 이미 step247이 들어 있습니다. 생성 스크립트 쪽 변경이 제 것만인지 확인합니다.
+
+---
+
+## 답변
+
+훅을 고친 것과 다른 세션의 캐시 파일이 커밋하지 않은 채로 남아 있어 다시 쓰기가 막혔습니다. 잠시 치워 두고 다시 쓴 뒤 되돌립니다.
+
+---
+
+## 답변
+
+키는 이제 다시 쓴 커밋 어디에도 없습니다. 다만 이미 푸시된 오늘 History 파일 27줄도 함께 바뀌었습니다. 잘못 가린 것이 없는지 확인합니다.
+
+---
+
+## 답변
+
+저장소 쪽은 됐습니다. 이미 푸시된 파일은 하나도 바뀌지 않았고, 새 커밋 5개 어디에도 키가 없습니다. 이제 훅을 고칩니다.
+
+---
+
+## 답변
+
+두 파일 모두 키가 0건입니다. 앞에서 걸린 것은 제가 찾을 때 쓴 앞 12글자뿐이었습니다. 이제 푸시합니다.
+
+---
+
+## 답변
+
+커밋과 푸시는 끝났고, 이어서 정해 주실 것 2번을 기록을 근거로 설명드리겠습니다.
+
+## 먼저, 커밋·푸시와 키 정리 결과
+
+- **커밋·푸시:** 2b4a3a03(튜닝-1227 변경 전체)과 a07038d7(history 훅 수정)까지 GitHub에 올렸습니다.
+- **처음 푸시가 막힌 이유:** 대화 기록을 자동으로 커밋하는 훅이 History 파일 4개를 커밋했는데, 거기에 대화창에 적어 주신 OpenRouter 키가 들어 있었습니다. GitHub이 비밀값으로 보고 막았습니다.
+- **키를 지운 곳:**
+  - 아직 올리지 않은 커밋 5개의 History 파일: 키가 든 줄만 지우고 다른 글은 그대로 뒀습니다. 이미 올라가 있던 파일은 하나도 바뀌지 않았습니다.
+  - 대화 기록 파일 두 개:
+    - `~/.claude/history.jsonl`(입력 기록)은 키가 든 줄을 지웠습니다.
+    - 이 대화의 기록 파일은 지금도 계속 덧붙여 쓰이는 중입니다. 줄을 지우면 대화 이어 붙임이 깨질 수 있어, 키 글자만 같은 길이의 `*`로 덮었습니다.
+  - 로컬 `.git`: 제가 만든 백업 브랜치와 옛 사본을 지웠습니다.
+- **훅 수정(`.claude/hooks/save-history.sh`):** 앞으로 OpenRouter 키가 든 줄은 기록에서 빼고, 다른 API 키·토큰 값은 `****`로 가립니다.
+- **남은 것:** `backup-before-scrub-20261227` 브랜치에 키가 든 옛 커밋이 남아 있습니다. 16:38에 다른 세션이 같은 정리를 하면서 만든 백업이라 지우지 않았습니다. 원격에는 없습니다. 지워도 된다고 하시면 지우겠습니다.
+
+---
+
+## (가) 버린 라운드: LLM 시간의 15%, 출력의 20%
+
+**무슨 현상인가.** 모델이 한 라운드에서 생각만 길게 하다가 행동 없이 끝나는 현상입니다. 엔진(`RunawayRetryAdvisor`)은 그런 라운드를 버리고 같은 요청을 다시 보냅니다. 두 모양이 있습니다.
+- **빈 답(SILENT):** 생각을 하다가 Tool도 부르지 않고 답도 없이 멈춥니다.
+- **끝없는 출력(RUNAWAY):** 생각이 출력 상한(30,000토큰)에 닿아 잘립니다.
+
+**이번 실행의 기록** (실행 8f5e830d, 기록 파일 18개)
+
+| 어디서 | 빈 답 | 끝없는 출력 |
+|---|---|---|
+| 검증 Agent(`sm-verifier-agent`, step35) | 10 | 2 |
+| 순서표 줄 실행(`sm-scenario-line-agent`, step154) | 1 | 2 |
+| 요청하지 않은 동작 변화 확인(step127) | 0 | 1 |
+| 설계(step12), 시나리오 작성(step149) | 각 1 | 0 |
+
+- 버린 출력은 약 29만 토큰으로, 실행 전체 출력(150만)의 약 20%입니다. 시간으로는 1,286초, LLM 시간의 15%입니다.
+- 속도 계획 때 쟀듯이 걸리는 시간은 출력 토큰 수가 좌우합니다. 그래서 자사 GPU에서는 이 20%가 그대로 처리량 손실입니다.
+
+**생각 글을 열어 보니 공통점이 있었습니다.**
+- 18건 모두 생각 글 안에 Tool 호출 모양이 0개입니다. 'Tool을 부르려 했는데 생각 칸에 잘못 적은 것'은 아닙니다.
+- 생각이 제자리를 돕니다. 실제 예를 옮기면 이렇습니다.
+
+  > "계약을 만들고 산출을 돌려 보자. … 그런데 산출을 다시 돌릴 수 있는지 설계 파일을 확인해야겠다. … 그냥 해 보자. … 그런데 다른 테이블도 확인해야겠다. … 계약을 만들고 산출을 돌려 보자. …"
+
+  하나는 실제로 11만 자 동안 이렇게 되풀이하다 끝났습니다.
+- 주로 '무엇을 먼저 할지 정해야 하는 순간'에 생깁니다. 시험 데이터를 만들지, 이미 확정된 기간을 다시 돌릴 수 있는지를 고르는 순간입니다.
+
+**지금 장치의 한계.** 엔진은 버린 뒤 **같은 요청을 그대로** 다시 보냅니다. 같은 갈림길에서 같은 망설임이 되풀이될 수 있습니다. 실제로 검증 Agent의 빈 답은 한 호출 안에서 연달아 나온 경우가 있습니다(17:42, 17:46, 17:48).
+
+**할 일 (크레딧 없이 먼저):**
+1. 버린 라운드 다음 라운드에서 무엇을 했는지 셉니다. 바로 행동했는지, 또 망설였는지입니다. 다시 보내기가 실제로 얼마나 통하는지 보려는 것입니다.
+2. 망설인 순간이 어떤 종류인지 나눕니다(데이터 만들기, 다시 실행할 수 있는지, 원인 가르기 등). 특정 Skill 안내가 모자라서인지 보려는 것입니다.
+3. 그 결과로 아래 방향 가운데 근거가 서는 것을 숫자와 함께 한 번에 제안드리겠습니다.
+   - 엔진: 버린 뒤 다시 보낼 때 "생각이 같은 자리를 돌았다. 지금 할 수 있는 Tool 하나를 바로 불러라"처럼 한 줄을 덧붙입니다. 엔진 공통이라 특정 Workflow를 모릅니다.
+   - Agent별 출력 상한을 낮춰 끝없는 출력을 일찍 끊습니다. 다만 정상 라운드도 4만 토큰까지 나온 적이 있어 조심해야 합니다.
+   - 망설임이 특정 판단에 몰려 있으면, 그 판단 방법을 Skill로 분명히 합니다.
+
+버린 요청은 `-SILENT-request.json`과 `-RUNAWAY-request.json`으로 남아 있습니다. 그래서 고친 뒤 효과를 볼 때 전체 실행 없이 그 요청만 몇 번 다시 보내면 됩니다. 비용은 1~2달러 안쪽입니다.
+
+---
+
+## (나) 검증 Agent의 오진: 개발 결함을 '환경 문제'로 봄
+
+**무슨 일이 있었나.**
+- **개발 결과의 실제 결함:** 계약 객체의 필드 이름을 `autoRnwtYn`으로 지었습니다. 그런데 앱은 DB 칸 `CTR_AUTO_RNWT_YN`을 이름 규칙대로 `ctrAutoRnwtYn`에 넣습니다. 그래서 값이 비고, 갱신 분기가 늘 꺼져 있었습니다.
+- **검증 Agent의 판단:** "테스트 서버가 개발 결과를 반영하지 않은 기본 코드로 돈다"고 보고 BLOCKED 7건을 냈습니다. 함께 "서버로그의 조회 SQL에 그 칸이 없다"고 적었습니다.
+- **사실:** 서버 로그의 그 SQL에는 칸이 들어 있습니다(1,162자 줄의 582번째 글자). 개발 결과도 반영돼 있었습니다.
+
+**왜 심각한가.**
+- FAIL이었다면 자동 수정이 바로 불렸을 결함입니다. BLOCKED로 내면 "확인 못 함"이 되어 사람 승인 화면으로 갑니다. 설계자는 고칠 곳 없는 환경 문제로 읽게 됩니다.
+- 이번에는 자동 수정이 다른 FAIL(B-02)을 고치다가 우연히 같이 고쳤습니다.
+
+**그 호출이 읽은 것.** 16:11~16:27 사이의 Tool 호출을 세어 보니 이렇습니다.
+- DB 조회 25번, 화면 조작 21번, 파일 읽기 18번, 서버 로그 끝부분 읽기 1번
+- 파일 읽기에서는 **원래 코드**(`rev/b9072fc95e83/...`)와 **개발 결과**(`dev-resources/...`)를 번갈아 읽었습니다. `IncomeCalculator`, `IncomeCalcMapper.xml`, `PaymentService`의 양쪽 판입니다.
+
+**원인 후보 두 가지** (아직 확정하지 못했습니다)
+1. 원래 코드와 개발 결과를 나란히 읽다가, 원래 코드에 갱신 처리가 없는 것을 "서버가 원래 코드로 돈다"로 섞어 읽었을 수 있습니다.
+2. 테스트 서버를 띄운 결과 안내에는 "리비전: b9072fc95e83"(원래 리비전)만 보이고, "개발 결과 몇 개 파일을 덮어 띄웠다"는 말이 없을 수 있습니다. 그러면 모델이 기본 코드라고 짐작하기 쉽습니다. 이 안내가 검증 Agent에게 어떤 모양으로 가는지는 아직 확인하지 않았습니다.
+
+**할 일 (크레딧 없이):**
+1. 그 호출의 step 기록(Tool 결과까지 남은 기록)을 열어, 서버 로그 끝부분 읽기에서 실제로 무엇을 봤고 어느 순간 '기본 코드'로 결론을 냈는지 찾습니다.
+2. 원인에 따라 구조로 막습니다.
+   - 후보 2가 맞으면: 테스트 서버 안내에 "개발 결과를 덮어 띄움(파일 n개, 컴파일 확인)"을 엔진이 적어 주면 됩니다. 사실을 엔진이 알려 주는 것이라 프롬프트 땜질이 아닙니다.
+   - 후보 1이면: '환경 문제' 판정에 엔진이 확인할 수 있는 근거를 요구하는 방향이 맞습니다. 예를 들어 서버가 쓰는 클래스가 개발 결과와 같은지를 엔진이 검사해 답에 붙이는 것입니다.
+
+---
+
+## (다) 장치 대상 넓히기는 뒤로
+
+- **지금 규칙:** 엔진은 항목의 기준이 **모두** 지난 PASS일 때만 맡습니다. 기준이 섞인 항목에서 PASS 기준만 엔진이 맡게 할 수는 있습니다.
+- **효과가 작은 이유:** 이번 기록에서 비싼 항목(B-03, B-05)의 비용은 대부분 BLOCKED·FAIL 기준을 다시 확인하는 데 들었습니다. 그 항목은 어차피 검증 Agent가 다시 봐야 합니다. 그래서 PASS 기준 몇 개를 덜어 줘도 호출 자체는 줄지 않습니다.
+- **판단:** 기대 효과가 (가)보다 훨씬 작고 불확실하니, (가)와 (나)를 먼저 하기를 권합니다.
+
+---
+
+## 정해 주실 것
+
+1. **(가)와 (나)를 크레딧 없이 분석하는 것부터 시작할까요?** 권장 순서는 (나), 그다음 (가)입니다. (나)는 판정 품질 문제라 먼저 원인을 확정하는 편이 좋고, 분석이 짧습니다. 분석이 끝나면 원인과 기대 효과를 숫자로 정리해, 고칠 방향을 한 번에 제안드리겠습니다.
+2. **`backup-before-scrub-20261227` 브랜치를 지울까요?** 다른 세션이 만든 백업이라 여쭙니다. 키가 든 옛 커밋이 로컬에만 남아 있습니다.
+
+---
+
+## 질문
+
+1번 진행해. 2번 지워. 그리고 1번 진행시 예상 소요시간 알려줘.
+
+---
+
+## 답변
+
+버린 뒤 다시 부른 라운드가 바로 행동하는지 18건 모두 셉니다.
+
+---
+
+## 답변
+
+두 가지 다 원인을 확인했습니다. 크레딧은 쓰지 않았고, 예상(2~2.5시간)보다 빠른 약 40분 걸렸습니다. 필요한 기록이 모두 남아 있었습니다. 검증 Agent의 오진(나)은 엔진·Tool이 보여 준 정보가 모자라서 생겼고, 고치기 쉽습니다. 버린 라운드(가)는 엔진이 이미 거의 최선으로 다루고 있어, 더 줄일 수 있는 몫이 작습니다.
+
+## (나) 검증 Agent의 오진
+
+검증 Agent가 개발 결함을 '테스트 서버가 기본 코드로 돈다'로 보고 BLOCKED 7건을 낸 일입니다. 그 호출의 step 기록(Tool 결과까지 남은 기록)을 열어 보니, 서로 다른 세 정보가 같은 쪽을 가리켰습니다.
+
+1. **서버 로그 검색 결과가 잘렸는데, 잘렸다는 말이 없었습니다.**
+   - 검증 Agent는 서버 로그에서 조회 이름(`selectTargetContracts`)을 찾았습니다.
+   - 그 SQL 줄은 1,162자인데, 검색 Tool(`searchInFiles`)은 일치한 곳 주변 200자만 보여 줍니다. 그래서 `… D.PRD_CD ,…`에서 끊겼고, 갱신 옵션 칸(582번째 글자)은 보이지 않았습니다.
+   - 줄 전체가 몇 글자인지, 뒤가 잘렸는지는 결과에 없었습니다. 모델은 "SQL에 그 칸이 없다"로 읽었습니다.
+2. **원래 코드를 뒤져 0건이 나왔습니다.** 원래 리비전 소스에서 갱신 관련 낱말을 세 번 찾았고, 당연히 0건이었습니다.
+3. **테스트 서버 안내에 사실 하나가 빠져 있었습니다.**
+   - 안내에는 "리비전: b9072fc95e83"(원래 리비전)과 "바뀐 화면을 빌드해 올렸습니다"만 있었습니다.
+   - 서버 코드(Java, XML)에도 개발 결과를 덮어 띄웠다는 말이 없습니다. 화면은 반영했다고 적혀 있으니, 서버 코드는 반영 안 했다고 읽기 쉬운 안내입니다.
+
+**분류:** 모델의 추론 실수라기보다, 엔진과 Tool이 사실을 덜 알려 준 탓이 큽니다(분류로는 Tool과 엔진). 프롬프트에 "환경 탓으로 보지 마라" 같은 줄을 더하는 것은 땜질이라 하지 않겠습니다.
+
+**고칠 방향** (둘 다 범용, 특정 Workflow나 앱을 모름)
+- **검색 Tool(`FileTool.searchInFiles`):** 긴 줄을 잘라 보여 줄 때 "이 줄은 1,162자라 일부만 보였습니다. 줄의 다른 곳은 그 낱말로 다시 찾거나 readFileLines로 읽으세요"를 붙입니다.
+- **테스트 서버 안내(`startTestServer`):** "개발 결과를 덮어 띄웠습니다: 서버 코드 n개 파일 컴파일, 설정·SQL m개, 화면 k개"처럼 엔진이 실제로 한 일을 적습니다. 다시 쓰는 경우에도 같은 줄을 적습니다.
+
+**예상 작업:**
+- 구현과 시험에 약 1~1.5시간, 크레딧 0입니다.
+- 효과를 실제 LLM으로 보려면 그 검증 호출을 다시 돌려야 하는데, 테스트 서버가 필요해 step 재현테스트로는 안 됩니다. 다음 실제 요청 때 함께 보기를 권합니다.
+
+## (가) 버린 라운드 18번 (1,284초, LLM 시간의 15%)
+
+**알게 된 것**
+- **다시 부르기는 잘 통합니다.** 버린 뒤 다시 부른 라운드는 18번 모두 곧바로 행동했습니다(Tool 17번, 답 1번). 손실은 버려진 라운드가 쓴 시간 그 자체입니다. 빈 답은 23~137초, 끝없는 출력은 114~127초였습니다.
+- **엔진은 이미 알려진 처리를 다 하고 있습니다.**
+  - 빈 답이면 조건(온도, 추론 세기)을 바꿔 다시 부릅니다.
+  - 맴돌면 안내를 붙이고 추론을 줄입니다.
+  - Agent마다 '정상 라운드 최대의 두 배쯤'인 1차 상한(`softMaxTokens`)이 있어 맴도는 라운드를 일찍 끊습니다.
+- **원인은 모델의 망설임입니다.** 18건 모두, 할 일을 골라야 하는 순간(재료를 만들지, 이미 확정된 기간을 다시 돌릴 수 있는지)에 같은 생각을 되풀이했습니다. 엔진으로 없앨 수 있는 종류가 아닙니다.
+
+**줄일 수 있는 곳: 1차 상한이 규칙에서 벗어난 Agent 하나**
+- 12월 Windows와 WSL 로그 전체(정상 라운드 1,243번)를 보면, 순서표 줄 실행(`sm-scenario-line-agent`)의 정상 라운드 출력은 중앙값 112토큰, 상위 1%가 3,526토큰입니다.
+- 그런데 이 Agent의 1차 상한은 30,000입니다. 다른 Agent가 따르는 '정상 최대의 두 배' 규칙을 따르지 않은 값입니다.
+- 그래서 맴돈 5번이 모두 30,000토큰까지 갔습니다. 이번 실행에서는 두 번, 233초였습니다.
+- 상한을 8,000으로 낮추면 이렇게 됩니다.
+  - 12월 정상 라운드 중 잘리는 것은 2번뿐입니다. 잘린 라운드는 원래 상한으로 다시 불리니 답은 같고, 약 8,000토큰만 더 씁니다.
+  - 이번 실행 기준으로 약 180초(LLM 시간의 약 2%), 출력 약 44,000토큰(약 3%)이 줄어듭니다.
+- 작업은 정의 한 줄과 시험이고, 15분이면 됩니다.
+
+**권하지 않는 것**
+- **검증 Agent의 상한 낮추기:** 지금 30,000은 규칙대로입니다(12월 정상 최대 26,304). 12,000으로 낮추면 맴돎 13번과 긴 빈 답 11번을 일찍 끊지만, 정상 라운드 15번도 잘려 다시 불립니다. 계산하면 순이익이 작고 불확실합니다.
+- **다시 부른 뒤 캐시가 떨어지는 현상:** 시스템 프롬프트 크기인 1.4만으로 떨어집니다. 조건이 바뀐 요청을 OpenRouter가 다른 provider로 보낸 탓으로 보입니다. 폐쇄망 자사 GPU에서는 생기지 않는 일이라 손대지 않겠습니다.
+
+## 정리와 권장
+
+| 할 일 | 효과 | 작업 | 크레딧 |
+|---|---|---|---|
+| (나) 검색 결과 잘림 알리기 + 테스트 서버 안내에 개발 결과 반영 사실 적기 | 이번 같은 오진(BLOCKED 7, 자동 수정을 놓침)을 구조로 막음 | 1~1.5시간 | 0 |
+| (가) 순서표 줄 실행의 1차 상한 30,000 → 8,000 | LLM 시간 약 2%, 출력 약 3% | 15분 | 0 |
+
+- 두 가지 모두 진행하기를 권합니다. 진행하면 (나)부터 합니다.
+- 효과 확인은 따로 크레딧을 쓰지 않고, 다음 실제 요청 때 함께 보기를 권합니다.
+- 버린 라운드의 나머지(약 13%)는 모델 특성입니다. 이것을 더 줄이려면 모델이나 provider를 바꾸는 판단이 필요하고, 그것은 정해 주실 일로 남겨 둡니다.
+
+두 가지를 진행할까요?
+
+---
+
+## 질문
+
+응 진행해. 그런데 내가 자리를 옮길거야. 네트웍이 끊길 수도 있어.
+
+---
+
+## 답변
+
+네, 그대로 진행하겠습니다. 작업은 모두 이 PC 안에서만 하니, 네트워크가 끊겨도 영향이 없습니다. 중간에 끊겨도 이어서 할 수 있게, 단계마다 계획서에 진행 상황을 적어 두겠습니다.
+
+(나)의 검색 Tool부터 시작합니다.
+
+---
+
+## 답변
+
+Add an assertion for the new note to the existing long-line test.
+
+---
+
+## 답변
+
+다음은 테스트 서버 안내입니다. "바뀐 화면을 빌드해 올렸습니다"를 만드는 곳을 찾습니다.
+
+---
+
+## 질문
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+<system-reminder>
+<tools-used-before-summary>Bash, Edit, Read, Write</tools-used-before-summary>
+</system-reminder>
+Summary:
+1. Primary Request and Intent:
+   - Ongoing work is "[튜닝-1227]", planned in `.claude/docs/ai-engine-tuning-1227-plan.md` (read 0장 상태표 first when continuing).
+   - Before this context: implementation was done (4.43.0) and the user approved 실측 2 (measurement 2, costs credits).
+   - User requests in this context, in order:
+     - Gave an OpenRouter key and a DB password, then "다시 진행해봐. key 값을 바꿨어." The key was changed in application.yml (commit 30760e64). The measurement then ran.
+     - Repeated "진행사항 보고해." Report progress without stopping work.
+     - Asked whether this work has meaning if there is no solution for empty-answer / runaway output. Then "그래 알았어. 계속 진행해."
+     - "진행해." Approved fixing the evidence-loss bug (4.44.0) and re-running measurement 2.
+     - "1 커밋해줘. 2번에 대해서는 자세한 설명해줘." Then "푸시도 해줘."
+     - "캐시파일 내의 openrouter 키값이 들어간 문장은 모두 삭제해."
+     - "자 이제 2번에 대해서 설명해줘." (explained)
+     - Latest: "1번 진행해. 2번 지워. 그리고 1번 진행시 예상 소요시간 알려줘." Then "왜 이렇게 오래걸리지?"
+       - 1번 = credit-free analysis: (나) the verifier's misdiagnosis, then (가) the discarded rounds, then one proposal with numbers.
+       - 2번 = delete the other session's branch `backup-before-scrub-20261227`. Done.
+   - Standing constraints, kept verbatim where possible:
+     - "작업은 WSL에서만 한다(사용자 지시 12-27). Windows 8081 인스턴스는 사용자가 다른 일에 쓰므로 빌드·기동·요청을 하지 않는다. Windows 로그(`/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine`)와 요청 폴더(`/mnt/c/Users/jysn007/.dstone-ai-engine/sm-requests`)는 읽기만 한다. 실측은 WSL 엔진 사본(다른 포트)으로."
+     - "커밋·푸시는 시킬 때만. OpenRouter는 실측 1·2에서만 쓴다."
+     - "진행상황을 물어도 작업을 멈추지 않는다."
+     - CLAUDE.md: "실행 중인 `target/*.jar|war`를 그 자리에서 다시 빌드하지 않는다."
+     - Economical credits (HARD RULE): stop if an earlier round fails.
+     - Never log or store passwords or secrets. No plaintext secrets in the repo. The OpenRouter key and DB password the user pasted must NOT be written anywhere (repo, memory, docs).
+     - User's latest secret instruction: "캐시파일 내의 openrouter 키값이 들어간 문장은 모두 삭제해."
+     - Respond in Korean every turn.
+     - Java: no lambdas or method references, no Lombok, Javadoc text in `<pre>`.
+     - Everything generic: no workflow-, app- or business-specific words in engine, Tools or comments.
+     - Refer to steps by name. Give file and location when reporting.
+     - No circled digits and no bare numbers.
+     - Explanations should be very friendly and detailed.
+     - Estimates must be grounded and stable.
+     - Gather evidence before proposing.
+     - No patchwork steps: agree on structure with the user first.
+
+2. Key Technical Concepts:
+   - dstone-ai-engine model: Workflow → Step → Agent → Tool. sm-workflow is the workflow being tuned.
+   - WSL engine copy:
+     - Folder `/app/dstone/temp/ae-1227` holds `engine.jar`, `definitions/`, `engine.out` and `engine.pid`.
+     - Start it with `nohup java -Xms256m -Xmx1500m -Dspring.profiles.active=wsl -Dserver.port=8181 -Ddstone.ai.definition.location=file:$W/definitions -jar $W/engine.jar`, run from `/app/dstone/dstone-ai-engine`.
+     - WSL engine logs: `/app/dstone/LOGS/dstone-ai-engine/{execution/execution.log, llm/YYYYMMDD/..., snapshot/sm-workflow/<execId>/}`.
+   - Engine API:
+     - `POST /api/ai/workflow/sm-workflow/submit {"input":folder}`
+     - `GET /api/ai/workflow/executions/{id}`, plus `/timing`, which returns elapsedMs, llmMs, discardedMs, discardedRounds, rounds, promptTokens, completionTokens
+     - `POST .../{id}/decision {"route","approver","comment"}`
+     - `POST .../{id}/pause`. Pause applies only between steps, so it did not stop a long forEach.
+   - Driver script `/tmp/claude-1000/s/623785862460/scratchpad/drive.py`:
+     - Usage: `drive.py <eid> <folder>`.
+     - Routes it picks: step09 → 승인(설계진행); step13 → 승인(개발진행, 서버 검증); step61 → applies the DDL sql from 03-3*.md to testVue MySQL (user tvueapp), then 'DDL 반영함'; step19 #1 → 재개발(서버 검증); otherwise it stops.
+     - `waitrun.py` waits for a status change. `wheel2.py` sums LLM RES usage per time window.
+   - The test DB testVue (MySQL) is shared with Windows. Measurement DDL column `TB_CT_CPRT_MEM_CTR_D.CTR_AUTO_RNWT_YN` must be dropped after measurement. It was dropped.
+   - `mergeByKey` with `overlay: true`: fields from the current list win; missing fields are kept from the previous list. Without overlay, the whole item is replaced.
+   - Verify section order (4.44.0):
+     - step245 recheckBySpec → step35 verifier forEach → step174/175 → step246 checkRecheckSpecs → step178
+     - Then step62 mergeByKey (mark carried) → step163 takeRecords → step156 line overlay → step164 records (whole replace) → NEW step247 → step182 … step169 (filters PASS for sm-verdict-review-agent; whereNot carried / checkedBy engine) → step171 review.
+   - `RunawayRetryAdvisor` discards SILENT rounds (empty answer, STOP) and RUNAWAY rounds (hit the 30000 output cap), then re-sends the same request. Logs are `-SILENT.log`, `-RUNAWAY.log` and `-request.json`; for forEach threads they sit in the `llm/YYYYMMDD/` root.
+   - Step snapshots: `StepSnapshotRecorder` writes `{root}/{workflowId}/{executionId}/stepNN[i]-k/` with input.json, manifest.json, output.json, tools.json and trace.json (prompts and full Tool args/results).
+
+3. Files and Code Sections:
+   - `dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml` → version 4.44.0.
+     - Header comment for 4.44.0 added. The 4.43.0 line now notes "(4.44.0에서 되돌림)".
+     - step164 next/onFailure → step247.
+     - New step:
+       ```
+       - id: step247
+         name: 14-5-적어 둔 결과에 빠진 칸 채우기
+         type: TOOL
+         tool: mergeByKey
+         with:
+           previous: ${state.verifyScenarios:}
+           current: ${state.verificationAll:}
+           key: id
+           overlay: true
+         save: verificationAll
+         next: step182
+         onFailure: step182
+       ```
+       with a 3-line comment above it.
+     - Names 14-5…14-23 were renumbered to 14-6…14-24.
+   - `sm-workflow.layout.json`:
+     - step247 node at (2874, 472). step182/183/184/187 moved down 86 px, along with their onFailure edge points below y 902.
+     - step247 inserted after step164 in the group steps.
+     - Re-dumped in Jackson style (`"k" : v`, `[ {`) using scratchpad jdump.py, keeping the diff small.
+   - `dstone-ai-engine/conf/definitions/agents/sm/sm-verifier-agent.md` → 4.11.0.
+     - Header comment added.
+     - `task` and `observed` are required again.
+     - Final-answer rule now reads: "recordItem으로 적은 기준도 답에 칸을 모두 채운다(recheck만 빼고)."
+     - The 4.10.0 comment line notes "(4.11.0에서 되돌림)".
+   - `src/test/java/net/dstone/ai/workflow/sm/SmVerifyLoopTest.java`: added `@Test @SuppressWarnings("unchecked") void 적어_둔_기록에_빠진_칸은_이번_답에서_채운다()`.
+     - It runs step62, step163, step156, step164 and step247.
+     - It checks that B-02 gets result PASS and steps REC_STEPS from the record, evidence ANSWER_EVIDENCE and dbEvidence ANSWER_DB from the answer, and keeps recheck.
+     - It checks that B-01 keeps OLD_EVIDENCE with carried=true.
+   - `SmEngineRecheckTest.java`: scripted answers now include `"task":"T","observed":"화면"`.
+   - Docs:
+     - `docs/zz.script/dstone-ai-engine/gen12/text_steps.py`: step175 text changed; step247 entry added.
+     - `gen12/pages.py`: '누적과 채우기' list includes step247.
+     - Z01 regenerated (192 steps). Another session's commit 3f3f3213 already contains it.
+     - `sm-agent-defs.js` regenerated.
+     - `.claude/docs/ai-engine-history.md`: new section for 4.44.0.
+     - `.claude/docs/ai-engine-tuning-1227-plan.md`: status row 6 says "끝(12-27): 장치는 설계대로 동작, 줄인 몫은 작음(5장 끝) — 사용자 판단 대기". Progress log entries were added for measurement 2 attempts 1 and 2, with all numbers.
+   - `.claude/hooks/save-history.sh`: added before `out = []`:
+     ```python
+     # 대화에 붙여 넣은 API 키·토큰은 기록에 남기지 않는다(...)
+     import re
+     OPENROUTER = re.compile(r'sk-or-v1-[0-9a-f]{32,}')
+     SECRET = re.compile(r'(?<![A-Za-z0-9])(sk-ant-[A-Za-z0-9]+-|sk-proj-|sk-|ghp_|gho_|github_pat_|xox[bpas]-|AKIA)[A-Za-z0-9_\-]{20,}')
+     def clean(text):
+         kept = [l for l in text.split('\n') if not OPENROUTER.search(l)]
+         return SECRET.sub(lambda m: m.group(1) + '****', '\n'.join(kept))
+     lines = [(role, clean(content)) for role, content in lines]
+     ```
+   - Memory:
+     - `project_tuning-1227.md` got a line about measurement 2 being done.
+     - The MEMORY.md line now reads "실측 2 끝(4.44.0, 커밋 전): 장치는 동작하나 줄인 몫 1% 아래, 다음 방향 사용자 판단 대기". It is now committed; it could be updated later.
+   - Commits pushed to origin/main:
+     - 2b4a3a03 "[튜닝-1227] 확인 명세로 지난 PASS를 엔진이 다시 확인, 적어 둔 기록의 빠진 칸 채우기 (sm-workflow 4.41.0~4.44.0)". It includes RecheckSpecTool, its tests, TestServerWritesTool historyDir and the plan doc.
+     - a07038d7 history hook fix.
+   - Untracked or modified and not committed: the other session's pycache files, and the stray `dstone-ai-engine/D:\AppHome\testVueApp/` folder. Leave them.
+
+4. Errors and fixes:
+   - 401 "User not found": the configured OpenRouter key was dead. The user's pasted key, passed by env var, also failed when checked via `/api/v1/key`. The user then changed the key in application.yml (30760e64), and calls worked.
+   - Measurement 2 attempt 1 (7fc079b9): 10 of 11 BLOCKED were "근거 없음". The verifier recorded only id/result/steps/recheck through recordItem and also wrote a short answer, so step164's whole replace erased the evidence. Fixed with step247 and by reverting the short-answer rule. Running step35 ignored pause for 40+ minutes, so the copy process was killed. The DDL column was dropped.
+   - After `task` and `observed` became required, SmEngineRecheckTest made 4 LLM calls instead of 2. Fixed by adding those fields to the scripted answers. Full suite: 926 tests, 0 failures, 5 skipped, BUILD SUCCESS.
+   - Push was blocked by GitHub GH013 secret scanning: the OpenRouter key was in History/20261227/{1716,1727,1745,1756}*.md.
+     - First filter-branch pass only edited files changed in each commit, so the key stayed.
+     - Second pass masked with a regex that wrongly masked "task-not-per-token".
+     - Final: reset to backup, then filter-branch deleted only lines matching `sk-or-v1-[0-9a-f]{32,}` across History/20261227 in the 5 unpushed commits. Only 4 new files differ from origin. Push succeeded.
+   - Cache cleanup:
+     - The line with the key was removed from `~/.claude/history.jsonl`.
+     - In the session transcript `~/.claude/projects/-app-dstone/1ac4d2e1-...jsonl`, the key was overwritten in place with same-length `*` (16 places). This keeps the file valid while it is appended.
+     - Both files now have 0 matches.
+   - Local git: deleted my backup branch and refs/original, then deleted the other session's `backup-before-scrub-20261227` (user approved). Ran reflog expire and gc --prune=now. Verified that old commits 9573d208, fc31dee6, 43b0f032, c8b850fe and 4ad7d2b4 no longer exist, and HEAD has 0 key matches.
+     - A slow full scan over 5,622 commits was killed; the user asked why it took long, and I explained.
+     - The other branch `backup/before-drop-slot` was not touched.
+
+5. Problem Solving — Measurement 2 attempt 2 results (8f5e830d, folder `/app/dstone/temp/tuning-1227/REQ-M3`, 4.44.0):
+   - Timeline: first verify 16:03–16:57 → auto-fix of FAIL B-02 → re-verify 17:02–17:28 → 재개발(서버 검증) → verify 17:29–17:53 → stopped at step19 #2. Ended with route '실패'. DDL column dropped, test rows confirmed gone, copy stopped.
+   - First verify: PASS 10, FAIL 1, BLOCKED 8. All 19 judgments have evidence. 9 of 10 PASS have recheck. checkRecheckSpecs dropped 0 in all three runs (10/10, 8/8).
+   - recheckBySpec:
+     - After-autofix round: C-03 replayed, then specMismatch (row count expected 2, now 1).
+     - After-redev round: B-02 and C-03 got engine PASS (replays of 8 and 6 steps).
+     - Replay 3/3 ok; spec matched 2/3.
+   - Savings: about 0.2M input, about 5% of the redev round (4.37M), under 1% of the total (39.7M). Reasons:
+     - pickTouched already narrows 10 items to 6.
+     - Expensive items B-03 and B-05 have BLOCKED or FAIL examples, so the engine does not take them.
+     - Items with only past PASS were already cheap (0.08–0.13M).
+   - Per-round input (wheel2.py): this run 17.3M / 12.9M / 4.4M. Baseline 290df998: 18.7M / 6.8M / 7.3M. Baseline round order differs, so rounds are not directly comparable.
+   - Whole run: LLM 8,857 s, 1,003 rounds, input 39.7M (cache 93%), output 1.50M. Discarded rounds: 19, 1,286 s = 15% of LLM time. Cost about $3.5–5 including attempt 1.
+   - (가) discarded rounds, 18 logged:
+     - step35 verifier: SILENT 10, RUNAWAY 2.
+     - step154 line agent: SILENT 1, RUNAWAY 2.
+     - step127: RUNAWAY 1.
+     - step12 and step149: SILENT 1 each.
+     - About 293K output tokens wasted, about 20% of output.
+     - All have 0 tool-call shapes in the reasoning. The reasoning dithers ("Actually, I realize… Let me just create the contracts…"), mostly at decision points such as making test data or whether a period can be re-run.
+     - The engine re-sends the same request; SILENT repeated within one call (17:42, 17:46, 17:48).
+     - Candidate fixes: an engine nudge on retry; per-agent maxTokens; a Skill for the decision.
+   - (나) misdiagnosis:
+     - The dev bug was field `autoRnwtYn` vs `map-underscore-to-camel-case`, which maps the column to `ctrAutoRnwtYn`.
+     - The verifier reported "테스트 서버가 기본 리비전 코드 실행 중, 오버레이 미반영, 서버로그 selectTargetContracts SQL에 CTR_AUTO_RNWT_YN 없음" and gave 7 BLOCKED.
+     - Facts: the server log SQL contains the column (1,162-char line, position 582). The classes were compiled from the overlay.
+     - The B-03 call (16:11–16:27) made dbQuery 25, browser 21, readFileLines/searchInFiles 18 and readFileTail(server.log) 1. It read both base `rev/b9072fc95e83/...` files and `dev-resources` files.
+     - `FileTool.readFileTail` returns the last max-read-chars (30000), starting mid-line.
+     - Hypotheses: (1) it confused base and overlay sources; (2) the startTestServer message shows only "리비전: b9072fc95e83" and does not say the overlay was applied.
+     - The auto-fix fixed the bug by accident (`AS AUTO_RNWT_YN`).
+
+6. All user messages:
+   - "openrouter 키는 [키 값] 야. 그리고 db 패스워드는 모두 [비밀번호] 야." Values were withheld here: secrets must not be stored or repeated.
+   - "다시 진행해봐. key 값을 바꿨어."
+   - "진행사항 보고해." (several times)
+   - "모델 출력이 빈답 이거나 끝없이 길어지는 현상 때문에 이 장치가 생긴걸로 기억하는데... 만일 이에 대한 솔루션이 없다면 지금 하는 이 작업에 대한 의미가 있을까?"
+   - "그래 알았어.  계속 진행해."
+   - "진행해."
+   - "1 커밋해줘. 2번에 대해서는 자세한 설명해줘."
+   - "푸시도 해줘."
+   - "캐시파일 내의 openrouter 키값이 들어간 문장은 모두 삭제해."
+   - "자 이제 2번에 대해서 설명해줘."
+   - "1번 진행해. 2번 지워. 그리고 1번 진행시 예상 소요시간 알려줘."
+   - "왜 이렇게 오래걸리지?"
+
+7. Pending Tasks:
+   - 1번, credit-free analysis, estimated about 2–2.5 hours plus a 1-hour buffer:
+     - (나) Confirm the cause of the misdiagnosis: 40 min–1 h.
+     - (가) Classify the 18 discarded rounds, including what the next round did and the type of decision point: 1–1.5 h.
+     - Then write one proposal with numbers: about 20 min.
+     - Then report in Korean, propose a structural fix, and wait for the user's decision. No credits; no commit unless asked.
+
+8. Current Work:
+   - Started (나). Located the step snapshot of the B-03 verifier call: `/app/dstone/LOGS/dstone-ai-engine/snapshot/sm-workflow/8f5e830d-aed9-4226-ba1a-dce6c743d199/step35[2]-1/`.
+   - It contains input.json, manifest.json, output.json, tools.json and trace.json (398 KB, a JSON list of 84 entries).
+   - Was about to parse trace.json to find:
+     - what the readFileTail(server.log) result actually showed;
+     - what the agent saw from the startTestServer info (whether overlay application is stated);
+     - at which round it concluded "기본 리비전 코드 / 오버레이 미반영".
+
+9. Optional Next Step:
+   - Continue (나) per "1번 진행해": parse `step35[2]-1/trace.json` and `input.json`. Look at the Tool results for readFileTail(server.log), and at whether the verifier input/test-server info mentions overlay application. Find the reasoning where it concluded "오버레이 미반영".
+   - Then do (가):
+     - For each SILENT/RUNAWAY log of 8f5e830d (the run folder and the `llm/20261227/` root between 15:39 and 17:54), check what the next round did and classify the decision point.
+     - Use the `-request.json` files and the step35 snapshots.
+   - Then give the user one Korean proposal with evidence numbers.
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /home/jysn007/.claude/projects/-app-dstone/1ac4d2e1-fe1b-43e9-b54d-cda02684ed67.jsonl
+Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+---
+
+## 답변
+
+Notes는 다시 쓰는 경우에도 그대로 안내에 실립니다. 개발 결과를 어디에 몇 개 놓았는지 세어 적겠습니다.
+
+---
+
+## 답변
+
+(나) 두 군데를 고쳤고, 해당 시험 17개가 통과했습니다. 이어서 (가)의 상한 한 줄을 고칩니다.
+
+---
+
+## 답변
+
+Agent 정의를 바꾸었으니, 문서에 실린 정의 사본(`sm-agent-defs.js`)도 다시 만듭니다.
+
+---
+
+## 답변
+
+Bring the docs in line: check whether the main description document covers these two behaviours.
+
+---
+
+## 답변
+
+The two documents are hand-maintained HTML, so I'll edit the sentence directly.
+
+---
+
+## 답변
+
+Now the history doc entry, then the full test run.
+
+---
+
+## 답변
+
+While the full suite runs, I'll note the progress in the plan doc so it can resume if the connection drops.
+
+---
+
+## 답변
+
+The full test suite is still running in the background; I'll report once it finishes.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bh05wnbbr</task-id>
+<tool-use-id>toolu_01ADbNGh1GtnhwWQeFvnt8YP</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/3b59008e-6e91-4deb-a880-4eb80cbf4bb6/tasks/bh05wnbbr.output</output-file>
+<status>completed</status>
+<summary>Background command "python3 - &lt;&lt;'E'
+p='.claude/docs/ai-engine-history.md'
+s=open(p,encoding='utf-8').read()
+a='## 2026-12-27 적어 둔 기록이 답의 근거를 지우던 것'
+new='''## 2026-12-27 잘린 검색 결과와 빠진 서버 안내가 부른 오진, 줄 실행 Agent 1차 상한 (sm-scenario-line-agent 1.9.1, [튜닝-1227] 실측 2 뒤 분석)
+
+- 증상: 실측 2(실행 8f5e830d) 첫 검증에서 `sm-verifier-agent`가 개발 결함(필드 이름이 열 이름 자동 변환과 맞지 않음)을 "테스트 서버가 원래 리비전 코드로 돈다, 서버 로그의 SQL에 새 칸이 없다"로 보고 BLOCKED 7을 냈다.
+- 원인(step 기록 `step35[2]-1/trace.json`): `searchInFiles`가 1,162자 SQL 줄을 일치한 곳 주변 200자로
+
+... [640 characters truncated] ...
+
+a)==1
+s=s.replace(a,new+a,1)
+open(p,'w',encoding='utf-8').write(s)
+E
+cd /app/dstone/dstone-ai-engine &amp;&amp; (mvn -q -o test -DskipTests=false &gt; /tmp/claude-1000/s/623785862460/scratchpad/fulltest.log 2&gt;&amp;1; echo exit $? &gt;&gt; /tmp/claude-1000/s/623785862460/scratchpad/fulltest.log) " completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+두 가지 모두 고쳤고, 전체 시험 927건이 실패 없이 통과했습니다(5건은 실제 LLM이 필요한 시험이라 건너뜀). 크레딧은 쓰지 않았고, 커밋은 아직 하지 않았습니다.
+
+## 고친 것
+
+**(나) 검증 Agent의 오진이 다시 생기지 않게**
+
+검증 Agent가 개발 결함을 '테스트 서버가 기본 코드로 돈다'로 잘못 본 일의 원인 두 가지를 막았습니다.
+
+1. **검색 결과가 잘렸다는 사실을 알립니다.** `FileTool.java`의 `matchedPart`, `shorten` 메소드입니다.
+   - 긴 줄의 일부만 보여 줄 때, 결과 끝에 이런 안내가 붙습니다. "이 줄은 전체 1,162자라 일치한 곳 주변만 보였습니다. 보이지 않은 부분은 그 낱말로 다시 찾거나 readFileLines로 이 줄을 읽어 확인하세요."
+   - 이번 오진은 잘린 SQL 줄을 보고 "SQL에 그 칸이 없다"고 읽은 데서 시작했습니다. 이 안내가 있으면 그 칸을 다시 찾아볼 수 있습니다.
+2. **테스트 서버 안내에 개발 결과를 반영했다는 사실을 적습니다.** `testserver/RunLayer.java`의 `build` 메소드와, 새로 만든 `appliedNote` 메소드입니다.
+   - 안내에 이런 줄이 들어갑니다. "개발 결과를 리비전 위에 덮어 띄웠습니다(Java 소스 n개를 컴파일해 덮음, 설정·SQL 등 리소스 m개, 웹 파일 k개). 서버는 개발 결과 코드로 돕니다."
+   - 이미 떠 있는 서버를 다시 쓸 때도 같은 줄이 나옵니다.
+   - 그동안은 리비전 번호만 적혀 있어서, 서버가 원래 코드로 돈다고 읽기 쉬웠습니다.
+
+**(가) 버리는 라운드를 줄이게**
+
+- 순서표 줄 실행 Agent(`sm-scenario-line-agent`)의 1차 상한을 30,000에서 8,000으로 낮췄습니다(정의 파일 버전 1.9.1).
+- 다른 Agent처럼 '정상 라운드 최대의 두 배쯤'으로 맞춘 값입니다. 이번 실행 기준으로 LLM 시간이 약 2% 줄어들 것으로 봅니다.
+
+## 함께 고친 시험과 문서
+- 시험: `FileToolSearchTest`(긴 줄 안내), `TestServerToolTest`(반영 안내가 나오는지, 개발 결과가 없으면 안 나오는지)
+- 문서: `12.definition-api-operations.html`과 `14.class-method-reference.html`의 설명 문구, 문서에 실린 Agent 정의 사본(`sm-agent-defs.js`), 변경 이력(`ai-engine-history.md`)
+- 계획서(`ai-engine-tuning-1227-plan.md`)에 진행 기록을 남겨 두어, 연결이 끊겨도 이어서 할 수 있습니다.
+
+## 남은 일
+- **효과 확인:** 실제 LLM으로 돌려야 볼 수 있습니다. 따로 크레딧을 쓰지 않고, 다음 실제 요청을 돌릴 때 함께 보기를 권합니다.
+- **커밋·푸시:** 말씀해 주시면 하겠습니다.
+
+---
+
+## 질문
+
+커밋 푸시 해주고 남은일 진행해.
+
+---
+
+## 답변
+
+커밋 `4d90872b`을 푸시했습니다. 남은 일은 효과 확인 실측 한 번입니다. 엔진 사본을 새로 빌드해 WSL 8181 포트로 띄웁니다.
+
+---
+
+## 답변
+
+엔진이 떴습니다. 같은 요청(REQ-M3)으로 한 번 돌립니다.
+
+---
+
+## 답변
+
+커밋 `4d90872b`를 푸시했고, 남은 일인 효과 확인 실측을 시작했습니다.
+
+**지금 돌고 있는 것**
+- WSL 엔진 사본을 새로 빌드해 8181 포트로 띄웠고, 지난번과 같은 요청(REQ-M3)을 실행 `0f33cd84`로 보냈습니다.
+- 승인 단계는 지난 측정 때 쓴 자동 진행 스크립트가 넘깁니다.
+- 테스트 DB는 측정용 칸이 없는 깨끗한 상태에서 시작했습니다.
+
+**예상**
+- 시간: 지난 실측 2가 약 2시간 15분 걸렸으니, 이번에도 2시간 안팎으로 봅니다.
+- 비용: 한 번이라 약 2~3달러입니다.
+
+**이번 실행에서 볼 것**
+- 줄 실행 Agent(`sm-scenario-line-agent`)가 맴돌 때 8,000토큰에서 일찍 끊기는지, 정상 라운드가 잘리지 않는지
+- 서버 로그 검색 결과와 테스트 서버 안내에 새 문구가 실제로 나오는지
+- 검증 Agent(`sm-verifier-agent`)가 '서버가 원래 코드로 돈다' 같은 판단을 또 내는지
+
+**한 가지 한계**
+- 지난번 오진은 개발 Agent가 필드 이름을 틀린 데서 시작됐습니다. 이번에 같은 결함이 다시 나온다는 보장은 없습니다.
+- 그래서 오진 방지는 "같은 상황이 오면 막히는가"까지는 못 보고, 새 문구가 제대로 나오는지와 비슷한 판단이 줄었는지만 볼 수 있습니다.
+
+**연결이 끊겨도 괜찮습니다**
+- 실행은 이 PC 안에서 계속 돌고, 실행 ID와 순서를 계획서(`ai-engine-tuning-1227-plan.md`) 끝에 적어 두었습니다.
+- 끝나면 측정용 DB 칸을 지우고 엔진 사본을 멈춘 뒤 결과를 숫자로 보고하겠습니다.
+
+---
+
+## 질문
+
+진행상황 보고해.
+
+---
+
+## 답변
+
+7분째 정상으로 돌고 있습니다. 아직 끝까지 볼 것은 없지만, 지금까지 문제는 없습니다.
+
+**어디까지 왔나** (19:16 기준, 19:09 시작)
+- 영향도 분석 승인은 19:12에 자동으로 넘겼고, 지금은 설계 단계입니다.
+- 뒤에 남은 순서는 설계 승인 → 개발 → DDL 반영 승인 → 동작 검증 → 자동 수정 → 다시 검증입니다.
+- 지난번처럼 개발 결과를 다시 고치는 바퀴(재개발)가 한 번 들어가면 2시간 안팎, 그 바퀴가 없으면 더 일찍 끝납니다.
+
+**지금까지 숫자**
+- LLM 라운드 129번, 입력 135만 토큰, 출력 8만 토큰입니다.
+- 버린 라운드(빈 답·끝없는 출력)는 아직 0번입니다.
+
+이번에 고친 것(줄 실행 Agent의 상한, 검색 결과 안내, 테스트 서버 안내)은 모두 동작 검증 구간에서 쓰입니다. 그래서 효과는 아마 40분쯤 뒤, 동작 검증이 시작된 다음부터 보입니다.
+
+계속 지켜보다가 끝나면 숫자로 정리해 보고하겠습니다.
+
+---
+
+## 질문
+
+진행상황 보고해.
+
+---
+
+## 답변
+
+47분째 정상으로 돌고 있고, 지금은 동작 검증 구간입니다(19:56 기준, 19:09 시작).
+
+**어디까지 왔나**
+- 영향도 분석 승인(19:12), 설계 승인(19:29), DDL 반영 승인(19:35)을 자동으로 넘겼습니다.
+- DDL은 측정용 칸 하나를 더하는 문장이었고, 테스트 DB에 문제없이 반영됐습니다.
+- 19:36부터 첫 동작 검증이 돌고 있습니다.
+
+**새로 고친 것이 실제로 동작하는지**
+- **테스트 서버 안내:** 새 문구가 검증 Agent가 받는 안내에 실제로 들어갔습니다. 문구는 "개발 결과를 리비전 위에 덮어 띄웠습니다(Java 소스 5개를 컴파일해 덮음, 설정·SQL 등 리소스 2개)"이고, 기록에서 10번 확인했습니다. 지난번에는 이 정보가 없었습니다.
+- **검색 결과 안내:** 긴 줄이 잘리는 검색이 아직 없어 그 문구는 나오지 않았습니다. 나오면 확인하겠습니다.
+- **줄 실행 Agent 상한:** 줄 실행 Agent(`sm-scenario-line-agent`)는 아직 시작 전이라 볼 수 없습니다.
+
+**버린 라운드**
+- 지금까지 8번 버렸습니다. 끝없는 출력이 2번, 빈 답이 6번입니다.
+- 그중 4번은 검증 Agent(`sm-verifier-agent`)이고, 끝없는 출력 2번(19:51, 19:54)이 여기서 나왔습니다. 나머지는 설계, 테스트 시나리오 작성, 부작용 확인 Agent에서 한두 번씩입니다.
+- 이 4번은 상한을 그대로 둔 Agent라 지난번과 같은 모양입니다.
+- 버린 시간은 모두 283초로, LLM 시간 1,887초의 15%입니다. 지난번 비율과 같습니다.
+
+**지금까지 숫자**
+- LLM 라운드 205번, 입력 482만 토큰, 출력 33만 토큰입니다.
+- 브라우저 Tool 오류가 3번 있었지만, 화면 조작 중에 흔히 나는 종류입니다. 실행은 계속되고 있습니다.
+
+끝나는 시점은 첫 검증 결과에 따라 갈립니다. 실패한 항목이 있어 자동 수정과 다시 검증이 이어지면 약 1시간 더 걸립니다. 계속 지켜보다가 끝나면 숫자로 정리해 보고하겠습니다.
+
+---
+
+## 질문
+
+진행상황 보고해.
+
+---
+
+## 답변
+
+1시간 10분째 돌고 있습니다(20:19 기준). 아직 첫 동작 검증 구간이고, 이 구간은 지난번에도 약 55분 걸렸습니다.
+
+**새로 고친 것이 실제로 동작하는지**
+- **검색 결과 안내:** 긴 줄이 잘린 검색이 8번 있었고, 그때마다 "이 줄은 전체 n자라 일치한 곳 주변만 보였습니다"가 붙었습니다.
+- **안내 뒤의 행동:** 1,800~2,200자짜리 긴 줄 세 번을 따라가 보았습니다.
+  - 한 번은 검증 Agent가 바로 그 줄을 `readFileLines`로 다시 읽었습니다. 안내가 의도한 행동입니다.
+  - 나머지 두 번은 다른 곳을 찾아보는 쪽으로 넘어갔습니다.
+  - 아직 잘못 판단한 흔적은 없습니다.
+- **테스트 서버 안내:** "개발 결과를 덮어 띄웠습니다" 문구가 계속 검증 Agent에게 전달되고 있습니다.
+- **줄 실행 Agent 상한:** 줄 실행 Agent(`sm-scenario-line-agent`)는 아직 한 번도 불리지 않았습니다. 상한을 낮춘 효과는 아직 볼 수 없습니다. 이 Agent는 첫 검증이 끝난 뒤 다시 검증하는 구간에서 주로 쓰입니다.
+
+**버린 라운드**
+- 지금까지 10번 버렸고, 모두 789초입니다. LLM 시간 4,332초의 18%로, 지난번(15%)보다 조금 높습니다.
+- 늘어난 몫은 대부분 검증 Agent(`sm-verifier-agent`)에서 나왔습니다. 끝없는 출력이 3번 더, 빈 답이 2번 더 있었습니다.
+- 이 Agent는 상한을 그대로 둔 Agent라, 이번 수정과는 관계없는 모델 특성입니다.
+
+**지금까지 숫자**
+- LLM 라운드 537번, 입력 2,008만 토큰, 출력 77만 토큰입니다.
+
+**앞으로**
+- 첫 검증이 곧 끝납니다.
+- 실패한 항목이 있으면 자동 수정과 다시 검증이 이어지고, 그러면 약 1시간 더 걸립니다.
+- 끝나면 측정용 DB 칸을 지우고 엔진 사본을 멈춘 뒤 숫자로 정리해 보고하겠습니다.
