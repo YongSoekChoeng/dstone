@@ -1735,3 +1735,27 @@ If you need specific details from before compaction (like exact code snippets, e
 Continue the conversation from where it left off without asking the user any further questions. Resume directly — do not acknowledge the summary, do not recap what was happening, do not preface with "I'll continue" or similar. Pick up the last task as if the break never happened.
 
 The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+---
+
+## 답변
+
+No response requested.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>by1tyk1rl</task-id>
+<summary>Monitor event: "REQ-20261228-001 실행 진행(LLM step, 실패, 상태, 폭주)"</summary>
+<event>[12:53] 03-9-고객요청사항 분석 리뷰 · sm-requirement-analyze-reviewer-agent · 성공 · 7초</event>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
