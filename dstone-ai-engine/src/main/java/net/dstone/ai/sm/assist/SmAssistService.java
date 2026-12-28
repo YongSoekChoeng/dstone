@@ -983,11 +983,11 @@ public class SmAssistService extends BaseObject {
 			String text = scene.docs.get(i).text;
 			int limit = Math.min(DOC_CHARS, Math.max(0, left));
 			if (text.length() <= limit) {
-				contents[i] = text;
+				contents[i] = numberLines(text);
 			} else if (limit <= 0) {
 				contents[i] = "(문서가 많아 내용을 넣지 않았습니다. 필요하면 readFileLines나 readMarkdownSection으로 path를 읽으십시오.)";
 			} else {
-				contents[i] = text.substring(0, limit) + "\n...(뒷부분 생략. 전체 " + text.length() + "자. 필요하면 readFileLines로 path를 읽으십시오.)";
+				contents[i] = numberLines(text.substring(0, limit)) + "\n...(뒷부분 생략. 전체 " + text.length() + "자. 필요하면 readFileLines로 path를 읽으십시오.)";
 			}
 			left -= Math.min(text.length(), limit);
 		}
@@ -1002,6 +1002,27 @@ public class SmAssistService extends BaseObject {
 			documents.add(one);
 		}
 		return documents;
+	}
+
+	/**
+	 * <pre>
+	 * 문서 글의 줄마다 readFileLines와 같은 모양("12: 내용")으로 줄 번호를 붙입니다.
+	 * 도우미는 근거와 안내에 "문서:줄"을 적어야 합니다. 번호 없이 넘기면 이미 받은 문서를
+	 * 줄 번호를 알아내려고 다시 읽어서, 말 한 번에 LLM 호출이 열 번까지 늘었습니다(2026-12-28, 3분 30초).
+	 * </pre>
+	 */
+	static String numberLines(String text) {
+		String[] lines = text.split("\n", -1);
+		// 끝 줄바꿈 뒤의 빈 줄은 파일에 없는 줄이라 번호를 붙이지 않습니다.
+		int count = lines.length > 1 && lines[lines.length - 1].isEmpty() ? lines.length - 1 : lines.length;
+		StringBuilder numbered = new StringBuilder(text.length() + count * 5);
+		for (int i = 0; i < count; i++) {
+			if (i > 0) {
+				numbered.append('\n');
+			}
+			numbered.append(i + 1).append(": ").append(lines[i]);
+		}
+		return numbered.toString();
 	}
 
 	/** 화면이 보이는 결정과 같게, 검토용 실행에서는 고를 수 있는 결정만. 관리자 전용 결정은 권하지 않게 뺍니다 */
