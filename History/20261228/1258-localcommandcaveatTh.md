@@ -1963,3 +1963,43 @@ About the update above only: other background work is still running. If this upd
 <system-reminder>
 About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
 </system-reminder>
+
+---
+
+## 답변
+
+No response requested.
+
+---
+
+## 질문
+
+지금의 경우 변경된 부분만 영형도 분석을 하는건가?
+
+---
+
+## 답변
+
+정의와 이번 실행 기록으로 확인해 보겠습니다.
+
+---
+
+## 답변
+
+네, **영향도분석서는 바뀐 부분만 고칩니다.** 처음부터 다시 쓰지 않습니다. 다만 그 뒤의 확인 단계는 전체를 다시 봅니다. 지금은 요구 명세 리뷰 중이고, 아래는 곧 지나갈 순서입니다.
+
+1. **이어받기 (끝남):** 앞 실행의 요구 명세와 영향도분석서, 그리고 그 분석서를 쓸 때 기준으로 삼은 요구 명세를 새 작업 폴더로 복사했습니다.
+2. **달라진 요구 찾기:** '04-2-영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기'에서 엔진이 기준 명세와 지금 명세를 비교합니다. AI의 짐작이 아니라 문서 비교로 찾습니다.
+3. **바뀐 항목만 반영:** '04-3-기존 영향도분석서 맞춤'에서 `document-revise-agent`가 달라진 항목 목록을 받아 걸린 곳만 고칩니다. "나머지는 이미 맞춰 둔 내용이라 다시 대조하지 않는다"는 지시도 함께 받습니다.
+
+이번에 바뀐 것은 주로 이 두 가지입니다.
+- 삭제할 때 확인 창을 띄움(B-12)
+- 부모 답글을 지우면 하위 답글도 함께 삭제(B-06)
+
+앞 분석서에 하위 답글 연쇄 삭제가 이미 들어 있어서, 실제로 고칠 것은 `BoardDetail.vue`의 확인 창 정도로 예상합니다.
+
+**전체를 다시 하는 부분**
+- 영향 후보 찾기와 결정 목록 맞추기처럼 도구가 하는 일은 분석서 전체를 대상으로 다시 돕니다. 대부분 금방 끝납니다.
+- '05-10-시나리오 따라가 보기'(`sm-scenario-walk-agent`)도 규칙 행동과 완료 조건을 모두 다시 확인합니다. 한 곳을 고친 것이 다른 요구와 어긋날 수 있어서입니다. 앞 실행에서는 6건이 각각 4~15초 걸렸습니다.
+
+바뀐 요구가 없으면 3번을 건너뛰고, 이어받은 영향도분석서가 없을 때만 `sm-analyze-impact-agent`가 처음부터 분석합니다. 앞 실행이 그 경우였고 142초 걸렸습니다.
