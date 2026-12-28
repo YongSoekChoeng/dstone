@@ -69,7 +69,7 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		flow.step("step206");
 		flow.step("step197");
 
-		for (String stepId : java.util.List.of("step148", "step207", "step159", "step208")) {
+		for (String stepId : java.util.List.of("step278", "step148", "step207", "step159", "step208")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -97,7 +97,7 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step206");
 		flow.jumpTo("step197");
 		flow.step("step197");
-		assertThat(flow.currentStepId()).isEqualTo("step148");
+		assertThat(flow.currentStepId()).isEqualTo("step278");
 		assertThat(this.chatModel.prompts()).isEmpty();
 		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("03-2.taskitems.md"), StandardCharsets.UTF_8))
 			.contains("항목 1개: 대기 1, 진행 0, 완료 0, 보류 0", "## TASK-ITEM-01 목록 조회", "- 행동: B-01(목록을 연다)", "  - `a/List.java`",

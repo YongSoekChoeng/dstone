@@ -107,4 +107,22 @@ class JsonCheckToolTest {
 		assertThat(this.tool.checkLinks(sources, List.of())).containsEntry("success", false);
 	}
 
+	@Test
+	void unique는_두_번_나온_값을_limit는_너무_긴_목록을_잡는다() {
+		Map<String, Object> sources = Map.of("p", Map.of("rows", List.of(
+			Map.of("id", "R1", "refs", List.of("a", "b", "c"), "status", "x"),
+			Map.of("id", "R2", "refs", List.of("c"), "status", "x"),
+			Map.of("id", "R3", "refs", List.of("d", "e", "f"), "status", "y"))));
+
+		Map<String, Object> twice = this.tool.checkLinks(sources, List.of(Map.of("from", "p.rows[].refs[]", "kind", "unique", "message", "m")));
+		assertThat(problems(twice)).containsExactly(Map.of("rule", "m", "value", "c", "where", "p.rows[0].refs[2], p.rows[1].refs[0]"));
+
+		Map<String, Object> limit = new LinkedHashMap<String, Object>(Map.of("from", "p.rows[]", "kind", "limit", "count", "refs", "max", 2, "message", "m"));
+		assertThat(problems(this.tool.checkLinks(sources, List.of(limit)))).hasSize(2);
+		limit.put("where", Map.of("status", "x"));
+		assertThat(problems(this.tool.checkLinks(sources, List.of(limit)))).containsExactly(Map.of("rule", "m", "value", "R1: 3개(2개까지)", "where", "p.rows[0].refs"));
+		limit.remove("max");
+		assertThat(this.tool.checkLinks(sources, List.of(limit))).containsEntry("success", false);
+	}
+
 }

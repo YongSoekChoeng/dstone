@@ -147,4 +147,21 @@ class WorkItemToolTest {
 		assertThat(this.next(null, null)).containsEntry("success", false);
 	}
 
+	@Test
+	void 바뀐_파일을_함께_쓰는_끝난_항목만_찾고_상태는_그대로_둔다() throws Exception {
+		this.plan = this.write("plan.json", """
+			{"items": [
+			  {"id": "T1", "files": ["a.txt", "x/b.txt"], "status": "완료", "doneKey": "k"},
+			  {"id": "T2", "files": ["c.txt"], "status": "완료"},
+			  {"id": "T3", "files": ["a.txt"], "status": "대기"},
+			  {"id": "T4", "files": ["d.txt"], "status": "대기"}
+			]}""");
+		String before = Files.readString(Path.of(this.plan));
+		Map<String, Object> found = this.tool.touchedItems(this.plan, "items", "완료", List.of("T4"), List.of("d.txt", "(삭제) x/b.txt", "a.txt"), null);
+		assertThat(found).containsEntry("ids", List.of("T1")).containsEntry("files", List.of("d.txt", "x/b.txt", "a.txt"));
+		assertThat(((Map<?, ?>) ((List<?>) found.get("items")).get(0)).get("touched")).isEqualTo(List.of("a.txt", "x/b.txt"));
+		assertThat(Files.readString(Path.of(this.plan))).isEqualTo(before);
+		assertThat(this.tool.touchedItems(this.plan, "items", "완료", List.of("T4"), null, null)).containsEntry("ids", List.of()).containsEntry("files", List.of("d.txt"));
+	}
+
 }

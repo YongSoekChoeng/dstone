@@ -153,7 +153,7 @@ def meta(s):
         p.append('실행 직전에 다시 읽음 <code>read: %s</code>' % esc(s['read']))
     if s.get('maxToolCalls'):
         p.append('Tool 한도 <code>%s</code>' % esc(s['maxToolCalls']))
-    for k in ('save', 'saveError', 'saveEach'):
+    for k in ('save', 'saveInput', 'saveError', 'saveEach'):
         if s.get(k):
             p.append('%s <code>%s</code>' % (k, esc(s[k])))
     if s.get('clear'):

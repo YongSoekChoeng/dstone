@@ -86,6 +86,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		Files.writeString(folder.resolve("02.impact.md"), "# 영향도", StandardCharsets.UTF_8);
 		String design = folder.resolve("03-1.design.json").toString().replace("\\", "/");
 		when(this.knowledgeClient.get(anyString(), any())).thenReturn(this.objectMapper.createObjectNode());
+		this.chatModel.answer("{\"items\": [{\"id\": \"TASK-ITEM-01\", \"purpose\": \"PLAN_PURPOSE\", \"behaviors\": [\"B-01\"], \"dependsOn\": [], \"doneWhen\": \"확인\"}]}");
 		this.chatModel.answerToolCalls("knowledgeTableUsage", "{\"projectId\": \"myApp\", \"table\": \"TB_BOARD\"}",
 			"setFields", "{\"filePath\": \"" + design + "\", \"fields\": {\"title\": \"설계\"}}",
 			"recordItem", "{\"filePath\": \"" + folder.resolve("03-2.taskitems.json").toString().replace("\\", "/")
@@ -99,7 +100,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		PendingApproval pending = this.pendingApproval(flow.execution());
 		// 설계서가 있고 앞 문서가 그대로이며 의견도 없으면 맞추지 않으므로, 형식 고치기나 설계 승인이 받을 수도 있다(step117)
 		// 이름 앞 순번은 디자이너에서 저장할 때마다 다시 매겨지므로 숫자는 보지 않는다
-		assertThat(pending.receivers().get("승인(설계진행)")).containsPattern("step37 \\d+(-\\d+)*-기존 설계서 맞춤 · document-revise-agent").containsPattern("step12 \\d+(-\\d+)*-아키텍처 설계 · sm-architect-agent");
+		assertThat(pending.receivers().get("승인(설계진행)")).containsPattern("step37 \\d+(-\\d+)*-기존 설계서 맞춤 · document-revise-agent").containsPattern("step279 \\d+(-\\d+)*-개발할 아이템 나누기 · sm-item-plan-agent");
 		assertThat(pending.receivers().get("영향도 수정")).matches("step26 \\d+(-\\d+)*-영향도분석서 수정 · document-revise-agent");
 		assertThat(pending.receivers().get("중지")).isEqualTo("종료(STOP)");
 
@@ -113,10 +114,15 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.step("step195"); // 옛 태스크아이템 원본을 지운다
 		flow.step("step200"); // 옛 설계 원본을 지운다
 		flow.step("step16"); // 옛 개발 결과를 지운다
+		flow.step("step279"); // 행동만 놓고 아이템을 먼저 나눈다
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("공통 코드 테이블도 같이 봐 주세요");
+		int planned = this.chatModel.prompts().size();
 		flow.step("step12");
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
-		String prompt = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
+		// 아이템 나누기가 결정을 먼저 받아 비웠어도 설계는 같은 결정과 나눈 아이템을 받는다
+		String prompt = ScriptedChatModel.textOf(this.chatModel.prompts().get(planned));
+		assertThat(prompt).contains("PLAN_PURPOSE");
 		assertThat(prompt).contains("영향도 분석 승인(step09)의 결정: 승인(설계진행) (승인자 tester)").contains("공통 코드 테이블도 같이 봐 주세요");
 		// 늘 필요한 Skill은 시스템 프롬프트에 미리 들어간다(skills.preload).
 		assertThat(prompt).contains("[Skill: handling-instructions]").contains("[Skill: source-investigation]").contains("[Skill: document-writing]");

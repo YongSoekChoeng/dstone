@@ -40,6 +40,9 @@ import net.dstone.ai.common.annotation.ReplaySafe;
 @AiTool(stepOnly = true)
 public class FileSetTool {
 
+	/** 없어진 파일의 경로 앞에 붙이는 표시 */
+	static final String DELETED_MARK = "(삭제) ";
+
 	/** 목록의 항목이 맵일 때 경로가 들어 있는 키입니다. */
 	private static final String PATH_KEY = "path";
 
@@ -328,7 +331,7 @@ public class FileSetTool {
 			}
 			for (Object key : before.keySet()) {
 				if (!snapshot.containsKey(String.valueOf(key))) {
-					changed.add("(삭제) " + key);
+					changed.add(DELETED_MARK + key);
 				}
 			}
 		}
@@ -454,9 +457,9 @@ public class FileSetTool {
 		StringBuilder text = new StringBuilder();
 		for (String path : changed) {
 			String body;
-			if (path.startsWith("(삭제) ")) {
+			if (path.startsWith(DELETED_MARK)) {
 				body = "(이 파일이 없어졌습니다)\n";
-				path = path.substring("(삭제) ".length());
+				path = path.substring(DELETED_MARK.length());
 			} else {
 				File now = new File(root, path);
 				File old = new File(copyRoot, path);

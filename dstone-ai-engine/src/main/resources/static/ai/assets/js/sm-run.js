@@ -39,12 +39,18 @@ document.addEventListener("DOMContentLoaded", function () {
 	var ITEM_OK_ROUTE = "확인됨, 다음으로";
 	var ITEM_FIX_ROUTE = "안 된 것 고치기";
 	var OWN_FIX_ROUTE = "직접 고쳤음, 다시 확인";
+	var FINISH_ROUTE = "승인(완료)";
+	var REDEVELOP_ROUTE = "재개발";
+	/** 설계 승인을 알아보는 결정. 이 결정이 있으면 나눈 아이템을 표로 보입니다 */
+	var DEVELOP_EACH_ROUTE = "승인(개발진행, 아이템별 확인)";
 	var KEEP_DESIGN_ROUTE = "지금 설계대로 계속";
 	var SERVER_ROUTE = "테스트 서버로 확인";
 	/** 아이템 확인의 안내 이름. 따로 그리거나 접어 두는 것만 적습니다. 여기 없는 이름은 모두 경고로 보입니다 */
 	var ITEM_NOTE = "이번 아이템";
 	var PROGRESS_NOTE = "진행";
 	var ORDER_NOTE = "직접 확인할 순서";
+	var AGAIN_NOTE = "앞에서 확인한 것 가운데 다시 볼 것";
+	var FINAL_ORDER = "이어서 확인할 것(요청서의 완료 조건)";
 	var TRACE_NOTE = "코드를 따라가 본 결과(실행해 본 것은 아닙니다)";
 	var FOLDED_NOTES = [TRACE_NOTE, "이번에 바뀐 파일", "개발하며 고친 것", "화면 빌드"];
 	/** 같은 아이템을 이만큼 고쳐도 안 끝나면 다른 길을 권합니다 */
@@ -501,13 +507,16 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (editable && !review && handlesCode(pending) && deliverableBox) {
 			check.push(deliverableBox);
 		}
-		if (item) {
-			check.push(orderSection(pending, editable));
+		if (item || (!review && orderLines(pending).length)) {
+			check = check.concat(orderSections(pending, editable));
 		}
 		var primaryFiles = decisions ? decisions.primary.map(function (one) { return one.file; }) : [];
 		if (primaryFiles.length) {
 			check.push(el("div", { "class": "sm-check-docs" }, [el("span", { "class": "sm-muted", text: "이번에 볼 문서 " })]
 				.concat(primaryFiles.map(function (file) { return button(file.name + " 열기", function () { openDocument(file); }, "plain"); }))));
+		}
+		if (!review && (pending.routes || []).indexOf(DEVELOP_EACH_ROUTE) >= 0) {
+			check.push(planSection());
 		}
 		var links = Object.keys(pending.links || {});
 		var notes = Object.keys(pending.notes || {});
@@ -552,7 +561,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				return FOLDED_NOTES.indexOf(name) >= 0 && !(name === TRACE_NOTE && traceProblems() > 0);
 			});
 			notes = notes.filter(function (name) {
-				return [ITEM_NOTE, PROGRESS_NOTE, ORDER_NOTE].indexOf(name) < 0 && quiet.indexOf(name) < 0
+				return [ITEM_NOTE, PROGRESS_NOTE, ORDER_NOTE, AGAIN_NOTE].indexOf(name) < 0 && quiet.indexOf(name) < 0
 					&& !(missed.length && name === "개발이 반영하지 않은 지시");
 			});
 			if (quiet.length) {
@@ -704,18 +713,71 @@ document.addEventListener("DOMContentLoaded", function () {
 		return count;
 	}
 
+	/** 설계가 나눈 아이템을 만들 차례대로 보입니다. 승인하기 전에 잘 나뉘었는지 보고 고를 수 있게 합니다 */
+	function planSection() {
+		var items = (stateOf("taskPlan") || {}).items;
+		if (!Array.isArray(items) || !items.length) {
+			return el("p", { "class": "sm-muted", text: "나눈 아이템을 읽지 못했습니다. 태스크아이템 문서를 열어 확인해 주세요." });
+		}
+		var fileOf = {};
+		((stateOf("designData") || {}).changes || []).forEach(function (one) { fileOf[one.id] = one.file; });
+		var nameOf = {};
+		((stateOf("spec") || {}).behaviors || []).forEach(function (one) { nameOf[one.id] = one.when; });
+		// 목록도, 아이템 하나하나도 접었다 펼 수 있다. 접힌 아이템은 한 줄이다
+		return el("details", { "class": "sm-plan", open: true }, [
+			el("summary", { "class": "sm-plan-title", text: "개발할 아이템 " + items.length + "개 (위에서부터 차례로 개발합니다)" }),
+			el("ol", {}, items.map(function (one) { return el("li", {}, [planRow(one, fileOf, nameOf)]); }))]);
+	}
+
+	/** 아이템 한 줄. 펼치면 확인할 것, 행동, 파일이 보입니다 */
+	function planRow(one, fileOf, nameOf) {
+		var files = [];
+		(one.files || []).concat((one.changeRefs || []).map(function (id) { return fileOf[id]; })).forEach(function (file) {
+			if (file && files.indexOf(file) < 0) {
+				files.push(file);
+			}
+		});
+		function part(name, lines) {
+			return lines.length ? el("div", {}, [el("strong", { text: name }), el("ul", {}, lines.map(function (line) { return el("li", { text: line }); }))]) : null;
+		}
+		return el("details", { "class": "sm-plan-item" }, [
+			el("summary", {}, [el("b", { text: one.purpose || one.id }), one.status && one.status !== "대기" ? el("span", { "class": "sm-tag", text: one.status }) : null,
+				el("span", { "class": "sm-muted", text: "  " + (one.purpose ? one.id + " · " : "") + "행동 " + countIn(one.behaviors) + "개 · " + (files.length ? "파일 " + files.length + "개" : "DB에만 반영") })]),
+			part("개발한 뒤 확인할 것", one.doneWhen ? [one.doneWhen] : []),
+			part("행동", (one.behaviors || []).map(function (id) { return nameOf[id] ? nameOf[id] + " (" + id + ")" : id; })),
+			part("바꿀 파일", files)]);
+	}
+
+	/** 눌러 볼 것을 [{name, lines}]로 모읍니다. 아이템 확인은 이번 것과 앞에서 확인한 것, 개발완료 승인은 요청서의 완료 조건입니다 */
+	function orderGroups(pending) {
+		var routes = pending && pending.routes || [];
+		if (pending && isItemCheck(pending)) {
+			var own = pending.notes[ORDER_NOTE] || [];
+			return [{ name: ORDER_NOTE, lines: own },
+				{ name: AGAIN_NOTE, lines: (pending.notes[AGAIN_NOTE] || []).filter(function (line) { return own.indexOf(line) < 0; }) }];
+		}
+		if (routes.indexOf(FINISH_ROUTE) >= 0 && routes.indexOf(REDEVELOP_ROUTE) >= 0) {
+			return [{ name: FINAL_ORDER, lines: ((stateOf("spec") || {}).doneConditions || []).map(function (one) { return String(one.text || "").trim(); }).filter(Boolean) }];
+		}
+		return [];
+	}
+
 	function orderLines(pending) {
-		return pending && isItemCheck(pending) ? pending.notes[ORDER_NOTE] || [] : [];
+		return orderGroups(pending).reduce(function (all, group) { return all.concat(group.lines); }, []);
 	}
 
 	/** 직접 확인할 순서마다 [됨], [안 됨]을 표시합니다. 안 되면 무엇이 보였는지 적고, 적은 것은 의견과 함께 전달됩니다 */
-	function orderSection(pending, editable) {
-		var lines = orderLines(pending);
-		if (!lines.length) {
-			return el("p", { "class": "sm-muted", text: "이번에는 확인할 순서를 만들지 못했습니다. 위 아이템의 내용대로 되는지 직접 확인해 주세요." });
+	function orderSections(pending, editable) {
+		var groups = orderGroups(pending).filter(function (group) { return group.lines.length; });
+		var sections = groups.map(function (group) {
+			return el("section", { "class": "sm-order", "aria-label": group.name }, [el("h4", { text: group.name }),
+				group.name === AGAIN_NOTE ? el("p", { "class": "sm-muted", text: "이번 변경이 앞 아이템의 코드를 지나갔습니다. 아래 것만 한 번 더 눌러 보면 됩니다." }) : null,
+				el("ol", {}, group.lines.map(function (line) { return orderRow(line, editable); }))]);
+		});
+		if (isItemCheck(pending) && !(pending.notes[ORDER_NOTE] || []).length) {
+			sections.unshift(el("p", { "class": "sm-muted", text: "이번에는 확인할 순서를 만들지 못했습니다. 위 아이템의 내용대로 되는지 직접 확인해 주세요." }));
 		}
-		return el("section", { "class": "sm-order", "aria-label": ORDER_NOTE }, [el("h4", { text: ORDER_NOTE }),
-			el("ol", {}, lines.map(function (line) { return orderRow(line, editable); }))]);
+		return sections;
 	}
 
 	function orderRow(line, editable) {
@@ -796,7 +858,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	/** 표시한 것으로 고를 결정. 모두 됨이면 다음으로, 안 된 것이 있으면 고치기. 아직이면 빈 글 */
 	function suggestedRoute(pending) {
 		var counts = orderCounts(pending);
-		return counts.bad ? ITEM_FIX_ROUTE : counts.ok && !counts.left ? ITEM_OK_ROUTE : "";
+		var item = pending && isItemCheck(pending);
+		return counts.bad ? (item ? ITEM_FIX_ROUTE : REDEVELOP_ROUTE) : counts.ok && !counts.left ? (item ? ITEM_OK_ROUTE : FINISH_ROUTE) : "";
 	}
 
 	/** 로컬에서 고친 것을 올린 뒤: 맞는 결정을 골라 둡니다. 보내는 것은 사람입니다 */
@@ -1842,7 +1905,7 @@ document.addEventListener("DOMContentLoaded", function () {
 					el("ul", {}, names.map(function (name) { return el("li", { text: name }); })
 						.concat(left > names.length ? [el("li", { text: "외 " + (left - names.length) + "건" })] : []))]));
 			}
-			if (choice === ITEM_OK_ROUTE && orderCounts(pending).bad) {
+			if ((choice === ITEM_OK_ROUTE || choice === FINISH_ROUTE) && orderCounts(pending).bad) {
 				lines.push(el("div", { "class": "sm-warn", text: "안 됨으로 표시한 것이 " + orderCounts(pending).bad + "건 있습니다. 이대로 보내면 고치지 않고 완료로 적습니다." }));
 			}
 			if (!body && needsReason(choice, outcome)) {

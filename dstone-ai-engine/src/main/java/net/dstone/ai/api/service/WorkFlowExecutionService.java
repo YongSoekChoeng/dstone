@@ -1082,10 +1082,24 @@ public class WorkFlowExecutionService extends BaseService {
 	}
 
 	private static void addLine(List<String> lines, Object value) {
-		String line = value == null ? "" : String.valueOf(value).strip();
+		String line = value == null ? "" : noteText(value).strip();
 		if (!line.isEmpty()) {
 			lines.add(line);
 		}
+	}
+
+	/** 검사 결과처럼 칸이 여럿인 값은 {칸=값} 대신 값만 이어 사람이 읽을 한 줄로 만듭니다 */
+	private static String noteText(Object value) {
+		if (!(value instanceof Map)) {
+			return String.valueOf(value);
+		}
+		List<String> parts = new ArrayList<String>();
+		for (Object part : ((Map<?, ?>) value).values()) {
+			if (part != null && !String.valueOf(part).isBlank()) {
+				parts.add(String.valueOf(part).strip());
+			}
+		}
+		return String.join(" · ", parts);
 	}
 
 	/**

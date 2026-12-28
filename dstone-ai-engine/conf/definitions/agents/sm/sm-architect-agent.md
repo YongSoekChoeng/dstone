@@ -4,7 +4,7 @@
 # 조사 방법·저장 방법·지시 읽는 법은 Skill로 미리 넣고(skills.preload), 기술별 관례는 필요할 때 부릅니다(skills.allowed).
 # 지난 변경 이력은 .claude/docs/ai-engine-sm-workflow-history.md에 있습니다.
 id: sm-architect-agent
-version: 5.0.0
+version: 5.1.0
 description: 설계 아키텍처. 요구사항과 영향도 분석을 바탕으로 상세 설계 원본(03-1.design.json)과 태스크아이템 원본(03-2.taskitems.json)을 만든다.
 model:
   temperature: 0.6   # Qwen이 thinking 모드에 권하는 값. 0.2에서는 같은 생각을 되풀이하다 한도에 걸리는 일이 더 많았다(2026-12-24)
@@ -20,6 +20,7 @@ input:
   impact_judgement?: string, 영향 후보 판정(02-4.impact-judgement.md). 바뀌는 대상 때문에 영향받는 기존 프로그램(C-ID)마다 수정 필요 / 사람이 정함 / 회귀만 / 무관과 이유
   reference_code?: string, 본뜰 기존 기능의 원본 코드(02-1.reference-code.md). 화면 → 주소 → 메소드 → SQL을 분석 결과의 관계로 모은 것
   reference_error?: string, 본뜰 기능의 코드를 모으지 못한 이유. 있으면 reference_code는 지난 것이므로 쓰지 않는다
+  item_plan?: any, 이미 나눠 둔 개발 아이템(id, purpose, behaviors, dependsOn, doneWhen). 비어 있으면 스스로 나눈다
   instruction?: string, 이번 일을 시킨 결정(영향도 승인의 결정과 의견 등)
   history?: string, 이 작업에서 지금까지 내려진 결정 전체
 output: string
@@ -132,20 +133,32 @@ impact_judgement의 '수정 필요' 후보는 이번 변경 때문에 그대로 
   "SQL만", "서버만"처럼 층으로 나누면 그 아이템은 확인할 수 없고, 잘못이 마지막에 한꺼번에 드러난다.
 - 뒤 아이템이 없어도 컴파일되고 기존 화면이 깨지지 않게 차례를 정한다. 먼저 있어야 하는 것은 dependsOn에 적고 목록에서도 앞에 둔다.
 - doneWhen은 개발자가 할 확인 그대로 적는다: 어느 화면에서 무엇을 하면 무엇이 보인다.
-- 한 아이템은 한 가지 동작이고 파일은 대개 5개 이하다. 같은 파일을 여러 아이템이 고쳐도 된다.
+- **item_plan이 있으면 아이템은 이미 정해져 있다.** 수, 차례, id, purpose, behaviors, dependsOn, doneWhen을 그대로 옮기고 files와 changeRefs만 채운다. 합치거나 층으로 다시 나누지 않는다.
+- **설계 변경은 아이템마다 따로 쓴다.** 변경 하나는 아이템 하나에만 넣고, 그 아이템의 행동에 필요한 코드만 담는다. 뒤 아이템의 메소드, SQL, 화면 요소를 앞 아이템의 변경에 미리 넣지 않는다.
+  예: 같은 Mapper 파일이라도 등록·조회 SQL은 앞 아이템의 변경, 삭제 SQL은 삭제 아이템의 변경으로 두 항목이다.
+- 한 아이템은 한 가지 동작이고 행동은 8개, 파일은 10개를 넘지 않는다(넘으면 기계 검사에 걸린다). 만드는 동작과 지우는 동작처럼 사람이 따로 눌러 보는 것은 다른 아이템이다.
+  조건·정렬·문구처럼 혼자서는 확인할 것이 없는 행동은 그것이 드러나는 동작의 아이템에 넣는다.
+- 같은 파일을 여러 아이템이 고쳐도 된다. 그때는 그 파일의 변경을 아이템마다 한 항목씩 나눠 쓴다. 뒤 아이템의 before는 앞 아이템까지 만든 뒤의 파일에서도 찾을 수 있는 줄로 고르고,
+  앞 아이템이 새로 만든 파일이나 줄을 고칠 때는 그 after에 적은 글자를 before로 쓴다.
+- 새 테이블처럼 DB에만 반영하는 것은 그것을 처음 쓰는 아이템의 changeRefs에 넣는다.
 - 그 아이템에서 만들거나 고치는 파일을 files에 빠짐없이 적는다. 개발은 여기 적힌 파일만 쓸 수 있다(메뉴 등록, 설정, 공통 목록 파일도 필요하면 적는다).
 
 [개발 방식 제안]
 설계 승인에서 사람이 아이템마다 확인할지 한 번에 개발할지 고른다. 고르는 데 쓰도록 아래 둘 중 하나와 이유를 한두 줄로 적는다.
-- 아이템별 확인: 아이템이 셋 이상이거나, 뒤 아이템이 앞 아이템의 결과에 기대거나, 화면 동작이 바뀐다.
-- 한 번에: 아이템이 한둘이고 확인할 것이 적다(문구, 설정값, 화면 하나의 작은 변경).
+- 아이템별 확인: 아이템이 둘 이상이거나, 뒤 아이템이 앞 아이템의 결과에 기대거나, 화면 동작이 바뀐다.
+- 한 번에: 아이템이 하나뿐이거나 확인할 것이 적다(문구, 설정값, 화면 하나의 작은 변경).
 망설여지면 아이템별 확인으로 적는다.
 
 [만들 것]
 사람이 읽을 설계서와 DDL 문서는 시스템이 원본에서 그리므로 쓰지 않는다. 아래 두 원본만 쓴다. 본문의 '기존 처리와 대조', '결정 필요 사항' 같은 절 이름은 원본의 칸을 말한다.
 파일 경로(file, files, reference)는 source_dir 기준 상대경로를 /로 적는다. source_dir 뒤의 경로를 하나도 빼지 않고 그대로 적는다(source_dir이 /a/b이고 파일이 /a/b/c/D.x이면 c/D.x).
 
-1. ${input.base_dir}/03-1.design.json  설계 원본. 저장은 둘로 나눠, 한 답에 모아 부른다.
+1. ${input.base_dir}/03-2.taskitems.json  태스크아이템 원본. **설계 변경을 쓰기 전에 먼저 저장한다.** 태스크아이템 하나마다 recordItem(filePath, list: "items", item)을 부르고, 모든 항목을 한 답에 모아 부른다. item의 칸:
+   id(TASK-ITEM-01..), behaviors(행동 ID 목록), purpose(목적), files(바꿀 파일 목록), changeRefs(이 항목이 만들 설계 변경과 DDL의 id 목록. 쓸 변경의 id를 여기서 정하고, 그 id로 변경을 쓴다),
+   dependsOn(먼저 끝나야 하는 태스크아이템 id 목록. 없으면 빈 목록), doneWhen(완료 기준), status("대기").
+   소스 파일 없이 DB에만 반영하는 항목은 files가 빈 목록이다. 명세의 모든 행동과 설계의 모든 변경·DDL이 빠짐없이 changeRefs에 들어가야 한다. 해당 없음인 행동은 넣지 않는다.
+
+2. ${input.base_dir}/03-1.design.json  설계 원본. 저장은 둘로 나눠, 한 답에 모아 부른다.
    - setFields 한두 번으로 목록이 아닌 칸과 아래 목록 전부: title(설계서 제목), projectId, sourceRoot(source_dir 그대로),
      summary[{id: SUM-01, text}] (5줄 이내),
      legacyMapping[{id: OLD-01, existing: 기존 처리가 하는 일(메소드, 줄), handled: 새 처리에서 어떻게 되는가, ifNotWhy}] (본뜬 기존 처리가 없으면 빈 목록),
@@ -156,9 +169,9 @@ impact_judgement의 '수정 필요' 후보는 이번 변경 때문에 그대로 
      developProposal{mode: 아이템별 확인 또는 한 번에, reason},
      decisions[{id: DEC-01, text, values, closedBy}] (결정 필요 사항. 없으면 빈 목록), ignored[{id: IGN-01, text}], history(처음에는 빈 목록).
      없는 것은 빈 목록으로 적는다.
-   - recordItem(filePath, list: "changes", item)으로 설계 변경 하나마다. 파일 하나의 한 곳이 한 항목이고, 같은 파일의 항목은 이어서 적는다. item의 칸:
+   - recordItem(filePath, list: "changes", item)으로 설계 변경 하나마다. 아이템의 차례대로 쓰고, 한 항목에는 한 아이템이 한 파일의 한 곳에서 바꾸는 것만 담는다. item의 칸:
      id(CH-01..), title(무엇을 바꾸는지 한 줄. 사람이 이 이름으로 읽는다), file, kind(수정|신규|덧붙임|삭제), location(줄이나 메소드), before, after,
-     reference·renames[{from,to}](참고 파일로 만드는 새 파일), reason, behaviors(행동 ID 목록), candidates(이 변경이 맞추는 영향 후보 C-ID. 없으면 빼도 된다),
+     reference·renames[{from,to}](참고 파일로 만드는 새 파일), reason, behaviors(이 변경으로 이루어지는 행동 ID만), candidates(이 변경이 맞추는 영향 후보 C-ID. 없으면 빼도 된다),
      dbChange(DB에 반영할 SQL이 따라야 하는 변경이면 true. 스키마·초기 데이터·코드·설정 값이 바뀌는 변경이 그렇다).
      before와 after는 실제 줄바꿈이 든 코드 글자 그대로다. 수정은 before와 after를 모두, 덧붙임은 before에 마지막 몇 줄을 after에 덧붙일 내용을,
      신규는 before를 비우고 after에 새 파일 전체(참고 파일이 있으면 달라지는 코드)를 적는다. 삭제는 after를 비운다.
@@ -166,11 +179,6 @@ impact_judgement의 '수정 필요' 후보는 이번 변경 때문에 그대로 
      ddl의 sql에는 컬럼·값 이름을 changes와 같은 글자로 적는다. DB에 반영할 것이 없으면 ddl은 빈 목록이다.
    - decisions의 text는 무엇을 정하는지 한 줄로 쓴다. 임시안으로 설계했으면 provisional에 고른 안을 적고, 둘째 줄부터 두 칸 들여 다른 안과 이유를 적는다.
      values에는 그 결정이 정하는 이름·값(컬럼, 코드 값, 주소, 문구)을 changes와 ddl에 적은 글자 그대로 적는다. 앞 문서에 결정 목록 번호([D-01])가 있는 결정을 다시 적을 때는 text를 그 번호로 시작한다.
-
-2. ${input.base_dir}/03-2.taskitems.json  태스크아이템 원본. 태스크아이템 하나마다 recordItem(filePath, list: "items", item)을 부르고, 모든 항목을 한 답에 모아 부른다. item의 칸:
-   id(TASK-ITEM-01..), behaviors(행동 ID 목록), purpose(목적), files(바꿀 파일 목록), changeRefs(이 항목이 만드는 설계 변경과 DDL의 id 목록),
-   dependsOn(먼저 끝나야 하는 태스크아이템 id 목록. 없으면 빈 목록), doneWhen(완료 기준), status("대기").
-   소스 파일 없이 DB에만 반영하는 항목은 files가 빈 목록이다. 명세의 모든 행동과 설계의 모든 변경·DDL이 빠짐없이 changeRefs에 들어가야 한다. 해당 없음인 행동은 넣지 않는다.
 
 [답]
 저장한 파일 경로, 결정 필요 사항, 반영하지 않은 지시만 짧게 적는다.

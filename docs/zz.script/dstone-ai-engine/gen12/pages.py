@@ -235,7 +235,7 @@ def server_tab(c):
     b = BASE.index('<!-- 진행 시나리오 -->')
     t = BASE[a:b]
     desc = dict(re.findall(r'<tr><td><code>(\w+)</code></td><td><code>[\w.]+</code>.<code class="m">\w+\(\)</code></td><td class="note">(.*?)</td>', t))
-    desc.update({'nextItems': '목록에서 다음에 할 항목을 고르고, 확인한 뒤 바뀐 항목은 다시 연다', 'closeItems': '항목을 완료로 적고 지문을 남긴다', 'checkSqlNames': '바뀐 SQL의 테이블·칸 이름을 개발 DB 구조와 대조한다', 'deleteFile': '파일을 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
+    desc.update({'touchedItems': '이번에 바뀐 파일을 함께 쓰는 완료 항목을 찾는다', 'nextItems': '목록에서 다음에 할 항목을 고르고, 확인한 뒤 바뀐 항목은 다시 연다', 'closeItems': '항목을 완료로 적고 지문을 남긴다', 'checkSqlNames': '바뀐 SQL의 테이블·칸 이름을 개발 DB 구조와 대조한다', 'deleteFile': '파일을 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
                  'stopTestServer': '이 실행의 테스트 서버를 내리고 시험 데이터를 되돌린다', 'numberItems': '차례대로 번호를 매기고 id 참조를 번호로 옮긴다', 'numberRefs': '글에 적힌 id를 번호로 바꾼다', 'addItems': '원본의 목록에 항목을 더한다', 'countBy': '값마다 개수를 센다',
                  'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다', 'attachByKey': '목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙인다', 'recheckBySpec': '지난 PASS를 지난 확인 절차 다시 실행과 확인 명세로 엔진이 확인한다', 'checkRecheckSpecs': '이번에 적힌 확인 명세 SQL을 바로 돌려 맞지 않는 것을 기록에서 뺀다', 'fillFromDependents': '빈 칸을 그 줄을 앞 줄로 삼는 뒤 줄들의 값으로 채운다'})
     use = {}
@@ -281,9 +281,9 @@ def scenario_tab(c):
         'step88 step89 step125 step92 step93 step94 step04 step05',
         'step07 step111 step219 step220 step224 step225 step221 step78 step79 step222 step98 step104 step133 step223 step146 step157 step147 step140 step141 step142 step143 step145',
         'step99 step165 step100 step166 step101 step167 step168 step226 step158 step227 step102 step103 step09 step228 step160 step229',
-        'step10 step46 step48 step49 step11 step195 step200 step16 step12 step113 step201 step202 step203 step204 step205 step230 step231 step50 step237 step196 step206 step197 step148',
+        'step10 step46 step48 step49 step11 step195 step200 step16 step279 step12 step113 step201 step202 step203 step204 step205 step230 step231 step50 step237 step196 step206 step197 step278 step148',
         'step207 step159 step208 step13 step209 step161 step210',
-        'step60 step265 step70 step17 step66 step18 step53 step266 step73 step74 step75 step269 step270 step198 step265',
+        'step60 step265 step70 step17 step66 step18 step53 step266 step277 step73 step74 step75 step269 step270 step198 step265',
         'step272 step126 step127 step128 step129 step273',
         'step19',
         'step275 step40 step152 step232 step149 step233 step248 step150 step236 step234 step235 step151 step152 step153 step238 step29 step154 step249 step155 step176 step185 step186 step239 step245 step35 step174 step175 step246 step178 step62 step163 step156 step164 step247 step182 step183 step184 step187 step169 step170 step171 step172 step173 step124 step188 step189 step190 step191 step192 step193 step194 step241 step19',

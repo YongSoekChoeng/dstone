@@ -65,7 +65,7 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		this.develops("web/a.js", "var a = 2;");
 		this.chatModel.answer(this.developed("T-01"));
 		this.chatModel.answer(REVIEW_OK);
-		this.walk(flow, "step265", "step70", "step17", "step66", "step18", "step53", "step266", "step73", "step74", "step75", "step269");
+		this.walk(flow, "step265", "step70", "step17", "step66", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step269");
 		assertThat(flow.status()).as(flow.errorMessage()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
 		String first = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
 		assertThat(first).contains("DONE_ONE", "AFTER_ONE").doesNotContain("DONE_TWO", "AFTER_TWO");
@@ -82,7 +82,7 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		this.develops("web/b.js", "var b = 2;");
 		this.chatModel.answer(this.developed("T-02"));
 		this.chatModel.answer(REVIEW_OK);
-		this.walk(flow, "step270", "step198", "step265", "step70", "step17", "step66", "step18", "step53", "step266", "step73", "step74", "step75", "step269");
+		this.walk(flow, "step270", "step198", "step265", "step70", "step17", "step66", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step269");
 		assertThat(this.notes(flow)).containsEntry("이번 아이템", List.of("T-02 둘째"));
 		assertThat(Files.readString(this.folder().resolve("03-2.taskitems.md"), StandardCharsets.UTF_8)).contains("완료 1");
 		assertThat(Files.readString(this.folder().resolve("03-2.taskitems.json"), StandardCharsets.UTF_8)).contains("DEVIATION_NOTE");
@@ -113,10 +113,10 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		this.develops("web/a.js", "var a = 3;");
 		this.chatModel.answer(this.developed("T-01"));
 		this.chatModel.answer(REVIEW_BAD);
-		this.walk(flow, "step18", "step53", "step266", "step73", "step74", "step75");
-		assertThat(flow.currentStepId()).as("" + flow.state("devFixError")).isEqualTo("step18");
+		this.walk(flow, "step18", "step53", "step266", "step277", "step73", "step74", "step75");
+		assertThat(flow.currentStepId()).as("" + flow.state("devFixError")).isEqualTo("step66");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("BAD_LINE");
-		this.walk(flow, "step18", "step53", "step266", "step73", "step74", "step75", "step269");
+		this.walk(flow, "step66", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step269");
 		// 검토 둘과 고치기(Tool 호출과 답) 하나뿐이다
 		assertThat(this.chatModel.prompts()).hasSize(4);
 		assertThat(this.notes(flow)).containsEntry("코드를 따라가 본 결과(실행해 본 것은 아닙니다)", List.of("맞지 않음 / BAD_LINE"));
@@ -139,6 +139,8 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		flow.step("step18");
 
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("Missing");
+		// 고친 파일까지 이번에 바뀐 것으로 잡도록 바뀐 파일 확인부터 다시 간다
+		this.walk(flow, "step66", "step18");
 		assertThat(flow.state("compileError")).as("" + flow.state("devFixError")).isNull();
 		assertThat(flow.currentStepId()).isEqualTo("step53");
 	}
@@ -167,7 +169,7 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		this.develops("web/a.js", "var a = 9;");
 		this.chatModel.answer(this.developed("T-01"));
 		this.chatModel.answer(REVIEW_OK);
-		this.walk(flow, "step70", "step17", "step66", "step18", "step53", "step266", "step73", "step74", "step75", "step269");
+		this.walk(flow, "step70", "step17", "step66", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step269");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("SYMPTOM_TEXT", "DONE_ONE");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(2))).contains("SYMPTOM_TEXT", "+var a = 9;");
 	}
@@ -176,7 +178,53 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 	void 직접_고쳤으면_개발하지_않고_기계_확인부터_다시_한다() throws IOException {
 		WorkflowStepper flow = this.waitingItem();
 		flow.decide("직접 고쳤음, 다시 확인", "");
-		assertThat(flow.currentStepId()).isEqualTo("step18");
+		assertThat(flow.currentStepId()).isEqualTo("step66");
+	}
+
+	@Test
+	void 뒤_아이템이_앞_아이템의_파일을_고치면_검토가_앞_아이템도_보고_다시_볼_것을_알린다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		WorkflowStepper flow = this.waitingItem();
+		flow.decide("확인됨, 다음으로", "");
+		this.walk(flow, "step270", "step198", "step265", "step70");
+		// 둘째 아이템이 첫째의 파일까지 고친다
+		this.develops("web/a.js", "var a = 7;");
+		this.develops("web/b.js", "var b = 7;");
+		this.chatModel.answer(this.developed("T-02"));
+		this.chatModel.answer("{\"report\": [], \"howToCheck\": [\"CHECK_LINE\"], \"recheck\": [\"AGAIN_LINE\"], \"notFixed\": 0}");
+		int before = this.chatModel.prompts().size();
+		this.walk(flow, "step17", "step66", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step269");
+		assertThat(flow.stateMap("earlierItems")).containsEntry("ids", List.of("T-01")).containsEntry("files", List.of("web/b.js", "web/a.js"));
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(before + 3))).contains("DONE_ONE", "DONE_TWO", "+var a = 7;", "+var b = 7;");
+		assertThat(this.notes(flow)).containsEntry("앞에서 확인한 것 가운데 다시 볼 것", List.of("AGAIN_LINE"));
+		// 앞 아이템은 끝난 그대로다
+		flow.decide("확인됨, 다음으로", "");
+		this.walk(flow, "step270", "step198", "step265");
+		assertThat(flow.stateMap("devBatch")).containsEntry("route", "none");
+	}
+
+	@Test
+	void 아이템_하나에_일이_몰리면_나누게_하고_남으면_설계_승인에_이유와_아이템_목록을_보인다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		StringBuilder ids = new StringBuilder();
+		for (int i = 1; i <= 9; i++) {
+			ids.append(i == 1 ? "" : ", ").append("\"B-0").append(i).append("\"");
+		}
+		this.write(this.folder().resolve("03-2.taskitems.json"), "{\"items\": [{\"id\": \"T-01\", \"behaviors\": [" + ids + "], \"purpose\": \"몰린 것\","
+			+ " \"files\": [\"web/a.js\", \"web/b.js\"], \"changeRefs\": [\"CH-01\", \"CH-02\"], \"doneWhen\": \"DONE_ONE\", \"status\": \"대기\"}]}");
+		WorkflowStepper flow = this.atStep("step206", EACH);
+		for (int i = 0; i < 10; i++) {
+			this.chatModel.answer("고치지 못했습니다.");
+		}
+		flow.step("step206");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("태스크아이템 하나에 행동이 너무 많음", "T-01: 9개(8개까지)");
+
+		flow.jumpTo("step278");
+		flow.step("step278");
+		assertThat(String.valueOf(flow.stateMap("taskPlan"))).contains("몰린 것");
+		flow.jumpTo("step13");
+		flow.step("step13");
+		assertThat(String.valueOf(this.notes(flow))).contains("태스크아이템 하나에 행동이 너무 많음 · T-01: 9개(8개까지)").doesNotContain("rule=");
 	}
 
 	@Test

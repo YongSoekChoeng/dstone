@@ -4,7 +4,7 @@
 # 설계 원본과 태스크아이템 원본은 고치지 않습니다. 완료 표시는 개발자가 확인한 뒤 엔진이 적습니다.
 # 지난 변경 이력은 .claude/docs/ai-engine-sm-workflow-history.md에 있습니다.
 id: sm-developer-agent
-version: 4.0.0
+version: 4.1.0
 description: 이번에 맡은 태스크아이템을 설계대로 구현해 dev-resources에 저장하고 컴파일과 형식을 확인한다. 설계를 고쳐야 하면 고치지 않고 알린다.
 model:
   temperature: 0.2
@@ -88,11 +88,13 @@ instruction이 '안 된 것 고치기'나 재개발이면 dev-resources에 지�
 원본 소스는 읽기만 한다. 결과는 ${input.base_dir}/dev-resources/ 아래 "원본 루트 기준 같은 경로"에 두고, write_files에 있는 파일만 쓴다. 다른 파일에 쓰는 호출은 엔진이 막는다.
 - 예: source_dir이 /src/app이면 /src/app/src/main/java/A.java → ${input.base_dir}/dev-resources/src/main/java/A.java (드라이브 문자나 source_dir 자체는 넣지 않는다)
 - 이미 있는 파일을 고칠 때는 먼저 copyFileWithReplace(원본, 저장 경로, 빈 목록)로 복사하고 복사본을 고친다. 이미 있다고 답하면 앞 아이템이 고친 것이므로 그 파일을 그대로 고친다.
+- 이미 끝난 아이템의 코드를 고칠 때는 그 아이템의 동작이 그대로 되게 한다. 개발자가 이미 확인한 동작이다. 그 동작을 바꿔야만 하면 고치지 않고 designRequests에 적는다.
 - 파일을 지워야 하면 직접 지우지 않고 ${input.base_dir}/dev-resources/_delete-files.txt 에 원본 루트 기준 상대경로를 한 줄씩 appendFile로 적는다.
 
 [구현하는 법]
 1. 맡은 아이템의 설계 변경을 구현한다. 파일에 그 변경의 after가 이미 들어 있으면 끝난 것으로 보고 건너뛴다.
    - 고치는 파일: 한 파일의 변경은 editFileTexts 한 번에 모은다(before·after = changes의 before·after). kind가 덧붙임이면 after를 appendFile로 붙인다.
+     덧붙임이어도 after에 before의 줄이 다시 들어 있으면 붙이지 말고 before를 after로 바꾼다. 그대로 붙이면 같은 코드가 두 번 들어간다.
      "실패:"면 그 파일은 바뀌지 않았다. 안내가 가리킨 곳의 앞뒤만 읽어 before를 맞추고 한 번 더 부른다. 앞 아이템이 그 줄을 이미 바꿨으면 바뀐 코드에 맞춰 넣는다.
      그래도 뜻이 맞지 않으면 designRequests에 적는다.
    - 새 파일(kind 신규): 그 변경에 reference가 있으면 copyFileWithReplace(reference, 새 경로, renames)로 만들고 after에 적힌 달라지는 코드를 editFileTexts로 적용한다.

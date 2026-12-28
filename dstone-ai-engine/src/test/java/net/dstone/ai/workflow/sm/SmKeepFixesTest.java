@@ -73,7 +73,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step113");
 		assertThat(flow.currentStepId()).isEqualTo("step201");
 		// 설계 승인 앞에서 원본을 검사하고 문서를 그리고 결정 목록을 맞춘다
-		for (String stepId : List.of("step201", "step202", "step203", "step204", "step205", "step230", "step231", "step50", "step237", "step196", "step206", "step197", "step148", "step207", "step159", "step208")) {
+		for (String stepId : List.of("step201", "step202", "step203", "step204", "step205", "step230", "step231", "step50", "step237", "step196", "step206", "step197", "step278", "step148", "step207", "step159", "step208")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -182,7 +182,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		// 설계를 버렸으니 지난 개발 결과도 버린다
 		assertThat(flow.currentStepId()).isEqualTo("step16");
 		flow.step("step16");
-		assertThat(flow.currentStepId()).isEqualTo("step12");
+		assertThat(flow.currentStepId()).isEqualTo("step279");
 	}
 
 	@Test
@@ -309,7 +309,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step229");
 		flow.step("step10"); // 결정이 어디로 갔는지 기록된 뒤의 실행
 
-		for (String stepId : List.of("step12", "step37")) {
+		for (String stepId : List.of("step279", "step37")) {
 			Object restored = ReflectionTestUtils.invokeMethod(this.workFlowExecutionService, "arrivalFor",
 				this.workFlowRegistry.resolve(WORKFLOW_ID, null), flow.execution().context(), stepId);
 			assertThat(String.valueOf(restored)).as(stepId).contains("REWIND_COMMENT");

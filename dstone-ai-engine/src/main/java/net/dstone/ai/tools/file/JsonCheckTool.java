@@ -22,6 +22,7 @@ import net.dstone.ai.common.schema.Picoschema;
  *
  *   checkJson    파일의 모양을 Picoschema(Agent의 output에 쓰는 것과 같은 표기)로 검사한다
  *   checkLinks   원본끼리의 참조(한쪽의 값이 다른 쪽에 있는가)를 검사한다
+ *                kind가 unique면 같은 값이 두 번 나오지 않는지, limit면 항목마다 목록이 너무 길지 않은지 본다(다른 쪽 to가 없는 규칙)
  *                규칙에 required: true를 적으면 from 경로가 값을 하나도 고르지 못할 때도 문제다(경로를 잘못 적은 것이 ok로 지나가지 않게)
  *
  * 결과는 {route: ok|problem, problems: [...]}입니다. 어떤 모양이어야 하고 무엇이 맞물려야 하는지는 Workflow 정의가 정합니다.
@@ -70,10 +71,11 @@ public class JsonCheckTool {
 	@Tool(description = "원본끼리의 참조를 검사해 {route: ok|problem, problems: [{rule, value, where}]}를 돌려준다. sources는 {이름: JSON 파일 절대경로 또는 값(맵/목록)}. "
 		+ "rules는 {from, to, kind, message} 목록이고 from·to는 '이름.목록[].칸'처럼 점과 []만 쓰는 경로다. to는 경로 목록도 된다(값을 합쳐 본다). kind가 exists면 from의 값마다 to의 값 가운데 있어야 하고, "
 		+ "contains면 from의 값마다 to가 가리킨 글들 안에 글자 그대로 들어 있어야 하고, absent면 from의 값이 to의 값 가운데 없어야 하고, present면 from이 값을 하나라도 고를 때 to도 값을 하나라도 골라야 한다. "
+		+ "to가 없는 규칙도 있다. unique면 from의 값이 두 번 나오지 않아야 하고, limit면 from이 가리킨 항목마다 count 칸의 목록이 max개를 넘지 않아야 한다(where {칸: 값}에 맞는 항목만 본다). "
 		+ "split이 true면 from과 to의 글을 쉼표로 나눠 본다. required가 true면 from이 값을 하나도 고르지 못하는 것도 문제다.")
 	public Map<String, Object> checkLinks(
 			@ToolParam(description = "이름 → JSON 파일 절대경로 또는 값") Map<String, Object> sources,
-			@ToolParam(description = "검사 규칙 목록. {from, to, kind: exists|contains|absent|present, split, message, required}") List<Map<String, Object>> rules) {
+			@ToolParam(description = "검사 규칙 목록. {from, to, kind: exists|contains|absent|present|unique|limit, split, message, required, count, max, where}") List<Map<String, Object>> rules) {
 		if (sources == null || sources.isEmpty() || rules == null || rules.isEmpty()) {
 			return failure("sources와 rules가 필요합니다.");
 		}
@@ -83,7 +85,10 @@ public class JsonCheckTool {
 			if (!KINDS.contains(kind)) {
 				return failure("kind는 " + String.join(", ", KINDS) + " 가운데 하나입니다: " + kind);
 			}
-			for (String end : new String[] { "from", "to" }) {
+			if (KIND_LIMIT.equals(kind) && (rule.get("count") == null || !(rule.get("max") instanceof Number))) {
+				return failure("limit 규칙에는 count(셀 목록의 칸 이름)와 max(숫자)가 필요합니다: " + rule);
+			}
+			for (String end : ALONE.contains(kind) ? new String[] { "from" } : new String[] { "from", "to" }) {
 				List<String> paths = pathsOf(rule.get(end));
 				if (paths.isEmpty() || ("from".equals(end) && paths.size() != 1)) {
 					return failure(end + "에 경로를 적어야 합니다(from은 하나): " + rule.get(end));
@@ -127,7 +132,11 @@ public class JsonCheckTool {
 		return result(problems);
 	}
 
-	private static final List<String> KINDS = List.of("exists", "contains", "absent", "present");
+	private static final String KIND_UNIQUE = "unique";
+	private static final String KIND_LIMIT = "limit";
+	private static final List<String> KINDS = List.of("exists", "contains", "absent", "present", KIND_UNIQUE, KIND_LIMIT);
+	/** 견줄 다른 쪽(to)이 없는 규칙 */
+	private static final List<String> ALONE = List.of(KIND_UNIQUE, KIND_LIMIT);
 
 	/** 경로 칸의 값. 글 하나 또는 글 목록 */
 	private static List<String> pathsOf(Object value) {
@@ -154,6 +163,10 @@ public class JsonCheckTool {
 	private static void check(Map<String, Object> rule, Map<String, Object> values, List<Map<String, Object>> problems) {
 		String from = String.valueOf(rule.get("from"));
 		String kind = String.valueOf(rule.get("kind"));
+		if (KIND_LIMIT.equals(kind)) {
+			checkLimit(rule, values, problems);
+			return;
+		}
 		boolean contains = "contains".equals(kind);
 		boolean splitting = Boolean.parseBoolean(String.valueOf(rule.get("split")));
 		Object message = rule.get("message") == null ? from + " → " + rule.get("to") : rule.get("message");
@@ -198,6 +211,10 @@ public class JsonCheckTool {
 			}
 			return;
 		}
+		if (KIND_UNIQUE.equals(kind)) {
+			checkUnique(wanted, message, problems);
+			return;
+		}
 		for (String[] one : wanted) {
 			String value = one[0].strip();
 			boolean found = !value.isEmpty() && (contains ? text.contains(value) : known.contains(value));
@@ -206,6 +223,57 @@ public class JsonCheckTool {
 			}
 			problems.add(linkProblem(message, value, one[1]));
 		}
+	}
+
+	/** 두 번 넘게 나온 값마다 문제 하나. 어디어디에 나왔는지 함께 적습니다 */
+	private static void checkUnique(List<String[]> found, Object message, List<Map<String, Object>> problems) {
+		Map<String, List<String>> places = new LinkedHashMap<String, List<String>>();
+		for (String[] one : found) {
+			String value = one[0].strip();
+			if (value.isEmpty()) {
+				continue;
+			}
+			if (!places.containsKey(value)) {
+				places.put(value, new ArrayList<String>());
+			}
+			places.get(value).add(one[1]);
+		}
+		for (Map.Entry<String, List<String>> place : places.entrySet()) {
+			if (place.getValue().size() > 1) {
+				problems.add(linkProblem(message, place.getKey(), String.join(", ", place.getValue())));
+			}
+		}
+	}
+
+	/** from이 가리킨 항목마다 count 칸의 목록을 셉니다. 항목에 id가 있으면 사람이 알아보게 값 앞에 적습니다 */
+	private static void checkLimit(Map<String, Object> rule, Map<String, Object> values, List<Map<String, Object>> problems) {
+		String count = String.valueOf(rule.get("count"));
+		int max = ((Number) rule.get("max")).intValue();
+		for (Object[] found : select(values, String.valueOf(rule.get("from")))) {
+			if (!(found[0] instanceof Map)) {
+				continue;
+			}
+			Map<?, ?> item = (Map<?, ?>) found[0];
+			int size = item.get(count) instanceof List ? ((List<?>) item.get(count)).size() : 0;
+			if (size <= max || !matches(item, rule.get("where"))) {
+				continue;
+			}
+			Object message = rule.get("message") == null ? count + "이(가) 너무 많음" : rule.get("message");
+			String name = item.get("id") == null ? "" : item.get("id") + ": ";
+			problems.add(linkProblem(message, name + size + "개(" + max + "개까지)", found[1] + "." + count));
+		}
+	}
+
+	/** where의 칸이 모두 같은 값인지. where가 없으면 모두 맞는 것으로 봅니다 */
+	private static boolean matches(Map<?, ?> item, Object where) {
+		if (where instanceof Map) {
+			for (Map.Entry<?, ?> entry : ((Map<?, ?>) where).entrySet()) {
+				if (!String.valueOf(entry.getValue()).equals(String.valueOf(item.get(entry.getKey())))) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	private static Map<String, Object> linkProblem(Object message, Object value, String where) {

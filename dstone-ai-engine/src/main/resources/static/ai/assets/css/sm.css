@@ -503,6 +503,12 @@
 .sm-item-auto { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
 .sm-step-block .wa-deliverable { margin: 12px 0; background: var(--cs-surface); box-shadow: none; }
 .sm-step-block .wa-dl-buttons { flex-wrap: wrap; }
+.sm-plan { margin: 14px 0; }
+.sm-plan summary { cursor: pointer; }
+.sm-plan-title { margin-bottom: 6px; font-weight: 700; }
+.sm-plan ol { margin: 0; padding-left: 24px; }
+.sm-plan > ol > li { padding: 6px 10px; border-bottom: 1px solid var(--cs-border); }
+.sm-plan-item ul { margin: 2px 0 8px; padding-left: 20px; }
 .sm-order { margin: 14px 0; }
 .sm-order h4 { margin: 0 0 6px; }
 .sm-order ol { margin: 0; padding-left: 24px; }

@@ -182,6 +182,73 @@ public class WorkItemTool {
 		}
 	}
 
+	/**
+	 * <pre>
+	 * 이번에 바뀐 파일(changed)을 함께 쓰는 '끝난 항목'을 찾습니다. {items, ids, files}를 돌려줍니다.
+	 *   items  겹친 끝난 항목. 항목의 칸에 touched(겹친 파일)를 더한 것
+	 *   files  이번 항목(ids)의 파일과 changed를 합친 것. 바뀐 줄을 모을 때 씁니다
+	 * 뒤 항목이 앞 항목의 코드를 고쳐도 앞 항목은 '완료' 그대로라, 확인한 것이 깨졌는지 아무도 보지 않았습니다.
+	 * 상태는 바꾸지 않습니다. 파일을 함께 쓰는 항목은 많아서, 그때마다 다시 열면 끝나지 않습니다.
+	 * </pre>
+	 */
+	@ReplaySafe(read = { "filePath", "compare" })
+	@Tool(description = "filePath의 JSON 원본에 있는 할 일 목록(list)에서, changed의 파일을 함께 쓰는 끝난 항목을 찾아 {items, ids, files}로 돌려준다. ids의 항목은 뺀다. 상태는 바꾸지 않는다.")
+	public Map<String, Object> touchedItems(
+			@ToolParam(description = "할 일 목록이 든 JSON 객체 파일의 절대경로") String filePath,
+			@ToolParam(description = "목록 이름") String list,
+			@ToolParam(description = "끝난 항목의 status 값") String doneValue,
+			@ToolParam(required = false, description = "이번에 하는 항목의 ID들") List<String> ids,
+			@ToolParam(required = false, description = "이번에 바뀐 파일들(항목의 files와 같은 상대경로)") List<String> changed,
+			@ToolParam(required = false, description = "nextItems에 넘긴 것과 같은 compare. 가리키는 항목의 파일까지 볼 때 쓴다") Map<String, Object> compare) {
+		try {
+			Map<String, Map<String, Object>> linked = linkedItems(compare);
+			Set<String> changedFiles = new LinkedHashSet<String>();
+			for (String file : texts(changed)) {
+				changedFiles.add(pathOf(file));
+			}
+			List<String> own = texts(ids);
+			Set<String> files = new LinkedHashSet<String>();
+			List<Map<String, Object>> touched = new ArrayList<Map<String, Object>>();
+			List<String> touchedIds = new ArrayList<String>();
+			for (Map<String, Object> item : itemsOf(readObject(filePath), list, filePath)) {
+				String id = text(item.get(ID));
+				Set<String> itemFiles = filesOf(item, compare, linked);
+				if (own.contains(id)) {
+					files.addAll(itemFiles);
+					continue;
+				}
+				List<String> both = new ArrayList<String>();
+				for (String file : itemFiles) {
+					if (changedFiles.contains(pathOf(file))) {
+						both.add(file);
+					}
+				}
+				if (both.isEmpty() || !doneValue.equals(text(item.get(STATUS)))) {
+					continue;
+				}
+				Map<String, Object> copy = new LinkedHashMap<String, Object>(item);
+				copy.remove(DONE_KEY);
+				copy.put("touched", both);
+				touched.add(copy);
+				touchedIds.add(id);
+			}
+			files.addAll(changedFiles);
+			Map<String, Object> result = new LinkedHashMap<String, Object>();
+			result.put("items", touched);
+			result.put("ids", touchedIds);
+			result.put("files", new ArrayList<String>(files));
+			return result;
+		} catch (IOException | IllegalArgumentException e) {
+			return failure(e.getMessage());
+		}
+	}
+
+	/** 견줄 수 있게 맞춘 경로. 없어진 파일은 fileChanges가 앞에 표시를 붙이므로 뗍니다 */
+	private static String pathOf(String file) {
+		String path = file.replace('\\', '/').strip();
+		return path.startsWith(FileSetTool.DELETED_MARK) ? path.substring(FileSetTool.DELETED_MARK.length()) : path;
+	}
+
 	/* ------------------------------ 고르기 ------------------------------ */
 
 	private static List<Map<String, Object>> open(List<Map<String, Object>> items, Set<String> done) {
