@@ -15,7 +15,10 @@
   "enabledPlugins": {
     "repomix-mcp@repomix": true,
     "repomix-commands@repomix": true,
-    "repomix-explorer@repomix": true
+    "repomix-explorer@repomix": true,
+    "document-skills@anthropic-agent-skills": true,
+    "skill-creator@anthropic-plugin-directory": true,
+    "ppt-design@ppt-design": true
   },
   "extraKnownMarketplaces": {
     "repomix": {
