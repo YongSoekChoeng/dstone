@@ -63,7 +63,7 @@ input:
     name: string, 파일 이름
     path: string, 절대경로. 파일 Tool에 이 경로를 쓴다. 빈 글이면 파일이 없는 문서라 content만 본다
     editable: boolean, true면 proposals로 고칠 수 있는 문서
-    content: string, 내용. 줄마다 "12: " 모양으로 줄 번호가 붙어 있다(번호는 글이 아니다). 길면 앞부분만 있고 끝에 생략했다고 적혀 있다. 생략 표시가 없는 문서는 파일 Tool로 다시 읽지 않는다
+    content: string, 내용. 줄마다 맨 앞에 줄 번호가 붙어 있다(번호는 글이 아니다). 길면 앞부분만 있고 끝에 생략했다고 적혀 있다. 생략 표시가 없는 문서는 파일 Tool로 다시 읽지 않는다
   files?: string, 개발이 만들거나 바꾼 파일의 절대경로(한 줄에 하나). develop에서만 있다. 원본은 source_dir 아래 같은 상대 경로에 있다
   results?: string, 지금까지의 검증 결과와 개발 보고. develop에서만 있다
   decisions?: string, 이 승인에서 고를 수 있는 결정과 설명. request는 승인이 아니어서 이 화면에서 할 수 있는 일(단추)과 설명이다
