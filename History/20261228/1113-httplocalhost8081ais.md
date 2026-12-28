@@ -1656,3 +1656,29 @@ RUNAWAY 기록 첫 줄을 직접 읽어 보니, 18·22회차를 제가 잘못 �
 예전에 커밋하지 않은 채 남아 있던 Agent 정의 두 개(`sm-scenario-line-agent.md`, `sm-scenario-write-agent.md`)는 다른 세션이 커밋했습니다(`cecd55ff`). 그래서 지금은 변경 목록에 없습니다.
 
 문서 두 개를 커밋해 둘지, 방향을 정한 뒤 함께 커밋할지 알려 주세요.
+
+---
+
+## 질문
+
+모두 커밋 해줘.
+
+---
+
+## 답변
+
+커밋(`293b4776`)과 푸시를 마쳤습니다. 로컬 `main`과 원격 `origin/main`이 같은 커밋을 가리키는 것까지 확인했습니다.
+
+**커밋에 넣은 것**
+- 원인 분석과 방안 문서(`.claude/docs/ai-engine-root-cause-1228.md`), 그리고 `CLAUDE.md`의 문서 표에 추가한 한 줄
+- `.claude/settings.json`: 플러그인 세 개를 켠 설정입니다. 비밀값은 없는 것을 확인했습니다.
+- 대외문서 pptx 두 개
+- 문서 생성 스크립트의 `__pycache__` 파일
+
+**넣지 않은 것: `dstone-ai-engine/D:\AppHome\testVueApp/`**
+- "모두"라고 하셨지만 이 폴더 하나는 일부러 뺐습니다.
+- 안을 열어 보니 시험용 대상 앱(testVueApp)의 소스, DB 스크립트, 자체 `.git`이 통째로 들어 있었습니다(2.1MB).
+- 대상 앱 자료는 저장소에 두지 않는다는 규칙(`CLAUDE.md`의 Product Hygiene)에 걸립니다. 또 저장소 안에 다른 git 저장소가 들어가게 됩니다.
+- Windows 경로(`D:\AppHome\testVueApp`)가 WSL에서 상대 경로로 잘못 해석되어, `dstone-ai-engine` 폴더 안에 실수로 생긴 사본으로 보입니다.
+
+이 폴더는 지워도 될 것 같지만, 지우지 않고 그대로 두었습니다. 지울지, `/app/dstone/temp/`로 옮길지 정해 주세요.
