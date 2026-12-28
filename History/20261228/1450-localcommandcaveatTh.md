@@ -3790,3 +3790,45 @@ About the update above only: other background work is still running. If this upd
 이제 행동만 보고 아이템을 나눈 뒤(재현에서 15초쯤) 설계를 씁니다. 재현에서는 설계에 11분쯤 걸렸으니 **15:00~15:05 무렵** 설계 승인에서 멈출 것으로 봅니다. 그 화면에 '개발할 아이템' 목록이 보입니다.
 
 감시는 15시 전에 만료되고 사용 한도에도 도달해 있어서, 설계가 끝났을 때 알려 드리지 못할 수 있습니다. 15:05쯤 화면을 직접 확인해 주세요.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bf028mxrh</task-id>
+<summary>Monitor event: "새 REQ-20261228-001 실행 진행(LLM step, 실패, 상태, 폭주)"</summary>
+<event>[14:50] 07-12-개발할 아이템 나누기 · sm-item-plan-agent · 성공 · 17초</event>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
+
+---
+
+## 답변
+
+새 흐름의 첫 단계가 실제 요청에서 의도대로 됐습니다. REQ-20261228-001의 행동 12개가 **아이템 5개**로 나뉘었고, 17초 걸렸습니다.
+
+| 차례 | 아이템 | 행동 수 |
+|---|---|---|
+| 1 | 게시글 상세 화면에서 답변 목록 보기 | 2 |
+| 2 | 답변을 작성하고 등록하기 | 3 |
+| 3 | 본인이 쓴 답변을 팝업에서 수정하기 | 4 |
+| 4 | 본인이 쓴 답변 삭제하기 | 2 |
+| 5 | 본글은 작성자만 수정·삭제하기 | 1 |
+
+서버와 화면으로 갈리지 않고 모두 사용자가 하는 일로 나뉘었습니다.
+
+**알아 두실 점**
+- **1번은 확인할 데이터가 없을 수 있습니다.** 등록 기능이 2번에서 생기기 때문에, 1번 확인 때는 빈 목록만 보일 수 있습니다. 고장이 아니며, 목록이 제대로 나오는지는 2번에서 함께 보시면 됩니다.
+- **답변에 다시 답변을 다는 아이템은 없습니다.** 필요하시면 설계 승인 화면에서 [요구사항 수정]을 골라 의견에 적어 주세요.
+
+지금은 설계를 쓰는 중이고, 15:00~15:05쯤 설계 승인에서 멈출 것으로 봅니다.
+
+사용 한도에 도달해서 이후는 알려 드리지 못할 수 있습니다. 한도가 풀린 뒤 "REQ-20261228-001 추적 이어서 해줘"라고 하시면 설계 시간과 개발 진행을 이어서 보겠습니다.
