@@ -5,6 +5,7 @@
  *  - [ZIP으로 다운로드]  바뀐 파일, 삭제 목록, 문서를 받는다(모든 브라우저)
  *  - [로컬 맵핑]         내 PC의 어느 폴더에 반영할지 고른다(폴더 하나, 또는 폴더별로). 같은 key(프로젝트)면 다시 쓴다
  *  - [로컬에 반영]       비교 목록을 보여 주고, 고른 것만 맵핑한 폴더에 쓴다
+ *  - [로컬에서 고친 것 올리기]  승인을 기다리는 동안, 내 PC에서 직접 고친 파일을 서버의 결과 폴더로 올린다
  *
  * 로컬 폴더 쓰기는 File System Access API를 쓴다(Chrome·Edge, https 또는 localhost).
  * 폴더 핸들은 localStorage에 담을 수 없어 IndexedDB에 둔다.
@@ -29,6 +30,22 @@ var DstoneAiDeliverable = (function () {
 		unmapped: { label: "맵핑 없음", checked: false, selectable: false },
 		overlap:  { label: "같은 로컬 파일에 겹침", checked: false, selectable: false },
 		error:    { label: "읽기 실패", checked: false, selectable: false }
+	};
+
+	// 반영 목록에서 사람이 판단할 것이 위에 오게 하는 순서
+	var APPLY_ORDER = ["conflict", "removeConflict", "missing", "error", "overlap", "unmapped", "remove", "update", "create", "same", "gone"];
+
+	// 올리기 목록의 상태. 적은 순서대로 보인다
+	var UPLOAD_STATES = {
+		both:     { label: "서버와 내 PC가 다름(어느 쪽이 새것인지 모름)", checked: false, selectable: true },
+		edited:   { label: "내 PC에서 고침", checked: true, selectable: true },
+		added:    { label: "내 PC에만 있는 파일", checked: true, selectable: true },
+		error:    { label: "읽기 실패", checked: false, selectable: false },
+		overlap:  { label: "같은 로컬 파일에 겹침", checked: false, selectable: false },
+		unmapped: { label: "맵핑 없음", checked: false, selectable: false },
+		older:    { label: "아직 반영하지 않음(서버가 새것)", checked: false, selectable: false },
+		absent:   { label: "내 PC에 없음", checked: false, selectable: false },
+		same:     { label: "같음", checked: false, selectable: false }
 	};
 
 	/* ====================================================================== 순수 계산 */
@@ -165,6 +182,27 @@ var DstoneAiDeliverable = (function () {
 			return "gone";
 		}
 		return localHash === item.baseHash || localHash === applied ? "remove" : "removeConflict";
+	}
+
+	/**
+	 * 로컬 파일을 올릴 것인지 정한다. item.hash가 없으면 결과에는 없고 로컬만 살펴볼 파일(watch)이다.
+	 * 지난번에 로컬에 쓴 것(applied)이 지금 서버 것과 같을 때만 "내 PC에서 고쳤다"고 확신할 수 있다.
+	 * 그 기록이 없거나 그 뒤 서버도 바뀌었으면, 서버의 새 내용을 덮을 수 있어 사람이 고르게 한다
+	 */
+	function classifyUpload(item, localHash, applied) {
+		if (localHash === null) {
+			return "absent";
+		}
+		if (!item.hash) {
+			return localHash === item.baseHash ? "same" : item.baseHash ? "edited" : "added";
+		}
+		if (localHash === item.hash) {
+			return "same";
+		}
+		if (applied === item.hash) {
+			return "edited";
+		}
+		return localHash === item.baseHash || localHash === applied ? "older" : "both";
 	}
 
 	/* ---------- ZIP(압축 없이 담기). 백업용 ---------- */
@@ -335,6 +373,19 @@ var DstoneAiDeliverable = (function () {
 	function buildPlan(data, rows, applied) {
 		var items = data.files.map(function (file) { return { source: file, deletion: false }; })
 			.concat(data.deletes.map(function (file) { return { source: file, deletion: true }; }));
+		return compareLocal(items, rows, function (item, hash) {
+			return item.deletion ? classifyDeletion(item.source, hash, applied[item.path]) : classifyFile(item.source, hash, applied[item.path]);
+		});
+	}
+
+	// 결과 파일과 살펴볼 파일(watch) 가운데 로컬에서 올릴 것을 정한다
+	function buildUploadPlan(data, rows, applied) {
+		var items = data.files.concat(data.watch || []).map(function (file) { return { source: file, deletion: false }; });
+		return compareLocal(items, rows, function (item, hash) { return classifyUpload(item.source, hash, applied[item.path]); });
+	}
+
+	// 항목마다 맵핑한 로컬 파일을 읽어 local, localHash를 채우고 classify(item, localHash)로 상태를 정한다
+	function compareLocal(items, rows, classify) {
 		var used = {};
 		var folders;
 		return sameFolderIndex(rows).then(function (result) {
@@ -359,8 +410,7 @@ var DstoneAiDeliverable = (function () {
 					item.local = local;
 					return (local === null ? Promise.resolve(null) : comparableHash(local)).then(function (hash) {
 						item.localHash = hash;
-						item.state = item.deletion ? classifyDeletion(item.source, hash, applied[item.path])
-							: classifyFile(item.source, hash, applied[item.path]);
+						item.state = classify(item, hash);
 					});
 				}).catch(function (err) {
 					item.state = "error";
@@ -438,9 +488,11 @@ var DstoneAiDeliverable = (function () {
 
 	/* ====================================================================== 화면 */
 
-	var panel, summaryEl, noticeEl, zipBtn, mapBtn, applyBtn, statusEl, modal, modalTitle, modalBody, modalFoot;
+	var panel, summaryEl, noticeEl, zipBtn, mapBtn, applyBtn, uploadBtn, statusEl, modal, modalTitle, modalBody, modalFoot;
 	var current = null;      // {executionId, data(목록)}
 	var requestKey = null;   // 같은 상태를 다시 묻지 않는다
+	var refresh = null;      // 결과 목록을 다시 읽는 함수
+	var uploaded = null;     // 올린 뒤에 부를 함수(show의 options.onUploaded)
 	var busy = false;
 
 	function localBlockReason() {
@@ -487,6 +539,8 @@ var DstoneAiDeliverable = (function () {
 		buttons.appendChild(zipBtn);
 		buttons.appendChild(mapBtn);
 		buttons.appendChild(applyBtn);
+		uploadBtn = button("로컬에서 고친 것 올리기", openUpload, true);
+		buttons.appendChild(uploadBtn);
 		noticeEl = element("div", "wa-dl-notice");
 		statusEl = element("div", "wa-dl-status");
 		statusEl.setAttribute("role", "status");
@@ -511,11 +565,13 @@ var DstoneAiDeliverable = (function () {
 		return true;
 	}
 
-	// 실행 상세를 그릴 때마다 부른다
-	function show(detail) {
+	// 실행 상세를 그릴 때마다 부른다. options.onUploaded(경로 목록): 로컬에서 고친 것을 올린 뒤에 부른다
+	function show(detail, options) {
 		if (!setup()) {
 			return;
 		}
+		uploaded = options && options.onUploaded || null;
+		refresh = function () { show(detail, options); };
 		var key = detail.executionId + "|" + detail.status + "|" + detail.updatedAt;
 		if (key === requestKey) {
 			return;
@@ -536,6 +592,8 @@ var DstoneAiDeliverable = (function () {
 					return;
 				}
 				current = { executionId: detail.executionId, data: data };
+				// 올리기는 결정을 기다리는 동안만 받는다(그 밖에는 AI가 같은 파일을 쓰고 있을 수 있다)
+				uploadBtn.hidden = detail.status !== "WAITING_APPROVAL" || !data.available;
 				// 아직 승인 step에 오지 않았으면 숨긴다. 왔는데 줄 수 없으면 이유를 보여 준다
 				panel.hidden = !data.available && !data.stepId;
 				var reason = localBlockReason();
@@ -543,8 +601,8 @@ var DstoneAiDeliverable = (function () {
 					? "개발 결과 받기 — 파일 " + data.files.length + "개, 삭제 " + data.deletes.length + "개, 문서 " + data.documentCount + "개"
 					: "개발 결과 받기 — " + data.reason;
 				zipBtn.disabled = !data.available;
-				mapBtn.disabled = applyBtn.disabled = !data.available || reason !== "";
-				mapBtn.title = applyBtn.title = reason;
+				mapBtn.disabled = applyBtn.disabled = uploadBtn.disabled = !data.available || reason !== "";
+				mapBtn.title = applyBtn.title = uploadBtn.title = reason;
 				noticeEl.textContent = reason;
 			})
 			.catch(function (err) {
@@ -552,7 +610,7 @@ var DstoneAiDeliverable = (function () {
 				requestKey = null;
 				panel.hidden = false;
 				summaryEl.textContent = "개발 결과 받기 — " + err.message;
-				zipBtn.disabled = mapBtn.disabled = applyBtn.disabled = true;
+				zipBtn.disabled = mapBtn.disabled = applyBtn.disabled = uploadBtn.disabled = true;
 				noticeEl.textContent = "";
 			});
 	}
@@ -669,7 +727,7 @@ var DstoneAiDeliverable = (function () {
 				throw new Error(data.reason);
 			}
 			statusEl.textContent = "";
-			drawMapping(key, data.files.concat(data.deletes), results[1]);
+			drawMapping(key, data.files.concat(data.deletes, data.watch || []), results[1]);
 		}).catch(function (err) { statusEl.textContent = "맵핑을 열지 못했습니다: " + err.message; });
 	}
 
@@ -807,8 +865,8 @@ var DstoneAiDeliverable = (function () {
 			}
 			var chosen = 0;
 			rows.forEach(function (row, index) { chosen += row.handle ? grouped.rows[index].length : 0; });
-			modalBody.appendChild(element("p", "wa-dl-count", "파일 " + paths.length + "개 중 " + chosen + "개를 반영합니다."
-				+ (chosen < paths.length ? " 폴더를 고르지 않은 파일은 반영하지 않습니다." : "")));
+			modalBody.appendChild(element("p", "wa-dl-count", "파일 " + paths.length + "개 중 " + chosen + "개의 위치를 정했습니다."
+				+ (chosen < paths.length ? " 폴더를 고르지 않은 파일은 반영하거나 올리지 않습니다." : "")));
 			if (lines.length === 0) {
 				return;
 			}
@@ -889,44 +947,144 @@ var DstoneAiDeliverable = (function () {
 		return bytes;
 	}
 
-	function openApply() {
-		var executionId = current.executionId;
-		var key = current.data.key;
-		var rows;
-		var applied;
+	function toBase64(bytes) {
+		var text = "";
+		for (var i = 0; i < bytes.length; i += 8192) {
+			text += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+		}
+		return btoa(text);
+	}
+
+	// 맵핑한 폴더와 지난 반영 기록, 서버의 결과를 읽어 onReady({executionId, key, rows, applied, data})를 부른다. 맵핑이 없으면 맵핑부터 연다
+	function withLocal(failText, onReady) {
+		var found = { executionId: current.executionId, key: current.data.key };
 		statusEl.textContent = "";
-		dbGet(STORE_MAPPINGS, key).then(function (saved) {
-			rows = saved || [];
-			if (rows.length === 0) {
+		dbGet(STORE_MAPPINGS, found.key).then(function (saved) {
+			found.rows = saved || [];
+			if (found.rows.length === 0) {
 				openMapping();
 				return null;
 			}
-			return ensurePermission(rows).then(function () {
+			return ensurePermission(found.rows).then(function () {
 				statusEl.textContent = "로컬 파일과 비교하는 중...";
-				return dbGet(STORE_APPLIED, key);
+				return dbGet(STORE_APPLIED, found.key);
 			}).then(function (record) {
-				applied = record || {};
-				return DstoneAi.api("GET", DstoneAi.executionUrl(executionId, "/deliverable?content=true"));
+				found.applied = record || {};
+				return DstoneAi.api("GET", DstoneAi.executionUrl(found.executionId, "/deliverable?content=true"));
 			}).then(function (data) {
 				if (!data.available) {
 					throw new Error(data.reason);
 				}
-				return buildPlan(data, rows, applied).then(function (items) {
-					items.forEach(function (item) {
-						item.selected = STATES[item.state].checked;
-						if (!item.deletion) {
-							item.bytes = fromBase64(item.source.content);
-						}
-					});
-					statusEl.textContent = "";
-					showPlan(items, key, applied);
+				found.data = data;
+				return onReady(found);
+			}).then(function () { statusEl.textContent = ""; });
+		}).catch(function (err) { statusEl.textContent = failText + ": " + (err.message || err); });
+	}
+
+	function openApply() {
+		withLocal("반영하지 못했습니다", function (found) {
+			return buildPlan(found.data, found.rows, found.applied).then(function (items) {
+				items.forEach(function (item) {
+					item.selected = STATES[item.state].checked;
+					if (!item.deletion) {
+						item.bytes = fromBase64(item.source.content);
+					}
 				});
+				showPlan(items, found.key, found.applied);
 			});
-		}).catch(function (err) { statusEl.textContent = "반영하지 못했습니다: " + (err.message || err); });
+		});
+	}
+
+	/* ---------- 로컬에서 고친 것 올리기 ---------- */
+
+	function openUpload() {
+		withLocal("올리지 못했습니다", function (found) {
+			return buildUploadPlan(found.data, found.rows, found.applied).then(function (items) {
+				items.forEach(function (item) { item.selected = UPLOAD_STATES[item.state].checked; });
+				showUpload(items, found);
+			});
+		});
+	}
+
+	function showUpload(items, found) {
+		openModal("로컬에서 고친 것 올리기 — " + found.key);
+		var ready = items.some(function (item) { return UPLOAD_STATES[item.state].selectable; });
+		modalBody.appendChild(element("p", "wa-dl-help", ready
+			? "체크한 파일의 내 PC 내용이 서버의 개발 결과를 덮어씁니다. 다음 개발은 올린 내용에서 이어집니다."
+			: "내 PC에서 고친 파일이 없습니다. 다른 파일을 고쳤거나 파일을 지웠다면 의견에 적어 주세요."));
+		if (countOf(items, "both") > 0) {
+			modalBody.appendChild(element("p", "wa-dl-warning",
+				"'서버와 내 PC가 다름'은 이 브라우저로 반영한 기록이 없거나, 반영한 뒤 서버도 바뀐 파일입니다. 내 PC 것이 맞을 때만 체크하세요."));
+		}
+		var run = button("", function () {
+			var chosen = items.filter(function (item) { return item.selected; });
+			busy = true;
+			run.disabled = cancel.disabled = true;
+			DstoneAi.api("POST", DstoneAi.executionUrl(found.executionId, "/deliverable/files"), { files: chosen.map(function (item) {
+				return { path: item.path, content: toBase64(item.local), hash: item.source.hash || null };
+			}) }).then(function (result) {
+				chosen.forEach(function (item) { found.applied[item.path] = item.localHash; });
+				// 기록을 남기지 못해도 올린 것은 그대로다. 다음 비교에서 사람에게 한 번 더 물을 뿐이다
+				return dbPut(STORE_APPLIED, found.key, found.applied).catch(function () { return null; }).then(function () { return result.saved; });
+			}).then(function (saved) {
+				busy = false;
+				closeModal();
+				statusEl.textContent = "파일 " + saved.length + "개를 올렸습니다. 이어서 결정을 보내 주세요.";
+				requestKey = null;
+				refresh();
+				if (uploaded) {
+					uploaded(saved);
+				}
+			}).catch(function (err) {
+				busy = false;
+				cancel.disabled = false;
+				run.disabled = false;
+				alert("올리지 못했습니다. 서버의 파일은 그대로입니다.\n" + err.message);
+			});
+		});
+		var cancel = button("취소", closeModal, true);
+		planTable(items, UPLOAD_STATES, Object.keys(UPLOAD_STATES), ["", "상태", "파일", "로컬 위치"], function (count) {
+			run.textContent = "선택한 " + count + "개 올리기";
+			run.disabled = count === 0;
+		});
+		modalFoot.appendChild(element("span", "wa-dl-spacer"));
+		modalFoot.appendChild(cancel);
+		modalFoot.appendChild(run);
 	}
 
 	function countOf(items, state) {
 		return items.filter(function (item) { return item.state === state; }).length;
+	}
+
+	// 비교 목록 표를 그린다. onCount(고른 수)는 그릴 때와 체크가 바뀔 때마다 부른다
+	function planTable(items, states, order, columns, onCount) {
+		var table = element("table", "wa-dl-table");
+		var head = table.insertRow();
+		columns.forEach(function (name) { head.appendChild(element("th", "", name)); });
+		function count() {
+			onCount(items.filter(function (item) { return item.selected; }).length);
+		}
+		order.forEach(function (state) {
+			items.filter(function (item) { return item.state === state; }).forEach(function (item) {
+				var tr = table.insertRow();
+				tr.className = "wa-dl-" + state;
+				var check = element("input");
+				check.type = "checkbox";
+				check.checked = item.selected;
+				check.disabled = !states[state].selectable;
+				check.setAttribute("aria-label", item.path);
+				check.addEventListener("change", function () {
+					item.selected = check.checked;
+					count();
+				});
+				tr.insertCell().appendChild(check);
+				tr.insertCell().textContent = states[state].label;
+				tr.insertCell().textContent = item.path;
+				tr.insertCell().textContent = item.error || item.target || "-";
+			});
+		});
+		modalBody.appendChild(table);
+		count();
 	}
 
 	function showPlan(items, key, applied) {
@@ -939,40 +1097,6 @@ var DstoneAiDeliverable = (function () {
 		var summary = Object.keys(STATES).filter(function (state) { return countOf(items, state) > 0; })
 			.map(function (state) { return STATES[state].label + " " + countOf(items, state); }).join(" · ");
 		modalBody.appendChild(element("p", "wa-dl-help", summary + " — 체크한 것만 반영합니다."));
-		var table = element("table", "wa-dl-table");
-		var head = table.insertRow();
-		["", "상태", "생성된 파일", "로컬 위치"].forEach(function (name) { head.appendChild(element("th", "", name)); });
-		// 사람이 판단할 것이 위에 오게 한다
-		var order = Object.keys(STATES);
-		var priority = ["conflict", "removeConflict", "missing", "error", "overlap", "unmapped", "remove", "update", "create", "same", "gone"];
-		order.sort(function (a, b) { return priority.indexOf(a) - priority.indexOf(b); });
-		var run;
-		function updateRun() {
-			var count = items.filter(function (item) { return item.selected; }).length;
-			run.textContent = "선택한 " + count + "개 반영";
-			run.disabled = count === 0;
-		}
-		order.forEach(function (state) {
-			items.filter(function (item) { return item.state === state; }).forEach(function (item) {
-				var tr = table.insertRow();
-				tr.className = "wa-dl-" + state;
-				var check = element("input");
-				check.type = "checkbox";
-				check.checked = item.selected;
-				check.disabled = !STATES[state].selectable;
-				check.setAttribute("aria-label", item.path);
-				check.addEventListener("change", function () {
-					item.selected = check.checked;
-					updateRun();
-				});
-				tr.insertCell().appendChild(check);
-				tr.insertCell().textContent = STATES[state].label;
-				tr.insertCell().textContent = item.path;
-				tr.insertCell().textContent = item.error || item.target || "-";
-			});
-		});
-		modalBody.appendChild(table);
-
 		var backupLabel = element("label", "wa-dl-backup");
 		var backup = element("input");
 		backup.type = "checkbox";
@@ -983,7 +1107,7 @@ var DstoneAiDeliverable = (function () {
 		modalFoot.appendChild(element("span", "wa-dl-spacer"));
 		var cancel = button("취소", closeModal, true);
 		modalFoot.appendChild(cancel);
-		run = button("", function () {
+		var run = button("", function () {
 			busy = true;
 			run.disabled = cancel.disabled = true;
 			if (backup.checked) {
@@ -1007,7 +1131,10 @@ var DstoneAiDeliverable = (function () {
 			});
 		});
 		modalFoot.appendChild(run);
-		updateRun();
+		planTable(items, STATES, APPLY_ORDER, ["", "상태", "생성된 파일", "로컬 위치"], function (count) {
+			run.textContent = "선택한 " + count + "개 반영";
+			run.disabled = count === 0;
+		});
 	}
 
 	function showReport(items, report) {
@@ -1037,8 +1164,8 @@ var DstoneAiDeliverable = (function () {
 		// 시험에서 화면 없이 계산을 확인한다
 		logic: {
 			toLf: toLf, toCrlf: toCrlf, contentToWrite: contentToWrite, comparableHash: comparableHash, mapPath: mapPath,
-			classifyFile: classifyFile, classifyDeletion: classifyDeletion, groupsOf: groupsOf, mappingState: mappingState,
-			inspectFolder: inspectFolder, buildPlan: buildPlan, applyPlan: applyPlan, zipParts: zipParts
+			classifyFile: classifyFile, classifyDeletion: classifyDeletion, classifyUpload: classifyUpload, groupsOf: groupsOf, mappingState: mappingState,
+			inspectFolder: inspectFolder, buildPlan: buildPlan, buildUploadPlan: buildUploadPlan, toBase64: toBase64, applyPlan: applyPlan, zipParts: zipParts
 		}
 	};
 })();

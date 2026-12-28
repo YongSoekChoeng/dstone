@@ -24,8 +24,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var STAGE_TIPS = {
 		spec: "결정 칸의 리뷰 불통과 이유를 읽어 주세요. 이해가 어려우면 도우미에게 물어보세요.",
 		impact: "영향도 분석서에 바뀌는 화면·데이터가 빠짐없이 적혔는지 봐 주세요.",
-		design: "설계서가 요청한 내용을 모두 담았는지 봐 주세요. 승인하면 개발이 시작됩니다.",
-		develop: "컴파일·검증 결과의 경고를 보고, '개발 결과 받기'나 테스트 서버에서 직접 확인해 주세요."
+		design: "설계서가 요청한 내용을 모두 담았는지 봐 주세요. 승인하면 개발이 시작됩니다."
 	};
 	/** 결정을 보내면 흐름이 어떻게 가는지(엔진의 routeOutcomes.kind) */
 	var OUTCOME = {
@@ -36,6 +35,20 @@ document.addEventListener("DOMContentLoaded", function () {
 		FAIL: ["여기서 중지합니다", "sm-out-stop"],
 		STOP: ["여기서 종료합니다", "sm-out-stop"]
 	};
+	/** 개발 단계의 결정. sm-workflow의 아이템 확인과 개발완료 승인이 쓰는 이름과 같아야 합니다. 이름이 다르면 특별한 표시 없이 보통 결정 카드로 보입니다 */
+	var ITEM_OK_ROUTE = "확인됨, 다음으로";
+	var ITEM_FIX_ROUTE = "안 된 것 고치기";
+	var OWN_FIX_ROUTE = "직접 고쳤음, 다시 확인";
+	var KEEP_DESIGN_ROUTE = "지금 설계대로 계속";
+	var SERVER_ROUTE = "테스트 서버로 확인";
+	/** 아이템 확인의 안내 이름. 따로 그리거나 접어 두는 것만 적습니다. 여기 없는 이름은 모두 경고로 보입니다 */
+	var ITEM_NOTE = "이번 아이템";
+	var PROGRESS_NOTE = "진행";
+	var ORDER_NOTE = "직접 확인할 순서";
+	var TRACE_NOTE = "코드를 따라가 본 결과(실행해 본 것은 아닙니다)";
+	var FOLDED_NOTES = [TRACE_NOTE, "이번에 바뀐 파일", "개발하며 고친 것", "화면 빌드"];
+	/** 같은 아이템을 이만큼 고쳐도 안 끝나면 다른 길을 권합니다 */
+	var REPEAT_LIMIT = 2;
 	var DECISION_HEADING = /^(#{1,6})\s+.*결정\s*필요/;
 	/** 본 실행에서 답하지 않고 보낸 결정 필요 사항에 남기는 답. 다음 승인에서는 답한 항목으로 보인다 */
 	var DEFAULT_ANSWER = "(답하지 않음) 문서에 적힌 기본안(임시안)대로 진행합니다.";
@@ -60,6 +73,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	var assistSide = el("div", { "class": "sm-run-side" }, [assistBox]);
 	var splitBox = el("div", { "class": "sm-run-split" }, [todoBox, assistSide]);
 	var docsBox = el("div", {});
+	var deliverableSlot = el("div", {});   // '개발 결과 받기'의 평소 자리. 직접 확인하는 결정에서는 확인하기 안으로 옮긴다
+	var deliverableBox = null;
 	var historyBox = el("div", {});
 
 	var request, run, session, detail, files;
@@ -75,7 +90,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var fixGuide = {};             // 고치는 결정 안내 {chain, ends, decisions}
 	var advice = null;             // 의견을 읽고 추천한 결정 {text, decision, reason}
 	var timer = null;
-	var input = { choice: null, comment: "", answers: {} };
+	var input = { choice: null, comment: "", answers: {}, checks: {} };   // checks: 직접 확인한 결과 {확인할 순서: {ok, text}}
 	var assistView = null;         // 도우미의 지금 상태 {active, stage, canTalk, busy, messages: 이번 승인의 대화}
 	var choiceApi = null;          // 그려 둔 결정 영역의 손잡이 {submit}
 
@@ -107,10 +122,12 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		});
 		var deliverable = document.getElementById("wa-deliverable");
-		var guide = Sm.guide("run", ["꼭 할 일은 둘입니다. '이번에 볼 문서'를 읽고, 결정 하나를 골라 [결정 보내기]를 누릅니다.",
+		var guide = Sm.guide("run", ["꼭 할 일은 둘입니다. '확인하기'에 나온 문서나 개발 결과를 확인하고, 결정 하나를 골라 [결정 보내기]를 누릅니다.",
 				"결정 필요 사항에 답하기, 도우미 점검, 문서에 반영은 선택입니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해지고, 기본안이 없는 항목은 다음 단계에서 AI가 정합니다.",
 				"모르는 것은 오른쪽 도우미에게 물어보세요."], "'선택' 표시가 붙은 기능은 필요할 때만 쓰시면 됩니다. 도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
-			Sm.fill(app, [headBox, guide, splitBox, docsBox, deliverable, historyBox]);
+			deliverableBox = deliverable;
+			Sm.fill(deliverableSlot, deliverable);
+			Sm.fill(app, [headBox, guide, splitBox, docsBox, deliverableSlot, historyBox]);
 		return load();
 	}).catch(function (error) {
 		Sm.fill(app, el("div", { "class": "ai-panel" }, [el("p", { text: error.message }), el("a", { "class": "cs-btn", href: page, text: "목록으로" })]));
@@ -165,7 +182,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				decisions = null;
 				renderTodo();
 				renderHistory();
-				DstoneAiDeliverable.show(detail);
+				DstoneAiDeliverable.show(detail, { onUploaded: useOwnFix });
 				// 승인을 기다릴 때의 마지막 이력이 곧 이 승인에 도착한 때다
 				var rows = detail.history || [];
 				DstoneSmAssist.arrivedAt(detail.pendingApproval && rows.length ? rows[rows.length - 1].executedAt : null);
@@ -387,6 +404,10 @@ document.addEventListener("DOMContentLoaded", function () {
 	/* ============================== 지금 할 일 ============================== */
 
 	function renderTodo() {
+		// 할 일 상자를 다시 그리면 그 안에 옮겨 둔 '개발 결과 받기'도 빠지므로 먼저 평소 자리로 돌려놓는다
+		if (deliverableBox && deliverableBox.parentNode !== deliverableSlot) {
+			Sm.fill(deliverableSlot, deliverableBox);
+		}
 		if (detail.status === "WAITING_APPROVAL") {
 			Sm.fill(todoBox, approvalPanel());
 		} else if (isActive()) {
@@ -447,6 +468,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		var blocked = waitingFor(pending.approverRole);
 		var review = run.runType === "REVIEW";
+		var answersRequest = (pending.routes || []).indexOf(KEEP_DESIGN_ROUTE) >= 0;   // 개발자의 설계 수정 요청에 답하는 결정
 		var panel = el("div", { "class": "ai-panel sm-run-now" }, [
 			el("div", { "class": "sm-between" }, [el("h3", { text: stepName(pending.stepId).replace(/^\d+(-\d+)*-/, "") }),
 				el("span", { "class": "sm-tag sm-tag-warn", text: blocked ? "다른 담당자의 차례" : review ? "검토용 분석" : "내 결정이 필요합니다" })])]);
@@ -472,6 +494,16 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		// 확인하기: 무엇을 결정하는지, 열어 볼 문서, 경고
 		var check = [];
+		var item = !review && isItemCheck(pending);
+		if (item) {
+			check = check.concat(itemHead(pending));
+		}
+		if (editable && !review && handlesCode(pending) && deliverableBox) {
+			check.push(deliverableBox);
+		}
+		if (item) {
+			check.push(orderSection(pending, editable));
+		}
 		var primaryFiles = decisions ? decisions.primary.map(function (one) { return one.file; }) : [];
 		if (primaryFiles.length) {
 			check.push(el("div", { "class": "sm-check-docs" }, [el("span", { "class": "sm-muted", text: "이번에 볼 문서 " })]
@@ -512,7 +544,21 @@ document.addEventListener("DOMContentLoaded", function () {
 				return !found || !shown[found[1].trim()];
 			});
 		};
+		var missed = notAppliedItems();
 		notes = notes.filter(function (name) { return linesOf(name).length; });
+		if (item) {
+			// 따로 그린 것은 빼고, 문제가 아닌 것은 접어 둔다. '맞지 않음'이 있는 검토 결과는 경고로 남긴다
+			var quiet = notes.filter(function (name) {
+				return FOLDED_NOTES.indexOf(name) >= 0 && !(name === TRACE_NOTE && traceProblems() > 0);
+			});
+			notes = notes.filter(function (name) {
+				return [ITEM_NOTE, PROGRESS_NOTE, ORDER_NOTE].indexOf(name) < 0 && quiet.indexOf(name) < 0
+					&& !(missed.length && name === "개발이 반영하지 않은 지시");
+			});
+			if (quiet.length) {
+				folded = quiet;
+			}
+		}
 		if (untested.length) {
 			check.push(untestedSection(pending, untested, editable));
 		}
@@ -525,11 +571,17 @@ document.addEventListener("DOMContentLoaded", function () {
 				}))]);
 			})));
 		}
+		if (item && folded.length) {
+			check.push(el("details", { "class": "sm-review-more" }, [el("summary", { text: "참고: " + folded.join(", ") })].concat(folded.map(function (name) {
+				return el("div", {}, [el("strong", { text: name }), el("ul", { "class": "sm-check-list" }, linesOf(name).map(function (line) {
+					return el("li", {}, [el("span", { "class": "sm-pre", text: line })]);
+				}))]);
+			}))));
+		}
 		if (deletions.length) {
-			check.push(el("div", { "class": "sm-warn" }, [el("strong", { text: "개발 결과를 반영하면 지워지는 파일 " + deletions.length + "개 (지우면 안 되는 파일이면 의견에 적어 재개발을 보내 주세요)" }),
+			check.push(el("div", { "class": "sm-warn" }, [el("strong", { text: "개발 결과를 반영하면 지워지는 파일 " + deletions.length + "개 (지우면 안 되는 파일이면 의견에 적어 고치는 결정을 보내 주세요)" }),
 				el("ul", {}, deletions.map(function (path) { return el("li", { text: path }); }))]));
 		}
-		var missed = notAppliedItems();
 		if (missed.length) {
 			check.unshift(el("div", { "class": "sm-warn", role: "alert" }, [el("strong", { text: "지난번 요청 가운데 반영하지 못한 것이 있습니다" }),
 				el("ul", {}, missed.map(function (line) { return el("li", { "class": "sm-pre", text: line }); }))]));
@@ -548,7 +600,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			check.push(el("p", { "class": "sm-muted", text: decisions ? "따로 짚을 경고는 없습니다. 아래 '문서'에서 만든 문서를 열어 볼 수 있습니다." : "확인할 것을 읽고 있습니다…" }));
 		}
 		var number = 0;
-		panel.appendChild(stepBlock(++number, "확인하기", "이번에 볼 문서를 열어 읽습니다.", check, "필수", "need", tipBox));
+		panel.appendChild(stepBlock(++number, "확인하기", item ? "코드를 내 PC에 받아 실행하고, 아래 순서대로 되는지 표시합니다." : handlesCode(pending) ? "코드를 내 PC에 받아 처음부터 끝까지 이어서 확인합니다." : answersRequest ? "개발자가 무엇을 고쳐 달라고 했는지 읽습니다." : "이번에 볼 문서를 열어 읽습니다.", check, "필수", "need", answersRequest ? null : tipBox));
 		// 답하기: 안 해도 기본안대로 진행되는 선택이다. 결정 필요 사항이 하나도 없으면 블록을 그리지 않는다
 		var heldCount = 0;
 		var hasItems = !decisions || decisions.primary.concat(decisions.others).some(function (one) { return one.items.length > 0; });
@@ -573,6 +625,189 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		}
 		return panel;
+	}
+
+	/* ---------- 아이템 확인 ---------- */
+
+	/** 개발한 아이템을 하나씩 확인하는 승인인지 */
+	function isItemCheck(pending) {
+		return (pending.routes || []).indexOf(ITEM_OK_ROUTE) >= 0;
+	}
+
+	/** 개발한 코드를 내 PC에서 확인하고 고쳐 올릴 수 있는 승인인지 */
+	function handlesCode(pending) {
+		return (pending.routes || []).indexOf(OWN_FIX_ROUTE) >= 0;
+	}
+
+	function stateOf(name) {
+		return (detail.context && detail.context.state || {})[name] || null;
+	}
+
+	function countIn(value) {
+		return Array.isArray(value) ? value.length : value ? 1 : 0;
+	}
+
+	function traceProblems() {
+		var review = stateOf("changeReview");
+		return review ? Number(review.notFixed) || 0 : 0;
+	}
+
+	/** 이번 아이템의 이름과 진행 막대, 기계가 확인한 결과 */
+	function itemHead(pending) {
+		var batch = stateOf("devBatch") || {};
+		var total = Number(batch.total) || 0;
+		var done = Number(batch.done) || 0;
+		var now = countIn(batch.ids);
+		var nodes = [];
+		if (total) {
+			nodes.push(el("div", { "class": "sm-item-progress", role: "img", "aria-label": "아이템 " + total + "개 가운데 " + done + "개 끝남, 지금 " + now + "개 확인 중" }, [
+				el("span", { "class": "sm-item-bar" }, [el("i", { "class": "sm-item-done", style: "width:" + (done / total * 100) + "%" }),
+					el("i", { "class": "sm-item-now", style: "width:" + (now / total * 100) + "%" })]),
+				el("span", { "class": "sm-muted", text: "아이템 " + total + "개 가운데 " + done + "개 끝남 · 지금 " + now + "개 확인" })]));
+		}
+		(pending.notes[ITEM_NOTE] || []).forEach(function (title) { nodes.push(el("div", { "class": "sm-item-title", text: title })); });
+
+		var trace = stateOf("changeReview");
+		var sources = stateOf("sourceCheck");
+		var sql = stateOf("sqlNameCheck");
+		/** 결과가 있으면 문제 수로 통과를 가리고, 없으면 확인하지 못한 것이다 */
+		function result(name, found, problems) {
+			return el("span", { "class": "sm-tag sm-tag-" + (!found ? "off" : problems ? "bad" : "ok"),
+				text: name + " " + (!found ? "확인 못 함" : problems ? "문제 있음" : "통과") });
+		}
+		nodes.push(el("div", { "class": "sm-item-auto" }, [el("span", { "class": "sm-muted", text: "자동으로 확인한 것" }),
+			result("컴파일", stateOf("compileError") || stateOf("buildResult"), countIn(stateOf("compileError"))),
+			result("형식", sources, sources ? countIn(sources.problems) : 0),
+			sql && sql.route === "none" ? el("span", { "class": "sm-tag sm-tag-off", text: "SQL 이름: " + String(sql.message || "확인할 것 없음").slice(0, 80) })
+				: result("SQL 이름", sql, sql ? countIn(sql.problems) : 0),
+			result("코드 따라가 보기", trace, traceProblems()),
+			el("span", { "class": "sm-muted", text: "실행해 본 것은 아닙니다" })]));
+		var tries = repeatedFixes(pending);
+		if (tries >= REPEAT_LIMIT) {
+			nodes.push(el("div", { "class": "sm-warn", role: "status", text: "이 아이템을 " + tries + "번 고쳤습니다. 이번에도 안 되면 같은 결정을 되풀이하기보다, 내 PC에서 직접 고쳐 ["
+				+ OWN_FIX_ROUTE + "]으로 보내거나 [설계 수정 요청]으로 설계자에게 알려 주세요." }));
+		}
+		return nodes;
+	}
+
+	/** 이 승인에서 잇달아 보낸 [안 된 것 고치기]의 수. 다른 결정을 보내면 다시 셉니다 */
+	function repeatedFixes(pending) {
+		var own = String(pending.stepId).replace(/\[.*$/, "");
+		var count = 0;
+		(detail.history || []).forEach(function (row) {
+			if (row.stepType !== "APPROVAL") {
+				return;
+			}
+			var decided = String(row.stepId).replace(/\[.*$/, "") === own ? parseDecision(row.outputSummary) : null;
+			count = decided && decided.decision === ITEM_FIX_ROUTE ? count + 1 : 0;
+		});
+		return count;
+	}
+
+	function orderLines(pending) {
+		return pending && isItemCheck(pending) ? pending.notes[ORDER_NOTE] || [] : [];
+	}
+
+	/** 직접 확인할 순서마다 [됨], [안 됨]을 표시합니다. 안 되면 무엇이 보였는지 적고, 적은 것은 의견과 함께 전달됩니다 */
+	function orderSection(pending, editable) {
+		var lines = orderLines(pending);
+		if (!lines.length) {
+			return el("p", { "class": "sm-muted", text: "이번에는 확인할 순서를 만들지 못했습니다. 위 아이템의 내용대로 되는지 직접 확인해 주세요." });
+		}
+		return el("section", { "class": "sm-order", "aria-label": ORDER_NOTE }, [el("h4", { text: ORDER_NOTE }),
+			el("ol", {}, lines.map(function (line) { return orderRow(line, editable); }))]);
+	}
+
+	function orderRow(line, editable) {
+		if (!editable) {
+			return el("li", {}, [el("span", { "class": "sm-pre", text: line })]);
+		}
+		var area = el("textarea", { rows: 2, "aria-label": "무엇이 보였는지", placeholder: "무엇이 보였나요? 오류 메시지가 있으면 그대로 붙여 주세요.",
+			oninput: function () {
+				input.checks[line].text = area.value;
+				changed();
+			} });
+		var yes = button("됨", function () { mark(true); }, "plain");
+		var no = button("안 됨", function () { mark(false); }, "plain");
+		var row = el("li", {}, [el("div", { "class": "sm-order-line" }, [el("span", { "class": "sm-pre", text: line }),
+			el("span", { "class": "sm-order-marks" }, [yes, no])]), area]);
+		function changed() {
+			keepInput();
+			if (choiceApi) {
+				choiceApi.redraw();
+			}
+			updateSendBar();
+		}
+		function paint() {
+			var one = input.checks[line];
+			row.className = !one ? "" : one.ok ? "sm-order-ok" : "sm-order-bad";
+			yes.setAttribute("aria-pressed", String(!!one && one.ok));
+			no.setAttribute("aria-pressed", String(!!one && !one.ok));
+			area.hidden = !one || one.ok;
+			area.value = one ? one.text : "";
+		}
+		function mark(ok) {
+			var before = input.checks[line];
+			// 같은 단추를 한 번 더 누르면 표시를 지운다
+			if (before && before.ok === ok) {
+				delete input.checks[line];
+			} else {
+				input.checks[line] = { ok: ok, text: before ? before.text : "" };
+			}
+			paint();
+			changed();
+			if (!area.hidden) {
+				area.focus();
+			}
+		}
+		paint();
+		return row;
+	}
+
+	/** 직접 확인한 결과를 {ok, bad, left}로 셉니다 */
+	function orderCounts(pending) {
+		var counts = { ok: 0, bad: 0, left: 0 };
+		orderLines(pending).forEach(function (line) {
+			var one = input.checks[line];
+			counts[!one ? "left" : one.ok ? "ok" : "bad"]++;
+		});
+		return counts;
+	}
+
+	/** 안 된 것이 있을 때만 의견에 붙일 글. 된 것도 적어 잘 되는 것을 건드리지 않게 합니다 */
+	function orderComment() {
+		var pending = detail.pendingApproval;
+		if (!orderCounts(pending).bad) {
+			return "";
+		}
+		var bad = [];
+		var ok = [];
+		orderLines(pending).forEach(function (line) {
+			var one = input.checks[line];
+			if (one && one.ok) {
+				ok.push("- " + line);
+			} else if (one) {
+				bad.push("- " + line + "\n  실제로 보인 것: " + (one.text.trim() || "(적지 않음)"));
+			}
+		});
+		return ["[직접 확인해 안 된 것]"].concat(bad, ok.length ? ["[직접 확인해 된 것 - 그대로 둘 것]"].concat(ok) : []).join("\n");
+	}
+
+	/** 표시한 것으로 고를 결정. 모두 됨이면 다음으로, 안 된 것이 있으면 고치기. 아직이면 빈 글 */
+	function suggestedRoute(pending) {
+		var counts = orderCounts(pending);
+		return counts.bad ? ITEM_FIX_ROUTE : counts.ok && !counts.left ? ITEM_OK_ROUTE : "";
+	}
+
+	/** 로컬에서 고친 것을 올린 뒤: 맞는 결정을 골라 둡니다. 보내는 것은 사람입니다 */
+	function useOwnFix() {
+		var pending = detail.pendingApproval;
+		if (pending && (pending.routes || []).indexOf(OWN_FIX_ROUTE) >= 0) {
+			input.choice = OWN_FIX_ROUTE;
+			keepInput();
+			renderTodo();
+			Sm.toast("올렸습니다. [" + OWN_FIX_ROUTE + "]을 골라 두었으니 [결정 보내기]를 눌러 주세요.");
+		}
 	}
 
 	/* ---------- 확인하지 못한 것 ---------- */
@@ -628,22 +863,22 @@ document.addEventListener("DOMContentLoaded", function () {
 		});
 		var actions = [];
 		var route = (pending.routes || []).filter(function (one) {
-			return /재개발/.test(one) && /서버 검증/.test(one) && hiddenRoutes(pending).indexOf(one) < 0;
+			return one === SERVER_ROUTE && hiddenRoutes(pending).indexOf(one) < 0;
 		})[0];
 		if (editable && route) {
 			actions.push(button("AI에게 확인 맡기기", function () { askToVerify(route, groups); }, "optional"));
-			actions.push(el("span", { "class": "sm-muted", text: "직접 확인하기 어려울 때. 재개발 한 번만큼 시간이 걸립니다." }));
+			actions.push(el("span", { "class": "sm-muted", text: "직접 확인하기 어려울 때. 보통 수십 분이 걸립니다." }));
 		}
-		var adminOnly = editable && !route && hiddenRoutes(pending).some(function (one) { return /재개발/.test(one) && /서버 검증/.test(one); });
+		var adminOnly = editable && !route && hiddenRoutes(pending).indexOf(SERVER_ROUTE) >= 0;
 		return el("section", { "class": "sm-untested", "aria-label": "아직 확인하지 못한 것" }, [
 			el("h4", { text: "아직 확인하지 못한 것 " + groups.length + "가지" }),
 			el("p", { "class": "sm-muted", text: "코드가 틀렸다는 뜻이 아닙니다. 아래 이유로 실제로 돌려 보지 못했습니다. 확인하지 않고 완료하면 이 기능이 되는지 모르는 채로 끝납니다." })]
 			.concat(cards, [el("p", { "class": "sm-untested-how", text: "'개발 결과 받기'의 [로컬에 반영]이나 ZIP으로 받아 내 PC에서 확인해 주세요."
-				+ (adminOnly ? " AI에게 대신 돌려 보게 하려면 관리자에게 '재개발(서버 검증)'을 요청하면 됩니다." : "") })],
+				+ (adminOnly ? " AI에게 대신 돌려 보게 하려면 관리자에게 '" + SERVER_ROUTE + "'을 요청하면 됩니다." : "") })],
 				actions.length ? [el("div", { "class": "sm-actions" }, actions)] : []));
 	}
 
-	/** 못 해 본 기준을 의견에 담아 '재개발(서버 검증)'으로 보냅니다. 보내기 전에 늘 있는 확인 창이 한 번 뜹니다 */
+	/** 못 해 본 기준을 의견에 담아 '테스트 서버로 확인'으로 보냅니다. 보내기 전에 늘 있는 확인 창이 한 번 뜹니다 */
 	function askToVerify(route, groups) {
 		if (!choiceApi) {
 			Sm.toast("잠시 뒤에 다시 눌러 주세요.");
@@ -1226,6 +1461,9 @@ document.addEventListener("DOMContentLoaded", function () {
 				});
 			}
 		});
+		if (orderComment()) {
+			lines.push((lines.length ? "\n" : "") + orderComment());
+		}
 		if (input.comment.trim()) {
 			lines.push((lines.length ? "\n[의견]\n" : "") + input.comment.trim());
 		}
@@ -1259,7 +1497,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/** 결정 카드 아래에 둔다. 다시 작업시키는 결정이면 무엇을 고칠지 적도록 눈에 띄게 한다 */
 	function commentSection(outcome, receiver, label) {
-		var rework = outcome && (outcome.kind === "LOOP" || outcome.kind === "BACK");
+		var rework = outcome && needsReason(input.choice, outcome);
 		var comment = el("textarea", { rows: 4, id: "sm-comment", value: input.comment,
 			placeholder: rework ? "무엇을 고칠지 적어 주세요. " + (receiver ? receiver + "이(가) " : "") + "이 의견을 그대로 받아 다시 작업합니다."
 				: "그 밖에 전할 의견. 동작하지 않는 문제라면 재현 순서와 오류 메시지를 함께 적어 주십시오.",
@@ -1290,6 +1528,16 @@ document.addEventListener("DOMContentLoaded", function () {
 		return { kind: stops ? "STOP" : receiver === "끝(END)" ? "END" : "FORWARD", aiSteps: [] };
 	}
 
+	/**
+	 * AI에게 다시 작업시키는 결정이라 무엇을 고칠지 적어야 하는지.
+	 * 아이템을 하나씩 도는 승인에서는 다음 아이템으로 넘어가는 결정도 같은 승인으로 돌아오므로, 흐름만 보지 않고 고치는 결정(fixGuide)인지도 봅니다
+	 */
+	function needsReason(route, outcome) {
+		var loops = outcome.kind === "LOOP" || outcome.kind === "BACK";
+		var pending = detail.pendingApproval;
+		return loops && (!pending || !handlesCode(pending) || (route !== OWN_FIX_ROUTE && !!(fixGuide.decisions || {})[route]));
+	}
+
 	/** 그 결정을 보내면 작업이 여기서 끝나는지 */
 	function isStopOutcome(outcome) {
 		return outcome.kind === "STOP" || outcome.kind === "FAIL";
@@ -1313,9 +1561,23 @@ document.addEventListener("DOMContentLoaded", function () {
 		return "보통 약 " + outcome.typicalMinutes + "분" + (outcome.longMinutes ? ", 오래 걸리면 약 " + outcome.longMinutes + "분" : "") + " 걸렸습니다";
 	}
 
+	/** 결정을 보내면 어떻게 되는지 한마디와 색. 아이템 확인은 어느 결정이든 같은 승인으로 돌아와 흐름만으로는 가를 수 없어 이름으로 봅니다 */
+	function outcomeInfo(outcome, route) {
+		if (route === ITEM_OK_ROUTE) {
+			return [(stateOf("devBatch") || {}).last ? "마지막 아이템입니다. 전체를 점검하고 개발완료 승인으로 갑니다" : "다음 아이템을 개발합니다", "sm-out-go"];
+		}
+		if (route === KEEP_DESIGN_ROUTE) {
+			return ["개발을 이어 갑니다", "sm-out-go"];
+		}
+		if (route === OWN_FIX_ROUTE) {
+			return ["개발은 하지 않고 확인만 다시 한 뒤 이 결정으로 돌아옵니다", "sm-out-loop"];
+		}
+		return OUTCOME[outcome.kind] || OUTCOME.FORWARD;
+	}
+
 	/** 결정 카드 안의 "보내면 이렇게 갑니다" 줄들 */
-	function outcomeLines(outcome) {
-		var info = OUTCOME[outcome.kind] || OUTCOME.FORWARD;
+	function outcomeLines(outcome, route) {
+		var info = outcomeInfo(outcome, route);
 		var lines = [el("span", { "class": "sm-out " + info[1], text: info[0] })];
 		if (aiWorkText(outcome)) {
 			lines.push(el("span", { text: aiWorkText(outcome) }));
@@ -1341,6 +1603,10 @@ document.addEventListener("DOMContentLoaded", function () {
 		var parts = [];
 		if (total) {
 			parts.push("답 " + answeredNow() + "/" + total);
+		}
+		var counts = orderCounts(detail.pendingApproval);
+		if (counts.ok + counts.bad + counts.left) {
+			parts.push("됨 " + counts.ok + " · 안 됨 " + counts.bad + (counts.left ? " · 표시 전 " + counts.left : ""));
 		}
 		parts.push(input.comment.trim() ? "의견 있음" : "의견 없음");
 		parts.push(sendBar.routes.indexOf(input.choice) >= 0 ? "결정: " + input.choice : "결정을 하나 골라 주세요");
@@ -1431,7 +1697,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			var outcome = outcomeOf(pending, route);
 			var stop = isStopOutcome(outcome);
 			var fix = fixes[route];
-			var recommended = advice && advice.decision === route;
+			var marked = suggestedRoute(pending);
+			var recommended = marked ? marked === route : advice && advice.decision === route;
 			var radio = el("input", { type: "radio", name: "sm-choice", checked: input.choice === route, onchange: function () {
 				input.choice = route;
 				keepInput();
@@ -1446,18 +1713,19 @@ document.addEventListener("DOMContentLoaded", function () {
 					el("span", { text: fix.title }),
 					hints[route] ? el("span", { "class": "sm-muted", text: hints[route] }) : null,
 					chips(route),
-					recommended && advice.reason ? el("span", { "class": "sm-advice", text: advice.reason }) : null];
+					recommended && !marked && advice.reason ? el("span", { "class": "sm-advice", text: advice.reason }) : null];
 			} else {
-				body = [el("b", {}, [route + " ", tip(route, outcome)]),
+				body = [el("b", {}, [route + " ", recommended ? el("span", { "class": "sm-tag sm-tag-warn", text: "추천" }) : null, tip(route, outcome)]),
 					el("span", { "class": "sm-muted", text: hints[route] || (stop ? "작업을 여기서 끝냅니다." : outcome.kind === "END" ? "작업을 마칩니다." : "") }),
-					el("span", { "class": "sm-path" }, outcomeLines(outcome))];
+					el("span", { "class": "sm-path" }, outcomeLines(outcome, route))];
 			}
 			return el("label", { "class": "sm-choice" + (stop ? " sm-choice-stop" : "") + (recommended ? " sm-choice-rec" : ""), "data-route": route }, [radio, el("span", { "class": "sm-choice-body" }, body)]);
 		}
 		var stops = routes.filter(function (route) { return isStopOutcome(outcomeOf(pending, route)); });
 		var fixRoutes = routes.filter(function (route) { return stops.indexOf(route) < 0 && startOf(route) >= 0; });
-		// 앞 문서부터 고치는 결정을 위에 둡니다
-		fixRoutes.sort(function (a, b) { return startOf(a) - startOf(b); });
+		// 앞 문서부터 고치는 결정을 위에 둡니다. 개발한 코드를 확인할 때는 코드를 고치는 결정이 먼저입니다
+		var forward = handlesCode(pending) ? -1 : 1;
+		fixRoutes.sort(function (a, b) { return forward * (startOf(a) - startOf(b)); });
 		var proceeds = routes.filter(function (route) { return stops.indexOf(route) < 0 && fixRoutes.indexOf(route) < 0; });
 		var list = el("div", { "class": "sm-choice-list", role: "radiogroup", "aria-label": "결정" });
 		function group(title, members) {
@@ -1557,10 +1825,10 @@ document.addEventListener("DOMContentLoaded", function () {
 				Sm.toast("기본안대로 두는 답은 문서에 이미 적혀 있어 고칠 것이 없습니다. 다 보았으면 [검토 화면으로 돌아가기]를 눌러 주십시오.");
 				return;
 			}
-			var info = OUTCOME[outcome.kind] || OUTCOME.FORWARD;
+			var info = outcomeInfo(outcome, choice);
 			var lines = [el("p", {}, [el("b", { text: "'" + choice + "'" }), "(으)로 보냅니다. " + info[0] + "."])];
 			if (!stop) {
-				lines.push(el("div", { "class": "sm-path" }, outcomeLines(outcome).slice(1)));
+				lines.push(el("div", { "class": "sm-path" }, outcomeLines(outcome, choice).slice(1)));
 			}
 			if (left) {
 				var names = leftItems.slice(0, 5).map(function (one) { return itemTitle(one.item).slice(0, 80); });
@@ -1574,7 +1842,10 @@ document.addEventListener("DOMContentLoaded", function () {
 					el("ul", {}, names.map(function (name) { return el("li", { text: name }); })
 						.concat(left > names.length ? [el("li", { text: "외 " + (left - names.length) + "건" })] : []))]));
 			}
-			if (!body && (outcome.kind === "LOOP" || outcome.kind === "BACK")) {
+			if (choice === ITEM_OK_ROUTE && orderCounts(pending).bad) {
+				lines.push(el("div", { "class": "sm-warn", text: "안 됨으로 표시한 것이 " + orderCounts(pending).bad + "건 있습니다. 이대로 보내면 고치지 않고 완료로 적습니다." }));
+			}
+			if (!body && needsReason(choice, outcome)) {
 				lines.push(el("div", { "class": "sm-warn", text: "의견이 비어 있습니다. 무엇을 고칠지 모른 채 다시 작업합니다." }));
 			}
 			if (nothingToRevise() && startOf(choice) >= 0) {
@@ -1622,8 +1893,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			});
 		}
 
-		// 확인하지 못한 기준 카드의 [AI에게 확인 맡기기]가 쓴다
-		choiceApi = { submit: submit };
+		// 확인하지 못한 기준 카드의 [AI에게 확인 맡기기]와 확인할 순서의 [됨]·[안 됨]이 쓴다
+		choiceApi = { submit: submit, redraw: drawCards };
 
 		var note = hidden.length ? el("p", { "class": "sm-muted", text: "[" + hidden.join("], [") + "]은 관리자만 보낼 수 있습니다. 필요하면 관리자에게 요청해 주세요." }) : null;
 		setTimeout(updateSendBar, 0);
@@ -1668,6 +1939,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			saved = null;
 		}
 		input = saved || { choice: null, comment: "", answers: {} };
+		input.checks = input.checks || {};
 		// 결정은 되살리지 않는다. 전에 눌러 둔 것이 골라져 있으면 모르고 보낼 수 있어, 화면을 열 때마다 직접 고르게 한다
 		input.choice = null;
 	}

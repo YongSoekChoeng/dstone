@@ -28,7 +28,7 @@ import net.dstone.ai.common.consts.StepType;
  *       notes:                             # 승인 화면에 보일 앞 step의 답(글 또는 목록). 비어 있으면 보이지 않는다
  *         확인하지 못한 것: ${state.develop.unresolved:}
  *       requires:                          # 설정이 켜져 있을 때만 보일 결정(결정 이름 → application.yml 설정 키)
- *         승인(서버 검증): dstone.ai.tool.test-server.enabled
+ *         테스트 서버로 확인: dstone.ai.tool.test-server.enabled
  *       deliverable:                       # 실행 관리 화면에서 내려받거나 로컬 폴더에 반영할 파일
  *         dir: ${input}/output             # 새로 만들거나 고친 파일(원본 루트 기준 상대경로 그대로)
  *         deleteList: ${input}/output/_delete-files.txt
@@ -100,8 +100,9 @@ public record ApprovalStepDefinition(
 	 * @param baseDir     원본 폴더입니다. 로컬 파일이 원본과 같은지 비교할 때 씁니다.
 	 * @param documentDir 이 폴더 바로 아래의 md 파일을 ZIP에 함께 담습니다.
 	 * @param key         화면이 로컬 폴더 맵핑을 저장할 때 쓰는 이름입니다(예: 프로젝트 id). 비면 Workflow id를 씁니다.
+	 * @param watch       결과 폴더에 아직 없어도 사람이 로컬에서 고쳤는지 함께 볼 파일(원본 루트 기준 상대경로)의 목록입니다. 고친 것이 있으면 화면에서 결과 폴더로 올릴 수 있습니다.
 	 */
-	public record Deliverable(String dir, String deleteList, String baseDir, String documentDir, String key) {
+	public record Deliverable(String dir, String deleteList, String baseDir, String documentDir, String key, String watch) {
 
 		/** 표현식을 한꺼번에 읽거나 검사할 수 있게 적은 값만 이름 → 표현식으로 돌려줍니다. */
 		public Map<String, String> templates() {
@@ -111,6 +112,7 @@ public record ApprovalStepDefinition(
 			putIfPresent(all, "baseDir", this.baseDir);
 			putIfPresent(all, "documentDir", this.documentDir);
 			putIfPresent(all, "key", this.key);
+			putIfPresent(all, "watch", this.watch);
 			return all;
 		}
 

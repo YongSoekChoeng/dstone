@@ -58,6 +58,11 @@ import net.dstone.common.utils.ConvertUtil;
  * 버린 빈 답·맴돈 라운드의 요청(메시지와 옵션)은 "-SILENT-request.json"·"-RUNAWAY-request.json"으로 같은 폴더에 남겨,
  * 실제 실행 없이 같은 요청을 다시 보내 비교할 수 있게 합니다. 머리말·키는 넣지 않습니다.
  *
+ * 인자를 쓰다 잘린 Tool 호출은 실행하지 않습니다(2026-12-28):
+ * 원래 상한에서도 Tool 호출을 쓰다 한도에 걸리면 마지막 호출의 인자가 중간에 끊겨 있습니다. 그대로 실행하면 깨진 인자로 실패하거나,
+ * 끊긴 데까지만 파일에 쓰일 수 있습니다. 그래서 그 라운드를 버리고 "나눠서 부르라"는 안내를 붙여 다시 부르고(Agent 호출에 최대 2번),
+ * 그래도 잘리면 Tool 호출을 뺀 응답을 넘겨 AgentExecutor가 출력 한도 실패로 끝내게 합니다.
+ *
  * 작은 상한부터 써 보기(model.softMaxTokens, 2026-12-10):
  * Agent에 softMaxTokens가 있으면 라운드를 그 상한으로 부릅니다. 그 상한에 걸리면(LENGTH) 그 라운드는 버리고
  * 원래 상한(model.maxTokens, 없으면 provider 설정)으로 다시 부릅니다.
@@ -158,6 +163,13 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	/** 맴돈 라운드에 안내를 붙여 다시 부르는 최대 횟수(Agent 호출 한 번에) */
 	static final int MAX_RUNAWAY_RETRIES = 3;
 
+	/** Tool 인자를 쓰다 잘린 라운드를 다시 부르는 최대 횟수(Agent 호출 한 번에) */
+	static final int MAX_CUT_CALL_RETRIES = 2;
+
+	/** Tool 인자를 쓰다 잘렸을 때 붙이는 엔진 안내입니다. */
+	static final String CUT_CALL_NOTE = "[엔진 안내] 바로 앞 응답은 Tool 호출의 인자를 쓰다가 출력 한도에 걸려 끊겼고, 그 호출은 하나도 실행되지 않았습니다. "
+		+ "한 번에 쓰는 양을 줄이십시오. 긴 내용은 여러 번의 호출로 나누고, 한 응답에서 부르는 Tool 수도 줄이십시오.";
+
 	/** 되풀이한 라운드를 다시 부를 때의 온도입니다. */
 	static final Double LOOP_BREAK_TEMPERATURE = Double.valueOf(1.0);
 
@@ -186,6 +198,9 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 
 	/** 맴돈 라운드에 안내를 붙여 다시 부른 횟수 */
 	private int runawayRetries;
+
+	/** Tool 인자를 쓰다 잘려 다시 부른 횟수 */
+	private int cutCallRetries;
 
 	/** 이 Agent 호출에서 되풀이를 본 적이 있는가. 참이면 남은 라운드도 온도를 올려 부릅니다 */
 	private boolean looped;
@@ -265,7 +280,31 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 			String tail = text.length() <= REASONING_TAIL_CHARS ? text : "… " + text.substring(text.length() - REASONING_TAIL_CHARS);
 			response = this.send(callAdvisorChain, withNote(chatClientRequest, PROSE_NOTE, "바로 앞 응답(참고)", tail));
 		}
+		return this.withoutCutCalls(chatClientRequest, callAdvisorChain, response);
+	}
+
+	/** 인자가 잘린 Tool 호출이 든 응답이면 버리고 다시 부릅니다. 끝내 잘리면 Tool 호출을 뺀 응답을 돌려줍니다. */
+	private ChatClientResponse withoutCutCalls(ChatClientRequest request, CallAdvisorChain chain, ChatClientResponse received) {
+		ChatClientResponse response = received;
+		while (isCutToolCall(response == null ? null : response.chatResponse())) {
+			this.discard();
+			if (this.cutCallRetries >= MAX_CUT_CALL_RETRIES) {
+				LOGGER.warn("dstone-ai-engine agent: agent[" + this.agentId + "] Tool 인자가 거듭 잘려 실행하지 않고 끝냅니다");
+				ChatResponse cut = response.chatResponse();
+				ChatResponse stripped = new ChatResponse(List.of(new Generation(AssistantMessage.builder().content("").build(), cut.getResult().getMetadata())), cut.getMetadata());
+				return response.mutate().chatResponse(stripped).build();
+			}
+			this.cutCallRetries++;
+			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] Tool 인자를 쓰다 잘린 라운드를 버리고 다시 부릅니다("
+				+ this.cutCallRetries + "/" + MAX_CUT_CALL_RETRIES + ")");
+			response = this.send(chain, withNote(request, CUT_CALL_NOTE, null, null));
+		}
 		return response;
+	}
+
+	/** 출력 한도에 걸렸는데(LENGTH) Tool 호출이 들어 있는 응답인가. 마지막 호출의 인자가 끊겨 있습니다. */
+	static boolean isCutToolCall(ChatResponse response) {
+		return isLength(response) && response.getResult().getOutput() != null && response.getResult().getOutput().hasToolCalls();
 	}
 
 	/** 객체 모양의 JSON을 달라고 한 호출인데, 마지막 답이 중괄호 하나 없는 글인가 */

@@ -214,6 +214,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 | `ai-engine-finding-remediation-plan.md` | 검출 목록 일괄 조치 Workflow(2026-12-25, Opus 설계·점검 · Sonnet 구현, 1.2.0까지 완료, 실제 LLM 7회 DONE, 레시피는 Java·스크립트 언어). AI·Tool 경계 기준, 입력 두 겹(SARIF/고정 형식, 처음 보는 형식은 변환 규칙), step 54개, Tool 패키지 `net.dstone.ai.tools.remediation`, 작업 항목. 이어서 할 때 14·15장부터 |
 | `ai-engine-speed-tuning-plan.md` | 속도 개선 계획(2026-12-23, Opus 계획 · Sonnet 실행): 측정 근거(LLM 93%, 출력 토큰·라운드 수가 좌우, 입력 크기는 무관, 동작 검증 순차 구간), 단계별 작업과 사용자 결정 항목. 이어서 할 때 먼저 읽는다 |
 | `ai-engine-root-cause-1228.md` | sm-workflow 느림·폭주의 공통 원인 분석과 방안 A~D(2026-12-28, 분석만, 승인 대기): 검증 비용은 순서표 줄 판정이 PASS로 끝나느냐로 갈리고, 줄 FAIL의 절반 이상이 순서표 탓. 검증·순서표를 고치기 전에 먼저 읽는다 |
+| `ai-engine-dev-item-flow-plan.md` | sm-workflow 5.0.0(2026-12-28): 개발 아이템을 하나씩 개발하고 개발자가 로컬에서 확인하는 흐름. 테스트 서버 확인은 선택. SM 개발 구간·`WorkItemTool`·로컬 수정본 올리기를 고치기 전에 읽는다. 지난 버전의 이력은 `ai-engine-sm-workflow-history.md` |
 | `ai-engine-verify-loop-plan.md` | [튜닝-1226] 동작 검증 → 자동 수정 → 다시 검증 구간 개선 계획(2026-12-26, Opus 계획·구현): 전체 상한 300, 자동 수정 앞 FAIL 원인 가르기(설계대로인 FAIL은 사람에게), 다시 검증 범위를 엔진이 고르기, 같은 입력이면 지난 답 다시 쓰기(엔진 공통), 테스트 DB 행 잠금 상한. "튜닝-1226 이어서"는 0장 상태표부터 |
 
 현재 상태의 전체 설명은 `docs/05.dstone-ai-engine/12.definition-api-operations.html` (1부 개념·API 흐름, 2부 서브 모듈, 3부 정의 파일 레퍼런스·템플릿 10.4절, 4부 API·`application.yml`·운영). 구조를 처음 볼 때는 같은 폴더의 `00.index.html`(이해 가이드 00~14)부터.

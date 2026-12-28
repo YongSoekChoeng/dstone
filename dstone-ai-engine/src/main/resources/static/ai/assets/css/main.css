@@ -3757,11 +3757,14 @@ body.wd-full-on {
 .wa-dl-removeConflict td,
 .wa-dl-missing td,
 .wa-dl-error td,
-.wa-dl-overlap td {
+.wa-dl-overlap td,
+.wa-dl-both td {
 	background: #fef2f2;
 }
 
 .wa-dl-same td,
+.wa-dl-older td,
+.wa-dl-absent td,
 .wa-dl-gone td,
 .wa-dl-unmapped td {
 	color: var(--cs-text-2);

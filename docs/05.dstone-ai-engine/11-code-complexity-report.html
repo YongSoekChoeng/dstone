@@ -76,11 +76,11 @@ if (count &gt; limit) {
 </table>
 <h3 id="c-log">4. 환경 값 노출</h3>
 <table>
-<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java">DstoneAiEngineApplication.setSysProperties()</a>, <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/system/SystemTool.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/system/SystemTool.java">SystemTool</a></td></tr>
-<tr><th>문제점</th><td>환경 파일의 모든 키와 값을 로그에 남깁니다. <code>getSystemProperty</code> Tool은 모델이 아무 시스템 프로퍼티나 읽게 합니다(현재 test Agent가 사용, <code>"*"</code> Agent에도 노출).</td></tr>
+<tr><th>대상</th><td><a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/DstoneAiEngineApplication.java">DstoneAiEngineApplication.setSysProperties()</a></td></tr>
+<tr><th>문제점</th><td>환경 파일의 모든 키와 값을 로그에 남깁니다.</td></tr>
 <tr><th>발생 원인</th><td><b>확인</b></td></tr>
 <tr><th>영향</th><td>환경 파일에 비밀값을 넣는 순간 로그에 남습니다. 작성 시점의 키 이름에는 비밀번호가 없었습니다.</td></tr>
-<tr><th>개선 방향</th><td>로그는 키만 남기거나 비밀 키 가리기. SystemTool은 허용 목록을 두거나 <code>stepOnly</code>로.</td></tr>
+<tr><th>개선 방향</th><td>로그는 키만 남기거나 비밀 키 가리기. (시스템 프로퍼티를 읽던 <code>getSystemProperty</code> Tool은 2026-12-28에 지웠습니다.)</td></tr>
 <tr><th>우선순위</th><td><span class="tag Medium">Medium</span></td></tr>
 </table>
 

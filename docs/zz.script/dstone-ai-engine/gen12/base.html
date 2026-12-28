@@ -242,19 +242,20 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
   <p class="note">상자를 누르면 그 구간의 step 상세로 간다. 빨간 테두리의 둥근 상자에 사람이 결정하는 step이 있다. 점선은 앞으로 되돌아가거나 건너뛰는 길이다.
   설계 승인에서 <b>기본 검증</b>을 골랐다면 서버를 띄우지 않고 곧장 개발완료 승인으로 간다.</p>
   <pre class="mmd">flowchart TD
-  S01["01 요청 접수&lt;br/&gt;요청서·리비전"] --&gt; S02["02 이어받기"] --&gt; S03["03 요구 명세&lt;br/&gt;R·S·B·Q JSON"] --&gt; S04["04 영향도 분석&lt;br/&gt;02.impact.md"] --&gt; S05["05 변경 계획 확인&lt;br/&gt;따라가 보기"] --&gt; S06(["06 영향 후보 판정&lt;br/&gt;✋ 영향도 승인"])
-  S06 --&gt; S07["07 설계&lt;br/&gt;03-1·03-2·03-3"] --&gt; S08(["08 테스트 시나리오&lt;br/&gt;✋ 설계 승인"]) --&gt; S09["09 개발&lt;br/&gt;dev-resources"] --&gt; S10["10 동작 변화 확인"] --&gt; S11["11 검증 준비&lt;br/&gt;DDL·검증 수준"]
-  S11 --&gt;|"서버 검증"| S12["12 테스트 서버&lt;br/&gt;순서표 한 줄씩"] --&gt; S13["13 동작 검증&lt;br/&gt;행동별"] --&gt; S14["14 판정 정리"] --&gt; S15["15 실패 처리&lt;br/&gt;자동 수정 · 변경 검토"]
-  S11 -.-&gt;|"기본 검증 · 서버 불가"| S16
-  S11 -.-&gt;|"재개발(기본 검증)"| S15
-  S15 --&gt;|"FAIL 없음"| S16(["16 개발완료 승인&lt;br/&gt;✋ 개발자"])
-  S15 -.-&gt;|"자동 수정 → 컴파일부터"| S09
-  S16 -.-&gt;|"재개발"| S09
-  S06 -.-&gt;|"영향도 수정·재분석"| S04
+  S01["01 요청 접수&lt;br/&gt;요청서·리비전"] --&gt; S02["02 이어받기"] --&gt; S03["03 요구 명세&lt;br/&gt;R·S·B·Q JSON"] --&gt; S04["04 영향도 분석&lt;br/&gt;02.impact.json → md"] --&gt; S05["05 변경 계획 확인&lt;br/&gt;따라가 보기"] --&gt; S06(["06 영향 후보 판정&lt;br/&gt;✋ 영향도 승인"])
+  S06 --&gt; S07["07 설계&lt;br/&gt;틀 + 개발 아이템 목록"] --&gt; S08(["08 설계 승인&lt;br/&gt;✋ 설계자"]) --&gt; S09(["09 DDL 반영&lt;br/&gt;✋ 없을 때만"]) --&gt; S10(["10 아이템 하나씩&lt;br/&gt;개발 · 기계 확인&lt;br/&gt;✋ 로컬에서 확인"])
+  S10 --&gt;|"다음 아이템"| S10
+  S10 --&gt;|"모두 끝남"| S11["11 전체 점검&lt;br/&gt;컴파일·동작 변화"] --&gt; S12(["12 개발완료 승인&lt;br/&gt;✋ 개발자"]) --&gt; Z(("끝"))
+  S12 -.-&gt;|"재개발"| S10
+  S10 -.-&gt;|"설계 수정 요청"| S07
   S08 -.-&gt;|"설계 수정"| S07
-  S16 --&gt; Z(("끝"))
+  S06 -.-&gt;|"영향도 수정·재분석"| S04
+  S12 -.-&gt;|"테스트 서버로 확인"| S13["13 (선택) 순서표·&lt;br/&gt;테스트 서버 준비"] --&gt; S14["14 (선택)&lt;br/&gt;순서표 한 줄씩"] --&gt; S15["15 (선택)&lt;br/&gt;화면·DB 확인"] --&gt; S16["16 (선택)&lt;br/&gt;판정 정리"]
+  S16 -.-&gt;|"결과를 보고 정함"| S12
   classDef human fill:#fef2f2,stroke:#dc2626,stroke-width:2px
-  class S06,S08,S16 human
+  classDef opt fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:5 4
+  class S06,S08,S09,S10,S12 human
+  class S13,S14,S15,S16 opt
   click S01 href "#sec-01" "_self"
   click S02 href "#sec-02" "_self"
   click S03 href "#sec-03" "_self"
@@ -1828,8 +1829,8 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
   <tr><td><code>develop-decision-prefix</code>, <code>stop-decision</code></td><td>설계자의 결정이 "승인(개발진행"으로 시작하면 개발 단계로 본다. 검토용 실행은 "중지"를 골라 끝낸다</td></tr>
   <tr><td><code>review-revise-decisions</code>, <code>review-proceed-decisions</code></td><td>검토용 실행에서 전산 담당자가 고를 수 있는 결정</td></tr>
   <tr><td><code>carry-over-documents</code></td><td>다음 실행이 이어받는 문서. <code>carry-over/</code>에 복사한다(01.customer_requirement.json, 02.impact.md, decisions.json과 그 기준 사본 폴더)</td></tr>
-  <tr><td><code>assist-stages</code></td><td>도우미가 붙는 승인 step과 단계(리뷰 불통과 처리 → spec, 영향도 승인 → impact, 설계 승인 → design, 개발완료 승인·DDL 반영 승인·코드 수정 없음 승인 → develop)</td></tr>
-  <tr><td><code>admin-only-decisions</code></td><td>담당자 화면에서 감추고 관리자만 보낼 수 있는 결정(개발완료 승인의 재개발(서버 검증))</td></tr>
+  <tr><td><code>assist-stages</code></td><td>도우미가 붙는 승인 step과 단계(리뷰 불통과 처리 → spec, 영향도 승인 → impact, 설계 승인 → design, 아이템 확인·설계 수정 요청 결정·개발완료 승인·DDL 반영 승인 → develop)</td></tr>
+  <tr><td><code>admin-only-decisions</code></td><td>담당자 화면에서 감추고 관리자만 보낼 수 있는 결정(개발완료 승인의 [테스트 서버로 확인])</td></tr>
   <tr><td><code>fix-chain</code>, <code>fix-decisions</code></td><td>결정이 어느 문서부터 고치는 것인지(요구 명세, 영향도, 설계, 개발)</td></tr></table>
 </div>
 </main>
@@ -1839,7 +1840,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 <div class="box">
   <h2>시나리오: 요청 하나가 끝까지 가는 길</h2>
   <p>현업이 SM 화면에 올린 요청 하나가 끝까지 가는 길을 따라간다. 전산 담당자가 <b>검토용 실행</b>으로 명세와 영향도를 미리 만들어 보며 질문 하나를 현업과 정리했고, 요청이 확정되자 설계자와 개발자를 지정해 <b>본 실행</b>을 시작한다고 하자.
-  요청 항목 1개(R-01)에서 화면 1개(S-01), 행동 3개(B-01~B-03), 질문 1개(Q-01)가 나왔고, 영향 후보는 2묶음(C-01, C-02), 서버 검증 첫 회차에서 행동 하나(B-03)가 FAIL이라고 가정한다.</p>
+  요청 항목 1개(R-01)에서 화면 1개(S-01), 행동 3개(B-01~B-03), 질문 1개(Q-01)가 나왔고, 영향 후보는 2묶음(C-01, C-02), 개발 아이템은 2개(I-01, I-02)이고, 두 번째 아이템은 로컬에서 눌러 보니 한 군데가 안 됐다고 가정한다.</p>
   <p class="note">값과 이름은 구조를 보이려고 둔 자리표시자다. 지나가는 step과 갈림길, 불리는 클래스는 정의 파일과 서버 코드 그대로다. 각 단계의 step 칩을 누르면 'step 지도·상세' 탭의 상세로 간다.</p>
 <pre><code># 00.request.md  (SmRequestService.writeDocument()가 요청 폴더에 씀)
 ## 현업요청
@@ -1852,10 +1853,10 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
     <tr><td>0~2</td><td>시작 · 요청 접수 · 이어받기</td><td>—</td><td>리비전 고정, 검토용 실행의 명세·영향도·결정 목록을 이어받음</td></tr>
     <tr><td>3~5</td><td>요구 명세 · 영향도 분석 · 변경 계획 확인</td><td>—</td><td>명세가 그대로라 분석서는 맞추지 않음, 계획 둘을 읽고 따라가 봄</td></tr>
     <tr><td>6</td><td>영향 후보 판정 · ✋ 영향도 승인</td><td>설계자</td><td>C-01 '회귀만', C-02 '수정 필요' → 승인(설계진행)</td></tr>
-    <tr><td>7~8</td><td>설계 · 테스트 시나리오 · ✋ 설계 승인</td><td>설계자</td><td>설계서·태스크아이템, 확인 순서표, 승인(개발진행, 서버 검증)</td></tr>
-    <tr><td>9~11</td><td>개발 · 동작 변화 확인 · 검증 준비</td><td>—</td><td>dev-resources 쌓음, 컴파일 통과, DDL 없음</td></tr>
-    <tr><td>12~15</td><td>서버 검증 → 자동 수정 → 다시 검증</td><td>—</td><td>B-03 FAIL → 자동 수정 → 모두 PASS</td></tr>
-    <tr><td>16</td><td>✋ 개발완료 승인</td><td>개발자</td><td>ZIP 받기, 승인(완료) → END</td></tr>
+    <tr><td>7~8</td><td>설계 · ✋ 설계 승인</td><td>설계자</td><td>설계서와 태스크아이템 2개 → 승인(개발진행, 아이템별 확인)</td></tr>
+    <tr><td>9~10</td><td>DDL 확인 · 아이템마다 개발 · ✋ 아이템 확인</td><td>개발자</td><td>I-01 확인됨, I-02 안 된 것 고치기 → 확인됨</td></tr>
+    <tr><td>11~12</td><td>전체 점검 · ✋ 개발완료 승인</td><td>개발자</td><td>승인(완료) → END</td></tr>
+    <tr><td>13~16</td><td>(선택) 테스트 서버로 확인</td><td>—</td><td>개발완료 승인에서 고른 때만</td></tr>
   </table>
 </div>
 <div class="timeline">
@@ -1914,48 +1915,48 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
   </div>
 </div>
 <div class="stage gate" data-n="6" style="--sc:#7c3aed">
-  <h3>테스트 시나리오 · ✋ 설계 승인 (08 구간)</h3>
-  <p class="path"><a class="chip k-TOOL" href="#step148" title="08-1-테스트 시나리오 지난 것 읽기">08-1 테스트 시나리오 지난 것 읽기 <small>step148</small></a> → <a class="chip k-AGENT" href="#step149" title="08-2-테스트 시나리오 쓰기">08-2 테스트 시나리오 쓰기 <small>step149</small></a> → <a class="chip k-ROUTE" href="#step150" title="08-3-테스트 시나리오 모양 확인">08-3 테스트 시나리오 모양 확인 <small>step150</small></a> → <a class="chip k-TOOL" href="#step151" title="08-4-테스트 시나리오 문서 그리기">08-4 테스트 시나리오 문서 그리기 <small>step151</small></a> → <a class="chip k-TOOL" href="#step159" title="08-5-설계서의 결정 목록 맞추기">08-5 설계서의 결정 목록 맞추기 <small>step159</small></a> → <a class="chip k-APPROVAL" href="#step13" title="08-6-설계 승인">08-6 설계 승인 <small>step13</small></a> → <a class="chip k-TOOL" href="#step161" title="08-7-승인 때 답한 결정 반영">08-7 승인 때 답한 결정 반영 <small>step161</small></a></p>
-  <p>행동마다 확인에 쓸 재료가 어느 화면 조작으로 만들어지는지 조사해 확인 순서표를 쓰고, 줄 번호·앞 줄·빈 칸을 기계로 본 뒤 문서로 그린다. 설계자가 설계서와 표를 읽고 [승인(개발진행, 서버 검증)]을 고른다. 이 결정이 개발 뒤 검증 수준이 된다.</p>
+  <h3>✋ 설계 승인 (08 구간)</h3>
+  <p class="path"></p>
+  <p>결정 목록을 맞추고 설계서를 원본에서 그린다. 설계자가 설계서를 읽고 아이템 둘을 나눈 방식을 본 뒤 [승인(개발진행, 아이템별 확인)]을 고른다.</p>
   <div class="grid3">
-    <div class="pane"><h4>불리는 서버 코드</h4><ul><li><code>SmAccessPolicy.decided()</code>: 결정이 "승인(개발진행"으로 시작하므로 요청 상태를 설계(DESIGN) → 개발(DEVELOP)로 올림</li><li><code>TableTool.checkSequenceRows()</code></li></ul></div>
-    <div class="pane"><h4>상태·파일</h4><ul><li><code>03-4.testscenario.md</code></li><li>결정: 설계 승인 = 승인(개발진행, 서버 검증)</li></ul></div>
+    <div class="pane"><h4>불리는 서버 코드</h4><ul><li><code>SmAccessPolicy.decided()</code>: 결정이 "승인(개발진행"으로 시작하므로 요청 상태를 설계(DESIGN) → 개발(DEVELOP)로 올림</li><li><code>DecisionSectionTool.syncDecisions()</code>, <code>DocumentTool.renderTemplate()</code></li></ul></div>
+    <div class="pane"><h4>상태·파일</h4><ul><li><code>03-1.design.md</code></li><li>결정: 설계 승인 = 승인(개발진행, 아이템별 확인)</li></ul></div>
   </div>
 </div>
-<div class="stage" data-n="7" style="--sc:#2563eb">
-  <h3>개발 · 동작 변화 확인 · 검증 준비 (09~11 구간)</h3>
-  <p class="path"><a class="chip k-TOOL" href="#step14" title="09-1-설계서와 태스크아이템 목록 읽기">09-1 설계서와 태스크아이템 목록 읽기 <small>step14</small></a> → <a class="chip k-TOOL" href="#step16" title="09-2-기존개발디렉토리초기화">09-2 기존개발디렉토리초기화 <small>step16</small></a> → <a class="chip k-TOOL" href="#step65" title="09-3-개발에 넘길 검증 결과 고르기(PASS 제외)">09-3 개발에 넘길 검증 결과 고르기(PASS 제외) <small>step65</small></a> → <a class="chip k-TOOL" href="#step70" title="09-4-개발 전 개발 폴더 상태 남기기">09-4 개발 전 개발 폴더 상태 남기기 <small>step70</small></a> → <a class="chip k-AGENT" href="#step17" title="09-5-개발">09-5 개발 <small>step17</small></a> → <a class="chip k-ROUTE" href="#step66" title="09-6-개발이 바꾼 파일 확인">09-6 개발이 바꾼 파일 확인 <small>step66</small></a> → <a class="chip k-ROUTE" href="#step54" title="09-7-손대지 못한 보류가 없는지">09-7 손대지 못한 보류가 없는지 <small>step54</small></a> → <a class="chip k-TOOL" href="#step18" title="09-8-컴파일 확인(Java, JSP, 화면 빌드)">09-8 컴파일 확인(Java, JSP, 화면 빌드) <small>step18</small></a> → <a class="chip k-TOOL" href="#step53" title="09-9-개발 결과 형식 확인">09-9 개발 결과 형식 확인 <small>step53</small></a> → <a class="chip k-TOOL" href="#step86" title="09-10-설계서 크기 확인">09-10 설계서 크기 확인 <small>step86</small></a> → <a class="chip k-ROUTE" href="#step126" title="10-1-개발이 바꾼 기존 코드 읽기">10-1 개발이 바꾼 기존 코드 읽기 <small>step126</small></a> → <a class="chip k-ROUTE" href="#step28" title="11-1-테스트할 리비전이 있는지">11-1 테스트할 리비전이 있는지 <small>step28</small></a> → <a class="chip k-ROUTE" href="#step60" title="11-2-DDL 반영 확인">11-2 DDL 반영 확인 <small>step60</small></a> → <a class="chip k-ROUTE" href="#step43" title="11-3-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)">11-3 검증 수준 고르기(생략은 결정 뒤 첫 검증에만) <small>step43</small></a></p>
-  <p>설계서를 읽고 개발 폴더를 비운 뒤 개발 Agent가 <code>dev-resources/</code>에 쌓는다. 바뀐 파일이 있고 보류가 없으니 컴파일과 소스 형식을 확인한다. 기존 파일을 바꾸지 않았으니 동작 변화 확인은 건너뛴다. 리비전이 있고 DDL이 없으니 검증 수준 고르기가 설계 승인에서 고른 서버 검증을 따른다.</p>
+<div class="stage gate" data-n="7" style="--sc:#2563eb">
+  <h3>아이템마다 개발 · ✋ 아이템 확인 (09~10 구간)</h3>
+  <p class="path"></p>
+  <p>반영할 DDL이 없어 바로 개발로 간다. 엔진이 I-01을 고르고 개발 Agent는 I-01의 파일만 쓴다. 컴파일·형식·SQL 이름을 기계로 보고 코드를 따라가 확인할 순서를 적으면 실행이 멈춘다. 개발자가 [로컬에 반영]으로 받아 실행해 보고 [확인됨, 다음으로]를 고르면 I-01이 완료로 적히고 I-02로 간다. I-02는 한 군데가 안 돼서 증상을 적어 [안 된 것 고치기]를 고르고, 고친 결과를 다시 확인한 뒤 넘어간다.</p>
   <div class="grid3">
-    <div class="pane"><h4>불리는 서버 코드</h4><ul><li><code>FileTool.deleteDir()</code>, <code>FileSetTool.fileChanges()</code></li><li><code>BuildCheckTool.checkBuild()</code> → <code>JavaCompileTool.compileJava()</code>, <code>JspCompileTool.compileJsp()</code>, <code>FrontendBuildTool.buildFrontend()</code></li><li><code>StaticCheckTool.checkSources()</code>, <code>FileSetTool.overlayDiff()</code>, <code>DdlCheckTool.checkDdlApplied()</code></li></ul></div>
-    <div class="pane"><h4>상태·파일</h4><ul><li><code>dev-resources/…</code>, <code>_delete-files.txt</code></li><li><code>state.develop</code>, <code>state.buildResult</code>, <code>state.sourceCheck</code></li></ul></div>
+    <div class="pane"><h4>불리는 서버 코드</h4><ul><li><code>WorkItemTool.nextItems()</code> → <code>closeItems()</code></li><li><code>AgentExecutor</code> + <code>FileAccessRule</code>: 이번 묶음 밖의 파일 쓰기를 막음</li><li><code>SqlNameCheckTool.checkSqlNames()</code></li><li><code>WorkFlowDeliverableService</code>: 로컬에 반영, 로컬에서 고친 것 올리기</li></ul></div>
+    <div class="pane"><h4>상태·파일</h4><ul><li><code>dev-resources/</code>에 아이템 순서대로 쌓임</li><li><code>state.devBatch</code>, <code>state.changeReview</code></li><li><code>03-2.taskitems.json</code>의 status = 완료, doneKey</li></ul></div>
   </div>
 </div>
 <div class="stage" data-n="8" style="--sc:#2563eb">
-  <h3>서버 검증 1회차 — B-03이 FAIL (12~14 구간)</h3>
-  <p class="path"><a class="chip k-TOOL" href="#step40" title="12-1-검증 전 바뀐 파일 확인(서버 기동 전)">12-1 검증 전 바뀐 파일 확인(서버 기동 전) <small>step40</small></a> → <a class="chip k-TOOL" href="#step29" title="12-2-테스트 서버 기동 확인">12-2 테스트 서버 기동 확인 <small>step29</small></a> → <a class="chip k-TOOL" href="#step152" title="12-3-확인 순서표 읽기">12-3 확인 순서표 읽기 <small>step152</small></a> → <a class="chip k-ROUTE" href="#step153" title="12-4-확인 순서표 모양 확인">12-4 확인 순서표 모양 확인 <small>step153</small></a> → <a class="chip k-AGENT" href="#step154" title="12-5-확인 순서표 한 줄씩 실행">12-5 확인 순서표 한 줄씩 실행 <small>step154</small></a> → <a class="chip k-TOOL" href="#step155" title="12-6-순서표 결과를 행동별 판정으로 모으기">12-6 순서표 결과를 행동별 판정으로 모으기 <small>step155</small></a> → <a class="chip k-TOOL" href="#step176" title="13-1-지난 회차 재료 기록과 지금 적용된 재료 읽기">13-1 지난 회차 재료 기록과 지금 적용된 재료 읽기 <small>step176</small></a> → <a class="chip k-TOOL" href="#step185" title="13-2-회귀만 후보를 확인 대상으로 만들기">13-2 회귀만 후보를 확인 대상으로 만들기 <small>step185</small></a> → <a class="chip k-TOOL" href="#step186" title="13-3-동작 검증 대상 잇기(행동 + 회귀 대상)">13-3 동작 검증 대상 잇기(행동 + 회귀 대상) <small>step186</small></a> → <a class="chip k-AGENT" href="#step35" title="13-4-동작 검증(행동별)">13-4 동작 검증(행동별) <small>step35</small></a> → <a class="chip k-AGENT" href="#step174" title="13-5-동작 검증(나머지)">13-5 동작 검증(나머지) <small>step174</small></a> → <a class="chip k-TOOL" href="#step175" title="13-6-동작 검증 답 잇기">13-6 동작 검증 답 잇기 <small>step175</small></a> → <a class="chip k-TOOL" href="#step178" title="13-7-이번 회차 확인용 재료를 지난 기록과 합쳐 저장">13-7 이번 회차 확인용 재료를 지난 기록과 합쳐 저장 <small>step178</small></a> → <a class="chip k-TOOL" href="#step62" title="14-1-검증 결과 누적">14-1 검증 결과 누적 <small>step62</small></a> → <a class="chip k-TOOL" href="#step124" title="14-14-동작 검증에서 확인 안 된 것 모으기">14-14 동작 검증에서 확인 안 된 것 모으기 <small>step124</small></a></p>
-  <p>바뀐 파일을 알아낸 뒤 테스트 서버를 띄우고, 확인 순서표를 한 줄씩 실행해 행동별 판정으로 모은다. 이어서 행동(B-01~B-03)과 '회귀만' 후보 C-01을 하나씩 확인하고 나머지 호출을 한 번 한다. 판정을 누적에 겹치고 빠진 기준을 채우고 PASS를 다시 따진다. B-03이 FAIL이다.</p>
+  <h3>전체 점검 (11 구간)</h3>
+  <p class="path"></p>
+  <p>남은 아이템이 없으므로 전체를 한 번 더 컴파일하고, 바뀐 기존 코드에서 요청하지 않았는데 달라지는 동작을 찾는다. 태스크아이템에 없는 파일이 섞였는지도 본다.</p>
   <div class="grid3">
-    <div class="pane"><h4>불리는 서버 코드</h4><ul><li><code>TestServerTool.startTestServer()</code> → <code>start()</code> → <code>launch()</code> → <code>startProcess()</code></li><li><code>WorkFlowExecutor.runForEach()</code>(<code>sequential</code>, <code>dependsOn</code>) → <code>AgentExecutor.call()</code></li><li><code>TestServerWritesTool.saveTestServerWrites()</code></li></ul></div>
-    <div class="pane"><h4>상태·파일</h4><ul><li><code>state.serverCheck.url</code>, <code>test-writes.json</code></li><li><code>state.verificationAll</code>: B-01 PASS, B-02 PASS, B-03 FAIL, 회귀-C-01 PASS</li></ul></div>
+    <div class="pane"><h4>불리는 서버 코드</h4><ul><li><code>FileSetTool.overlayDiff()</code></li><li><code>JsonCheckTool.checkLinks()</code></li></ul></div>
+    <div class="pane"><h4>상태·파일</h4><ul><li><code>state.sideEffectScope</code>, <code>state.unlistedFiles</code></li></ul></div>
   </div>
 </div>
-<div class="stage" data-n="9" style="--sc:#2563eb">
-  <h3>자동 수정 — 사람에게 가기 전에 고친다 (15 구간)</h3>
-  <p class="path"><a class="chip k-ROUTE" href="#step36" title="15-1-실패한 완료 기준이 있는지">15-1 실패한 완료 기준이 있는지 <small>step36</small></a> → <a class="chip k-AGENT" href="#step34" title="15-8-자동 수정">15-8 자동 수정 <small>step34</small></a> → <a class="chip k-ROUTE" href="#step162" title="15-9-자동 수정이 코드를 바꿨는지">15-9 자동 수정이 코드를 바꿨는지 <small>step162</small></a> → <a class="chip k-TOOL" href="#step18" title="09-8-컴파일 확인(Java, JSP, 화면 빌드)">09-8 컴파일 확인(Java, JSP, 화면 빌드) <small>step18</small></a> → <a class="chip k-TOOL" href="#step53" title="09-9-개발 결과 형식 확인">09-9 개발 결과 형식 확인 <small>step53</small></a></p>
-  <p>FAIL이 있으니 자동 수정으로 간다. <code>sm-auto-fix-agent</code>가 테스트 서버에서 원인을 찾아 개발 결과와 설계서를 고친다(결정마다 2번까지). 코드가 바뀌었으니 컴파일부터 다시 지난다. 이번에는 이미 PASS인 기준을 다시 열지 않고 바뀐 파일과 관계있는 기준부터 본다.</p>
-  <div class="grid3">
-    <div class="pane"><h4>불리는 서버 코드</h4><ul><li><code>WorkFlowExecutor.countLimit()</code>: 한도 2번 안이면 실행, 넘으면 개발완료 승인으로</li><li><code>FileSetTool.fileChanges()</code>: 코드와 DDL이 바뀌었는지</li></ul></div>
-    <div class="pane"><h4>상태·파일</h4><ul><li><code>state.autoFix</code>, <code>state.fixChanges</code>(route changed)</li><li>두 번째 회차: <code>state.verificationAll</code>의 B-03이 PASS로 바뀜(나머지는 <code>carried</code>)</li></ul></div>
-  </div>
-</div>
-<div class="stage gate" data-n="10" style="--sc:#2563eb">
-  <h3>✋ 개발완료 승인 — 개발자가 끝낸다 (16 구간)</h3>
-  <p class="path"><a class="chip k-ROUTE" href="#step36" title="15-1-실패한 완료 기준이 있는지">15-1 실패한 완료 기준이 있는지 <small>step36</small></a> → <a class="chip k-APPROVAL" href="#step19" title="16-1-개발완료 승인">16-1 개발완료 승인 <small>step19</small></a></p>
-  <p>FAIL이 없어 개발완료 승인으로 온다. 화면에는 요청하지 않은 동작 변화(없으면 안 보임), 확인 안 된 것, 환경 문제가 있으면 맨 위에 보인다. 개발자가 [개발 결과 받기]로 ZIP을 받고 테스트 서버 주소에서 직접 눌러 본 뒤 [승인(완료)]을 고르면 실행이 END로 끝난다.</p>
+<div class="stage gate" data-n="9" style="--sc:#2563eb">
+  <h3>✋ 개발완료 승인 — 개발자가 끝낸다 (12 구간)</h3>
+  <p class="path"></p>
+  <p>점검에서 찾은 것이 있으면 화면 맨 위에 보인다. 개발자가 두 아이템을 이어서 한 번 눌러 보고 [승인(완료)]을 고르면 실행이 END로 끝난다.</p>
   <div class="grid3">
     <div class="pane"><h4>불리는 서버 코드</h4><ul><li><code>ApprovalStepExecutor.run()</code> → <code>WorkFlowExecutionService.decide()</code></li><li><code>WorkFlowExecutor</code> END → <code>done()</code></li></ul></div>
     <div class="pane"><h4>상태·파일</h4><ul><li>결정: 개발완료 승인 = 승인(완료)</li><li>요청 상태: 개발(DEVELOP) → 완료</li></ul></div>
+  </div>
+</div>
+<div class="stage" data-n="10" style="--sc:#64748b">
+  <h3>(선택) 테스트 서버로 확인 (13~16 구간)</h3>
+  <p class="path"></p>
+  <p>개발완료 승인에서 [테스트 서버로 확인]을 고르면 이 길을 지난다. 확인 순서표를 쓰고, 테스트 서버를 띄우고, 순서표를 한 줄씩 돌린 뒤 남은 행동을 하나씩 확인한다. 실패를 고치지 않고 결과를 모아 개발완료 승인으로 돌아간다. 개발자가 결과를 보고 [재개발]할지 끝낼지 정한다.</p>
+  <div class="grid3">
+    <div class="pane"><h4>불리는 서버 코드</h4><ul><li><code>TestServerTool.startTestServer()</code></li><li><code>TableTool.checkSequenceRows()</code>, <code>judgeLines()</code></li><li><code>WorkFlowExecutor.runForEach()</code></li></ul></div>
+    <div class="pane"><h4>상태·파일</h4><ul><li><code>03-4.testscenario.json</code></li><li><code>test-writes.json</code></li><li><code>05.verification.json</code>, <code>05.verification.md</code></li></ul></div>
   </div>
 </div>
 </div>
@@ -1966,14 +1967,14 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
     <tr><td>검토용 실행 없이 바로 본 실행</td><td><a class="chip k-TOOL" href="#step80" title="02-1-앞선 실행의 문서 이어받기">02-1 앞선 실행의 문서 이어받기 <small>step80</small></a> 비어 있음 → <a class="chip k-ROUTE" href="#step85" title="02-2-요구 명세를 새로 쓸지 맞출지">02-2 요구 명세를 새로 쓸지 맞출지 <small>step85</small></a> false</td><td><a class="chip k-AGENT" href="#step03" title="03-1-고객요청사항 분석">03-1 고객요청사항 분석 <small>step03</small></a>에서 명세를 처음부터 쓰고, <a class="chip k-ROUTE" href="#step07" title="04-1-기존 영향도분석서 확인">04-1 기존 영향도분석서 확인 <small>step07</small></a> false로 <a class="chip k-AGENT" href="#step08" title="04-4-영향도 분석">04-4 영향도 분석 <small>step08</small></a>이 분석서를 새로 쓴다</td></tr>
     <tr><td>현업이 요청서를 고친 뒤 본 실행</td><td><a class="chip k-ROUTE" href="#step111" title="04-2-영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기">04-2 영향도분석서를 쓴 뒤 바뀐 요구 명세 찾기 <small>step111</small></a> changed</td><td><a class="chip k-AGENT" href="#step38" title="04-3-기존 영향도분석서 맞춤">04-3 기존 영향도분석서 맞춤 <small>step38</small></a>이 바뀐 줄만 분석서에 반영</td></tr>
     <tr><td>후보가 '수정 필요'인데 설계서에 없음</td><td><a class="chip k-TOOL" href="#step101" title="06-5-수정 필요 후보 고르기">06-5 수정 필요 후보 고르기 <small>step101</small></a>이 후보를 고름</td><td><a class="chip k-TOOL" href="#step50" title="07-11-설계 문서 형식 확인">07-11 설계 문서 형식 확인 <small>step50</small></a>이 problem → 같은 step의 <code>fix</code>가 형식을 고침</td></tr>
-    <tr><td>새 칸을 만들어야 함(DDL)</td><td><a class="chip k-ROUTE" href="#step60" title="11-2-DDL 반영 확인">11-2 DDL 반영 확인 <small>step60</small></a> missing</td><td><a class="chip k-APPROVAL" href="#step61" title="11-5-DDL 반영 승인">11-5 DDL 반영 승인 <small>step61</small></a>에서 개발자가 개발 DB에 반영 후 [DDL 반영함]</td></tr>
-    <tr><td>설계 승인에서 기본 검증을 고름</td><td><a class="chip k-ROUTE" href="#step64" title="11-4-설계 승인에서 고른 검증 수준">11-4 설계 승인에서 고른 검증 수준 <small>step64</small></a></td><td>서버를 띄우지 않고 개발완료 승인으로</td></tr>
-    <tr><td>개발완료 승인에서 재개발(기본 검증)을 고름</td><td><a class="chip k-ROUTE" href="#step43" title="11-3-검증 수준 고르기(생략은 결정 뒤 첫 검증에만)">11-3 검증 수준 고르기(생략은 결정 뒤 첫 검증에만) <small>step43</small></a></td><td><a class="chip k-ROUTE" href="#step73" title="15-3-검토할 바뀐 줄 확인">15-3 검토할 바뀐 줄 확인 <small>step73</small></a>이 바뀐 줄을 코드로 검토하고, 안 고쳐진 항목이 있으면 한 번 보완</td></tr>
-    <tr><td>테스트 서버가 뜨지 않음</td><td><a class="chip k-TOOL" href="#step29" title="12-2-테스트 서버 기동 확인">12-2 테스트 서버 기동 확인 <small>step29</small></a> 실패 → <a class="chip k-ROUTE" href="#step30" title="15-2-기동 실패가 개발 결과 탓인지">15-2 기동 실패가 개발 결과 탓인지 <small>step30</small></a></td><td>원인이 code면 자동 수정, 환경이면 개발완료 승인에 <code>serverError</code>와 함께</td></tr>
-    <tr><td>자동 수정 두 번에도 FAIL</td><td><a class="chip k-AGENT" href="#step34" title="15-8-자동 수정">15-8 자동 수정 <small>step34</small></a> 한도 초과</td><td>개발완료 승인에서 사람이 판단</td></tr>
-    <tr><td>확인 순서표를 쓰지 못함·모양이 맞지 않음(설계 때)</td><td><a class="chip k-AGENT" href="#step149" title="08-2-테스트 시나리오 쓰기">08-2 테스트 시나리오 쓰기 <small>step149</small></a> 실패 또는 <a class="chip k-ROUTE" href="#step150" title="08-3-테스트 시나리오 모양 확인">08-3 테스트 시나리오 모양 확인 <small>step150</small></a> problem</td><td>순서표 없이 설계 승인으로(사유가 승인 화면에 보임)</td></tr>
-    <tr><td>순서표를 읽지 못함·모양이 맞지 않음(검증 때)</td><td><a class="chip k-TOOL" href="#step152" title="12-3-확인 순서표 읽기">12-3 확인 순서표 읽기 <small>step152</small></a> 실패 또는 <a class="chip k-ROUTE" href="#step153" title="12-4-확인 순서표 모양 확인">12-4 확인 순서표 모양 확인 <small>step153</small></a> problem</td><td>순서표 줄 실행을 건너뛰고 행동별 동작 검증으로</td></tr>
-    <tr><td>Java 컴파일 실패</td><td><a class="chip k-TOOL" href="#step18" title="09-8-컴파일 확인(Java, JSP, 화면 빌드)">09-8 컴파일 확인(Java, JSP, 화면 빌드) <small>step18</small></a> 실패</td><td>검증 없이 동작 변화 확인 안내만 남기고 개발완료 승인. <code>compileError</code>가 다음 개발에 전달된다</td></tr>
+    <tr><td>새 칸을 만들어야 함(DDL)</td><td><a class="chip k-TOOL" href="#step60" title="">x</a> missing</td><td><a class="chip k-TOOL" href="#step61" title="">x</a>에서 개발자가 개발 DB에 반영 후 [DDL 반영함]</td></tr>
+    <tr><td>설계 승인에서 '한 번에'를 고름</td><td><a class="chip k-TOOL" href="#step265" title="">x</a></td><td>남은 아이템을 모두 한 묶음으로 개발하고 아이템 확인을 한 번만 한다</td></tr>
+    <tr><td>컴파일 오류를 AI가 한 번 고쳐도 남음</td><td><a class="chip k-TOOL" href="#step18" title="">x</a> 실패</td><td>더 고치지 않고 <a class="chip k-TOOL" href="#step269" title="">x</a>으로. 오류가 화면에 보이고 개발자가 돌려보내거나 직접 고친다</td></tr>
+    <tr><td>개발 Agent가 끝내지 못함</td><td><a class="chip k-TOOL" href="#step17" title="">x</a> 실패</td><td>사유와 함께 <a class="chip k-TOOL" href="#step269" title="">x</a>으로. [안 된 것 고치기]로 이어서 한다</td></tr>
+    <tr><td>개발자가 로컬에서 직접 고침</td><td><a class="chip k-TOOL" href="#step269" title="">x</a> 직접 고쳤음, 다시 확인</td><td><a class="chip k-TOOL" href="#step18" title="">x</a>부터 확인만 다시 한다</td></tr>
+    <tr><td>설계가 틀린 것을 발견함</td><td><a class="chip k-TOOL" href="#step269" title="">x</a> 설계 수정 요청</td><td><a class="chip k-TOOL" href="#step271" title="">x</a>에서 설계자가 정한다. 설계를 고치면 바뀐 아이템만 다시 열린다</td></tr>
+    <tr><td>테스트 서버가 뜨지 않음(선택 구간)</td><td><a class="chip k-TOOL" href="#step29" title="">x</a> 실패</td><td><code>serverError</code>와 함께 개발완료 승인으로</td></tr>
+    <tr><td>확인 순서표를 쓰지 못함(선택 구간)</td><td><a class="chip k-TOOL" href="#step149" title="">x</a> 실패</td><td>순서표 없이 테스트 서버를 띄워 행동별로 확인한다</td></tr>
   </table>
 </div>
 </main>

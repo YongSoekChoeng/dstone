@@ -19,11 +19,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *   writeFile / appendFile / replaceInFile     filePath                   WRITE
  *   recordItem / removeItem / setFields        filePath                   WRITE
  *   editItemText / addItems                    filePath                   WRITE
- *   editFileLines                              filePath                   WRITE
  *   numberItems                                filePath                   WRITE(filePath를 줬을 때)
  *   editFileTexts                              filePath                   WRITE(dryRun이 true면 기록하지 않음)
  *   copyFileWithReplace                        sourcePath / targetPath    READ / WRITE
  *   readJson / writeJson                       filePath                   READ / WRITE
+ *   nextItems / closeItems                     filePath                   READ / WRITE
  *   renderTemplate                             outputFile / sources       WRITE(outputFile이 있을 때) / READ(sources의 파일)
  *   knowledgeFeatureCode / knowledgeImpactAll  outputFile                 WRITE(참고 코드·영향 후보 문서)
  *   MCP read_text_file / read_file             path                       READ
@@ -86,13 +86,13 @@ public final class FileAccessRule {
 			case "writeFile":
 			case "appendFile":
 			case "replaceInFile":
-			case "editFileLines":
 			case "recordItem":
 			case "removeItem":
 			case "setFields":
 			case "editItemText":
 			case "addItems":
 			case "numberItems":
+			case "closeItems":
 				add(result, args.get("filePath"), WRITE);
 				break;
 			case "editFileTexts":
@@ -101,6 +101,7 @@ public final class FileAccessRule {
 				}
 				break;
 			case "readJson":
+			case "nextItems":
 			case "testServerWritesWithRecord":
 				add(result, args.get("filePath"), READ);
 				break;

@@ -104,6 +104,7 @@ version: 1.0.0
 input:
   inputStr: string
   div: string
+  filePath: string
 state:
   step01_output: step01 step의 결과
   step02_output: step02 step의 결과
@@ -129,17 +130,18 @@ steps:
 input:
   inputStr: string, 토큰으로 나눌 인풋스트링
   div: string, 토큰으로 나눌 구분자
+  filePath: string, 있는지 볼 파일의 절대경로
 output:
   outArr(array, 토큰으로 나뉜 input 스트링): string
-  os: string, os 명
+  exists: boolean, 파일이 있는지
 tools:
   allowed:
-    - getSystemProperty          # tools.system.SystemTool.getSystemProperty
+    - isFileExist                # tools.file.FileTool.isFileExist
 execution:
   maxAttempts: 3
   onInvalidOutput: RETRY         # 답 모양이 틀리면 다시 부른다
 </code></pre>
-<p>예시 Workflow <code>test-workflow</code>가 등록돼 있다고 하고, 화면에서 그것을 고른 뒤 입력 칸에 <code>{&quot;inputStr&quot;: &quot;a,b,c&quot;, &quot;div&quot;: &quot;,&quot;}</code>을 넣어 [실행]을 눌렀다고 하자.</p>
+<p>예시 Workflow <code>test-workflow</code>가 등록돼 있다고 하고, 화면에서 그것을 고른 뒤 입력 칸에 <code>{&quot;inputStr&quot;: &quot;a,b,c&quot;, &quot;div&quot;: &quot;,&quot;, &quot;filePath&quot;: &quot;/data/a.md&quot;}</code>을 넣어 [실행]을 눌렀다고 하자.</p>
 <hr>
 <h2 id="4-한-단계씩-따라가기">4. 한 단계씩 따라가기</h2>
 <div class="diagram"><pre class="mermaid">sequenceDiagram
@@ -168,7 +170,7 @@ execution:
         X-&gt;&gt;X: with 채우기(ContextResolver)
         X-&gt;&gt;A: AGENT step 실행
         A-&gt;&gt;L: 시스템 프롬프트 + 입력 + Tool 목록
-        L--&gt;&gt;A: Tool 호출 요청(getSystemProperty)
+        L--&gt;&gt;A: Tool 호출 요청(isFileExist)
         A-&gt;&gt;T: Tool 실행
         T--&gt;&gt;A: 결과
         A-&gt;&gt;L: Tool 결과를 붙여 다시 요청
@@ -236,7 +238,7 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <ol>
 <li><code>checkRoom()</code> — 실행 풀의 대기열에 자리가 있는지 먼저 본다. 없으면 DB에 아무것도 쓰지 않고 503을 던진다.</li>
 <li><code>newExecution()</code> — 실행 컨텍스트를 만든다(<code>WorkFlowContext.create()</code>). 처음 모양은 이렇다.<pre><code class="language-json">{
-  "input": {"inputStr": "a,b,c", "div": ","},
+  "input": {"inputStr": "a,b,c", "div": ",", "filePath": "/data/a.md"},
   "state": {},
   "definition": {"id": "test-workflow", "version": "1.0.0"},
   "currentStep": "step01"
@@ -318,7 +320,7 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <tr><td><code>${decisions:}</code></td><td>이 실행에서 내려진 결정 전체</td></tr>
 <tr><td><code>${state.x:기본값}</code></td><td>값이 없으면 콜론 뒤의 기본값(비우면 빈 글자)</td></tr>
 </table></div>
-<p>값 전체가 표현식 하나면 읽은 값을 타입 그대로(객체, 리스트 등) 넘긴다. 글자 사이에 섞어 쓰면 글자로 바꿔 끼운다. 예시의 step01은 <code>with: ${input}</code>이라 <code>{&quot;inputStr&quot;:&quot;a,b,c&quot;,&quot;div&quot;:&quot;,&quot;}</code> 맵이 그대로 Agent 입력이 된다.</p>
+<p>값 전체가 표현식 하나면 읽은 값을 타입 그대로(객체, 리스트 등) 넘긴다. 글자 사이에 섞어 쓰면 글자로 바꿔 끼운다. 예시의 step01은 <code>with: ${input}</code>이라 <code>{&quot;inputStr&quot;:&quot;a,b,c&quot;,&quot;div&quot;:&quot;,&quot;,&quot;filePath&quot;:&quot;/data/a.md&quot;}</code> 맵이 그대로 Agent 입력이 된다.</p>
 <p>표현식을 계산하지 못하면 step 실행기를 부르지 않고 &quot;input을 채우지 못했습니다&quot; 실패 결과를 만든다(onFailure를 따른다).</p>
 <h3 id="48-step-종류별-실행기">4.8 step 종류별 실행기</h3>
 <p><code>runStep()</code>이 step 정의의 종류를 보고 실행기 하나를 고른다. 정의와 실행기는 1:1이다. <code>StepDefinition</code>이 sealed interface라서 새 종류를 추가하고 여기서 빠뜨리면 컴파일이 안 된다.</p>
@@ -380,7 +382,7 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <p><strong>(4) <code>ask()</code> — LLM 호출과 Tool 루프</strong></p>
 <ol>
 <li>ChatClient가 LLM에 시스템 프롬프트, 사용자 메시지, Tool 목록(이름·설명·인자 스키마)을 보낸다.</li>
-<li>LLM이 &quot;getSystemProperty를 <code>os.name</code>으로 불러 달라&quot;고 답하면 Spring AI의 Tool 루프가 그 Tool을 실행한다(4.9의 길). 결과를 대화에 붙여 LLM을 다시 부른다.</li>
+<li>LLM이 &quot;isFileExist를 <code>/data/a.md</code>로 불러 달라&quot;고 답하면 Spring AI의 Tool 루프가 그 Tool을 실행한다(4.9의 길). 결과를 대화에 붙여 LLM을 다시 부른다.</li>
 <li>LLM이 Tool 호출 없이 최종 답을 내면 끝난다. Agent <code>output</code>이 객체면 답을 JSON으로 읽고 스키마로 검사한다(<code>convert()</code>). 틀리면 <code>AgentContractException</code>이다.</li>
 </ol>
 <p>Tool 루프에는 안전장치가 있다.</p>
@@ -397,7 +399,7 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <li><code>checkRequiredTools()</code> — <code>execution.requiredTools</code>(예: 문서를 쓰는 Agent의 <code>writeFile</code>)가 한 번 이상 성공했는지</li>
 <li><code>checkRequiredWrites()</code> — 꼭 써야 하는 파일을 실제로 썼는지</li>
 </ul>
-<p><strong>(6) 결과</strong>: <code>StepOutcome.success(답)</code>. 예시라면 <code>{&quot;outArr&quot;: [&quot;a&quot;,&quot;b&quot;,&quot;c&quot;], &quot;os&quot;: &quot;Linux&quot;}</code>가 <code>state.step01_output</code>에 저장된다.</p>
+<p><strong>(6) 결과</strong>: <code>StepOutcome.success(답)</code>. 예시라면 <code>{&quot;outArr&quot;: [&quot;a&quot;,&quot;b&quot;,&quot;c&quot;], &quot;exists&quot;: true}</code>가 <code>state.step01_output</code>에 저장된다.</p>
 <h4 id="482-supervisorrouter-step-엔진이-답-모양을-정하는-llm-호출">4.8.2 SUPERVISOR·ROUTER step: 엔진이 답 모양을 정하는 LLM 호출</h4>
 <p>예시의 step02가 SUPERVISOR다. 길은 AGENT와 거의 같고 <code>AgentExecutor.callForSchema()</code>를 쓴다는 점이 다르다.</p>
 <ul>
@@ -435,12 +437,13 @@ public ResponseEntity&lt;Object&gt; submit(@PathVariable String workflowId, @Req
 <tr><td><code>runtime.tool.ToolCallGate</code></td><td>모든 Tool 실행이 지나는 문. 인자의 <code>${secret:...}</code>를 허용된 Tool에만 실제 값으로 바꾸고, 결과의 비밀값은 자리표시자로 되돌려 가린다. Agent가 다른 Tool에 자리표시자를 주면 막고, TOOL step의 호출은 글자 그대로 넘긴다. <code>ToolCallCheck</code> bean이 막으면(예: 격리 시험 중 원래 DB 조회) 실행하지 않는다. 실행을 마친 호출은 <code>ToolCallObserver</code> bean들에게 알린다(결과는 비밀값을 가린 뒤의 글이고 읽기만 한다. 예: 테스트 서버 등록부가 어느 실행이 무엇을 띄웠는지 안다)</td></tr>
 <tr><td><code>tools.**</code></td><td>실제 기능. 파일(<code>FileTool</code>), DB 조회(<code>DbQueryTool</code>), 컴파일(<code>JavaCompileTool</code>), 테스트 서버(<code>TestServerTool</code>, 구현은 <code>TestServerService</code>), knowledge 검색(<code>KnowledgeTool</code>), 데이터 가공(<code>DataTool</code>) 등</td></tr>
 </table></div>
-<p>예시의 <code>getSystemProperty</code>는 <code>tools.system.SystemTool</code>에 있다.</p>
+<p>예시의 <code>isFileExist</code>는 <code>tools.file.FileTool</code>에 있다.</p>
 <pre><code class="language-java">@AiTool
-public class SystemTool {
-    @Tool(description = "시스템 프로퍼티명을 받아서 시스템 프로퍼티값을 반환한다.")
-    public String getSystemProperty(@ToolParam(description = "시스템 프로퍼티명") String systemPropertyName) {
-        return SystemUtil.getSystemProperty(systemPropertyName);
+public class FileTool {
+    @ReplaySafe(read = { "filePath" })
+    @Tool(description = "절대경로 filePath(폴더+파일명)의 파일이 있으면 true, 없으면 false를 반환한다. …")
+    public boolean isFileExist(@ToolParam(description = "확인할 파일의 절대경로(파일명 포함)") String filePath) {
+        return net.dstone.common.utils.FileUtil.isFileExist(filePath);
     }
 }
 </code></pre>
@@ -514,6 +517,7 @@ public class SystemTool {
 <tr><td>재개</td><td><code>POST /executions/{id}/resume</code></td><td><code>resume()</code></td><td>컨텍스트의 <code>currentStep</code>(step id)부터 다시. <code>FAILED</code>와 <code>CANCELLED</code>도 같은 방법으로 다시 돌린다</td></tr>
 <tr><td>되감기</td><td><code>GET</code>·<code>POST /executions/{id}/rewind</code></td><td><code>rewindPoint()</code>, <code>rewind()</code></td><td>지난 step부터 다시 돌린다(<code>latestDefinition</code>을 주면 지금 정의로). 그 구간의 step이 새로 만든 파일은 지우고(원래 있던 파일을 고친 것은 그대로), 그 뒤에 저장한 state를 지울지는 <code>clearState</code>로 고른다. GET은 무엇이 지워지는지 미리 보여 준다</td></tr>
 <tr><td>결과 파일 받기</td><td><code>GET /executions/{id}/deliverable</code>, <code>/deliverable/zip</code></td><td><code>WorkFlowDeliverableService</code></td><td>승인 step의 <code>approval.deliverable</code>로 정한 파일 목록과 묶음 내려받기(크기 합 상한 <code>file.deliverable-max-bytes</code>)</td></tr>
+<tr><td>로컬에서 고친 파일 올리기</td><td><code>POST /executions/{id}/deliverable/files</code></td><td><code>WorkFlowDeliverableService.upload()</code></td><td>승인 대기 중에만, 결과 목록과 <code>watch</code>에 있는 경로만 받는다. 해시가 다르면 409로 거절하고 아무것도 쓰지 않는다</td></tr>
 <tr><td>문서 보기·고치기</td><td><code>GET /executions/{id}/files</code>, <code>GET</code>·<code>POST /files/content</code></td><td><code>WorkFlowFileService</code></td><td>step이 읽고 쓴 문서를 보고, 승인 전에 직접 고친다(확장자 제한 있음)</td></tr>
 </table></div>
 <p>일시정지·재개·되감기·문서 저장은 그 실행을 시작한 사람이나 관리자만 한다(<code>RequesterContext.checkOwner()</code>).</p>
@@ -700,7 +704,8 @@ arrival:     마지막 결정 하나                           ← ${arrival}
 <tr><td><code>dstone.ai.workflow.file.edit-enabled</code></td><td><code>true</code></td><td>실행 관리 화면에서 문서 저장 허용</td></tr>
 <tr><td><code>dstone.ai.workflow.file.editable-extensions</code></td><td><code>md</code></td><td>저장할 수 있는 확장자</td></tr>
 <tr><td><code>dstone.ai.workflow.file.max-read-bytes</code></td><td><code>2097152</code></td><td>화면에 여는 파일 크기 상한(2MB)</td></tr>
-<tr><td><code>dstone.ai.workflow.file.deliverable-max-bytes</code></td><td><code>52428800</code></td><td>결과 파일 내려받기의 크기 합 상한(50MB)</td></tr>
+<tr><td><code>dstone.ai.workflow.file.deliverable-max-bytes</code></td><td><code>52428800</code></td><td>결과 파일 내려받기·올리기의 크기 합 상한(50MB)</td></tr>
+<tr><td><code>dstone.ai.workflow.file.deliverable-upload-enabled</code></td><td><code>true</code></td><td>로컬에서 고친 파일 올리기를 쓸지</td></tr>
 <tr><td><code>dstone.ai.workflow.snapshot.enabled</code>·<code>root</code>·<code>max-step-bytes</code>·<code>max-dir-bytes</code>·<code>max-dir-files</code>·<code>retention-days</code></td><td><code>true</code>·(비움)·50MB·20MB·3000·30일</td><td>step 스냅숏(7.4). root를 비우면 <code>{APP_HOME}/LOGS/dstone-ai-engine/snapshot</code></td></tr>
 <tr><td><code>dstone.ai.workflow.replay.enabled</code>·<code>root</code>·<code>threads</code>·<code>max-jobs</code>·<code>result-ttl-minutes</code></td><td><code>true</code>·(비움)·1·5·30</td><td>step 재현테스트. 사본 폴더, 동시 재현 수, 기다리는 것까지의 상한, 결과를 메모리에 두는 시간</td></tr>
 <tr><td><code>dstone.ai.workflow.pool.max-running</code></td><td><code>12</code>(코드 기본 8)</td><td>동시에 도는 Workflow 수</td></tr>

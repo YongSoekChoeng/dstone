@@ -18,8 +18,9 @@ import java.util.List;
  * @param files         새로 만들거나 고친 파일
  * @param deletes       지울 파일
  * @param documentCount ZIP에 함께 담는 문서 수
+ * @param watch         결과에는 없지만 로컬에서 고쳤는지 함께 볼 파일
  */
-public record WorkFlowDeliverable(boolean available, String reason, String stepId, String key, List<Item> files, List<Deletion> deletes, int documentCount) {
+public record WorkFlowDeliverable(boolean available, String reason, String stepId, String key, List<Item> files, List<Deletion> deletes, int documentCount, List<Watch> watch) {
 
 	/**
 	 * @param path     원본 루트 기준 상대경로
@@ -36,5 +37,12 @@ public record WorkFlowDeliverable(boolean available, String reason, String stepI
 	 * @param baseHash 원본 파일의 해시. 원본에 없거나 원본 폴더를 모르면 null
 	 */
 	public record Deletion(String path, String baseHash) {
+	}
+
+	/**
+	 * @param path     원본 루트 기준 상대경로
+	 * @param baseHash 원본 파일의 해시. 원본에 없거나 원본 폴더를 모르면 null
+	 */
+	public record Watch(String path, String baseHash) {
 	}
 }

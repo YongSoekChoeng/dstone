@@ -1,5 +1,7 @@
 package net.dstone.ai.runtime.tool;
 
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -9,7 +11,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import net.dstone.ai.common.config.ConfigTool;
 import net.dstone.ai.common.consts.Constants;
@@ -51,8 +55,42 @@ public class ToolExecutor extends BaseObject {
 		Map<String, Object> context = StepRef.toolContextOf(caller, stepRef);
 		context.put(Constants.Tool.CONTEXT_DIRECT_CALL, Boolean.TRUE);
 		ToolContext toolContext = new ToolContext(context);
-		String rawResult = callback.call(jsonInput, toolContext);
+		String rawResult = callback.call(this.withoutBlanks(callback.getToolDefinition().inputSchema(), jsonInput), toolContext);
 		return this.unwrap(rawResult);
+	}
+
+	/**
+	 * <pre>
+	 * 목록·객체·숫자·참거짓을 받는 인자에 빈 글자가 오면 그 인자를 뺍니다(값이 없는 것과 같게).
+	 * step의 with에 "${state.이름:}"처럼 빈 기본값을 적으면 값이 없을 때 빈 글자가 옵니다. 그대로 넘기면 목록으로 바꾸다
+	 * 예외가 나고, 예외는 onFailure로 가지 않고 실행 전체를 끝내 버립니다.
+	 * 글자를 받는 인자와 형태를 정하지 않은 인자는 빈 글자도 값이므로 그대로 둡니다.
+	 * </pre>
+	 *
+	 * @param schema    Tool 인자의 JSON Schema입니다.
+	 * @param jsonInput Tool에 넘길 인자(JSON 객체)입니다.
+	 */
+	private String withoutBlanks(String schema, String jsonInput) {
+		try {
+			JsonNode input = this.objectMapper.readTree(jsonInput);
+			JsonNode types = this.objectMapper.readTree(schema == null ? "{}" : schema).path("properties");
+			if (!input.isObject()) {
+				return jsonInput;
+			}
+			List<String> blanks = new ArrayList<String>();
+			Iterator<String> names = input.fieldNames();
+			while (names.hasNext()) {
+				String name = names.next();
+				String type = types.path(name).path("type").asText("");
+				if (input.get(name).isTextual() && input.get(name).asText().isBlank() && !type.isEmpty() && !"string".equals(type)) {
+					blanks.add(name);
+				}
+			}
+			return blanks.isEmpty() ? jsonInput : this.objectMapper.writeValueAsString(((ObjectNode) input).without(blanks));
+		} catch (JsonProcessingException e) {
+			// 읽지 못하는 인자는 손대지 않는다. 무엇이 잘못됐는지는 Tool 호출이 알린다
+			return jsonInput;
+		}
 	}
 
 	/**

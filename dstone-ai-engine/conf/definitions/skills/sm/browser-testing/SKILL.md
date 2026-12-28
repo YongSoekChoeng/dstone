@@ -1,6 +1,6 @@
 ---
 # 브라우저 Tool(browser_*)로 화면에 들어가는 법과, 누른 것이 화면에 먹지 않을 때 확인하고 대상을 직접 지정하는 방법입니다.
-# 동작 검증 Agent와 자동 수정 Agent가 skills.preload로 받습니다.
+# 동작 검증 Agent가 skills.preload로 받습니다.
 # 2026-11-27 실행 0fb4c669: iframe 팝업 안의 <div> 버튼이 접근성 스냅샷에서 감싼 영역과 합쳐져, ref로 누르면 감싼 영역이 눌렸습니다.
 #   iframe으로 들어가지 않는 선택자는 "does not match"로 실패해 저장 뒤의 완료 기준을 확인하지 못했습니다.
 #   같은 구조의 시험 페이지(Playwright MCP 0.0.86)에서 아래 locator 표기가 통하는 것을 확인했습니다.

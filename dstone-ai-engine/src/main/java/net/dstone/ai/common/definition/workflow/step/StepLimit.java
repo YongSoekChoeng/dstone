@@ -8,7 +8,7 @@ package net.dstone.ai.common.definition.workflow.step;
  *
  *   - id: step34
  *     type: AGENT
- *     agent: sm-auto-fix-agent
+ *     agent: my-fix-agent
  *     limit:
  *       max: 2                 # 2번까지 실행
  *       scope: ${decisions:}   # 이 값이 바뀌면(사람이 새로 결정하면) 처음부터 센다. 비우면 실행 전체에서 센다

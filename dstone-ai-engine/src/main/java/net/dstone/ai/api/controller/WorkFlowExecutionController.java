@@ -29,6 +29,7 @@ import net.dstone.ai.api.dto.WorkFlowExecutionDetail;
 import net.dstone.ai.api.dto.WorkFlowExecutionPage;
 import net.dstone.ai.api.dto.WorkFlowExecutionSummary;
 import net.dstone.ai.api.dto.WorkFlowFileContent;
+import net.dstone.ai.api.dto.WorkFlowDeliverableUploadRequest;
 import net.dstone.ai.api.dto.WorkFlowFileSaveRequest;
 import net.dstone.ai.api.dto.WorkFlowRewindRequest;
 import net.dstone.ai.api.service.WorkFlowDeliverableService;
@@ -365,6 +366,26 @@ public class WorkFlowExecutionController extends BaseController {
 		try {
 			this.executionAccess.checkDownload(servletRequest, this.workFlowDeliverableService.execution(executionId));
 			return ResponseEntity.ok((Object) this.workFlowDeliverableService.describe(executionId, content));
+		} catch (ResponseStatusException e) {
+			return this.rejected(e);
+		}
+	}
+
+	/**
+	 * <pre>
+	 * 사람이 로컬에서 고친 파일을 결과 폴더로 올리고, 쓴 파일의 경로를 돌려줍니다.
+	 * 그 승인을 결정할 수 있는 사람만 올릴 수 있습니다. 비교한 뒤에 서버 파일이 바뀌었거나 승인을 기다리는 중이 아니면 409이고, 그때는 아무것도 쓰지 않습니다.
+	 * </pre>
+	 *
+	 * @param executionId    실행 id
+	 * @param request        올릴 파일들
+	 * @param servletRequest 요청한 사용자를 읽을 HTTP 요청입니다(권한이 없으면 403).
+	 */
+	@PostMapping("/{executionId}/deliverable/files")
+	public ResponseEntity<Object> uploadDeliverable(@PathVariable String executionId, @RequestBody WorkFlowDeliverableUploadRequest request, HttpServletRequest servletRequest) {
+		try {
+			this.executionAccess.checkOperate(servletRequest, this.workFlowDeliverableService.execution(executionId));
+			return ResponseEntity.ok((Object) Map.of("saved", this.workFlowDeliverableService.upload(executionId, request.files())));
 		} catch (ResponseStatusException e) {
 			return this.rejected(e);
 		}

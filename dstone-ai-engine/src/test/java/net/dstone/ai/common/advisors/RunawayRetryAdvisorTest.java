@@ -151,6 +151,30 @@ public class RunawayRetryAdvisorTest {
 		assertThat(RunawayRetryAdvisor.isRunaway(null)).isFalse();
 	}
 
+	private static ChatResponse cutToolCall() {
+		AssistantMessage message = AssistantMessage.builder().content("")
+			.toolCalls(List.of(new AssistantMessage.ToolCall("1", "function", "writeFile", "{\"text\": \"앞부분만"))).build();
+		return new ChatResponse(List.of(new Generation(message, ChatGenerationMetadata.builder().finishReason("LENGTH").build())));
+	}
+
+	@Test
+	void 인자를_쓰다_잘린_Tool_호출은_버리고_나눠서_부르라고_다시_부른다() {
+		FakeChain chain = new FakeChain(List.of(cutToolCall(), toolCall()));
+		ChatClientResponse response = new RunawayRetryAdvisor("a").adviseCall(request(), chain);
+		assertThat(chain.requests).hasSize(2);
+		assertThat(chain.requests.get(1).prompt().getInstructions().get(1).getText()).isEqualTo(RunawayRetryAdvisor.CUT_CALL_NOTE);
+		assertThat(response.chatResponse().getResult().getOutput().getToolCalls().get(0).name()).isEqualTo("editFileTexts");
+	}
+
+	@Test
+	void Tool_인자가_거듭_잘리면_실행하지_않고_출력_한도로_끝낸다() {
+		FakeChain chain = new FakeChain(List.of(cutToolCall(), cutToolCall(), cutToolCall()));
+		ChatClientResponse response = new RunawayRetryAdvisor("a").adviseCall(request(), chain);
+		assertThat(chain.requests).hasSize(3);
+		assertThat(response.chatResponse().getResult().getOutput().hasToolCalls()).isFalse();
+		assertThat(RunawayRetryAdvisor.isLength(response.chatResponse())).isTrue();
+	}
+
 	private static ChatClientRequest requestWithOptions() {
 		return ChatClientRequest.builder().prompt(new Prompt(List.<Message>of(new UserMessage("판정해 주세요")), ChatOptions.builder().model("m").build())).build();
 	}

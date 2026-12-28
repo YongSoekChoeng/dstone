@@ -113,6 +113,15 @@ public class JavaCompileTool extends BaseObject {
 		if (!overlay.isDirectory()) {
 			return ToolOutcome.fail("변경 폴더가 없습니다: " + overlay);
 		}
+		// 바뀐 Java가 없으면 원본이 Java 프로젝트가 아니어도(화면만 있는 프로젝트) 확인할 것이 없습니다.
+		Set<String> deleted = readDeleteList(deleteListText);
+		boolean javaChanged = !listJava(overlay).isEmpty();
+		for (String rel : deleted) {
+			javaChanged = javaChanged || rel.endsWith(".java");
+		}
+		if (!javaChanged) {
+			return ToolOutcome.pass("컴파일할 Java 파일이 없습니다(변경 폴더에 .java가 없음).");
+		}
 		JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
 		if (compiler == null) {
 			return ToolOutcome.fail("이 엔진은 JRE에서 돌고 있어 Java 컴파일러가 없습니다(JDK에서 띄워야 합니다).");
@@ -170,7 +179,6 @@ public class JavaCompileTool extends BaseObject {
 		Charset charset = isBlank(encodingArg) ? StandardCharsets.UTF_8 : Charset.forName(encodingArg.trim());
 
 		// 2) 바뀐 파일, 지울 파일, 함께 볼 원본 파일을 고른다
-		Set<String> deleted = readDeleteList(deleteListText);
 		Map<String, File> changed = new LinkedHashMap<String, File>(); // 원본 루트 기준 경로 → 변경 폴더의 파일
 		for (File file : listJava(overlay)) {
 			String rel = relative(overlay, file);

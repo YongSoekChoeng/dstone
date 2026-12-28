@@ -38,10 +38,6 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 
 	private static final String NOW = "20261122-2300";
 
-	/** 테스트 시나리오 Agent(sm-scenario-write-agent)의 답 예입니다. */
-	private static final String SCENARIO = "{\"rows\": [{\"id\": \"S01\", \"behavior\": \"B-01\", \"kind\": \"확인\", \"screen\": \"목록\","
-		+ " \"task\": \"메뉴로 들어간다\", \"expect\": \"목록이 보인다\", \"needs\": \"없음\", \"basis\": \"추측\", \"dbCheck\": \"없음\"}]}";
-
 	@TempDir
 	Path workDir;
 
@@ -54,15 +50,12 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		this.write("03-1.design.basis/01.customer_requirement.md", "# 요구사항\n");
 		this.write("03-1.design.basis/02.impact.md", "# 영향도 OLD_IMPACT\n");
 		Path design = this.write("03-1.design.json", SmDesignSample.of("FIX_FROM_REDEVELOP"));
-		// 테스트 시나리오 쓰기(step149)는 설계서와 함께 태스크아이템 목록도 읽는다
 		this.write("03-2.taskitems.json", "{\"items\": [{\"id\": \"TASK-ITEM-01\", \"behaviors\": [\"B-01\"], \"purpose\": \"목록\","
 			+ " \"files\": [], \"change\": \"추가\", \"doneWhen\": \"보인다\", \"status\": \"대기\"}]}");
 		this.chatModel.answerToolCalls("recordItem", this.historyArguments(design));
 		this.chatModel.answer("고친 파일: 03-1.design.json");
-		this.chatModel.answer(SCENARIO);
 
 		WorkflowStepper flow = this.atStep("step09");
-		// 테스트 시나리오 쓰기(step149)의 입력에 필요한, 앞 step이 저장했을 값
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
 		flow.put("spec", Map.of("behaviors", List.of(Map.of("id", "B-01", "when", "목록"))));
 		this.write("01.customer_requirement.json", "{\"behaviors\": [{\"id\": \"B-01\", \"when\": \"목록을 연다\"}]}");
@@ -79,10 +72,9 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.step("step37");
 		flow.step("step113");
 		assertThat(flow.currentStepId()).isEqualTo("step201");
-		// 설계 승인 앞에서 테스트 시나리오를 쓰고 결정 목록을 맞춘다
-		for (String stepId : List.of("step201", "step202", "step203", "step204", "step205", "step230", "step231", "step50", "step237", "step196", "step206", "step197", "step148", "step232", "step149", "step233", "step248", "step150", "step236", "step234", "step264", "step235", "step151",
-			"step207", "step159", "step208")) {
-			assertThat(flow.currentStepId()).as("시나리오 쓰기 오류: " + flow.state("scenarioError")).isEqualTo(stepId);
+		// 설계 승인 앞에서 원본을 검사하고 문서를 그리고 결정 목록을 맞춘다
+		for (String stepId : List.of("step201", "step202", "step203", "step204", "step205", "step230", "step231", "step50", "step237", "step196", "step206", "step197", "step148", "step207", "step159", "step208")) {
+			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
 
@@ -187,6 +179,9 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		assertThat(flow.currentStepId()).isEqualTo("step195");
 		flow.step("step195");
 		flow.step("step200");
+		// 설계를 버렸으니 지난 개발 결과도 버린다
+		assertThat(flow.currentStepId()).isEqualTo("step16");
+		flow.step("step16");
 		assertThat(flow.currentStepId()).isEqualTo("step12");
 	}
 
@@ -284,23 +279,6 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 개발_폴더를_비우면_옛_컴파일_오류도_비운다() throws IOException {
-		this.write("dev-resources/A.java", "class A {}");
-		WorkflowStepper flow = this.atStep("step16");
-		flow.put("compileError", "A.java:1 OLD_ERROR");
-		this.write("03-2.taskitems.json", "{\"items\": [{\"id\": \"TASK-ITEM-01\", \"status\": \"완료\", \"note\": \"지난 개발\", \"files\": [\"A.java\"]}]}");
-		flow.step("step16");
-		assertThat(flow.currentStepId()).isEqualTo("step244");
-		assertThat(flow.state("compileError")).isNull();
-
-		// 폴더를 비웠으니 지난 개발의 '완료'도 지운다(4.40.0). 남으면 개발 Agent가 이미 한 일로 읽고 건너뛴다
-		flow.step("step244");
-		assertThat(flow.currentStepId()).isEqualTo("step65");
-		String taskitems = Files.readString(this.workDir.resolve(NOW).resolve("03-2.taskitems.json"), StandardCharsets.UTF_8);
-		assertThat(taskitems).contains("TASK-ITEM-01").contains("A.java").doesNotContain("완료").doesNotContain("지난 개발");
-	}
-
-	@Test
 	void 리뷰어의_지적은_사람의_결정과_함께_수정_Agent에_간다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		// 요구 명세는 sm-requirement-analyze-agent가 지난 명세(previous)를 받아 JSON으로 다시 낸다(sm-workflow 3.0.0).
@@ -318,18 +296,6 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 
 		assertThat(flow.currentStepId()).isEqualTo("step88");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("REVIEWER_REASON", "HUMAN_COMMENT");
-	}
-
-	@Test
-	void 상한보다_큰_설계서는_잘린_채로_넘기지_않는다() throws IOException {
-		this.write("03-1.design.json", "x".repeat(100001));
-		WorkflowStepper flow = this.atStep("step14");
-		flow.step("step14");
-
-		// 승인 뒤에 실행을 끝내지 않고 설계 승인으로 돌려보낸다. 잘린 문서 대신 실패 이유가 남는다
-		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
-		assertThat(flow.currentStepId()).isEqualTo("step13");
-		assertThat(String.valueOf(flow.state("docs"))).contains("100001").doesNotContain("xxxxxxxxxx");
 	}
 
 	@Test

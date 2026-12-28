@@ -131,17 +131,4 @@ class FileToolRecordTest {
 	}
 
 
-	@Test
-	void clearItemFields는_목록_항목의_그_칸만_지운다() throws Exception {
-		String path = this.dir.resolve("t.json").toString();
-		Files.writeString(Path.of(path), "{\"title\": \"t\", \"items\": [{\"id\": \"A\", \"status\": \"완료\", \"note\": \"n\", \"files\": [\"x\"]}, {\"id\": \"B\"}]}",
-			StandardCharsets.UTF_8);
-
-		assertThat(this.tool.clearItemFields(path, "items", List.of("status", "note"))).contains("항목 1개");
-		assertThat(this.read(path)).isEqualTo(Map.of("title", "t", "items", List.of(Map.of("id", "A", "files", List.of("x")), Map.of("id", "B"))));
-
-		assertThat(this.tool.clearItemFields(path, "rows", List.of("status"))).startsWith("실패");
-		assertThat(this.tool.clearItemFields(this.dir.resolve("none.json").toString(), "items", List.of("status"))).startsWith("지울 것이 없습니다");
-	}
-
 }

@@ -70,21 +70,20 @@ public class SmCompileCheckTest extends WorkflowTestBase {
 		assertThat(String.valueOf(build.get("jsp"))).contains("컴파일할 JSP가 없습니다");
 		// 화면 빌드 설정이 없는 프로젝트는 건너뛴다
 		assertThat(String.valueOf(build.get("front"))).contains("건너뜁니다");
-		// 컴파일 뒤에는 서버를 띄우지 않는 형식 검사(XML·JSP·JavaScript)를 거쳐, 설계서 크기를 본 뒤 자동 검증으로 간다(step86, sm-workflow 2.27.0)
+		// 컴파일 뒤에는 형식 검사(XML·JSP·JavaScript)를 거쳐 바뀐 SQL의 이름을 본다
 		flow.step("step53");
-		assertThat(flow.currentStepId()).isEqualTo("step86");
+		assertThat(flow.currentStepId()).isEqualTo("step266");
 		assertThat(flow.stateMap("sourceCheck").get("route")).isEqualTo("ok");
 	}
 
 	@Test
-	void 없는_클래스를_쓰면_오류가_compileError에_남고_확인_못_함을_거쳐_개발_승인으로_간다() throws IOException {
+	void 없는_클래스를_쓰면_오류가_compileError에_남고_아이템_확인으로_간다() throws IOException {
 		this.devFile("New.java", "package demo;\nimport demo.missing.UPLOADS;\npublic class New {}\n");
 
 		WorkflowStepper flow = this.stepper("sm-workflow", "step18", this.args());
 		flow.step("step18");
 
-		// 승인으로 빠지기 전에 태스크아이템 문서를 다시 그립니다(step199)
-		assertThat(flow.currentStepId()).isEqualTo("step199");
+		assertThat(flow.currentStepId()).isEqualTo("step269");
 		assertThat(String.valueOf(flow.state("compileError"))).contains("src/main/java/demo/New.java:2:").contains("demo.missing");
 		// Java가 깨지면 JSP와 화면 빌드는 보지 않는다
 		assertThat(flow.stateMap("buildResult").get("jsp")).isEqualTo("");

@@ -368,13 +368,15 @@ public class FileSetTool {
 	 * @param baseDir    원본 폴더의 절대경로
 	 * @param overlayDir 바꾼 파일이 든 폴더의 절대경로
 	 * @param deleteList 지울 파일 목록 파일의 절대경로. 없으면 지우는 파일이 없는 것
+	 * @param only       이 파일들만 봅니다(원본 기준 상대경로). 비우면 모두
 	 */
 	@ReplaySafe(read = { "baseDir", "overlayDir", "deleteList" })
 	@Tool(description = "overlayDir(원본 기준 같은 경로로 바꾼 파일만 든 폴더)를 원본 baseDir와 비교해 {route, changed, added, deleted, diff}로 돌려준다. route는 changed(기존 파일을 고치거나 지움), unchanged 가운데 하나다.")
 	public Map<String, Object> overlayDiff(
 			@ToolParam(description = "원본 폴더의 절대경로") String baseDir,
 			@ToolParam(description = "바꾼 파일이 든 폴더의 절대경로") String overlayDir,
-			@ToolParam(required = false, description = "지울 파일 목록(한 줄에 상대경로 하나) 파일의 절대경로") String deleteList) {
+			@ToolParam(required = false, description = "지울 파일 목록(한 줄에 상대경로 하나) 파일의 절대경로") String deleteList,
+			@ToolParam(required = false, description = "이 파일들만 본다(원본 기준 상대경로 목록). 비우면 모두") List<String> only) {
 		if (baseDir == null || baseDir.isBlank() || !new File(baseDir.trim()).isDirectory()) {
 			return this.fail("폴더가 없습니다: " + baseDir);
 		}
@@ -395,7 +397,7 @@ public class FileSetTool {
 			for (String path : files.keySet()) {
 				File now = new File(overlay, path);
 				File old = new File(base, path);
-				if (deleteFile != null && sameFile(now, deleteFile)) {
+				if (deleteFile != null && sameFile(now, deleteFile) || only != null && !only.isEmpty() && !only.contains(path)) {
 					continue;
 				}
 				if (!old.isFile()) {
@@ -421,7 +423,8 @@ public class FileSetTool {
 			if (deleteFile != null && deleteFile.isFile()) {
 				for (String line : Files.readAllLines(deleteFile.toPath(), StandardCharsets.UTF_8)) {
 					String path = line.trim().replace('\\', '/');
-					if (path.isEmpty() || path.startsWith("/") || Arrays.asList(path.split("/")).contains("..") || !new File(base, path).isFile()) {
+					if (path.isEmpty() || path.startsWith("/") || Arrays.asList(path.split("/")).contains("..") || !new File(base, path).isFile()
+							|| only != null && !only.isEmpty() && !only.contains(path)) {
 						continue;
 					}
 					deleted.add(path);

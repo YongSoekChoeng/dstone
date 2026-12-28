@@ -112,6 +112,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.step("step11"); // 설계서가 아직 없으므로 새로 쓰는 길로 간다
 		flow.step("step195"); // 옛 태스크아이템 원본을 지운다
 		flow.step("step200"); // 옛 설계 원본을 지운다
+		flow.step("step16"); // 옛 개발 결과를 지운다
 		flow.step("step12");
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
@@ -303,47 +304,6 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 재개발을_고르면_설계서와_목록을_다시_읽고_개발로_간다() throws IOException {
-		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
-		// 지난 재개발이 설계서와 목록을 고쳐 둔 상태입니다. state에는 고치기 전 내용이 남아 있습니다.
-		Path folder = this.folder();
-		Files.writeString(folder.resolve("03-1.design.json"), "{\"title\": \"설계 (재개발 반영)\"}", StandardCharsets.UTF_8);
-		Files.writeString(folder.resolve("03-2.taskitems.json"), "{\"items\": [], \"history\": [\"목록 (재개발 반영)\"]}", StandardCharsets.UTF_8);
-		Files.createDirectories(folder.resolve("dev-resources"));
-		Files.writeString(folder.resolve("dev-resources/A.java"), "class A {}", StandardCharsets.UTF_8);
-
-		WorkflowStepper flow = this.atStep("step19");
-		flow.put("docs", Map.of("design", "# 설계 (옛 내용)", "taskitems", "# 목록 (옛 내용)"));
-		flow.put("serverCheck", Map.of("success", Boolean.TRUE, "url", "http://localhost:18080"));
-		flow.put("develop", Map.of("unresolved", List.of("삭제 버튼 → 원인 추정 → 눌러서 확인")));
-		flow.step("step19");
-		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
-		PendingApproval pending = this.pendingApproval(flow.execution());
-		assertThat(pending.receivers().get("재개발(서버 검증)")).matches("step17 \\d+(-\\d+)*-개발 · sm-developer-agent");
-		assertThat(pending.links()).containsEntry("테스트 서버(마지막으로 반영한 코드)", "http://localhost:18080");
-		assertThat(pending.notes()).containsEntry("개발할 때 확인하지 못한 것(뒤의 검증 전에 적은 글)", List.of("삭제 버튼 → 원인 추정 → 눌러서 확인"));
-
-		flow.decide("재개발(서버 검증)", "업로드한 파일이 저장되지 않음");
-		assertThat(flow.currentStepId()).isEqualTo("step65");
-		flow.step("step65"); // 개발에 넘길 검증 결과(PASS 제외)
-		flow.step("step70"); // 개발 전 개발 폴더 상태
-
-		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
-		assertThat(flow.currentStepId()).isEqualTo("step17");
-		assertThat(this.chatModel.prompts()).isEmpty();
-		// 재개발은 개발 폴더를 비우지 않습니다(비우는 step16는 설계 승인 뒤에만 지납니다).
-		assertThat(folder.resolve("dev-resources/A.java")).exists();
-
-		// 개발 step은 실행 직전에 설계서와 목록을 다시 읽어(read: docs) 고친 내용을 Agent에 넘긴다
-		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
-		flow.step("step17");
-		assertThat(this.chatModel.prompts()).as("실행 오류: " + flow.errorMessage()).isNotEmpty();
-		assertThat(flow.stateMap("docs").get("design")).isEqualTo("{\"title\": \"설계 (재개발 반영)\"}");
-		assertThat(flow.stateMap("docs").get("taskitems")).isEqualTo("{\"items\": [], \"history\": [\"목록 (재개발 반영)\"]}");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("설계 (재개발 반영)").contains("목록 (재개발 반영)");
-	}
-
-	@Test
 	void 앞선_실행의_문서가_있으면_이어받아_새로_쓰지_않고_맞춘다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		Path carry = Files.createDirectories(this.workDir.resolve("carry-over"));
@@ -414,59 +374,13 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 재개발에서_파일이_안_바뀌면_한_번_더_시키고_그래도_없으면_승인에서_멈춘다() throws IOException {
-		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
-		Path folder = this.folder();
-		Files.createDirectories(folder.resolve("dev-resources"));
-		Files.writeString(folder.resolve("dev-resources/A.java"), "class A {}", StandardCharsets.UTF_8);
-
-		WorkflowStepper flow = this.atStep("step65");
-		flow.put("verificationAll", List.of(Map.of("id", "T1", "result", "PASS"), Map.of("id", "T2", "result", "FAIL"), Map.of("id", "T3", "result", "BLOCKED")));
-		flow.step("step65");
-		assertThat(String.valueOf(flow.state("verificationOpen"))).contains("T2").contains("T3").doesNotContain("T1");
-		flow.step("step70");
-		// 개발이 아무것도 바꾸지 않고 끝난 것처럼 바로 비교합니다.
-		flow.jumpTo("step66");
-		flow.step("step66");
-		assertThat(flow.currentStepId()).isEqualTo("step68");
-
-		// 두 번째에도 안 바뀌면 한도를 다 써서 다시 부르지 않고 승인으로 갑니다.
-		flow.put("docs", Map.of("design", "# 설계", "taskitems", "# 목록")).put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp"));
-		this.chatModel.answer("{\"completed\":1,\"pending\":0,\"pendingReasons\":[],\"unfinished\":0,\"notApplied\":[],\"reportedFixes\":[],\"unresolved\":[],\"taskitemsRecorded\":true,\"designSynced\":false}");
-		flow.step("step68");
-		flow.step("step66");
-		assertThat(flow.currentStepId()).isEqualTo("step68");
-		flow.step("step68");
-		assertThat(flow.currentStepId()).isEqualTo("step69");
-		assertThat(this.chatModel.prompts()).hasSize(1);
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("파일을 하나도 바꾸지 않고 끝났다");
-		flow.step("step69");
-		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
-		flow.decide("그대로 검증", "");
-		assertThat(flow.currentStepId()).isEqualTo("step54");
-	}
-
-	@Test
-	void 개발이_파일을_바꾸면_지금_흐름으로_간다() throws IOException {
-		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
-		Path folder = this.folder();
-		Files.createDirectories(folder.resolve("dev-resources"));
-		Files.writeString(folder.resolve("dev-resources/A.java"), "class A {}", StandardCharsets.UTF_8);
-
-		WorkflowStepper flow = this.atStep("step70");
-		flow.step("step70");
-		Files.writeString(folder.resolve("dev-resources/A.java"), "class A { int x; }", StandardCharsets.UTF_8);
-		flow.jumpTo("step66");
-		flow.step("step66");
-
-		assertThat(flow.currentStepId()).isEqualTo("step54");
-	}
-
-	@Test
 	void 검증한_적이_없어도_재개발_준비는_그대로_넘어간다() throws IOException {
 		this.folder();
 		WorkflowStepper flow = this.atStep("step65");
-		flow.step("step65"); // 지난 검토 의견과 보완 결과도 이 step의 clear가 비운다
+		flow.step("step65"); // 서버 확인을 한 적이 없으면 넘길 결과가 빈 목록이다
+		assertThat(flow.state("verificationOpen")).isEqualTo(List.of());
+		assertThat(flow.currentStepId()).isEqualTo("step276");
+		flow.jumpTo("step70");
 		flow.step("step70"); // 개발 폴더가 없으면 실패 갈래로 개발에 간다
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
@@ -474,9 +388,9 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 설계와_개발완료_승인에서도_요구_명세부터_고칠_수_있다() throws IOException {
+	void 설계_승인과_설계_수정_요청에서도_요구_명세부터_고칠_수_있다() throws IOException {
 		this.folder();
-		for (String stepId : List.of("step13", "step19")) {
+		for (String stepId : List.of("step13", "step271")) {
 			WorkflowStepper flow = this.atStep(stepId);
 			flow.step(stepId);
 			assertThat(this.pendingApproval(flow.execution()).receivers().get("요구사항 수정")).as(stepId).matches("step27 \\d+(-\\d+)*-요구 명세 수정 · sm-requirement-analyze-agent");

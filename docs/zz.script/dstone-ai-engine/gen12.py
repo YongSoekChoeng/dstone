@@ -23,7 +23,7 @@ LAYOUT = json.load(open(ROOT + '/conf/definitions/workflows/sm/sm-workflow.layou
 BASE = open(HERE + '/base.html', encoding='utf-8').read()
 OLD = json.load(open(HERE + '/cards.json', encoding='utf-8'))
 STEPS = {s['id']: s for s in WF['steps']}
-COLORS = {'orange': '#ea580c', 'teal': '#0d9488', 'purple': '#7c3aed', 'blue': '#2563eb'}
+COLORS = {'orange': '#ea580c', 'teal': '#0d9488', 'purple': '#7c3aed', 'blue': '#2563eb', 'gray': '#64748b'}
 esc = lambda s: html.escape(str(s), quote=True)
 
 
@@ -73,6 +73,9 @@ def resolve_labels(s):
 
 # ---------------------------------------------------------------- 구간·순서
 GROUPS = [dict(g, steps=list(g['steps'])) for g in LAYOUT['groups']]
+# '[역할] 제목' 이 아니라 '(선택) 제목' 인 구간은 '선택'을 역할 자리에 보인다
+for _g in GROUPS:
+    _g['title'] = re.sub(r'^\((.*?)\) ', r'[\1] ', _g['title'])
 placed = {i for g in GROUPS for i in g['steps']}
 ORPHANS = [i for i in STEPS if i not in placed]
 

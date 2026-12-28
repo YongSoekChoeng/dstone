@@ -27,7 +27,11 @@ class FileSetToolOverlayDiffTest {
 	}
 
 	private Map<String, Object> diff() {
-		return this.tool.overlayDiff(this.dir.resolve("base").toString(), this.dir.resolve("over").toString(), this.dir.resolve("over/_delete-files.txt").toString());
+		return this.diff(null);
+	}
+
+	private Map<String, Object> diff(List<String> only) {
+		return this.tool.overlayDiff(this.dir.resolve("base").toString(), this.dir.resolve("over").toString(), this.dir.resolve("over/_delete-files.txt").toString(), only);
 	}
 
 	@Test
@@ -61,6 +65,23 @@ class FileSetToolOverlayDiffTest {
 		assertEquals("changed", result.get("route"));
 		assertEquals(List.of("a/Old.java"), result.get("deleted"));
 		assertEquals(List.of(), result.get("added"));
+	}
+
+	@Test
+	void 고른_파일만_보고_비우면_모두_본다() throws Exception {
+		write("base/a/One.java", "one\n");
+		write("base/a/Two.java", "two\n");
+		write("base/a/Old.java", "old\n");
+		write("over/a/One.java", "one!\n");
+		write("over/a/Two.java", "two!\n");
+		write("over/a/New.java", "class New {}\n");
+		write("over/_delete-files.txt", "a/Old.java\n");
+		Map<String, Object> one = diff(List.of("a/One.java"));
+		assertEquals(List.of("a/One.java"), one.get("changed"));
+		assertEquals(List.of(), one.get("added"));
+		assertEquals(List.of(), one.get("deleted"));
+		assertTrue(!String.valueOf(one.get("diff")).contains("two!"));
+		assertEquals(List.of("a/One.java", "a/Two.java"), diff(List.of()).get("changed"));
 	}
 
 	@Test

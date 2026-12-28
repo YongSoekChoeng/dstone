@@ -106,7 +106,7 @@ public class SmEngineRecheckTest extends WorkflowTestBase {
 		all.add(pass("B-03-예1", "처리 완료"));
 		flow.put("verificationAll", all);
 		flow.jumpTo("step185");
-		flow.step("step185").step("step186").step("step239").step("step242").step("step243");
+		flow.step("step185").step("step186").step("step239");
 		assertThat((List<?>) flow.state("verifyItems")).as("실행 오류: " + flow.errorMessage()).hasSize(3);
 
 		flow.step("step245");

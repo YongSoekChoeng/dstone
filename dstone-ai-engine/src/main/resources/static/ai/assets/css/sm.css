@@ -492,3 +492,24 @@
 .sm-untested .sm-actions .sm-muted { margin-right: auto; }
 /* 삭제 같은 글자 단추는 왼쪽 끝, 진행 단추는 오른쪽 끝에 두어 서로 떨어뜨린다 */
 .sm-actions.sm-split-ends { justify-content: space-between; }
+
+/* 아이템 확인: 진행 막대, 자동 확인 결과, 직접 확인할 순서 */
+.sm-item-progress { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sm-item-bar { display: flex; flex: 1 1 200px; max-width: 340px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--cs-surface-3); }
+.sm-item-bar i { display: block; height: 100%; }
+.sm-item-done { background: var(--cs-success); }
+.sm-item-now { background: var(--cs-primary); }
+.sm-item-title { margin: 10px 0 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.sm-item-auto { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
+.sm-step-block .wa-deliverable { margin: 12px 0; background: var(--cs-surface); box-shadow: none; }
+.sm-step-block .wa-dl-buttons { flex-wrap: wrap; }
+.sm-order { margin: 14px 0; }
+.sm-order h4 { margin: 0 0 6px; }
+.sm-order ol { margin: 0; padding-left: 24px; }
+.sm-order li { padding: 8px 10px; border-bottom: 1px solid var(--cs-border); }
+.sm-order-line { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.sm-order-marks { display: inline-flex; flex: none; gap: 6px; }
+.sm-order textarea { margin-top: 8px; }
+.ai-body .sm-order-ok button[aria-pressed="true"] { background: var(--cs-success); border-color: var(--cs-success); color: #fff; }
+.ai-body .sm-order-bad button[aria-pressed="true"] { background: var(--cs-danger); border-color: var(--cs-danger); color: #fff; }
+.sm-order-bad { background: var(--cs-danger-soft); }

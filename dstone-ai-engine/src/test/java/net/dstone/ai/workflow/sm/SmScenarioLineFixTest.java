@@ -21,8 +21,8 @@ import net.dstone.ai.support.WorkflowTestBase;
  * <pre>
  * 순서표 줄 실행이 '앞 단계 빠짐'으로 막힌 줄을 냈을 때의 길을 봅니다(sm-workflow 4.46.0, LLM 없음).
  * - 막힌 줄과 까닭을 모아 쓰기 Agent에 넘겨 순서표를 고친다(step249~252).
- * - 고친 순서표는 번호·준비 줄 행동 ID·모양·행동 ID 확인을 거쳐 원본과 문서로 저장된다(step253~258).
- * - 테스트 서버를 내려 시험 데이터를 되돌리고, 고친 원본을 다시 읽어 처음부터 다시 돈다(step259, 260 → step153).
+ * - 테스트 서버를 내려 시험 데이터를 되돌린다(step259).
+ * - 고친 순서표는 처음 쓸 때와 같은 확인을 거쳐 원본과 문서로 저장되고, 다시 읽어 처음부터 다시 돈다(step233~151 → step152).
  * - 고치기는 결정마다 한 번이라, 다시 막혀도 행동별 판정으로 넘어간다(step252의 limit).
  * - 막힌 줄이 없으면 바로 행동별 판정으로 간다.
  * </pre>
@@ -62,6 +62,9 @@ public class SmScenarioLineFixTest extends WorkflowTestBase {
 		Files.writeString(folder.resolve("01.customer_requirement.json"),
 			"{\"behaviors\": [{\"id\": \"B-01\", \"examples\": [{\"id\": \"B-01-예1\"}]}]}", StandardCharsets.UTF_8);
 		Files.writeString(folder.resolve("03-4.testscenario.json"), ORIGINAL, StandardCharsets.UTF_8);
+		// 순서표를 고치는 step은 직전에 설계 원본과 태스크아이템 원본을 읽는다
+		Files.writeString(folder.resolve("03-1.design.json"), "{}", StandardCharsets.UTF_8);
+		Files.writeString(folder.resolve("03-2.taskitems.json"), "{}", StandardCharsets.UTF_8);
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, this.workDir.toString().replace("\\", "/"));
 		flow.put("now", NOW).put("request", "## 현업요청\n요청").put("requirement", "# 요구사항").put("projectId", "noSuchProject")
 			.put("projectRevision", Map.of("sourceRoot", "/app/myApp")).put("docs", Map.of("design", "{}"));
@@ -72,8 +75,9 @@ public class SmScenarioLineFixTest extends WorkflowTestBase {
 		flow.step("step152");
 		flow.step("step153");
 		flow.step("step238");
-		assertThat(flow.currentStepId()).isEqualTo("step154");
-		return flow;
+		// 테스트 서버 기동(step29)은 이 시험이 보지 않는다
+		assertThat(flow.currentStepId()).isEqualTo("step29");
+		return flow.jumpTo("step154");
 	}
 
 	@Test
@@ -95,11 +99,11 @@ public class SmScenarioLineFixTest extends WorkflowTestBase {
 		int before = this.chatModel.prompts().size();
 		this.chatModel.answer(FIXED);
 		flow.step("step252");
-		assertThat(flow.currentStepId()).as("" + flow.errorMessage() + flow.state("scenarioFixError")).isEqualTo("step253");
+		assertThat(flow.currentStepId()).as("" + flow.errorMessage() + flow.state("scenarioFixError")).isEqualTo("step259");
 		String fixPrompt = ScriptedChatModel.textOf(this.chatModel.prompts().get(before));
 		assertThat(fixPrompt).contains("앞 단계 빠짐", "PROBLEM_MARK", "승인");
 
-		for (String stepId : List.of("step253", "step254", "step255", "step256", "step257", "step258", "step259", "step260")) {
+		for (String stepId : List.of("step259", "step233", "step248", "step150", "step236", "step234", "step235", "step151", "step152")) {
 			assertThat(flow.currentStepId()).as(stepId + " " + flow.errorMessage() + flow.state("scenarioCheck") + flow.state("scenarioLinkCheck")).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -111,7 +115,8 @@ public class SmScenarioLineFixTest extends WorkflowTestBase {
 		assertThat(flow.state("scenarioFile").toString()).contains("MISSING_STEP", "B-01-예1");
 		flow.step("step153");
 		flow.step("step238");
-		assertThat(flow.currentStepId()).isEqualTo("step154");
+		assertThat(flow.currentStepId()).isEqualTo("step29");
+		flow.jumpTo("step154");
 
 		// 다시 돌아도 막히면 이번에는 고치지 않고 행동별 판정으로 간다
 		this.chatModel.answer(DONE);

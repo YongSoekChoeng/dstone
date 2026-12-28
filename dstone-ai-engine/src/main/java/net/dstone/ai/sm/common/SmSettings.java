@@ -131,7 +131,7 @@ public class SmSettings {
 	 */
 	public Map<String, String> assistStages() {
 		Map<String, String> stages = new LinkedHashMap<String, String>();
-		for (String pair : this.list("assist-stages", "step06: spec, step09: impact, step13: design, step19: develop, step61: develop, step69: develop")) {
+		for (String pair : this.list("assist-stages", "step06: spec, step09: impact, step13: design, step271: design, step19: develop, step61: develop, step269: develop")) {
 			int colon = pair.indexOf(':');
 			if (colon > 0) {
 				stages.put(pair.substring(0, colon).trim(), pair.substring(colon + 1).trim());
@@ -224,7 +224,7 @@ public class SmSettings {
 	/**
 	 * <pre>
 	 * 담당자에게는 보이지 않고 관리자만 보낼 수 있는 결정입니다(admin-only-decisions, "step id: 결정"을 쉼표로 여럿).
-	 * 비용이 큰 결정(서버 검증)을 현장마다 막을 때 씁니다. 적지 않으면 막는 결정이 없습니다.
+	 * 비용이 큰 결정(테스트 서버로 확인)을 현장마다 막을 때 씁니다. 적지 않으면 막는 결정이 없습니다.
 	 * </pre>
 	 */
 	public Map<String, List<String>> adminOnlyDecisions() {

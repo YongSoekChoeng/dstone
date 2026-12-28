@@ -42,9 +42,6 @@ public class WorkFlowTest extends WorkflowTestBase {
 		flow.step("step01");
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
 		assertThat(String.valueOf(flow.state("now"))).matches("\\d{8}-\\d{4}");
-		assertThat(flow.currentStepId()).as("step01 다음은 환경 설정 읽기").isEqualTo("step217");
-		flow.step("step217");
-		assertThat(flow.state("settings")).as("설정을 읽어 state에 담는다").isNotNull();
 		assertThat(flow.currentStepId()).isEqualTo("step02");
 		if (!this.chatModel.isLlmCall()) {
 			assertThat(this.chatModel.prompts()).isEmpty();
@@ -56,7 +53,6 @@ public class WorkFlowTest extends WorkflowTestBase {
 		this.writeDoc("00.request.md", "## 현업요청\n이미지 게시판\n\n## 프로젝트ID\n\tmyApp\n");
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, this.workDir.toString().replace("\\", "/"));
 		flow.step("step01");
-		flow.step("step217");
 		flow.step("step02");
 		assertThat(flow.state("projectId")).isEqualTo("myApp");
 		assertThat(flow.currentStepId()).isEqualTo("step120");
@@ -73,7 +69,6 @@ public class WorkFlowTest extends WorkflowTestBase {
 		this.writeDoc("00.request.md", "## 현업요청\n이미지 게시판\n\n## 프로젝트ID\n\tmyApp\n\n## 프로젝트리비전\n\t68b5fd8\n");
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, this.workDir.toString().replace("\\", "/"));
 		flow.step("step01");
-		flow.step("step217");
 		flow.step("step02");
 		flow.step("step120");
 		assertThat(flow.state("requestedRevision")).isEqualTo("68b5fd8");
@@ -81,7 +76,7 @@ public class WorkFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 설계_step이_태스크_목록을_저장하지_못하면_개발로_넘어가지_않는다() throws IOException {
+	void 설계_step이_태스크_목록을_저장하지_못하면_설계_승인으로_돌아간다() throws IOException {
 		assumeFalse(this.chatModel.isLlmCall());
 		// 작업 폴더는 입력 폴더/실행 시각입니다. 설계서만 만들고 태스크아이템 목록은 만들지 않습니다.
 		String now = "20261105-0900";
@@ -89,9 +84,10 @@ public class WorkFlowTest extends WorkflowTestBase {
 		this.writeDoc(now + "/03-1.design.json", "설계서 내용");
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, this.workDir.toString().replace("\\", "/"));
 		flow.put("now", now);
-		flow.jumpTo("step14");
-		// 설계서와 목록을 한 step(readFiles)에서 읽고, 목록이 없으면(required) 그 자리에서 실패한다
-		flow.step("step14");
+		flow.jumpTo("step265");
+		// 개발할 아이템을 고르지 못하면 개발하지 않고 사유를 설계 승인에 보인다
+		flow.step("step265");
+		assertThat(String.valueOf(flow.state("devBatchError"))).contains("03-2.taskitems.json");
 		assertThat(flow.currentStepId()).isEqualTo("step13");
 		assertThat(this.chatModel.prompts()).isEmpty();
 	}
