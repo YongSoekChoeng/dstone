@@ -1556,3 +1556,23 @@ REQ-20261228-001 추적을 시작했습니다. 실행 `0899c4b5`가 **새 흐름
 - 출력 한도에 걸려 버린 라운드, 같은 Tool 반복
 
 읽기만 하고 Windows 쪽은 건드리지 않습니다. 승인 화면에 멈추거나 이상한 점이 보이면 바로 알려 드리겠습니다. 궁금한 것은 언제든 물어보세요.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>by1tyk1rl</task-id>
+<summary>Monitor event: "REQ-20261228-001 실행 진행(LLM step, 실패, 상태, 폭주)"</summary>
+<event>[12:51] 03-1-고객요청사항 분석 · sm-requirement-analyze-agent · 성공 · 39초
+[12:51] 03-3-요구 명세 연결 검사 (고치기) · sm-requirement-analyze-agent · 성공 · 31초
+상태 0899c4b5 → RUNNING</event>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
