@@ -1945,3 +1945,21 @@ About the update above only: other background work is still running. If this upd
 확인 창에서 [취소]를 눌렀을 때의 동작은 명세에 없습니다. 보통은 아무것도 지우지 않으니 지금 멈출 일은 아니고, 설계서가 나오면 그렇게 되어 있는지 보겠습니다.
 
 지금은 바뀐 명세로 영향도 분석을 이어 가고 있습니다. 승인 단계에 오거나 문제가 보이면 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>by1tyk1rl</task-id>
+<summary>Monitor event: "REQ-20261228-001 실행 진행(LLM step, 실패, 상태, 폭주)"</summary>
+<event>[12:58] 03-4-규칙 행동의 데이터 범위 확인 · sm-data-scope-agent · 성공 · 22초</event>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
