@@ -4939,3 +4939,21 @@ About the update above only: other background work is still running. If this upd
 3. 이번 요청으로 처음부터 끝까지 한 번 돌리고, 더 큰 요청으로도 한 번 돌려 봅니다.
 
 **설계안에 넣을 것 하나만 정해 주세요. 개발완료 승인을 아이템 확인 화면과 합칠까요?** 저는 합치기를 권합니다. 한 번에 개발하면 같은 개발자가 같은 결과를 두 번 승인하게 되기 때문입니다. 아이템별 개발을 고른 큰 요청에서는 지금처럼 따로 둡니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bcgilqccf</task-id>
+<summary>Monitor event: "REQ-20261228-001 실행 진행(LLM step, 실패, 상태, 폭주)"</summary>
+<event>[Monitor expired after 30m with 1 event delivered. Re-arm it if you still need the watch.]</event>
+</task-notification>
+
+---
+
+## 답변
+
+REQ-20261228-001 추적은 시간이 다 돼 다시 걸어 두었습니다. 마지막으로 본 상태는 설계 승인 대기입니다.
+
+정해 주실 것은 하나입니다. **한 번에 개발할 때 '개발완료 승인'을 '아이템 확인' 화면과 합칠까요?** 합치기를 권합니다. 같은 개발자가 같은 결과를 두 번 승인하게 되기 때문입니다. 아이템별로 개발하는 큰 요청에서는 지금처럼 따로 둡니다. 답을 주시면 그에 맞춰 설계안을 써서 먼저 보여 드리겠습니다.
