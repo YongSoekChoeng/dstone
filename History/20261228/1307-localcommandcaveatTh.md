@@ -2384,3 +2384,44 @@ REQ-20261228-001 본 실행이 **영향도 분석 승인에서 기다리고 있�
 ## 답변
 
 네, 도우미의 답이 올라오는 대로 읽겠습니다. 지적한 내용이 있으면 요구 명세와 실제 소스에 맞는지 확인해서, 고칠 것과 넘어가도 될 것을 나눠 알려 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bwlbb233x</task-id>
+<tool-use-id>toolu_012aNJEf9Lpipe7UxhGNEL6e</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/3b59008e-6e91-4deb-a880-4eb80cbf4bb6/tasks/bwlbb233x.output</output-file>
+<status>completed</status>
+<summary>Background command "SM 도우미의 영향도 검토 답을 기다림" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
+
+---
+
+## 답변
+
+도우미는 **승인해도 된다**고 답했고, 저도 같은 의견입니다. 다만 승인하실 때 **의견을 함께 적어 주시길 권합니다.** 분석서를 고칠 필요는 없지만 설계가 놓치면 안 되는 것이 두 가지 있습니다.
+
+## 1. 답글 테이블에 회원 구분 칸(`MB_ID`)이 없습니다
+도우미가 짚은 내용인데, 소스를 보니 맞습니다. `BoardMapper.xml`의 게시글 조회·등록·수정·삭제 SQL은 모두 `MB_ID`로 자기 회원사의 글만 다룹니다. 답글에 이 조건이 빠지면 글 번호만 알아도 **다른 회원사의 답글을 보거나 달 수 있습니다.** 도우미는 참고 사항이라고 했지만 설계에 꼭 들어가야 합니다.
+
+## 2. "작성자 본인"을 이름으로 비교하면 안 됩니다
+이것은 제가 소스를 보다가 찾았습니다. 앞 분석에서 `sm-data-scope-agent`가 삭제 권한을 작성자 이름과 비교한다고 적은 적이 있습니다. 이름으로 비교하면 **동명이인이 서로의 답글을 지울 수 있습니다.** 계획한 테이블에 등록자 사번 칸(`IN_EMP_CD`)이 이미 있으니 로그인 사용자의 사번과 비교하면 됩니다.
+
+## 승인 의견
+[승인(설계진행)]을 고르고 의견 칸에 아래 글을 넣으시면 됩니다.
+
+> 답글도 게시글처럼 MB_ID로 회원 단위를 구분한다. 조회·등록·삭제 모두 로그인 사용자의 MB_ID로 거르고, 등록할 때는 원글과 부모 답글이 같은 회원의 것인지 확인한다. 작성자 본인 확인은 이름(WRITER_NM)이 아니라 등록자 사번(IN_EMP_CD)으로 하고, 서버에서도 검사한다. 답글 삭제는 게시글처럼 USE_YN을 'N'으로 바꾸고, 확인 창에서 [취소]를 누르면 아무것도 지우지 않는다.
+
+**원글을 지울 때의 답글 처리는 따로 정하지 않으셔도 됩니다.** 소스를 보니 원글을 지우면 `USE_YN`이 'N'이 되어 상세 화면이 열리지 않습니다. 그 안의 답글도 화면에서는 볼 수 없습니다.
+
+설계서가 나오면 이 의견이 모두 반영됐는지부터 확인하겠습니다.
