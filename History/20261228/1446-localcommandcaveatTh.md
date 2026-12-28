@@ -3625,3 +3625,27 @@ About the update above only: other background work is still running. If this upd
 ## 답변
 
 No response requested.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bf028mxrh</task-id>
+<summary>Monitor event: "새 REQ-20261228-001 실행 진행(LLM step, 실패, 상태, 폭주)"</summary>
+<event>[14:46] 03-9-고객요청사항 분석 리뷰 · sm-requirement-analyze-reviewer-agent · 성공 · 7초</event>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
+
+---
+
+## 답변
+
+No response requested.
