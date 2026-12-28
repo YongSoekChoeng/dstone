@@ -2425,3 +2425,37 @@ About the update above only: other background work is still running. If this upd
 **원글을 지울 때의 답글 처리는 따로 정하지 않으셔도 됩니다.** 소스를 보니 원글을 지우면 `USE_YN`이 'N'이 되어 상세 화면이 열리지 않습니다. 그 안의 답글도 화면에서는 볼 수 없습니다.
 
 설계서가 나오면 이 의견이 모두 반영됐는지부터 확인하겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>by1tyk1rl</task-id>
+<summary>Monitor event: "REQ-20261228-001 실행 진행(LLM step, 실패, 상태, 폭주)"</summary>
+<event>[13:07] 06-13-영향도 분석 승인 · APPROVAL · 성공 · 0초
+상태 528d9588 → RUNNING</event>
+</task-notification>
+
+---
+
+## 질문
+
+<system-reminder>
+About the update above only: other background work is still running. If this update needs no action and holds nothing the user needs to know yet, end your turn now with an empty reply. An empty reply is a valid, complete turn: write no text, not even a line saying that nothing is new, and call no tool in its place, whether to wait, to check for more or to do nothing (such as `true`). Tell them now about a failure, a risk, a surprise, a result they asked to hear about, or a decision you need from them, even if they asked for one summary at the end. If all the work they asked for is now done, say so.
+</system-reminder>
+
+---
+
+## 답변
+
+영향도 분석이 승인되어(13시 07분) 설계가 시작됐습니다. **승인 의견은 비어 있어서**, 제가 권한 내용은 설계 Agent에게 전달되지 않았습니다. 제 답보다 먼저 승인하신 것 같습니다.
+
+**지금 멈추거나 되돌리실 필요는 없습니다.** 설계 Agent가 기존 게시판 소스를 참고하므로 스스로 맞게 설계할 수도 있습니다. 설계서가 나오면 제가 아래 네 가지를 먼저 확인하겠습니다.
+
+1. 답글 테이블과 SQL이 `MB_ID`로 회원 단위를 구분하는지
+2. "작성자 본인" 확인을 이름이 아닌 사번(`IN_EMP_CD`)으로, 서버에서도 하는지
+3. 답글 삭제가 게시글처럼 `USE_YN`을 'N'으로 바꾸는 방식인지
+4. 확인 창에서 [취소]를 누르면 아무것도 지우지 않는지
+
+빠진 것이 있으면 설계 승인에서 승인하지 말고 설계 수정으로 돌려보내시면 됩니다. 그때 넣을 의견은 빠진 내용만 추려서 드리겠습니다. 개발을 시작하기 전이라 되돌리는 비용도 크지 않습니다.
