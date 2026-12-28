@@ -2,6 +2,9 @@
 # 어플리케이션 운영관리 Workflow입니다.
 # 요청서(00.request.md)에서 시작해 요구사항 → 영향도 분석 → 설계 → 개발 → 동작 검증 → 개발 승인까지 진행합니다.
 #
+# 4.49.0(2026-12-28): 테스트 시나리오의 경고를 원본(03-4.testscenario.json)의 목록 dataGaps({behavior, reason})로 둔다. 문서 맨 위에 그리고,
+#   설계 승인 안내에는 행동 ID만 보인다(step264). 경고가 Agent 답의 글 한 덩어리로 Workflow 상태에만 있어, 도우미 [반영]으로 줄을 넣어 해결해도
+#   승인 안내에 옛 글이 남았고 고칠 길도 없었다(REQ-20261228-001 B-04-예2). 이제 도우미가 항목을 빼면 문서에서 사라진다.
 # 4.48.0(2026-12-28): 결정 카드의 [해당 없음](sm-run.js). 질문이 가정한 경우가 이 시스템에서 일어나지 않으면 설계자가 그 행동을 요구 명세에서 뺀다.
 #   요구 명세 원본에 뺀 행동을 남기고(notApplicable, sm-requirement-analyze-agent 3.5.0) 문서와 개발완료 승인 화면(step241)에 보인다.
 #   '해당 없음(B-..)'으로 답한 행동이 명세에 남아 있으면 연결 검사(step89)가 잡아 한 번 고치게 한다(checkData notContainedIn).
@@ -339,7 +342,7 @@
 # 버전별로 바뀐 내용과 그 이유(실행 id 포함)는 .claude/docs/ai-engine-history.md의 sm-workflow 절에 있습니다.
 ################################################################################################################
 id: sm-workflow
-version: 4.48.0
+version: 4.49.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2206,7 +2209,7 @@ steps:
     onFailure: step50
 
   - id: step13
-    name: 08-14-설계 승인
+    name: 08-15-설계 승인
     type: APPROVAL
     approval:
       artifact: 2차 승인 · 설계서와 태스크아이템을 확인하고 개발을 시작할지 결정합니다. (영향도 분석 승인은 끝남)
@@ -2220,7 +2223,7 @@ steps:
         태스크아이템의 모양이 맞지 않는 곳이 남았습니다 - [설계 수정]에 적어 주세요: ${state.taskCheck.problems:}
         태스크아이템 문서를 그리지 못했습니다(사유). 화면의 목록은 지난 내용일 수 있습니다: ${state.taskDrawError:}
         태스크아이템의 형식을 고치는 Agent가 실패했습니다(사유): ${state.taskFixError:}
-        테스트 시나리오에 쓸 데이터를 다 정하지 못했습니다. 그대로 승인하면 그 줄은 확인하지 못할 수 있습니다: ${state.scenario.dataWarning:}
+        테스트 시나리오를 쓸 때 확인하지 못할 수 있는 행동이 있었습니다. 지금 남은 것과 까닭은 테스트 시나리오 문서 맨 위에 있고, 해결되면 도우미의 [반영]으로 문서에서 뺍니다: ${state.scenarioGapBehaviors:}
         테스트 시나리오를 쓰지 못했습니다(사유) - 의견에 적어 [설계 수정]을 보내면 다시 씁니다. 그대로 승인하면 이 요청의 화면 확인은 시나리오 없이 합니다: ${state.scenarioError:}
         테스트 시나리오의 모양이 맞지 않아 문서를 만들지 못했습니다(줄 번호, 앞 줄, 빈 칸) - 의견에 적어 [설계 수정]을 보내면 다시 씁니다: ${state.scenarioCheck.feedback:}
         테스트 시나리오가 요구 명세에 없는 행동 ID를 가리켜 문서를 만들지 못했습니다 - 의견에 적어 [설계 수정]을 보내면 다시 씁니다: ${state.scenarioLinkCheck.problems:}
@@ -2246,7 +2249,7 @@ steps:
       중지: STOP
 
   - id: step209
-    name: 08-15-설계 원본 읽기(승인 답 반영)
+    name: 08-16-설계 원본 읽기(승인 답 반영)
     type: TOOL
     tool: readJson
     clear:
@@ -2258,7 +2261,7 @@ steps:
     onFailure: step210
 
   - id: step161
-    name: 08-16-승인 때 답한 결정 반영
+    name: 08-17-승인 때 답한 결정 반영
     type: TOOL
     tool: syncDecisions
     with:
@@ -2279,7 +2282,7 @@ steps:
     onFailure: step210
 
   - id: step210
-    name: 08-17-답을 반영해 설계서 다시 그리기
+    name: 08-18-답을 반영해 설계서 다시 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -3055,7 +3058,7 @@ steps:
       data:
         rows: ${state.scenarioNumbered}
         testData: ${state.scenario.testData:}
-        dataWarning: ${state.scenario.dataWarning:}
+        dataGaps: ${state.scenario.dataGaps:}
     saveError: scenarioSaveError
     next: step258
     onFailure: step155
@@ -3090,12 +3093,27 @@ steps:
           textFields: [condition]
           from: scenario.rows
           suffix: 번 줄
+        - list: scenario.dataGaps
+          textFields: [reason]
+          from: scenario.rows
+          suffix: 번 줄
       outputFile: ${input}/${state.now}/03-4.testscenario.md
       template: |
         # 테스트 시나리오
 
         - 설계가 끝난 뒤 화면에서 어떤 순서로 눌러 확인할지 적은 표입니다. 개발이 끝나면 줄 번호 순서대로 한 줄씩 실행합니다. 앞 줄의 결과를 뒤 줄이 씁니다.
         - 부족한 줄이 있으면 도우미에게 말하거나 의견에 적어 주세요. 줄을 끼우거나 빼면 번호는 자동으로 다시 매깁니다.
+
+        ## 확인하지 못할 수 있는 행동
+
+        시나리오를 쓸 때 데이터를 정하지 못했거나 줄을 쓰지 못한 행동입니다. 그대로 승인하면 이 행동은 확인하지 못할 수 있습니다. 해결했으면 도우미에게 말해 여기서 빼 주세요.
+
+        {{#scenario.dataGaps}}
+        - {{behavior}}: {{reason}}
+        {{/scenario.dataGaps}}
+        {{^scenario.dataGaps}}
+        - 없음
+        {{/scenario.dataGaps}}
 
         ## 시험 데이터
 
@@ -4465,6 +4483,7 @@ steps:
       - scenarioLinkCheck
       - scenarioSaveError
       - scenarioFixError
+      - scenarioGapBehaviors
     with:
       prefix: ${state.projectId}.
     save: dbAliases
@@ -4609,15 +4628,27 @@ steps:
       data:
         rows: ${state.scenarioNumbered}
         testData: ${state.scenario.testData:}
-        dataWarning: ${state.scenario.dataWarning:}
+        dataGaps: ${state.scenario.dataGaps:}
     saveError: scenarioSaveError
-    next: step235
+    next: step264
     onFailure: step207
+
+  # 설계 승인 안내에 보일 행동 ID만 뽑습니다. 까닭은 문서에 있고, 승인을 기다리는 동안 [반영]으로 고친 것은 문서에만 보입니다.
+  - id: step264
+    name: 08-9-확인하지 못할 수 있는 행동 모으기
+    type: TOOL
+    tool: filterList
+    with:
+      list: ${state.scenario.dataGaps}
+      pick: behavior
+    save: scenarioGapBehaviors
+    next: step235
+    onFailure: step235
 
   # 원본의 번호를 다시 매깁니다. 도우미의 [반영]도 문서를 그리기 전에 이 step을 돌립니다(application.yml assist-originals).
   # 앞 줄을 잃거나 칸이 비면 실패해, [반영]이 원본을 되돌립니다.
   - id: step235
-    name: 08-9-순서표 원본 번호 맞추기
+    name: 08-10-순서표 원본 번호 맞추기
     type: TOOL
     tool: numberItems
     with:
@@ -4637,7 +4668,7 @@ steps:
     onFailure: step207
 
   - id: step151
-    name: 08-10-테스트 시나리오 문서 그리기
+    name: 08-11-테스트 시나리오 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -4666,12 +4697,27 @@ steps:
           textFields: [condition]
           from: scenario.rows
           suffix: 번 줄
+        - list: scenario.dataGaps
+          textFields: [reason]
+          from: scenario.rows
+          suffix: 번 줄
       outputFile: ${input}/${state.now}/03-4.testscenario.md
       template: |
         # 테스트 시나리오
 
         - 설계가 끝난 뒤 화면에서 어떤 순서로 눌러 확인할지 적은 표입니다. 개발이 끝나면 줄 번호 순서대로 한 줄씩 실행합니다. 앞 줄의 결과를 뒤 줄이 씁니다.
         - 부족한 줄이 있으면 도우미에게 말하거나 의견에 적어 주세요. 줄을 끼우거나 빼면 번호는 자동으로 다시 매깁니다.
+
+        ## 확인하지 못할 수 있는 행동
+
+        시나리오를 쓸 때 데이터를 정하지 못했거나 줄을 쓰지 못한 행동입니다. 그대로 승인하면 이 행동은 확인하지 못할 수 있습니다. 해결했으면 도우미에게 말해 여기서 빼 주세요.
+
+        {{#scenario.dataGaps}}
+        - {{behavior}}: {{reason}}
+        {{/scenario.dataGaps}}
+        {{^scenario.dataGaps}}
+        - 없음
+        {{/scenario.dataGaps}}
 
         ## 시험 데이터
 
@@ -4715,7 +4761,7 @@ steps:
     onFailure: step207
 
   - id: step207
-    name: 08-11-설계 원본 읽기
+    name: 08-12-설계 원본 읽기
     type: TOOL
     tool: readJson
     clear:
@@ -4727,7 +4773,7 @@ steps:
     onFailure: step208
 
   - id: step159
-    name: 08-12-설계서의 결정 목록 맞추기
+    name: 08-13-설계서의 결정 목록 맞추기
     type: TOOL
     tool: syncDecisions
     with:
@@ -4748,7 +4794,7 @@ steps:
     onFailure: step208
 
   - id: step208
-    name: 08-13-설계서 그리기
+    name: 08-14-설계서 그리기
     type: TOOL
     tool: renderTemplate
     clear:
@@ -5303,7 +5349,8 @@ state:
   impactFixError: 영향도 원본 고치기(step219·225·104의 fix)가 실패한 사유. 실패하면 고치기 전 원본으로 이어 가고 영향도 승인 화면에 보인다
   dbAliases: 시험 데이터를 찾아볼 수 있는 DB 별칭 목록(step232, dbFindConnections). 비어 있으면 볼 수 있는 DB가 없다
   scenarioCurrent: 지난 테스트 시나리오 원본(03-4.testscenario.json)의 글. 없으면 비어 있다(step148). 사람이 고친 줄을 남기려고 쓰기 Agent에 넘긴다
-  scenario: 테스트 시나리오 쓰기 Agent의 답({rows}). 고치기(step150의 fix)가 다시 쓰면 덮어쓴다
+  scenario: 테스트 시나리오 쓰기 Agent의 답({rows, testData, dataGaps}). 고치기(step150의 fix)가 다시 쓰면 덮어쓴다
+  scenarioGapBehaviors: 테스트 시나리오를 쓸 때 확인하지 못할 수 있다고 한 행동 ID 목록(step264). 설계 승인 안내에 보인다. 시나리오를 새로 쓰기 시작하면 지운다(step232)
   scenarioError: 테스트 시나리오 쓰기(step149)가 실패한 사유. 실패하면 시나리오 없이 설계 승인으로 간다
   scenarioCheck: 테스트 시나리오 줄 번호·앞 줄·빈 칸 검사 결과(step150, checkSequenceRows의 답)
   scenarioFixError: 테스트 시나리오 고쳐 쓰기(step150·step236의 fix)가 실패한 사유

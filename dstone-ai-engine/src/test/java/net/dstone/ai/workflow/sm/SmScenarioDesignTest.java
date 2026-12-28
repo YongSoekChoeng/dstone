@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import net.dstone.ai.tools.data.DataLogic;
+import net.dstone.ai.tools.file.FileTool;
 import net.dstone.ai.support.ScriptedChatModel;
 import net.dstone.ai.support.WorkflowStepper;
 import net.dstone.ai.support.WorkflowTestBase;
@@ -26,6 +27,8 @@ import net.dstone.ai.support.WorkflowTestBase;
  * - 지난 시나리오 원본이 없어도 멈추지 않고 쓰기로 간다(step148).
  * - 쓰기 전에 볼 수 있는 DB 별칭을 확인해 쓰기 Agent에 넘긴다(step232).
  * - 줄에 번호를 매기고(step233) 준비 줄의 빈 행동 ID를 뒤 줄에서 채우고(step248) 모양과 행동 ID를 확인한 뒤(step150, 236) 원본으로 저장해(step234, 235) 문서를 그린다(step151).
+ * - 쓰기 Agent가 남긴 경고(dataGaps)는 원본 목록으로 저장해 문서 맨 위에 그리고, 설계 승인 안내에는 행동 ID만 보인다(step264).
+ *   도우미 [반영]처럼 원본에서 경고 항목을 빼고 다시 그리면 문서에서 사라진다.
  * - 동작 검증은 원본을 한 줄씩 읽는다(step152).
  * 쓰기 Agent의 조사와 도우미의 고치기는 실제 LLM이 필요해서 여기서 다루지 않습니다.
  * </pre>
@@ -76,7 +79,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 	private WorkflowStepper draw(Map<String, Object> scenario) {
 		WorkflowStepper flow = this.atStep("step233");
 		flow.put("scenario", scenario).put("projectId", "myApp");
-		for (String stepId : List.of("step233", "step248", "step150", "step236", "step234", "step235", "step151")) {
+		for (String stepId : List.of("step233", "step248", "step150", "step236", "step234", "step264", "step235", "step151")) {
 			assertThat(flow.currentStepId()).as("" + flow.state("scenarioCheck") + flow.state("scenarioLinkCheck")).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -163,7 +166,7 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		flow.step("step150");
 		flow.step("step236");
 		assertThat(flow.currentStepId()).as("" + flow.state("scenarioFixError") + flow.state("scenarioLinkCheck")).isEqualTo("step233");
-		for (String stepId : List.of("step233", "step248", "step150", "step236", "step234", "step235", "step151")) {
+		for (String stepId : List.of("step233", "step248", "step150", "step236", "step234", "step264", "step235", "step151")) {
 			flow.step(stepId);
 		}
 		assertThat(Files.readString(this.file("03-4.testscenario.md"), StandardCharsets.UTF_8)).contains("FIXED");
@@ -221,6 +224,40 @@ public class SmScenarioDesignTest extends WorkflowTestBase {
 		flow.jumpTo("step152");
 		flow.step("step152");
 		assertThat(flow.currentStepId()).isEqualTo("step153");
+	}
+
+	@Test
+	void 경고는_원본_목록으로_남아_문서에_그려지고_빼면_사라진다() throws IOException {
+		this.spec();
+		Map<String, Object> scenario = scenario(row("S01", "B-01", "없음"));
+		scenario.put("dataGaps", List.of(Map.of("behavior", "B-01-예1", "reason", "S01과 다른 계정이 있어야 한다")));
+		WorkflowStepper flow = this.draw(scenario);
+
+		assertThat((List<Object>) flow.state("scenarioGapBehaviors")).containsExactly((Object) "B-01-예1");
+		assertThat(gapsSection()).contains("- B-01-예1: 1번 줄과 다른 계정이 있어야 한다").doesNotContain("없음");
+		assertThat(Files.readString(this.file("03-4.testscenario.json"), StandardCharsets.UTF_8)).contains("\"dataGaps\"", "S01과 다른 계정");
+
+		// 도우미 [반영]처럼 원본에서 항목을 빼고 assist-originals의 render-steps(step235, step151)로 다시 그린다
+		String path = this.file("03-4.testscenario.json").toString().replace("\\", "/");
+		assertThat(new FileTool().removeItem(path, "B-01-예1", "behavior", "dataGaps")).doesNotStartWith("실패");
+		flow.jumpTo("step235");
+		flow.step("step235");
+		flow.step("step151");
+		assertThat(gapsSection()).contains("- 없음").doesNotContain("B-01-예1");
+	}
+
+	@Test
+	void 경고가_없으면_문서에_없음이고_승인_안내에_보일_행동도_없다() throws IOException {
+		this.spec();
+		WorkflowStepper flow = this.draw(scenario(row("S01", "B-01", "없음")));
+		assertThat((List<?>) flow.state("scenarioGapBehaviors")).isEmpty();
+		assertThat(gapsSection()).contains("- 없음");
+	}
+
+	/** 문서 맨 위의 '확인하지 못할 수 있는 행동' 절입니다. */
+	private String gapsSection() throws IOException {
+		String text = Files.readString(this.file("03-4.testscenario.md"), StandardCharsets.UTF_8);
+		return text.substring(text.indexOf("## 확인하지 못할 수 있는 행동"), text.indexOf("## 시험 데이터"));
 	}
 
 	@Test

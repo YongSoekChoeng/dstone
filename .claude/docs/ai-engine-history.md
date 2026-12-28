@@ -369,6 +369,15 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - step178(이번 회차 확인용 재료 저장)이 `${input}/${state.now}/test-writes-rounds`를 준다. 흐름은 그대로다.
 - 시험: `TestServerWritesToolTest`에 따로 남기기·같은 초 두 번·주지 않으면 안 남김을 더했다.
 
+## 2026-12-28 테스트 시나리오 경고를 원본 목록으로 (sm-workflow 4.49.0, sm-scenario-write-agent 1.15.0, sm-design-assist-agent 1.19.0)
+
+- 원인(REQ-20261228-001 설계 승인): 쓰기 Agent의 경고 `dataWarning`(글 한 덩어리)이 Workflow 상태에만 있었고, 설계 승인 안내는 화면을 열 때마다 그 상태를 읽는다(`WorkFlowExecutionService.notesOf`). 도우미 [반영]으로 B-04-예2 줄을 넣어 해결해도 안내에 옛 글이 남았고, 도우미 제안은 원본 목록의 항목만 고치므로 고칠 길도 없었다. 문서(`03-4.testscenario.md`)에는 경고가 아예 그려지지 않았다.
+- 형식: 쓰기 Agent 출력 `dataWarning?: string` → `dataGaps?(array)`의 `{behavior, reason}`(행동마다 한 항목). 원본 저장(08-8-순서표 원본 저장, 12-15-고친 순서표 원본 저장)이 `dataGaps`로 담고, 문서 두 틀(08-11-테스트 시나리오 문서 그리기, 12-16-고친 순서표 문서 그리기) 맨 위에 "확인하지 못할 수 있는 행동" 절을 그린다(글 속 줄 id는 번호로).
+- 승인 안내: 새 step 08-9-확인하지 못할 수 있는 행동 모으기(step264, `filterList` `pick: behavior`)가 행동 ID만 `scenarioGapBehaviors`에 담고, 안내는 "까닭은 문서 맨 위, 해결되면 도우미 [반영]으로 뺀다"고 가리킨다. 08-2-시험 데이터를 볼 DB 연결 확인(step232)이 시나리오를 새로 쓰기 시작할 때 지운다. 뒤 step 이름 순번은 하나씩 밀었다(08-15-설계 승인 등).
+- 도우미: 경고 목록을 `key: behavior`로 뺄 수 있다. 줄이 있고 데이터도 정해졌을 때만 빼고, 줄이 있다는 것만으로는 빼지 않는다.
+- 함정: 목록 인자에 `${state.x:}`(빈 기본값)를 주면 빈 글자가 넘어가 Tool 인자 변환이 실패한다. 없을 수 있는 목록은 기본값 없이 `${state.x}`(null → 빈 목록)로 준다.
+- 옛 원본의 `dataWarning`은 읽지 않는다(문서에 안 보이고 안내도 없다). 시험: `SmScenarioDesignTest` 2개 추가(그리기, [반영]처럼 빼고 다시 그리기), 전체 175개 클래스 통과. 실제 LLM 실행 확인은 아직.
+
 ## 2026-12-28 시점 조건 재료와 빠진 앞 단계 (sm-scenario-write-agent 1.13.0, sm-scenario-line-agent 1.10.0, sm-workflow 4.46.0, [튜닝-1227] 10장)
 
 - 원인(측정 2, 946f6445): 검증 Agent 시간의 75%가 규칙 행동 넷에 들었다. 순서표가 (1) 기한이 지나야 하는 사례를 방금 만든 대상(기한 1년 뒤)으로 짜 dataWarning에 미뤘고, (2) 앞 처리와 뒤 처리 사이의 단계 하나를 빠뜨려 뒤 줄 둘이 done=false로 막혔다. 막힌 행동은 검증 Agent가 행동마다 바퀴마다 흐름을 처음부터 직접 돌았다.
