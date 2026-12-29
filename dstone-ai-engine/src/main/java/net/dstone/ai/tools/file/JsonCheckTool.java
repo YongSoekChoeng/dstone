@@ -1,6 +1,9 @@
 package net.dstone.ai.tools.file;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,6 +26,7 @@ import net.dstone.ai.common.schema.Picoschema;
  *   checkJson    파일의 모양을 Picoschema(Agent의 output에 쓰는 것과 같은 표기)로 검사한다
  *   checkLinks   원본끼리의 참조(한쪽의 값이 다른 쪽에 있는가)를 검사한다
  *                kind가 unique면 같은 값이 두 번 나오지 않는지, limit면 항목마다 목록이 너무 길지 않은지 본다(다른 쪽 to가 없는 규칙)
+ *                kind가 file이면 from의 값이 rootDir 아래에 실제로 있는 파일의 상대경로인지 본다. 비슷한 자리에 있으면 그 경로를 함께 알려 준다
  *                규칙에 required: true를 적으면 from 경로가 값을 하나도 고르지 못할 때도 문제다(경로를 잘못 적은 것이 ok로 지나가지 않게)
  *
  * 결과는 {route: ok|problem, problems: [...]}입니다. 어떤 모양이어야 하고 무엇이 맞물려야 하는지는 Workflow 정의가 정합니다.
@@ -67,15 +71,16 @@ public class JsonCheckTool {
 		return result(problems);
 	}
 
-	@ReplaySafe(read = { "sources" })
+	@ReplaySafe(read = { "sources", "rootDir" })
 	@Tool(description = "원본끼리의 참조를 검사해 {route: ok|problem, problems: [{rule, value, where}]}를 돌려준다. sources는 {이름: JSON 파일 절대경로 또는 값(맵/목록)}. "
 		+ "rules는 {from, to, kind, message} 목록이고 from·to는 '이름.목록[].칸'처럼 점과 []만 쓰는 경로다. to는 경로 목록도 된다(값을 합쳐 본다). kind가 exists면 from의 값마다 to의 값 가운데 있어야 하고, "
 		+ "contains면 from의 값마다 to가 가리킨 글들 안에 글자 그대로 들어 있어야 하고, absent면 from의 값이 to의 값 가운데 없어야 하고, present면 from이 값을 하나라도 고를 때 to도 값을 하나라도 골라야 한다. "
-		+ "to가 없는 규칙도 있다. unique면 from의 값이 두 번 나오지 않아야 하고, limit면 from이 가리킨 항목마다 count 칸의 목록이 max개를 넘지 않아야 하고, filled면 항목마다 field 칸이 비어 있지 않아야 한다. where {칸: 값}를 적으면 from에서 그 값을 가진 항목만 본다. "
+		+ "to가 없는 규칙도 있다. unique면 from의 값이 두 번 나오지 않아야 하고, limit면 from이 가리킨 항목마다 count 칸의 목록이 max개를 넘지 않아야 하고, filled면 항목마다 field 칸이 비어 있지 않아야 하고, file이면 from의 값이 rootDir 아래에 있는 파일의 상대경로여야 한다(rootDir가 비었거나 없는 폴더면 file 규칙은 보지 않는다). where {칸: 값}를 적으면 from에서 그 값을 가진 항목만 본다. "
 		+ "split이 true면 from과 to의 글을 쉼표로 나눠 본다. required가 true면 from이 값을 하나도 고르지 못하는 것도 문제다.")
 	public Map<String, Object> checkLinks(
 			@ToolParam(description = "이름 → JSON 파일 절대경로 또는 값") Map<String, Object> sources,
-			@ToolParam(description = "검사 규칙 목록. {from, to, kind: exists|contains|absent|present|unique|limit|filled, split, message, required, count, max, field, where}") List<Map<String, Object>> rules) {
+			@ToolParam(description = "검사 규칙 목록. {from, to, kind: exists|contains|absent|present|unique|limit|filled|file, split, message, required, count, max, field, where}") List<Map<String, Object>> rules,
+			@ToolParam(required = false, description = "file 규칙이 볼 폴더의 절대경로") String rootDir) {
 		if (sources == null || sources.isEmpty() || rules == null || rules.isEmpty()) {
 			return failure("sources와 rules가 필요합니다.");
 		}
@@ -102,6 +107,12 @@ public class JsonCheckTool {
 					}
 				}
 			}
+		}
+		File root = rootDir == null || rootDir.isBlank() ? null : new File(rootDir.trim());
+		// 폴더가 없으면 모든 파일이 없다고 나오므로 file 규칙만 건너뛰고, 보지 않았다고 결과에 남긴다
+		String notice = root == null || root.isDirectory() ? null : "폴더가 없어 파일이 있는지는 보지 않았습니다: " + rootDir;
+		if (notice != null) {
+			root = null;
 		}
 		List<Map<String, Object>> problems = new ArrayList<Map<String, Object>>();
 		Map<String, Object> values = new LinkedHashMap<String, Object>();
@@ -130,17 +141,26 @@ public class JsonCheckTool {
 			return result(problems);
 		}
 		for (Map<String, Object> rule : rules) {
-			check(rule, values, problems);
+			if (!KIND_FILE.equals(rule.get("kind"))) {
+				check(rule, values, problems);
+			} else if (root != null) {
+				checkFile(rule, values, root, problems);
+			}
 		}
-		return result(problems);
+		Map<String, Object> result = result(problems);
+		if (notice != null) {
+			result.put("notice", notice);
+		}
+		return result;
 	}
 
 	private static final String KIND_UNIQUE = "unique";
 	private static final String KIND_LIMIT = "limit";
 	private static final String KIND_FILLED = "filled";
-	private static final List<String> KINDS = List.of("exists", "contains", "absent", "present", KIND_UNIQUE, KIND_LIMIT, KIND_FILLED);
+	private static final String KIND_FILE = "file";
+	private static final List<String> KINDS = List.of("exists", "contains", "absent", "present", KIND_UNIQUE, KIND_LIMIT, KIND_FILLED, KIND_FILE);
 	/** 견줄 다른 쪽(to)이 없는 규칙 */
-	private static final List<String> ALONE = List.of(KIND_UNIQUE, KIND_LIMIT, KIND_FILLED);
+	private static final List<String> ALONE = List.of(KIND_UNIQUE, KIND_LIMIT, KIND_FILLED, KIND_FILE);
 
 	/** 경로 칸의 값. 글 하나 또는 글 목록 */
 	private static List<String> pathsOf(Object value) {
@@ -285,6 +305,62 @@ public class JsonCheckTool {
 				problems.add(linkProblem(message, item.get("id") == null ? "" : item.get("id"), found[1] + "." + field));
 			}
 		}
+	}
+
+	/** from의 값마다 root 아래에 그 파일이 있는지 봅니다. 같은 값이 여러 곳에 있으면 한 번만 적습니다 */
+	private static void checkFile(Map<String, Object> rule, Map<String, Object> values, File root, List<Map<String, Object>> problems) {
+		List<String[]> wanted = new ArrayList<String[]>();
+		for (Object[] found : selectWhere(values, String.valueOf(rule.get("from")), rule.get("where"))) {
+			flatten(found[0], (String) found[1], false, wanted);
+		}
+		Map<String, List<String>> places = new LinkedHashMap<String, List<String>>();
+		for (String[] one : wanted) {
+			String path = one[0].strip();
+			if (path.isEmpty() || isFileUnder(root, path)) {
+				continue;
+			}
+			if (!places.containsKey(path)) {
+				places.put(path, new ArrayList<String>());
+			}
+			places.get(path).add(one[1]);
+		}
+		for (Map.Entry<String, List<String>> place : places.entrySet()) {
+			Object message = rule.get("message") == null ? "없는 파일" : rule.get("message");
+			String near = nearPath(root, place.getKey());
+			problems.add(linkProblem(near == null ? message : message + " (실제로 있는 경로: " + near + ")", place.getKey(), String.join(", ", place.getValue())));
+		}
+	}
+
+	/** root 밖으로 나가는 경로(절대경로, ..)는 있는 파일로 치지 않습니다 */
+	private static boolean isFileUnder(File root, String path) {
+		try {
+			Path base = root.toPath().toAbsolutePath().normalize();
+			Path file = base.resolve(path.replace('\\', '/')).normalize();
+			return !new File(path).isAbsolute() && file.startsWith(base) && Files.isRegularFile(file);
+		} catch (InvalidPathException e) {
+			return false;
+		}
+	}
+
+	/** 앞 폴더를 더 적었거나 덜 적은 것이면 맞는 경로를 찾습니다. 폴더를 훑지 않고 바로 아래 폴더까지만 봅니다. 없으면 null */
+	private static String nearPath(File root, String path) {
+		String rest = path.replace('\\', '/');
+		while (rest.indexOf('/') > 0) {
+			rest = rest.substring(rest.indexOf('/') + 1);
+			if (rest.indexOf('/') > 0 && isFileUnder(root, rest)) {
+				return rest;
+			}
+		}
+		File[] children = root.listFiles();
+		if (children != null) {
+			for (File child : children) {
+				String longer = child.getName() + "/" + path.replace('\\', '/');
+				if (child.isDirectory() && isFileUnder(root, longer)) {
+					return longer;
+				}
+			}
+		}
+		return null;
 	}
 
 	/** where가 있으면 마지막 칸을 가진 항목 가운데 where에 맞는 것의 값만 고릅니다 */

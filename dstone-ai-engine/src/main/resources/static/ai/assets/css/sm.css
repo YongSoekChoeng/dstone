@@ -316,6 +316,9 @@
 .sm-assist-answer { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--cs-border); border-radius: 14px; border-bottom-left-radius: 4px; background: var(--cs-surface); }
 .sm-assist-answer .sm-markdown > :last-child { margin-bottom: 0; }
 .sm-assist-meta { margin-bottom: 4px; font-size: 12px; }
+.sm-assist-issues { margin: 8px 0; padding: 10px 12px; border-left: 4px solid var(--cs-danger, #dc2626); border-radius: var(--cs-radius); background: var(--cs-danger-soft); font-size: 13.5px; }
+.sm-assist-issues ol { margin: 6px 0 0; padding-left: 20px; }
+.sm-assist-issues li + li { margin-top: 6px; }
 .sm-assist-evidence { margin-top: 8px; font-size: 13px; }
 .sm-assist-evidence summary { cursor: pointer; color: var(--cs-primary); }
 .sm-assist-evidence ul { margin: 6px 0 0; padding-left: 18px; }

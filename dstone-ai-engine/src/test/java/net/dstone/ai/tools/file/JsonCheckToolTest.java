@@ -61,11 +61,11 @@ class JsonCheckToolTest {
 		String a = this.file("a.json", "{\"rows\":[{\"ref\":\"x\"},{\"ref\":[\"y\",\"z\"]},{\"other\":1}]}");
 		Map<String, Object> sources = Map.of("a", a, "b", List.of(Map.of("id", "x"), Map.of("id", "y")));
 
-		Map<String, Object> result = this.tool.checkLinks(sources, List.of(rule("a.rows[].ref", "b[].id", "exists")));
+		Map<String, Object> result = this.tool.checkLinks(sources, List.of(rule("a.rows[].ref", "b[].id", "exists")), null);
 
 		assertThat(result).containsEntry("route", "problem");
 		assertThat(problems(result)).containsExactly(Map.of("rule", "m", "value", "z", "where", "a.rows[1].ref[1]"));
-		assertThat(this.tool.checkLinks(sources, List.of(rule("b[].id", "a.rows[].ref", "exists")))).containsEntry("route", "ok");
+		assertThat(this.tool.checkLinks(sources, List.of(rule("b[].id", "a.rows[].ref", "exists")), null)).containsEntry("route", "ok");
 	}
 
 	@Test
@@ -73,7 +73,7 @@ class JsonCheckToolTest {
 		Map<String, Object> sources = Map.of("a", Map.of("values", List.of("AB_C", "D_E")),
 			"b", Map.of("rows", List.of(Map.of("text", "x AB_C y"), Map.of("more", Map.of("t", "D E")))));
 
-		Map<String, Object> result = this.tool.checkLinks(sources, List.of(rule("a.values", "b.rows[]", "contains")));
+		Map<String, Object> result = this.tool.checkLinks(sources, List.of(rule("a.values", "b.rows[]", "contains")), null);
 
 		assertThat(problems(result)).containsExactly(Map.of("rule", "m", "value", "D_E", "where", "a.values[1]"));
 	}
@@ -82,29 +82,29 @@ class JsonCheckToolTest {
 	void required면_from이_아무것도_고르지_못할_때도_problem이다() {
 		Map<String, Object> sources = Map.of("a", Map.of("rows", List.of(Map.of("ref", "x"), Map.of("ref", " "))), "b", List.of(Map.of("id", "x")));
 		Map<String, Object> wrongPath = new LinkedHashMap<String, Object>(rule("a.row[].ref", "b[].id", "exists"));
-		assertThat(this.tool.checkLinks(sources, List.of(wrongPath))).containsEntry("route", "ok");
+		assertThat(this.tool.checkLinks(sources, List.of(wrongPath), null)).containsEntry("route", "ok");
 
 		wrongPath.put("required", true);
-		Map<String, Object> result = this.tool.checkLinks(sources, List.of(wrongPath));
+		Map<String, Object> result = this.tool.checkLinks(sources, List.of(wrongPath), null);
 		assertThat(result).containsEntry("route", "problem");
 		assertThat(problems(result)).containsExactly(Map.of("rule", "m", "value", "", "where", "a.row[].ref"));
 
 		Map<String, Object> filled = new LinkedHashMap<String, Object>(rule("a.rows[].ref", "b[].id", "exists"));
 		filled.put("required", true);
-		assertThat(this.tool.checkLinks(sources, List.of(filled))).containsEntry("route", "ok");
+		assertThat(this.tool.checkLinks(sources, List.of(filled), null)).containsEntry("route", "ok");
 	}
 
 	@Test
 	void 못_읽은_원본은_problem이고_틀린_규칙은_실패다() {
 		Map<String, Object> sources = Map.of("a", this.dir.resolve("none.json").toString());
 
-		Map<String, Object> result = this.tool.checkLinks(sources, List.of(rule("a.x", "a.y", "exists")));
+		Map<String, Object> result = this.tool.checkLinks(sources, List.of(rule("a.x", "a.y", "exists")), null);
 
 		assertThat(result).containsEntry("route", "problem");
 		assertThat(problems(result)).hasSize(1);
-		assertThat(this.tool.checkLinks(sources, List.of(rule("a.x", "a.y", "equals")))).containsEntry("success", false);
-		assertThat(this.tool.checkLinks(sources, List.of(rule("a.x", "z.y", "exists")))).containsEntry("success", false);
-		assertThat(this.tool.checkLinks(sources, List.of())).containsEntry("success", false);
+		assertThat(this.tool.checkLinks(sources, List.of(rule("a.x", "a.y", "equals")), null)).containsEntry("success", false);
+		assertThat(this.tool.checkLinks(sources, List.of(rule("a.x", "z.y", "exists")), null)).containsEntry("success", false);
+		assertThat(this.tool.checkLinks(sources, List.of(), null)).containsEntry("success", false);
 	}
 
 	@Test
@@ -114,15 +114,15 @@ class JsonCheckToolTest {
 			Map.of("id", "R2", "refs", List.of("c"), "status", "x"),
 			Map.of("id", "R3", "refs", List.of("d", "e", "f"), "status", "y"))));
 
-		Map<String, Object> twice = this.tool.checkLinks(sources, List.of(Map.of("from", "p.rows[].refs[]", "kind", "unique", "message", "m")));
+		Map<String, Object> twice = this.tool.checkLinks(sources, List.of(Map.of("from", "p.rows[].refs[]", "kind", "unique", "message", "m")), null);
 		assertThat(problems(twice)).containsExactly(Map.of("rule", "m", "value", "c", "where", "p.rows[0].refs[2], p.rows[1].refs[0]"));
 
 		Map<String, Object> limit = new LinkedHashMap<String, Object>(Map.of("from", "p.rows[]", "kind", "limit", "count", "refs", "max", 2, "message", "m"));
-		assertThat(problems(this.tool.checkLinks(sources, List.of(limit)))).hasSize(2);
+		assertThat(problems(this.tool.checkLinks(sources, List.of(limit), null))).hasSize(2);
 		limit.put("where", Map.of("status", "x"));
-		assertThat(problems(this.tool.checkLinks(sources, List.of(limit)))).containsExactly(Map.of("rule", "m", "value", "R1: 3개(2개까지)", "where", "p.rows[0].refs"));
+		assertThat(problems(this.tool.checkLinks(sources, List.of(limit), null))).containsExactly(Map.of("rule", "m", "value", "R1: 3개(2개까지)", "where", "p.rows[0].refs"));
 		limit.remove("max");
-		assertThat(this.tool.checkLinks(sources, List.of(limit))).containsEntry("success", false);
+		assertThat(this.tool.checkLinks(sources, List.of(limit), null)).containsEntry("success", false);
 	}
 
 	@Test
@@ -130,11 +130,40 @@ class JsonCheckToolTest {
 		Map<String, Object> sources = Map.of("s", Map.of("rows", List.of(Map.of("id", "A", "kind", "x"), Map.of("id", "B", "kind", "y"))),
 			"d", Map.of("rows", List.of(Map.of("id", "C", "note", " "), Map.of("id", "D", "note", "ok"))));
 		Map<String, Object> exists = Map.of("from", "s.rows[].id", "to", "d.rows[].id", "kind", "exists", "message", "m", "where", Map.of("kind", "x"));
-		assertThat(problems(this.tool.checkLinks(sources, List.of(exists)))).containsExactly(Map.of("rule", "m", "value", "A", "where", "s.rows[0].id"));
+		assertThat(problems(this.tool.checkLinks(sources, List.of(exists), null))).containsExactly(Map.of("rule", "m", "value", "A", "where", "s.rows[0].id"));
 		Map<String, Object> filled = new LinkedHashMap<String, Object>(Map.of("from", "d.rows[]", "kind", "filled", "field", "note", "message", "m"));
-		assertThat(problems(this.tool.checkLinks(sources, List.of(filled)))).containsExactly(Map.of("rule", "m", "value", "C", "where", "d.rows[0].note"));
+		assertThat(problems(this.tool.checkLinks(sources, List.of(filled), null))).containsExactly(Map.of("rule", "m", "value", "C", "where", "d.rows[0].note"));
 		filled.remove("field");
-		assertThat(this.tool.checkLinks(sources, List.of(filled))).containsEntry("success", false);
+		assertThat(this.tool.checkLinks(sources, List.of(filled), null)).containsEntry("success", false);
+	}
+
+	@Test
+	void file은_폴더_아래_실제로_있는_파일의_상대경로인지_본다() throws Exception {
+		Files.createDirectories(this.dir.resolve("root/front/src/views"));
+		Files.writeString(this.dir.resolve("root/front/src/views/List.vue"), "x");
+		Files.writeString(this.dir.resolve("outside.txt"), "x");
+		String root = this.dir.resolve("root").toString();
+		Map<String, Object> sources = Map.of("p", Map.of("rows", List.of(
+			Map.of("file", "front/src/views/List.vue", "kind", "old"),
+			Map.of("file", "src/front/src/views/List.vue", "kind", "old"),
+			Map.of("file", "src/views/List.vue", "kind", "old"),
+			Map.of("file", "front/none.js", "kind", "old"),
+			Map.of("file", "front/none.js", "kind", "old"),
+			Map.of("file", "", "kind", "old"),
+			Map.of("file", "front/src", "kind", "old"),
+			Map.of("file", "../outside.txt", "kind", "old"),
+			Map.of("file", "front/later.js", "kind", "new"))));
+		Map<String, Object> rule = Map.of("from", "p.rows[].file", "kind", "file", "message", "m", "where", Map.of("kind", "old"));
+
+		assertThat(problems(this.tool.checkLinks(sources, List.of(rule), root))).containsExactly(
+			Map.of("rule", "m (실제로 있는 경로: front/src/views/List.vue)", "value", "src/front/src/views/List.vue", "where", "p.rows[1].file"),
+			Map.of("rule", "m (실제로 있는 경로: front/src/views/List.vue)", "value", "src/views/List.vue", "where", "p.rows[2].file"),
+			Map.of("rule", "m", "value", "front/none.js", "where", "p.rows[3].file, p.rows[4].file"),
+			Map.of("rule", "m", "value", "front/src", "where", "p.rows[6].file"),
+			Map.of("rule", "m", "value", "../outside.txt", "where", "p.rows[7].file"));
+		// 볼 폴더를 모르면 file 규칙은 보지 않는다. 없는 폴더면 보지 않았다고 남긴다
+		assertThat(this.tool.checkLinks(sources, List.of(rule), "")).containsEntry("route", "ok");
+		assertThat(this.tool.checkLinks(sources, List.of(rule), root + "/none")).containsEntry("route", "ok").containsKey("notice");
 	}
 
 }

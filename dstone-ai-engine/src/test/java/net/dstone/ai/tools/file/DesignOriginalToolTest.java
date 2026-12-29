@@ -57,7 +57,7 @@ class DesignOriginalToolTest {
 		rules.add(Map.of("from", "db[].id", "to", "design.ddl[].sql", "kind", "present", "message", "present"));
 		rules.add(Map.of("from", "db[].id", "to", "empty[].sql", "kind", "present", "message", "no-ddl"));
 
-		Map<String, Object> result = this.check.checkLinks(sources, rules);
+		Map<String, Object> result = this.check.checkLinks(sources, rules, null);
 
 		assertThat(result.get("route")).isEqualTo("problem");
 		List<String> found = new ArrayList<String>();

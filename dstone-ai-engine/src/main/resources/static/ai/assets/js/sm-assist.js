@@ -420,6 +420,7 @@ var DstoneSmAssist = (function () {
 			el("div", { "class": "sm-between sm-assist-meta" }, [
 				el("span", { "class": "sm-muted", text: (message.kind === "briefing" ? "도우미 점검 결과" : "도우미") + " · " + Sm.time(message.createdAt) }),
 				message.kind === "failed" ? null : Helper.copyButton(message.body)]),
+			issuesNode(detail.issues),
 			Sm.markdown(message.body)]);
 		(detail.proposals || []).forEach(function (proposal, at) {
 			bubble.appendChild(proposalNode(message, proposal, at));
@@ -439,6 +440,19 @@ var DstoneSmAssist = (function () {
 		}
 		nodes.push(bubble);
 		return el("div", {}, nodes);
+	}
+
+	/** 점검이 짚은, 승인하기 전에 고치거나 정할 것. 답의 말투와 상관없이 맨 위에 보입니다. 없으면 null */
+	function issuesNode(issues) {
+		if (!issues || !issues.length) {
+			return null;
+		}
+		return el("div", { "class": "sm-assist-issues" }, [
+			el("strong", { text: "승인하기 전에 고치거나 정할 것 " + issues.length + "건" }),
+			el("ol", {}, issues.map(function (one) {
+				return el("li", {}, [el("div", { text: one.title }), one.fix ? el("div", { "class": "sm-muted", text: one.fix }) : null,
+					one.decision ? el("div", { "class": "sm-muted", text: "→ [" + one.decision + "]으로 보내 주세요" }) : null]);
+			}))]);
 	}
 
 	/** 지금 기다리는 승인에서 낸 제안인지. 지난 단계의 제안은 보기만 한다 */

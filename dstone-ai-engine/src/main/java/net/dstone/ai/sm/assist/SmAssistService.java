@@ -829,7 +829,7 @@ public class SmAssistService extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 점검이 짚은 '고칠 것'입니다. 승인 화면이 이 목록으로 [N건 고치기]를 만듭니다.
+	 * 점검이 짚은 '승인하기 전에 고치거나 정할 것'입니다. 화면이 답 위에 이 목록을 보입니다.
 	 * Agent가 적은 제안 번호는 빼기 전의 번호라 남은 제안의 번호로 바꿉니다. 하나라도 남지 않았으면 바로 고칠 수 없는 것이라 빈 목록으로 둡니다.
 	 * </pre>
 	 */
@@ -859,6 +859,9 @@ public class SmAssistService extends BaseObject {
 			Map<String, Object> issue = new LinkedHashMap<String, Object>();
 			issue.put("title", SmContent.text(item.get("title")).trim());
 			issue.put("fix", SmContent.text(item.get("fix")).trim());
+			// 이 승인에 있는 결정일 때만 화면에 권한다
+			String decision = SmContent.text(item.get("decision")).trim();
+			issue.put("decision", this.routesOf(scene).contains(decision) ? decision : "");
 			issue.put("proposals", indexes);
 			issues.add(issue);
 		}

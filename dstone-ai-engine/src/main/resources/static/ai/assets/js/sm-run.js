@@ -52,6 +52,10 @@ document.addEventListener("DOMContentLoaded", function () {
 	var FINAL_ORDER = "이어서 확인할 것(요청서의 완료 조건)";
 	var CHANGED_NOTE = "요청에 없는데 달라진 것";
 	var TRACE_NOTE = "코드를 따라가 본 결과(실행해 본 것은 아닙니다)";
+	/** 고칠 문제가 아니라 맞는지 보는 목록. 맞으면 아무것도 하지 않고, 다른 줄만 어떻게 바꿀지 적습니다 */
+	var GUESS_NOTE = "요청서에 없어 AI가 채운 행동과 질문";
+	/** [다르게 적기]가 의견에 넣는 글의 끝. 뒤에 아무것도 적지 않으면 보내지 않습니다 */
+	var CHANGE_TO = "이렇게 바꿔 주세요:";
 	var FOLDED_NOTES = [TRACE_NOTE, "이번에 바뀐 파일", "개발하며 고친 것", "화면 빌드"];
 	/** 같은 아이템을 이만큼 고쳐도 안 끝나면 다른 길을 권합니다 */
 	var REPEAT_LIMIT = 2;
@@ -570,9 +574,13 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		if (notes.length) {
 			check.push(el("div", { "class": "sm-warn" }, notes.map(function (name) {
-				return el("div", {}, [el("strong", { text: name }), el("ul", { "class": "sm-check-list" }, linesOf(name).map(function (line) {
+				var guess = name === GUESS_NOTE;
+				return el("div", {}, [el("strong", { text: name }), guess ? el("p", { "class": "sm-muted",
+					text: "맞으면 아무것도 하지 않아도 됩니다. 이대로 정해집니다. 다른 줄만 [다르게 적기]를 눌러 어떻게 바꿀지 적고 [요구사항 수정]으로 보내 주세요. 고친 뒤에도 이 목록은 다시 보입니다." }) : null,
+				el("ul", { "class": "sm-check-list" }, linesOf(name).map(function (line) {
 					return el("li", {}, [el("span", { "class": "sm-pre", text: line }), editable ? el("span", { "class": "sm-check-actions" }, [
-						button("의견에 넣기", function () { addToComment(line); }, "link"),
+						guess ? button("다르게 적기", function () { addToComment(line + "\n  " + CHANGE_TO + " ", true); }, "link")
+							: button("의견에 넣기", function () { addToComment(line); }, "link"),
 						button("도우미에게 묻기", function () { DstoneSmAssist.ask("다음 내용이 무슨 뜻인지, 결정할 때 무엇을 보면 되는지 알려 주세요.\n" + line); }, "link")]) : null]);
 				}))]);
 			})));
@@ -1695,7 +1703,17 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	/** 확인 사항 한 줄을 의견 칸 끝에 붙인다 */
-	function addToComment(line) {
+	/** [다르게 적기]로 넣고 어떻게 바꿀지는 적지 않은 줄이 있는지. 다음 줄에 이어 적은 것은 적은 것으로 봅니다 */
+	function hasEmptyChange(comment) {
+		var lines = String(comment || "").split("\n");
+		return lines.some(function (line, at) {
+			var next = (lines[at + 1] || "").trim();
+			return line.trim() === CHANGE_TO && (!next || next.indexOf("- ") === 0);
+		});
+	}
+
+	/** 의견 칸에 한 줄을 더합니다. write면 이어서 적도록 칸 끝에 커서를 둡니다 */
+	function addToComment(line, write) {
 		input.comment = input.comment.trim() ? input.comment.trim() + "\n- " + line : "- " + line;
 		keepInput();
 		renderTodo();
@@ -1703,8 +1721,12 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (comment) {
 			comment.scrollIntoView({ behavior: "smooth", block: "center" });
 			comment.classList.add("sm-flash-input");
+			if (write) {
+				comment.focus({ preventScroll: true });
+				comment.setSelectionRange(comment.value.length, comment.value.length);
+			}
 		}
-		Sm.toast("의견 칸에 넣었습니다. 결정을 고르고 함께 보내 주세요.");
+		Sm.toast(write ? "어떻게 바꿀지 의견 칸에 이어서 적어 주세요." : "의견 칸에 넣었습니다. 결정을 고르고 함께 보내 주세요.");
 	}
 
 	/* ---------- 의견 ---------- */
@@ -2017,6 +2039,18 @@ document.addEventListener("DOMContentLoaded", function () {
 				Sm.toast("결정 필요 사항을 확인하는 중입니다. 잠시만 기다려 주십시오.");
 				if (hooks.onCancel) {
 					hooks.onCancel();
+				}
+				return;
+			}
+			if (!stop && hasEmptyChange(input.comment)) {
+				Sm.toast("의견에 '" + CHANGE_TO + "' 뒤가 비어 있습니다. 어떻게 바꿀지 적거나, 맞는 줄이면 의견에서 지워 주세요.");
+				if (hooks.onCancel) {
+					hooks.onCancel();
+				}
+				var empty = document.getElementById("sm-comment");
+				if (empty) {
+					empty.scrollIntoView({ behavior: "smooth", block: "center" });
+					empty.focus();
 				}
 				return;
 			}
