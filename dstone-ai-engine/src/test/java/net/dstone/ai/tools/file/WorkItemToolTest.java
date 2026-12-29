@@ -164,4 +164,28 @@ class WorkItemToolTest {
 		assertThat(this.tool.touchedItems(this.plan, "items", "완료", List.of("T4"), null, null)).containsEntry("ids", List.of()).containsEntry("files", List.of("d.txt"));
 	}
 
+	@Test
+	void 값이_겹치는_설계와_어디에도_매이지_않은_설계를_잇고_남은_것과_전체인지를_알린다() throws Exception {
+		String plan = this.write("plan2.json", """
+			{"items": [{"id": "T1", "behaviors": ["B1", "B2"]}, {"id": "T2", "behaviors": ["B3"]}]}""");
+		String design = this.write("design2.json", """
+			{"changes": [{"id": "C1", "file": "a.txt", "behaviors": ["B2", "B3"]}, {"id": "C2", "file": "b.txt", "behaviors": ["B3"]}],
+			 "ddl": [{"id": "D1", "sql": "s"}]}""");
+		Map<String, Object> compare = Map.of("fields", List.of("behaviors"), "matchField", "behaviors", "source", design, "lists", List.of("changes", "ddl"),
+			"sourceFields", List.of("file", "sql"), "sourceFile", "file");
+		Map<String, Object> one = this.tool.nextItems(plan, "items", "완료", "대기", "", List.of("한 번에"), null, compare);
+		assertThat(one).containsEntry("ids", List.of("T1")).containsEntry("files", List.of("a.txt")).containsEntry("all", Boolean.FALSE);
+		assertThat(String.valueOf(one.get("refs"))).contains("C1", "D1").doesNotContain("C2");
+		assertThat(String.valueOf(one.get("later"))).contains("T2").doesNotContain("T1");
+		Map<String, Object> every = this.tool.nextItems(plan, "items", "완료", "대기", "한 번에", List.of("한 번에"), null, compare);
+		assertThat(every).containsEntry("files", List.of("a.txt", "b.txt")).containsEntry("all", Boolean.TRUE).containsEntry("later", List.of());
+
+		// 이어진 설계가 바뀌면 끝낸 것을 다시 연다. 이어지지 않은 것이 바뀌면 그대로다
+		this.tool.closeItems(plan, "items", List.of("T1"), "완료", null, compare);
+		this.write("design2.json", Files.readString(Path.of(design)).replace("b.txt", "bb.txt"));
+		assertThat(this.tool.nextItems(plan, "items", "완료", "대기", "", null, null, compare)).containsEntry("ids", List.of("T2")).containsEntry("reopened", List.of());
+		this.write("design2.json", Files.readString(Path.of(design)).replace("a.txt", "aa.txt"));
+		assertThat(this.tool.nextItems(plan, "items", "완료", "대기", "", null, null, compare)).containsEntry("reopened", List.of("T1"));
+	}
+
 }

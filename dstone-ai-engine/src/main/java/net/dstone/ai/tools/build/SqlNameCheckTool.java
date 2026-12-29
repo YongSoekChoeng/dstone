@@ -136,7 +136,7 @@ public class SqlNameCheckTool extends BaseObject {
 						// 다른 스키마의 테이블은 이 접속으로 보이지 않을 수 있습니다
 						unknown++;
 					} else if (mentions(ddl, table.getKey())) {
-						pending.add(table.getKey());
+						addOnce(pending, table.getKey());
 					} else {
 						problems.add(statement.getKey() + ": 테이블 " + table.getKey() + "이(가) DB에 없습니다.");
 					}
@@ -152,7 +152,7 @@ public class SqlNameCheckTool extends BaseObject {
 					if (exists) {
 						checked++;
 					} else if (mentions(ddl, column)) {
-						pending.add(table.getKey() + "." + column);
+						addOnce(pending, table.getKey() + "." + column);
 					} else {
 						problems.add(statement.getKey() + ": 칸 " + table.getKey() + "." + column + "이(가) DB에 없습니다.");
 					}
@@ -174,6 +174,13 @@ public class SqlNameCheckTool extends BaseObject {
 			message.append(" 실행할 때 정해지거나 다른 스키마의 이름이라 대조하지 못한 것 ").append(unknown).append("개.");
 		}
 		return result(total == 0 ? "ok" : "problem", problems, pending, unknown, checked, message.toString());
+	}
+
+	/** 여러 SQL이 같은 이름을 쓰면 한 번만 적습니다. */
+	private static void addOnce(List<String> names, String name) {
+		if (!names.contains(name)) {
+			names.add(name);
+		}
 	}
 
 	private static Map<String, Object> result(String route, List<String> problems, List<String> pending, int unknown, int checked, String message) {

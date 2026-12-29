@@ -22,7 +22,6 @@ import net.dstone.ai.support.WorkflowTestBase;
  * - 설계 문서의 형식 오류(닫히지 않은 코드 블록 등)는 문서 수정 Agent가 한 번 고친 뒤 설계 승인으로 간다(step50의 fix, 3.11.0).
  * - 개발 결과의 형식 오류(XML 등)는 개발 Agent가 한 번 고친 뒤 컴파일부터 다시 본다(step53의 fix, 3.11.0).
  * - 한도를 다 쓰면 멈추지 않고 다음으로 간다.
- * - 본뜰 기능의 코드는 '참고 기능' 절과 프로젝트ID가 있을 때만 모으고, 모으지 못해도 설계로 간다.
  * </pre>
  */
 public class SmStaticCheckTest extends WorkflowTestBase {
@@ -50,7 +49,7 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		// 실패해도 설계 승인으로 가는지 본다
 		this.answerWithoutFix();
 		flow.step("step50");
-		// 설계 문서 검사 다음은 초기 데이터의 필수 칸 확인(step237), 태스크아이템 원본 검사와 그리기(step196, 197)를 지나 설계 승인이다
+		// 설계 문서 검사 다음은 초기 데이터의 필수 칸 확인(step237), 참조 검사(step206)를 지나 설계 승인이다
 		assertThat(flow.currentStepId()).isEqualTo("step237");
 		assertThat(String.valueOf(flow.stateMap("docCheck").get("message"))).contains("03-3.ddl(데이터베이스).md:3").contains("닫히지 않음");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("03-3.ddl(데이터베이스).md:3");
@@ -65,11 +64,9 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		// 이 프로젝트에는 볼 DB가 없어 필수 칸 확인은 건너뛴다(none)
 		flow.step("step237");
 		assertThat(this.chatModel.prompts()).hasSize(asked);
-		flow.step("step196");
 		flow.step("step206");
-		flow.step("step197");
 
-		for (String stepId : java.util.List.of("step278", "step148", "step207", "step159", "step208")) {
+		for (String stepId : java.util.List.of("step283", "step207", "step278", "step159", "step208")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -77,58 +74,14 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 형식이_맞는_설계_문서는_태스크아이템_검사로_간다() throws IOException {
+	void 형식이_맞는_설계_문서는_참조_검사로_간다() throws IOException {
 		this.write("03-1.design.json", SmDesignSample.of("설계"));
 		this.write("03-3.ddl(데이터베이스).md", "# DDL\n\n```sql\nCREATE TABLE t (id INT);\n```\n");
 		WorkflowStepper flow = this.atStep("step50");
 		flow.step("step50");
 		assertThat(flow.currentStepId()).isEqualTo("step237");
 		flow.step("step237");
-		assertThat(flow.currentStepId()).isEqualTo("step196");
-	}
-
-	@Test
-	void 태스크아이템_문서는_원본에서_행동_이름과_상태_수를_붙여_그린다() throws IOException {
-		this.write("03-2.taskitems.json", TASKS);
-		this.write("01.customer_requirement.json", "{\"behaviors\": [{\"id\": \"B-01\", \"when\": \"목록을 연다\"}]}");
-		WorkflowStepper flow = this.atStep("step196");
-		flow.step("step196");
-		assertThat(flow.stateMap("taskCheck")).containsEntry("route", "ok");
 		assertThat(flow.currentStepId()).isEqualTo("step206");
-		flow.jumpTo("step197");
-		flow.step("step197");
-		assertThat(flow.currentStepId()).isEqualTo("step278");
-		assertThat(this.chatModel.prompts()).isEmpty();
-		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("03-2.taskitems.md"), StandardCharsets.UTF_8))
-			.contains("항목 1개: 대기 1, 진행 0, 완료 0, 보류 0", "## TASK-ITEM-01 목록 조회", "- 행동: B-01(목록을 연다)", "  - `a/List.java`",
-				"- 먼저 할 항목: 없음")
-			.doesNotContain("읽지 못");
-	}
-
-	@Test
-	void 태스크아이템_원본의_모양이_틀리면_한_번_고치고_그대로_그린다() throws IOException {
-		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
-		this.write("03-2.taskitems.json", TASKS.replace("\"status\": \"대기\"", "\"status\": \"모름\""));
-		WorkflowStepper flow = this.atStep("step196");
-		flow.put("projectId", "myApp");
-		this.answerWithoutFix();
-		flow.step("step196");
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("items/0/status");
-		assertThat((String) flow.state("taskFixError")).isNotBlank();
-		assertThat(flow.currentStepId()).isEqualTo("step206");
-		flow.jumpTo("step197");
-		flow.step("step197");
-		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("03-2.taskitems.md"), StandardCharsets.UTF_8))
-			.contains("- 상태: 모름", "요구 명세를 읽지 못해");
-	}
-
-	@Test
-	void 확인한_아이템은_태스크아이템_문서에도_완료로_보인다() throws IOException {
-		this.write("03-2.taskitems.json", TASKS.replace("\"status\": \"대기\"", "\"status\": \"완료\", \"note\": \"추가함\""));
-		WorkflowStepper flow = this.atStep("step198");
-		flow.step("step198");
-		assertThat(flow.currentStepId()).isEqualTo("step265");
-		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("03-2.taskitems.md"), StandardCharsets.UTF_8)).contains("- 상태: 완료 — 추가함");
 	}
 
 	@Test
@@ -152,20 +105,6 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		flow.step("step53");
 		assertThat(flow.currentStepId()).isEqualTo("step266");
 		assertThat(this.chatModel.prompts()).hasSize(asked);
-	}
-
-	@Test
-	void 프로젝트ID가_없으면_본뜰_기능의_코드_없이_설계로_간다() throws IOException {
-		this.write("02.impact.md", "# 영향도\n\n## 참고 기능\n- WEB-INF/views/board/list.jsp\n\n## 결정 필요 사항\n없음\n");
-		Files.writeString(this.workDir.resolve("00.request.md"), "## 현업요청\n이미지 게시판\n## 소스경로\n/app/myApp\n", StandardCharsets.UTF_8);
-		WorkflowStepper flow = this.atStep("step46");
-		flow.step("step46");
-		assertThat(String.valueOf(flow.state("referenceEntries"))).contains("WEB-INF/views/board/list.jsp");
-		assertThat(flow.state("referenceError")).isNull();
-		// 요청서의 프로젝트ID는 step02가 필수로 읽으므로, 그 값이 없으면 코드 모으기가 실패하고 설계로 간다
-		flow.step("step48");
-		assertThat(flow.currentStepId()).isEqualTo("step11");
-		assertThat(String.valueOf(flow.state("referenceError"))).contains("projectId");
 	}
 
 	/** 고치기 Agent가 아무것도 고치지 않고 글로만 답하게 합니다(계약 위반이라 다시 해 보다가 실패합니다). */

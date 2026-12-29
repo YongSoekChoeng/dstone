@@ -9,7 +9,7 @@ final class SmDesignSample {
 	/** 요약 한 줄이 summary인 설계 원본 */
 	static String of(String summary) {
 		return "{\"title\": \"목록\", \"projectId\": \"myApp\", \"sourceRoot\": \"/app/myApp\", \"summary\": [{\"id\": \"SUM-01\", \"text\": \"" + summary
-			+ "\"}], \"changes\": [], \"checks\": [], \"decisions\": [], \"history\": []}";
+			+ "\"}], \"changes\": [], \"rules\": [], \"checks\": [], \"decisions\": [], \"history\": []}";
 	}
 
 }

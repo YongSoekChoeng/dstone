@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.util.FileSystemUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import net.dstone.ai.api.dto.WorkFlowDeliverable;
@@ -41,6 +42,7 @@ import net.dstone.ai.runtime.workflow.execution.WorkFlowContext;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowExecutionStore;
 import net.dstone.ai.tools.file.FileTool;
+import net.dstone.ai.tools.file.PersonEditTool;
 
 /**
  * <pre>
@@ -86,6 +88,8 @@ public class WorkFlowDeliverableService {
 		Set<String> watch = new LinkedHashSet<String>();
 		File dir;
 		File baseDir;
+		/** 사람이 올린 파일의 고치기 전과 뒤를 남길 폴더. 없으면 남기지 않는다 */
+		File uploads;
 		List<File> documents = new ArrayList<File>();
 	}
 
@@ -215,6 +219,8 @@ public class WorkFlowDeliverableService {
 		}
 		String baseText = resolve(deliverable.baseDir(), execution);
 		target.baseDir = baseText.isEmpty() ? null : new File(baseText);
+		String uploadsText = resolve(deliverable.uploads(), execution);
+		target.uploads = uploadsText.isEmpty() ? null : new File(uploadsText);
 		String documentText = resolve(deliverable.documentDir(), execution);
 		if (!documentText.isEmpty()) {
 			File[] children = new File(documentText).listFiles();
@@ -253,6 +259,7 @@ public class WorkFlowDeliverableService {
 	 * - 결과 목록이나 watch에 있는 경로만 받습니다. 화면이 임의 경로를 넘길 수 없습니다.
 	 * - 화면이 비교한 뒤에 서버 파일이 바뀌었으면 받지 않습니다(409).
 	 * 글자 파일의 줄바꿈은 서버에 있던 파일(없으면 원본)에 맞춥니다.
+	 * deliverable.uploads가 있으면 고치기 전과 뒤를 거기에 남깁니다. 다음에 AI가 고칠 때 사람이 고친 줄을 알아보게 하려는 것입니다.
 	 * </pre>
 	 *
 	 * @param executionId 실행 id
@@ -288,9 +295,49 @@ public class WorkFlowDeliverableService {
 					throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "같은 파일이 두 번 있습니다: " + item.path());
 				}
 			}
-			writeAll(target, contents);
+			Path record = this.record(target, contents);
+			try {
+				writeAll(target, contents);
+			} catch (ResponseStatusException e) {
+				if (record != null) {
+					FileSystemUtils.deleteRecursively(record.toFile());
+				}
+				throw e;
+			}
 			return new ArrayList<String>(contents.keySet());
 		}
+	}
+
+	/** 올린 파일의 고치기 전과 뒤를 남기고 그 폴더를 돌려줍니다. 남길 곳이 없으면 null입니다. 남기지 못하면 올리지 않습니다. */
+	private Path record(Target target, Map<String, byte[]> contents) {
+		if (target.uploads == null) {
+			return null;
+		}
+		Path folder = null;
+		try {
+			folder = PersonEditTool.nextRecord(target.uploads.toPath());
+			for (Map.Entry<String, byte[]> entry : contents.entrySet()) {
+				File before = target.files.get(entry.getKey());
+				if (before == null && target.baseDir != null) {
+					before = new File(target.baseDir, entry.getKey());
+				}
+				if (before != null && before.isFile()) {
+					writeRecord(folder.resolve(PersonEditTool.BEFORE).resolve(entry.getKey()), readBytes(before));
+				}
+				writeRecord(folder.resolve(PersonEditTool.AFTER).resolve(entry.getKey()), entry.getValue());
+			}
+			return folder;
+		} catch (IOException e) {
+			if (folder != null) {
+				FileSystemUtils.deleteRecursively(folder.toFile());
+			}
+			throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "올린 기록을 남기지 못해 파일을 쓰지 않았습니다: " + e.getMessage(), e);
+		}
+	}
+
+	private static void writeRecord(Path file, byte[] bytes) throws IOException {
+		Files.createDirectories(file.getParent());
+		Files.write(file, bytes);
 	}
 
 	/** 이 파일을 받아도 되는지 보고, 쓸 내용을 돌려줍니다. */

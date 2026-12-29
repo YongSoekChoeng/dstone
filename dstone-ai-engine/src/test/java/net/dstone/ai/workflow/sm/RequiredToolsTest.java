@@ -72,7 +72,7 @@ public class RequiredToolsTest extends WorkflowTestBase {
 		flow.step(STEP_ID);
 
 		assertThat(flow.status()).isEqualTo(WorkFlowExecutionStatus.FAILED);
-		assertThat(flow.errorMessage()).contains("2번 불렀지만").contains("[recordItem, setFields]").contains("requiredTools");
+		assertThat(flow.errorMessage()).contains("2번 불렀지만").contains("[setFields]").contains("requiredTools");
 		assertThat(this.chatModel.prompts()).hasSize(2);
 		// 다시 부를 때는 지난 시도가 왜 실패했고 무엇을 답했는지 함께 보낸다(처음부터 다시 조사하지 않게).
 		String retry = ScriptedChatModel.textOf(this.chatModel.prompts().get(1));
@@ -86,11 +86,9 @@ public class RequiredToolsTest extends WorkflowTestBase {
 		Path doc = this.workDir.resolve("03-1.design.json");
 		when(this.knowledgeClient.get(anyString(), any())).thenReturn(this.objectMapper.createObjectNode());
 		this.chatModel.answer("이제 산출물을 작성합니다.");
-		// 테이블 사용처를 먼저 보고 저장합니다(한 차례에 설계서와 태스크아이템 원본까지)
+		// 테이블 사용처를 먼저 보고 저장합니다
 		this.chatModel.answerToolCalls("knowledgeTableUsage", "{\"projectId\": \"myApp\", \"table\": \"TB_BOARD\"}",
-			"setFields", "{\"filePath\": \"" + doc.toString().replace("\\", "/") + "\", \"fields\": {\"title\": \"설계\"}}",
-			"recordItem", "{\"filePath\": \"" + this.workDir.resolve("03-2.taskitems.json").toString().replace("\\", "/")
-				+ "\", \"item\": {\"id\": \"TASK-ITEM-01\"}, \"list\": \"items\"}");
+			"setFields", "{\"filePath\": \"" + doc.toString().replace("\\", "/") + "\", \"fields\": {\"title\": \"설계\"}}");
 		this.chatModel.answer(doc.toString());
 
 		WorkflowStepper flow = this.stepper(WORKFLOW_ID, STEP_ID, this.stepInput());
@@ -106,7 +104,7 @@ public class RequiredToolsTest extends WorkflowTestBase {
 	@Test
 	void tools_allowed에_없는_이름은_검사에서_막힌다() {
 		String path = this.agentRegistry.pathOf(AGENT_ID);
-		String text = this.source(path).replace("  requiredTools:\n    - recordItem", "  requiredTools:\n    - readFile");
+		String text = this.source(path).replace("  requiredTools:\n    - setFields", "  requiredTools:\n    - readFile");
 
 		String message = this.checkFails(Map.of(path, text));
 
@@ -173,7 +171,7 @@ public class RequiredToolsTest extends WorkflowTestBase {
 	@Test
 	void 둘_중_하나_이름도_tools_allowed에_있어야_한다() {
 		String path = this.agentRegistry.pathOf(AGENT_ID);
-		String text = this.source(path).replace("  requiredTools:\n    - recordItem", "  requiredTools:\n    - recordItem|readFile");
+		String text = this.source(path).replace("  requiredTools:\n    - setFields", "  requiredTools:\n    - setFields|readFile");
 
 		String message = this.checkFails(Map.of(path, text));
 

@@ -224,7 +224,7 @@ public class SmSettings {
 	/**
 	 * <pre>
 	 * 담당자에게는 보이지 않고 관리자만 보낼 수 있는 결정입니다(admin-only-decisions, "step id: 결정"을 쉼표로 여럿).
-	 * 비용이 큰 결정(테스트 서버로 확인)을 현장마다 막을 때 씁니다. 적지 않으면 막는 결정이 없습니다.
+	 * 비용이 큰 결정을 현장마다 막을 때 씁니다. 적지 않으면 막는 결정이 없습니다.
 	 * </pre>
 	 */
 	public Map<String, List<String>> adminOnlyDecisions() {

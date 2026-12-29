@@ -25,4 +25,15 @@ class ToolExecutorBlankTest {
 		String input = "{\"list\":[1],\"flag\":true,\"name\":\"a\"}";
 		assertThat(this.withoutBlanks(input)).isEqualTo(input);
 	}
+
+	private String unwrap(String raw) {
+		return ReflectionTestUtils.invokeMethod(new ToolExecutor(), "unwrap", raw);
+	}
+
+	@Test
+	void MCP의_글_항목만_글로_풀고_text_칸이_있는_자료_목록은_그대로_둔다() {
+		assertThat(this.unwrap("[{\"type\":\"text\",\"text\":\"a\"},{\"type\":\"text\",\"text\":\"b\",\"annotations\":null}]")).isEqualTo("a\nb");
+		String rows = "[{\"id\":\"D-01\",\"text\":\"a\"}]";
+		assertThat(this.unwrap(rows)).isEqualTo(rows);
+	}
 }

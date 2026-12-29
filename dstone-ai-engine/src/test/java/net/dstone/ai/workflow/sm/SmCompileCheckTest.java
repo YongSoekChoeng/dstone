@@ -77,13 +77,13 @@ public class SmCompileCheckTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 없는_클래스를_쓰면_오류가_compileError에_남고_아이템_확인으로_간다() throws IOException {
+	void 없는_클래스를_쓰면_오류가_compileError에_남고_개발자_확인으로_간다() throws IOException {
 		this.devFile("New.java", "package demo;\nimport demo.missing.UPLOADS;\npublic class New {}\n");
 
 		WorkflowStepper flow = this.stepper("sm-workflow", "step18", this.args());
 		flow.step("step18");
 
-		assertThat(flow.currentStepId()).isEqualTo("step269");
+		assertThat(flow.currentStepId()).isEqualTo("step281");
 		assertThat(String.valueOf(flow.state("compileError"))).contains("src/main/java/demo/New.java:2:").contains("demo.missing");
 		// Java가 깨지면 JSP와 화면 빌드는 보지 않는다
 		assertThat(flow.stateMap("buildResult").get("jsp")).isEqualTo("");

@@ -71,11 +71,11 @@ public class JsonCheckTool {
 	@Tool(description = "원본끼리의 참조를 검사해 {route: ok|problem, problems: [{rule, value, where}]}를 돌려준다. sources는 {이름: JSON 파일 절대경로 또는 값(맵/목록)}. "
 		+ "rules는 {from, to, kind, message} 목록이고 from·to는 '이름.목록[].칸'처럼 점과 []만 쓰는 경로다. to는 경로 목록도 된다(값을 합쳐 본다). kind가 exists면 from의 값마다 to의 값 가운데 있어야 하고, "
 		+ "contains면 from의 값마다 to가 가리킨 글들 안에 글자 그대로 들어 있어야 하고, absent면 from의 값이 to의 값 가운데 없어야 하고, present면 from이 값을 하나라도 고를 때 to도 값을 하나라도 골라야 한다. "
-		+ "to가 없는 규칙도 있다. unique면 from의 값이 두 번 나오지 않아야 하고, limit면 from이 가리킨 항목마다 count 칸의 목록이 max개를 넘지 않아야 한다(where {칸: 값}에 맞는 항목만 본다). "
+		+ "to가 없는 규칙도 있다. unique면 from의 값이 두 번 나오지 않아야 하고, limit면 from이 가리킨 항목마다 count 칸의 목록이 max개를 넘지 않아야 하고, filled면 항목마다 field 칸이 비어 있지 않아야 한다. where {칸: 값}를 적으면 from에서 그 값을 가진 항목만 본다. "
 		+ "split이 true면 from과 to의 글을 쉼표로 나눠 본다. required가 true면 from이 값을 하나도 고르지 못하는 것도 문제다.")
 	public Map<String, Object> checkLinks(
 			@ToolParam(description = "이름 → JSON 파일 절대경로 또는 값") Map<String, Object> sources,
-			@ToolParam(description = "검사 규칙 목록. {from, to, kind: exists|contains|absent|present|unique|limit, split, message, required, count, max, where}") List<Map<String, Object>> rules) {
+			@ToolParam(description = "검사 규칙 목록. {from, to, kind: exists|contains|absent|present|unique|limit|filled, split, message, required, count, max, field, where}") List<Map<String, Object>> rules) {
 		if (sources == null || sources.isEmpty() || rules == null || rules.isEmpty()) {
 			return failure("sources와 rules가 필요합니다.");
 		}
@@ -87,6 +87,9 @@ public class JsonCheckTool {
 			}
 			if (KIND_LIMIT.equals(kind) && (rule.get("count") == null || !(rule.get("max") instanceof Number))) {
 				return failure("limit 규칙에는 count(셀 목록의 칸 이름)와 max(숫자)가 필요합니다: " + rule);
+			}
+			if (KIND_FILLED.equals(kind) && rule.get("field") == null) {
+				return failure("filled 규칙에는 field(비어 있으면 안 되는 칸 이름)가 필요합니다: " + rule);
 			}
 			for (String end : ALONE.contains(kind) ? new String[] { "from" } : new String[] { "from", "to" }) {
 				List<String> paths = pathsOf(rule.get(end));
@@ -134,9 +137,10 @@ public class JsonCheckTool {
 
 	private static final String KIND_UNIQUE = "unique";
 	private static final String KIND_LIMIT = "limit";
-	private static final List<String> KINDS = List.of("exists", "contains", "absent", "present", KIND_UNIQUE, KIND_LIMIT);
+	private static final String KIND_FILLED = "filled";
+	private static final List<String> KINDS = List.of("exists", "contains", "absent", "present", KIND_UNIQUE, KIND_LIMIT, KIND_FILLED);
 	/** 견줄 다른 쪽(to)이 없는 규칙 */
-	private static final List<String> ALONE = List.of(KIND_UNIQUE, KIND_LIMIT);
+	private static final List<String> ALONE = List.of(KIND_UNIQUE, KIND_LIMIT, KIND_FILLED);
 
 	/** 경로 칸의 값. 글 하나 또는 글 목록 */
 	private static List<String> pathsOf(Object value) {
@@ -167,6 +171,10 @@ public class JsonCheckTool {
 			checkLimit(rule, values, problems);
 			return;
 		}
+		if (KIND_FILLED.equals(kind)) {
+			checkFilled(rule, values, problems);
+			return;
+		}
 		boolean contains = "contains".equals(kind);
 		boolean splitting = Boolean.parseBoolean(String.valueOf(rule.get("split")));
 		Object message = rule.get("message") == null ? from + " → " + rule.get("to") : rule.get("message");
@@ -187,7 +195,7 @@ public class JsonCheckTool {
 		String text = String.join("\n", known);
 
 		List<String[]> wanted = new ArrayList<String[]>();
-		for (Object[] found : select(values, from)) {
+		for (Object[] found : selectWhere(values, from, rule.get("where"))) {
 			flatten(found[0], (String) found[1], false, wanted);
 		}
 		if (splitting) {
@@ -262,6 +270,40 @@ public class JsonCheckTool {
 			String name = item.get("id") == null ? "" : item.get("id") + ": ";
 			problems.add(linkProblem(message, name + size + "개(" + max + "개까지)", found[1] + "." + count));
 		}
+	}
+
+	/** from이 가리킨 항목마다 field 칸이 채워져 있는지 봅니다 */
+	private static void checkFilled(Map<String, Object> rule, Map<String, Object> values, List<Map<String, Object>> problems) {
+		String field = String.valueOf(rule.get("field"));
+		for (Object[] found : select(values, String.valueOf(rule.get("from")))) {
+			if (!(found[0] instanceof Map) || !matches((Map<?, ?>) found[0], rule.get("where"))) {
+				continue;
+			}
+			Map<?, ?> item = (Map<?, ?>) found[0];
+			if (item.get(field) == null || String.valueOf(item.get(field)).isBlank()) {
+				Object message = rule.get("message") == null ? field + "이(가) 비어 있음" : rule.get("message");
+				problems.add(linkProblem(message, item.get("id") == null ? "" : item.get("id"), found[1] + "." + field));
+			}
+		}
+	}
+
+	/** where가 있으면 마지막 칸을 가진 항목 가운데 where에 맞는 것의 값만 고릅니다 */
+	private static List<Object[]> selectWhere(Map<String, Object> values, String path, Object where) {
+		int dot = path.lastIndexOf('.');
+		if (!(where instanceof Map) || dot < 0) {
+			return select(values, path);
+		}
+		List<Object[]> result = new ArrayList<Object[]>();
+		for (Object[] parent : select(values, path.substring(0, dot))) {
+			if (parent[0] instanceof Map && matches((Map<?, ?>) parent[0], where)) {
+				Map<String, Object> one = new LinkedHashMap<String, Object>();
+				one.put("item", parent[0]);
+				for (Object[] found : select(one, "item" + path.substring(dot))) {
+					result.add(new Object[] { found[0], parent[1] + ((String) found[1]).substring("item".length()) });
+				}
+			}
+		}
+		return result;
 	}
 
 	/** where의 칸이 모두 같은 값인지. where가 없으면 모두 맞는 것으로 봅니다 */

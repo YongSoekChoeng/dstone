@@ -118,6 +118,54 @@ public class FileSetTool {
 
 	/**
 	 * <pre>
+	 * 파일과 폴더 여러 개를 지웁니다. 폴더는 그 안의 것까지 지웁니다. 없는 것은 건너뜁니다.
+	 * 다시 시작하기 전에 지난 결과를 한꺼번에 비울 때 씁니다. {deleted, message}를 돌려줍니다.
+	 * 절대경로만 받고, 드라이브나 루트 바로 아래의 것은 지우지 않습니다. 값이 비어 경로가 짧아졌을 때 엉뚱한 폴더를 지우지 않으려는 것입니다.
+	 * 하나라도 지울 수 없는 경로가 있으면 아무것도 지우지 않습니다.
+	 * </pre>
+	 */
+	@ReplaySafe(write = { "paths" })
+	@Tool(description = "파일과 폴더 여러 개를 지운다(폴더는 안의 것까지). 없는 것은 건너뛴다. {deleted, message}를 돌려준다.")
+	public Map<String, Object> deletePaths(@ToolParam(description = "지울 파일이나 폴더의 절대경로 목록") List<String> paths) {
+		List<File> targets = new ArrayList<File>();
+		for (String path : paths == null ? new ArrayList<String>() : paths) {
+			File target = new File(path == null ? "" : path.trim());
+			java.nio.file.Path normal = target.toPath().normalize();
+			if (!target.isAbsolute() || normal.getNameCount() < 3) {
+				return this.fail("지울 수 없는 경로입니다: " + path);
+			}
+			if (target.exists()) {
+				targets.add(target);
+			}
+		}
+		List<String> deleted = new ArrayList<String>();
+		for (File target : targets) {
+			if (!this.deleteAll(target)) {
+				return this.fail("지우지 못했습니다: " + target);
+			}
+			deleted.add(target.getPath().replace('\\', '/'));
+		}
+		Map<String, Object> result = new LinkedHashMap<String, Object>();
+		result.put("deleted", deleted);
+		result.put("message", deleted.size() + "개를 지웠습니다.");
+		return result;
+	}
+
+	/** 폴더면 안의 것부터 지웁니다. 다른 곳을 가리키는 링크는 링크만 지웁니다 */
+	private boolean deleteAll(File target) {
+		if (target.isDirectory() && !java.nio.file.Files.isSymbolicLink(target.toPath())) {
+			File[] children = target.listFiles();
+			for (File child : children == null ? new File[0] : children) {
+				if (!this.deleteAll(child)) {
+					return false;
+				}
+			}
+		}
+		return target.delete();
+	}
+
+	/**
+	 * <pre>
 	 * fromDir 아래 파일들을 toDir 아래 같은 상대경로로 복사합니다. 대상 파일이 있으면 덮어씁니다.
 	 * 돌려주는 값: {copied: [복사한 상대경로], missing: [원본이 없던 상대경로], message}
 	 *
@@ -263,6 +311,10 @@ public class FileSetTool {
  *
  * only를 주면 그 파일들만 비교합니다(지난 스냅샷에서도 그것만 봄). 큰 폴더를 본 스냅샷을 그대로 두고 "코드만 바뀌었는가"처럼 좁혀 물을 때 씁니다.
 	 *
+	 * optional이 true면 폴더가 아직 없어도 빈 폴더로 봅니다. 첫 결과가 생기기 전의 상태를 남겨 둘 때 씁니다.
+	 *
+	 * keepCopy가 true면 사본을 바꾸지 않고 비교만 합니다. 작업을 시작할 때 만든 사본과 여러 번 견줄 때 씁니다.
+	 *
 	 * YAML 예: 지난 검증 뒤로 작업 폴더에서 바뀐 파일
 	 *   tool: fileChanges
 	 *   with: { basePath: "${input}/work", previous: "${state.workChanges.snapshot:}", excludeDirs: compile-check }
@@ -287,6 +339,11 @@ public class FileSetTool {
 		return this.fileChanges(basePath, previous, excludeDirs, copyDir, only, null);
 	}
 
+	/** 폴더가 꼭 있어야 하는 호출입니다. */
+	public Map<String, Object> fileChanges(String basePath, Object previous, String excludeDirs, String copyDir, String only, String excludeFiles) {
+		return this.fileChanges(basePath, previous, excludeDirs, copyDir, only, excludeFiles, null, null);
+	}
+
 	@ReplaySafe(read = { "basePath" }, write = { "copyDir" })
 	@Tool(description = "폴더 아래 파일의 스냅샷을 만들고 지난 스냅샷(previous)과 비교해 바뀐 파일을 {route, first, changed, snapshot, summary, diff}로 돌려준다. route는 first, changed, unchanged 가운데 하나다. diff는 copyDir을 줄 때만.")
 	public Map<String, Object> fileChanges(
@@ -295,8 +352,11 @@ public class FileSetTool {
 			@ToolParam(required = false, description = "보지 않을 폴더 이름. 쉼표로 여럿") String excludeDirs,
 			@ToolParam(required = false, description = "지난 내용의 사본을 둘 폴더의 절대경로. 주면 바뀐 파일의 diff를 만든다") String copyDir,
 			@ToolParam(required = false, description = "이것만 비교한다. basePath 기준 상대경로(폴더는 /로 끝)를 쉼표로 여럿. 비우면 모두") String only,
-			@ToolParam(required = false, description = "보지 않을 파일. basePath 기준 상대경로나 파일 이름을 쉼표로 여럿. 이름만 주면 어느 폴더든 그 이름의 파일") String excludeFiles) {
-		if (basePath == null || basePath.isBlank() || !new File(basePath.trim()).isDirectory()) {
+			@ToolParam(required = false, description = "보지 않을 파일. basePath 기준 상대경로나 파일 이름을 쉼표로 여럿. 이름만 주면 어느 폴더든 그 이름의 파일") String excludeFiles,
+			@ToolParam(required = false, description = "true면 폴더가 아직 없어도 실패하지 않고 빈 폴더로 본다") Boolean optional,
+			@ToolParam(required = false, description = "true면 copyDir의 사본과 비교만 하고 사본을 바꾸지 않는다. 사본이 없으면 diff를 만들지 않는다") Boolean keepCopy) {
+		boolean exists = basePath != null && !basePath.isBlank() && new File(basePath.trim()).isDirectory();
+		if (!exists && (basePath == null || basePath.isBlank() || !Boolean.TRUE.equals(optional))) {
 			return this.fail("폴더가 없습니다: " + basePath);
 		}
 		List<String> excluded = new ArrayList<>();
@@ -311,11 +371,14 @@ public class FileSetTool {
 		File copyRoot = copyDir == null || copyDir.isBlank() ? null : new File(copyDir.trim());
 		Map<String, String> snapshot = new TreeMap<>();
 		try {
-			collect(root, root, excluded, copyRoot, snapshot);
+			if (exists) {
+				collect(root, root, excluded, copyRoot, snapshot);
+			}
 		} catch (IOException e) {
 			return this.fail("파일을 읽지 못했습니다: " + e.getMessage());
 		}
-		boolean first = !(previous instanceof Map) || ((Map<?, ?>) previous).isEmpty();
+		// 빈 스냅샷은 그때 파일이 하나도 없었다는 뜻이라, 비교할 것이 없는 처음과 다릅니다
+		boolean first = !(previous instanceof Map);
 		List<String> changed = new ArrayList<>();
 		keepSelected(snapshot.keySet(), only);
 		dropExcluded(snapshot.keySet(), excludeFiles);
@@ -341,12 +404,15 @@ public class FileSetTool {
 		result.put("changed", changed);
 		result.put("snapshot", snapshot);
 		result.put("summary", summary(first, changed));
-		if (copyRoot != null) {
+		boolean keeping = Boolean.TRUE.equals(keepCopy);
+		if (copyRoot != null && (!keeping || copyRoot.isDirectory())) {
 			try {
 				if (!first) {
 					result.put("diff", diffText(root, copyRoot, changed));
 				}
-				refreshCopy(root, copyRoot, snapshot.keySet());
+				if (!keeping) {
+					refreshCopy(root, copyRoot, snapshot.keySet());
+				}
 			} catch (IOException e) {
 				// diff는 덧붙이는 정보라, 만들지 못해도 바뀐 파일 목록은 그대로 돌려준다
 				result.put("diff", "diff를 만들지 못했습니다: " + e.getMessage());

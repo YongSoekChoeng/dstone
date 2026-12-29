@@ -182,6 +182,18 @@ class DecisionSectionToolTest {
 		return this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", history, ABOUT, TOPICS, null, items, null);
 	}
 
+	@Test
+	void 먼저_정할_규칙은_표시만_남기고_다시_맞춰도_한_번만_올라온다() throws Exception {
+		Files.writeString(this.document, "# 설계\n\n## 결정 필요 사항\n없음\n\n## 확정한 결정\n없음\n");
+		List<Object> items = List.of(Map.of("text", "소유를 무엇으로 가리는가", "key", true, "provisional", "등록자 코드"));
+
+		this.syncItems(items, List.of());
+		this.syncItems(items, List.of());
+
+		assertThat(this.saved()).hasSize(1);
+		assertThat(this.saved().get(0)).containsEntry("first", true);
+	}
+
 	private String syncClosing(List<Object> items, List<Object> history, boolean allowClose) {
 		return this.tool.syncDecisions(this.document.toString(), this.ledger.toString(), "결정 필요 사항", "확정한 결정", history, ABOUT, TOPICS, null, items,
 				Boolean.valueOf(allowClose));

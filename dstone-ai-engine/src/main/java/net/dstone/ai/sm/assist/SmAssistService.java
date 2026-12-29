@@ -1303,7 +1303,7 @@ public class SmAssistService extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 실행의 결정 목록(decisions.json)에서 항목마다 적힌 기본안을 돌려줍니다({defaults: {D-01: 글}}).
+	 * 실행의 결정 목록(decisions.json)에서 항목마다 적힌 기본안과, 먼저 정할 규칙으로 표시된 항목을 돌려줍니다({defaults: {D-01: 글}, keys: [D-01]}).
 	 * 화면이 '기본안대로'를 적용할 항목을 서버와 같은 기준으로 가르려고 읽습니다. 기본안 칸이 없는 예전 항목은 담지 않고,
 	 * 목록이 없거나 읽지 못하면 빈 목록입니다.
 	 * </pre>
@@ -1311,6 +1311,7 @@ public class SmAssistService extends BaseObject {
 	public Map<String, Object> decisionDefaults(String requestId, String executionId, SmUser user) {
 		this.requireRead(requestId, executionId, user);
 		Map<String, Object> defaults = new LinkedHashMap<String, Object>();
+		List<String> keys = new ArrayList<String>();
 		File workFolder = this.runService.workFolderOf(executionId);
 		File ledger = workFolder == null ? null : new File(workFolder, "decisions.json");
 		if (ledger != null && ledger.isFile()) {
@@ -1321,6 +1322,9 @@ public class SmAssistService extends BaseObject {
 					if (entry.containsKey("default")) {
 						defaults.put(SmContent.text(entry.get("id")), SmContent.text(entry.get("default")));
 					}
+					if (Boolean.TRUE.equals(entry.get("first"))) {
+						keys.add(SmContent.text(entry.get("id")));
+					}
 				}
 			} catch (IOException e) {
 				this.info("결정 목록을 읽지 못했습니다(" + executionId + "): " + e.getMessage());
@@ -1328,6 +1332,7 @@ public class SmAssistService extends BaseObject {
 		}
 		Map<String, Object> answer = new LinkedHashMap<String, Object>();
 		answer.put("defaults", defaults);
+		answer.put("keys", keys);
 		// 결정 카드의 [해당 없음]이 바로 뺄 수 있는 항목인지 가립니다. 근거를 못 읽은 대상은 화면이 바로 빼지 않게 안내합니다
 		String basisFile = this.settings.decisionBasisFile();
 		answer.put("basis", workFolder == null || basisFile.isEmpty() ? Collections.emptyMap()

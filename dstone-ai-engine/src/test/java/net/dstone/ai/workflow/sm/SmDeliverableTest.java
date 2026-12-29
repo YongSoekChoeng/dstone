@@ -117,6 +117,12 @@ public class SmDeliverableTest extends WorkflowTestBase {
 		assertThat(this.dev("src/A.java")).hasContent("class A {\n\tint y;\n}\n");
 		assertThat(Files.readString(this.dev("src/B.java"))).isEqualTo("class B {\r\n\tint z;\r\n}\r\n");
 		assertThat(Files.readString(this.dev("src/New.java"))).isEqualTo("class New {\n}\n");
+		// 다음에 AI가 고칠 때 사람이 고친 줄을 알아보게, 고치기 전과 뒤를 남깁니다.
+		Path record = this.workDir.resolve(NOW).resolve("dev-person/0001");
+		assertThat(record.resolve("before/src/A.java")).hasContent("class A {\n\tint x;\n}\n");
+		assertThat(record.resolve("after/src/A.java")).hasContent("class A {\n\tint y;\n}\n");
+		assertThat(record.resolve("before/src/B.java")).exists();
+		assertThat(record.resolve("before/src/New.java")).doesNotExist();
 		WorkFlowDeliverable after = this.deliverableService.describe(executionId, true);
 		assertThat(after.files()).hasSize(3);
 		assertThat(after.watch()).isEmpty();

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
@@ -30,6 +31,9 @@ import net.dstone.common.core.BaseObject;
  */
 @Component
 public class ToolExecutor extends BaseObject {
+
+	/** MCP의 글 항목(TextContent)이 가질 수 있는 칸 */
+	private static final Set<String> MCP_TEXT_FIELDS = Set.of("type", "text", "annotations", "_meta", "meta");
 
 	@Autowired
 	private ConfigTool configTool;
@@ -118,9 +122,9 @@ public class ToolExecutor extends BaseObject {
 	}
 
 	/**
-	 * rawResult가 MCP의 content 배열(각 항목이 최소한 "text" 필드를 가진 객체들의 JSON 배열)
+	 * rawResult가 MCP의 content 배열(각 항목이 "text"와 MCP가 정한 칸만 가진 객체들의 JSON 배열)
 	 * 모양인지 확인해서, 맞으면 각 항목의 text 값을 순서대로 줄바꿈으로 이어붙인 텍스트를
-	 * 돌려줍니다. 이 모양이 아니면(배열이 아니거나, 항목 중 하나라도 text 필드가 없으면) null을
+	 * 돌려줍니다. 이 모양이 아니면(배열이 아니거나, 항목 중 하나라도 text 필드가 없거나 다른 칸이 있으면) null을
 	 * 돌려줘서 호출한 쪽이 원본 rawResult를 그대로 쓰게 합니다 - "이 값이 MCP content 배열이
 	 * 맞는지 확신할 수 없다면 손대지 않는다"는 원칙입니다(runtime.step.ToolStepExecutor의
 	 * parse()가 JSON으로 읽히지 않는 응답을 글자 그대로 두는 것과 같은 이유입니다).
@@ -141,7 +145,8 @@ public class ToolExecutor extends BaseObject {
 		}
 		StringBuilder joined = new StringBuilder();
 		for (Object item : items) {
-			if (!(item instanceof Map)) {
+			// id처럼 MCP에 없는 칸이 있으면 로컬 Tool이 돌려준 자료 목록이다. 글로 바꾸면 다음 step이 목록으로 쓰지 못한다
+			if (!(item instanceof Map) || !MCP_TEXT_FIELDS.containsAll(((Map<String, Object>) item).keySet())) {
 				return null;
 			}
 			Object text = ((Map<String, Object>) item).get("text");

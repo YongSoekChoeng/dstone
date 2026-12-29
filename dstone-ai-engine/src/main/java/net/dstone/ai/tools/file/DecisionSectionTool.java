@@ -77,7 +77,7 @@ public class DecisionSectionTool {
 			@ToolParam(required = false, description = "항목 글에서 대상을 읽는 정규식(첫 묶음이 대상)") String aboutPattern,
 			@ToolParam(required = false, description = "{name, pattern, note} 목록. pattern이 맞으면 종류가 name이고 첫 묶음이 같은 질문을 가르는 값. default를 적으면 그 종류의 기본안이 되고 첫 줄 끝에 '기본안: …'으로 붙인다. note는 덧붙일 글") List<Map<String, Object>> topics,
 			@ToolParam(required = false, description = "true면 돌려주는 글에서 topics에 들지 않는 열린 항목(문서를 쓴 쪽의 임시안 등 사람이 정하지 않은 것)을 뺀다") Boolean omitOtherOpen,
-			@ToolParam(required = false, description = "원본 항목 목록 {text, provisional?, values?, closedBy?}. 주면 문서의 절 대신 이것을 합친다(빈 글자는 빈 목록). values는 정해지는 값들, closedBy는 이미 답이 난 근거") Object items,
+			@ToolParam(required = false, description = "원본 항목 목록 {text, key?, provisional?, values?, closedBy?}. 주면 문서의 절 대신 이것을 합친다(빈 글자는 빈 목록). key가 true면 먼저 정할 규칙으로 표시한다. values는 정해지는 값들, closedBy는 이미 답이 난 근거") Object items,
 			@ToolParam(required = false, description = "false면 items의 closedBy로 항목을 닫지 않고 임시안으로 둔다(사람이 다음 승인에서 확인). 기본 true") Boolean allowClose) {
 		List<Object> list = itemsOf(items);
 		if (ledgerPath == null || ledgerPath.isBlank() || filePath == null || filePath.isBlank()) {
@@ -267,6 +267,10 @@ public class DecisionSectionTool {
 			present.add(id);
 			keepDefault(byId(ledger, id), keys, text, mark, provisional);
 			keepValues(byId(ledger, id), item.get("values"), provisional);
+			// 먼저 정할 규칙이라는 표시입니다. 화면이 맨 위에 보입니다. 원장의 key는 같은 질문을 가려내는 값이라 칸을 따로 씁니다
+			if ("true".equalsIgnoreCase(textOf(item.get("key")))) {
+				byId(ledger, id).put("first", Boolean.TRUE);
+			}
 		}
 		return present;
 	}

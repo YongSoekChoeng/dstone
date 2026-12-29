@@ -37,6 +37,8 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   compare:
  *     fields: [purpose, files]            # 항목 자신의 칸
  *     refField: changeRefs                # 항목이 가리키는 다른 원본의 ID가 든 칸(선택)
+ *     matchField: behaviors               # refField 대신, 이 칸의 값이 하나라도 겹치는 다른 원본의 항목을 잇는다(선택)
+ *                                         # 다른 원본의 항목에 이 칸이 비어 있으면 모든 항목에 잇는다(함께 쓰는 것)
  *     source: /작업폴더/design.json        # 그 다른 원본
  *     lists: [changes, ddl]               # 그 원본에서 ID를 찾을 목록들(항목의 id 칸)
  *     sourceFields: [file, after, sql]    # 가리킨 항목에서 지문에 넣을 칸
@@ -61,14 +63,16 @@ public class WorkItemTool {
 
 	/**
 	 * <pre>
-	 * 다음에 할 항목을 골라 {route: items|none, items, refs, ids, titles, files, writable, total, done, reopened, last, summary}로 돌려줍니다.
+	 * 다음에 할 항목을 골라 {route: items|none, items, refs, ids, titles, files, writable, later, total, done, reopened, last, all, summary}로 돌려줍니다.
 	 *   items     고른 항목(지문 칸은 뺌)
 	 *   refs      고른 항목이 가리키는 다른 원본의 항목(compare.source)
 	 *   titles    사람이 읽을 이름(ID와 목적)
 	 *   files     고른 항목이 다루는 파일(가리키는 항목의 파일 포함)
 	 *   writable  files에 이미 끝난 항목의 파일을 더한 것(차례가 오지 않은 항목의 파일은 없음)
 	 *   reopened  끝낸 뒤에 내용이 바뀌어 이번에 다시 연 항목의 ID
+	 *   later     이번에 고르지 않은 남은 항목
 	 *   last      고른 것을 끝내면 남는 항목이 없는가
+	 *   all       목록의 항목을 모두 골랐는가
 	 *
 	 * 목록 순서대로 보고, 먼저 끝나야 하는 항목(dependsOn)이 모두 끝난 첫 항목을 고릅니다.
 	 * 서로 물려 있어 그런 항목이 없으면 첫 미완료 항목을 고릅니다. 목록을 잘못 적었다고 작업이 멈추지 않게 하려는 것입니다.
@@ -77,7 +81,7 @@ public class WorkItemTool {
 	 * </pre>
 	 */
 	@ReplaySafe(read = { "filePath", "compare" }, write = { "filePath" })
-	@Tool(description = "filePath의 JSON 원본에 있는 할 일 목록(list)에서 다음에 할 항목을 고른다. {route: items|none, items, refs, ids, titles, files, writable, total, done, reopened, last, summary}. "
+	@Tool(description = "filePath의 JSON 원본에 있는 할 일 목록(list)에서 다음에 할 항목을 고른다. {route: items|none, items, refs, ids, titles, files, writable, later, total, done, reopened, last, all, summary}. "
 		+ "완료 뒤에 내용이 바뀐 항목은 다시 연다.")
 	public Map<String, Object> nextItems(
 			@ToolParam(description = "할 일 목록이 든 JSON 객체 파일의 절대경로") String filePath,
@@ -87,7 +91,7 @@ public class WorkItemTool {
 			@ToolParam(required = false, description = "고르는 방식. allModes에 있는 값이면 남은 항목을 모두 고른다") String mode,
 			@ToolParam(required = false, description = "남은 항목을 모두 고르는 mode 값들") List<String> allModes,
 			@ToolParam(required = false, description = "true면 끝난 항목까지 모두 고른다") Boolean includeDone,
-			@ToolParam(required = false, description = "지문에 넣을 것 {fields, refField, source, lists, sourceFields, sourceFile}") Map<String, Object> compare) {
+			@ToolParam(required = false, description = "지문에 넣을 것 {fields, refField 또는 matchField, source, lists, sourceFields, sourceFile}") Map<String, Object> compare) {
 		synchronized (FileTool.EDIT_LOCK) {
 			try {
 				Map<String, Object> document = readObject(filePath);
@@ -310,11 +314,23 @@ public class WorkItemTool {
 	/** 항목이 가리키는 다른 원본의 항목들 */
 	private static List<Map<String, Object>> refsOf(Map<String, Object> item, Map<String, Object> compare, Map<String, Map<String, Object>> linked) {
 		List<Map<String, Object>> refs = new ArrayList<Map<String, Object>>();
-		if (compare != null) {
-			for (String id : texts(item.get(text(compare.get("refField"))))) {
-				if (linked.containsKey(id)) {
-					refs.add(linked.get(id));
+		if (compare == null) {
+			return refs;
+		}
+		String matchField = text(compare.get("matchField"));
+		if (!matchField.isEmpty()) {
+			List<String> own = texts(item.get(matchField));
+			for (Map<String, Object> target : linked.values()) {
+				List<String> values = texts(target.get(matchField));
+				if (values.isEmpty() || !java.util.Collections.disjoint(values, own)) {
+					refs.add(target);
 				}
+			}
+			return refs;
+		}
+		for (String id : texts(item.get(text(compare.get("refField"))))) {
+			if (linked.containsKey(id)) {
+				refs.add(linked.get(id));
 			}
 		}
 		return refs;
@@ -348,9 +364,12 @@ public class WorkItemTool {
 		Set<String> writable = new LinkedHashSet<String>(files);
 		Set<String> after = new LinkedHashSet<String>(done);
 		after.addAll(ids);
+		List<Map<String, Object>> later = new ArrayList<Map<String, Object>>();
 		for (Map<String, Object> item : items) {
 			if (done.contains(text(item.get(ID)))) {
 				writable.addAll(filesOf(item, compare, linked));
+			} else if (!ids.contains(text(item.get(ID)))) {
+				later.add(item);
 			}
 		}
 		Map<String, Object> result = new LinkedHashMap<String, Object>();
@@ -361,10 +380,12 @@ public class WorkItemTool {
 		result.put("titles", titles);
 		result.put("files", new ArrayList<String>(files));
 		result.put("writable", new ArrayList<String>(writable));
+		result.put("later", later);
 		result.put("total", Integer.valueOf(items.size()));
 		result.put("done", Integer.valueOf(done.size()));
 		result.put("reopened", reopened);
 		result.put("last", Boolean.valueOf(after.size() == items.size()));
+		result.put("all", Boolean.valueOf(ids.size() == items.size()));
 		result.put("summary", "전체 " + items.size() + "개 가운데 " + done.size() + "개 끝남" + (picked.isEmpty() ? "" : ", 이번에 " + picked.size() + "개"));
 		return result;
 	}
@@ -395,8 +416,10 @@ public class WorkItemTool {
 		basis.put("item", fields(item, texts(compare.get("fields"))));
 		Map<String, Object> refs = new TreeMap<String, Object>();
 		for (String ref : texts(item.get(text(compare.get("refField"))))) {
-			Map<String, Object> target = linked.get(ref);
-			refs.put(ref, target == null ? "없음" : fields(target, texts(compare.get("sourceFields"))));
+			refs.put(ref, "없음");
+		}
+		for (Map<String, Object> target : refsOf(item, compare, linked)) {
+			refs.put(text(target.get(ID)), fields(target, texts(compare.get("sourceFields"))));
 		}
 		basis.put("refs", refs);
 		try {

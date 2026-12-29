@@ -459,17 +459,6 @@
 .sm-review-more summary { cursor: pointer; color: var(--cs-muted); font-size: 13.5px; }
 
 /* 동작 검증에서 확인하지 못한 것: 무엇을, 왜, 어떻게 */
-.sm-untested { background: var(--cs-warning-soft); border-radius: var(--cs-radius); padding: 12px 14px; margin: 10px 0; }
-.sm-untested h4 { margin: 0 0 4px; }
-.sm-untested > p { margin: 0 0 10px; }
-.sm-untested-card { background: #fff; border-radius: var(--cs-radius); border-left: 3px solid var(--cs-warning); padding: 10px 12px; margin-top: 8px; }
-.sm-untested-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
-.sm-untested-card dt { color: #6b7280; }
-.sm-untested-card dd { margin: 0; }
-.sm-untested-card summary { cursor: pointer; color: #6b7280; font-size: 12.5px; }
-.sm-untested-card details ul { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; }
-.sm-untested .sm-actions { margin-top: 12px; }
-.sm-untested > p.sm-untested-how { margin: 12px 0 0; font-size: 13px; }
 
 /* ---------- 단추 등급: 필수(대표색) · 선택(흰 바탕 + 표시) · 드묾(글자) ---------- */
 .sm-todo { margin: 0 0 14px; padding: 14px 18px; border: 1px solid var(--cs-border); border-left: 5px solid var(--cs-primary); border-radius: var(--cs-radius); background: var(--cs-surface-2, var(--cs-primary-soft)); }
@@ -489,7 +478,6 @@
 .ai-body a.cs-btn.sm-nav-link { background: var(--cs-surface); border-color: var(--cs-border-strong); color: var(--cs-text-2); }
 .ai-body a.cs-btn.sm-nav-link:hover { background: var(--cs-surface-2); border-color: var(--cs-faint); color: var(--cs-text); }
 .sm-step-tip { margin: 0 0 8px; }
-.sm-untested .sm-actions .sm-muted { margin-right: auto; }
 /* 삭제 같은 글자 단추는 왼쪽 끝, 진행 단추는 오른쪽 끝에 두어 서로 떨어뜨린다 */
 .sm-actions.sm-split-ends { justify-content: space-between; }
 
@@ -509,6 +497,17 @@
 .sm-plan ol { margin: 0; padding-left: 24px; }
 .sm-plan > ol > li { padding: 6px 10px; border-bottom: 1px solid var(--cs-border); }
 .sm-plan-item ul { margin: 2px 0 8px; padding-left: 20px; }
+.sm-changed { background: var(--cs-warning-soft); border-radius: var(--cs-radius); padding: 12px 14px; margin: 14px 0; }
+.sm-changed h4 { margin: 0 0 4px; }
+.sm-changed > p { margin: 0 0 6px; }
+.sm-rules table { width: 100%; border-collapse: collapse; }
+.sm-rules th, .sm-rules td { padding: 8px 10px; border-bottom: 1px solid var(--cs-border); text-align: left; vertical-align: top; }
+.sm-rules td:first-child { width: 50%; }
+.sm-rules textarea { width: 100%; margin-top: 6px; }
+.sm-rule-basis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sm-rules-end { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.ai-body .sm-rules-end button[aria-pressed="true"] { background: var(--cs-success); border-color: var(--cs-success); color: #fff; }
+.sm-order-title { margin: 18px 0 0; }
 .sm-order { margin: 14px 0; }
 .sm-order h4 { margin: 0 0 6px; }
 .sm-order ol { margin: 0; padding-left: 24px; }

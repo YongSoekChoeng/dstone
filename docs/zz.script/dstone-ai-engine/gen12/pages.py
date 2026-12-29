@@ -5,7 +5,7 @@ import re, html
 # 구간별 (한 줄 요약, [설명 문단...])
 SECTIONS = {
  1: ('요청서를 읽고, 이번 실행이 끝까지 쓸 프로젝트 소스(리비전)를 정한다.',
-     ['입력은 요청서 한 장이다. 요청서의 `## 프로젝트ID`로 프로젝트를 찾고, 그 프로젝트의 소스를 형상관리에서 받아 빌드해 이 실행의 리비전으로 붙잡는다. 실행이 길어서 그사이 소스가 바뀌어도 분석한 코드와 검증하는 코드가 같아야 하기 때문이다. 이 환경에서 켜진 기능(테스트 서버 사용 여부)도 여기서 읽는다.']),
+     ['입력은 요청서 한 장이다. 요청서의 `## 프로젝트ID`로 프로젝트를 찾고, 그 프로젝트의 소스를 형상관리에서 받아 빌드해 이 실행의 리비전으로 붙잡는다. 실행이 길어서 그사이 소스가 바뀌어도 분석한 코드와 검증하는 코드가 같아야 하기 때문이다.']),
  2: ('앞선 실행이 남긴 원본이 있으면 가져오고, 이어받은 요구 명세를 요청서에 맞춘다.',
      ['같은 요청을 앞서 돌린 적이 있으면 사람이 바로잡은 원본이 남아 있다. 이를 버리지 않고 SM 화면이 `carry-over/`에 넣어 둔 것을 가져온다. 명세를 이어받았으면 분석을 건너뛰고 요청서에서 달라진 곳만 맞춘다. 읽지 못하면 처음부터 분석한다. 영향도는 영향도 분석 구간이 보고 맞춘다.']),
  3: ('요청서를 요청 항목·화면·행동·질문으로 펼쳐 저장하고, 연결을 기계로 검사하고, 문서로 그려 리뷰한다. 리뷰가 불통과면 사람이 정한다.',
@@ -18,29 +18,18 @@ SECTIONS = {
  6: ('고칠 곳 때문에 같이 고쳐야 할 기존 프로그램을 기계로 모으고 후보마다 판정한다. 첫 번째 사람의 결정(영향도 승인)이 여기 있다.',
      ['변경 대상마다 영향도를 돌려 후보 묶음(C-ID)으로 모으고, 후보마다 세 번 판정해 가장 무거운 것 하나로 모은다. 판정은 수정 필요 / 사람이 정함 / 회귀만 / 무관이다. 수정 필요는 설계로, 회귀만은 동작 검증의 회귀 확인 대상으로 간다.',
       '영향도 승인은 요구 명세 승인을 겸한다. 승인한 뒤 답한 결정은 결정 목록에 반영하고 문서를 다시 그려 설계로 간다.']),
- 7: ('설계 원본과 태스크아이템 원본을 쓰거나 맞추고, 원본의 모양과 참조를 기계로 검사한 뒤 문서를 그린다.',
-     ['설계는 공통 틀(바뀌는 테이블·주소·파일)과 개발 아이템 목록을 정한다. 아이템 하나는 개발자가 실행해서 확인할 수 있는 단위이고, 고칠 파일·완료 기준·앞서야 하는 아이템을 적는다.',
-      '원본이 이미 있으면 새로 쓰지 않고 바뀐 곳만 맞춘다. 개발 폴더는 처음부터 다시 설계할 때만 비운다.']),
+ 7: ('확인할 순서를 나누고, 설계의 틀을 쓰고, 원본의 모양과 참조를 기계로 검사한다.',
+     ['설계에는 코드를 쓰지 않는다. 여러 파일이 함께 지켜야 할 규칙, 파일마다 할 일 한두 줄, 주소와 DDL, 본뜰 자리만 적는다. 개발 Agent가 파일을 직접 읽고 쓰기 때문이다.',
+      '원본이 이미 있으면 새로 쓰지 않고 바뀐 곳만 맞춘다.']),
  8: ('결정 목록을 맞추고 설계서를 그려 설계자가 승인한다. 두 번째 사람의 결정이다.',
-     ['설계자는 아이템을 알맞게 나눴는지도 본다. [승인(개발진행, 아이템별 확인)]과 [승인(개발진행, 한 번에)] 가운데 고른다.']),
+     ['먼저 정할 규칙이 맨 위에 온다. 여기가 틀리면 여러 파일이 한꺼번에 틀리므로 모두 답해야 개발로 넘어간다. 이어지는 규칙 표는 AI가 어떤 값을 보고 판단하고 계산하는지 보이는 자리다.']),
  9: ('개발을 시작하기 전에 DDL과 초기 데이터가 개발 DB에 있는지 본다.',
      ['개발자가 로컬에서 화면을 확인하려면 테이블과 데이터가 먼저 있어야 한다. 엔진은 DDL을 실행하지 않고, 사람이 반영했는지만 확인한다. 나중에 반영하기로 하고 개발을 먼저 할 수도 있다.']),
- 10: ('아이템을 하나씩 개발하고, 기계로 확인하고, 개발자가 자기 PC에서 실행해 확인한 뒤 다음으로 간다.',
-      ['개발 → 컴파일 → 형식 → SQL 이름 → 코드 따라가 보기 → 아이템 확인 순서다. 기계가 찾은 오류는 종류마다 한 번만 AI가 고치고, 남으면 사람에게 그대로 보인다.',
-       '개발자는 [로컬에 반영]으로 받아 실행해 보고, 안 된 것을 적어 돌려보내거나 직접 고쳐 [로컬에서 고친 것 올리기]로 올린다. 설계가 틀렸으면 설계자에게 설계 수정을 요청한다.',
-       '무엇이 끝났는지는 엔진이 적는다. 확인한 뒤에 설계가 바뀐 아이템만 다시 열린다.']),
- 11: ('모든 아이템이 끝나면 전체를 다시 컴파일하고, 요청하지 않은 동작 변화와 목록에 없는 파일을 찾는다.',
-      ['"요청한 것이 됐는가"는 아이템 확인에서 사람이 봤다. 이 구간은 "요청하지 않은 것이 변했는가"를 본다. 자동으로 고치지 않고 개발완료 승인 화면에 보이기만 한다.']),
- 12: ('개발자가 전체를 한 번 이어서 확인하고 끝낼지 정한다. 세 번째 사람의 결정이다.',
-      ['[승인(완료)]이면 끝난다. [재개발]은 모든 아이템을 한 묶음으로 다시 연다. AI에게 화면과 DB 확인까지 맡기고 싶으면 [테스트 서버로 확인]을 고른다.']),
- 13: ('[테스트 서버로 확인]을 골랐을 때만 지난다. DDL을 확인하고, 확인 순서표를 쓰고, 테스트 서버를 띄운다.',
-      ['순서표는 설계 때 쓰지 않고 이때 쓴다. 이 설계로 쓴 표가 이미 있으면 그대로 쓴다. 테스트 서버는 리비전과 개발 결과를 겹쳐 띄우고, 대상 앱의 개발 DB는 커밋하지 않는 연결로 쓴다.']),
- 14: ('확인 순서표를 테스트 서버의 화면에서 한 줄씩 실행해 행동별 판정으로 모은다.',
-      ['줄마다 짧은 대화로 따로 하고, 앞 줄이 막히면 뒷줄은 확인하지 못한 것으로 둔다. 앞 단계가 빠져 막혔으면 순서표를 한 번 고쳐 처음부터 다시 돈다.']),
- 15: ('순서표로 판정하지 못한 행동과 회귀 대상을 짧은 호출로 하나씩 화면과 DB에서 확인한다.',
-      ['확인용 데이터와 확인 절차를 적어 두었다가 다음 회차에 먼저 그대로 다시 실행해 본다.']),
- 16: ('판정을 누적에 겹치고, 판정 없는 기준을 채우고, PASS를 한 번 더 따진 뒤 결과 문서를 그려 개발완료 승인으로 돌아간다.',
-      ['실패를 자동으로 고치지 않는다. 결과를 `05.verification.json`과 `05.verification.md`에 남기고, 실패했거나 확인하지 못한 것을 개발완료 승인 화면에 보여 개발자가 정한다.']),
+ 10: ('전체를 한 번에 개발하고, 기계로 확인하고, AI가 두 가지를 검토한다.',
+      ['개발 → 컴파일·화면 빌드 → 형식 → SQL 이름 → 요구대로 됐는지 검토 → 요청에 없는 변화 찾기 순서다. 기계가 찾은 오류와 맞지 않는 곳은 종류마다 한 번만 AI가 고치고, 남으면 사람에게 그대로 보인다.',
+       '아이템별 확인을 고르면 묶음 하나마다 이 구간을 돌고 아이템 확인에서 멈춘다.']),
+ 11: ('개발자가 자기 PC에서 확인 목록대로 눌러 보고 끝낸다. 세 번째 사람의 결정이다.',
+      ['안 된 것은 표시해서 돌려보내고, 고쳐 오면 다시 볼 것만 본다. 설계가 틀렸으면 설계자에게 설계 수정을 요청한다.']),
 }
 
 
@@ -52,7 +41,7 @@ def overview(c):
     WF, STEPS, GROUPS, chip, md, kind = c['WF'], c['STEPS'], c['GROUPS'], c['chip'], c['md'], c['kind']
     out = ['<!-- 한눈에 보기 -->\n<main class="tab on" id="t1">\n']
     out.append(_box('sm-workflow는 무엇을 하나',
-        '<p>운영 요청서 한 장(<code>00.request.md</code>)을 받아 <b>요구 명세 → 영향도 → 설계 → 아이템마다 개발과 로컬 확인 → 전체 점검</b>까지 이어 가는 SM(운영 유지보수) 업무 Workflow다. 고비마다 사람이 결정하고, 나머지는 엔진·Agent·Tool이 한다. 기본 결정은 <b>영향도 승인, 설계 승인, 아이템 확인(아이템마다), 개발완료 승인</b>이다. 명세 리뷰가 불통과일 때, 개발 DB에 DDL이 없을 때, 개발자가 설계 수정을 요청했을 때는 결정이 더해진다. 테스트 서버로 확인하는 것은 선택이다.</p>\n'
+        '<p>운영 요청서 한 장(<code>00.request.md</code>)을 받아 <b>요구 명세 → 영향도 → 설계 → 개발과 검토 → 개발자의 확인</b>까지 이어 가는 SM(운영 유지보수) 업무 Workflow다. 고비마다 사람이 결정하고, 나머지는 엔진·Agent·Tool이 한다. 기본 결정은 <b>영향도 승인, 설계 승인, 확인하고 완료</b> 셋이다. 명세 리뷰가 불통과일 때, 개발 DB에 DDL이 없을 때, 개발자가 설계 수정을 요청했을 때는 결정이 더해진다. 화면을 실제로 돌려 보는 일은 개발자가 자기 PC에서 한다.</p>\n'
         '  <p class="note">정의 파일: <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>(구간 상자는 <code>sm-workflow.layout.json</code>) · 엔진 전체: <a href="12.definition-api-operations.html">12 정의 파일·API·운영</a>. 이 페이지의 step 카드, 표, 버전은 정의 파일 %s 기준으로 생성한 것이다.</p>' % WF['version']))
     role = {'현업': '요청을 낸다', 'PM': '영향 범위를 확인한다', '설계자': '설계를 승인한다', '개발자': '개발 결과를 받는다'}
     rows = []
@@ -67,38 +56,26 @@ def overview(c):
     flow = old[old.index('<pre class="mmd">flowchart TD'):]
     flow = flow[:flow.index('</pre>') + 6]
     out.append(_box('전체 흐름',
-        '<p class="note">상자를 누르면 그 구간의 step 상세로 간다. 빨간 테두리의 둥근 상자에 사람이 결정하는 step이 있다. 점선은 앞으로 되돌아가거나 건너뛰는 길이다. (선택)이 붙은 네 구간은 개발완료 승인에서 <b>[테스트 서버로 확인]</b>을 골랐을 때만 지난다.</p>\n  ' + flow))
+        '<p class="note">상자를 누르면 그 구간의 step 상세로 간다. 빨간 테두리의 둥근 상자에 사람이 결정하는 step이 있다. 점선은 앞으로 되돌아가거나 건너뛰는 길이다.</p>\n  ' + flow))
     out.append(_box('원본(JSON)과 사람이 읽는 문서',
         '<p>Agent가 만드는 산출물은 <b>원본(JSON)</b>에 쓰고, 사람이 읽는 <b>문서(Markdown)</b>는 그 원본에서 <code>renderTemplate</code>이 그린다. 문서는 사람도 Agent도 직접 고치지 않는다. 고칠 때는 원본을 고치고 다시 그린다. 같은 원본이면 같은 문서가 나오므로 기준 사본 비교도 그린 문서끼리 해도 된다.</p>\n'
         '  <table class="grid"><tr><th>산출물</th><th>원본</th><th>그린 문서</th><th>원본 검사</th></tr>'
         '<tr><td>요구 명세</td><td><code>01.customer_requirement.json</code></td><td><code>01.customer_requirement.md</code></td><td>ID 연결(<code>checkData</code>)</td></tr>'
         '<tr><td>영향도</td><td><code>02.impact.json</code></td><td><code>02.impact.md</code></td><td>모양·참조(<code>checkJson</code>, <code>checkLinks</code>), 변경 대상(<code>knowledgeCheckTargets</code>)</td></tr>'
         '<tr><td>설계·DDL</td><td><code>03-1.design.json</code></td><td><code>03-1.design.md</code>, <code>03-3.ddl(데이터베이스).md</code></td><td>모양·참조·크기·DDL 문장·초기 데이터의 필수 칸</td></tr>'
-        '<tr><td>태스크아이템</td><td><code>03-2.taskitems.json</code></td><td><code>03-2.taskitems.md</code></td><td>모양·참조(<code>changeRefs</code>)</td></tr>'
-        '<tr><td>테스트 시나리오</td><td><code>03-4.testscenario.json</code></td><td><code>03-4.testscenario.md</code></td><td>번호·앞 줄·필수 칸(<code>checkSequenceRows</code>), 행동 ID(<code>checkLinks</code>)</td></tr>'
-        '<tr><td>검증 결과</td><td><code>05.verification.json</code></td><td><code>05.verification.md</code></td><td>—</td></tr>'
+        '<tr><td>확인할 순서</td><td><code>03-2.taskitems.json</code></td><td><code>03-2.taskitems.md</code></td><td>참조(<code>checkLinks</code>)</td></tr>'
         '<tr><td>결정 항목</td><td><code>decisions.json</code></td><td>문서의 \'결정 필요 사항\' 절</td><td><code>syncDecisions</code></td></tr></table>\n'
         '  <p class="note">검사에 걸리면 같은 step의 <code>fix</code>가 가리킨 칸만 고치고 다시 검사한다(대부분 사람의 결정마다 1번). 그래도 남은 문제는 승인 화면에 보인다. 도우미의 [반영]도 원본의 항목을 고친 뒤 그리기 step만 다시 돌리고, 실패하면 원본을 되돌린다(<code>assist-originals</code>).</p>'))
     out.append(_box('시나리오 따라가 보기 (05 변경 계획 확인)',
         '<p>계획대로 고친 뒤 한 상황을 돌리면 어떻게 되는지, 관점마다 <code>sm-scenario-walk-agent</code>가 코드를 읽어 따라간다. 관점은 셋이다. <b>그대로 되나</b>는 계획에 없는 행동이 기존 코드로 정말 되는지, <b>옆의 건</b>은 규칙이 한 건을 막을 때 같이 묶여 처리되던 다른 건까지 멈추는지, <b>요청한 결과</b>는 완료 조건이 계획대로 나오는지 본다. 관점마다 조사하는 법과 판정은 Skill <code>sm/lenses/{관점 id}</code> 하나이고, 한 번 부를 때 하나만 붙는다.</p>\n'
         '  <p>흐름: ' + ' → '.join(chip(i) for i in ['step146', 'step157', 'step147', 'step140', 'step141', 'step142', 'step143', 'step144', 'step145']) + '</p>'))
-    out.append(_box('개발은 아이템마다 사람이 로컬에서 확인한다 (10 구간)',
-        '<p>개발 Agent는 아이템 하나의 파일만 쓴다. 기계 확인을 지나면 멈추고, 개발자가 자기 PC에서 실행해 됨 / 안 됨을 고른다.</p><p>흐름: ' + ' → '.join(chip(i) for i in ['step265', 'step17', 'step18', 'step53', 'step266', 'step74', 'step269', 'step270']) + ' → 다음 아이템</p>'
-        '<p class="note">확인을 마친 아이템에는 지문이 남는다. 설계를 고치고 돌아오면 지문이 달라진 아이템만 다시 열리고, 개발 폴더는 비우지 않는다.</p>'))
-    out.append(_box('(선택) 테스트 서버 확인은 순서표 → 행동별 → 정리 순서로 나눠 한다 (13~16 구간)',
-        '<table class="grid"><tr><th>단계</th><th>step</th><th>하는 일</th></tr>'
-        + ''.join('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (a, ' '.join(chip(i) for i in b), md(t)) for a, b, t in [
-            ('순서표 한 줄씩', ['step154'], '확인 순서표를 테스트 서버의 화면에서 한 줄씩 실행한다. 구분이 \'준비\'인 줄은 확인용 데이터를 만들고, 줄 기록은 행동마다 판정 하나로 모은다.'),
-            ('빠진 앞 단계 넣기', ['step249', 'step252', 'step259'], '줄 Agent가 \'앞 단계 빠짐\'(앞 줄을 다 해도 이 줄의 화면이 요구하는 상태가 생기지 않음)으로 막힌 줄을 내면, `sm-scenario-write-agent`가 막힌 줄과 까닭을 받아 빠진 조작을 넣는다. 모양·행동 ID 확인을 거쳐 원본과 문서를 다시 쓰고, 테스트 서버를 내려 시험 데이터를 되돌린 뒤 처음부터 다시 돈다. 사람의 결정마다 1번이다.'),
-            ('행동별 검증', ['step176', 'step185', 'step186', 'step245', 'step35'], '지난 회차 확인용 재료를 읽고, \'회귀만\' 후보를 확인 대상으로 바꿔 행동 뒤에 잇는다. 다시 검증이면 지난 PASS를 확인 명세로 엔진이 먼저 확인하고, 남은 대상만 `sm-verifier-agent`가 하나씩 확인한다.'),
-            ('나머지 검증', ['step174', 'step175'], '대상 없이 한 번 더 부른다. 사람이 알린 증상, 설계에만 있는 회귀, 코드 확인에서 찾은 것, 환경 문제를 본다.'),
-            ('재료와 절차 남기기', ['step246', 'step178'], '이번에 적힌 확인 명세를 바로 한 번 돌려 맞지 않는 것을 버리고, 행동 호출이 만든 확인용 데이터와 성공한 조회·화면 조작·대화 상자 응답을 `test-writes.json`에 남긴다. 다음 회차에 `replayChecks`(Agent)나 확인 명세(엔진)로 다시 실행해 본다.'),
-            ('누적과 채우기', ['step62', 'step156', 'step164', 'step247', 'step183'], '판정을 기준 ID로 누적에 겹치고, 판정 없는 행동·예시·회귀 대상을 BLOCKED로 채운다.'),
-            ('PASS 다시 보기', ['step171'], '이번 회차 PASS를 `sm-verdict-review-agent`가 근거만 보고 한 번 더 따진다. BLOCKED로만 내린다.'),
-            ('확인 안 된 것', ['step124'], '코드만 읽고 PASS로 낸 기준과 BLOCKED 기준을 개발완료 승인 화면에 보인다.'),
-            ('결과 문서', ['step188', 'step194'], '검증 결과를 `05.verification.json`에 남기고 `05.verification.md`를 그린다.')]) + '</table>'))
-    out.append(_box('요청하지 않은 동작 변화 확인 (11 구간)',
-        '<p>모든 아이템이 끝난 뒤 %s ~ %s가 원본과 개발 결과를 비교해 기존 파일이 바뀐 곳만, 경우마다 전과 후를 따진다. 결과는 개발완료 승인 화면에 보이기만 한다.</p>' % (chip('step126'), chip('step129'))))
+    out.append(_box('설계는 틀만, 개발은 한 번에 (07~11 구간)',
+        '<p>기본 길: ' + ' → '.join(chip(i) for i in ['step279', 'step12', 'step13', 'step265', 'step17', 'step18', 'step74', 'step127', 'step19']) + '</p>'
+        '<table class="grid"><tr><th>누가</th><th>무엇을 확인하나</th></tr>'
+        '<tr><td>기계</td><td>컴파일, 화면 빌드, 형식, 개발 DB에 없는 테이블·칸 이름</td></tr>'
+        '<tr><td>AI 검토 두 번</td><td>' + chip('step74') + ' 완료 기준마다 코드를 따라가 본다. ' + chip('step127') + ' 요청하지 않았는데 달라진 동작을 찾는다. 둘 다 코드만 읽는다.</td></tr>'
+        '<tr><td>개발자</td><td>' + chip('step19') + ' 자기 PC에서 실행해 확인 목록에 됨 / 안 됨을 표시한다.</td></tr></table>'
+        '<p class="note">[안 된 것 고치기]를 고르면 ' + chip('step276') + '부터 다시 돌고, 돌아왔을 때는 이번 고침이 건드린 항목만 다시 볼 것으로 표시된다.</p>'))
     nk = {}
     for i in STEPS:
         nk[kind(i)] = nk.get(kind(i), 0) + 1
@@ -129,13 +106,9 @@ def overview(c):
     ├── 03-1.design.json                   설계 원본 ★ DDL도 여기에
     ├── 03-1.design.md                     설계서(그림)
     ├── 03-1.design.basis/                 설계를 쓸 때의 앞 문서 사본
-    ├── 03-2.taskitems.json / .md          태스크아이템 원본 / 문서
+    ├── 03-2.taskitems.json                확인할 순서 원본(문서로는 그리지 않음)
     ├── 03-3.ddl(데이터베이스).md           DDL 문서(있을 때만, 그림)
-    ├── 03-4.testscenario.json / .md       (서버 확인) 순서표 원본 / 문서
     ├── decisions.json                     결정 목록 (syncDecisions)
-    ├── test-writes.json                   (서버 확인) 재료·확인 절차 기록
-    ├── verification-records.json          검증 중 적어 둔 결과(가져가면 지움)
-    ├── 05.verification.json / .md         (서버 확인) 결과 원본 / 문서
     ├── dev-resources/                     개발 결과. 원본 루트 기준 같은 경로
     │   └── _delete-files.txt              원본에서 지울 파일 목록
     └── compile-check/                     컴파일·빌드 출력""") + '</code></pre>'))
@@ -144,7 +117,8 @@ def overview(c):
             ('4.21.0', '승인의 [중지]가 실행을 실패가 아니라 종료(`STOP`, 상태 `CANCELLED`)로 끝냄'), ('4.22.0', '검증 결과 원본·문서(`05.verification.*`)'), ('4.23.0 ~ 4.26.0', '태스크아이템 → 설계·DDL → 영향도를 차례로 원본(JSON)과 그린 문서로 나눔'),
             ('4.27.0 ~ 4.29.0', '사람이 읽는 칸과 코드·DB 칸을 나눔, 순서표 원본화와 도우미 [반영], 시험 데이터를 이름으로 부름'), ('4.30.0 ~ 4.31.0', '크기 확인은 설계 원본을 본다. 기본안 없는 결정은 자동 확정하지 않음, DDL INSERT의 필수 칸 확인'),
             ('4.32.0', '설계 단계는 결정을 스스로 닫지 않음(`allowClose: false`), 기본안은 원장의 `default` 칸, 되감기에서 구간 안 승인 의견 제외'), ('4.33.0', '순서표 줄에 행동 여러 개, 글 속 줄 id를 번호로, `dbCheck` 필수, 행 수를 막지 않은 집계 거절'),
-            ('5.0.0', '개발 아이템을 하나씩 개발하고 개발자가 로컬에서 확인하는 흐름으로 바꿈. 테스트 서버 확인은 개발완료 승인에서 고르는 선택 기능. 자동 수정과 보류·재개발 전용 step을 뺌(209개 → 178개)')]
+            ('5.0.0', '개발 아이템을 하나씩 개발하고 개발자가 로컬에서 확인하는 흐름으로 바꿈. 테스트 서버 확인은 개발완료 승인에서 고르는 선택 기능. 자동 수정과 보류·재개발 전용 step을 뺌(209개 → 178개)'),
+            ('6.0.0', '설계는 틀만 쓰고 개발은 한 번에 한다. 화면 확인은 개발자의 PC에서 한다. 테스트 서버 확인 구간과 전체 점검 구간을 뺌(181개 → 111개). 규칙마다 무엇을 보고 정하는지 설계자가 확인하고, 개발자가 직접 고친 줄과 확인한 것을 설계 수정 뒤에도 지킴(115개)')]
     out.append(_box('버전 이력(요약)', '<p>큰 갈림만 적는다. 바뀐 이유와 측정은 <code>.claude/docs/ai-engine-sm-workflow-history.md</code>에 있다.</p><table class="grid"><tr><th>버전</th><th>바뀐 것</th></tr>%s</table>' % ''.join('<tr><td>%s</td><td>%s</td></tr>' % (a, md(b)) for a, b in hist)))
     out.append('</main>\n\n')
     return ''.join(out)
@@ -170,10 +144,9 @@ def decisions(c):
            ('요구 명세 승인은 어디서 하나?', '따로 없고 영향도 승인이 겸한다. 질문에 답하지 않고 승인하면 기본안대로 가고, 다르게 정하려면 [요구사항 수정]을 고른다.'),
            ('결정 필요 사항에 답은 어떻게 쓰나?', '승인 의견에 적으면 `syncDecisions`가 결정 목록에 반영한다. 기본안이 없는 질문(고르는 질문)은 답해야 확정된다. 사람이 직접 고른 답이 있으면 같은 행동의 다른 항목은 기본안으로 확정하지 않는다.'),
            ('문서를 직접 고쳐도 되나?', '안 된다. 다음에 그릴 때 덮어쓴다. 승인 의견이나 도우미의 [반영]으로 원본을 고친다.'),
-           ('테스트 서버를 꼭 써야 하나?', '아니다. 기본 확인은 개발자가 로컬에서 한다. 개발완료 승인에서 [테스트 서버로 확인]을 고른 때만 서버를 띄운다. 확인 순서표도 그때 쓰고, 쓰지 못하면 순서표 없이 행동별로 확인한다.'),
-           ('테스트 서버를 띄울 수 없는 프로젝트는?', '로컬 확인만으로 끝낼 수 있다. [테스트 서버로 확인]을 골랐는데 뜨지 않으면 통과로 치지 않는다. 이유(`serverError`)와 함께 개발완료 승인으로 가서 사람이 본다.'),
-           ('AI는 오류를 몇 번 고치나?', '컴파일·형식·SQL 이름·코드 확인마다 한 번이다(사람의 결정마다 다시 센다). 그래도 남으면 아이템 확인 화면에 그대로 보이고 사람이 정한다. 테스트 서버 확인에서 나온 실패는 자동으로 고치지 않는다.'),
-           ('개발자가 직접 고친 코드는?', '아이템 확인이나 개발완료 승인 화면의 [로컬에서 고친 것 올리기]로 `dev-resources/`에 올린 뒤 [직접 고쳤음, 다시 확인]을 고른다. 개발은 하지 않고 확인만 다시 한다.'),
+           ('AI가 화면을 돌려 보지는 않나?', '돌려 보지 않는다. 컴파일과 화면 빌드까지는 엔진이 하고, 화면은 개발자가 자기 PC에서 본다. AI 검토 둘은 코드만 읽으므로 화면이 어색한 것이나 실행해야 드러나는 오류는 못 잡는다. 엔진의 테스트 서버 Tool은 남아 있어 다른 Workflow에서 쓸 수 있다.'),
+           ('AI는 오류를 몇 번 고치나?', '컴파일·형식·SQL 이름·검토의 맞지 않음마다 한 번이다(사람의 결정마다 다시 센다). 그래도 남으면 확인하고 완료 화면에 그대로 보이고 사람이 정한다.'),
+           ('개발자가 직접 고친 코드는?', '확인하고 완료(또는 아이템 확인) 화면의 [로컬에서 고친 것 올리기]로 `dev-resources/`에 올린 뒤 [직접 고쳤음, 다시 확인]을 고른다. 개발은 하지 않고 확인만 다시 한다.'),
            ('설계를 고치면 개발한 것이 사라지나?', '사라지지 않는다. [설계 수정]과 [요구사항 수정]은 개발 폴더를 비우지 않고, 내용이 바뀐 아이템만 다시 연다. [설계 다시 작성]만 처음부터 다시 한다.'),
            ('새 관점이나 step을 더하려면?', '관점은 `skills/sm/lenses/{관점}` Skill 하나와 시나리오 만들기 step의 부분 하나를 더한다. step을 더할 때는 yml, `sm-workflow.layout.json`의 구간, `docs/zz.script/dstone-ai-engine/gen12/text_steps.py`의 설명을 더하고 이 문서를 다시 만든다. 로직은 YAML이 아니라 범용 Tool로 만든다.'),
            ('실행이 멈췄거나 중간부터 다시 하려면?', '승인 대기는 스레드를 놓고 DB에 상태만 남긴다. 일시정지·재개·되감기는 실행 관리 화면에서 한다. 되감기는 구간 안의 승인 의견을 빼지만 `decisions.json`은 되돌리지 않고, 구간 앞에서도 저장한 state 이름은 지우지 않는다. 자세한 것은 <a href="13.workflow-run-path.html">15</a>와 <a href="12.definition-api-operations.html">14</a>에 있다.')]
@@ -188,7 +161,7 @@ def decisions(c):
         + _box('앞 문서를 고치면 뒤 문서는?',
             '<p>뒤 문서를 새로 쓰면 앞서 고친 것이 사라진다. 그래서 원본이 있으면 맞추고, 없을 때만 새로 쓴다. 쓰거나 맞춘 직후 기준이 된 앞 문서를 사본으로 남겨 두고(%s, %s), 다음에 사본과 지금 문서를 비교해(%s, %s) 바뀐 줄만 Agent에 넘긴다. 사본이 없으면 맞추지 않고 다음 승인 화면에 그렇다고 알린다.</p>' % (chip('step108'), chip('step113'), chip('step111'), chip('step115')))
         + _box('자동으로 되풀이하는 고리와 횟수 한도',
-            '<p>기계가 고칠 수 있는 것은 사람에게 가기 전에 고치되, 무한히 돌지 않게 한도를 둔다. <code>limit</code>은 step을 실행하기 전에 세고 넘으면 실행하지 않고 <code>over</code>로 보낸다. <code>fix.max</code>는 고치기를 몇 번 부를지다. 둘 다 scope가 <code>${decisions:}</code>이라 <b>사람의 결정 하나마다</b> 다시 센다. 한 실행에서 step을 도는 총 횟수는 <code>settings.maxIterations: 300</code>이 막는다(아이템 하나에 12번 안팎, 테스트 서버 확인 한 바퀴에 50~60번).</p><table class="grid"><tr><th>step</th><th>방식</th><th>한도</th><th>다시 하는 법 · 넘으면</th></tr>%s</table>' % ''.join(loops))
+            '<p>기계가 고칠 수 있는 것은 사람에게 가기 전에 고치되, 무한히 돌지 않게 한도를 둔다. <code>limit</code>은 step을 실행하기 전에 세고 넘으면 실행하지 않고 <code>over</code>로 보낸다. <code>fix.max</code>는 고치기를 몇 번 부를지다. 둘 다 scope가 <code>${decisions:}</code>이라 <b>사람의 결정 하나마다</b> 다시 센다. 한 실행에서 step을 도는 총 횟수는 <code>settings.maxIterations: 300</code>이 막는다(개발과 검토 한 바퀴에 15번 안팎).</p><table class="grid"><tr><th>step</th><th>방식</th><th>한도</th><th>다시 하는 법 · 넘으면</th></tr>%s</table>' % ''.join(loops))
         + _box('실패하면 어디로 가나',
             '<p>"실패"는 Tool이 실패를 돌려주거나 Agent가 계약(필수 Tool, 출력 모양)을 어긴 경우다. routes로 갈리는 정상 결과와 한도로 건너뛴 것은 실패가 아니다. 외부 연결이 끊기는 시스템 오류는 <code>settings.onError: STOP</code>에 따라 실행을 바로 멈춘다. step마다 실패했을 때 가는 곳은 각 카드의 To에 있다. 앞 단계 산출물이 없으면 진행할 수 없는 step은 <code>FAIL</code>, 덤인 step(비교·고르기·그리기)은 원래 갈 곳으로 이어 가고 사유를 <code>saveError</code>에 남겨 승인 화면에 보인다. 검증하지 못한 것은 통과로 치지 않는다.</p>')
         + _box('자주 묻는 것', ''.join('<h3>%s</h3><p>%s</p>' % (q, md(a).replace('&lt;a href=', '<a href=').replace('&lt;/a&gt;', '</a>').replace('"&gt;', '">')) for q, a in faq))
@@ -235,7 +208,7 @@ def server_tab(c):
     b = BASE.index('<!-- 진행 시나리오 -->')
     t = BASE[a:b]
     desc = dict(re.findall(r'<tr><td><code>(\w+)</code></td><td><code>[\w.]+</code>.<code class="m">\w+\(\)</code></td><td class="note">(.*?)</td>', t))
-    desc.update({'touchedItems': '이번에 바뀐 파일을 함께 쓰는 완료 항목을 찾는다', 'nextItems': '목록에서 다음에 할 항목을 고르고, 확인한 뒤 바뀐 항목은 다시 연다', 'closeItems': '항목을 완료로 적고 지문을 남긴다', 'checkSqlNames': '바뀐 SQL의 테이블·칸 이름을 개발 DB 구조와 대조한다', 'deleteFile': '파일을 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
+    desc.update({'personEdits': '사람이 직접 고친 줄을 모으고, 그 뒤에 달라진 줄을 찾는다', 'touchedItems': '이번에 바뀐 파일을 함께 쓰는 완료 항목을 찾는다', 'nextItems': '목록에서 다음에 할 항목을 고르고, 확인한 뒤 바뀐 항목은 다시 연다', 'closeItems': '항목을 완료로 적고 지문을 남긴다', 'checkSqlNames': '바뀐 SQL의 테이블·칸 이름을 개발 DB 구조와 대조한다', 'deletePaths': '파일과 폴더를 한 번에 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
                  'stopTestServer': '이 실행의 테스트 서버를 내리고 시험 데이터를 되돌린다', 'numberItems': '차례대로 번호를 매기고 id 참조를 번호로 옮긴다', 'numberRefs': '글에 적힌 id를 번호로 바꾼다', 'addItems': '원본의 목록에 항목을 더한다', 'countBy': '값마다 개수를 센다',
                  'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다', 'attachByKey': '목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙인다', 'recheckBySpec': '지난 PASS를 지난 확인 절차 다시 실행과 확인 명세로 엔진이 확인한다', 'checkRecheckSpecs': '이번에 적힌 확인 명세 SQL을 바로 돌려 맞지 않는 것을 기록에서 뺀다', 'fillFromDependents': '빈 칸을 그 줄을 앞 줄로 삼는 뒤 줄들의 값으로 채운다'})
     use = {}
@@ -280,13 +253,11 @@ def scenario_tab(c):
         'step01 step02 step120 step59 step80 step85 step95 step84',
         'step88 step89 step125 step92 step93 step94 step04 step05',
         'step07 step111 step219 step220 step224 step225 step221 step78 step79 step222 step98 step104 step133 step223 step146 step157 step147 step140 step141 step142 step143 step145',
-        'step99 step165 step100 step166 step101 step167 step168 step226 step158 step227 step102 step103 step09 step228 step160 step229',
-        'step10 step46 step48 step49 step11 step195 step200 step16 step279 step12 step113 step201 step202 step203 step204 step205 step230 step231 step50 step237 step196 step206 step197 step278 step148',
-        'step207 step159 step208 step13 step209 step161 step210',
-        'step60 step265 step70 step17 step66 step18 step53 step266 step277 step73 step74 step75 step269 step270 step198 step265',
-        'step272 step126 step127 step128 step129 step273',
-        'step19',
-        'step275 step40 step152 step232 step149 step233 step248 step150 step236 step234 step235 step151 step152 step153 step238 step29 step154 step249 step155 step176 step185 step186 step239 step245 step35 step174 step175 step246 step178 step62 step163 step156 step164 step247 step182 step183 step184 step187 step169 step170 step171 step172 step173 step124 step188 step189 step190 step191 step192 step193 step194 step241 step19',
+        'step99 step165 step100 step166 step101 step167 step168 step226 step158 step227 step102 step103 step09 step160 step229',
+        'step10 step49 step11 step16 step279 step280 step12 step113 step201 step202 step230 step231 step50 step237 step206',
+        'step207 step278 step159 step208 step13 step161 step210',
+        'step60 step265 step70 step284 step17 step66 step285 step18 step53 step266 step277 step73 step74 step75 step127 step128 step281',
+        'step19 step276 step70 step284 step17 step66 step285 step18 step53 step266 step277 step73 step74 step75 step127 step128 step281 step19',
     ]
     found = re.findall(r'<p class="path">.*?</p>', t, re.S)
     assert len(found) == len(paths), (len(found), len(paths))

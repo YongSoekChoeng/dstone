@@ -101,8 +101,9 @@ public record ApprovalStepDefinition(
 	 * @param documentDir 이 폴더 바로 아래의 md 파일을 ZIP에 함께 담습니다.
 	 * @param key         화면이 로컬 폴더 맵핑을 저장할 때 쓰는 이름입니다(예: 프로젝트 id). 비면 Workflow id를 씁니다.
 	 * @param watch       결과 폴더에 아직 없어도 사람이 로컬에서 고쳤는지 함께 볼 파일(원본 루트 기준 상대경로)의 목록입니다. 고친 것이 있으면 화면에서 결과 폴더로 올릴 수 있습니다.
+	 * @param uploads     사람이 올린 파일의 고치기 전과 뒤를 남길 폴더입니다. personEdits Tool이 이것을 읽어 사람이 고친 줄을 알아냅니다. 비우면 남기지 않습니다.
 	 */
-	public record Deliverable(String dir, String deleteList, String baseDir, String documentDir, String key, String watch) {
+	public record Deliverable(String dir, String deleteList, String baseDir, String documentDir, String key, String watch, String uploads) {
 
 		/** 표현식을 한꺼번에 읽거나 검사할 수 있게 적은 값만 이름 → 표현식으로 돌려줍니다. */
 		public Map<String, String> templates() {
@@ -113,6 +114,7 @@ public record ApprovalStepDefinition(
 			putIfPresent(all, "documentDir", this.documentDir);
 			putIfPresent(all, "key", this.key);
 			putIfPresent(all, "watch", this.watch);
+			putIfPresent(all, "uploads", this.uploads);
 			return all;
 		}
 

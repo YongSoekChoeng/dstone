@@ -100,8 +100,15 @@ public class FileSetToolChangesTest {
 	}
 
 	@Test
-	void 없는_폴더는_실패다() {
-		Map<String, Object> result = new FileSetTool().fileChanges(this.dir.resolve("none").toString(), null, null);
+	void 없는_폴더는_실패다() throws Exception {
+		FileSetTool tool = new FileSetTool();
+		Path later = this.dir.resolve("later");
+		Map<String, Object> before = tool.fileChanges(later.toString(), null, null, null, null, null, true, null);
+		Files.createDirectories(later);
+		Files.writeString(later.resolve("new.txt"), "a");
+		assertThat(tool.fileChanges(later.toString(), before.get("snapshot"), null)).containsEntry("changed", List.of("new.txt"));
+
+		Map<String, Object> result = tool.fileChanges(this.dir.resolve("none").toString(), null, null);
 		assertThat(result.get("success")).isEqualTo(Boolean.FALSE);
 	}
 
@@ -144,6 +151,21 @@ public class FileSetToolChangesTest {
 
 		Map<String, Object> byPath = tool.fileChanges(work.toString(), first.get("snapshot"), null, null, null, "sub/report.md, sub/keep.txt");
 		assertThat(byPath.get("changed")).isEqualTo(List.of("report.md"));
+	}
+
+	@Test
+	void keepCopy면_사본을_바꾸지_않아_시작할_때와_여러_번_견준다() throws IOException {
+		FileSetTool tool = new FileSetTool();
+		Path work = Files.createDirectories(this.dir.resolve("work"));
+		String copy = this.dir.resolve("copy").toString();
+		Files.writeString(work.resolve("a.txt"), "one\n");
+		Object start = tool.fileChanges(work.toString(), null, null, copy).get("snapshot");
+		Files.writeString(work.resolve("a.txt"), "two\n");
+		assertThat((String) tool.fileChanges(work.toString(), start, null, copy, null, null, null, true).get("diff")).contains("-one", "+two");
+		Files.writeString(work.resolve("a.txt"), "three\n");
+		assertThat((String) tool.fileChanges(work.toString(), start, null, copy, null, null, null, true).get("diff")).contains("-one", "+three").doesNotContain("two");
+		// 시작할 때 아무것도 없었으면 사본도 diff도 없다
+		assertThat(tool.fileChanges(work.toString(), start, null, copy + "2", null, null, null, true)).doesNotContainKey("diff");
 	}
 
 }

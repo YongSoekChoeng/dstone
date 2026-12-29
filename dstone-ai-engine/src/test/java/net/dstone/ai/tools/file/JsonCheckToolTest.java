@@ -125,4 +125,16 @@ class JsonCheckToolTest {
 		assertThat(this.tool.checkLinks(sources, List.of(limit))).containsEntry("success", false);
 	}
 
+	@Test
+	void where로_고른_항목만_상대에_있는지_보고_filled는_빈_칸을_잡는다() {
+		Map<String, Object> sources = Map.of("s", Map.of("rows", List.of(Map.of("id", "A", "kind", "x"), Map.of("id", "B", "kind", "y"))),
+			"d", Map.of("rows", List.of(Map.of("id", "C", "note", " "), Map.of("id", "D", "note", "ok"))));
+		Map<String, Object> exists = Map.of("from", "s.rows[].id", "to", "d.rows[].id", "kind", "exists", "message", "m", "where", Map.of("kind", "x"));
+		assertThat(problems(this.tool.checkLinks(sources, List.of(exists)))).containsExactly(Map.of("rule", "m", "value", "A", "where", "s.rows[0].id"));
+		Map<String, Object> filled = new LinkedHashMap<String, Object>(Map.of("from", "d.rows[]", "kind", "filled", "field", "note", "message", "m"));
+		assertThat(problems(this.tool.checkLinks(sources, List.of(filled)))).containsExactly(Map.of("rule", "m", "value", "C", "where", "d.rows[0].note"));
+		filled.remove("field");
+		assertThat(this.tool.checkLinks(sources, List.of(filled))).containsEntry("success", false);
+	}
+
 }

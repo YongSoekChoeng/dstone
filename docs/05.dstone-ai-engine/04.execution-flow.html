@@ -498,28 +498,23 @@ steps:
 <p>작성 대화 한 번은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/chat/SmChatService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/chat/SmChatService.java">SmChatService.turn()</a>이 초안·첨부·관련 문서를 모아 인터뷰 Agent를 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/agent/AgentExecutor.java">AgentExecutor.callWithMedia()</a>로 부릅니다. 실행 시작은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.start()</a>, 검토용 분석은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.startReview()</a>(설계 승인을 하지 않음), 본 실행은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.startMain()</a>, 상태 맞추기는 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.sync()</a>입니다. 상태 이동 규칙은 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/request/SmRequestService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/request/SmRequestService.java">SmRequestService.move()</a>를 부르는 메소드들의 <code>requireStatus</code>가 정합니다. 본 실행이 시작된 뒤(<code>DESIGN</code>·<code>DEVELOP</code> 상태)에는 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.sync()</a>가 맞춥니다. 실행이 <code>DONE</code>이면 <code>DONE</code>, 승인 대기 역할이 개발 담당이면 <code>DEVELOP</code>, 설계 담당이면 <code>DESIGN</code>입니다.</p>
 <div class="scn"><b>예</b>: 요청 상태가 <code>REVIEW</code>일 때 전산팀이 <code>POST /console/sm/requests/{requestId}/review-run</code> → <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/sm/run/SmRunService.java">SmRunService.startReview()</a>가 작업 폴더에 <code>00.request.md</code>를 쓰고 <code>sm-workflow</code>를 큐에 넣음 → 응답 <code>{"executionId": …}</code> → 분석 결과 문서를 확인 → 작성자 확정(<code>CONFIRMED</code>) 뒤 <code>main-run</code>에 <code>architectId</code> 등을 넣어 본 실행.</div>
 <h3 id="sm-wf">sm-workflow의 큰 흐름</h3>
-<p><a class="src" href="../../dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml">sm-workflow.yml</a>은 170개가 넘는 step을 역할(현업·PM·설계자·개발자)별 16개 구간으로 묶은 Workflow입니다. 입력은 <code>00.request.md</code>가 있는 폴더의 절대 경로입니다. step 이름 앞의 <code>구간번호-구간 안 순서-</code>가 흐름 순서이고, step id는 만든 순서라 흐름과 다릅니다. 검사 step의 <code>fix</code>는 따로 step이 아니라 그 검사 step 안에서 돕니다.</p>
+<p><a class="src" href="../../dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml">sm-workflow.yml</a>은 110개 남짓한 step을 역할(현업·PM·설계자·개발자)별 11개 구간으로 묶은 Workflow입니다. 입력은 <code>00.request.md</code>가 있는 폴더의 절대 경로입니다. step 이름 앞의 <code>구간번호-구간 안 순서-</code>가 흐름 순서이고, step id는 만든 순서라 흐름과 다릅니다. 검사 step의 <code>fix</code>는 따로 step이 아니라 그 검사 step 안에서 돕니다.</p>
 <div class="diagram"><pre class="mermaid">flowchart TD
   A["[현업] 요청 접수, 앞선 실행 문서 이어받기"] --&gt; B["[현업] 요구 명세 쓰기 + 검사 + 리뷰"]
   B --&gt; C["[PM] 영향도 분석 → 변경 계획 확인(시나리오 따라가 보기)"]
   C --&gt; D["[PM] 영향 후보를 세 번 판정해 하나로 모음 → 결정 필요 사항"]
   D --&gt; E{"승인: 영향도(요구 명세 승인을 겸함)"}
   E -- 요구사항·영향도 수정 --&gt; B
-  E -- 승인 --&gt; F["[설계자] 설계 + 개발 아이템 나누기 + 형식 확인"]
+  E -- 승인 --&gt; F["[설계자] 확인할 순서 나누기 + 설계(규칙, 파일마다 할 일) + 형식 확인"]
   F --&gt; H{"승인: 설계"}
   H -- 설계 수정 --&gt; F
   H -- 승인 --&gt; I["[개발자] DDL 반영 확인"]
-  I --&gt; J["다음 아이템 개발 → 컴파일·형식·SQL 이름 → 코드 따라가 보기"]
-  J --&gt; K{"승인: 아이템 확인(로컬에서 실행)"}
-  K -- 안 된 것 고치기 --&gt; J
-  K -- 확인됨, 다음 아이템 --&gt; J
-  K -- 설계 수정 요청 --&gt; F
-  K -- 모두 끝남 --&gt; L["전체 점검: 컴파일, 요청하지 않은 동작 변화"]
-  L --&gt; P{"승인: 개발 완료"}
+  I --&gt; J["전체 개발 → 컴파일·형식·SQL 이름"]
+  J --&gt; L["AI 검토: 요구대로 됐는지, 요청에 없는 변화"]
+  L --&gt; P{"승인: 확인하고 완료(개발자의 PC에서 실행)"}
   P -- 승인(완료) --&gt; END_["END"]
-  P -- 재개발 --&gt; J
-  P -. 선택 .-&gt; M["테스트 서버 → 순서표 한 줄씩 → 화면·DB 확인 → 판정 정리"]
-  M -.-&gt; P</pre></div>
+  P -- 안 된 것 고치기 --&gt; J
+  P -- 설계 수정 요청 --&gt; F</pre></div>
 <h3 id="sm-docs">산출물: 원본과 그린 문서</h3>
 <p>sm-workflow의 문서는 <b>원본(JSON)</b>과 <b>사람이 읽는 문서(Markdown)</b>로 나뉩니다. Agent는 원본에만 항목 Tool(<code>recordItem</code>, <code>removeItem</code>, <code>setFields</code>, <code>editItemText</code>)로 쓰고, 문서는 TOOL step의 <code>renderTemplate</code>이 원본에서 그립니다. 뒤 step과 Agent가 정밀하게 읽는 것도 원본입니다. 요구 명세, 영향도분석서, 설계서(DDL 문서 포함), 태스크아이템, 테스트 시나리오가 이 모양이고, 동작 검증 결과는 state를 <code>05.verification.json</code>으로 저장해 문서를 그립니다.</p>
 <div class="diagram"><pre class="mermaid">flowchart LR
@@ -531,7 +526,7 @@ steps:
   R --&gt; M["사람용 *.md"]
   H["도우미 [반영]"] --&gt; J</pre></div>
 <p>그린 문서는 사람도 Agent도 고치지 않습니다. 고친 내용이 다음 그리기에서 사라지기 때문입니다. 설계 뒤에는 <code>checkDdlInserts</code>가 초기 데이터 INSERT에 필수 칸이 빠졌는지 개발 DB의 구조로 확인합니다.</p>
-<p>step별 상세 지도는 <a href="Z01.dstone-ai-engine-sm-workflow.html">Z01 sm-workflow 개발자 가이드</a>에 있습니다. 확인 순서표를 개발 뒤에 한 줄씩 돌리는 일은 sm-workflow의 동작 검증 구간이 <code>sequential</code> forEach로 합니다.</p>
+<p>step별 상세 지도는 <a href="Z01.dstone-ai-engine-sm-workflow.html">Z01 sm-workflow 개발자 가이드</a>에 있습니다. 설계 승인에서 [아이템별 확인]을 고르면 전체 개발 대신 아이템 하나씩 개발하고 그때마다 멈춥니다.</p>
 
 <h2 id="replay">9. step 재현테스트</h2>
 <p>지난 실행의 step 하나를 <b>당시 입력 그대로</b>, 지금 정의로 다시 돌립니다. 바깥을 바꾸지 않도록 <code>@ReplaySafe</code> Tool만 허용하고 파일은 사본에 씁니다.</p>
@@ -555,7 +550,7 @@ steps:
 <div class="scn"><b>예</b>: 3장의 <code>fix</code> Agent 프롬프트를 고친 뒤, 지난 실행에서 <code>fix</code> step의 <code>stepId</code>와 <code>executedAt</code>을 <code>POST /api/ai/replay/executions/{executionId}</code>에 보냅니다 → <code>replayId</code> → <code>GET /api/ai/replay/jobs/{replayId}</code>에서 <code>success</code>, <code>output</code>, <code>trace</code>, <code>changes</code>, <code>durationMs</code>를 확인합니다. 원래 실행과 파일은 바뀌지 않습니다.</div>
 <h2 id="test">10. 테스트 서버 기동</h2>
 <p>검증 Agent가 <code>startTestServer</code>를 부르면 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java">TestServerService.startServer()</a>가 리비전 산출물에 개발 결과를 덧입혀 컴파일하고, 별도 폴더에서 Tomcat이나 Boot를 띄웁니다(<a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/tools/build/TestServerService.java">TestServerService.launch()</a>). 띄우지 않는 조건: 빌드된 리비전 없음, 차단할 수 없는 NIO 라이브러리, 컴파일 오류, 등록한 DB의 접속 URL을 찾지 못함. 실행이 step을 벗어나면 <a class="src" href="../../dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java" title="dstone-ai-engine/src/main/java/net/dstone/ai/runtime/workflow/StepEndListener.java">StepEndListener</a>를 통해 정리합니다. 덮어쓸 파일이 그대로면 컴파일 없이 바로 답하고(Agent의 호출 자체는 남깁니다), 앱의 DB 연결은 모두 테스트 드라이버의 커밋하지 않는 연결 하나로 묶여 시험이 끝나면 엔진이 되돌립니다. 이 연결에 확인용 재료를 쓰는 방법은 다음 절입니다.</p>
-<div class="scn"><b>예</b>: sm-workflow의 테스트 서버 확인에서 리비전 산출물 + 개발 결과 폴더를 겹쳐 컴파일 → 컴파일 오류면 서버를 띄우지 않고 <code>개발 결과를 컴파일하지 못해…</code>를 돌려줌(원인: 코드) → 사유와 함께 개발완료 승인으로 돌아가 사람이 정함. 빌드된 리비전이 없으면 원인은 환경이며 프로젝트 관리에서 Build를 먼저 해야 합니다.</div>
+<div class="scn"><b>예</b>: Workflow의 테스트 서버 step에서 리비전 산출물 + 개발 결과 폴더를 겹쳐 컴파일 → 컴파일 오류면 서버를 띄우지 않고 <code>개발 결과를 컴파일하지 못해…</code>를 돌려줌(원인: 코드) → 사유와 함께 승인 step으로 보내 사람이 정함. 빌드된 리비전이 없으면 원인은 환경이며 프로젝트 관리에서 Build를 먼저 해야 합니다.</div>
 
 <h2 id="verify">11. 동작 검증: 재료, 기록, 재생, 판정 다시 보기</h2>
 <p><b>목적</b>: 확인할 규칙에 걸리는 데이터가 DB에 없을 때, 화면에서 한 건씩 바꾸지 않고 <b>테스트 서버 연결에 SQL로 재료를 직접 만든 뒤</b> 확인 조작은 화면으로 합니다. 확인한 절차는 기록해 두었다가 다음 회차에 한 번에 다시 해 보고, PASS 판정은 한 번 더 따져 봅니다. 엔진은 이 순서를 모릅니다. 아래 Tool을 어느 Workflow가 어떻게 이을지는 정의 파일이 정합니다.</p>

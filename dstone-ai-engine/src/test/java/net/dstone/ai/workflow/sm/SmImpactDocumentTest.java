@@ -89,7 +89,10 @@ public class SmImpactDocumentTest extends WorkflowTestBase {
 	@Test
 	void 앞에서_확정한_값이_설계에_없으면_설계_검사에_걸린다() throws IOException {
 		Path folder = Files.createDirectories(this.workDir.resolve(NOW));
-		Files.writeString(folder.resolve("decisions.json"), "[{\"id\": \"D-01\", \"values\": [\"MISSING_VALUE\", \"목록\"]}, {\"id\": \"D-02\"}]", StandardCharsets.UTF_8);
+		Files.writeString(folder.resolve("decisions.json"), "[{\"id\": \"D-01\", \"text\": \"가\", \"status\": \"답함\", \"documents\": [\"02.impact.md\"], \"values\": [\"MISSING_VALUE\", \"목록\"]},"
+			+ " {\"id\": \"D-02\", \"text\": \"나\", \"status\": \"답함\", \"documents\": [\"02.impact.md\"]},"
+			+ " {\"id\": \"D-03\", \"text\": \"답을 받지 않음\", \"status\": \"열림\", \"documents\": [\"02.impact.md\"], \"values\": [\"OPEN_VALUE\"]},"
+			+ " {\"id\": \"D-04\", \"text\": \"설계에서 올린 것\", \"status\": \"기본안\", \"documents\": [\"03-1.design.md\"], \"values\": [\"DESIGN_VALUE\"]}]", StandardCharsets.UTF_8);
 		Files.writeString(folder.resolve("03-1.design.json"), SmDesignSample.of("설계").replace("\"changes\": []", "\"changes\": [{\"id\": \"CHG-01\", \"title\": \"목록\"}]"),
 			StandardCharsets.UTF_8);
 		Files.writeString(folder.resolve("03-2.taskitems.json"), "{\"items\": []}", StandardCharsets.UTF_8);

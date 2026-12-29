@@ -88,9 +88,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		when(this.knowledgeClient.get(anyString(), any())).thenReturn(this.objectMapper.createObjectNode());
 		this.chatModel.answer("{\"items\": [{\"id\": \"TASK-ITEM-01\", \"purpose\": \"PLAN_PURPOSE\", \"behaviors\": [\"B-01\"], \"dependsOn\": [], \"doneWhen\": \"확인\"}]}");
 		this.chatModel.answerToolCalls("knowledgeTableUsage", "{\"projectId\": \"myApp\", \"table\": \"TB_BOARD\"}",
-			"setFields", "{\"filePath\": \"" + design + "\", \"fields\": {\"title\": \"설계\"}}",
-			"recordItem", "{\"filePath\": \"" + folder.resolve("03-2.taskitems.json").toString().replace("\\", "/")
-				+ "\", \"item\": {\"id\": \"TASK-ITEM-01\"}, \"list\": \"items\"}");
+			"setFields", "{\"filePath\": \"" + design + "\", \"fields\": {\"title\": \"설계\"}}");
 		this.chatModel.answer(design);
 
 		WorkflowStepper flow = this.atStep("step09");
@@ -100,23 +98,22 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		PendingApproval pending = this.pendingApproval(flow.execution());
 		// 설계서가 있고 앞 문서가 그대로이며 의견도 없으면 맞추지 않으므로, 형식 고치기나 설계 승인이 받을 수도 있다(step117)
 		// 이름 앞 순번은 디자이너에서 저장할 때마다 다시 매겨지므로 숫자는 보지 않는다
-		assertThat(pending.receivers().get("승인(설계진행)")).containsPattern("step37 \\d+(-\\d+)*-기존 설계서 맞춤 · document-revise-agent").containsPattern("step279 \\d+(-\\d+)*-개발할 아이템 나누기 · sm-item-plan-agent");
+		assertThat(pending.receivers().get("승인(설계진행)")).containsPattern("step37 \\d+(-\\d+)*-기존 설계서 맞춤 · document-revise-agent").containsPattern("step279 \\d+(-\\d+)*-확인할 순서 나누기 · sm-item-plan-agent");
 		assertThat(pending.receivers().get("영향도 수정")).matches("step26 \\d+(-\\d+)*-영향도분석서 수정 · document-revise-agent");
 		assertThat(pending.receivers().get("중지")).isEqualTo("종료(STOP)");
 
 		flow.decide("승인(설계진행)", "공통 코드 테이블도 같이 봐 주세요");
-		flow.step("step228"); // 도우미가 고쳤을 수 있는 영향도 원본을 다시 읽는다
 		flow.step("step160"); // 승인 때 답한 결정을 결정 목록에 반영한다
 		flow.step("step229");
 		flow.step("step10");
-		flow.step("step46"); // 영향도분석서에 '참고 기능' 절이 없으면 본뜰 기능의 코드 없이 설계로 간다
+		flow.step("step49"); // 승인 전에 모은 참고 코드가 없으면 그것 없이 설계로 간다
 		flow.step("step11"); // 설계서가 아직 없으므로 새로 쓰는 길로 간다
-		flow.step("step195"); // 옛 태스크아이템 원본을 지운다
-		flow.step("step200"); // 옛 설계 원본을 지운다
-		flow.step("step16"); // 옛 개발 결과를 지운다
-		flow.step("step279"); // 행동만 놓고 아이템을 먼저 나눈다
+		flow.step("step16"); // 옛 설계와 개발 결과를 지운다
+		flow.step("step279"); // 행동만 놓고 확인할 순서를 먼저 나눈다
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("공통 코드 테이블도 같이 봐 주세요");
 		int planned = this.chatModel.prompts().size();
+		flow.step("step280"); // 나눈 것을 파일로 남긴다
+		assertThat(Files.readString(folder.resolve("03-2.taskitems.json"), StandardCharsets.UTF_8)).contains("PLAN_PURPOSE");
 		flow.step("step12");
 
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
@@ -380,20 +377,6 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 검증한_적이_없어도_재개발_준비는_그대로_넘어간다() throws IOException {
-		this.folder();
-		WorkflowStepper flow = this.atStep("step65");
-		flow.step("step65"); // 서버 확인을 한 적이 없으면 넘길 결과가 빈 목록이다
-		assertThat(flow.state("verificationOpen")).isEqualTo(List.of());
-		assertThat(flow.currentStepId()).isEqualTo("step276");
-		flow.jumpTo("step70");
-		flow.step("step70"); // 개발 폴더가 없으면 실패 갈래로 개발에 간다
-
-		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
-		assertThat(flow.currentStepId()).isEqualTo("step17");
-	}
-
-	@Test
 	void 설계_승인과_설계_수정_요청에서도_요구_명세부터_고칠_수_있다() throws IOException {
 		this.folder();
 		for (String stepId : List.of("step13", "step271")) {
@@ -414,7 +397,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 				continue;
 			}
 			for (String route : approval.decisionRoutes().keySet()) {
-				if (route.endsWith("수정") || route.endsWith("재분석") || route.endsWith("다시 작성") || route.startsWith("재개발")) {
+				if (route.endsWith("수정") || route.endsWith("재분석") || route.endsWith("다시 작성") || route.contains("고치기")) {
 					assertThat(fixes).as(step.id() + " " + route).containsKey(route);
 				}
 			}
