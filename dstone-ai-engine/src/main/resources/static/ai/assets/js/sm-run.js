@@ -104,7 +104,9 @@ document.addEventListener("DOMContentLoaded", function () {
 	var advice = null;             // 의견을 읽고 추천한 결정 {text, decision, reason}
 	var timer = null;
 	// checks: 직접 확인한 결과 {확인할 순서: {ok, text}}, rules: 규칙의 근거를 다르게 적은 것 {행동 ID: 글}, rulesSeen: 규칙 표를 읽고 [확인했음]을 눌렀는지
-	var input = { choice: null, comment: "", answers: {}, checks: {}, rules: {}, rulesSeen: false };
+	// folds: 접어 둔 블록과 목록 {이름: 접었는지}
+	var input = { choice: null, comment: "", answers: {}, checks: {}, rules: {}, rulesSeen: false, folds: {} };
+	var folds = {};                // 지금 그려진 접는 블록 {이름: {set, say}}
 	var assistView = null;         // 도우미의 지금 상태 {active, stage, canTalk, busy, messages: 이번 승인의 대화}
 	var choiceApi = null;          // 그려 둔 결정 영역의 손잡이 {submit}
 
@@ -614,16 +616,18 @@ document.addEventListener("DOMContentLoaded", function () {
 			check.push(el("p", { "class": "sm-muted", text: decisions ? "따로 짚을 경고는 없습니다. 아래 '문서'에서 만든 문서를 열어 볼 수 있습니다." : "확인할 것을 읽고 있습니다…" }));
 		}
 		var number = 0;
+		folds = {};
 		var rules = keyRules();
 		if (rules.length) {
 			panel.appendChild(stepBlock(++number, "먼저 정할 규칙", "나중에 바꾸면 여러 파일을 다시 만들어야 하는 것입니다. 모두 답해야 개발을 시작할 수 있습니다. 적힌 임시안이 맞으면 [문서에 적힌 기본안대로]를 누르고, 다르면 원하는 대로 적어 주세요. 다르게 적으면 설계를 먼저 고칩니다.",
 				rules.map(function (entry, index) { return decisionCard(entry.one, entry.item, index, editable); }), "필수", "need"));
 		}
 		if (ruleRows().length) {
-			panel.appendChild(stepBlock(++number, "규칙마다 무엇을 보고 정하나", "막거나 계산하는 규칙마다 AI가 어떤 값을 쓰기로 했는지입니다. 모두 맞으면 [확인했음]을 한 번 누르고, 다르면 그 줄에 [다르게 적기]로 적어 주세요. 다르게 적으면 설계를 먼저 고칩니다.",
-				[ruleTable(editable)], "필수", "need"));
+			panel.appendChild(foldable("rules", rulesState, stepBlock(++number, "규칙마다 무엇을 보고 정하나", "막거나 계산하는 규칙마다 AI가 어떤 값을 쓰기로 했는지입니다. 모두 맞으면 [확인했음]을 한 번 누르고, 다르면 그 줄에 [다르게 적기]로 적어 주세요. 다르게 적으면 설계를 먼저 고칩니다.",
+				[ruleTable(editable)], "필수", "need")));
 		}
-		panel.appendChild(stepBlock(++number, "확인하기", item ? "코드를 내 PC에 받아 실행하고, 아래 순서대로 되는지 표시합니다." : answersRequest ? "개발자가 무엇을 고쳐 달라고 했는지 읽습니다." : "이번에 볼 문서를 열어 읽습니다.", check, "필수", "need", answersRequest ? null : tipBox));
+		var warnings = check.filter(function (one) { return one && one.classList && one.classList.contains("sm-warn"); }).length;
+		panel.appendChild(foldable("check", function () { return checkState(warnings); }, stepBlock(++number, "확인하기", item ? "코드를 내 PC에 받아 실행하고, 아래 순서대로 되는지 표시합니다." : answersRequest ? "개발자가 무엇을 고쳐 달라고 했는지 읽습니다." : "이번에 볼 문서를 열어 읽습니다.", check, "필수", "need", answersRequest ? null : tipBox)));
 		// 답하기: 안 해도 기본안대로 진행되는 선택이다. 결정 필요 사항이 하나도 없으면 블록을 그리지 않는다
 		var heldCount = 0;
 		var hasItems = !decisions || decisions.primary.concat(decisions.others).some(function (one) { return one.items.some(function (item) { return !isKeyRule(item); }); });
@@ -720,6 +724,10 @@ document.addEventListener("DOMContentLoaded", function () {
 			input.rulesSeen = !input.rulesSeen;
 			paint();
 			changed();
+			// 다 읽었으면 접어서 다음 할 일이 바로 보이게 한다
+			if (input.rulesSeen && folds.rules) {
+				folds.rules.set(true);
+			}
 		}, "plain");
 		var status = el("span", { "class": "sm-muted" });
 		function changed() {
@@ -902,7 +910,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			return el("p", { "class": "sm-muted", text: "파일마다 할 일을 읽지 못했습니다. 설계서를 열어 확인해 주세요." });
 		}
 		var nameOf = behaviorNames();
-		return el("details", { "class": "sm-plan", open: true }, [
+		return foldList("files", "sm-plan", changes.length > LONG_LIST, [
 			el("summary", { "class": "sm-plan-title", text: "파일마다 할 일 " + changes.length + "개" }),
 			el("ol", {}, changes.map(function (one) {
 				return el("li", {}, [el("details", { "class": "sm-plan-item" }, [
@@ -923,7 +931,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		var changes = (stateOf("designData") || {}).changes || [];
 		var nameOf = behaviorNames();
 		// 목록도, 아이템 하나하나도 접었다 펼 수 있다. 접힌 아이템은 한 줄이다
-		return el("details", { "class": "sm-plan", open: true }, [
+		return foldList("plan", "sm-plan", items.length > LONG_LIST, [
 			el("summary", { "class": "sm-plan-title", text: "개발한 뒤 확인할 순서 " + items.length + "개" }),
 			el("ol", {}, items.map(function (one) { return el("li", {}, [planRow(one, changes, nameOf)]); }))]);
 	}
@@ -1006,8 +1014,35 @@ document.addEventListener("DOMContentLoaded", function () {
 		var past = all.filter(function (line) { return !line.again; });
 		function listOf(group, again) {
 			var lines = group.lines.filter(function (line) { return line.again === again; });
-			return lines.length ? el("section", { "class": "sm-order", "aria-label": group.name }, [el("h4", { text: group.name }),
-				el("ol", {}, lines.map(function (line) { return orderRow(line, editable); }))]) : null;
+			if (!lines.length) {
+				return null;
+			}
+			var body = el("ol", {});
+			if (!again || groups.length < 2) {
+				lines.forEach(function (line) { body.appendChild(orderRow(line, editable)); });
+				return el("section", { "class": "sm-order", "aria-label": group.name }, [el("h4", { text: group.name }), body]);
+			}
+			// 묶음이 여럿이면 묶음마다 접는다. 다 [확인]이면 저절로 접히고, 안 된 줄이 있으면 펼쳐 둔다
+			var count = el("span", { "class": "sm-fold-state" });
+			function done() {
+				return lines.every(function (line) { var one = markOf(line); return one && one.ok; });
+			}
+			function say() {
+				var marked = lines.map(markOf).filter(Boolean);
+				var bad = marked.filter(function (one) { return !one.ok; }).length;
+				count.textContent = "확인 " + (marked.length - bad) + "/" + lines.length + (bad ? " · 미확인 " + bad : "");
+			}
+			var box = foldList("order-" + group.name, "sm-order", done(), [el("summary", {}, [el("h4", { text: group.name }), count]), body]);
+			lines.forEach(function (line) {
+				body.appendChild(orderRow(line, editable, function () {
+					say();
+					if (done()) {
+						box.open = false;
+					}
+				}));
+			});
+			say();
+			return box;
 		}
 		var sections = [el("h4", { "class": "sm-order-title", text: past.length ? "이번에 다시 볼 것 " + (all.length - past.length) + "가지" : ORDER_NOTE + " " + all.length + "가지" })]
 			.concat(groups.map(function (group) { return listOf(group, true); }));
@@ -1018,7 +1053,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		return sections.filter(Boolean);
 	}
 
-	function orderRow(line, editable) {
+	/** onMark는 [확인]·[미확인]을 누를 때마다 부릅니다(없어도 됩니다) */
+	function orderRow(line, editable, onMark) {
 		var label = [el("span", { "class": "sm-pre", text: line.text }), line.tricky ? el("span", { "class": "sm-tag sm-tag-warn", text: "빠뜨리기 쉬움" }) : null];
 		if (!editable) {
 			return el("li", {}, label);
@@ -1059,6 +1095,9 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 			paint();
 			changed();
+			if (onMark) {
+				onMark();
+			}
 			if (!area.hidden) {
 				area.focus();
 			}
@@ -1702,6 +1741,77 @@ document.addEventListener("DOMContentLoaded", function () {
 				el("span", { "class": "sm-muted", text: help })]), belowHelp || null].concat(children));
 	}
 
+	/** 이보다 긴 목록은 접은 채로 보입니다. 제목에 개수가 있어 무엇이 접혔는지 알 수 있습니다 */
+	var LONG_LIST = 10;
+
+	/**
+	 * <pre>
+	 * 단계 상자를 접었다 펼 수 있게 합니다. 처음에는 늘 펼쳐 둡니다. 할 일이 접힌 채로 지나가지 않게 하려는 것입니다.
+	 * 접으면 제목 한 줄과 stateText()가 돌려주는 지금 상태(확인했는지, 몇 가지 남았는지)만 보입니다.
+	 * </pre>
+	 */
+	function foldable(key, stateText, block) {
+		var head = block.firstChild;
+		var body = el("div", {});
+		while (head.nextSibling) {
+			body.appendChild(head.nextSibling);
+		}
+		block.appendChild(body);
+		var state = el("span", { "class": "sm-fold-state" });
+		var toggle = button("접기", function () { set(!input.folds[key]); }, "link");
+		toggle.classList.add("sm-fold-toggle");
+		head.appendChild(state);
+		head.appendChild(toggle);
+		function say() {
+			state.textContent = input.folds[key] ? stateText() : "";
+		}
+		function draw() {
+			var closed = !!input.folds[key];
+			body.hidden = closed;
+			block.classList.toggle("sm-folded", closed);
+			toggle.textContent = closed ? "펼치기" : "접기";
+			toggle.setAttribute("aria-expanded", String(!closed));
+			toggle.setAttribute("aria-label", block.getAttribute("aria-label") + (closed ? " 펼치기" : " 접기"));
+			say();
+		}
+		function set(closed) {
+			input.folds[key] = closed;
+			keepInput();
+			draw();
+		}
+		folds[key] = { set: set, say: say };
+		draw();
+		return block;
+	}
+
+	/** 접었다 펴는 목록. 사람이 접거나 편 대로 기억하고, 만진 적이 없으면 closed를 따릅니다 */
+	function foldList(key, className, closed, children) {
+		var kept = input.folds[key];
+		var box = el("details", { "class": className }, children);
+		box.open = !(kept === undefined ? closed : kept);
+		box.addEventListener("toggle", function () {
+			if (input.folds[key] !== !box.open && (input.folds[key] !== undefined || closed !== !box.open)) {
+				input.folds[key] = !box.open;
+				keepInput();
+			}
+		});
+		return box;
+	}
+
+	/** 규칙 표를 접었을 때 제목 옆에 보일 말 */
+	function rulesState() {
+		var different = ruleChanges().length;
+		return "규칙 " + ruleRows().length + "건 · " + (different ? "다르게 적음 " + different + "건" : input.rulesSeen ? "확인함" : "확인 전");
+	}
+
+	/** 확인하기를 접었을 때 제목 옆에 보일 말. 경고가 접혀서 안 보이는 일이 없게 건수를 함께 적습니다 */
+	function checkState(warnings) {
+		var counts = orderCounts(detail.pendingApproval);
+		var parts = counts.ok + counts.bad + counts.left
+			? ["확인 " + counts.ok, "미확인 " + counts.bad].concat(counts.left ? ["표시 전 " + counts.left] : []) : [];
+		return parts.concat(warnings ? ["경고 " + warnings + "건"] : []).join(" · ");
+	}
+
 	/** 확인 사항 한 줄을 의견 칸 끝에 붙인다 */
 	/** [다르게 적기]로 넣고 어떻게 바꿀지는 적지 않은 줄이 있는지. 다음 줄에 이어 적은 것은 적은 것으로 봅니다 */
 	function hasEmptyChange(comment) {
@@ -1835,6 +1945,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			return;
 		}
 		markFittingRoute();
+		Object.keys(folds).forEach(function (key) { folds[key].say(); });
 		var total = decisions ? unanswered() + answeredNow() : 0;
 		var parts = [];
 		if (total) {
@@ -2075,6 +2186,8 @@ document.addEventListener("DOMContentLoaded", function () {
 				}
 				var table = todoBox.querySelector(".sm-rules");
 				if (table) {
+					// 접어 두었으면 펼쳐야 무엇을 할지 보인다
+					folds.rules.set(false);
 					table.scrollIntoView({ behavior: "smooth", block: "center" });
 				}
 				return;
@@ -2249,6 +2362,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		input = saved || { choice: null, comment: "", answers: {} };
 		input.checks = input.checks || {};
 		input.rules = input.rules || {};
+		input.folds = input.folds || {};
 		// 결정은 되살리지 않는다. 전에 눌러 둔 것이 골라져 있으면 모르고 보낼 수 있어, 화면을 열 때마다 직접 고르게 한다
 		input.choice = null;
 	}

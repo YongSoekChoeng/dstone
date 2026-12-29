@@ -361,6 +361,11 @@
 .sm-step-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .sm-step-head h4 { margin: 0; font-size: 16px; }
 .sm-step-no { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--cs-primary); color: #fff; font-size: 13px; font-weight: 700; }
+/* 접었다 펴는 단계 상자. 접으면 제목 한 줄과 지금 상태만 남는다 */
+.ai-body .sm-step-head .sm-fold-toggle { margin-left: auto; }
+.sm-folded .sm-step-head { margin-bottom: 0; }
+.sm-folded .sm-step-head > .sm-muted { display: none; }
+.sm-fold-state { font-size: 13.5px; font-weight: 600; color: var(--cs-muted); }
 .sm-check-docs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .sm-check-list li { margin-bottom: 6px; }
 .sm-check-actions { display: inline-flex; gap: 10px; margin-left: 10px; white-space: nowrap; }
@@ -513,6 +518,8 @@
 .sm-order-title { margin: 18px 0 0; }
 .sm-order { margin: 14px 0; }
 .sm-order h4 { margin: 0 0 6px; }
+.sm-order > summary { cursor: pointer; margin-bottom: 6px; }
+.sm-order > summary h4 { display: inline; margin-right: 10px; }
 .sm-order ol { margin: 0; padding-left: 24px; }
 .sm-order li { padding: 8px 10px; border-bottom: 1px solid var(--cs-border); }
 .sm-order-line { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
