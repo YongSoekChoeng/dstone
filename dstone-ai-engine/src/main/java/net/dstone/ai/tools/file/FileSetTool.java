@@ -291,6 +291,12 @@ public class FileSetTool {
 	/** diff 글 전체의 상한(글자 수)입니다. 넘으면 잘라 내고 안내를 붙입니다. Agent 입력을 지나치게 키우지 않으려고. */
 	private static final int MAX_DIFF_CHARS = 30000;
 
+	/** 앞뒤 줄을 넓게 달라고 했을 때(overlayDiff의 contextLines)의 상한입니다. 파일을 따로 열어 보는 대신 받는 것이라 더 넉넉합니다. */
+	private static final int MAX_WIDE_DIFF_CHARS = 60000;
+
+	/** 앞뒤 줄 수를 정하지 않았을 때의 값입니다. */
+	private static final int DEFAULT_CONTEXT_LINES = 2;
+
 	/**
 	 * <pre>
 	 * 폴더 아래 파일들의 지금 상태(스냅샷)를 만들고, 지난번 스냅샷과 비교해 바뀐 파일을 알려 줍니다.
@@ -432,12 +438,18 @@ public class FileSetTool {
 	 * YAML 예: 개발 결과가 기존 코드의 어느 줄을 바꿨는지
 	 *   tool: overlayDiff
 	 *   with: { baseDir: "${state.sourceRoot}", overlayDir: "${input}/dev-resources", deleteList: "${input}/dev-resources/_delete-files.txt" }
+	 *
+	 * 바뀐 줄만으로는 판단할 수 없는 Agent에게 줄 때는 contextLines와 includeAdded로 둘레의 코드와 새 파일까지 함께 담습니다.
+	 * 담지 않으면 Agent가 파일을 하나씩 열어 보고, 생각하다가 파일을 더 달라고 할 때마다 같은 생각을 처음부터 다시 합니다.
+	 * 글이 길어 상한을 넘으면 앞뒤 줄 수를 줄여 다시 만듭니다. 바뀐 줄이 잘리는 것보다 둘레가 좁은 편이 낫기 때문입니다.
 	 * </pre>
 	 *
 	 * @param baseDir    원본 폴더의 절대경로
 	 * @param overlayDir 바꾼 파일이 든 폴더의 절대경로
 	 * @param deleteList 지울 파일 목록 파일의 절대경로. 없으면 지우는 파일이 없는 것
 	 * @param only       이 파일들만 봅니다(원본 기준 상대경로). 비우면 모두
+	 * @param contextLines 바뀐 줄 앞뒤로 함께 담을 줄 수. 비우면 2
+	 * @param includeAdded true면 새 파일의 내용도 diff 뒤에 담습니다
 	 */
 	@ReplaySafe(read = { "baseDir", "overlayDir", "deleteList" })
 	@Tool(description = "overlayDir(원본 기준 같은 경로로 바꾼 파일만 든 폴더)를 원본 baseDir와 비교해 {route, changed, added, deleted, diff}로 돌려준다. route는 changed(기존 파일을 고치거나 지움), unchanged 가운데 하나다.")
@@ -445,7 +457,9 @@ public class FileSetTool {
 			@ToolParam(description = "원본 폴더의 절대경로") String baseDir,
 			@ToolParam(description = "바꾼 파일이 든 폴더의 절대경로") String overlayDir,
 			@ToolParam(required = false, description = "지울 파일 목록(한 줄에 상대경로 하나) 파일의 절대경로") String deleteList,
-			@ToolParam(required = false, description = "이 파일들만 본다(원본 기준 상대경로 목록). 비우면 모두") List<String> only) {
+			@ToolParam(required = false, description = "이 파일들만 본다(원본 기준 상대경로 목록). 비우면 모두") List<String> only,
+			@ToolParam(required = false, description = "바뀐 줄 앞뒤로 함께 담을 줄 수. 비우면 2") Integer contextLines,
+			@ToolParam(required = false, description = "true면 새 파일의 내용도 diff 뒤에 담는다") Boolean includeAdded) {
 		if (baseDir == null || baseDir.isBlank() || !new File(baseDir.trim()).isDirectory()) {
 			return this.fail("폴더가 없습니다: " + baseDir);
 		}
@@ -455,59 +469,95 @@ public class FileSetTool {
 		File base = new File(baseDir.trim());
 		File overlay = new File(overlayDir.trim());
 		File deleteFile = deleteList == null || deleteList.isBlank() ? null : new File(deleteList.trim());
+		int context = contextLines == null || contextLines.intValue() < 0 ? DEFAULT_CONTEXT_LINES : contextLines.intValue();
+		boolean wide = context > DEFAULT_CONTEXT_LINES || Boolean.TRUE.equals(includeAdded);
+		int limit = wide ? MAX_WIDE_DIFF_CHARS : MAX_DIFF_CHARS;
+		try {
+			Map<String, Object> result = this.overlay(base, overlay, deleteFile, only, context, limit);
+			while (context > DEFAULT_CONTEXT_LINES && String.valueOf(result.get("diff")).length() > limit) {
+				context = Math.max(DEFAULT_CONTEXT_LINES, context / 3);
+				result = this.overlay(base, overlay, deleteFile, only, context, limit);
+			}
+			StringBuilder text = new StringBuilder(String.valueOf(result.get("diff")));
+			if (text.length() > limit) {
+				text.setLength(limit);
+				text.append("\n...(diff가 길어 ").append(limit).append("자에서 잘랐습니다. 나머지 파일은 직접 읽어 보십시오)\n");
+			}
+			if (Boolean.TRUE.equals(includeAdded)) {
+				appendAdded(overlay, (List<?>) result.get("added"), text, limit);
+			}
+			result.put("diff", text.toString());
+			return result;
+		} catch (IOException e) {
+			return this.fail("파일을 읽지 못했습니다: " + e.getMessage());
+		}
+	}
+
+	/** 새 파일의 내용을 diff 뒤에 붙입니다. 상한을 넘는 파일은 이름만 알립니다. */
+	private static void appendAdded(File overlay, List<?> added, StringBuilder text, int limit) throws IOException {
+		for (Object path : added) {
+			File file = new File(overlay, String.valueOf(path));
+			text.append("===== ").append(path).append(" (새 파일)\n");
+			if (file.length() > DIFF_FILE_LIMIT_BYTES || isBinary(file) || text.length() + file.length() > limit) {
+				text.append("(길거나 글 파일이 아니라 넣지 않았습니다. 필요하면 직접 읽어 보십시오)\n");
+				continue;
+			}
+			String body = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).replace("\r\n", "\n");
+			String[] lines = body.split("\n");
+			text.append("@@ -0,0 +1,").append(lines.length).append(" @@\n");
+			for (String line : lines) {
+				text.append('+').append(line).append('\n');
+			}
+		}
+	}
+
+	/** overlayDiff의 본체입니다. diff는 자르지 않되, 상한을 넘은 뒤의 파일은 더 붙이지 않습니다. */
+	private Map<String, Object> overlay(File base, File overlay, File deleteFile, List<String> only, int context, int limit) throws IOException {
 		List<String> changed = new ArrayList<>();
 		List<String> added = new ArrayList<>();
 		List<String> deleted = new ArrayList<>();
 		StringBuilder text = new StringBuilder();
 		boolean full = false;
-		try {
-			Map<String, String> files = new TreeMap<>();
-			collect(overlay, overlay, List.of(), null, files);
-			for (String path : files.keySet()) {
-				File now = new File(overlay, path);
-				File old = new File(base, path);
-				if (deleteFile != null && sameFile(now, deleteFile) || only != null && !only.isEmpty() && !only.contains(path)) {
+		Map<String, String> files = new TreeMap<>();
+		collect(overlay, overlay, List.of(), null, files);
+		for (String path : files.keySet()) {
+			File now = new File(overlay, path);
+			File old = new File(base, path);
+			if (deleteFile != null && sameFile(now, deleteFile) || only != null && !only.isEmpty() && !only.contains(path)) {
+				continue;
+			}
+			if (!old.isFile()) {
+				added.add(path);
+			} else if (Files.mismatch(old.toPath(), now.toPath()) >= 0) {
+				String body;
+				if (now.length() > DIFF_FILE_LIMIT_BYTES || old.length() > DIFF_FILE_LIMIT_BYTES || isBinary(now)) {
+					body = "(크거나 글 파일이 아니라 diff를 만들지 않습니다)\n";
+				} else {
+					// 원본이 UTF-8이 아니어도 읽히게 ISO-8859-1로 읽지 않고, 깨진 글자만 대체 문자로 둔다
+					body = LineDiff.diff(new String(Files.readAllBytes(old.toPath()), StandardCharsets.UTF_8), new String(Files.readAllBytes(now.toPath()), StandardCharsets.UTF_8), context);
+					if (body.isEmpty()) {
+						continue; // 줄바꿈 문자만 다른 것
+					}
+				}
+				changed.add(path);
+				if (!full) {
+					text.append("===== ").append(path).append('\n').append(body);
+					full = text.length() > limit;
+				}
+			}
+		}
+		if (deleteFile != null && deleteFile.isFile()) {
+			for (String line : Files.readAllLines(deleteFile.toPath(), StandardCharsets.UTF_8)) {
+				String path = line.trim().replace('\\', '/');
+				if (path.isEmpty() || path.startsWith("/") || Arrays.asList(path.split("/")).contains("..") || !new File(base, path).isFile()
+						|| only != null && !only.isEmpty() && !only.contains(path)) {
 					continue;
 				}
-				if (!old.isFile()) {
-					added.add(path);
-				} else if (Files.mismatch(old.toPath(), now.toPath()) >= 0) {
-					String body;
-					if (now.length() > DIFF_FILE_LIMIT_BYTES || old.length() > DIFF_FILE_LIMIT_BYTES || isBinary(now)) {
-						body = "(크거나 글 파일이 아니라 diff를 만들지 않습니다)\n";
-					} else {
-						// 원본이 UTF-8이 아니어도 읽히게 ISO-8859-1로 읽지 않고, 깨진 글자만 대체 문자로 둔다
-						body = LineDiff.diff(new String(Files.readAllBytes(old.toPath()), StandardCharsets.UTF_8), new String(Files.readAllBytes(now.toPath()), StandardCharsets.UTF_8));
-						if (body.isEmpty()) {
-							continue; // 줄바꿈 문자만 다른 것
-						}
-					}
-					changed.add(path);
-					if (!full) {
-						text.append("===== ").append(path).append('\n').append(body);
-						full = text.length() > MAX_DIFF_CHARS;
-					}
+				deleted.add(path);
+				if (!full) {
+					text.append("===== ").append(path).append("\n(이 파일을 지웁니다)\n");
 				}
 			}
-			if (deleteFile != null && deleteFile.isFile()) {
-				for (String line : Files.readAllLines(deleteFile.toPath(), StandardCharsets.UTF_8)) {
-					String path = line.trim().replace('\\', '/');
-					if (path.isEmpty() || path.startsWith("/") || Arrays.asList(path.split("/")).contains("..") || !new File(base, path).isFile()
-							|| only != null && !only.isEmpty() && !only.contains(path)) {
-						continue;
-					}
-					deleted.add(path);
-					if (!full) {
-						text.append("===== ").append(path).append("\n(이 파일을 지웁니다)\n");
-					}
-				}
-			}
-		} catch (IOException e) {
-			return this.fail("파일을 읽지 못했습니다: " + e.getMessage());
-		}
-		if (text.length() > MAX_DIFF_CHARS) {
-			text.setLength(MAX_DIFF_CHARS);
-			text.append("\n...(diff가 길어 ").append(MAX_DIFF_CHARS).append("자에서 잘랐습니다. 나머지 파일은 직접 읽어 보십시오)\n");
 		}
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("route", changed.isEmpty() && deleted.isEmpty() ? "unchanged" : "changed");

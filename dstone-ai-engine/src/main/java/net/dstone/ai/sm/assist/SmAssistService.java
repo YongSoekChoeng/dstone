@@ -658,10 +658,17 @@ public class SmAssistService extends BaseObject {
 			Map<?, ?> answer = result instanceof Map<?, ?> map ? map : Collections.emptyMap();
 			Map<String, Object> detail = new LinkedHashMap<String, Object>();
 			detail.put("evidence", answer.get("evidence") instanceof List<?> list ? list : Collections.emptyList());
+			// 요구와 지금 시스템이 부딪치는 곳. 시스템의 조건을 푸는 제안은 빼고, 어느 쪽을 고칠지 사람이 정하게 한다
+			AssistClashes clashes = new AssistClashes(answer.get("clashes"), saidText(scene, history));
+			scene.loosening = looseningOf(answer.get("proposals"), answer.get("issues"));
 			StringBuilder reply = new StringBuilder(SmContent.text(answer.get("reply")).trim());
 			detail.put("proposals", this.proposalsOf(scene, answer.get("proposals"), reply));
-			if (briefing && answer.get("issues") instanceof List<?> issues) {
-				detail.put("issues", this.issuesOf(scene, issues, answer.get("proposals")));
+			boolean fixRequirement = briefing && !clashes.isEmpty() && !STAGE_REQUEST.equals(scene.stage);
+			String requirementDecision = fixRequirement ? this.requirementDecision(scene) : "";
+			if (briefing) {
+				List<Map<String, Object>> issues = fixRequirement ? clashes.issues(requirementDecision) : new ArrayList<Map<String, Object>>();
+				issues.addAll(this.issuesOf(scene, answer.get("issues") instanceof List<?> list ? list : Collections.emptyList(), answer.get("proposals")));
+				detail.put("issues", issues);
 			}
 			// 의견 초안은 결정을 보내는 화면(실행 화면)의 것입니다. 현업요청 검토 화면에는 넣을 의견 칸이 없습니다
 			if (!STAGE_REQUEST.equals(scene.stage) && answer.get("opinion") instanceof Map<?, ?> opinion && !StringUtil.isEmpty(SmContent.text(opinion.get("text")))) {
@@ -670,6 +677,19 @@ public class SmAssistService extends BaseObject {
 				draft.put("decision", this.routesOf(scene).contains(decision) ? decision : "");
 				draft.put("text", SmContent.text(opinion.get("text")).trim());
 				detail.put("opinion", draft);
+			}
+			if (fixRequirement && clashes.needsChoice()) {
+				// 어느 쪽인지 사람이 정하기 전에 한쪽 글을 채워 두면 그대로 보내게 된다
+				if (detail.remove("opinion") != null) {
+					reply.append("\n\n(요구와 지금 시스템 가운데 어느 쪽을 고칠지 먼저 정해야 해서 의견 초안은 넣지 않았습니다. 위의 '승인하기 전에 고치거나 정할 것'에서 골라 주세요.)");
+				}
+			} else if (!requirementDecision.isEmpty() && !(detail.get("opinion") instanceof Map<?, ?> kept && requirementDecision.equals(kept.get("decision")))) {
+				// 요구가 바뀌면 뒤 문서도 다시 맞추므로, 다른 결정을 먼저 권한 초안은 버린다
+				Map<String, Object> draft = new LinkedHashMap<String, Object>();
+				draft.put("decision", requirementDecision);
+				draft.put("text", clashes.opinionText());
+				detail.put("opinion", draft);
+				reply.append("\n\n(요구와 지금 시스템이 어긋나는 곳이 있어, 의견 초안은 [").append(requirementDecision).append("]으로 준비했습니다. 요구를 먼저 고치면 뒤 문서를 거기에 맞춰 다시 고칩니다.)");
 			}
 			if (!StringUtil.isEmpty(SmContent.text(answer.get("question")))) {
 				detail.put("question", SmContent.text(answer.get("question")).trim());
@@ -846,15 +866,23 @@ public class SmAssistService extends BaseObject {
 				continue;
 			}
 			List<Integer> indexes = new ArrayList<Integer>();
+			boolean loosens = false;
 			if (item.get("proposals") instanceof List<?> numbers) {
 				for (Object number : numbers) {
 					int at = number instanceof Number value ? value.intValue() : -1;
+					if (at >= 0 && at < all.size() && scene.loosening.contains(all.get(at))) {
+						loosens = true;
+						break;
+					}
 					if (at < 0 || at >= kept.size() || kept.get(at) == null) {
 						indexes.clear();
 						break;
 					}
 					indexes.add(kept.get(at));
 				}
+			}
+			if (loosens) {
+				continue; // 시스템의 조건을 풀어 해결하자는 것. 부딪치는 곳은 clashes가 따로 보인다
 			}
 			Map<String, Object> issue = new LinkedHashMap<String, Object>();
 			issue.put("title", SmContent.text(item.get("title")).trim());
@@ -868,15 +896,77 @@ public class SmAssistService extends BaseObject {
 		return issues;
 	}
 
+	/** 요청서와 담당자가 도우미에게 한 말입니다. 도우미가 "요청한 사람이 말했다"고 옮겨 적은 글을 여기서 찾습니다. */
+	private static String saidText(Scene scene, List<Map<String, Object>> history) {
+		Doc request = scene.doc(REQUEST_DOCUMENT);
+		StringBuilder text = new StringBuilder(request == null || request.text == null ? "" : request.text);
+		for (Map<String, Object> message : history) {
+			if ("user".equals(message.get("role"))) {
+				text.append("\n").append(SmContent.text(message.get("body")));
+			}
+		}
+		return text.toString();
+	}
+
+	/** 이 승인에서 고를 수 있는 결정 가운데 첫 문서(요구 명세)부터 고치는 결정입니다(설정 fix-chain, fix-decisions). 없으면 빈 글 */
+	@SuppressWarnings("unchecked")
+	private String requirementDecision(Scene scene) {
+		Map<String, Object> guide = this.settings.fixGuide();
+		List<String> chain = (List<String>) guide.get("chain");
+		List<String> routes = this.routesOf(scene);
+		for (Map.Entry<String, Map<String, String>> one : ((Map<String, Map<String, String>>) guide.get("decisions")).entrySet()) {
+			if (!chain.isEmpty() && chain.get(0).equals(one.getValue().get("start")) && routes.contains(one.getKey())) {
+				return one.getKey();
+			}
+		}
+		return "";
+	}
+
+	/**
+	 * <pre>
+	 * 시스템의 기존 조건을 푸는 제안(loosens가 있는 것)을 고릅니다. 같은 문제(issue)를 함께 고치는 제안도 넣습니다.
+	 * 변경 대상과 고칠 곳처럼 짝을 이루는 제안은 하나에만 loosens를 적는 일이 있어, 하나만 빼면 반쪽이 남습니다.
+	 * </pre>
+	 */
+	static List<Object> looseningOf(Object rawProposals, Object rawIssues) {
+		List<Object> loosening = new ArrayList<Object>();
+		List<?> proposals = rawProposals instanceof List<?> list ? list : Collections.emptyList();
+		for (Object one : proposals) {
+			if (one instanceof Map<?, ?> item && !SmContent.text(item.get("loosens")).trim().isEmpty()) {
+				loosening.add(one);
+			}
+		}
+		for (Object issue : rawIssues instanceof List<?> list ? list : Collections.emptyList()) {
+			List<Object> together = new ArrayList<Object>();
+			boolean loosens = false;
+			if (issue instanceof Map<?, ?> item && item.get("proposals") instanceof List<?> numbers) {
+				for (Object number : numbers) {
+					int at = number instanceof Number value ? value.intValue() : -1;
+					if (at >= 0 && at < proposals.size()) {
+						together.add(proposals.get(at));
+						loosens = loosens || loosening.contains(proposals.get(at));
+					}
+				}
+			}
+			if (loosens) {
+				loosening.addAll(together);
+			}
+		}
+		return loosening;
+	}
+
 	private boolean keeps(Scene scene, Map<?, ?> item) {
 		return dropReason(scene, item) == null;
 	}
 
-	/** 제안을 뺄 까닭입니다. 남길 제안이면 null, 고칠 수 없는 문서면 DROP_DOCUMENT, 항목을 가리지 못하면 DROP_FORM */
+	/** 제안을 뺄 까닭입니다. 남길 제안이면 null, 고칠 수 없는 문서면 DROP_DOCUMENT, 항목을 가리지 못하면 DROP_FORM, 시스템의 기존 조건을 풀면 DROP_LOOSENS */
 	private static String dropReason(Scene scene, Map<?, ?> item) {
 		Doc doc = scene.doc(SmContent.text(item.get("document")).trim());
 		if (doc == null || !doc.editable || doc.original == null) {
 			return DROP_DOCUMENT;
+		}
+		if (scene.loosening.contains(item)) {
+			return DROP_LOOSENS;
 		}
 		if (SmContent.text(item.get("list")).trim().isEmpty()) {
 			return DROP_FORM;
@@ -890,6 +980,7 @@ public class SmAssistService extends BaseObject {
 
 	private static final String DROP_DOCUMENT = "document";
 	private static final String DROP_FORM = "form";
+	private static final String DROP_LOOSENS = "loosens";
 
 	/**
 	 * <pre>
@@ -901,6 +992,7 @@ public class SmAssistService extends BaseObject {
 		List<Map<String, Object>> proposals = new ArrayList<Map<String, Object>>();
 		int lockedDocs = 0;
 		int badForms = 0;
+		int loosening = 0;
 		if (raw instanceof List<?> list) {
 			for (Object one : list) {
 				if (!(one instanceof Map<?, ?> item)) {
@@ -916,6 +1008,10 @@ public class SmAssistService extends BaseObject {
 					badForms++;
 					continue;
 				}
+				if (DROP_LOOSENS.equals(reason)) {
+					loosening++;
+					continue;
+				}
 				Map<String, Object> proposal = new LinkedHashMap<String, Object>();
 				proposal.put("document", name);
 				Doc doc = scene.doc(name);
@@ -925,13 +1021,13 @@ public class SmAssistService extends BaseObject {
 				proposals.add(proposal);
 			}
 		}
-		reply.append(droppedNotice(lockedDocs, badForms, proposals.size()));
+		reply.append(droppedNotice(lockedDocs, badForms, loosening, proposals.size()));
 		return proposals;
 	}
 
 	/** 뺀 제안을 알리는 글입니다. 뺀 것이 없으면 빈 글 */
-	static String droppedNotice(int lockedDocs, int badForms, int kept) {
-		if (lockedDocs + badForms == 0) {
+	static String droppedNotice(int lockedDocs, int badForms, int loosening, int kept) {
+		if (lockedDocs + badForms + loosening == 0) {
 			return "";
 		}
 		List<String> parts = new ArrayList<String>();
@@ -940,6 +1036,9 @@ public class SmAssistService extends BaseObject {
 		}
 		if (badForms > 0) {
 			parts.add("고칠 항목을 가리키지 못한 제안 " + badForms + "건");
+		}
+		if (loosening > 0) {
+			parts.add("시스템의 기존 조건을 푸는 제안 " + loosening + "건");
 		}
 		String notice = "\n\n(" + String.join(", ", parts) + "은 뺐습니다.";
 		if (kept == 0) {
@@ -1525,6 +1624,8 @@ public class SmAssistService extends BaseObject {
 		List<Doc> docs = new ArrayList<Doc>();
 		/** 단계와 문서 내용의 지문. 점검 기록에 남깁니다 */
 		String hash;
+		/** 시스템의 기존 조건을 푸는 제안과, 그것과 한 문제를 함께 고치는 제안. 화면에 내지 않습니다 */
+		List<Object> loosening = new ArrayList<Object>();
 
 		Doc doc(String name) {
 			for (Doc doc : this.docs) {

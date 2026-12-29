@@ -9,6 +9,7 @@ import java.util.List;
  * 라이브러리 없이 쓰려고 단순하게 만들었습니다.
  *   1. 앞뒤로 같은 줄을 떼어 냅니다(고친 곳은 보통 몇 군데라 가운데가 작아집니다).
  *   2. 남은 가운데를 최장 공통 부분열(LCS)로 맞춥니다.
+ *      같은 줄이 되풀이되면 더한 줄·지운 줄을 되도록 뒤로 밀어, 원래 있던 줄이 새로 넣은 것처럼 보이지 않게 합니다.
  *   3. 가운데가 너무 크면(줄 수의 곱이 MAX_CELLS를 넘으면) 줄 비교를 하지 않고 바뀐 범위만 알립니다.
  * </pre>
  */
@@ -86,10 +87,50 @@ final class LineDiff {
 				j++;
 			}
 		}
-		for (int k = endA; k < Math.min(a.length, endA + context); k++) {
+		// 뒤쪽 같은 줄은 모두 둔다. 덩어리를 뒤로 밀 때 쓰고, 보여 줄 만큼만 hunks가 남긴다
+		for (int k = endA; k < a.length; k++) {
 			add(ops, texts, numbers, ' ', a[k], k, endB + (k - endA));
 		}
+		slideDown(ops, texts, numbers);
 		return hunks(ops, texts, numbers, context);
+	}
+
+	/**
+	 * <pre>
+	 * 더한(지운) 덩어리의 첫 줄이 바로 뒤의 같은 줄과 글이 같으면, 덩어리를 한 줄씩 뒤로 밉니다. 뜻은 그대로이고 보이는 모양만 바뀝니다.
+	 * 메소드 뒤에 비슷한 메소드를 붙이면 앞뒤 끝부분의 줄이 같습니다. 밀지 않으면 앞 메소드에 원래 있던 끝줄이 새로 넣은 줄로 보여,
+	 * 바뀌지 않은 조건을 바뀌었다고 읽게 됩니다(2026-12-29).
+	 * </pre>
+	 */
+	private static void slideDown(List<char[]> ops, List<String> texts, List<int[]> numbers) {
+		for (int end = ops.size() - 1; end >= 0; end--) {
+			char kind = ops.get(end)[0];
+			if (kind == ' ' || end + 1 < ops.size() && ops.get(end + 1)[0] == kind) {
+				continue;
+			}
+			int from = end;
+			while (from > 0 && ops.get(from - 1)[0] == kind) {
+				from--;
+			}
+			int first = from;
+			int next = end + 1;
+			while (next < ops.size() && ops.get(next)[0] == ' ' && texts.get(first).equals(texts.get(next))) {
+				ops.get(first++)[0] = ' ';
+				ops.get(next++)[0] = kind;
+			}
+			end = from;
+		}
+		if (ops.isEmpty()) {
+			return;
+		}
+		int a = numbers.get(0)[0];
+		int b = numbers.get(0)[1];
+		for (int k = 0; k < ops.size(); k++) {
+			numbers.get(k)[0] = a;
+			numbers.get(k)[1] = b;
+			a += ops.get(k)[0] == '+' ? 0 : 1;
+			b += ops.get(k)[0] == '-' ? 0 : 1;
+		}
 	}
 
 	/** 같은 줄이 context*2보다 길게 이어지는 곳에서 덩어리를 나눠 @@ 머리를 붙입니다. */

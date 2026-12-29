@@ -430,13 +430,13 @@ COMMENT ON TABLE  AI_DEFINITION_SET                   IS '정의 묶음. 같은 
 COMMENT ON COLUMN AI_DEFINITION_SET.SET_ID            IS '(경로, 내용 해시) 목록을 정렬해 SHA-256 한 값의 앞 16자';
 COMMENT ON COLUMN AI_DEFINITION_SET.PARENT_SET_ID     IS '이 묶음을 만들기 직전의 현재 묶음';
 COMMENT ON COLUMN AI_DEFINITION_SET.SOURCE            IS '만든 이유: BOOT/RELOAD/DESIGNER/LEARNING/CANDIDATE/ROLLBACK';
-COMMENT ON COLUMN AI_DEFINITION_SET.LABEL             IS '사람이 읽을 설명(예: sm-verifier-agent 3.3.0 → 3.4.0)';
+COMMENT ON COLUMN AI_DEFINITION_SET.LABEL             IS '사람이 읽을 설명(예: sm-developer-agent 3.3.0 → 3.4.0)';
 COMMENT ON COLUMN AI_DEFINITION_SET.MCP_HASH          IS 'MCP 정의 파일들의 해시. MCP는 기동 때 연결하므로 묶음에 넣지 않고 해시만 남긴다';
 COMMENT ON COLUMN AI_DEFINITION_SET.CREATED_AT        IS '처음 만든 시각';
 COMMENT ON COLUMN AI_DEFINITION_SET.CREATED_BY        IS '만든 사람(자동이면 비움)';
 COMMENT ON TABLE  AI_DEFINITION_SET_FILE              IS '정의 묶음에 든 파일 목록(경로 → 내용 해시)';
 COMMENT ON COLUMN AI_DEFINITION_SET_FILE.SET_ID       IS '정의 묶음 ID';
-COMMENT ON COLUMN AI_DEFINITION_SET_FILE.PATH         IS '정의 폴더 기준 경로(예: agents/sm/sm-verifier-agent.md)';
+COMMENT ON COLUMN AI_DEFINITION_SET_FILE.PATH         IS '정의 폴더 기준 경로(예: agents/sm/sm-developer-agent.md)';
 COMMENT ON COLUMN AI_DEFINITION_SET_FILE.TEXT_HASH    IS '파일 내용의 해시(AI_DEFINITION_TEXT)';
 
 

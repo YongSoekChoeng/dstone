@@ -64,8 +64,9 @@ class SmAssistProposalKeyTest {
 
 	@Test
 	void noticeIsEmptyWhenNothingDropped() {
-		assertEquals("", SmAssistService.droppedNotice(0, 0, 2));
-		assertTrue(SmAssistService.droppedNotice(0, 1, 2).contains("남은 제안 2건만"));
+		assertEquals("", SmAssistService.droppedNotice(0, 0, 0, 2));
+		assertTrue(SmAssistService.droppedNotice(0, 1, 0, 2).contains("남은 제안 2건만"));
+		assertTrue(SmAssistService.droppedNotice(0, 0, 1, 0).contains("기존 조건을 푸는 제안 1건"));
 	}
 
 	private static String keyOf(Map<String, Object> item) throws Exception {

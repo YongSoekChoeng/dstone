@@ -40,7 +40,7 @@ class ToolCallLogTest {
 	void 반복_호출로_중단돼도_중단된_호출까지_남는다() {
 		ToolCallLog log = new ToolCallLog();
 		RepeatCallGuardCallback.Tracker tracker = new RepeatCallGuardCallback.Tracker(log);
-		final ToolCallback guarded = new RepeatCallGuardCallback(new Fake("browser_navigate"), tracker, "sm-verifier-agent", false, 3, 5);
+		final ToolCallback guarded = new RepeatCallGuardCallback(new Fake("browser_navigate"), tracker, "test-agent", false, 3, 5);
 
 		AgentContractException thrown = null;
 		for (int i = 0; i < 5; i++) {
