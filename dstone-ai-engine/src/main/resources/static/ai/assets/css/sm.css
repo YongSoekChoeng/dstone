@@ -504,6 +504,7 @@
 .sm-plan-title { margin-bottom: 6px; font-weight: 700; }
 .sm-plan ol { margin: 0; padding-left: 24px; }
 .sm-plan > ol > li { padding: 6px 10px; border-bottom: 1px solid var(--cs-border); }
+.sm-view { margin: 6px 0; padding: 8px 12px; border: 1px solid var(--cs-border); border-radius: var(--cs-radius); background: #fff; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
 .sm-plan-item ul { margin: 2px 0 8px; padding-left: 20px; }
 .sm-changed { background: var(--cs-warning-soft); border-radius: var(--cs-radius); padding: 12px 14px; margin: 14px 0; }
 .sm-changed h4 { margin: 0 0 4px; }

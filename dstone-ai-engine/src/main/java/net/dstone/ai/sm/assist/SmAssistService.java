@@ -621,6 +621,76 @@ public class SmAssistService extends BaseObject {
 		return "";
 	}
 
+	/**
+	 * <pre>
+	 * Agent를 부릅니다. 답이 권한 단추에 넣을 내용이 답에 없으면, 그 답을 보여 주고 한 번만 고쳐 받습니다.
+	 * 제안 없이 "[반영]을 누르세요"라고 하면 누를 단추가 없고, 정한 내용도 문서에 남지 않습니다(2026-12-29).
+	 * 고쳐 받다가 실패하거나 고친 답도 어긋나면 처음 답에 알림을 붙여 씁니다.
+	 * </pre>
+	 */
+	private Map<?, ?> checkedAnswer(Map<String, Object> input, boolean requestStage, boolean openProposal) {
+		Map<?, ?> first = this.askAgent(input);
+		String wrong = requestStage ? "" : missingDraft(first, openProposal);
+		if (wrong.isEmpty()) {
+			return first;
+		}
+		this.info("도우미의 답이 권한 단추에 넣을 내용이 없어 한 번 고쳐 받습니다: " + wrong);
+		Map<String, Object> again = new LinkedHashMap<String, Object>(input);
+		again.put("correction", "방금 낸 답:\n" + this.json(first) + "\n\n고칠 것: " + wrong);
+		try {
+			Map<?, ?> second = this.askAgent(again);
+			if (!StringUtil.isEmpty(SmContent.text(second.get("reply"))) && missingDraft(second, openProposal).isEmpty()) {
+				return second;
+			}
+		} catch (RuntimeException e) {
+			this.info("도우미의 답을 고쳐 받지 못해 처음 답을 씁니다: " + ProviderErrorMessage.of(e));
+		}
+		Map<Object, Object> noted = new LinkedHashMap<Object, Object>(first);
+		noted.put("reply", SmContent.text(first.get("reply")).trim()
+			+ "\n\n(이 답에는 단추로 바로 넣을 내용이 없습니다. 문서에 남기려면 정한 내용을 의견 칸에 직접 적어 고치는 결정을 보내 주십시오.)");
+		return noted;
+	}
+
+	private Map<?, ?> askAgent(Map<String, Object> input) {
+		Object result = this.agentExecutor.callWithMedia(this.agentRegistry.resolve(this.settings.assistAgent(), ApiKeyAuthFilter.CONSOLE_CALLER),
+			ApiKeyAuthFilter.CONSOLE_CALLER, input, null);
+		return result instanceof Map<?, ?> map ? map : Collections.emptyMap();
+	}
+
+	/**
+	 * <pre>
+	 * 답이 누르라고 한 단추에 넣을 내용이 답에 없으면 무엇을 고칠지, 맞으면 빈 글을 돌려줍니다.
+	 * 앞서 낸 제안이 아직 남아 있으면(openProposal) [반영]은 그 제안을 말하는 것일 수 있어 넘어갑니다.
+	 * </pre>
+	 */
+	static String missingDraft(Map<?, ?> answer, boolean openProposal) {
+		String reply = SmContent.text(answer.get("reply"));
+		boolean proposals = answer.get("proposals") instanceof List<?> list && !list.isEmpty();
+		boolean opinion = answer.get("opinion") instanceof Map<?, ?> map && !StringUtil.isEmpty(SmContent.text(map.get("text")).trim());
+		// 두 길을 보여 주고 사람이 고르게 하는 답이면 초안이 없는 것이 맞다
+		boolean clashes = answer.get("clashes") instanceof List<?> found && !found.isEmpty();
+		StringBuilder wrong = new StringBuilder();
+		if (reply.contains("[반영]") && !proposals && !openProposal) {
+			wrong.append("[반영]을 누르라고 했는데 proposals가 비어 있다. 문서에 넣을 내용이 있으면 proposals를 만들고, 없으면 그 말을 뺀다. ");
+		}
+		if (reply.contains("[의견에 넣기]") && !opinion && !clashes) {
+			wrong.append("[의견에 넣기]를 누르라고 했는데 opinion이 없다. 보낼 내용이 있으면 opinion을 만들고, 없으면 그 말을 뺀다.");
+		}
+		return wrong.toString().trim();
+	}
+
+	/** 지난 답의 제안 가운데 아직 반영도 무시도 하지 않은 것이 있는지 */
+	private boolean hasOpenProposal(List<Map<String, Object>> history) {
+		for (Map<String, Object> message : history) {
+			for (Map<String, Object> proposal : listOfMaps(this.mapOf(SmContent.text(message.get("detailJson"))).get("proposals"))) {
+				if (STATE_OPEN.equals(proposal.get("state"))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	/** Agent를 부르고 답을 남깁니다. 실패해도 예외를 올리지 않고 실패했다는 말을 남깁니다(뒤에서 돌기 때문입니다). */
 	private void answer(Scene scene, String mode, String message) {
 		boolean briefing = "briefing".equals(mode);
@@ -653,9 +723,7 @@ public class SmAssistService extends BaseObject {
 			docHashes.put(doc.name, doc.hash);
 		}
 		try {
-			Object result = this.agentExecutor.callWithMedia(this.agentRegistry.resolve(this.settings.assistAgent(), ApiKeyAuthFilter.CONSOLE_CALLER),
-				ApiKeyAuthFilter.CONSOLE_CALLER, input, null);
-			Map<?, ?> answer = result instanceof Map<?, ?> map ? map : Collections.emptyMap();
+			Map<?, ?> answer = this.checkedAnswer(input, STAGE_REQUEST.equals(scene.stage), hasOpenProposal(history));
 			Map<String, Object> detail = new LinkedHashMap<String, Object>();
 			detail.put("evidence", answer.get("evidence") instanceof List<?> list ? list : Collections.emptyList());
 			// 요구와 지금 시스템이 부딪치는 곳. 시스템의 조건을 푸는 제안은 빼고, 어느 쪽을 고칠지 사람이 정하게 한다
@@ -665,6 +733,13 @@ public class SmAssistService extends BaseObject {
 			detail.put("proposals", this.proposalsOf(scene, answer.get("proposals"), reply));
 			boolean fixRequirement = briefing && !clashes.isEmpty() && !STAGE_REQUEST.equals(scene.stage);
 			String requirementDecision = fixRequirement ? this.requirementDecision(scene) : "";
+			// 대화의 답도 정할 것을 낸다. 말로만 권하면 문서에 남지 않는다. 화면에 없는 목록을 만들지 않게 비면 넣지 않는다
+			if (!briefing && !STAGE_REQUEST.equals(scene.stage) && answer.get("issues") instanceof List<?> list) {
+				List<Map<String, Object>> issues = this.issuesOf(scene, list, answer.get("proposals"));
+				if (!issues.isEmpty()) {
+					detail.put("issues", issues);
+				}
+			}
 			if (briefing) {
 				List<Map<String, Object>> issues = fixRequirement ? clashes.issues(requirementDecision) : new ArrayList<Map<String, Object>>();
 				issues.addAll(this.issuesOf(scene, answer.get("issues") instanceof List<?> list ? list : Collections.emptyList(), answer.get("proposals")));

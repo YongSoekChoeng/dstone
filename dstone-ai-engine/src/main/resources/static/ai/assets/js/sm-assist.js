@@ -420,7 +420,7 @@ var DstoneSmAssist = (function () {
 			el("div", { "class": "sm-between sm-assist-meta" }, [
 				el("span", { "class": "sm-muted", text: (message.kind === "briefing" ? "도우미 점검 결과" : "도우미") + " · " + Sm.time(message.createdAt) }),
 				message.kind === "failed" ? null : Helper.copyButton(message.body)]),
-			issuesNode(detail.issues),
+			issuesNode(detail, isNow(message)),
 			Sm.markdown(message.body)]);
 		(detail.proposals || []).forEach(function (proposal, at) {
 			bubble.appendChild(proposalNode(message, proposal, at));
@@ -443,15 +443,24 @@ var DstoneSmAssist = (function () {
 	}
 
 	/** 점검이 짚은, 승인하기 전에 고치거나 정할 것. 답의 말투와 상관없이 맨 위에 보입니다. 없으면 null */
-	function issuesNode(issues) {
+	function issuesNode(detail, now) {
+		var issues = detail.issues;
 		if (!issues || !issues.length) {
 			return null;
 		}
+		// 아래에 의견 초안이 있으면 같은 내용이 거기에 모여 있으므로 항목마다 단추를 두지 않는다
+		var usable = now && view.active && view.canTalk && options.onOpinion && !(detail.opinion && detail.opinion.text);
 		return el("div", { "class": "sm-assist-issues" }, [
 			el("strong", { text: "승인하기 전에 고치거나 정할 것 " + issues.length + "건" }),
 			el("ol", {}, issues.map(function (one) {
 				return el("li", {}, [el("div", { text: one.title }), one.fix ? el("div", { "class": "sm-muted", text: one.fix }) : null,
-					one.decision ? el("div", { "class": "sm-muted", text: "→ [" + one.decision + "]으로 보내 주세요" }) : null]);
+					one.decision ? el("div", { "class": "sm-muted", text: "→ [" + one.decision + "]으로 보내 주세요" }) : null,
+					// 문서 수정 제안도, 사람이 고를 두 길도 아닌 것만. 권하는 결정이 없으면 무엇을 보낼지 정해지지 않은 것이다
+					usable && one.decision && one.fix && !(one.proposals || []).length ? button("의견에 넣기", function () {
+						if (options.onOpinion(one.decision, "- " + one.fix, view.stepId) !== false) {
+							Sm.toast("의견 칸에 넣었습니다. 내용을 확인하고 [결정 보내기]를 눌러 주세요.");
+						}
+					}, "link") : null]);
 			}))]);
 	}
 

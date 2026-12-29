@@ -48,6 +48,15 @@ class DocumentToolTest {
 		assertThat(fileTool.recordItem(path, Map.of("result", "PASS"), null, null)).startsWith("실패");
 	}
 
+	/** 화면에 보일 모습을 그린 글은 줄바꿈과 들여쓰기가 뜻이므로 문서에도 그대로 남아야 합니다(sm-workflow의 요구 명세 문서) */
+	@Test
+	void 여러_줄로_그린_모습은_그대로_남고_없는_항목은_그리지_않는다() {
+		Map<String, Object> data = Map.of("behaviors", List.of(Map.of("id", "B-01", "view", "가\n  가-1 | 나중\n나"), Map.of("id", "B-02", "view", ""), Map.of("id", "B-03")));
+		String text = String.valueOf(this.tool().renderTemplate("{{#behaviors}}\n{{#view}}\n### {{id}} 모습\n{{{view}}}\n{{/view}}\n{{/behaviors}}\n끝",
+			data, null));
+		assertThat(text).contains("### B-01 모습\n가\n  가-1 | 나중\n나").doesNotContain("B-02").doesNotContain("B-03");
+	}
+
 	private static Map<String, Object> spec() {
 		Map<String, Object> b1 = new LinkedHashMap<String, Object>();
 		b1.put("id", "B-01");

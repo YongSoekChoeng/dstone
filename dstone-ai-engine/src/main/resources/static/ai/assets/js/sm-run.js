@@ -532,7 +532,9 @@ document.addEventListener("DOMContentLoaded", function () {
 				.concat(primaryFiles.map(function (file) { return button(file.name + " 열기", function () { openDocument(file); }, "plain"); }))));
 		}
 		if (!review && (pending.routes || []).indexOf(DEVELOP_EACH_ROUTE) >= 0) {
-			check.push(fileSection(), planSection());
+			check.push(viewSection(editable), fileSection(), planSection());
+		} else if ((pending.routes || []).indexOf(IMPACT_ROUTE) >= 0 && viewSection(editable)) {
+			check.push(viewSection(editable));
 		}
 		var links = Object.keys(pending.links || {});
 		var notes = Object.keys(pending.notes || {});
@@ -599,8 +601,13 @@ document.addEventListener("DOMContentLoaded", function () {
 				el("ul", {}, deletions.map(function (path) { return el("li", { text: path }); }))]));
 		}
 		if (missed.length) {
-			check.unshift(el("div", { "class": "sm-warn", role: "alert" }, [el("strong", { text: "지난번 요청 가운데 반영하지 못한 것이 있습니다" }),
-				el("ul", {}, missed.map(function (line) { return el("li", { "class": "sm-pre", text: line }); }))]));
+			check.unshift(el("div", { "class": "sm-warn", role: "alert" }, [el("strong", { text: "지난번 요청 가운데 AI가 문서에 다 넣지 못한 것이 있습니다" }),
+				el("p", { "class": "sm-muted", text: "그 뒤의 자동 검사가 일부를 채웠을 수 있습니다. 문서에 이미 있으면 그냥 두고, 없으면 [의견에 넣기]를 눌러 고치는 결정과 함께 보내 주세요." }),
+				el("ul", {}, missed.map(function (line) {
+					return el("li", { "class": "sm-pre" }, [line, editable ? el("div", { "class": "sm-row" }, [
+						button("의견에 넣기", function () { addToComment("지난번에 반영하지 못한 것입니다. 이번에 고쳐 주세요: " + line); }, "link"),
+						button("도우미에게 묻기", function () { DstoneSmAssist.ask("지난번에 문서를 고친 AI가 다 하지 못했다고 남긴 말입니다. 지금 문서에 이미 들어 있는지 확인하고, 빠진 것이 있으면 고칠 제안을 주세요.\n" + line); }, "link")]) : null]);
+				}))]));
 		}
 		var referred = referredOpinions(pending);
 		if (referred.length) {
@@ -900,6 +907,21 @@ document.addEventListener("DOMContentLoaded", function () {
 		var nameOf = {};
 		((stateOf("spec") || {}).behaviors || []).forEach(function (one) { nameOf[one.id] = one.when; });
 		return nameOf;
+	}
+
+	/** 차례와 묶음이 화면에 어떻게 보이는지 그린 것. 글보다 그림에서 틀린 것을 알아채기 쉽다. 그린 것이 없으면 null */
+	function viewSection(editable) {
+		var views = ((stateOf("spec") || {}).behaviors || []).filter(function (one) { return String(one.view || "").trim(); });
+		if (!views.length) {
+			return null;
+		}
+		return foldList("views", "sm-plan", views.length > LONG_LIST, [
+			el("summary", { "class": "sm-plan-title", text: "화면에 이렇게 보입니다 " + views.length + "개" }),
+			el("p", { "class": "sm-muted", text: "원하는 모습과 다르면 [다르게 적기]를 눌러 어떻게 보여야 하는지 적어 주세요." }),
+			el("ol", {}, views.map(function (one) {
+				return el("li", {}, [el("b", { text: one.when }), el("div", { text: one.then }), el("pre", { "class": "sm-view", text: one.view }),
+					editable ? button("다르게 적기", function () { addToComment(one.id + "(" + one.when + ") 화면에 보이는 모습\n  " + CHANGE_TO + " ", true); }, "link") : null]);
+			}))]);
 	}
 
 	/** 설계가 정한 파일마다 할 일. 파일 하나가 한 줄이고 펼치면 할 일이 보입니다 */
@@ -1247,7 +1269,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			var output = String(row.outputSummary || "");
 			var section = /반영하지 않은 지시\**[ \t]*:?([\s\S]*?)(?=\n[ \t]*(?:#{1,6}[ \t]|-[ \t]*(?:결정 필요 사항|고친 파일)|\*\*)|$)/.exec(output);
 			if (section) {
-				add(section[1]);
+				section[1].split(/\n(?=\s*[-*]\s)/).forEach(add);   // 항목마다 따로 의견에 넣을 수 있게 나눕니다
 			}
 			var listed = /"notApplied"\s*:\s*(\[[^\]]*\])/.exec(output);
 			if (listed) {

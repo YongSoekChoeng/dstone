@@ -14,7 +14,7 @@
 # 설계 근거: .claude/docs/ai-engine-oneshot-dev-plan.md, 지난 변경 이력: .claude/docs/ai-engine-sm-workflow-history.md
 ################################################################################################################
 id: sm-workflow
-version: 6.0.2
+version: 6.1.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -347,6 +347,16 @@ steps:
         | {{id}} | {{req}} | {{screen}} | {{kind}} | {{when}} | {{then}} | {{message}} | {{basis}} | {{check}} |
         {{/behaviors}}
 
+        {{#behaviors}}
+        {{#view}}
+        ### {{id}} 화면에 보이는 모습
+
+        ```text
+        {{{view}}}
+        ```
+
+        {{/view}}
+        {{/behaviors}}
         ### 행동의 근거
         {{#behaviors}}
         - {{id}}({{basis}}): {{{why}}}{{#quote}} — 인용: "{{{quote}}}"{{/quote}}{{#fromQuestions}} — 질문 {{.}}의 기본안{{/fromQuestions}}
@@ -1731,6 +1741,8 @@ steps:
     name: 07-6-기존 설계서 맞춤
     type: AGENT
     agent: document-revise-agent
+    # 원본 항목 하나를 고칠 때마다 한 번씩 부른다. 행동이 여섯 개 늘자 40번으로 모자라 확인할 순서를 못 고쳤다(2026-12-29)
+    maxToolCalls: 80
     with:
       project_id: ${state.projectId}
       documents:
