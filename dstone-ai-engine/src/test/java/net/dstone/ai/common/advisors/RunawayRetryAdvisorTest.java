@@ -463,4 +463,11 @@ public class RunawayRetryAdvisorTest {
 		new RunawayRetryAdvisor("a").adviseCall(requestWithEffort("high"), new FakeChain(List.of(silent(), answer("끝"))));
 	}
 
+	@Test
+	void 글자_하나를_되풀이한_라운드도_맴돈_것으로_보고_안내에는_되풀이를_줄여_붙인다() {
+		String thought = "The rule applies to one column only. " + "가".repeat(6000);
+		assertThat(RunawayRetryAdvisor.isRepetitive(thought)).isTrue();
+		assertThat(RunawayRetryAdvisor.distinctTail(thought)).contains("The rule applies to one column only.").contains("6000번 되풀이").hasSizeLessThan(200);
+	}
+
 }

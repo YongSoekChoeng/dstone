@@ -139,6 +139,8 @@ public final class Constants {
 		public final static int DEFAULT_CARRY_REASONING_CHARS = 1500;
 		/** 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를 한 번 다시 부를지(기본 true, common.advisors.RunawayRetryAdvisor)입니다. */
 		public final static String RUNAWAY_RETRY = "dstone.ai.agent.runaway-retry";
+		/** 생각이 같은 내용을 되풀이하면 답이 끝나기 전에 끊을지(기본 true, common.llm.ChatStreamInterceptor)입니다. runaway-retry가 false면 이것도 쓰지 않습니다. */
+		public final static String LOOP_CUT = "dstone.ai.agent.loop-cut";
 		/** 본문과 함께 또 불러도 달라질 것이 없는 Tool 호출만 덧붙인 응답을 그 자리에서 끝낼지(기본 true, common.advisors.RedundantToolCallAdvisor)입니다. */
 		public final static String REDUNDANT_TOOL_END = "dstone.ai.agent.redundant-tool-end";
 	}

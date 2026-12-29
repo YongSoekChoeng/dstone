@@ -24,6 +24,8 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 
 import net.dstone.ai.runtime.metrics.GuardCounter;
 import net.dstone.ai.common.definition.agent.AgentDefinition;
+import net.dstone.ai.common.llm.ChatStreamInterceptor;
+import net.dstone.ai.common.llm.RepeatedText;
 import net.dstone.common.utils.ConvertUtil;
 
 /**
@@ -106,6 +108,11 @@ import net.dstone.common.utils.ConvertUtil;
  * 어느 쪽인지 알 수 없었습니다. 실행 f4945b4e).
  * LlmLoggerAdvisor는 Tool 고리 바깥에 있어서 버린 응답을 보지 못합니다. 남기지 않으면 맴돈 이유를 나중에 볼 길이 없습니다
  * (2026-12-03 실행 b48716d5: 아키텍처 설계가 네 번 맴돌았지만 무엇을 되풀이했는지 알 수 없었습니다).
+ *
+ * 되풀이는 답이 끝나기 전에 끊깁니다(2026-12-29):
+ * common.llm.ChatStreamInterceptor가 답을 조각으로 받다가 되풀이를 보면 끊고, 출력 한도에 걸린 답과 같은 모양(LENGTH)으로 돌려줍니다.
+ * 여기서는 전과 똑같이 버리고 다시 부릅니다. 되풀이인지 보는 방법도 같은 것(RepeatedText)을 함께 씁니다. 문장 단위로만 견주면
+ * 글자 하나를 되풀이한 것을 놓칩니다. 안내에 붙이는 생각의 끝에서는 짧은 조각의 되풀이를 줄입니다. 그대로 붙이면 또 따라 씁니다.
  *
  * 어디서 도는가:
  * ReasoningStripAdvisor(-110)·ToolResultCompactionAdvisor(-100)보다 안쪽, AgentCallStatsAdvisor(-50)보다 바깥입니다.
@@ -346,7 +353,8 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 			// 깊게 생각하던 중이었을 수 있어 "생각은 짧게"는 붙이지 않는다.
 			boolean runaway = isRunaway(softResponse);
 			boolean looping = runaway && isRepetitive(reasoningOf(softResponse));
-			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 작은 상한(" + this.softMaxTokens + "토큰)에 걸린 라운드를 버리고 다시 부릅니다"
+			LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] "
+				+ (ChatStreamInterceptor.isLoopCut(softResponse) ? "되풀이해서 끊은" : "작은 상한(" + this.softMaxTokens + "토큰)에 걸린") + " 라운드를 버리고 다시 부릅니다"
 				+ (looping ? "(같은 생각을 되풀이해 안내를 붙이고 온도를 올리고 추론을 줄임)" : runaway ? "(답도 Tool 호출도 없었음)" : "(답이나 Tool 인자가 잘림)"));
 			if (runaway) {
 				LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, softResponse));
@@ -361,7 +369,7 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 					return calm;
 				}
 				this.discard();
-				LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 다시 부른 라운드도 작은 상한에 걸려 원래 상한으로 올립니다");
+				LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 다시 부른 라운드도 되풀이하거나 작은 상한에 걸려 원래 상한으로 올립니다");
 				if (isRunaway(calmResponse)) {
 					LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, calmResponse));
 					writeRequestFile("RUNAWAY", calmRequest);
@@ -392,7 +400,8 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		boolean looping = isRepetitive(reasoning);
 		String label = looping ? LOOP_LABEL : "버린 생각의 앞부분(참고)";
 		String attached = looping ? distinctTail(reasoning) : reasoningHead(response.chatResponse());
-		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를 버리고 한 번 다시 부릅니다");
+		LOGGER.info("dstone-ai-engine agent: agent[" + this.agentId + "] "
+			+ (ChatStreamInterceptor.isLoopCut(response.chatResponse()) ? "되풀이해서 끊은" : "출력 한도에 걸려 답도 Tool 호출도 없이 끝난") + " 라운드를 버리고 한 번 다시 부릅니다");
 		LlmLoggerAdvisor.writeExtra("RUNAWAY", discardedLog(this.agentId, response.chatResponse()));
 		writeRequestFile("RUNAWAY", roundRequest);
 		ChatClientRequest again = withNote(chatClientRequest, NOTE, label, attached);
@@ -515,9 +524,13 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 	 * <pre>
 	 * 추론 글의 끝부분이 같은 문장을 되풀이하고 있는가. 앞에 나온 것과 똑같은 문장이 글자 수로 절반 이상이면 참입니다.
 	 * 2026-12-04~18의 버린 라운드 로그에서 맴돈 것은 대개 0.6~0.99였습니다. 표현을 조금씩 바꾸며 맴도는 것은 잡지 못합니다.
+	 * 문장으로 나뉘지 않는 되풀이(글자 하나, 긴 문단)는 압축해 보는 방법(RepeatedText)으로 압니다.
 	 * </pre>
 	 */
 	static boolean isRepetitive(String reasoning) {
+		if (RepeatedText.isRepeating(reasoning)) {
+			return true;
+		}
 		String window = reasoning.length() <= REPEAT_WINDOW_CHARS ? reasoning : reasoning.substring(reasoning.length() - REPEAT_WINDOW_CHARS);
 		Set<String> seen = new HashSet<String>();
 		int total = 0;
@@ -545,10 +558,10 @@ public class RunawayRetryAdvisor implements CallAdvisor {
 		return completion != null && completion.intValue() > tokens;
 	}
 
-	/** 추론 글에서 되풀이된 문장을 처음 것만 남기고, 그 끝부분을 돌려줍니다. */
+	/** 추론 글에서 되풀이된 문장은 처음 것만 남기고 짧은 조각의 되풀이는 줄인 뒤, 그 끝부분을 돌려줍니다. */
 	static String distinctTail(String reasoning) {
 		Set<String> units = new LinkedHashSet<String>();
-		for (String part : reasoning.split(UNIT_BOUNDARY)) {
+		for (String part : RepeatedText.shorten(reasoning).split(UNIT_BOUNDARY)) {
 			String unit = part.strip();
 			if (!unit.isEmpty()) {
 				units.add(unit);

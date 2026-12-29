@@ -216,4 +216,14 @@ class DbQueryToolTest {
 		assertThat(this.tool.dbValueExists("test-db", "TB_USER", "USER_NM", "x' OR '1'='1", null)).contains("확인 못 함").doesNotContain("있음");
 	}
 
+	@Test
+	void 같은_글자가_길게_이어진_값은_줄여서_보여_준다() throws Exception {
+		java.sql.Statement st = this.keeper.createStatement();
+		st.execute("CREATE TABLE TB_PRD (NOTE VARCHAR(1000), BODY CLOB)");
+		st.execute("INSERT INTO TB_PRD VALUES (REPEAT('가', 500), REPEAT('가', 500))");
+		st.close();
+		String result = this.tool.dbQuery("test-db", "SELECT NOTE, BODY FROM TB_PRD", null);
+		assertThat(result).contains("가…(\"가\" 500번 되풀이)").contains("자 넘음)").doesNotContain("가가");
+	}
+
 }

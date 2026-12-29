@@ -34,6 +34,7 @@ import com.zaxxer.hikari.HikariDataSource;
 
 import net.dstone.ai.common.annotation.AiTool;
 import net.dstone.ai.common.consts.Constants;
+import net.dstone.ai.common.llm.RepeatedText;
 import net.dstone.ai.common.project.JdbcUrls;
 import net.dstone.ai.common.project.ProjectStore;
 import net.dstone.ai.runtime.tool.StepRef;
@@ -670,7 +671,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 					continue;
 				}
 				shown++;
-				String label = oneLine(value.label);
+				String label = RepeatedText.shorten(oneLine(value.label));
 				if (label.length() > maxCell) {
 					label = label.substring(0, maxCell) + "...";
 				}
@@ -1081,14 +1082,18 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 		if (value instanceof byte[]) {
 			return "(이진값 " + ((byte[]) value).length + "바이트)";
 		} else if (value instanceof Clob) {
-			text = readClob((Clob) value, maxChars + 1);
+			// 뒤는 읽지 않으므로 전체 길이를 모릅니다
+			text = oneLine(readClob((Clob) value, maxChars + 1));
+			return text.length() > maxChars ? RepeatedText.shorten(text.substring(0, maxChars)) + "...(" + maxChars + "자 넘음)" : RepeatedText.shorten(text);
 		} else if (value instanceof java.sql.Blob) {
 			return "(이진값 " + ((java.sql.Blob) value).length() + "바이트)";
 		} else {
 			text = String.valueOf(value);
 		}
 		text = oneLine(text);
-		return text.length() > maxChars ? text.substring(0, maxChars) + "...(" + text.length() + "자)" : text;
+		// 같은 글자가 길게 이어진 값을 그대로 보여 주면 모델이 따라 쓰다가 멈추지 못하는 일이 있어 줄입니다(2026-12-29)
+		String shown = RepeatedText.shorten(text);
+		return shown.length() > maxChars ? shown.substring(0, maxChars) + "...(" + text.length() + "자)" : shown;
 	}
 
 	private static String readClob(Clob clob, int maxChars) throws Exception {
@@ -1314,7 +1319,7 @@ public class DbQueryTool extends BaseObject implements DisposableBean {
 			rows++;
 			sb.append(rows).append(") ");
 			for (int c = 0; c < row.length; c++) {
-				String value = row[c] == null ? "NULL" : row[c].replace("\r", " ").replace("\n", " ");
+				String value = row[c] == null ? "NULL" : RepeatedText.shorten(row[c].replace("\r", " ").replace("\n", " "));
 				if (value.length() > maxCell) {
 					value = value.substring(0, maxCell) + "…";
 				}

@@ -17,6 +17,8 @@ import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
+import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.openai.autoconfigure.OpenAiChatProperties;
 import org.springframework.beans.factory.ObjectProvider;
@@ -27,7 +29,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
+import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.definition.agent.AgentDefinition;
+import net.dstone.ai.common.llm.ChatStreamInterceptor;
 import net.dstone.ai.common.session.RedisChatMemoryRepository;
 import net.dstone.ai.runtime.agent.UnknownToolGuard;
 import net.dstone.common.config.ConfigProperty;
@@ -126,6 +130,27 @@ public class ConfigChatClient {
 	@Bean
 	ChatClient chatClient(ChatClient.Builder builder, List<Advisor> defaultAdvisors) {
 		return builder.defaultAdvisors(defaultAdvisors.toArray(new Advisor[0])).build();
+	}
+
+	/**
+	 * <pre>
+	 * openai 방식의 LLM 호출에 ChatStreamInterceptor를 끼웁니다. 생각이 같은 내용을 되풀이하면 답이 끝나기 전에 끊습니다.
+	 * 기본 ChatClient와 ConfigProviders가 만드는 openai ChatClient에 함께 적용됩니다.
+	 * 끊은 라운드를 다시 부르는 것은 RunawayRetryAdvisor라서, 둘 가운데 하나라도 꺼져 있으면(loop-cut, runaway-retry) 끼우지 않습니다.
+	 * </pre>
+	 */
+	@Bean
+	OpenAiHttpClientBuilderCustomizer loopCutCustomizer() {
+		final boolean enabled = !"false".equalsIgnoreCase(this.configProperty.getProperty(Constants.Agent.LOOP_CUT))
+			&& !"false".equalsIgnoreCase(this.configProperty.getProperty(Constants.Agent.RUNAWAY_RETRY));
+		return new OpenAiHttpClientBuilderCustomizer() {
+			@Override
+			public void customize(SpringAiOpenAiHttpClient.Builder builder) {
+				if (enabled) {
+					builder.interceptor(new ChatStreamInterceptor());
+				}
+			}
+		};
 	}
 
 	/**

@@ -329,6 +329,10 @@ dstone:
             # 같은 생각을 되풀이하다 출력 한도에 걸려 답도 Tool 호출도 없이 끝난 라운드를, 대화를 그대로 두고 한 번 다시 부른다(RunawayRetryAdvisor).
             # 되풀이를 본 호출은 남은 라운드도 온도 1.0으로 부르고, 같은 호출에서 또 맴돌면 추론을 끄고 다시 부른다(openai 옵션만).
             runaway-retry: true
+            # LLM의 답을 조각으로 받으면서, 생각이 같은 내용을 되풀이하기 시작하면 출력 한도까지 기다리지 않고 바로 끊는다(ChatStreamInterceptor).
+            # 끊은 라운드는 위의 runaway-retry가 다시 부른다(그래서 runaway-retry가 false면 이것도 쓰지 않는다). openai 방식으로 부를 때만 쓴다.
+            # false면 예전처럼 답을 한꺼번에 받는다. 바꾸면 재기동해야 한다.
+            loop-cut: true
             # 최종 답을 본문에 쓰면서 또 불러도 달라질 것이 없는 Tool(이미 받은 Skill, 같은 결과가 이미 두 번 나온 같은 호출)을 덧붙인 응답은,
             # 그 본문을 최종 답으로 삼고 Tool 고리를 끝낸다(RedundantToolCallAdvisor).
             redundant-tool-end: true
