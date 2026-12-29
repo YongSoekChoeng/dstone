@@ -86,7 +86,7 @@ jar와 부모 pom은 프로젝트 안의 `repo/`(파일 Maven 저장소)에 넣�
   1. 참조 방식: dstone-common만 참조하고 jar를 repo/에 넣는 방식이 괜찮은가요?
   ==>> 이게 어떤 내용인가?
   2. DB: 로컬 MySQL에 testb2bdb와 계정을 새로 만들어도 되나요?
-  ==>> DB : testB2b, 유저/패스워드 : testb2bdb/db2admin!@
+  ==>> DB : testB2b, 유저/패스워드 : testb2bdb/****
   3. 기능 범위: 위 기능이면 충분한가요? 거래처, 권한·메뉴 관리, 공통코드처럼 처음부터 필요한 것이 있으면 알려 주세요.
   ==>> 
   /temp/testB2bApp/GIT_장비주문포털.html 의 메인화면만.

@@ -271,6 +271,7 @@ Java 애플리케이션(Spring과 레거시 plain Java, JSP, WebSquare/Nexacro, 
 | `REDIS_HOST` / `REDIS_PORT` | Redis server |
 | `RABBITMQ_HOST` / `RABBITMQ_PORT` | RabbitMQ server (dstone-boot) |
 | `FILE_UPLOAD_ROOT` | File upload root path (dstone-boot) |
+| `MAIL_PASSWORD` / `SFTP_PASSWORD` / `SIMPLE_ENCRYPT_KEY` | dstone-boot/common: OS environment only, never in a repo file (empty by default) |
 | `KNOWLEDGE_HOST` / `KNOWLEDGE_PORT` | dstone-ai-engine: where `dstone-knowledge` listens (`localhost` locally, the kind bridge gateway `172.18.0.1` in `env-k8s.properties`); used by `dstone.ai.tool.knowledge.base-url` (ai-engine Tool and RAG). Browser-facing app URLs are the `*_PUBLIC_URL` vars below |
 | `AI_ENGINE_PUBLIC_URL` / `KNOWLEDGE_PUBLIC_URL` | dstone-ai-engine, dstone-knowledge: the address the **browser** opens for each app (links between the two consoles, `dstone.*.console.urls.*`). `localhost` in every profile (k8s is reached via port-forward) |
 | `MCP_STDIO_COMMAND_PREFIX` | dstone-ai-engine only, Windows-only: tokens prepended to every STDIO MCP server's command (e.g. `cmd.exe /c`) so `.cmd`/`.bat`-based commands like `npx` can be launched — `ProcessBuilder` can't run them directly on Windows without going through the command interpreter. Unset on Linux/WSL/k8s. |

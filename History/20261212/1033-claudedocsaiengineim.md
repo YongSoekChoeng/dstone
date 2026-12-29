@@ -42,7 +42,7 @@ M1-1의 DDL은 테스트 중 막혀 있어서(CLAUDE.md 규칙) 사람이 DB에 
 
 ## 질문
 
-DDL 직접 반영해. 패스워드는 db2admin!@ 야.
+DDL 직접 반영해. 패스워드는 **** 야.
 
 ---
 
@@ -554,7 +554,7 @@ Summary:
 The user works in `/app/dstone`, a Java 21 / Spring Boot 4 multi-module repo, on `dstone-ai-engine`. The ongoing task is the **엔진개선 (반복 평가·학습·진화)** plan. Its design is in `.claude/docs/ai-engine-improve.md` and its progress record is in `.claude/docs/ai-engine-improve-progress.md`. The user's messages, in order:
 
 1. `.claude/docs/ai-engine-improve-progress.md 보고 이어서 진행`. I did M0-1.
-2. `DDL 직접 반영해. 패스워드는 db2admin!@ 야.` I applied the DDL directly, with the `dstone_ai` account, to the dev DB. This led to M1-1.
+2. `DDL 직접 반영해. 패스워드는 **** 야.` I applied the DDL directly, with the `dstone_ai` account, to the dev DB. This led to M1-1.
 3. `이어서 계속 진행해.` I did M1-2.
 4. `계속 진행해.` I am doing M1-3 now.
 
@@ -713,7 +713,7 @@ The "continue" messages can be read as an instruction to carry on with the next 
 ## 6. All User Messages
 
 - ".claude/docs/ai-engine-improve-progress.md 보고 이어서 진행"
-- "DDL 직접 반영해. 패스워드는 db2admin!@ 야."
+- "DDL 직접 반영해. 패스워드는 **** 야."
 - "이어서 계속 진행해."
 - "계속 진행해."
 - (The system also asked for this summary; it is not a user request.)
@@ -1187,7 +1187,7 @@ Interpret "계속 진행해" as: carry on with the next work unit in the progres
 
 **Constraints and rules to preserve (verbatim where security-relevant):**
 - **Credentials**
-  - The DB password the user gave earlier for the `dstone_ai` DB account (`db2admin!@`) must NOT be written into any file, memory, or commit.
+  - The DB password the user gave earlier for the `dstone_ai` DB account (`****`) must NOT be written into any file, memory, or commit.
   - It is used only on command lines: `PGPASSWORD=... psql -h localhost -U dstone_ai -d dstone_ai` for DDL, and `-Ddstone.ai.test.realdb=true -Ddstone.ai.test.realdb.password=...` for the opt-in real-DB tests.
   - It exists only in tool-call history.
   - Do not guess the admin console password (the initial `admin/admin1234` was already changed). Do not create temporary accounts to get past login.
@@ -1878,7 +1878,7 @@ User messages this session (all Korean), in order:
 
 **Constraints and rules to preserve (verbatim where security-relevant):**
 - **Credentials**
-  - The DB password the user gave earlier for the `dstone_ai` DB account (`db2admin!@`) must NOT be written into any file, memory, or commit.
+  - The DB password the user gave earlier for the `dstone_ai` DB account (`****`) must NOT be written into any file, memory, or commit.
   - It is used only on command lines: `PGPASSWORD=... psql -h localhost -U dstone_ai -d dstone_ai`, and `-Ddstone.ai.test.realdb=true -Ddstone.ai.test.realdb.password=...` for the opt-in real-DB tests.
   - Do not guess the admin console password. The initial `admin/admin1234` was changed. Do not create temporary accounts to get past login. As a result I cannot open screens in a browser or call the admin API.
   - The test apps' DB credentials in `/app/testRuns/tools/resetdb.sh` (`treactapp`/`tvueapp`, mysql 127.0.0.1) already exist in that file. Do not copy them into the repo.

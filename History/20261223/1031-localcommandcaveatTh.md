@@ -1777,7 +1777,7 @@ D-02 기본안의 이유는 계속 틀리게 적혀 있습니다. 결론(가입�
 <tool-use-id>toolu_012Vx6rk2WG4VNEFL4537A5s</tool-use-id>
 <output-file>/tmp/claude-1000/-app-dstone/c82c54cc-8513-469f-a5a1-51ba47deb814/tasks/bozbth1y2.output</output-file>
 <status>completed</status>
-<summary>Background command "sleep 60; export PGPASSWORD='db2admin!@'; date +%T; psql -h localhost -U dstone_ai -d dstone_ai -t -A -F'|' -c "select message_id, stage, role, kind, to_char(created_at,'HH24:MI:SS') from ai_sm_assist_message where request_id='REQ-20261222-001' and message_id&gt;=188 order by message_id"; cd /mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/execution; tail -n 300 execution.log | grep -E "sm-design-assist-agent\)\] Call|합계" | sed -E 's/^\s+//' | cut -c1-200 | tail -2" completed (exit code 0)</summary>
+<summary>Background command "sleep 60; export PGPASSWORD='****'; date +%T; psql -h localhost -U dstone_ai -d dstone_ai -t -A -F'|' -c "select message_id, stage, role, kind, to_char(created_at,'HH24:MI:SS') from ai_sm_assist_message where request_id='REQ-20261222-001' and message_id&gt;=188 order by message_id"; cd /mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/execution; tail -n 300 execution.log | grep -E "sm-design-assist-agent\)\] Call|합계" | sed -E 's/^\s+//' | cut -c1-200 | tail -2" completed (exit code 0)</summary>
 </task-notification>
 
 ---

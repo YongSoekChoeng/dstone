@@ -336,7 +336,7 @@ REQ-20261220-001은 15:47에 pm1이 시작한 검토용 분석입니다. 고친 
 <tool-use-id>toolu_01LZ8KbSWE9ZjbrYvYWYRwqE</tool-use-id>
 <output-file>/tmp/claude-1000/-app-dstone/286d5840-4934-4a62-a33a-55e14496bc95/tasks/b8nlh80f1.output</output-file>
 <status>completed</status>
-<summary>Background command "export PGPASSWORD='db2admin!@'; ID=444b1bc7-79be-475a-afea-5df980e8c5dd
+<summary>Background command "export PGPASSWORD='****'; ID=444b1bc7-79be-475a-afea-5df980e8c5dd
 while true; do s=$(psql -h localhost -U dstone_ai -d dstone_ai -At -c "select status from ai_workflow_execution where execution_id='$ID'"); [ "$s" != "RUNNING" ] &amp;&amp; [ "$s" != "QUEUED" ] &amp;&amp; break; sleep 15; done
 psql -h localhost -U dstone_ai -d dstone_ai -At -F' ' -c "select '$s', step_id, step_ref, success, duration_ms, to_char(executed_at,'HH24:MI:SS'), left(coalesce(failure_reason,''),150) from ai_workflow_execution_step_history where execution_id='$ID' and id&gt;14089 order by id"" completed (exit code 0)</summary>
 </task-notification>

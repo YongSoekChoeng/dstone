@@ -4,7 +4,7 @@
 
 ## 질문
 
-dstone-ai-engine 에서 미처 db에 반영되어있지 않은 부분 반영해줘. 패스워드는 db2admin!@ 야.
+dstone-ai-engine 에서 미처 db에 반영되어있지 않은 부분 반영해줘. 패스워드는 **** 야.
 
 ---
 

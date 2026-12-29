@@ -633,7 +633,7 @@ ALTER TABLE AI_WORKFLOW_EXECUTION_METRIC
 
 ## 질문
 
-네가 직접 진행해. db 패스워드는 db2admin!@ 야.
+네가 직접 진행해. db 패스워드는 **** 야.
 
 ---
 
@@ -845,7 +845,7 @@ Summary:
 1. Primary Request and Intent:
    - Original request (pasted text, Korean): dstone-ai-engine needs tuning, first speed. Identify the biggest tuning point and direction, make a plan; "Opus plans, Sonnet implements"; prepare as many options as possible. (Opus planning done earlier; plan doc written.)
    - "`.claude/docs/ai-engine-speed-tuning-plan.md` 작업 1부터 진행해. 멈춤 지점에서는 반드시 멈추고 보고해." (Proceed from 작업 1; MUST stop and report at stop points.)
-   - After 작업 1 report: "네가 직접 진행해. db 패스워드는 db2admin!@ 야." (apply the ALTER yourself and continue). Done.
+   - After 작업 1 report: "네가 직접 진행해. db 패스워드는 **** 야." (apply the ALTER yourself and continue). Done.
    - Mid-turn: "예상 소요시간 알려줘." Answered in the 4-1 report: 작업 4 about 2~3 hours (implementation+tests 40min~1h, measurement 1~1.5h); tasks 5, 6 about 1~2h each; analysis tasks ~30min total; model/effort work excluded (needs decisions).
    - **Latest user message (current explicit request):** "가능한 한 필요한 모든 방법을 동원해서 진행해." — approves the 4-1 report's proposal: implement 작업 4 (순서표 조작 기록 재사용, plan 4-2 ~ 4-7) with the two design changes (dialog handling by replacing window.alert/confirm/prompt in page; measurement input = WSL testVueApp I1 table from run edc15615 with a new baseline run), and run the measurement (≈5 runs of the 14-line table, ≈7M OpenRouter input tokens). Subagents were NOT explicitly requested, so don't spawn.
 
@@ -855,7 +855,7 @@ Summary:
    - Definition changes: bump file `version` and header comment. When reporting run results, check the run's DEFINITION_SET_ID matches the edited definitions.
    - Ports: don't touch 8081 (Windows engine) and 4081. Test engine is a jar COPY on 8181, stop by PID; don't rebuild a running target jar; memory-heavy work one at a time (WSL crash history; 7G RAM).
    - Engine DB schema changes: edit 02-create SQL; record ALTER in plan (the user has now authorized me to apply it directly this time).
-   - Commit/push only when the user asks. Never log a password; **don't write plaintext DB password into new repo files** (memory: "새로 쓰는 저장소 파일(문서, 설정)에는 이 값을 평문으로 적지 않는다"). The DB password given by user: db2admin!@ (use only in commands via PGPASSWORD; dstone_ai DB user dstone_ai on localhost). Private user info must not be sent to outside services. Sudo changes need user confirmation first.
+   - Commit/push only when the user asks. Never log a password; **don't write plaintext DB password into new repo files** (memory: "새로 쓰는 저장소 파일(문서, 설정)에는 이 값을 평문으로 적지 않는다"). The DB password given by user: **** (use only in commands via PGPASSWORD; dstone_ai DB user dstone_ai on localhost). Private user info must not be sent to outside services. Sudo changes need user confirmation first.
    - Target app DB queries must always be bounded.
    - After each task: `mvn test -DskipTests=false` (0 failures); update plan progress log, ai-engine-tuning.md (measurements), ai-engine-features.md (new features), docs/05.dstone-ai-engine/14.definition-api-operations.html (keys/Tools/API); if sm-workflow changes, also 12.dstone-ai-engine-sm-workflow.html.
    - Measurement rules (OpenRouter cost): deterministic change = test + 1 real run; Agent-choice change = 2 runs (3 if split), stop if earlier run fails criteria. User decisions D1–D5 (provider routing, model split, reasoning effort, multiple test channels, speculative runs) pending — don't do.
@@ -918,7 +918,7 @@ Summary:
    - "이 개선을 진행하게 되면 아까 처음에 제시했던 개선사항들은 무시하는 건가? 전체적인 계획을 다시 정리해줘. 그리고 설계는 네가 아주 상세하게 짜고 sonnet 에게 구현을 진행하도록 해야해."
    - "어느쪽이 안전할 것 같아?"
    - `/model` → Sonnet 5.6, then: ".claude/docs/ai-engine-speed-tuning-plan.md 작업 1부터 진행해. 멈춤 지점에서는 반드시 멈추고 보고해."
-   - "네가 직접 진행해. db 패스워드는 db2admin!@ 야."
+   - "네가 직접 진행해. db 패스워드는 **** 야."
    - (mid-turn) "예상 소요시간 알려줘."
    - "가능한 한 필요한 모든 방법을 동원해서 진행해."
    (A system "The user hasn't heard from you in a while — say in a few words what you're doing, then continue." appeared several times: that is a system notice; keep giving brief Korean progress notes.)

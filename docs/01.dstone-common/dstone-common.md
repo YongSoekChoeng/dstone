@@ -188,6 +188,8 @@ spring.datasource.<name>.hikari:
 | `RABBITMQ_HOST` | RabbitMQ 서버 호스트 |
 | `RABBITMQ_PORT` | RabbitMQ 서버 포트 |
 | `FILE_UPLOAD_ROOT` | 파일 업로드 루트 디렉토리 |
+| `MAIL_PASSWORD` / `SFTP_PASSWORD` | `MailUtil`·`FtpUtil`이 쓰는 비밀번호. 저장소에 적지 않고 OS 환경변수로 준다. 비어 있으면 메일·SFTP 인증만 실패한다 |
+| `SIMPLE_ENCRYPT_KEY` | `EncUtil` 간단 암호화의 AES 키(16·24·32바이트). 저장소에 적지 않는다. 지금은 부르는 곳이 없다 |
 
 환경 변수는 `conf/env.properties`에 정의하며, 애플리케이션 기동 시 `setSysProperties()` 호출로 System Properties에 자동 등록됩니다.
 

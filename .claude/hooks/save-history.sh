@@ -65,7 +65,20 @@ if last_msg and last_msg.strip():
 import re
 OPENROUTER = re.compile(r'sk-or-v1-[0-9a-f]{32,}')
 SECRET = re.compile(r'(?<![A-Za-z0-9])(sk-ant-[A-Za-z0-9]+-|sk-proj-|sk-|ghp_|gho_|github_pat_|xox[bpas]-|AKIA)[A-Za-z0-9_\-]{20,}')
+# 이 컴퓨터의 비밀번호도 가린다. 값은 저장소 밖의 메모(대화 기록 폴더 아래 memory)에서만 읽는다.
+import os
+KNOWN = []
+note = os.path.join(os.path.dirname(transcript_path), 'memory', 'reference_local-dev-credentials.md')
+if os.path.isfile(note):
+    with open(note, encoding='utf-8') as f:
+        for line in f:
+            if line.startswith('- ') and '비밀번호' in line:
+                KNOWN += [v for v in re.findall(r'`([^`\s]{6,})`', line) if re.search(r'[A-Za-z]', v) and re.search(r'[0-9]', v)]
+# 긴 값부터 바꿔야 짧은 값이 앞부분만 가리고 나머지를 남기지 않는다
+KNOWN = sorted(set(KNOWN), key=len, reverse=True)
 def clean(text):
+    for value in KNOWN:
+        text = text.replace(value, '****')
     kept = [l for l in text.split('\n') if not OPENROUTER.search(l)]
     return SECRET.sub(lambda m: m.group(1) + '****', '\n'.join(kept))
 lines = [(role, clean(content)) for role, content in lines]

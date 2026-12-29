@@ -265,7 +265,7 @@ Summary:
    - Docs are static offline HTML (00~17) with shared `assets/`; opened via file://.
    - CLAUDE.md rules: Korean responses always; Korean writing policy (natural Korean, humanizer style); no Lombok; no lambdas in Java (repo code); work only in /app/dstone; no circled digits (①②③) in replies to user (terminal); refer to steps by name (not id) when talking to user, Agent ids alongside role names, refer to runs by request ID+type; report file and location of changes; update docs when resources change; temp files in scratchpad.
    - Scratchpad: /tmp/claude-1000/s/485072216554/scratchpad
-   - DB access (from memory file, user-provided local dev credential): `PGPASSWORD='db2admin!@' psql -h localhost -U dstone_ai -d dstone_ai`. Memory constraint verbatim: "새로 쓰는 저장소 파일(문서, 설정)에는 이 값을 평문으로 적지 않는다 — 설정은 `ENC(...)`만." and "sudo로 하는 변경 작업(패키지 설치, 서비스 설정 변경 등)은 이 비밀번호가 있어도 먼저 사용자에게 확인한다(이 줄은 내 해석)." 
+   - DB access (from memory file, user-provided local dev credential): `PGPASSWORD='****' psql -h localhost -U dstone_ai -d dstone_ai`. Memory constraint verbatim: "새로 쓰는 저장소 파일(문서, 설정)에는 이 값을 평문으로 적지 않는다 — 설정은 `ENC(...)`만." and "sudo로 하는 변경 작업(패키지 설치, 서비스 설정 변경 등)은 이 비밀번호가 있어도 먼저 사용자에게 확인한다(이 줄은 내 해석)." 
    - User's AI engine runs on Windows (8081), shares WSL PostgreSQL.
    - Headless chromium available: `B=$(find ~/.cache/ms-playwright/chromium_headless_shell-1243 -type f -name '*headless*shell*' -perm -u+x | head -1)`; used with `--headless --no-sandbox --allow-file-access-from-files --virtual-time-budget=... --dump-dom file://...` and an injected test script writing `##...##` result.
 
@@ -874,7 +874,7 @@ Summary:
 
 2. Key Technical Concepts / constraints:
    - CLAUDE.md rules: Korean responses always (all prose), Korean writing style, no Lombok, no lambdas/method refs in Java, Javadoc `<pre>`, work only in /app/dstone, no circled digits (①②③) in replies, refer to steps by name (not id) and Agents with id alongside role, refer to runs by request ID+type (not execution id), report file+location of changes, update docs when resources change, don't rebuild running target jar in place (build in copy), Agent changes: classify failure, re-run same input 3+ times, record measurements in `.claude/docs/ai-engine-tuning.md`; no patchwork steps without user agreement.
-   - DB access: `PGPASSWORD='db2admin!@' psql -h localhost -U dstone_ai -d dstone_ai` (from memory file, user-provided local dev credential). Memory constraints verbatim: "새로 쓰는 저장소 파일(문서, 설정)에는 이 값을 평문으로 적지 않는다 — 설정은 `ENC(...)`만." and "sudo로 하는 변경 작업(패키지 설치, 서비스 설정 변경 등)은 이 비밀번호가 있어도 먼저 사용자에게 확인한다(이 줄은 내 해석)."
+   - DB access: `PGPASSWORD='****' psql -h localhost -U dstone_ai -d dstone_ai` (from memory file, user-provided local dev credential). Memory constraints verbatim: "새로 쓰는 저장소 파일(문서, 설정)에는 이 값을 평문으로 적지 않는다 — 설정은 `ENC(...)`만." and "sudo로 하는 변경 작업(패키지 설치, 서비스 설정 변경 등)은 이 비밀번호가 있어도 먼저 사용자에게 확인한다(이 줄은 내 해석)."
    - User's AI engine runs on Windows 8081, shares WSL PostgreSQL; needs pull + restart for Java/JS changes to take effect (definitions can be reloaded).
    - Commit messages end with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; push to origin main directly (repo convention; auto "history:" commits also appear).
    - Scratchpad: /tmp/claude-1000/s/485072216554/scratchpad ($S). Headless chromium: `B=$(find ~/.cache/ms-playwright/chromium_headless_shell-1243 -type f -name '*headless*shell*' -perm -u+x | head -1)`.

@@ -678,7 +678,7 @@ MySQL 통계 SQL은 로컬 MySQL에 직접 접속해서 돌릴 수 있게 해 �
 
 ## 질문
 
-mysql 은 패스워드가 db2admin!@ 야.
+mysql 은 패스워드가 **** 야.
 
 ---
 
@@ -1056,7 +1056,7 @@ The session went through the following phases.
    - Pasted decision: "1. 분포 1-1. 통계 활용 가능할 때 통계 활용 / 1-2. 통계 활용 불가능할 때 group by / 2. 개별 - 각 DBMS 종류에 맞게 쿼리 적용. (LIMIT, ROWNUM)"
    - Clarifications via AskUserQuestion: "개별" means a single-value check query (recommended option); the 1-2 group by is the **N-row sample group by** (recommended).
 4. **Implementation.** All of the above was implemented, verified, documented, committed (`4af2e6ff`) and pushed. The push turned out to have been done already by the Stop hook's history commit, and `origin/main` contains `4af2e6ff`.
-5. **MySQL verification.** The user supplied the MySQL password (`db2admin!@`, root) so the stats SQL could be verified. It was used only via the `MYSQL_PWD` env var and never written to any repo file. The user also asked "히스토그램이 뭐야?", which was answered in plain language with the MySQL histogram example.
+5. **MySQL verification.** The user supplied the MySQL password (`****`, root) so the stats SQL could be verified. It was used only via the `MYSQL_PWD` env var and never written to any repo file. The user also asked "히스토그램이 뭐야?", which was answered in plain language with the MySQL histogram example.
 6. **"모두 진행해줘."** This covered updating doc 17 and `class-index.js`, then committing.
 7. **Oracle install capacity question.** The user asked: `/opt/oracle`에 oracle을 설치하면 용량(디스크, 메모리)이 얼마나 더 소비될까? The answer was:
    - Disk is fine: about 9GB for the RPM plus up to 12GB data, against 813GB free.
@@ -1199,7 +1199,7 @@ The session went through the following phases.
 11. "통계를 읽는데 표본수치가 필요한가?"
 12. Pasted decision: "이렇게 해보자. 1. 분포 1-1. 통계 활용 가능할 때 통계 활용 1-2. 통계 활용 불가능할 때 group by 2. 개별 - 각 DBMS 종류에 맞게 쿼리 적용. (LIMIT, ROWNUM)"
 13. AskUserQuestion answers: "분포 말고 값 하나를 확인하는 쿼리 (Recommended)" and "표본 N건만 (Recommended)".
-14. "mysql 은 패스워드가 db2admin!@ 야."
+14. "mysql 은 패스워드가 **** 야."
 15. Mid-turn: "히스토그램이 뭐야?"
 16. "모두 진행해줘."
 17. "푸시 해줘."

@@ -805,7 +805,7 @@ http://localhost:8081/ai/sm/ops-review.html?id=REQ-20261215-001 를 보면 지�
 
 ## 질문
 
-패스워드는 db2admin!@ 야.
+패스워드는 **** 야.
 
 ---
 
@@ -826,7 +826,7 @@ http://localhost:8081/ai/sm/ops-review.html?id=REQ-20261215-001 를 보면 지�
 
 ## 질문
 
-아이디 pm1,  패스워드는 db2admin!@ 야.
+아이디 pm1,  패스워드는 **** 야.
 
 ---
 

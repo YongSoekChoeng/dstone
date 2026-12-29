@@ -221,7 +221,7 @@ public class TestBean {
 		java.util.Map<String,Object> initValMap = new java.util.HashMap<String,Object>();
 		initValMap.put("spring.data.redis.host", "localhost");
 		initValMap.put("spring.data.redis.port", "6379");
-		initValMap.put("spring.data.redis.password", "db2admin!@");
+		initValMap.put("spring.data.redis.password", System.getenv("REDIS_PASSWORD"));
 		
 		java.util.Map<String,Object> valMap = new java.util.HashMap<String,Object>();
 		valMap.put("NAME", "정용석");

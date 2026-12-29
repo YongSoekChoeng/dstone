@@ -22,7 +22,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import net.dstone.common.config.ConfigProperty;
 
 /**
- * @author db2admin ORIGINAL_FILE_NAME, SAVED_FILE_NAME 을 파라메터로 호출한다.
+ * @author jysn007 ORIGINAL_FILE_NAME, SAVED_FILE_NAME 을 파라메터로 호출한다.
  */
 
 @Controller

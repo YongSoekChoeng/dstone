@@ -678,7 +678,7 @@ MySQL 통계 SQL은 로컬 MySQL에 직접 접속해서 돌릴 수 있게 해 �
 
 ## 질문
 
-mysql 은 패스워드가 db2admin!@ 야.
+mysql 은 패스워드가 **** 야.
 
 ---
 

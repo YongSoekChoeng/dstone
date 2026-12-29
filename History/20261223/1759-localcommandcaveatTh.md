@@ -633,7 +633,7 @@ ALTER TABLE AI_WORKFLOW_EXECUTION_METRIC
 
 ## 질문
 
-네가 직접 진행해. db 패스워드는 db2admin!@ 야.
+네가 직접 진행해. db 패스워드는 **** 야.
 
 ---
 

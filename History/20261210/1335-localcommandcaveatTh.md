@@ -996,7 +996,7 @@ Summary:
    - New principle: never give an LLM "find all / compare everything". A Tool computes the finite list (diff, missing IDs) and the LLM judges item by item. If the list cannot be computed, hand the decision to a human.
    - Basis snapshot pattern: right after writing or aligning a downstream doc, save the upstream doc it was based on (`02.impact.basis/`, `03-1.design.basis/`). The next alignment diffs the basis against the current upstream doc: `same` skips, `changed` passes only the diff, `unknown` skips and shows a warning in the approval notes.
    - Testing: `WorkflowTestBase`/`WorkflowStepper`/`ScriptedChatModel`. `conf/application.yml` has `dstone.ai.test.llmcall: true`, so scripted tests are skipped unless you run `-Ddstone.ai.test.llmcall=false`. A real model can be selected with `-Dspring.ai.openai.chat.options.model=deepseek/deepseek-v4.1-flash`.
-   - DB access: `PGPASSWORD='db2admin!@' psql -h localhost -U dstone_ai -d dstone_ai` (from memory; never put plaintext secrets into repo files).
+   - DB access: `PGPASSWORD='****' psql -h localhost -U dstone_ai -d dstone_ai` (from memory; never put plaintext secrets into repo files).
    - Windows engine logs are at `/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/llm/...`. The Windows config is `/mnt/d/AppHome/framework/dstone/dstone-ai-engine/conf/application.yml` with model deepseek. WSL test logs go to `/app/dstone/LOGS/...`.
 
 3. Files and Code Sections:

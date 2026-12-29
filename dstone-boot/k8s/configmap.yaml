@@ -203,19 +203,19 @@ data:
         host: 127.0.0.1
         port: 3344
         user: jysn007
-        password: db2admin
+        password: ${MAIL_PASSWORD:}
     
     sftp: 
         host: 127.0.0.1
         port: 22
         username: jysn007
-        password: db2admin!@
+        password: ${SFTP_PASSWORD:}
         private-key-path: ${APP_HOME}/dstone-boot/ssl/id_rsa
     
     app: 
         common: 
             biz: 
-                simple-encrypt-key: jysn007db2admin!
+                simple-encrypt-key: ${SIMPLE_ENCRYPT_KEY:}
     
     interface:
         naver:

@@ -996,7 +996,7 @@ Summary:
    - New principle: never give an LLM "find all / compare everything". A Tool computes the finite list (diff, missing IDs) and the LLM judges item by item. If the list cannot be computed, hand the decision to a human.
    - Basis snapshot pattern: right after writing or aligning a downstream doc, save the upstream doc it was based on (`02.impact.basis/`, `03-1.design.basis/`). The next alignment diffs the basis against the current upstream doc: `same` skips, `changed` passes only the diff, `unknown` skips and shows a warning in the approval notes.
    - Testing: `WorkflowTestBase`/`WorkflowStepper`/`ScriptedChatModel`. `conf/application.yml` has `dstone.ai.test.llmcall: true`, so scripted tests are skipped unless you run `-Ddstone.ai.test.llmcall=false`. A real model can be selected with `-Dspring.ai.openai.chat.options.model=deepseek/deepseek-v4.1-flash`.
-   - DB access: `PGPASSWORD='db2admin!@' psql -h localhost -U dstone_ai -d dstone_ai` (from memory; never put plaintext secrets into repo files).
+   - DB access: `PGPASSWORD='****' psql -h localhost -U dstone_ai -d dstone_ai` (from memory; never put plaintext secrets into repo files).
    - Windows engine logs are at `/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/llm/...`. The Windows config is `/mnt/d/AppHome/framework/dstone/dstone-ai-engine/conf/application.yml` with model deepseek. WSL test logs go to `/app/dstone/LOGS/...`.
 
 3. Files and Code Sections:
@@ -1466,7 +1466,7 @@ REQ-20261209-001의 **본 실행**을 지켜보고 있습니다(13:33 시작, �
 <tool-use-id>toolu_013We2f4hzUNm3oQhocEHW1C</tool-use-id>
 <output-file>/tmp/claude-1000/-app-dstone/11bf8f31-2d61-418b-acba-b6cf4e070aeb/tasks/baj070q25.output</output-file>
 <status>completed</status>
-<summary>Background command "E=0b394b71-c9a7-4df3-b43a-3b9f5c1d1f2b; D=/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/llm/20261210/sm-workflow/$E; export PGPASSWORD='db2admin!@'; for i in $(seq 1 120); do R=$(ls $D 2&gt;/dev/null | grep RUNAWAY); S=$(psql -h localhost -U dstone_ai -d dstone_ai -At -c "select status from ai_workflow_execution where execution_id='$E'"); if [ -n "$R" ] || [ "$S" != "RUNNING" -a "$S" != "QUEUED" ]; then echo "$(date +%T) status=$S runaway=$R"; ls -la --time-style=+%H:%M:%S $D | tail -5; exit 0; fi; sleep 30; done; echo "60분 동안 이상 없음 $(date +%T) status=$S"" completed (exit code 0)</summary>
+<summary>Background command "E=0b394b71-c9a7-4df3-b43a-3b9f5c1d1f2b; D=/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/llm/20261210/sm-workflow/$E; export PGPASSWORD='****'; for i in $(seq 1 120); do R=$(ls $D 2&gt;/dev/null | grep RUNAWAY); S=$(psql -h localhost -U dstone_ai -d dstone_ai -At -c "select status from ai_workflow_execution where execution_id='$E'"); if [ -n "$R" ] || [ "$S" != "RUNNING" -a "$S" != "QUEUED" ]; then echo "$(date +%T) status=$S runaway=$R"; ls -la --time-style=+%H:%M:%S $D | tail -5; exit 0; fi; sleep 30; done; echo "60분 동안 이상 없음 $(date +%T) status=$S"" completed (exit code 0)</summary>
 </task-notification>
 
 ---
@@ -1509,7 +1509,7 @@ REQ-20261209-001 본 실행의 **요구 명세 리뷰**(`sm-requirement-analyze-
 <tool-use-id>toolu_01ACqriLC1RJdzx6kTFuq3Nv</tool-use-id>
 <output-file>/tmp/claude-1000/-app-dstone/11bf8f31-2d61-418b-acba-b6cf4e070aeb/tasks/blo5tgs2u.output</output-file>
 <status>completed</status>
-<summary>Background command "E=0b394b71-c9a7-4df3-b43a-3b9f5c1d1f2b; D=/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/llm/20261210/sm-workflow/$E; export PGPASSWORD='db2admin!@'; N0=$(ls $D | grep -c RUNAWAY); for i in $(seq 1 120); do N=$(ls $D 2&gt;/dev/null | grep -c RUNAWAY); S=$(psql -h localhost -U dstone_ai -d dstone_ai -At -c "select status from ai_workflow_execution where execution_id='$E'"); if [ "$N" -gt "$N0" ] || [ "$S" != "RUNNING" -a "$S" != "QUEUED" ]; then echo "$(date +%T) status=$S runaway수=$N"; ls -la --time-style=+%H:%M:%S $D | tail -6; exit 0; fi; sleep 30; done; echo "60분 동안 이상 없음 $(date +%T) status=$S"" completed (exit code 0)</summary>
+<summary>Background command "E=0b394b71-c9a7-4df3-b43a-3b9f5c1d1f2b; D=/mnt/d/AppHome/framework/dstone/LOGS/dstone-ai-engine/llm/20261210/sm-workflow/$E; export PGPASSWORD='****'; N0=$(ls $D | grep -c RUNAWAY); for i in $(seq 1 120); do N=$(ls $D 2&gt;/dev/null | grep -c RUNAWAY); S=$(psql -h localhost -U dstone_ai -d dstone_ai -At -c "select status from ai_workflow_execution where execution_id='$E'"); if [ "$N" -gt "$N0" ] || [ "$S" != "RUNNING" -a "$S" != "QUEUED" ]; then echo "$(date +%T) status=$S runaway수=$N"; ls -la --time-style=+%H:%M:%S $D | tail -6; exit 0; fi; sleep 30; done; echo "60분 동안 이상 없음 $(date +%T) status=$S"" completed (exit code 0)</summary>
 </task-notification>
 
 ---

@@ -256,7 +256,7 @@ SM 화면 6개(목록, 작성, 검토, 설계, 개발, 실행)의 HTML, CSS, JS�
 
 ## 질문
 
-db2admin!@ 로 진행해봐.
+**** 로 진행해봐.
 
 ---
 
@@ -1050,7 +1050,7 @@ Summary:
    - (invoked) `/frontend-design`
    - "dstone-ai-engine의 SM 메뉴 화면들에 대해서 사용자가 사용하기 편하게 그리고 보다 직관적이게 구성했으면 좋겠어."
    - "1번으로 진행해줘. 윈도우에서 띄운 서버는 내렸어. 네가 직접 확인하면서 수정해봐."
-   - "비밀번호 직접 알려주기" (via question choice) and then "db2admin!@ 로 진행해봐." (admin login password for local test server; do not write it to files)
+   - "비밀번호 직접 알려주기" (via question choice) and then "**** 로 진행해봐." (admin login password for local test server; do not write it to files)
    - "커밋 푸시해줘."
    - "지금 윈도우에서 dstone-ai-engine 테스트증인데 이런 로그가 보이네? "실패: dstone-knowledge를 부르지 못했습니다(서버가 떠 있는지, dstone.ai.tool.knowledge.base-url이 맞는지 확인)"
    - "wsl 에서 띄워줘."
