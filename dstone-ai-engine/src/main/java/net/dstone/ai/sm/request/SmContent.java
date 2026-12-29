@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import net.dstone.common.utils.StringUtil;
 
@@ -45,7 +47,41 @@ public final class SmContent {
 	private static final int MAX_EXTRA = 20;
 	private static final int MAX_TEXT = 20000;
 
+	/** 글 속의 칸 이름(영어)과 바로 뒤의 조사. 조사나 '칸'이 붙은 것만 봅니다. 사용자 업무의 영어 낱말은 건드리지 않으려는 것입니다 */
+	private static final Pattern FIELD_WORD = Pattern.compile(
+		"(?<![A-Za-z0-9_./-])[`'\"\\[]?(" + String.join("|", FIELDS.keySet()) + ")[`'\"\\]]?(?:\\s*(칸|항목|필드))?(에서|에는|에도|에|으로|로|을|를|은|는|이|가|과|와|도|의)(?![가-힣])");
+
 	private SmContent() {
+	}
+
+	/**
+	 * <pre>
+	 * AI의 답에 칸의 내부 이름이 섞였으면 화면에 보이는 이름으로 바꿉니다("current에" → "'현재 상태' 칸에").
+	 * </pre>
+	 */
+	public static String spoken(String text) {
+		if (StringUtil.isEmpty(text)) {
+			return "";
+		}
+		Matcher found = FIELD_WORD.matcher(text);
+		StringBuilder spoken = new StringBuilder();
+		while (found.find()) {
+			// '칸'은 받침이 있으므로 조사를 맞춘다
+			String particle = found.group(3);
+			if ("로".equals(particle)) {
+				particle = "으로";
+			} else if ("를".equals(particle)) {
+				particle = "을";
+			} else if ("는".equals(particle)) {
+				particle = "은";
+			} else if ("가".equals(particle)) {
+				particle = "이";
+			} else if ("와".equals(particle)) {
+				particle = "과";
+			}
+			found.appendReplacement(spoken, Matcher.quoteReplacement("'" + FIELDS.get(found.group(1)) + "' 칸" + particle));
+		}
+		return found.appendTail(spoken).toString();
 	}
 
 	/** 빈 항목 하나를 가진 새 내용 */

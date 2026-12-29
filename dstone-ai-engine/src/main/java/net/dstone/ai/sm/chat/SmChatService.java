@@ -128,11 +128,11 @@ public class SmChatService extends BaseObject {
 			List<String> changed = this.applyChanges(requestId, user, answer.get("changes"));
 			this.saveDescriptions(requestId, attachmentIds, answer.get("attachments"));
 
-			String reply = SmContent.text(answer.get("reply")).trim();
+			String reply = SmContent.spoken(SmContent.text(answer.get("reply")).trim());
 			List<Object> choices = new ArrayList<Object>();
 			String questionItem = itemId;
 			if (answer.get("question") instanceof Map<?, ?> question && !StringUtil.isEmpty(SmContent.text(question.get("text")))) {
-				String asked = SmContent.text(question.get("text")).trim();
+				String asked = SmContent.spoken(SmContent.text(question.get("text")).trim());
 				if (!reply.contains(asked)) {
 					reply = (reply + "\n\n" + asked).strip();
 				}
