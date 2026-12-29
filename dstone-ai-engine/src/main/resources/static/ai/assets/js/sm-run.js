@@ -56,6 +56,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var GUESS_NOTE = "요청서에 없어 AI가 채운 행동과 질문";
 	/** [다르게 적기]가 의견에 넣는 글의 끝. 뒤에 아무것도 적지 않으면 보내지 않습니다 */
 	var CHANGE_TO = "이렇게 바꿔 주세요:";
+	var LATER_MARK = "[다음 단계]";   // AI가 뒤 단계로 넘긴 의견의 머리말(Skill handling-instructions)
 	var FOLDED_NOTES = [TRACE_NOTE, "이번에 바뀐 파일", "개발하며 고친 것", "화면 빌드"];
 	/** 같은 아이템을 이만큼 고쳐도 안 끝나면 다른 길을 권합니다 */
 	var REPEAT_LIMIT = 2;
@@ -560,7 +561,10 @@ document.addEventListener("DOMContentLoaded", function () {
 			})));
 		}
 		var linesOf = function (name) { return pending.notes[name]; };
-		var missed = notAppliedItems();
+		// "[다음 단계]"로 시작하면 뒤 단계가 이어받는 의견이라 사람이 할 일이 없다. 나머지만 고칠지 묻는다
+		var notWritten = notAppliedItems();
+		var missed = notWritten.filter(function (line) { return line.indexOf(LATER_MARK) !== 0; });
+		var later = notWritten.filter(function (line) { return line.indexOf(LATER_MARK) === 0; });
 		notes = notes.filter(function (name) { return linesOf(name).length; });
 		if (item) {
 			// 따로 그린 것은 빼고, 문제가 아닌 것은 접어 둔다. '맞지 않음'이 있는 검토 결과는 경고로 남긴다
@@ -570,7 +574,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			notes = notes.filter(function (name) {
 				// 이번에 검토하지 못했으면 남아 있는 것은 지난 회차의 검토다
 				return !(name === TRACE_NOTE && stateOf("reviewError")) && [ITEM_NOTE, PROGRESS_NOTE, AGAIN_NOTE, CHANGED_NOTE].indexOf(name) < 0 && quiet.indexOf(name) < 0
-					&& !(missed.length && name === "개발이 반영하지 않은 지시");
+					&& !(notWritten.length && name === "개발이 반영하지 않은 지시");
 			});
 			if (quiet.length) {
 				folded = quiet;
@@ -601,12 +605,18 @@ document.addEventListener("DOMContentLoaded", function () {
 				el("ul", {}, deletions.map(function (path) { return el("li", { text: path }); }))]));
 		}
 		if (missed.length) {
-			check.unshift(el("div", { "class": "sm-warn", role: "alert" }, [el("strong", { text: "지난번 요청 가운데 AI가 문서에 다 넣지 못한 것이 있습니다" }),
-				el("p", { "class": "sm-muted", text: "그 뒤의 자동 검사가 일부를 채웠을 수 있습니다. 문서에 이미 있으면 그냥 두고, 없으면 [의견에 넣기]를 눌러 고치는 결정과 함께 보내 주세요." }),
+			check.unshift(el("div", { "class": "sm-warn", role: "alert" }, [el("strong", { text: "보내신 의견 가운데 이번 문서에 넣지 않은 것이 있습니다. 고칠지 정해 주세요" }),
+				el("p", { "class": "sm-muted", text: "적힌 이유가 맞으면 그냥 두셔도 됩니다. 이번에 고쳐야 하면 [의견에 넣기]를 누르고, 아래에서 고치는 결정을 골라 보내 주세요. 고쳐야 하는지 모르겠으면 [도우미에게 묻기]를 누르세요." }),
 				el("ul", {}, missed.map(function (line) {
 					return el("li", { "class": "sm-pre" }, [line, editable ? el("div", { "class": "sm-row" }, [
 						button("의견에 넣기", function () { addToComment("지난번에 반영하지 못한 것입니다. 이번에 고쳐 주세요: " + line); }, "link"),
 						button("도우미에게 묻기", function () { DstoneSmAssist.ask("지난번에 문서를 고친 AI가 다 하지 못했다고 남긴 말입니다. 지금 문서에 이미 들어 있는지 확인하고, 빠진 것이 있으면 고칠 제안을 주세요.\n" + line); }, "link")]) : null]);
+				}))]));
+		}
+		if (later.length) {
+			check.push(el("details", { "class": "sm-review-more" }, [el("summary", { text: "보내신 의견 가운데 다음 단계에서 반영할 것 " + later.length + "건 (지금 하실 일은 없습니다)" }),
+				el("ul", { "class": "sm-check-list" }, later.map(function (line) {
+					return el("li", {}, [el("span", { "class": "sm-pre", text: line.slice(LATER_MARK.length).trim() })]);
 				}))]));
 		}
 		var referred = referredOpinions(pending);
@@ -1271,7 +1281,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			if (section) {
 				section[1].split(/\n(?=\s*[-*]\s)/).forEach(add);   // 항목마다 따로 의견에 넣을 수 있게 나눕니다
 			}
-			var listed = /"notApplied"\s*:\s*(\[[^\]]*\])/.exec(output);
+			// 글 안에 ]가 있어도 끊기지 않게 따옴표 단위로 읽는다
+			var listed = /"notApplied"\s*:\s*(\[(?:\s*"(?:[^"\\]|\\.)*"\s*,?)*\s*\])/.exec(output);
 			if (listed) {
 				try {
 					JSON.parse(listed[1]).forEach(function (one) { add(typeof one === "string" ? one : JSON.stringify(one)); });

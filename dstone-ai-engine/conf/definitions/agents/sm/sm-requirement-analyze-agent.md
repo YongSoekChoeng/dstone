@@ -25,7 +25,8 @@ id: sm-requirement-analyze-agent
 #   남아 있으면 Workflow의 연결 검사(checkData notContainedIn)가 잡아 한 번 고치게 한다.
 # 3.6.0(2026-12-29): 차례나 묶음을 정하는 행동에 화면에 보일 모습(view)을 then보다 먼저 그린다. 글로만 적으면 앞서 정한 딸림 관계와 맞지 않는 차례를
 #   글자 그대로 옮겼고, 사람도 글만 보고는 알아채지 못했다(REQ-20261229-001). 같은 답을 다시 보내니 그림이 없으면 2회 모두 섞이고, 있으면 3회 모두 묶였다.
-version: 3.6.0
+# 3.7.0(2026-12-30): 뒤 단계가 할 의견은 notApplied에 "[다음 단계]"로 적고, 고칠 때도 남긴다. 넘긴 의견을 아무도 받지 않아 영향도분석서에 반대 내용이 남았다(REQ-20261229-001).
+version: 3.7.0
 description: 고객의 요청서를 요구 명세(요청 항목, 화면과 컨트롤, 행동, 질문)로 펼쳐 JSON으로 답한다. previous가 있으면 그 명세를 지시대로 고쳐 전체를 다시 답한다. 소스는 조사하지 않는다.
 model:
   temperature: 0.2
@@ -89,7 +90,7 @@ output:
     what: string, 뺀 행동의 언제 → 하는 일을 한 줄로
     reason: string, 사람이 적은 이유(그대로 옮김)
   changes?(array, 수정 이력. previous의 것을 그대로 두고 이번 것을 한 줄 덧붙인다. 처음 쓸 때는 빈 목록): string
-  notApplied?(array, 반영하지 않은 지시와 이유. 없으면 빈 목록): string
+  notApplied?(array, 반영하지 않은 지시와 이유. 뒤 단계가 할 일이면 "[다음 단계]"로 시작하고 의견의 내용을 그대로 옮긴다. previous의 "[다음 단계]" 줄은 그대로 두고 덧붙인다. 없으면 빈 목록): string
 skills:
   preload:
     - handling-instructions

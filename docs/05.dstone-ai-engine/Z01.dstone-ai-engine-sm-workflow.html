@@ -222,7 +222,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 <div class="page">
 <header class="top">
   <h1>sm-workflow 개발자 가이드</h1>
-  <span class="meta">정의 <code style="background:#374151;color:#e5e7eb">sm-workflow.yml</code> version 6.1.0 · step 115개 · TOOL 90(분기 18 포함) · AGENT 17 · SUPERVISOR 1 · APPROVAL 7 · 구간 11개</span>
+  <span class="meta">정의 <code style="background:#374151;color:#e5e7eb">sm-workflow.yml</code> version 6.1.1 · step 115개 · TOOL 90(분기 18 포함) · AGENT 17 · SUPERVISOR 1 · APPROVAL 7 · 구간 11개</span>
   <nav class="tabs">
     <button data-tab="t1" class="on">한눈에 보기</button>
     <button data-tab="t2">step 지도·상세</button>
@@ -239,7 +239,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 <div class="box">
   <h2>sm-workflow는 무엇을 하나</h2>
 <p>운영 요청서 한 장(<code>00.request.md</code>)을 받아 <b>요구 명세 → 영향도 → 설계 → 개발과 검토 → 개발자의 확인</b>까지 이어 가는 SM(운영 유지보수) 업무 Workflow다. 고비마다 사람이 결정하고, 나머지는 엔진·Agent·Tool이 한다. 기본 결정은 <b>영향도 승인, 설계 승인, 확인하고 완료</b> 셋이다. 명세 리뷰가 불통과일 때, 개발 DB에 DDL이 없을 때, 개발자가 설계 수정을 요청했을 때는 결정이 더해진다. 화면을 실제로 돌려 보는 일은 개발자가 자기 PC에서 한다.</p>
-  <p class="note">정의 파일: <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>(구간 상자는 <code>sm-workflow.layout.json</code>) · 엔진 전체: <a href="12.definition-api-operations.html">12 정의 파일·API·운영</a>. 이 페이지의 step 카드, 표, 버전은 정의 파일 6.1.0 기준으로 생성한 것이다.</p>
+  <p class="note">정의 파일: <code>dstone-ai-engine/conf/definitions/workflows/sm/sm-workflow.yml</code>(구간 상자는 <code>sm-workflow.layout.json</code>) · 엔진 전체: <a href="12.definition-api-operations.html">12 정의 파일·API·운영</a>. 이 페이지의 step 카드, 표, 버전은 정의 파일 6.1.1 기준으로 생성한 것이다.</p>
 </div>
 <div class="box">
   <h2>구간 11개와 맡은 역할</h2>
@@ -326,7 +326,7 @@ nav.side li.on>a{background:#1f5fbf;color:#fff}
 </div>
 <div class="box">
   <h2>버전 이력(요약)</h2>
-<p>큰 갈림만 적는다. 바뀐 이유와 측정은 <code>.claude/docs/ai-engine-sm-workflow-history.md</code>에 있다.</p><table class="grid"><tr><th>버전</th><th>바뀐 것</th></tr><tr><td>3.13.0</td><td>요청하지 않은 동작 변화 확인(10 구간) 추가</td></tr><tr><td>4.0.0 ~ 4.3.0</td><td>시나리오 따라가 보기(05 구간). '요청한 결과' 관점 추가</td></tr><tr><td>4.4.0</td><td>결정 필요 사항을 항목(<code>decisions.json</code>)으로 관리</td></tr><tr><td>4.12.0 ~ 4.18.0</td><td>순서표 줄의 준비/확인, PASS 판정 다시 보기, 행동별·나머지 호출, <code>dbWrite</code>와 기록·재생, '회귀만' 후보의 구조화</td></tr><tr><td>4.19.0 ~ 4.20.0</td><td>구간을 역할별 16개로 재편, 동작 변화 확인을 뒤에서 돌림</td></tr><tr><td>4.21.0</td><td>승인의 [중지]가 실행을 실패가 아니라 종료(<code>STOP</code>, 상태 <code>CANCELLED</code>)로 끝냄</td></tr><tr><td>4.22.0</td><td>검증 결과 원본·문서(<code>05.verification.*</code>)</td></tr><tr><td>4.23.0 ~ 4.26.0</td><td>태스크아이템 → 설계·DDL → 영향도를 차례로 원본(JSON)과 그린 문서로 나눔</td></tr><tr><td>4.27.0 ~ 4.29.0</td><td>사람이 읽는 칸과 코드·DB 칸을 나눔, 순서표 원본화와 도우미 [반영], 시험 데이터를 이름으로 부름</td></tr><tr><td>4.30.0 ~ 4.31.0</td><td>크기 확인은 설계 원본을 본다. 기본안 없는 결정은 자동 확정하지 않음, DDL INSERT의 필수 칸 확인</td></tr><tr><td>4.32.0</td><td>설계 단계는 결정을 스스로 닫지 않음(<code>allowClose: false</code>), 기본안은 원장의 <code>default</code> 칸, 되감기에서 구간 안 승인 의견 제외</td></tr><tr><td>4.33.0</td><td>순서표 줄에 행동 여러 개, 글 속 줄 id를 번호로, <code>dbCheck</code> 필수, 행 수를 막지 않은 집계 거절</td></tr><tr><td>5.0.0</td><td>개발 아이템을 하나씩 개발하고 개발자가 로컬에서 확인하는 흐름으로 바꿈. 테스트 서버 확인은 개발완료 승인에서 고르는 선택 기능. 자동 수정과 보류·재개발 전용 step을 뺌(209개 → 178개)</td></tr><tr><td>6.0.0</td><td>설계는 틀만 쓰고 개발은 한 번에 한다. 화면 확인은 개발자의 PC에서 한다. 테스트 서버 확인 구간과 전체 점검 구간을 뺌(181개 → 111개). 규칙마다 무엇을 보고 정하는지 설계자가 확인하고, 개발자가 직접 고친 줄과 확인한 것을 설계 수정 뒤에도 지킴(115개)</td></tr><tr><td>6.1.0</td><td>차례나 묶음을 정하는 행동에 화면에 보이는 모습(<code>view</code>)을 그려 승인 화면에 보인다. 도우미는 정할 것을 수정 제안으로 낸다</td></tr></table>
+<p>큰 갈림만 적는다. 바뀐 이유와 측정은 <code>.claude/docs/ai-engine-sm-workflow-history.md</code>에 있다.</p><table class="grid"><tr><th>버전</th><th>바뀐 것</th></tr><tr><td>3.13.0</td><td>요청하지 않은 동작 변화 확인(10 구간) 추가</td></tr><tr><td>4.0.0 ~ 4.3.0</td><td>시나리오 따라가 보기(05 구간). '요청한 결과' 관점 추가</td></tr><tr><td>4.4.0</td><td>결정 필요 사항을 항목(<code>decisions.json</code>)으로 관리</td></tr><tr><td>4.12.0 ~ 4.18.0</td><td>순서표 줄의 준비/확인, PASS 판정 다시 보기, 행동별·나머지 호출, <code>dbWrite</code>와 기록·재생, '회귀만' 후보의 구조화</td></tr><tr><td>4.19.0 ~ 4.20.0</td><td>구간을 역할별 16개로 재편, 동작 변화 확인을 뒤에서 돌림</td></tr><tr><td>4.21.0</td><td>승인의 [중지]가 실행을 실패가 아니라 종료(<code>STOP</code>, 상태 <code>CANCELLED</code>)로 끝냄</td></tr><tr><td>4.22.0</td><td>검증 결과 원본·문서(<code>05.verification.*</code>)</td></tr><tr><td>4.23.0 ~ 4.26.0</td><td>태스크아이템 → 설계·DDL → 영향도를 차례로 원본(JSON)과 그린 문서로 나눔</td></tr><tr><td>4.27.0 ~ 4.29.0</td><td>사람이 읽는 칸과 코드·DB 칸을 나눔, 순서표 원본화와 도우미 [반영], 시험 데이터를 이름으로 부름</td></tr><tr><td>4.30.0 ~ 4.31.0</td><td>크기 확인은 설계 원본을 본다. 기본안 없는 결정은 자동 확정하지 않음, DDL INSERT의 필수 칸 확인</td></tr><tr><td>4.32.0</td><td>설계 단계는 결정을 스스로 닫지 않음(<code>allowClose: false</code>), 기본안은 원장의 <code>default</code> 칸, 되감기에서 구간 안 승인 의견 제외</td></tr><tr><td>4.33.0</td><td>순서표 줄에 행동 여러 개, 글 속 줄 id를 번호로, <code>dbCheck</code> 필수, 행 수를 막지 않은 집계 거절</td></tr><tr><td>5.0.0</td><td>개발 아이템을 하나씩 개발하고 개발자가 로컬에서 확인하는 흐름으로 바꿈. 테스트 서버 확인은 개발완료 승인에서 고르는 선택 기능. 자동 수정과 보류·재개발 전용 step을 뺌(209개 → 178개)</td></tr><tr><td>6.0.0</td><td>설계는 틀만 쓰고 개발은 한 번에 한다. 화면 확인은 개발자의 PC에서 한다. 테스트 서버 확인 구간과 전체 점검 구간을 뺌(181개 → 111개). 규칙마다 무엇을 보고 정하는지 설계자가 확인하고, 개발자가 직접 고친 줄과 확인한 것을 설계 수정 뒤에도 지킴(115개)</td></tr><tr><td>6.1.0</td><td>차례나 묶음을 정하는 행동에 화면에 보이는 모습(<code>view</code>)을 그려 승인 화면에 보인다. 도우미는 정할 것을 수정 제안으로 낸다</td></tr><tr><td>6.1.1</td><td>뒤 단계로 넘긴 의견을 요구사항분석서에 적어 뒤 단계가 지시로 받는다. 승인 화면은 이런 의견을 단추 없이 접어 둔다</td></tr></table>
 </div>
 </main>
 
