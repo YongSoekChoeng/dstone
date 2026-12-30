@@ -120,7 +120,8 @@ def overview(c):
             ('5.0.0', '개발 아이템을 하나씩 개발하고 개발자가 로컬에서 확인하는 흐름으로 바꿈. 테스트 서버 확인은 개발완료 승인에서 고르는 선택 기능. 자동 수정과 보류·재개발 전용 step을 뺌(209개 → 178개)'),
             ('6.0.0', '설계는 틀만 쓰고 개발은 한 번에 한다. 화면 확인은 개발자의 PC에서 한다. 테스트 서버 확인 구간과 전체 점검 구간을 뺌(181개 → 111개). 규칙마다 무엇을 보고 정하는지 설계자가 확인하고, 개발자가 직접 고친 줄과 확인한 것을 설계 수정 뒤에도 지킴(115개)'),
             ('6.1.0', '차례나 묶음을 정하는 행동에 화면에 보이는 모습(`view`)을 그려 승인 화면에 보인다. 도우미는 정할 것을 수정 제안으로 낸다'),
-            ('6.1.1', '뒤 단계로 넘긴 의견을 요구사항분석서에 적어 뒤 단계가 지시로 받는다. 승인 화면은 이런 의견을 단추 없이 접어 둔다')]
+            ('6.1.1', '뒤 단계로 넘긴 의견을 요구사항분석서에 적어 뒤 단계가 지시로 받는다. 승인 화면은 이런 의견을 단추 없이 접어 둔다'),
+            ('6.2.0', '나중에 정한 것이 최종. 요청서가 그대로면 검토한 명세를 다시 맞추지 않고, 앞선 실행에서 사람이 정한 것을 새 실행에 넘긴다(118개)')]
     out.append(_box('버전 이력(요약)', '<p>큰 갈림만 적는다. 바뀐 이유와 측정은 <code>.claude/docs/ai-engine-sm-workflow-history.md</code>에 있다.</p><table class="grid"><tr><th>버전</th><th>바뀐 것</th></tr>%s</table>' % ''.join('<tr><td>%s</td><td>%s</td></tr>' % (a, md(b)) for a, b in hist)))
     out.append('</main>\n\n')
     return ''.join(out)
@@ -252,8 +253,8 @@ def scenario_tab(c):
     t = re.sub(r'<a class="chip k-\w+" href="#(step\d+)"[^>]*>.*?</a>', lambda m: chip(m.group(1)), t, flags=re.S)
     # 구간마다 지나는 정상 흐름(지금 연결선 기준)
     paths = [
-        'step01 step02 step120 step59 step80 step85 step95 step84',
-        'step88 step89 step125 step92 step93 step94 step04 step05',
+        'step01 step02 step120 step59 step80 step85 step95 step287 step288 step84',
+        'step88 step289 step89 step125 step92 step93 step94 step04 step05',
         'step07 step111 step219 step220 step224 step225 step221 step78 step79 step222 step98 step104 step133 step223 step146 step157 step147 step140 step141 step142 step143 step145',
         'step99 step165 step100 step166 step101 step167 step168 step226 step158 step227 step102 step103 step09 step160 step229',
         'step10 step49 step11 step16 step279 step280 step12 step113 step201 step202 step230 step231 step50 step237 step206',

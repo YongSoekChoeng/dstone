@@ -89,12 +89,4 @@ class PlanCheckTest {
 		assertEquals(null, SmAssistService.openOpinionOf(List.of(check, clean), Map.of("a.md", "1")));
 		assertEquals(null, SmAssistService.openOpinionOf(List.of(), Map.of()));
 	}
-
-	@Test
-	void keepsOnlyWhatThePersonDecidedWhileFixing() {
-		String text = SmAssistService.decidedText(List.of(Map.of("decision", "통과", "comment", "리뷰의 말"), Map.of("decision", "고치기", "comment", " 이렇게 한다 "),
-			Map.of("decision", "고치기", "comment", "")), java.util.Set.of("고치기"));
-		assertEquals("\n[고치기]\n이렇게 한다\n", text);
-		assertEquals("", SmAssistService.decidedText(null, java.util.Set.of("고치기")));
-	}
 }

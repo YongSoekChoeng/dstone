@@ -164,7 +164,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 			.contains("목록이 보인다").contains("[Skill: spec-checklist]");
 
 		// 원본 JSON을 저장하고, ID 연결을 검사하고(문제 없음), 사람이 읽을 문서를 그린다.
-		for (String stepId : List.of("step88", "step89", "step125", "step92", "step93", "step94")) {
+		for (String stepId : List.of("step88", "step289", "step89", "step125", "step92", "step93", "step94")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -205,12 +205,13 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.decide("요구사항분석서 수정", "- Q-01 (B-02) 빈 줄 클릭을 막을까요?\n  ==>> 해당 없음(B-02): 이 경우는 이 시스템에서 일어나지 않습니다. B-02을(를) 요구 명세에서 빼 주세요. 이유: 목록에 빈 줄이 없음");
 		flow.step("step39");
 		flow.step("step88");
+		flow.step("step289");
 		flow.step("step89");
 
 		// 연결 검사가 남은 B-02를 잡아 같은 step 안의 fix가 한 번 고친다
 		assertThat(flow.currentStepId()).isEqualTo("step88");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("사람이 해당 없음으로 답한 행동이 아직 behaviors에 있습니다").contains("notApplicable에 옮기세요: B-02");
-		for (String stepId : List.of("step88", "step89", "step125", "step92")) {
+		for (String stepId : List.of("step88", "step289", "step89", "step125", "step92")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -230,14 +231,14 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step88");
 		flow.put("spec", this.json(broken));
 		// step89가 끊긴 것을 찾으면 같은 step 안의 fix가 한 번 고치고, recheck(step88)로 돌아가 다시 본다(sm-workflow 3.11.0)
-		for (String stepId : List.of("step88", "step89")) {
+		for (String stepId : List.of("step88", "step289", "step89")) {
 			flow.step(stepId);
 		}
 		assertThat(flow.currentStepId()).isEqualTo("step88");
 		String prompt = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
 		assertThat(prompt).contains("행동의 req가 요청 항목에 없습니다: R-09");
 		// 고친 답도 그대로 끊겨 있으면, 같은 결정 안에서는 다시 부르지 않고 문서를 그리러 간다.
-		for (String stepId : List.of("step88", "step89")) {
+		for (String stepId : List.of("step88", "step289", "step89")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -262,6 +263,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step88");
 		flow.put("spec", this.json(broken));
 		flow.step("step88");
+		flow.step("step289");
 		flow.step("step89");
 		// step89의 fix가 걸린 것을 받아 한 번 고치고, 저장(step88)부터 다시 본다
 		assertThat(flow.currentStepId()).isEqualTo("step88");
@@ -269,6 +271,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 			.contains("예시(examples)가 없는 규칙 행동입니다").contains("B-03")
 			.contains("인용(quote)이 요청서와 사람의 결정에 그대로 없습니다").contains("B-01 \\\"사진 게시판\\\"");
 		flow.step("step88");
+		flow.step("step289");
 		flow.step("step89");
 		assertThat(flow.currentStepId()).isEqualTo("step125");
 		flow.step("step125");
@@ -295,10 +298,12 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step88");
 		flow.put("spec", this.json(broken));
 		flow.step("step88");
+		flow.step("step289");
 		flow.step("step89");
 		assertThat(flow.currentStepId()).isEqualTo("step88");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("기본안을 따르는 행동이 없는 질문입니다").contains("Q-01");
 		flow.step("step88");
+		flow.step("step289");
 		flow.step("step89");
 		assertThat(flow.currentStepId()).isEqualTo("step125");
 		flow.step("step125");
@@ -311,6 +316,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		Path carry = Files.createDirectories(this.workDir.resolve("carry-over"));
 		Files.writeString(carry.resolve("01.customer_requirement.json"), SPEC.replace("이미지 게시판", "대고객용 회원가입"), StandardCharsets.UTF_8);
+		Files.writeString(carry.resolve("earlier-decisions.md"), "[2026-12-30 16:00 고치기]\n나중에 정한 것", StandardCharsets.UTF_8);
 		Files.writeString(carry.resolve("02.impact.json"), SmImpactSample.json(SmImpactSample.empty()), StandardCharsets.UTF_8);
 		// 영향도분석서의 기준 사본은 같은 실행의 것을 함께 이어받는다
 		Files.createDirectories(carry.resolve("02.impact.basis"));
@@ -320,7 +326,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 
 		WorkflowStepper flow = this.atStep("step80");
 		flow.put("projectId", "myApp");
-		for (String stepId : List.of("step80", "step85", "step95", "step84")) {
+		for (String stepId : List.of("step80", "step85", "step95", "step287", "step288", "step84")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -328,11 +334,38 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
 		assertThat(flow.currentStepId()).isEqualTo("step88");
 		// 이어받은 명세를 previous로 넘긴다.
-		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("대고객용 회원가입").contains("앞선 실행에서 검토하며 바로잡은 요구 명세");
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("대고객용 회원가입").contains("앞선 실행에서 검토하며 바로잡은 요구 명세")
+			.contains("[2026-12-30 16:00 고치기]");
 		flow.step("step88");
 		assertThat(Files.readString(folder.resolve("01.customer_requirement.json"), StandardCharsets.UTF_8)).contains("이어받기: 반영 - 없음");
 		assertThat(folder.resolve("02.impact.json")).exists();
 		assertThat(Files.readString(folder.resolve("02.impact.basis/01.customer_requirement.md"), StandardCharsets.UTF_8)).isEqualTo("# 요구사항 BASIS");
+	}
+
+	@Test
+	void 요청서가_그대로면_검토한_명세를_다시_맞추지_않는다() throws IOException {
+		Path carry = Files.createDirectories(this.workDir.resolve("carry-over/01.customer_requirement.basis")).getParent();
+		Files.writeString(carry.resolve("01.customer_requirement.json"), SPEC, StandardCharsets.UTF_8);
+		Files.writeString(carry.resolve("earlier-decisions.md"), "[2026-12-30 16:00 고치기]\n나중에 정한 것", StandardCharsets.UTF_8);
+		Path request = this.workDir.resolve("00.request.md");
+		Files.writeString(request, "- **질문**: 차례는?\n- **답**: 네\n", StandardCharsets.UTF_8);
+		Files.copy(request, carry.resolve("01.customer_requirement.basis/00.request.md"));
+
+		WorkflowStepper flow = this.atStep("step80");
+		flow.put("projectId", "myApp");
+		for (String stepId : List.of("step80", "step85", "step95", "step287", "step288")) {
+			assertThat(flow.currentStepId()).isEqualTo(stepId);
+			flow.step(stepId);
+		}
+		assertThat(flow.currentStepId()).isEqualTo("step125");
+		assertThat(Files.readString(this.workDir.resolve(NOW).resolve("01.customer_requirement.json"), StandardCharsets.UTF_8)).isEqualTo(SPEC);
+
+		// 달라졌으면 맞추러 가고, 무엇이 달라졌는지 함께 넘긴다. 달라지지 않은 예전 답은 넘기지 않는다
+		Files.writeString(request, "- **질문**: 차례는?\n- **답**: 네\n- 제목은 30자까지\n", StandardCharsets.UTF_8);
+		flow = this.atStep("step288");
+		flow.step("step288");
+		assertThat(flow.currentStepId()).isEqualTo("step84");
+		assertThat(flow.execution().context().toString()).contains("제목은 30자까지");
 	}
 
 	@Test
@@ -348,7 +381,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		flow.put("spec", this.json(SPEC));
 		flow.step("step06");
 		flow.decide("요구사항분석서 수정", "회원은 외부 고객입니다");
-		for (String stepId : List.of("step39", "step88", "step89", "step125", "step92", "step93", "step94", "step04", "step05")) {
+		for (String stepId : List.of("step39", "step88", "step289", "step89", "step125", "step92", "step93", "step94", "step04", "step05")) {
 			assertThat(flow.currentStepId()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -371,7 +404,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		Map<String, Object> context = WorkFlowContext.create(this.workDir.toString(), WORKFLOW_ID, "test");
 		for (String stepId : List.of("step03", "step08", "step12", "step17", "step25", "step26", "step27", "step39", "step84", "step89.fix")) {
 			String with = String.valueOf(this.withOf(stepId));
-			assertThat(with).as(stepId).contains("${arrival").contains("history=${decisions");
+			assertThat(with).as(stepId).contains("${arrival").contains("history=").contains("${decisions");
 		}
 		assertThat(context).doesNotContainKey(Constants.WorkFlow.Context.DECISIONS);
 	}

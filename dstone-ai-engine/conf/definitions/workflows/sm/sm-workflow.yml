@@ -14,7 +14,7 @@
 # 설계 근거: .claude/docs/ai-engine-oneshot-dev-plan.md, 지난 변경 이력: .claude/docs/ai-engine-sm-workflow-history.md
 ################################################################################################################
 id: sm-workflow
-version: 6.1.1
+version: 6.2.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -89,6 +89,7 @@ steps:
       toDir: ${input}/${state.now}
       files:
         - 01.customer_requirement.json
+        - 01.customer_requirement.basis/00.request.md
         - 02.impact.json
         - decisions.json
         - 02.impact.basis/01.customer_requirement.md
@@ -114,25 +115,55 @@ steps:
     with:
       filePath: ${input}/${state.now}/01.customer_requirement.json
     save: spec
-    next: step84
+    next: step287
     onFailure: step03
 
+  - id: step287
+    name: 02-4-앞선 실행에서 사람이 정한 것 읽기
+    type: TOOL
+    tool: readFile
+    with:
+      fileFullPath: ${input}/carry-over/earlier-decisions.md
+    save: earlierDecisions
+    next: step288
+    onFailure: step288
+
+  # 요청서가 그대로면 검토를 마친 명세가 최종이다. AI가 다시 맞추지 않는다.
+  # 다시 맞췄더니 요청서에 남은 예전 답이, 그 뒤에 사람이 정한 것을 덮어썼다(REQ-20261230-001)
+  - id: step288
+    name: 02-5-명세를 쓴 뒤 요청서가 바뀌었는지
+    type: TOOL
+    tool: diffFiles
+    with:
+      pairs:
+        - label: 요청서
+          before: ${input}/${state.now}/01.customer_requirement.basis/00.request.md
+          after: ${input}/00.request.md
+    save: requestDiff
+    routes:
+      same: step125
+      changed: step84
+      unknown: step84
+    onFailure: step84
+
   - id: step84
-    name: 02-4-이어받은 요구 명세 맞춤
+    name: 02-6-이어받은 요구 명세 맞춤
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
       request: ${state.request}
       previous: ${state.spec}
       instruction: |-
-        앞선 실행에서 검토하며 바로잡은 요구 명세(previous)를 이어받았다. request의 지금 내용에 맞춘다.
-        요청서에서 새로 생겼거나 달라진 것만 반영하고, 나머지는 그대로 둔다.
-        수정 이력(changes)에 남은 검토 결정으로 고친 내용은 요청서에 다시 적혀 있지 않아도 유지한다.
-        맞출 것이 없으면 수정 이력에 한 줄만 남긴다.
+        앞선 실행에서 검토하며 바로잡은 요구 명세(previous)를 이어받았다. 그 뒤 요청서에서 달라진 것만 반영하고 나머지는 그대로 둔다. 맞출 것이 없으면 수정 이력에 한 줄만 남긴다.
+        요청서에서 달라진 것(그때 → 지금. 비어 있으면 무엇이 달라졌는지 모르는 것이라 요청서와 previous를 견준다):
+        ${state.requestDiff.items:}
+        달라진 것에 없는 요청서의 말(예전 질문의 답 포함)은 previous에 이미 반영했다. history의 결정은 그 뒤에 사람이 정한 것이므로, 둘이 다르면 history대로 된 previous를 그대로 둔다.
         요청서의 '추가 확인'에서 [Q-01]처럼 질문 번호가 붙은 질문은 previous의 그 질문을 현업에게 물은 것이다. 한 질문에 번호가 여럿이면 답에서 번호마다 해당하는 부분을 찾는다. 답이 있으면 사람이 그 질문에 답한 것으로 반영한다.
         아래는 이 일로 오게 한 결정이다. 의견이 있으면 함께 반영한다.
         ${arrival:}
-      history: ${decisions:}
+      history: |-
+        ${state.earlierDecisions:}
+        ${decisions:}
     save: spec
     next: step88
 
@@ -144,7 +175,9 @@ steps:
     with:
       request: ${state.request}
       instruction: ${arrival:}
-      history: ${decisions:}
+      history: |-
+        ${state.earlierDecisions:}
+        ${decisions:}
     save: spec
     next: step88
 
@@ -155,11 +188,23 @@ steps:
     with:
       filePath: ${input}/${state.now}/01.customer_requirement.json
       data: ${state.spec}
-    next: step89
+    next: step289
     onFailure: FAIL
 
+  - id: step289
+    name: 03-3-명세의 기준 요청서 남기기
+    type: TOOL
+    tool: copyFiles
+    with:
+      fromDir: ${input}
+      toDir: ${input}/${state.now}/01.customer_requirement.basis
+      files:
+        - 00.request.md
+    next: step89
+    onFailure: step89
+
   - id: step89
-    name: 03-3-요구 명세 연결 검사
+    name: 03-4-요구 명세 연결 검사
     type: TOOL
     tool: checkData
     with:
@@ -221,6 +266,7 @@ steps:
           field: quote
           inText:
             - ${state.request}
+            - ${state.earlierDecisions:}
             - ${decisions:}
             - ${state.spec.changes:}
           label: id
@@ -256,6 +302,7 @@ steps:
           field: text
           inText:
             - ${state.request}
+            - ${state.earlierDecisions:}
             - ${decisions:}
             - ${state.spec.changes:}
           label: id
@@ -271,7 +318,9 @@ steps:
         previous: ${state.spec}
         check_problems: ${state.specCheck.feedback}
         instruction: ${arrival:}
-        history: ${decisions:}
+        history: |-
+          ${state.earlierDecisions:}
+          ${decisions:}
       max: 1
       scope: ${decisions:}
       save: spec
@@ -279,7 +328,7 @@ steps:
       recheck: step88
 
   - id: step125
-    name: 03-4-규칙 행동의 데이터 범위 확인
+    name: 03-5-규칙 행동의 데이터 범위 확인
     type: AGENT
     agent: sm-data-scope-agent
     with:
@@ -287,14 +336,16 @@ steps:
       source_dir: ${state.projectRevision.sourceRoot:}
       behaviors: ${state.spec.behaviors}
       questions: ${state.spec.questions:}
-      history: ${decisions:}
+      history: |-
+        ${state.earlierDecisions:}
+        ${decisions:}
     save: dataScope
     saveError: dataScopeError
     next: step92
     onFailure: step92
 
   - id: step92
-    name: 03-5-요구 명세 문서 그리기
+    name: 03-6-요구 명세 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -449,7 +500,7 @@ steps:
     onFailure: FAIL
 
   - id: step93
-    name: 03-6-승인에 보일 함축·추정 행동 고르기
+    name: 03-7-승인에 보일 함축·추정 행동 고르기
     type: TOOL
     tool: filterList
     with:
@@ -461,7 +512,7 @@ steps:
     onFailure: step04
 
   - id: step94
-    name: 03-7-승인에 보일 명세 요약 그리기
+    name: 03-8-승인에 보일 명세 요약 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -484,7 +535,7 @@ steps:
     onFailure: step04
 
   - id: step04
-    name: 03-8-요구 명세 문서 읽기
+    name: 03-9-요구 명세 문서 읽기
     type: TOOL
     tool: readFile
     with:
@@ -495,19 +546,21 @@ steps:
     onFailure: FAIL
 
   - id: step05
-    name: 03-9-고객요청사항 분석 리뷰
+    name: 03-10-고객요청사항 분석 리뷰
     type: SUPERVISOR
     agent: sm-requirement-analyze-reviewer-agent
     with:
       request: ${state.request}
       requirement: ${state.requirement}
-      history: ${decisions:}
+      history: |-
+        ${state.earlierDecisions:}
+        ${decisions:}
     save: review
     next: step07
     onFailure: step06
 
   - id: step06
-    name: 03-10-리뷰 불통과 처리 결정
+    name: 03-11-리뷰 불통과 처리 결정
     type: APPROVAL
     approval:
       approverRole: ARCHITECT
@@ -529,7 +582,7 @@ steps:
       중지: STOP
 
   - id: step39
-    name: 03-11-리뷰 지적에 따른 요구 명세 수정
+    name: 03-12-리뷰 지적에 따른 요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
@@ -540,19 +593,23 @@ steps:
 
         리뷰어의 지적(이번 의견이나 history의 앞선 사람의 결정과 어긋나면 사람의 결정을 따른다. 사람의 결정끼리 어긋나면 나중 것을 따른다):
         ${state.review.reason:}
-      history: ${decisions:}
+      history: |-
+        ${state.earlierDecisions:}
+        ${decisions:}
     save: spec
     next: step88
 
   - id: step27
-    name: 03-12-요구 명세 수정
+    name: 03-13-요구 명세 수정
     type: AGENT
     agent: sm-requirement-analyze-agent
     with:
       request: ${state.request}
       previous: ${state.spec}
       instruction: ${arrival}
-      history: ${decisions:}
+      history: |-
+        ${state.earlierDecisions:}
+        ${decisions:}
     save: spec
     next: step88
 
@@ -3142,6 +3199,8 @@ state:
   devChanges: 이번 개발이 바꾼 파일(step66, fileChanges 결과)
   earlierItems: 이번에 바뀐 파일을 함께 쓰는 끝난 아이템과, 따라가 볼 파일(step277, touchedItems 결과)
   request: 고객 요청서 내용
+  earlierDecisions: 앞선 실행에서 사람이 문서를 고치며 정한 것(step287. 이어받지 않았으면 빈 값). 이번 실행의 결정보다 먼저이고 요청서의 답보다 나중이다
+  requestDiff: 명세를 쓸 때의 요청서(01.customer_requirement.basis/)와 지금 요청서의 차이(step288, diffFiles의 답 {route, items, …}). route가 same이면 명세를 다시 맞추지 않는다
   requirement: 요구 명세 문서(01.customer_requirement.md, step92가 spec에서 그린 것) 내용
   spec: 요구 명세 원본(01.customer_requirement.json. 요청 항목 requests, 화면 screens, 행동 behaviors, 질문 questions, 해당 없음으로 뺀 행동 notApplicable, 수정 이력 changes). sm-requirement-analyze-agent의 답
   specCheck: 요구 명세의 ID 연결 검사(step89, checkData 결과 {ok, problems, text, feedback})

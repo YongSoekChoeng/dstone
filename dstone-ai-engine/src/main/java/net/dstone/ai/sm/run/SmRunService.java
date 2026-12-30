@@ -10,6 +10,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,10 +22,12 @@ import org.springframework.web.server.ResponseStatusException;
 import net.dstone.ai.sm.security.SmAccessPolicy;
 import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.api.service.WorkFlowExecutionService;
+import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
 import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.common.expression.ContextResolver;
+import net.dstone.ai.common.expression.DecisionText;
 import net.dstone.ai.common.registry.WorkFlowRegistry;
 import net.dstone.ai.runtime.definitionset.DefinitionSets;
 import net.dstone.ai.common.security.ApiKeyAuthFilter;
@@ -64,6 +67,8 @@ public class SmRunService extends BaseObject {
 
 	/** 요청 폴더 아래, 다음 실행에 넘길 문서를 두는 폴더. sm-workflow가 읽는 이름입니다. */
 	private static final String CARRY_OVER_FOLDER = "carry-over";
+	/** 그 폴더에 함께 두는, 앞선 실행에서 사람이 정한 것. sm-workflow가 읽는 이름입니다. */
+	private static final String EARLIER_DECISIONS = "earlier-decisions.md";
 
 	@Autowired
 	private SmStore store;
@@ -248,6 +253,8 @@ public class SmRunService extends BaseObject {
 	 * 문서마다 그 문서가 있는 가장 최근 실행의 것을 고릅니다. 중간에 실패해 문서를 못 만든 실행은 건너뜁니다.
 	 * 문서의 기준 사본 폴더({이름}.basis/, 예: 02.impact.basis/)가 있으면 그 문서와 같은 실행의 것을 함께 옮깁니다.
 	 * 기준 사본은 "이 문서를 어느 앞 문서에 맞춰 썼나"라서, 다른 실행의 것과 섞이면 바뀐 곳을 잘못 알게 됩니다.
+	 * 앞선 실행에서 사람이 정한 것(decidedText)도 함께 넘깁니다. 문서만 넘기면 새 실행이 그 내용의 근거를 찾지 못해,
+	 * 요청서의 예전 답으로 되돌리거나 AI의 추정으로 낮춥니다(2026-12-31).
 	 * </pre>
 	 */
 	private void carryOver(String requestId, File requestFolder) {
@@ -270,10 +277,50 @@ public class SmRunService extends BaseObject {
 					}
 				}
 			}
+			if (!runs.isEmpty()) {
+				Files.createDirectories(target.toPath());
+				Files.writeString(new File(target, EARLIER_DECISIONS).toPath(), this.decidedText(requestId), StandardCharsets.UTF_8);
+			}
 		} catch (IOException e) {
 			// 넘기지 못한 채 시작하면 검토한 내용이 조용히 사라지므로 시작하지 않습니다.
 			throw new IllegalStateException("앞선 분석 문서를 넘기지 못했습니다: " + target + " (" + e.getMessage() + ")", e);
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 이 요청의 모든 실행에서, 사람이 문서를 고치는 결정과 함께 적은 의견을 오래된 것부터 모읍니다. 없으면 빈 글입니다.
+	 * 의견마다 언제 정했는지를 적습니다. 서로 다르면 나중에 정한 것이 맞습니다.
+	 * </pre>
+	 */
+	public String decidedText(String requestId) {
+		StringBuilder text = new StringBuilder();
+		Set<?> fixDecisions = ((Map<?, ?>) this.settings.fixGuide().get("decisions")).keySet();
+		List<Map<String, Object>> runs = this.store.list("selectRunList", SmStore.params("requestId", requestId));
+		for (int i = runs.size() - 1; i >= 0; i--) {
+			WorkFlowExecution execution = this.executionService.find(SmContent.text(runs.get(i).get("executionId")));
+			if (execution != null) {
+				text.append(decidedText(execution.context().get(Constants.WorkFlow.Context.DECISIONS), fixDecisions));
+			}
+		}
+		return text.toString();
+	}
+
+	/** 실행 하나의 결정 기록에서 문서를 고치는 결정(fixDecisions)의 의견만 모읍니다. 글 모양은 ${decisions}와 같습니다(리뷰는 승인자가 적힌 것만 사람의 결정으로 봅니다). */
+	static String decidedText(Object decisions, Set<?> fixDecisions) {
+		StringBuilder text = new StringBuilder();
+		if (decisions instanceof List<?> list) {
+			for (Object item : list) {
+				if (!(item instanceof Map<?, ?> one) || !fixDecisions.contains(one.get("decision"))) {
+					continue;
+				}
+				if (!SmContent.text(one.get("comment")).trim().isEmpty()) {
+					String at = SmContent.cut(SmContent.text(one.get("at")).replace('T', ' '), 16).trim();
+					text.append("\n").append(at.isEmpty() ? "" : "[" + at + "] ").append(DecisionText.of(one)).append("\n");
+				}
+			}
+		}
+		return text.toString();
 	}
 
 	/** 문서의 기준 사본 폴더 이름입니다. 02.impact.md → 02.impact.basis */

@@ -18,4 +18,12 @@ class SmRunServiceBasisTest {
 		assertThat(SmRunService.basisFolderName("README")).isEqualTo("README.basis");
 	}
 
+	@Test
+	void 사람이_문서를_고치며_정한_것만_시각과_함께_모은다() {
+		String text = SmRunService.decidedText(java.util.List.of(java.util.Map.of("decision", "통과", "comment", "리뷰의 말"),
+			java.util.Map.of("at", "2026-12-30T16:00:16.819+09:00", "name", "분석 승인", "step", "step09", "approver", "pm1", "decision", "고치기", "comment", " 이렇게 한다 "),
+			java.util.Map.of("decision", "고치기", "comment", "")), java.util.Set.of("고치기"));
+		org.junit.jupiter.api.Assertions.assertEquals("\n[2026-12-30 16:00] 분석 승인(step09)의 결정: 고치기 (승인자 pm1)\n의견:\n이렇게 한다\n", text);
+		org.junit.jupiter.api.Assertions.assertEquals("", SmRunService.decidedText(null, java.util.Set.of("고치기")));
+	}
 }
