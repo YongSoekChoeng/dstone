@@ -613,6 +613,10 @@ dstone:
               설계 수정 요청=설계=설계나 요구가 틀려 개발에서 고칠 수 없습니다=의견에 적은 까닭이 설계자에게 갑니다. 지금까지 개발한 것은 지워지지 않습니다.;
               안 된 것 고치기=개발=내 PC에서 확인했는데 동작이 다릅니다=의견에 적은 것을 AI가 고치고 이 화면으로 돌아옵니다.;
               직접 고쳤음, 다시 확인=개발=내가 직접 고쳐서 올렸습니다=개발은 하지 않고 컴파일·형식·SQL 이름과 코드 확인만 다시 합니다.
+            # [점검 요청]에서 분석 문서를 쓰는 사람의 눈으로 확인하는 Agent와, 단계마다 볼 문서. 적지 않은 단계는 도우미가 점검한다
+            plan-check-agent: sm-plan-check-agent
+            plan-check-document-request: 02.impact.md
+            plan-check-document-impact: 02.impact.md
             # 적은 의견을 읽고 어느 결정으로 보낼지 추천하는 Agent
             route-advisor-agent: sm-route-advisor-agent
             # 승인 화면의 '결정 필요 사항'에서 펼쳐 보일 문서(단계마다). 다른 문서의 항목은 접어 둔다

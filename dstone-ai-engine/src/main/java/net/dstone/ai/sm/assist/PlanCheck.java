@@ -1,0 +1,232 @@
+package net.dstone.ai.sm.assist;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import jakarta.annotation.PreDestroy;
+import net.dstone.ai.common.exception.ProviderErrorMessage;
+import net.dstone.ai.common.registry.AgentRegistry;
+import net.dstone.ai.common.security.ApiKeyAuthFilter;
+import net.dstone.ai.runtime.agent.AgentExecutor;
+import net.dstone.ai.sm.common.SmSettings;
+import net.dstone.ai.sm.request.SmContent;
+import net.dstone.common.core.BaseObject;
+
+/**
+ * <pre>
+ * [점검 요청]에서 쓰는 사람의 눈으로 분석 문서를 확인합니다(설정 plan-check-agent).
+ *
+ * 두 가지를 동시에 봅니다. 요청한 대로인지(asked)와, 지금 하던 일이 바뀐 뒤에도 되는지(usual)입니다.
+ * 도우미 하나가 대화, 제안, 단추 안내까지 맡으면서 이것도 보게 했더니 끝까지 따라가 보지 않고 "문서끼리 일치한다"고 답했습니다(2026-12-30).
+ *
+ * 고칠 파일의 지금 내용은 여기서 읽어 붙여 줍니다. AI가 스스로 읽게 하면 결과는 비슷한데 몇 배 더 걸립니다.
+ * 찾은 것은 SmAssistService가 그대로 화면에 싣습니다. 도우미에게 넘겨 전하게 했더니 찾은 것을 빼거나 뒤집었습니다.
+ * </pre>
+ */
+@Component
+public class PlanCheck extends BaseObject {
+
+	private static final String ASKED = "asked";
+	private static final String USUAL = "usual";
+	/** 붙여 줄 파일 하나와 전체의 글자 수 상한 */
+	private static final int FILE_CHARS = 40000;
+	private static final int TOTAL_CHARS = 90000;
+	private static final long MAX_FILE_BYTES = 2L * 1024 * 1024;
+	/** 문서에 적힌 파일 경로(폴더가 하나 이상 있고 확장자로 끝나는 것) */
+	private static final Pattern PATH = Pattern.compile("[\\p{L}\\p{N}_@$.-]+(?:/[\\p{L}\\p{N}_@$.\\[\\]-]+)+\\.[A-Za-z][A-Za-z0-9]{0,9}");
+
+	private final ThreadPoolExecutor workers;
+
+	@Autowired
+	private SmSettings settings;
+	@Autowired
+	private AgentRegistry agentRegistry;
+	@Autowired
+	private AgentExecutor agentExecutor;
+
+	public PlanCheck() {
+		final AtomicInteger count = new AtomicInteger();
+		this.workers = new ThreadPoolExecutor(4, 4, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>(), new ThreadFactory() {
+			@Override
+			public Thread newThread(Runnable runnable) {
+				Thread thread = new Thread(runnable, "sm-plan-check-" + count.incrementAndGet());
+				thread.setDaemon(true);
+				return thread;
+			}
+		});
+	}
+
+	@PreDestroy
+	public void shutdown() {
+		this.workers.shutdownNow();
+	}
+
+	/** 점검이 찾은 것. items는 {title, fix, why}이고, fix가 비면 사람이 정해야 합니다. */
+	static class Found {
+		final List<Map<String, String>> items = new ArrayList<Map<String, String>>();
+		/** 요청한 일을 지금 시스템이 일부러 막는 곳. 도우미의 clashes와 같은 모양입니다 */
+		Object clashes = Collections.emptyList();
+		/** 따라가 본 일의 이름 */
+		final List<String> works = new ArrayList<String>();
+		/** 확인하지 못한 것 */
+		final List<String> missed = new ArrayList<String>();
+	}
+
+	/**
+	 * <pre>
+	 * 두 가지를 동시에 확인합니다. 하나가 실패하면 missed에 적고, 둘 다 실패하면 예외를 올립니다.
+	 * </pre>
+	 * @param request    요청서와 담당자가 한 말
+	 * @param plan       지금 단계의 문서(무엇을 어떻게 고칠지)
+	 * @param sourceRoot 지금 소스가 있는 폴더. 모르면 null
+	 */
+	Found run(String request, String plan, File sourceRoot) {
+		String sources = sourcesOf(plan, sourceRoot);
+		Future<Object> asked = this.start(ASKED, request, plan, "");
+		Future<Object> usual = sources.isEmpty() ? null : this.start(USUAL, request, plan, sources);
+		Found found = new Found();
+		RuntimeException failure = this.take(asked, found, "요청한 대로 만들어지는지");
+		if (usual == null) {
+			found.missed.add("지금 하던 일이 그대로 되는지(고칠 파일의 지금 내용을 찾지 못했습니다)");
+		} else {
+			RuntimeException second = this.take(usual, found, "지금 하던 일이 그대로 되는지");
+			if (failure != null && second != null) {
+				throw second;
+			}
+		}
+		if (failure != null && usual == null) {
+			throw failure;
+		}
+		return found;
+	}
+
+	private Future<Object> start(String view, String request, String plan, String sources) {
+		final Map<String, Object> input = new LinkedHashMap<String, Object>();
+		input.put("view", view);
+		input.put("request", request);
+		input.put("plan", plan);
+		if (!sources.isEmpty()) {
+			input.put("sources", sources);
+		}
+		return this.workers.submit(new Callable<Object>() {
+			@Override
+			public Object call() {
+				return agentExecutor.callWithMedia(agentRegistry.resolve(settings.planCheckAgent(), ApiKeyAuthFilter.CONSOLE_CALLER),
+					ApiKeyAuthFilter.CONSOLE_CALLER, input, null);
+			}
+		});
+	}
+
+	/** 답을 기다려 found에 담습니다. 실패하면 missed에 적고 그 까닭을 돌려줍니다(성공이면 null). */
+	private RuntimeException take(Future<Object> future, Found found, String name) {
+		try {
+			add(found, future.get());
+			return null;
+		} catch (InterruptedException e) {
+			future.cancel(true);
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("점검이 중단되었습니다.", e);
+		} catch (ExecutionException e) {
+			this.warn("점검 하나를 하지 못했습니다(" + name + "): " + ProviderErrorMessage.of(e.getCause()));
+			found.missed.add(name + "(AI가 답을 만들지 못했습니다)");
+			return e.getCause() instanceof RuntimeException cause ? cause : new IllegalStateException(e.getCause());
+		}
+	}
+
+	/** Agent의 답 하나를 found에 더합니다. */
+	static void add(Found found, Object answer) {
+		if (!(answer instanceof Map<?, ?> map)) {
+			return;
+		}
+		if (map.get("findings") instanceof List<?> findings) {
+			for (Object one : findings) {
+				if (one instanceof Map<?, ?> item) {
+					addItem(found, item.get("problem"), item.get("fix"), item.get("why"));
+				}
+			}
+		}
+		if (map.get("usual") instanceof List<?> works) {
+			for (Object one : works) {
+				if (one instanceof Map<?, ?> item) {
+					String did = SmContent.text(item.get("did")).trim();
+					if (!did.isEmpty()) {
+						found.works.add(SmContent.cut(did, 60));
+					}
+					addItem(found, item.get("open"), item.get("fix"), did);
+				}
+			}
+		}
+		if (map.get("clashes") instanceof List<?> clashes && !clashes.isEmpty()) {
+			found.clashes = clashes;
+		}
+	}
+
+	private static void addItem(Found found, Object title, Object fix, Object why) {
+		String text = SmContent.text(title).trim();
+		if (text.isEmpty()) {
+			return;
+		}
+		Map<String, String> item = new LinkedHashMap<String, String>();
+		item.put("title", text);
+		item.put("fix", SmContent.text(fix).trim());
+		item.put("why", SmContent.text(why).trim());
+		found.items.add(item);
+	}
+
+	/** 문서에 적힌 파일 가운데 sourceRoot 아래에 실제로 있는 것의 내용을 이어 붙입니다. 없으면 빈 글입니다. */
+	static String sourcesOf(String plan, File sourceRoot) {
+		if (sourceRoot == null || !sourceRoot.isDirectory()) {
+			return "";
+		}
+		Set<String> names = new LinkedHashSet<String>();
+		Matcher matcher = PATH.matcher(plan);
+		while (matcher.find()) {
+			names.add(matcher.group());
+		}
+		StringBuilder text = new StringBuilder();
+		List<String> left = new ArrayList<String>();
+		try {
+			String root = sourceRoot.getCanonicalPath() + File.separator;
+			for (String name : names) {
+				File file = new File(sourceRoot, name);
+				if (!file.isFile() || !file.getCanonicalPath().startsWith(root)) {
+					continue;
+				}
+				String content = file.length() > MAX_FILE_BYTES ? null : new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+				if (content == null || text.length() + Math.min(content.length(), FILE_CHARS) > TOTAL_CHARS) {
+					left.add(name);
+					continue;
+				}
+				text.append("### ").append(name).append("\n").append(content.length() > FILE_CHARS ? content.substring(0, FILE_CHARS) + "\n...(뒷부분 생략)" : content).append("\n\n");
+			}
+		} catch (IOException e) {
+			throw new IllegalStateException("점검할 소스를 읽지 못했습니다: " + e.getMessage(), e);
+		}
+		if (text.length() > 0 && !left.isEmpty()) {
+			text.append("(크기 때문에 넣지 않은 파일: ").append(String.join(", ", left)).append(")\n");
+		}
+		return text.toString();
+	}
+}

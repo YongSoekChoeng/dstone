@@ -182,6 +182,16 @@ public class SmSettings {
 		return this.list("decision-removable-basis", "");
 	}
 
+	/** [점검 요청]에서 분석 문서를 쓰는 사람의 눈으로 확인하는 Agent */
+	public String planCheckAgent() {
+		return this.get("plan-check-agent", "sm-plan-check-agent");
+	}
+
+	/** 그 확인에서 볼 문서의 파일 이름(plan-check-document-{단계}). 비운 단계나 문서가 아직 없을 때는 도우미가 점검합니다 */
+	public String planCheckDocument(String stage) {
+		return this.get("plan-check-document-" + stage, "");
+	}
+
 	/** 적은 의견을 읽고 보낼 결정을 추천하는 Agent */
 	public String routeAdvisorAgent() {
 		return this.get("route-advisor-agent", "sm-route-advisor-agent");

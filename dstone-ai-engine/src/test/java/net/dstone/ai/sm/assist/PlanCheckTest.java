@@ -1,0 +1,72 @@
+package net.dstone.ai.sm.assist;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * <pre>
+ * 점검에 붙여 줄 소스를 고르는 것과, 점검이 찾은 것을 빠뜨리지 않고 글로 옮기는 것을 확인합니다.
+ * </pre>
+ */
+class PlanCheckTest {
+
+	@TempDir
+	Path folder;
+
+	@Test
+	void readsOnlyFilesUnderTheRootOnce() throws Exception {
+		Path root = Files.createDirectories(this.folder.resolve("src"));
+		Files.createDirectories(root.resolve("a/b"));
+		Files.writeString(root.resolve("a/b/One.java"), "class One");
+		Files.writeString(this.folder.resolve("outside.txt"), "밖의 글");
+		String text = PlanCheck.sourcesOf("| a/b/One.java(3) | a/b/One.java | a/b/None.java | a/../../outside.txt |", root.toFile());
+		assertEquals("### a/b/One.java\nclass One\n\n", text);
+		assertEquals("", PlanCheck.sourcesOf("a/b/One.java", null));
+	}
+
+	@Test
+	void namesTheFilesLeftOutForSize() throws Exception {
+		Path root = Files.createDirectories(this.folder.resolve("big/a")).getParent();
+		String plan = "";
+		for (int i = 0; i < 4; i++) {
+			Files.writeString(root.resolve("a/F" + i + ".txt"), "x".repeat(50000));
+			plan += "a/F" + i + ".txt ";
+		}
+		String text = PlanCheck.sourcesOf(plan, root.toFile());
+		assertTrue(text.contains("...(뒷부분 생략)"));
+		assertTrue(text.endsWith("(크기 때문에 넣지 않은 파일: a/F2.txt, a/F3.txt)\n"));
+	}
+
+	@Test
+	void collectsBothAnswers() {
+		PlanCheck.Found found = new PlanCheck.Found();
+		PlanCheck.add(found, Map.of("findings", List.of(Map.of("problem", "가", "fix", "나", "why", "다"), Map.of("problem", " ", "fix", "", "why", ""))));
+		PlanCheck.add(found, Map.of("usual", List.of(Map.of("did", "지우기", "then", "남는다", "open", "남은 것이 떠 있다", "fix", "함께 지운다"),
+			Map.of("did", "보기", "then", "보인다", "open", "", "fix", "")), "clashes", List.of(Map.of("behavior", "라"))));
+		PlanCheck.add(found, null);
+		assertEquals(2, found.items.size());
+		assertEquals("함께 지운다", found.items.get(1).get("fix"));
+		assertEquals(List.of("지우기", "보기"), found.works);
+		assertEquals(1, ((List<?>) found.clashes).size());
+	}
+
+	@Test
+	void replyShowsEverythingOnlyWhereTheScreenDoesNot() {
+		List<Map<String, Object>> issues = List.of(Map.of("title", "남은 것이 떠 있다", "fix", "함께 지운다"));
+		String request = SmAssistService.checkReply(issues, "- 함께 지운다", "[고치기]에서 보내 주세요.", List.of("지우기"), List.of());
+		assertTrue(request.contains("1. 남은 것이 떠 있다") && request.contains("- 함께 지운다") && request.contains("[고치기]"));
+		String run = SmAssistService.checkReply(issues, null, "", List.of(), List.of("지금 하던 일"));
+		assertFalse(run.contains("떠 있다"));
+		assertTrue(run.contains("확인하지 못한 것"));
+		assertTrue(SmAssistService.checkReply(List.of(), "", "", List.of("지우기"), List.of()).contains("찾지 못했습니다"));
+	}
+}

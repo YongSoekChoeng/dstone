@@ -66,7 +66,8 @@ import net.dstone.common.utils.StringUtil;
  * - 승인(executionId 있음): 실행이 assist-stages의 승인에서 기다릴 때. 단계는 spec, impact, design, develop입니다.
  * - 요청(executionId 없음): 현업요청 검토 화면. 전산 담당자가 요청서와 분석 문서를 두고 묻습니다. 단계는 request이고 문서는 고치지 않습니다.
  *
- * - 점검: 사람이 점검 요청 단추를 누를 때만 도우미가 문서 전체를 소스와 대조해 확인한 것과 걸리는 점을 말합니다(mode briefing).
+ * - 점검: 사람이 점검 요청 단추를 누를 때만 도우미가 문서 전체의 걸리는 점을 말합니다(mode briefing).
+ *   분석 문서가 있는 단계(설정 plan-check-document-{단계})는 도우미 대신 PlanCheck가 요청한 대로인지와 지금 하던 일이 그대로 되는지를 확인합니다.
  *   승인에 도착하거나 화면을 열 때 저절로 하지 않습니다. 한 번에 1~5분이 걸리는데, 읽지 않는 검토가 결정·반영마다 되풀이됐기 때문입니다(2026-12-05).
  * - 대화: 사람의 말 한 번에 Agent를 한 번 부릅니다. Agent는 Tool로 시스템을 조사하므로 시간이 걸려 뒤에서 돌리고,
  *   화면은 busy가 풀릴 때까지 다시 읽습니다.
@@ -89,7 +90,7 @@ public class SmAssistService extends BaseObject {
 	private static final String REQUEST_DOCUMENT = "00.request.md";
 
 	/** 도우미가 한 번에 남기는 '분석 문서에서 고칠 것'의 최대 수 */
-	private static final int MAX_DOCUMENT_FIXES = 5;
+	private static final int MAX_DOCUMENT_FIXES = 10;
 	/** 대화 기록에 남기는 단계 이름의 사람용 말 */
 	private static final Map<String, String> STAGE_NAMES = Map.of(STAGE_REQUEST, "현업요청 검토", "spec", "리뷰 불통과 처리",
 		"impact", "영향도 분석 승인", "design", "설계 승인", "develop", "개발 승인");
@@ -149,6 +150,8 @@ public class SmAssistService extends BaseObject {
 	private DefinitionSets definitionSets;
 	@Autowired
 	private ToolStepExecutor toolStepExecutor;
+	@Autowired
+	private PlanCheck planCheck;
 
 	public SmAssistService() {
 		final AtomicInteger count = new AtomicInteger();
@@ -704,8 +707,7 @@ public class SmAssistService extends BaseObject {
 		input.put("request_status", requestStatusText(scene.request == null ? null : scene.request.get("status"), analysis));
 		input.put("project_id", SmContent.text(scene.request.get("projectId")));
 		input.put("project_name", SmContent.text(scene.request.get("projectName")));
-		input.put("source_dir", scene.execution == null ? ""
-			: SmContent.text(ContextResolver.resolve("${state.projectRevision.sourceRoot:}", scene.execution.context(), null)));
+		input.put("source_dir", scene.sourceRoot);
 		input.put("documents", this.documentsInput(scene));
 		input.put("files", this.filesText(scene));
 		input.put("results", this.resultsText(scene));
@@ -723,6 +725,11 @@ public class SmAssistService extends BaseObject {
 			docHashes.put(doc.name, doc.hash);
 		}
 		try {
+			Doc plan = briefing ? this.planOf(scene) : null;
+			if (plan != null) {
+				this.checkPlan(scene, plan, history, docHashes);
+				return;
+			}
 			Map<?, ?> answer = this.checkedAnswer(input, STAGE_REQUEST.equals(scene.stage), hasOpenProposal(history));
 			Map<String, Object> detail = new LinkedHashMap<String, Object>();
 			detail.put("evidence", answer.get("evidence") instanceof List<?> list ? list : Collections.emptyList());
@@ -798,7 +805,120 @@ public class SmAssistService extends BaseObject {
 		}
 	}
 
-	/** 답 아래에 단추로 보일 '이어서 물어볼 말' */
+	/** [점검 요청]에서 쓰는 사람의 눈으로 볼 문서. 이 단계에 정해 두지 않았거나 아직 만들어지지 않았으면 null이고, 그때는 도우미가 점검합니다. */
+	private Doc planOf(Scene scene) {
+		String name = this.settings.planCheckDocument(scene.stage);
+		return name.isEmpty() ? null : scene.doc(name);
+	}
+
+	/**
+	 * <pre>
+	 * 분석 문서를 쓰는 사람의 눈으로 점검하고(PlanCheck), 찾은 것과 그것을 한 번에 고칠 의견을 남깁니다.
+	 * 찾은 것은 모두 무엇을 만들지에 대한 것이라 요구 명세부터 고치게 합니다. 요구가 바뀌면 뒤 문서도 따라 맞춥니다.
+	 * </pre>
+	 */
+	private void checkPlan(Scene scene, Doc plan, List<Map<String, Object>> history, Map<String, Object> docHashes) {
+		String said = saidText(scene, history);
+		PlanCheck.Found found = this.planCheck.run(said, plan.text, scene.sourceRoot.isEmpty() ? null : new File(scene.sourceRoot));
+		AssistClashes clashes = new AssistClashes(found.clashes, said);
+		boolean requestStage = STAGE_REQUEST.equals(scene.stage);
+		Scene place = requestStage ? scene.waiting : scene;
+		String decision = place == null ? "" : this.requirementDecision(place);
+		List<Map<String, Object>> issues = clashes.issues(decision);
+		List<String> fixes = new ArrayList<String>();
+		List<Map<String, String>> evidence = new ArrayList<Map<String, String>>();
+		for (Map<String, String> item : found.items) {
+			Map<String, Object> issue = new LinkedHashMap<String, Object>();
+			issue.put("title", item.get("title"));
+			issue.put("fix", item.get("fix"));
+			issue.put("decision", item.get("fix").isEmpty() ? "" : decision);
+			issue.put("proposals", new ArrayList<Integer>());
+			issues.add(issue);
+			if (!item.get("fix").isEmpty() && !fixes.contains(item.get("fix"))) {
+				fixes.add(item.get("fix"));
+			}
+			if (!item.get("why").isEmpty()) {
+				evidence.add(Map.of("where", item.get("why"), "note", item.get("title")));
+			}
+		}
+		StringBuilder opinion = new StringBuilder(clashes.isEmpty() || clashes.needsChoice() ? "" : clashes.opinionText() + "\n");
+		for (String fix : fixes) {
+			opinion.append("- ").append(fix).append("\n");
+		}
+		String text = opinion.toString().trim();
+		Map<String, Object> detail = new LinkedHashMap<String, Object>();
+		detail.put("evidence", evidence);
+		detail.put("proposals", Collections.emptyList());
+		if (requestStage) {
+			List<String> documentFixes = new ArrayList<String>();
+			for (Map<String, Object> issue : issues) {
+				String fix = SmContent.text(issue.get("fix")).isEmpty() ? SmContent.text(issue.get("title")) : SmContent.text(issue.get("fix"));
+				if (!documentFixes.contains(fix)) {
+					documentFixes.add(fix);
+				}
+			}
+			detail.put("documentFixes", textsOf(documentFixes, MAX_DOCUMENT_FIXES, 400));
+		} else {
+			detail.put("issues", issues);
+			// 요구와 시스템 가운데 어느 쪽을 고칠지 사람이 정하기 전에는 한쪽 글을 채워 두지 않는다
+			if (!text.isEmpty() && !decision.isEmpty() && !clashes.needsChoice()) {
+				detail.put("opinion", Map.of("decision", decision, "text", text));
+			}
+		}
+		detail.put("docHashes", docHashes);
+		this.save(scene, "assistant", "briefing", null, checkReply(issues, requestStage ? text : null, requestStage ? this.fixPlace(place, decision) : "",
+			found.works, found.missed), detail, scene.hash);
+	}
+
+	/** 현업요청 검토 화면에서, 보낼 의견을 어디에 적는지 알려 주는 말입니다. */
+	private String fixPlace(Scene waiting, String decision) {
+		if (waiting == null || decision.isEmpty()) {
+			return "지금은 분석 문서를 고칠 수 있는 분석이 없습니다. 아래 내용을 요청한 사람에게 확인해 답을 받은 뒤 [검토용 분석 시작]으로 다시 분석해 주세요.";
+		}
+		if (SmRunService.REVIEW.equals(waiting.runType) && "spec".equals(waiting.stage)) {
+			return "이 화면의 '분석 리뷰 불통과' 카드에서 '덧붙일 말' 칸에 아래 글을 넣고 [고치기]를 눌러 주세요.";
+		}
+		return (SmRunService.REVIEW.equals(waiting.runType) ? "[분석 문서 고치기]를 눌러 여는 화면에서 " : "실행 화면의 '" + STAGE_NAMES.getOrDefault(waiting.stage, waiting.stage) + "'에서 ")
+			+ "[" + decision + "]을 고르고, 의견 칸에 아래 글을 넣어 보내 주세요.";
+	}
+
+	/**
+	 * <pre>
+	 * 점검 결과를 사람에게 하는 말로 만듭니다.
+	 * 실행 화면은 찾은 것과 의견 초안을 따로 보이므로 몇 가지인지와 할 일만 적습니다(opinion이 null).
+	 * 현업요청 검토 화면은 이 글이 전부라 찾은 것과 보낼 글을 모두 적습니다.
+	 * </pre>
+	 */
+	static String checkReply(List<Map<String, Object>> issues, String opinion, String place, List<String> works, List<String> missed) {
+		StringBuilder reply = new StringBuilder();
+		if (issues.isEmpty()) {
+			reply.append("요청서와 다르게 만들어지거나, 지금 하던 일이 안 되게 되는 곳을 찾지 못했습니다.\n");
+		} else {
+			reply.append("이대로 만들면 요청과 다르거나 쓰는 데 문제가 될 곳을 **").append(issues.size()).append("가지** 찾았습니다.\n");
+			if (opinion == null) {
+				reply.append("\n권하는 답은 흔히 쓰는 방식으로 적었습니다. 뜻과 다른 것은 고치거나 지우고 보내 주세요.\n");
+			} else {
+				reply.append("\n");
+				for (int i = 0; i < issues.size(); i++) {
+					Map<String, Object> issue = issues.get(i);
+					reply.append(i + 1).append(". ").append(SmContent.text(issue.get("title"))).append("\n");
+				}
+				reply.append("\n**지금 하실 일**: ").append(place).append(" 권하는 답은 흔히 쓰는 방식으로 적었으니, 뜻과 다른 줄은 고치거나 지워 주세요.\n\n").append(opinion).append("\n");
+			}
+		}
+		if (!missed.isEmpty()) {
+			reply.append("\n**확인하지 못한 것**: ").append(String.join(", ", missed)).append(". [점검 요청]을 다시 눌러 주세요.\n");
+		}
+		if (!works.isEmpty()) {
+			reply.append("\n지금 할 수 있는 일 ").append(works.size()).append("가지를 바뀐 뒤에도 되는지 따라가 보았습니다.\n");
+		}
+		return reply.toString().trim();
+	}
+
+	private static String sourceRootOf(WorkFlowExecution execution) {
+		return execution == null ? "" : SmContent.text(ContextResolver.resolve("${state.projectRevision.sourceRoot:}", execution.context(), null));
+	}
+
 	/** 목록 속 글만 앞뒤 공백을 지워 모읍니다. 빈 글은 빼고 max개까지, 글마다 cut자까지입니다. */
 	static List<String> textsOf(Object raw, int max, int cut) {
 		List<String> texts = new ArrayList<String>();
@@ -848,6 +968,7 @@ public class SmAssistService extends BaseObject {
 		return new ArrayList<String>();
 	}
 
+	/** 답 아래에 단추로 보일 '이어서 물어볼 말' */
 	private static List<String> followupsOf(Object raw) {
 		List<String> followups = new ArrayList<String>();
 		if (raw instanceof List<?> list) {
@@ -1352,6 +1473,7 @@ public class SmAssistService extends BaseObject {
 		scene.stage = stage;
 		scene.execution = execution;
 		scene.pending = pending;
+		scene.sourceRoot = sourceRootOf(execution);
 		scene.workFolder = workFolder;
 		scene.request = this.store.one("selectRequest", SmStore.params("requestId", scene.requestId));
 		List<String> editable = this.settings.assistEditable(stage);
@@ -1403,6 +1525,7 @@ public class SmAssistService extends BaseObject {
 		File workFolder = runs.isEmpty() ? null : this.runService.workFolderOf(SmContent.text(runs.get(0).get("executionId")));
 		if (!runs.isEmpty()) {
 			scene.waiting = this.waitingOf(runs.get(0));
+			scene.sourceRoot = sourceRootOf(this.executionService.find(SmContent.text(runs.get(0).get("executionId"))));
 		}
 		for (String name : this.settings.assistDocuments(STAGE_REQUEST)) {
 			if (workFolder == null || request.name.equals(name)) {
@@ -1691,6 +1814,8 @@ public class SmAssistService extends BaseObject {
 		String stepId;
 		String stage;
 		WorkFlowExecution execution;
+		/** 지금 단계의 문서가 기준으로 삼은 소스 폴더. 모르면 빈 글 */
+		String sourceRoot = "";
 		PendingApproval pending;
 		/** 현업요청 검토 화면에서, 이 요청의 가장 최근 실행이 기다리는 승인. 없으면 null */
 		Scene waiting;
