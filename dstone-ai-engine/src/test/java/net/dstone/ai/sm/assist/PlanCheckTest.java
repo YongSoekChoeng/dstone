@@ -69,4 +69,12 @@ class PlanCheckTest {
 		assertTrue(run.contains("확인하지 못한 것"));
 		assertTrue(SmAssistService.checkReply(List.of(), "", "", List.of("지우기"), List.of()).contains("찾지 못했습니다"));
 	}
+
+	@Test
+	void keepsOnlyWhatThePersonDecidedWhileFixing() {
+		String text = SmAssistService.decidedText(List.of(Map.of("decision", "통과", "comment", "리뷰의 말"), Map.of("decision", "고치기", "comment", " 이렇게 한다 "),
+			Map.of("decision", "고치기", "comment", "")), java.util.Set.of("고치기"));
+		assertEquals("\n[고치기]\n이렇게 한다\n", text);
+		assertEquals("", SmAssistService.decidedText(null, java.util.Set.of("고치기")));
+	}
 }

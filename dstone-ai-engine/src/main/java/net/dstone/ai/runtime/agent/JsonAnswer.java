@@ -58,4 +58,32 @@ final class JsonAnswer {
 		return found;
 	}
 
+	/**
+	 * <pre>
+	 * 작은따옴표 앞에 잘못 붙은 역슬래시(\\')를 뗍니다. JSON에는 없는 표기라 이것 하나로 답 전체를 읽지 못합니다.
+	 * 따옴표를 많이 옮겨 적는 답에서 다시 불러도 같은 자리를 또 틀렸습니다(2026-12-30).
+	 * 다른 잘못된 표기는 두 글자 가운데 무엇이 맞는지 알 수 없어(Windows 경로 등) 고치지 않습니다.
+	 * </pre>
+	 */
+	static String fixQuotes(String text) {
+		if (text == null || text.indexOf("\\'") < 0) {
+			return text;
+		}
+		StringBuilder fixed = new StringBuilder(text.length());
+		for (int i = 0; i < text.length(); i++) {
+			char ch = text.charAt(i);
+			if (ch == '\\' && i + 1 < text.length()) {
+				// 역슬래시는 뒤 글자와 짝이다. 짝을 함께 넘겨야 \\\\ 뒤의 따옴표를 잘못 보지 않는다
+				char next = text.charAt(++i);
+				if (next != '\'') {
+					fixed.append(ch);
+				}
+				fixed.append(next);
+			} else {
+				fixed.append(ch);
+			}
+		}
+		return fixed.toString();
+	}
+
 }

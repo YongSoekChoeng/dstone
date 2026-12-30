@@ -40,6 +40,16 @@ public class JsonAnswerTest {
 	}
 
 	@Test
+	void 작은따옴표_앞의_역슬래시만_뗀다() {
+		String broken = "{\"pass\": true, \"reason\": \"\\'고치기\\'를 \\\"수정\\\"으로\"}";
+		assertThat(JsonAnswer.find(broken, VERDICT)).isNull();
+		assertThat(JsonAnswer.find(JsonAnswer.fixQuotes(broken), VERDICT)).isEqualTo(Map.of("pass", true, "reason", "'고치기'를 \"수정\"으로"));
+		// 짝을 이룬 역슬래시 뒤의 따옴표와, 다른 잘못된 표기는 그대로 둔다
+		assertThat(JsonAnswer.fixQuotes("a\\\\'b C:\\Users \\'")).isEqualTo("a\\\\'b C:\\Users '");
+		assertThat(JsonAnswer.fixQuotes(null)).isNull();
+	}
+
+	@Test
 	void 계약에_맞는_값이_없으면_null이다() {
 		assertThat(JsonAnswer.find("통과입니다.", VERDICT)).isNull();
 		assertThat(JsonAnswer.find("{\"verdict\": \"통과\"}", VERDICT)).isNull();

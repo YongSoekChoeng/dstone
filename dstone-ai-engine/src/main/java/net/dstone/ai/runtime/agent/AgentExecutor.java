@@ -750,7 +750,8 @@ public class AgentExecutor extends BaseObject {
 	/**
 	 * 답을 JSON으로 읽고 계약을 검사합니다. 답 전체가 계약에 맞지 않으면 답 안에서 맞는 JSON을 찾습니다(JsonAnswer).
 	 */
-	private Object convert(String text, Map<String, Object> schema) {
+	private Object convert(String answer, Map<String, Object> schema) {
+		String text = JsonAnswer.fixQuotes(answer);
 		String json = text == null ? "" : text.strip();
 		Matcher fence = CODE_FENCE.matcher(json);
 		if (fence.matches()) {
@@ -764,7 +765,7 @@ public class AgentExecutor extends BaseObject {
 			if (found != null) {
 				return found;
 			}
-			throw new AgentContractException("LLM 응답이 JSON이 아닙니다: " + text);
+			throw new AgentContractException("LLM 응답이 JSON이 아닙니다: " + answer);
 		}
 		List<String> problems = JsonSchemaUtil.validate(schema, value);
 		if (!problems.isEmpty()) {

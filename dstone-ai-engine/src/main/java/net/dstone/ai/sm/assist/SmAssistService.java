@@ -818,7 +818,8 @@ public class SmAssistService extends BaseObject {
 	 * </pre>
 	 */
 	private void checkPlan(Scene scene, Doc plan, List<Map<String, Object>> history, Map<String, Object> docHashes) {
-		String said = saidText(scene, history);
+		String decided = this.decidedText(scene.requestId);
+		String said = saidText(scene, history) + (decided.isEmpty() ? "" : "\n\n## 요청서 뒤에 담당자가 정한 것\n" + decided);
 		PlanCheck.Found found = this.planCheck.run(said, plan.text, scene.sourceRoot.isEmpty() ? null : new File(scene.sourceRoot));
 		AssistClashes clashes = new AssistClashes(found.clashes, said);
 		boolean requestStage = STAGE_REQUEST.equals(scene.stage);
@@ -1090,6 +1091,36 @@ public class SmAssistService extends BaseObject {
 			issues.add(issue);
 		}
 		return issues;
+	}
+
+	/**
+	 * <pre>
+	 * 요청서 뒤에, 문서를 고치는 결정과 함께 보낸 의견을 보낸 차례대로 붙입니다. 요청의 실행 모두에서 모읍니다.
+	 * 이것을 빼면 점검이 담당자가 이미 정한 것을 요청서와 다르다고 되돌리라고 합니다(2026-12-30).
+	 * </pre>
+	 */
+	private String decidedText(String requestId) {
+		StringBuilder text = new StringBuilder();
+		List<Map<String, Object>> runs = this.store.list("selectRunList", SmStore.params("requestId", requestId));
+		for (int i = runs.size() - 1; i >= 0; i--) {
+			WorkFlowExecution execution = this.executionService.find(SmContent.text(runs.get(i).get("executionId")));
+			if (execution != null) {
+				text.append(decidedText(execution.context().get(Constants.WorkFlow.Context.DECISIONS), ((Map<?, ?>) this.settings.fixGuide().get("decisions")).keySet()));
+			}
+		}
+		return text.toString();
+	}
+
+	/** 실행의 결정 기록에서 문서를 고치는 결정(fixDecisions)의 의견만 모읍니다. */
+	static String decidedText(Object decisions, Set<?> fixDecisions) {
+		StringBuilder text = new StringBuilder();
+		for (Map<String, Object> one : listOfMaps(decisions)) {
+			String comment = SmContent.text(one.get("comment")).trim();
+			if (!comment.isEmpty() && fixDecisions.contains(one.get("decision"))) {
+				text.append("\n[").append(one.get("decision")).append("]\n").append(comment).append("\n");
+			}
+		}
+		return text.toString();
 	}
 
 	/** 요청서와 담당자가 도우미에게 한 말입니다. 도우미가 "요청한 사람이 말했다"고 옮겨 적은 글을 여기서 찾습니다. */
