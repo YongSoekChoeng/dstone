@@ -50,7 +50,6 @@ PKG_DESC = {
     'sm.request': '요청서 초안·상태·문서·첨부 파일 처리.',
     'sm.run': '요청서를 sm-workflow로 실행하는 서비스(검토용 실행과 본 실행).',
     'sm.security': 'SM 업무 권한(설계 담당·개발 담당)과 사용자.',
-    'sm.split': '큰 요청서를 여러 작은 요청으로 쪼개는 기능.',
     'runtime.definitionset': '정의 묶음. Workflow·Agent·Skill 정의 전체의 한 시점 사본(DefinitionSet)을 만들어 DB에 저장하고 꺼내 줍니다. 실행은 시작할 때의 묶음을 끝까지 쓰므로 승인을 기다리는 사이 정의를 고쳐도 옛 실행은 옛 정의로 돕니다.',
     'runtime.metrics': '실행 지표 모으기. (실행, step, Agent)별 LLM 회차·토큰·Tool 요청 수·가드가 막은 횟수·걸린 시간을 모아 step이 끝날 때 DB에 더해 씁니다.',
     'tools': 'Agent와 TOOL step이 부르는 도구 모음. 하위 패키지마다 한 분야입니다.',
@@ -129,7 +128,7 @@ FEATURES = [
      ['ChatController', 'RedisChatMemoryRepository', 'AgentExecutor'], '<code>GET/POST /api/ai/chat</code>'),
     ('SM 요청 처리 화면', '현업이 요청서를 쓰고 sm-workflow를 돌려 결과를 확인하는 업무 화면',
      'SmController가 화면 요청을 받아 요청서·첨부를 저장하고(SmRequestService), SmRunService가 검토용·본 실행으로 sm-workflow를 시작합니다. 엔진은 SM을 모르고 이 패키지가 연결합니다.',
-     ['SmController', 'SmRequestService', 'SmRunService', 'SmSplitService', 'SmAssistService', 'SmChatService'], '<code>/console/sm/**</code>'),
+     ['SmController', 'SmRequestService', 'SmRunService', 'SmAssistService', 'SmChatService'], '<code>/console/sm/**</code>'),
 ]
 
 

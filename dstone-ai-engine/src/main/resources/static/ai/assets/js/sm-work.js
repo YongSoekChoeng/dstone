@@ -287,7 +287,7 @@
 				});
 			};
 			var start = button("검토용 분석 시작", function () { startAnalysis(start); }, null, busy);
-			var rerun = button("검토용 분석 시작", function () { startAnalysis(rerun); }, "link", busy);
+			var rerun = button("검토용 분석 시작", function () { startAnalysis(rerun); }, "plain", busy);
 			var askAs = function (kind) {
 				var control = button("현업에 확정 요청", function () {
 					Sm.confirmBox("현업에 확정 요청", ["현업에게 지금 내용으로 확정해 달라고 요청합니다.", "현업이 확정하면 설계자와 개발자를 골라 [설계 시작]을 할 수 있습니다."], "확정 요청").then(function (ok) {
@@ -305,15 +305,14 @@
 						act("/confirm-request", { reason: reason }, "확정을 요청했습니다.", askWithoutAnalysis);
 					}
 				});
-			}, "link", busy);
-			var split = button("작업 나누기", function () { DstoneSmSplit.open(requestId, text, view.attachments); }, "link", busy);
+			}, "plain", busy);
 			var reject = button("진행하지 않음", function () {
 				Sm.promptBox("진행하지 않음", ["이 요청을 진행하지 않고 끝냅니다. 적은 사유는 현업에게 보입니다."], "진행하지 않는 사유", "진행하지 않음").then(function (note) {
 					if (note) {
 						act("/reject", { note: note }, "반려했습니다.");
 					}
 				});
-			}, "link", busy);
+			}, "plain", busy);
 			var askHelper = button("도우미에게 묻기", function () {
 				helperBox.scrollIntoView({ behavior: "smooth", block: "start" });
 			}, "optional");
@@ -321,7 +320,7 @@
 			var helperLine = { button: askHelper, when: "현업에게 무엇을 물을지 막막할 때", minutes: "보통 1~5분" };
 			var rare = [];
 			if (reviewing || request.status === "CONFIRMED") {
-				rare = [split, reject];
+				rare = [reject];
 			}
 			var spec = null;
 

@@ -685,7 +685,7 @@
 				view.content.items.length > 1 ? button("항목 삭제", removeItem, "link", !!state.busy) : null])]),
 			tabs, mode, list,
 			el("div", { "class": left.length ? "sm-warn" : "sm-note", text: note }),
-			el("div", { "class": draft() ? "sm-actions sm-split-ends" : "sm-actions" }, draft()
+			el("div", { "class": draft() ? "sm-actions sm-spread-ends" : "sm-actions" }, draft()
 				? [button("삭제", remove, "link", !!state.busy), button("전체 확인", function () { go(2); }, null, !!state.busy)]
 				: [el("a", { "class": "cs-btn", href: "/ai/sm/request-list.html?id=" + encodeURIComponent(requestId), text: "요청 상세 보기" })])]);
 	}

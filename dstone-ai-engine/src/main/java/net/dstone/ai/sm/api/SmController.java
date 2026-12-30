@@ -45,7 +45,6 @@ import net.dstone.ai.sm.request.SmRequestService;
 import net.dstone.ai.sm.request.SmStatus;
 import net.dstone.ai.sm.run.SmRunService;
 import net.dstone.ai.sm.security.SmUser;
-import net.dstone.ai.sm.split.SmSplitService;
 import net.dstone.common.annotation.NoAspectLog;
 import net.dstone.common.core.BaseObject;
 import net.dstone.common.web.console.ConsoleLoginFilter;
@@ -72,8 +71,6 @@ public class SmController extends BaseObject {
 	private SmChatService chatService;
 	@Autowired
 	private SmAssistService assistService;
-	@Autowired
-	private SmSplitService splitService;
 	@Autowired
 	private SmRunService runService;
 	@Autowired
@@ -375,26 +372,6 @@ public class SmController extends BaseObject {
 	}
 
 	/* ============================== 공통 ============================== */
-
-	@GetMapping("/requests/{requestId}/plan")
-	public Map<String, Object> plan(@PathVariable String requestId, HttpServletRequest servletRequest) {
-		return this.splitService.load(requestId, this.user(servletRequest));
-	}
-
-	/** [작업 나누기] 단계표 저장. 본문 {plan, revision} */
-	@PutMapping("/requests/{requestId}/plan")
-	public Map<String, Object> savePlan(@PathVariable String requestId, @RequestBody Map<String, Object> body, HttpServletRequest servletRequest) {
-		if (!(body.get("plan") instanceof Map<?, ?> plan)) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "plan 값이 필요합니다.");
-		}
-		return this.splitService.save(requestId, this.user(servletRequest), plan, (int) number(body, "revision"));
-	}
-
-	/** [작업 나누기] 초안. 저장하지 않습니다. */
-	@PostMapping("/requests/{requestId}/split-draft")
-	public Map<String, Object> splitDraft(@PathVariable String requestId, @RequestBody Map<String, Object> body, HttpServletRequest servletRequest) {
-		return this.splitService.draft(requestId, this.user(servletRequest), text(body, "current"));
-	}
 
 	@ExceptionHandler(ResponseStatusException.class)
 	public ResponseEntity<Object> rejected(ResponseStatusException e) {

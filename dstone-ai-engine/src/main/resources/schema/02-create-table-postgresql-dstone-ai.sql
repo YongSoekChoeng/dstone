@@ -464,14 +464,6 @@ CREATE TABLE IF NOT EXISTS AI_SM_REQUEST (
     UPDATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS AI_SM_PLAN (
-    REQUEST_ID          VARCHAR(30)  PRIMARY KEY,                -- AI_SM_REQUEST
-    PLAN_JSON           TEXT         NOT NULL,                   -- 공통 사항, 기능, 단계, 제외, 현업 질문, 전산 메모
-    REVISION            INT          NOT NULL,                   -- 동시 저장 확인용
-    UPDATED_BY          VARCHAR(50)  NOT NULL,
-    UPDATED_AT          TIMESTAMPTZ  NOT NULL DEFAULT now()
-);
-
 CREATE TABLE IF NOT EXISTS AI_SM_MESSAGE (
     MESSAGE_ID          BIGSERIAL    PRIMARY KEY,
     REQUEST_ID          VARCHAR(30)  NOT NULL,
@@ -542,7 +534,6 @@ CREATE TABLE IF NOT EXISTS AI_SM_HISTORY (
 );
 
 COMMENT ON TABLE  AI_SM_REQUEST IS 'SM 업무 요청서(원본). 00.request.md는 저장할 때마다 이 행으로 다시 만든다';
-COMMENT ON TABLE  AI_SM_PLAN IS '업무 요청의 작업 나누기 단계표(요청당 1행)';
 COMMENT ON TABLE  AI_SM_MESSAGE IS '업무 요청 작성·검토의 대화';
 COMMENT ON TABLE  AI_SM_ASSIST_MESSAGE IS 'SM 도우미의 대화(검토 화면, 실행의 승인 단계). 요청 하나에 한 줄기로 이어진다';
 COMMENT ON TABLE  AI_SM_ATTACHMENT IS '업무 요청의 첨부 파일 정보. 파일은 요청 폴더의 attachments에 있다';
