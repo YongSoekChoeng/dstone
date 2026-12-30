@@ -2,7 +2,7 @@
  * SM 화면의 도우미가 같이 쓰는 모양입니다. 요청서 작성(sm-request.js)과 검토·설계·개발(sm-assist.js)의 도우미가
  * 같은 머리말, 말풍선, 예시 단추, 대기 표시, 입력칸을 쓰게 해 어느 화면에서나 같은 방법으로 쓰게 합니다.
  *
- * 공통 규칙: 도우미는 사람이 부탁할 때만 일한다. Enter는 보내기, Shift+Enter는 줄바꿈. 답을 만드는 동안에는 입력을 막는다.
+ * 공통 규칙: 도우미는 사람이 부탁할 때만 일한다. Enter는 줄바꿈이고 [보내기]를 눌러야 보낸다. 답을 만드는 동안에는 입력을 막는다.
  * 예시 단추는 바로 보내지 않고 입력칸에 채워, 고쳐서 보낼 수 있게 한다.
  * 대화는 지금 주고받는 것만 펼치고, 지난 것은 한 줄로 접어 눌러야 열린다.
  */
@@ -245,20 +245,13 @@ var DstoneSmHelper = (function () {
 			disabled: settings.waiting,
 			placeholder: settings.waiting ? "도우미가 답을 만드는 중입니다. 답이 오면 입력할 수 있습니다." : settings.placeholder,
 			oninput: function () { settings.onInput(area.value); },
-			onpaste: settings.onPaste,
-			onkeydown: function (event) {
-				// 한글을 조합하는 중의 Enter는 글자를 마치는 것이라 보내지 않는다
-				if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-					event.preventDefault();
-					settings.onSend(area.value);
-				}
-			} });
-		// 대표색은 화면의 지금 할 일에 양보한다. 보내기는 Enter로도 하므로 흰 바탕으로 둔다
+			onpaste: settings.onPaste });
+		// 여러 줄로 쓰는 일이 많아 Enter로는 보내지 않는다. 대표색은 화면의 지금 할 일에 양보해 흰 바탕으로 둔다
 		var send = button(settings.waiting ? "답 기다리는 중" : "보내기", function () { settings.onSend(area.value); }, "plain", settings.waiting);
 		var node = el("div", { "class": "sm-composer" + (settings.waiting ? " sm-composer-wait" : "") }, (settings.above || []).concat([
 			area,
 			// 입력칸이 대화 창 폭을 다 쓰도록 단추는 아래 줄에 둔다
-			el("div", { "class": "sm-composer-foot" }, [settings.lead, el("span", { "class": "sm-muted sm-keys", text: "Enter 보내기 · Shift+Enter 줄바꿈" }), send])]));
+			el("div", { "class": "sm-composer-foot" }, [settings.lead, send])]));
 		return { node: node, area: area };
 	}
 
