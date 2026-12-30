@@ -51,7 +51,50 @@ public final class SmContent {
 	private static final Pattern FIELD_WORD = Pattern.compile(
 		"(?<![A-Za-z0-9_./-])[`'\"\\[]?(" + String.join("|", FIELDS.keySet()) + ")[`'\"\\]]?(?:\\s*(칸|항목|필드))?(에서|에는|에도|에|으로|로|을|를|은|는|이|가|과|와|도|의)(?![가-힣])");
 
+	/** 화면 모습의 첫 줄("[화면 이름]"만 있는 줄) */
+	private static final Pattern SCREEN_LINE = Pattern.compile("(?m)^[ \\t]*\\[[^\\[\\]\\r\\n]{2,60}\\][ \\t]*$");
+
 	private SmContent() {
+	}
+
+	/** 글 속의 화면 모습. 첫 "[화면 이름]" 줄부터 끝까지이고, 없으면 빈 글입니다. */
+	static String drawing(String text) {
+		Matcher screen = SCREEN_LINE.matcher(text);
+		return screen.find() ? text.substring(screen.start()).stripTrailing() : "";
+	}
+
+	/**
+	 * <pre>
+	 * 이번 답에서 새로 그렸거나 고쳐 그린 화면 모습을 도우미의 말 뒤에 붙입니다.
+	 * AI에게 같은 그림을 말과 칸에 두 번 쓰게 하면 한쪽을 빠뜨려, 칸에만 쓰게 하고 여기서 보여 줍니다.
+	 * 변경분을 반영하기 전에 불러야 합니다. 이미 있는 그림과 같으면 붙이지 않습니다.
+	 * </pre>
+	 */
+	public static String withDrawing(String reply, Map<String, Object> content, Object changes) {
+		if (!(changes instanceof List<?> list) || !drawing(reply).isEmpty()) {
+			return reply;
+		}
+		StringBuilder shown = new StringBuilder(reply);
+		for (Object one : list) {
+			if (!(one instanceof Map<?, ?> change) || !"desired".equals(change.get("field"))) {
+				continue;
+			}
+			Map<String, Object> item = find(content, text(change.get("itemId")));
+			String drawing = drawing(text(change.get("value")));
+			if (item == null || drawing.isEmpty()) {
+				continue;
+			}
+			Map<String, Object> old = field(item, "desired");
+			if (old == null || !same(drawing, drawing(text(old.get("text"))))) {
+				shown.append("\n\n").append(drawing);
+			}
+		}
+		return shown.toString().strip();
+	}
+
+	/** 빈칸과 줄바꿈만 다르면 같은 글로 봅니다. */
+	private static boolean same(String one, String other) {
+		return one.replaceAll("\\s+", "").equals(other.replaceAll("\\s+", ""));
 	}
 
 	/**
@@ -238,6 +281,8 @@ public final class SmContent {
 	 * - 없는 항목이나 모르는 칸은 무시합니다.
 	 * - 사용자가 직접 쓴 칸은 덮어쓰지 않고 제안(suggestion)으로만 남깁니다.
 	 * - 자유 작성 항목의 칸은 늘 추정으로 넣어, 사용자가 확인해야 문서에 들어갑니다.
+	 * - 새로 그렸거나 고쳐 그린 화면 모습은 사용자가 아직 보지 못한 것이라 늘 추정으로 넣습니다.
+	 * - op가 confirm이면 값은 그대로 두고 확인한 것으로만 바꿉니다.
 	 * </pre>
 	 *
 	 * @param content 지금 내용(직접 고칩니다)
@@ -271,6 +316,13 @@ public final class SmContent {
 			}
 			Map<String, Object> old = field(item, key);
 			boolean byUser = old != null && BY_USER.equals(old.get("source"));
+			if ("confirm".equals(change.get("op"))) {
+				if (old != null && ASSUMED.equals(old.get("status"))) {
+					old.put("status", CONFIRMED);
+					changed.add(item.get("id") + "." + key);
+				}
+				continue;
+			}
 			if ("remove".equals(change.get("op")) || StringUtil.isEmpty(value)) {
 				if (old != null && !byUser) {
 					fields(item).remove(key);
@@ -285,7 +337,9 @@ public final class SmContent {
 				}
 				continue;
 			}
-			boolean sure = CONFIRMED.equals(change.get("status")) && TALK.equals(item.get("mode"));
+			String drawing = drawing(value);
+			boolean unseen = !drawing.isEmpty() && (old == null || !same(drawing, drawing(text(old.get("text")))));
+			boolean sure = CONFIRMED.equals(change.get("status")) && TALK.equals(item.get("mode")) && !unseen;
 			fields(item).put(key, value(value, sure ? CONFIRMED : ASSUMED, BY_AI));
 			changed.add(item.get("id") + "." + key);
 		}

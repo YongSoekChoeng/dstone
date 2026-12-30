@@ -125,10 +125,12 @@ public class SmChatService extends BaseObject {
 			// 답을 만드는 사이에 요청을 지웠거나 넘겼으면 아무것도 남기지 않는다
 			this.requestService.requireEditable(requestId, user);
 			this.requestService.addMessage(requestId, "user", user.userId(), itemId, (message + names).strip(), null);
+			// 바뀐 화면 모습은 반영하기 전의 내용과 견줘 새로 그린 것만 말풍선에 보인다
+			String reply = SmContent.withDrawing(SmContent.spoken(SmContent.text(answer.get("reply")).trim()),
+				this.requestService.contentOf(this.requestService.requireEditable(requestId, user)), answer.get("changes"));
 			List<String> changed = this.applyChanges(requestId, user, answer.get("changes"));
 			this.saveDescriptions(requestId, attachmentIds, answer.get("attachments"));
 
-			String reply = SmContent.spoken(SmContent.text(answer.get("reply")).trim());
 			List<Object> choices = new ArrayList<Object>();
 			String questionItem = itemId;
 			if (answer.get("question") instanceof Map<?, ?> question && !StringUtil.isEmpty(SmContent.text(question.get("text")))) {
