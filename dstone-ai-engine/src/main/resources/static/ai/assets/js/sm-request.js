@@ -369,12 +369,17 @@
 		return !(one.free || "").trim() && !Object.keys(one.fields).length && !one.extra.length;
 	}
 
+	/** 비워 두고 보내도 되는 칸인가 */
+	function optional(key) {
+		return options.optionalFields.indexOf(key) >= 0;
+	}
+
 	function remaining(one) {
 		if (one.mode === "free") {
 			return [];
 		}
 		return Object.keys(options.fields).filter(function (key) {
-			return !one.fields[key] || one.fields[key].status === "assumed";
+			return one.fields[key] ? one.fields[key].status === "assumed" : !optional(key);
 		}).map(function (key) { return options.fields[key]; });
 	}
 
@@ -559,7 +564,7 @@
 	function fieldBox(one, key) {
 		var value = one.fields[key];
 		var label = options.fields[key];
-		var tag = !value ? null : value.status === "assumed" ? el("span", { "class": "sm-tag sm-tag-warn", text: "확인 필요" })
+		var tag = !value ? (optional(key) ? el("span", { "class": "sm-tag sm-tag-off", text: "비워도 됩니다" }) : null) : value.status === "assumed" ? el("span", { "class": "sm-tag sm-tag-warn", text: "확인 필요" })
 			: el("span", { "class": "sm-tag sm-tag-ok", text: "✔ 작성됨" });
 		var node;
 		var actions = [];
@@ -789,7 +794,7 @@
 		}
 		Object.keys(options.fields).forEach(function (key) {
 			var value = one.fields[key];
-			if (one.mode === "free" && (!value || value.status === "assumed")) {
+			if (one.mode === "free" && (!value || value.status === "assumed") || !value && optional(key)) {
 				return;
 			}
 			var row = box(options.fields[key], null, value && value.text);

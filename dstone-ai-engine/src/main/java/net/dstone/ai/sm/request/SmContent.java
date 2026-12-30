@@ -36,6 +36,9 @@ public final class SmContent {
 		FIELDS.put("done", "완료 확인 방법");
 	}
 
+	/** 비워 두고 보내도 되는 칸. 지금 모습은 분석이 소스에서 읽으므로 현업에게 요구하지 않습니다. */
+	public static final List<String> OPTIONAL = List.of("purpose", "current");
+
 	public static final String TALK = "talk";
 	public static final String FREE = "free";
 	public static final String CONFIRMED = "confirmed";
@@ -195,7 +198,7 @@ public final class SmContent {
 		return StringUtil.isEmpty(text(item.get("free")).trim()) && fields(item).isEmpty() && extra(item).isEmpty();
 	}
 
-	/** 항목별 작성에서 비어 있거나 확인하지 않은 칸의 이름. 자유 작성은 늘 비어 있습니다. */
+	/** 항목별 작성에서 채워야 하는데 비어 있거나, 짐작한 내용을 확인하지 않은 칸의 이름. 자유 작성은 늘 비어 있습니다. */
 	public static List<String> remaining(Map<String, Object> item) {
 		List<String> result = new ArrayList<String>();
 		if (FREE.equals(item.get("mode"))) {
@@ -203,7 +206,7 @@ public final class SmContent {
 		}
 		for (Map.Entry<String, String> field : FIELDS.entrySet()) {
 			Map<String, Object> value = field(item, field.getKey());
-			if (value == null || ASSUMED.equals(value.get("status"))) {
+			if (value == null ? !OPTIONAL.contains(field.getKey()) : ASSUMED.equals(value.get("status"))) {
 				result.add(field.getValue());
 			}
 		}

@@ -95,6 +95,7 @@ public class SmController extends BaseObject {
 		options.put("userId", user.userId());
 		options.put("admin", Boolean.valueOf(user.admin()));
 		options.put("fields", SmContent.FIELDS);
+		options.put("optionalFields", SmContent.OPTIONAL);
 		options.put("projects", this.requestService.projectOptions(user));
 		options.put("opsUsers", this.usersOf(SmUser.MENU_REVIEW));
 		options.put("architects", this.usersOf(SmUser.MENU_DESIGN));
