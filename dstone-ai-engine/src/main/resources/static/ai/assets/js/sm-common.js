@@ -221,6 +221,25 @@ var DstoneSm = (function () {
 		return card;
 	}
 
+	/** 다른 화면의 의견 칸으로 가져갈 글을 맡겨 둔다(이 탭에서만). 실행 화면이 takeOpinion으로 한 번 꺼내 쓴다 */
+	function carryOpinion(executionId, opinion) {
+		try {
+			sessionStorage.setItem("sm-opinion|" + executionId, JSON.stringify(opinion));
+		} catch (e) {
+			// 맡기지 못하면 화면만 옮겨 간다. 글은 점검 결과에 그대로 있다
+		}
+	}
+
+	function takeOpinion(executionId) {
+		try {
+			var carried = JSON.parse(sessionStorage.getItem("sm-opinion|" + executionId));
+			sessionStorage.removeItem("sm-opinion|" + executionId);
+			return carried;
+		} catch (e) {
+			return null;
+		}
+	}
+
 	function statusTag(status, forStaff) {
 		var info = STATUS[status] || [status, status, "off"];
 		return el("span", { "class": "sm-tag sm-tag-" + info[2], text: info[forStaff ? 1 : 0], title: status });
@@ -483,6 +502,8 @@ var DstoneSm = (function () {
 		fill: fill,
 		button: button,
 		todoCard: todoCard,
+		carryOpinion: carryOpinion,
+		takeOpinion: takeOpinion,
 		statusTag: statusTag,
 		turnOf: turnOf,
 		stageBar: stageBar,

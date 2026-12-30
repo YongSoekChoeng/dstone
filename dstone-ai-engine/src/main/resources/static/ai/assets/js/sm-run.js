@@ -207,7 +207,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				DstoneSmAssist.refresh();
 				loadDeletions();
 				schedule();
-				return loadFiles();
+				return loadFiles().then(takeOpinion);
 			});
 		});
 	}
@@ -2370,6 +2370,19 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (comment) {
 			comment.scrollIntoView({ behavior: "smooth", block: "center" });
 		}
+	}
+
+	/** 현업요청 검토 화면의 점검 결과에서 [이 내용으로 문서 고치기]로 왔으면, 가져온 의견을 한 번만 의견 칸에 넣는다 */
+	function takeOpinion() {
+		var carried = detail.status === "WAITING_APPROVAL" ? Sm.takeOpinion(executionId) : null;
+		if (!carried) {
+			return;
+		}
+		if (input.comment.indexOf(carried.text) >= 0) {
+			input.comment = input.comment.replace(carried.text, "").trim();   // 되돌아갔다가 다시 온 것이다
+		}
+		useOpinion(carried.decision, carried.text);
+		Sm.toast("점검이 권한 글을 의견 칸에 넣었습니다. 뜻과 다른 줄은 고치거나 지우고 [결정 보내기]를 눌러 주세요.");
 	}
 
 	/* 입력하던 내용은 새로 고쳐도 남긴다(이 탭에서만) */

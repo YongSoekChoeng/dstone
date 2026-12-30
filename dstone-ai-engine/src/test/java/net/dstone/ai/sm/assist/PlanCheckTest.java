@@ -62,12 +62,32 @@ class PlanCheckTest {
 	@Test
 	void replyShowsEverythingOnlyWhereTheScreenDoesNot() {
 		List<Map<String, Object>> issues = List.of(Map.of("title", "남은 것이 떠 있다", "fix", "함께 지운다"));
-		String request = SmAssistService.checkReply(issues, "- 함께 지운다", "[고치기]에서 보내 주세요.", List.of("지우기"), List.of());
+		String request = SmAssistService.checkReply(issues, true, "[고치기]에서 보내 주세요.\n\n- 함께 지운다", List.of("지우기"), List.of());
 		assertTrue(request.contains("1. 남은 것이 떠 있다") && request.contains("- 함께 지운다") && request.contains("[고치기]"));
-		String run = SmAssistService.checkReply(issues, null, "", List.of(), List.of("지금 하던 일"));
+		String run = SmAssistService.checkReply(issues, false, "보내 주세요.", List.of(), List.of("지금 하던 일"));
 		assertFalse(run.contains("떠 있다"));
 		assertTrue(run.contains("확인하지 못한 것"));
-		assertTrue(SmAssistService.checkReply(List.of(), "", "", List.of("지우기"), List.of()).contains("찾지 못했습니다"));
+		assertTrue(SmAssistService.checkReply(List.of(), true, "", List.of("지우기"), List.of()).contains("찾지 못했습니다"));
+	}
+
+	@Test
+	void tellsTheSecondCheckWhatIsAlreadyFixed() {
+		PlanCheck.Found found = new PlanCheck.Found();
+		assertEquals("", PlanCheck.fixesOf(found));
+		PlanCheck.add(found, Map.of("findings", List.of(Map.of("problem", "가", "fix", "그대로 둔다", "why", ""), Map.of("problem", "정할 것", "fix", "", "why", ""))));
+		assertEquals("- 그대로 둔다", PlanCheck.fixesOf(found));
+	}
+
+	@Test
+	void offersTheOpinionUntilTheDocumentsChangeOrAreCheckedAgain() {
+		Map<String, Object> opinion = Map.of("decision", "고치기", "text", "- 함께 지운다");
+		Map<String, Object> check = Map.of("role", "assistant", "kind", "briefing", "detail", Map.of("opinion", opinion, "docHashes", Map.of("a.md", "1")));
+		Map<String, Object> talk = Map.of("role", "assistant", "kind", "chat", "detail", Map.of());
+		Map<String, Object> clean = Map.of("role", "assistant", "kind", "briefing", "detail", Map.of("docHashes", Map.of("a.md", "1")));
+		assertEquals(opinion, SmAssistService.openOpinionOf(List.of(check, talk), Map.of("a.md", "1")));
+		assertEquals(null, SmAssistService.openOpinionOf(List.of(check), Map.of("a.md", "2")));
+		assertEquals(null, SmAssistService.openOpinionOf(List.of(check, clean), Map.of("a.md", "1")));
+		assertEquals(null, SmAssistService.openOpinionOf(List.of(), Map.of()));
 	}
 
 	@Test

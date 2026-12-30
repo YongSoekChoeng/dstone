@@ -11,21 +11,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Future;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import jakarta.annotation.PreDestroy;
 import net.dstone.ai.common.exception.ProviderErrorMessage;
 import net.dstone.ai.common.registry.AgentRegistry;
 import net.dstone.ai.common.security.ApiKeyAuthFilter;
@@ -38,7 +29,8 @@ import net.dstone.common.core.BaseObject;
  * <pre>
  * [점검 요청]에서 쓰는 사람의 눈으로 분석 문서를 확인합니다(설정 plan-check-agent).
  *
- * 두 가지를 동시에 봅니다. 요청한 대로인지(asked)와, 지금 하던 일이 바뀐 뒤에도 되는지(usual)입니다.
+ * 두 가지를 차례로 봅니다. 요청한 대로인지(asked)를 먼저, 지금 하던 일이 바뀐 뒤에도 되는지(usual)를 나중에 봅니다.
+ * 동시에 보면 서로의 답을 몰라, 한쪽은 빼라 하고 다른 쪽은 만들라고 하는 일이 있었습니다(2026-12-30). 그래서 앞에서 찾은 것을 뒤에 알려 줍니다.
  * 도우미 하나가 대화, 제안, 단추 안내까지 맡으면서 이것도 보게 했더니 끝까지 따라가 보지 않고 "문서끼리 일치한다"고 답했습니다(2026-12-30).
  *
  * 고칠 파일의 지금 내용은 여기서 읽어 붙여 줍니다. AI가 스스로 읽게 하면 결과는 비슷한데 몇 배 더 걸립니다.
@@ -57,31 +49,12 @@ public class PlanCheck extends BaseObject {
 	/** 문서에 적힌 파일 경로(폴더가 하나 이상 있고 확장자로 끝나는 것) */
 	private static final Pattern PATH = Pattern.compile("[\\p{L}\\p{N}_@$.-]+(?:/[\\p{L}\\p{N}_@$.\\[\\]-]+)+\\.[A-Za-z][A-Za-z0-9]{0,9}");
 
-	private final ThreadPoolExecutor workers;
-
 	@Autowired
 	private SmSettings settings;
 	@Autowired
 	private AgentRegistry agentRegistry;
 	@Autowired
 	private AgentExecutor agentExecutor;
-
-	public PlanCheck() {
-		final AtomicInteger count = new AtomicInteger();
-		this.workers = new ThreadPoolExecutor(4, 4, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>(), new ThreadFactory() {
-			@Override
-			public Thread newThread(Runnable runnable) {
-				Thread thread = new Thread(runnable, "sm-plan-check-" + count.incrementAndGet());
-				thread.setDaemon(true);
-				return thread;
-			}
-		});
-	}
-
-	@PreDestroy
-	public void shutdown() {
-		this.workers.shutdownNow();
-	}
 
 	/** 점검이 찾은 것. items는 {title, fix, why}이고, fix가 비면 사람이 정해야 합니다. */
 	static class Found {
@@ -96,62 +69,60 @@ public class PlanCheck extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 두 가지를 동시에 확인합니다. 하나가 실패하면 missed에 적고, 둘 다 실패하면 예외를 올립니다.
+	 * 두 가지를 차례로 확인합니다. 하나가 실패하면 missed에 적고, 둘 다 실패하면 예외를 올립니다.
 	 * </pre>
 	 * @param request    요청서와 담당자가 한 말
 	 * @param plan       지금 단계의 문서(무엇을 어떻게 고칠지)
 	 * @param sourceRoot 지금 소스가 있는 폴더. 모르면 null
 	 */
 	Found run(String request, String plan, File sourceRoot) {
-		String sources = sourcesOf(plan, sourceRoot);
-		Future<Object> asked = this.start(ASKED, request, plan, "");
-		Future<Object> usual = sources.isEmpty() ? null : this.start(USUAL, request, plan, sources);
 		Found found = new Found();
-		RuntimeException failure = this.take(asked, found, "요청한 대로 만들어지는지");
-		if (usual == null) {
-			found.missed.add("지금 하던 일이 그대로 되는지(고칠 파일의 지금 내용을 찾지 못했습니다)");
-		} else {
-			RuntimeException second = this.take(usual, found, "지금 하던 일이 그대로 되는지");
-			if (failure != null && second != null) {
-				throw second;
+		Map<String, Object> input = new LinkedHashMap<String, Object>();
+		input.put("view", ASKED);
+		input.put("request", request);
+		input.put("plan", plan);
+		RuntimeException failure = this.check(input, found, "요청한 대로 만들어지는지");
+		String sources = sourcesOf(plan, sourceRoot);
+		if (sources.isEmpty()) {
+			if (failure != null) {
+				throw failure;
 			}
+			found.missed.add("지금 하던 일이 그대로 되는지(고칠 파일의 지금 내용을 찾지 못했습니다)");
+			return found;
 		}
-		if (failure != null && usual == null) {
+		input.put("view", USUAL);
+		input.put("sources", sources);
+		String fixed = fixesOf(found);
+		if (!fixed.isEmpty()) {
+			input.put("fixed", fixed);
+		}
+		if (this.check(input, found, "지금 하던 일이 그대로 되는지") != null && failure != null) {
 			throw failure;
 		}
 		return found;
 	}
 
-	private Future<Object> start(String view, String request, String plan, String sources) {
-		final Map<String, Object> input = new LinkedHashMap<String, Object>();
-		input.put("view", view);
-		input.put("request", request);
-		input.put("plan", plan);
-		if (!sources.isEmpty()) {
-			input.put("sources", sources);
-		}
-		return this.workers.submit(new Callable<Object>() {
-			@Override
-			public Object call() {
-				return agentExecutor.callWithMedia(agentRegistry.resolve(settings.planCheckAgent(), ApiKeyAuthFilter.CONSOLE_CALLER),
-					ApiKeyAuthFilter.CONSOLE_CALLER, input, null);
+	/** 앞에서 찾아 고치기로 한 것. 답을 정하지 못한 것은 뺍니다. */
+	static String fixesOf(Found found) {
+		StringBuilder text = new StringBuilder();
+		for (Map<String, String> item : found.items) {
+			if (!item.get("fix").isEmpty()) {
+				text.append("- ").append(item.get("fix")).append("\n");
 			}
-		});
+		}
+		return text.toString().trim();
 	}
 
-	/** 답을 기다려 found에 담습니다. 실패하면 missed에 적고 그 까닭을 돌려줍니다(성공이면 null). */
-	private RuntimeException take(Future<Object> future, Found found, String name) {
+	/** 한 가지를 확인해 found에 담습니다. 실패하면 missed에 적고 그 까닭을 돌려줍니다(성공이면 null). */
+	private RuntimeException check(Map<String, Object> input, Found found, String name) {
 		try {
-			add(found, future.get());
+			add(found, this.agentExecutor.callWithMedia(this.agentRegistry.resolve(this.settings.planCheckAgent(), ApiKeyAuthFilter.CONSOLE_CALLER),
+				ApiKeyAuthFilter.CONSOLE_CALLER, input, null));
 			return null;
-		} catch (InterruptedException e) {
-			future.cancel(true);
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException("점검이 중단되었습니다.", e);
-		} catch (ExecutionException e) {
-			this.warn("점검 하나를 하지 못했습니다(" + name + "): " + ProviderErrorMessage.of(e.getCause()));
+		} catch (RuntimeException e) {
+			this.warn("점검 하나를 하지 못했습니다(" + name + "): " + ProviderErrorMessage.of(e));
 			found.missed.add(name + "(AI가 답을 만들지 못했습니다)");
-			return e.getCause() instanceof RuntimeException cause ? cause : new IllegalStateException(e.getCause());
+			return e;
 		}
 	}
 

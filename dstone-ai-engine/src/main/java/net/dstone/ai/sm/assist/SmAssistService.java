@@ -201,7 +201,10 @@ public class SmAssistService extends BaseObject {
 		view.put("busy", Boolean.valueOf(this.busy.contains(requestId)));
 		view.put("editable", scene == null ? Collections.emptyList() : this.settings.assistEditable(scene.stage));
 		if (executionId == null) {
-			view.put("openFixes", scene == null ? Collections.emptyList() : openFixesOf(this.requestMessagesWithHashes(requestId), analysisHashesOf(scene)));
+			List<Map<String, Object>> asked = scene == null ? new ArrayList<Map<String, Object>>() : this.requestMessagesWithHashes(requestId);
+			Map<String, String> hashes = scene == null ? new LinkedHashMap<String, String>() : analysisHashesOf(scene);
+			view.put("openFixes", openFixesOf(asked, hashes));
+			view.put("openOpinion", scene == null || !canFixNow(scene.waiting) ? null : openOpinionOf(asked, hashes));
 		}
 		List<Map<String, Object>> messages = this.messages(requestId, executionId == null);
 		this.showNumbers(scene, messages);
@@ -861,14 +864,21 @@ public class SmAssistService extends BaseObject {
 			detail.put("documentFixes", textsOf(documentFixes, MAX_DOCUMENT_FIXES, 400));
 		} else {
 			detail.put("issues", issues);
-			// 요구와 시스템 가운데 어느 쪽을 고칠지 사람이 정하기 전에는 한쪽 글을 채워 두지 않는다
-			if (!text.isEmpty() && !decision.isEmpty() && !clashes.needsChoice()) {
-				detail.put("opinion", Map.of("decision", decision, "text", text));
-			}
 		}
+		// 요구와 시스템 가운데 어느 쪽을 고칠지 사람이 정하기 전에는 한쪽 글을 채워 두지 않는다
+		boolean ready = !text.isEmpty() && !decision.isEmpty() && !clashes.needsChoice() && (!requestStage || canFixNow(place));
+		if (ready) {
+			detail.put("opinion", Map.of("decision", decision, "text", text));
+		}
+		String guide = ready || !requestStage ? "권하는 답은 흔히 쓰는 방식으로 적었습니다. 뜻과 다른 것은 고치거나 지우고 보내 주세요."
+			: "**지금 하실 일**: " + this.fixPlace(place, decision) + " 뜻과 다른 줄은 고치거나 지워 주세요.\n\n" + text;
 		detail.put("docHashes", docHashes);
-		this.save(scene, "assistant", "briefing", null, checkReply(issues, requestStage ? text : null, requestStage ? this.fixPlace(place, decision) : "",
-			found.works, found.missed), detail, scene.hash);
+		this.save(scene, "assistant", "briefing", null, checkReply(issues, requestStage, guide, found.works, found.missed), detail, scene.hash);
+	}
+
+	/** 검토용 분석이 끝나 [분석 문서 고치기]로 문서를 고칠 수 있는지. 리뷰 불통과는 검토 화면의 카드에서 고치므로 아닙니다. */
+	private static boolean canFixNow(Scene waiting) {
+		return waiting != null && SmRunService.REVIEW.equals(waiting.runType) && !"spec".equals(waiting.stage);
 	}
 
 	/** 현업요청 검토 화면에서, 보낼 의견을 어디에 적는지 알려 주는 말입니다. */
@@ -886,26 +896,22 @@ public class SmAssistService extends BaseObject {
 	/**
 	 * <pre>
 	 * 점검 결과를 사람에게 하는 말로 만듭니다.
-	 * 실행 화면은 찾은 것과 의견 초안을 따로 보이므로 몇 가지인지와 할 일만 적습니다(opinion이 null).
-	 * 현업요청 검토 화면은 이 글이 전부라 찾은 것과 보낼 글을 모두 적습니다.
+	 * 실행 화면은 찾은 것을 따로 보이므로 몇 가지인지와 할 일만 적습니다. 현업요청 검토 화면은 찾은 것도 적습니다(listed).
 	 * </pre>
 	 */
-	static String checkReply(List<Map<String, Object>> issues, String opinion, String place, List<String> works, List<String> missed) {
+	static String checkReply(List<Map<String, Object>> issues, boolean listed, String guide, List<String> works, List<String> missed) {
 		StringBuilder reply = new StringBuilder();
 		if (issues.isEmpty()) {
 			reply.append("요청서와 다르게 만들어지거나, 지금 하던 일이 안 되게 되는 곳을 찾지 못했습니다.\n");
 		} else {
 			reply.append("이대로 만들면 요청과 다르거나 쓰는 데 문제가 될 곳을 **").append(issues.size()).append("가지** 찾았습니다.\n");
-			if (opinion == null) {
-				reply.append("\n권하는 답은 흔히 쓰는 방식으로 적었습니다. 뜻과 다른 것은 고치거나 지우고 보내 주세요.\n");
-			} else {
+			if (listed) {
 				reply.append("\n");
 				for (int i = 0; i < issues.size(); i++) {
-					Map<String, Object> issue = issues.get(i);
-					reply.append(i + 1).append(". ").append(SmContent.text(issue.get("title"))).append("\n");
+					reply.append(i + 1).append(". ").append(SmContent.text(issues.get(i).get("title"))).append("\n");
 				}
-				reply.append("\n**지금 하실 일**: ").append(place).append(" 권하는 답은 흔히 쓰는 방식으로 적었으니, 뜻과 다른 줄은 고치거나 지워 주세요.\n\n").append(opinion).append("\n");
 			}
+			reply.append("\n").append(guide).append("\n");
 		}
 		if (!missed.isEmpty()) {
 			reply.append("\n**확인하지 못한 것**: ").append(String.join(", ", missed)).append(". [점검 요청]을 다시 눌러 주세요.\n");
@@ -952,21 +958,38 @@ public class SmAssistService extends BaseObject {
 			Object detail = message.get("detail");
 			Map<String, Object> map = detail instanceof Map<?, ?> ? (Map<String, Object>) detail : Collections.<String, Object>emptyMap();
 			List<String> fixes = textsOf(map.get("documentFixes"), MAX_DOCUMENT_FIXES, 400);
-			if (fixes.isEmpty()) {
-				return fixes;
-			}
-			Object then = map.get("docHashes");
-			if (then instanceof Map<?, ?> thenHashes) {
-				for (Map.Entry<String, String> entry : currentHashes.entrySet()) {
-					Object before = thenHashes.get(entry.getKey());
-					if (before != null && !before.equals(entry.getValue())) {
-						return new ArrayList<String>();
-					}
-				}
-			}
-			return fixes;
+			return changedSince(map, currentHashes) ? new ArrayList<String>() : fixes;
 		}
 		return new ArrayList<String>();
+	}
+
+	/**
+	 * <pre>
+	 * 현업요청 검토의 마지막 점검이 만든, 아직 문서에 반영하지 않은 의견 {decision, text}입니다. 없으면 null입니다.
+	 * 점검 뒤에 도우미에게 다른 것을 물어도 남아 있고, 문서가 바뀌거나 다시 점검하면 없어집니다.
+	 * </pre>
+	 */
+	@SuppressWarnings("unchecked")
+	static Object openOpinionOf(List<Map<String, Object>> messages, Map<String, String> currentHashes) {
+		for (int i = messages.size() - 1; i >= 0; i--) {
+			if ("briefing".equals(messages.get(i).get("kind")) && messages.get(i).get("detail") instanceof Map<?, ?> detail) {
+				return changedSince((Map<String, Object>) detail, currentHashes) ? null : detail.get("opinion");
+			}
+		}
+		return null;
+	}
+
+	/** 그 말을 한 뒤로 분석 문서가 하나라도 바뀌었는지 */
+	private static boolean changedSince(Map<String, Object> detail, Map<String, String> currentHashes) {
+		if (detail.get("docHashes") instanceof Map<?, ?> then) {
+			for (Map.Entry<String, String> entry : currentHashes.entrySet()) {
+				Object before = then.get(entry.getKey());
+				if (before != null && !before.equals(entry.getValue())) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** 답 아래에 단추로 보일 '이어서 물어볼 말' */

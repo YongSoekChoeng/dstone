@@ -69,7 +69,7 @@ var DstoneSmAssist = (function () {
 	/**
 	 * @param target  대화 창을 그릴 자리
 	 * @param settings {requestId, executionId(실행 화면만), onLayout(active), onStage(단계), onApplied(): 문서가 바뀐 뒤,
-	 *                  onOpinion(decision, text, stepId): 의견 칸에 붙이기(false를 돌려주면 알림을 화면이 한다), opinionHelp: 의견 초안 아래 안내,
+	 *                  onOpinion(decision, text, stepId): 의견 칸에 붙이기(false를 돌려주면 알림을 화면이 한다), opinionLabel·opinionHelp: 의견 초안의 단추 이름과 안내,
  *                  onQuestion(글): 질문 칸에 넣기, noCheck: 있으면 점검 단추 대신 이 안내를 보이고 묻고 답하기만 한다, reviewRun: 검토용 분석의 도우미(이름과 안내가 다르다),
 	 *                  closedReason(): 물어볼 수 없을 때 보일 이유(없으면 기본 문구)}
 	 */
@@ -128,7 +128,7 @@ var DstoneSmAssist = (function () {
 	/** 화면이 반영하지 않은 수정 제안을 그릴 수 있게 지금 상태를 알린다 */
 	function notify() {
 		if (options.onView) {
-			options.onView(view ? { active: view.active, stage: view.stage, canTalk: view.canTalk, busy: !!view.busy || sending,
+			options.onView(view ? { active: view.active, stage: view.stage, canTalk: view.canTalk, busy: !!view.busy || sending, openOpinion: view.openOpinion || null,
 				messages: (view.messages || []).filter(isNow) } : null);
 		}
 	}
@@ -523,8 +523,10 @@ var DstoneSmAssist = (function () {
 	}
 
 	function opinionNode(opinion, now) {
-		var usable = now && view.active && view.canTalk && options.onOpinion;
-		var action = usable ? button("의견에 넣기", function () {
+		// 현업요청 검토 화면에는 지난 점검도 함께 보이므로, 아직 반영하지 않은 의견(openOpinion)에만 단추를 둔다
+		var usable = now && view.active && view.canTalk && options.onOpinion
+			&& (options.executionId || !!view.openOpinion && view.openOpinion.text === opinion.text);
+		var action = usable ? button(options.opinionLabel || "의견에 넣기", function () {
 			// 화면이 직접 알릴 때(다른 화면으로 옮겨 가는 등)는 false를 돌려준다
 			if (options.onOpinion(opinion.decision, opinion.text, view.stepId) !== false) {
 				Sm.toast("의견 칸에 넣었습니다. 내용을 확인하고 [결정 보내기]를 눌러 주세요.");
