@@ -6,10 +6,12 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,7 +45,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *   sourceRoot를 비우면 dstone-knowledge의 원문 API(GET /api/revisions/{리비전}/source)로 받아 씁니다. 이 서버에 소스가 없는
  *   다른 프로젝트를 참고할 때 쓰며, 원문은 임시 폴더에 두었다가 문서를 만든 뒤 지웁니다.
  *   글자 수 한도(maxChars) 안에서 중요한 것부터 넣고, 못 넣은 것은 위치만 적습니다.
- *   넣는 순서: 시작 화면 → 팝업 화면 → 처리 메소드 → 그 바로 아래 메소드 → SQL → 더 깊은 메소드.
+ *   넣는 순서: 시작 화면(그 화면이 서버를 부를 때 거치는 스크립트도 함께) → 팝업 화면 → 처리 메소드 → 그 바로 아래 메소드 → SQL → 더 깊은 메소드.
  *   화면이 먼저인 까닭: 업로드 부품, 팝업 열기와 값 넘기기 같은 관례는 화면에 있고, 처리 메소드는 주소 표에 이름이 남으며
  *   깊은 메소드(DAO, 공통 유틸)는 짧고 뻔하다. (측정: 메소드와 SQL을 앞에 두면 함께 여는 화면이 한도에 걸려 빠졌다)
  *
@@ -267,6 +269,9 @@ public class KnowledgeFeatureTool extends BaseObject {
 		List<Piece> pieces = new ArrayList<Piece>();
 		int order = 0;
 		JsonNode screens = feature.path("screens");
+		// 여러 화면이 같은 스크립트를 쓰면 처음 나온 자리에 한 번만 넣고, 쓰는 화면을 제목에 모두 적는다
+		Map<String, List<String>> scriptUsers = scriptUsersOf(screens);
+		Set<String> addedScripts = new HashSet<String>();
 		for (int i = 0; i < screens.size(); i++) {
 			JsonNode screen = screens.get(i);
 			int hop = screen.path("hop").asInt();
@@ -276,7 +281,11 @@ public class KnowledgeFeatureTool extends BaseObject {
 			JsonNode scripts = screen.path("scripts");
 			for (int s = 0; s < scripts.size(); s++) {
 				String script = scripts.get(s).asText();
-				pieces.add(new Piece(screenPriority(hop), order++, "화면", script + " (" + path + "가 넣는 스크립트)", languageOf(script), script, 1, -1));
+				if (!addedScripts.add(script)) {
+					continue;
+				}
+				pieces.add(new Piece(screenPriority(hop), order++, "화면",
+					script + " (" + String.join(", ", scriptUsers.get(script)) + "에서 쓰는 스크립트)", languageOf(script), script, 1, -1));
 			}
 		}
 		JsonNode methods = feature.path("methods");
@@ -304,6 +313,24 @@ public class KnowledgeFeatureTool extends BaseObject {
 				languageOf(path), path, start, end));
 		}
 		return pieces;
+	}
+
+	/** 스크립트 파일 → 그것을 거쳐 서버를 부르는 화면들 */
+	private static Map<String, List<String>> scriptUsersOf(JsonNode screens) {
+		Map<String, List<String>> users = new LinkedHashMap<String, List<String>>();
+		for (int i = 0; i < screens.size(); i++) {
+			JsonNode scripts = screens.get(i).path("scripts");
+			for (int s = 0; s < scripts.size(); s++) {
+				String script = scripts.get(s).asText();
+				List<String> paths = users.get(script);
+				if (paths == null) {
+					paths = new ArrayList<String>();
+					users.put(script, paths);
+				}
+				paths.add(screens.get(i).path("path").asText());
+			}
+		}
+		return users;
 	}
 
 	/** 시작 화면 1, 그 화면이 연 화면(팝업) 2, 더 먼 화면 6 */

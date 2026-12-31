@@ -75,7 +75,7 @@ public class FeatureService extends BaseObject {
 		final Map<String, Integer> screenHop = new LinkedHashMap<String, Integer>();
 		/** 화면 id → 들어온 까닭 */
 		final Map<String, String> screenReason = new LinkedHashMap<String, String>();
-		/** 화면 id → 그 화면이 넣은(공통이 아닌) 스크립트 */
+		/** 화면 id → 그 화면이 서버를 부를 때 거치는 스크립트(script src 로 넣은 공통 스크립트는 빼고, import 한 것은 모두) */
 		final Map<String, Set<String>> screenScripts = new LinkedHashMap<String, Set<String>>();
 		/** 메소드 id → 단계(처리 메소드 1) */
 		final Map<String, Integer> methodDepth = new LinkedHashMap<String, Integer>();
@@ -103,7 +103,7 @@ public class FeatureService extends BaseObject {
 	 * <pre>
 	 * 기능 한 묶음을 돌려줍니다.
 	 *   entries     시작한 것마다 {entry, kind: SCREEN | ENDPOINT | NOT_FOUND, matched}
-	 *   screens     {path, hop, reason, scripts}
+	 *   screens     {path, hop, reason, scripts: 그 화면이 서버를 부를 때 거치는 스크립트 파일}
 	 *   endpoints   {path, methodId, handler, requestedBy}
 	 *   methods     {methodId, owner, layer, signature, path, lineStart, lineEnd, depth}
 	 *   statements  {id, statement, statementType, path, lineStart, lineEnd, tables}
@@ -213,7 +213,7 @@ public class FeatureService extends BaseObject {
 			}
 			String screenId = String.valueOf(request.get("from"));
 			String script = request.get("script") == null ? null : String.valueOf(request.get("script"));
-			if (script != null && "SCRIPT_SRC".equals(request.get("via"))) {
+			if (script != null && isScreenScript(request.get("via"))) {
 				Set<String> scripts = walk.screenScripts.get(screenId);
 				if (scripts == null) {
 					scripts = new LinkedHashSet<String>();
@@ -230,6 +230,17 @@ public class FeatureService extends BaseObject {
 			this.addHandler(walk, String.valueOf(renderer.get("from")), hopOf(walk.screenHop, screenId), null, added);
 		}
 		return added;
+	}
+
+	/**
+	 * <pre>
+	 * 화면이 이 스크립트 파일을 거쳐 서버를 부르는가. 화면과 서버 사이의 파일이라 묶음에 함께 담아야 흐름이 끊기지 않는다.
+	 *   SCRIPT_SRC  <script src>로 넣은 스크립트(JSP)
+	 *   IMPORT      import 로 가져온 스크립트(Vue, React). 화면이 부르는 함수를 따라 이은 것이라, 여러 화면이 함께 써도 뺄 까닭이 없다
+	 * </pre>
+	 */
+	private static boolean isScreenScript(Object via) {
+		return "SCRIPT_SRC".equals(via) || "IMPORT".equals(via);
 	}
 
 	private boolean isSharedRequest(Walk walk, Map<String, Object> request) {

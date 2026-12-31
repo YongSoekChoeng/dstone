@@ -424,3 +424,11 @@ Verified live end-to-end on 2026-09-15 (real Anthropic calls, local Redis/Postgr
 - Workflow: step245 "13-7-확인 명세로 지난 PASS 다시 확인"(13-6 고르기 뒤), step246 "13-11-이번 회차 확인 명세 바로 확인"(답 잇기 뒤), step35 forEach는 `${state.engineRecheck.items:${state.verifyItems}}`, 답 잇기(step175)가 엔진 PASS를 앞에 잇고, PASS 판정 다시 보기(step169)는 `checkedBy: engine`을 뺀다. 뒤 13-x 이름은 하나씩 밀림.
 - 2부: `sm-verifier-agent` 4.10.0. recordItem 항목에 모든 칸(PASS면 `recheck`), 마지막 답은 기록한 기준을 `id, result, steps`만(`task`, `observed`를 선택 칸으로). 나머지 칸은 적어 둔 결과 겹치기(step164)가 채운다. 기록을 빼먹은 기준만 칸을 모두 적는다. 계획서의 "답 잇기 앞 기록 읽기 step"은 step164가 이미 같은 일(기록이 이김)을 해서 새로 두지 않았다. 확인 명세 쓰는 법은 프롬프트 [확인 명세] 절.
 - 시험: `RecheckSpecToolTest` 9건(맞음·다름·다시 실행 깨짐·일부만·명세 없음·이미 판정·서버 없음·결과 풀기·명세 바로 확인), `SmEngineRecheckTest` 2건(맞은 항목은 Agent를 부르지 않고 일부면 붙여 부름·엔진 PASS는 다시 보기에서 뺌, 서버 없으면 그대로), `SmVerifyLoopTest` 4건을 새 흐름에 맞춤. 실제 LLM 측정은 실측 2.
+
+## 2027-01-01 지금 코드 모으기에 import한 스크립트를 넣음
+
+- 문제: 계약 화면의 설계가 화면과 서버만 고치고 그 사이의 API 스크립트를 빠뜨렸다. 같은 요청의 다른 설계는 넣었으니 운에 맡겨진 셈이었다. `knowledgeFeatureCode`가 만든 문서에 그 파일이 없었다.
+- 원인: dstone-knowledge `FeatureService.expandScreens`가 `<script src>`로 넣은 스크립트(`SCRIPT_SRC`)만 `scripts`에 담고 `import`한 것(`IMPORT`)은 버렸다. Vue·React 화면 전체에 해당한다.
+- 고침: `IMPORT`도 담는다. 여러 화면이 함께 쓰는 스크립트를 빼는 규칙은 `SCRIPT_SRC`에만 적용한다. `import`는 화면이 실제로 부르는 함수를 따라 이은 것이라, 화면 여럿이 써도 그 기능의 파일이다. `KnowledgeFeatureTool.piecesOf`는 같은 스크립트를 한 번만 넣고 쓰는 화면을 제목에 모두 적는다.
+- 견준 방안: 설계가 고치는 파일이 직접 부르는 파일을 설계 점검에 모두 넘기기. 지난 설계 33건에서 보통 14개 파일, 약 2만 자가 늘고 10건이 9만 자를 넘어 택하지 않았다.
+- 남은 한계: 설계가 파일을 보고도 빠뜨리면 점검은 변경 목록에 있는 파일만 받으므로 볼 수 없다.

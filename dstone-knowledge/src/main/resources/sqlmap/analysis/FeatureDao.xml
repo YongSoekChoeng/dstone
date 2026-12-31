@@ -28,7 +28,7 @@
          LIMIT 5
     </select>
 
-    <!-- 화면이 요청하는 처리 메소드. via(SCRIPT_SRC면 그 화면이 넣은 스크립트 파일 안에서 요청)와 스크립트 경로를 함께 -->
+    <!-- 화면이 요청하는 처리 메소드. via(SCRIPT_SRC면 script src 로 넣은, IMPORT면 import 한 스크립트 파일 안에서 요청)와 스크립트 경로를 함께 -->
     <select id="selectScreenRequests" parameterType="java.util.Map" resultType="java.util.LinkedHashMap">
         SELECT r.from_id AS "from"
              , r.to_id AS "to"

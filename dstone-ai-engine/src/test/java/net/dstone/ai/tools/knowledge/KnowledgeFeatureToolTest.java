@@ -104,6 +104,20 @@ public class KnowledgeFeatureToolTest {
 	}
 
 	@Test
+	void 여러_화면이_쓰는_스크립트는_한_번만_넣고_쓰는_화면을_모두_적는다() throws Exception {
+		this.write("web/A.vue", "<script setup>\nimport api from '@/api'\n</script>\n");
+		this.write("web/B.vue", "<script setup>\nimport { save } from '@/api'\n</script>\n");
+		this.write("web/api.js", "export function save(id) { return http.post(`/a/${id}`) }\n");
+		JsonNode feature = new ObjectMapper().readTree("{\"entries\":[],\"endpoints\":[],\"methods\":[],\"statements\":[],\"screens\":["
+			+ "{\"path\":\"web/A.vue\",\"hop\":0,\"reason\":\"시작 화면\",\"scripts\":[\"web/api.js\"]},"
+			+ "{\"path\":\"web/B.vue\",\"hop\":0,\"reason\":\"시작 화면\",\"scripts\":[\"web/api.js\"]}]}");
+
+		String markdown = KnowledgeFeatureTool.render(feature, KnowledgeFeatureTool.piecesOf(feature), this.dir.toFile(), 50000, new ArrayList<String>());
+		assertThat(markdown).contains("### web/api.js (web/A.vue, web/B.vue에서 쓰는 스크립트)");
+		assertThat(markdown).containsOnlyOnce("export function save(id)");
+	}
+
+	@Test
 	void 받아온_원문의_위치만_적은_것은_임시_폴더_경로_대신_안내_문구로_적는다() throws Exception {
 		// 팝업 화면과 DAO만 빠진 상태(원문을 받지 못한 파일)
 		this.write("web/views/board/list.jsp", "<html>\n" + "<div>list</div>\n".repeat(300) + "</html>\n");

@@ -647,7 +647,7 @@ RESOURCE 단계가 매퍼 XML에서 꺼내 둔 SQL을 JSQLParser로 읽어 테�
 | 이 메소드는 무엇을 부르나 (아래로) | `/callees` | `CALLS`, `CALLS_POSSIBLE_IMPLEMENTATION`, `ENCLOSES_ANONYMOUS`(익명 클래스 메소드는 건너뜀), `EXECUTES_SQL`, `READS_TABLE`, `WRITES_TABLE`, `RENDERS` |
 | 이 메소드를 누가 부르나 (위로) | `/callers` | `CALLS`, `CALLS_POSSIBLE_IMPLEMENTATION`, `ENCLOSES_ANONYMOUS`(익명 클래스 메소드는 건너뜀), `REQUESTS` |
 | 이 테이블·메소드를 고치면 어디가 영향받나 | `/impact` (4.1절) | `CALLS`, `CALLS_POSSIBLE_IMPLEMENTATION`, `ENCLOSES_ANONYMOUS`, `REQUESTS` |
-| 이 기능 하나를 통째로 본뜨려면 무엇을 봐야 하나 | `/feature` | 화면 → `REQUESTS` → 처리 메소드 → `CALLS`·`CALLS_POSSIBLE_IMPLEMENTATION`·`ENCLOSES_ANONYMOUS` → `EXECUTES_SQL`, 메소드 → `RENDERS` → 화면(팝업 등, 화면 2단계까지), 화면 ← `RENDERS` ← 그 화면을 여는 메소드 |
+| 이 기능 하나를 통째로 본뜨려면 무엇을 봐야 하나 | `/feature` | 화면 → `REQUESTS` → 처리 메소드 → `CALLS`·`CALLS_POSSIBLE_IMPLEMENTATION`·`ENCLOSES_ANONYMOUS` → `EXECUTES_SQL`, 메소드 → `RENDERS` → 화면(팝업 등, 화면 2단계까지), 화면 ← `RENDERS` ← 그 화면을 여는 메소드. 화면마다 서버를 부를 때 거치는 스크립트 파일(`scripts`: `<script src>`로 넣은 것과 `import`한 것)도 함께 준다 |
 
 `/callees`가 `EXECUTES_SQL`까지 따라가기 때문에 DAO 메소드 다음 칸이 SQL이 되고, 그다음 칸이 테이블이 된다. `/callers`는 `REQUESTS`까지 따라가기 때문에 컨트롤러 메소드 다음 칸이 화면이 된다. 한 번 따라가는 것만으로 Java 밖까지 넘어가는 셈이다.
 
