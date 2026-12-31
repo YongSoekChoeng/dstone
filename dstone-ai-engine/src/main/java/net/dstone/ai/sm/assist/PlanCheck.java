@@ -78,16 +78,19 @@ public class PlanCheck extends BaseObject {
 	 * </pre>
 	 * @param request    요청서와 담당자가 한 말
 	 * @param plan       지금 단계의 문서(무엇을 어떻게 고칠지)
-	 * @param sourceRoot 지금 소스가 있는 폴더. 모르면 null
+	 * @param sources    지금 코드. 모르면 빈 글
 	 */
-	Found run(String request, String plan, File sourceRoot) {
+	Found run(String request, String plan, String sources) {
 		Found found = new Found();
 		Map<String, Object> input = new LinkedHashMap<String, Object>();
 		input.put("view", ASKED);
 		input.put("request", request);
 		input.put("plan", plan);
+		// 지금 코드가 없으면, 원래 있던 단추를 새로 지어낸 것으로 보고 빼라고 합니다
+		if (!sources.isEmpty()) {
+			input.put("sources", sources);
+		}
 		RuntimeException failure = this.check(input, found, "요청한 대로 만들어지는지");
-		String sources = sourcesOf(plan, sourceRoot);
 		if (sources.isEmpty()) {
 			if (failure != null) {
 				throw failure;
@@ -96,7 +99,6 @@ public class PlanCheck extends BaseObject {
 			return found;
 		}
 		input.put("view", USUAL);
-		input.put("sources", sources);
 		String fixed = fixesOf(found);
 		if (!fixed.isEmpty()) {
 			input.put("fixed", fixed);
@@ -113,16 +115,16 @@ public class PlanCheck extends BaseObject {
 	 * </pre>
 	 * @param examples   예시가 적힌 문서와 담당자가 정한 것
 	 * @param plan       어떻게 만들지 정한 문서
-	 * @param sourceRoot 지금 소스가 있는 폴더. 모르면 null
+	 * @param sources    지금 코드. 모르면 빈 글
 	 */
-	Found walk(String examples, String plan, File sourceRoot) {
+	Found walk(String examples, String plan, String sources) {
 		Found found = new Found();
 		found.made = true;
 		Map<String, Object> input = new LinkedHashMap<String, Object>();
 		input.put("view", MADE);
 		input.put("request", examples);
 		input.put("plan", plan);
-		input.put("sources", sourcesOf(plan, sourceRoot));
+		input.put("sources", sources);
 		RuntimeException failure = this.check(input, found, "예시대로 되는지");
 		if (failure != null) {
 			throw failure;

@@ -338,6 +338,13 @@ public class KnowledgeImpactTool extends BaseObject {
 		// 같은 대상이 두 줄에 나오면 고칠 것으로 알린다. 고치기 Agent가 기존 줄을 두고 반대 내용의 줄을 더한 적이 있다
 		// (2026-12-17, 같은 SQL에 한 줄은 어떤 행을 '제외', 다른 줄은 '포함'). 두 줄이면 뒤 단계는 어느 쪽이 계획인지 알 수 없다.
 		this.checkDuplicates(targetList, problems);
+		// 새로 만드는 칸은 분석 결과에 있을 수 없다. 그 테이블이 TABLE로 함께 적혀 있으면 영향은 거기서 찾으므로 문제로 세지 않는다
+		Set<String> tables = new LinkedHashSet<String>();
+		for (int i = 0; i < targetList.size(); i++) {
+			if ("TABLE".equals(text(targetList.get(i).get("kind")).toUpperCase(Locale.ROOT))) {
+				tables.add(text(targetList.get(i).get("target")).toUpperCase(Locale.ROOT));
+			}
+		}
 		int rows = 0;
 		for (int i = 0; i < targetList.size(); i++) {
 			Map<String, Object> target = targetList.get(i);
@@ -357,7 +364,7 @@ public class KnowledgeImpactTool extends BaseObject {
 				if ("TABLE".equals(kind)) {
 					this.checkTable(revisionId, name, text(target.get("change")), label, problems, hints);
 				} else if ("COLUMN".equals(kind)) {
-					this.checkColumn(revisionId, name, label, problems);
+					this.checkColumn(revisionId, name, label, tables, problems);
 				} else if ("STATEMENT".equals(kind)) {
 					this.checkStatement(revisionId, name, label, problems);
 				} else if ("METHOD".equals(kind)) {
@@ -477,8 +484,8 @@ public class KnowledgeImpactTool extends BaseObject {
 		}
 	}
 
-	/** COLUMN 대상: "테이블.칸" 모양인지, 그 칸이 분석 결과에 있는지 봅니다 */
-	private void checkColumn(long revisionId, String name, String label, List<String> problems) throws KnowledgeCallException {
+	/** COLUMN 대상: "테이블.칸" 모양인지, 그 칸이 분석 결과에 있는지 봅니다. tables는 TABLE로 함께 적은 테이블(대문자)입니다 */
+	private void checkColumn(long revisionId, String name, String label, Set<String> tables, List<String> problems) throws KnowledgeCallException {
 		int dot = name.lastIndexOf('.');
 		if (dot <= 0 || dot == name.length() - 1) {
 			problems.add(label + ": COLUMN은 '테이블.칸' 모양으로 적으세요.");
@@ -489,7 +496,7 @@ public class KnowledgeImpactTool extends BaseObject {
 		Set<String> columns = this.columnsOf(revisionId, table);
 		if (columns == null) {
 			problems.add(label + ": 분석 결과에 테이블 " + table + "을 쓰는 SQL이 없습니다. 이름을 확인하세요.");
-		} else if (!columns.contains(column)) {
+		} else if (!columns.contains(column) && !tables.contains(table.toUpperCase(Locale.ROOT))) {
 			problems.add(label + ": 분석 결과의 SQL에 칸 " + column + "이 나오지 않습니다. 이름을 확인하세요. 새로 만드는 칸이면 TABLE " + table + "로 적으세요.");
 		}
 	}

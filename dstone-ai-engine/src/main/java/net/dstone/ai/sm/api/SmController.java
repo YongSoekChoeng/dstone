@@ -326,13 +326,6 @@ public class SmController extends BaseObject {
 	/* ============================== 도우미 ============================== */
 
 	/** 현업요청 검토 화면의 도우미 대화. 읽기만 하고 도우미를 부르지 않습니다 */
-	/** 적은 의견이 어느 결정에 해당하는지 추천합니다. 결정을 보내지는 않습니다. */
-	@PostMapping("/requests/{requestId}/runs/{executionId}/route-advice")
-	public Map<String, Object> routeAdvice(@PathVariable String requestId, @PathVariable String executionId, @RequestBody Map<String, Object> body,
-		HttpServletRequest servletRequest) {
-		return this.assistService.adviseRoute(requestId, executionId, this.user(servletRequest), text(body, "opinion"));
-	}
-
 	@GetMapping("/requests/{requestId}/assist")
 	public Map<String, Object> requestAssist(@PathVariable String requestId, HttpServletRequest servletRequest) {
 		return this.assistService.view(requestId, null, this.user(servletRequest));

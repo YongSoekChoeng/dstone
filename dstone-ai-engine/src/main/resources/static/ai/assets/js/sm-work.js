@@ -89,9 +89,6 @@
 		if (!run) {
 			return "-";
 		}
-		if (run.reviewReason) {
-			return (run.runType === "REVIEW" ? "검토용 분석" : "설계·개발") + " · 리뷰 불통과";
-		}
 		// 검토용 분석은 승인하지 않는다. 승인에서 멈춘 것은 분석이 끝나 문서를 고칠 수 있다는 뜻이다
 		if (isFixable(run)) {
 			return "검토용 분석 끝남 · 문서 고칠 수 있음";
@@ -214,8 +211,6 @@
 		var question = null;
 		var itemSelect = null;
 		var busy = isActive(run);
-		// 리뷰 불통과를 처리할 사람에게는 할 일이 불통과 카드 하나다. 다른 진행 단추는 처리한 뒤에 다시 나온다
-		var reviewFailed = !!(run && run.reviewReason && run.canAct);
 
 		function act(path, body, message, control) {
 			if (control) {
@@ -241,19 +236,16 @@
 			request.sendReason ? el("div", { "class": "sm-warn", text: "빈 내용이 있는 채로 보낸 사유: " + request.sendReason }) : null]);
 
 		// 검토용 분석의 문서를 고칠 수 있으면 그 단추는 아래 '분석 문서' 줄에 둔다
-		var fixing = !!(scope === "ops" && view.ops && run && run.runType === "REVIEW" && run.status === "WAITING_APPROVAL" && run.canAct && !reviewFailed);
+		var fixing = !!(scope === "ops" && view.ops && run && run.runType === "REVIEW" && run.status === "WAITING_APPROVAL" && run.canAct);
 		if (run) {
 			var box = el("div", { "class": run.status === "FAILED" ? "sm-warn" : "sm-note" }, [
 				el("div", { "class": "sm-between" }, [el("div", {}, [el("span", { text: runText(run) + " " }), approvalTag(run), runId(run)]),
-					fixing ? null : el("a", { "class": reviewFailed ? "sm-run-link" : run.status !== "WAITING_APPROVAL" || !run.canAct ? "cs-btn sm-nav-link" : "cs-btn", href: runUrl(requestId, run), text: run.status !== "WAITING_APPROVAL" || !run.canAct || reviewFailed ? "실행 화면 열기" : run.runType === "MAIN" ? "결정하러 가기" : "분석 문서 고치기" })]),
+					fixing ? null : el("a", { "class": run.status !== "WAITING_APPROVAL" || !run.canAct ? "cs-btn sm-nav-link" : "cs-btn", href: runUrl(requestId, run), text: run.status !== "WAITING_APPROVAL" || !run.canAct ? "실행 화면 열기" : run.runType === "MAIN" ? "결정하러 가기" : "분석 문서 고치기" })]),
 				run.errorMessage ? el("div", { "class": "sm-pre sm-muted", text: run.errorMessage }) : null,
 				run.runType === "MAIN" && run.status === "WAITING_APPROVAL" && !run.canAct && run.pendingRole
 					? el("div", { "class": "sm-muted", text: waitingText(run.pendingRole, request) }) : null,
-				run.reviewReason ? Sm.reviewBox(run, function () {
-					loadList().then(function () { return open(requestId, true); });
-				}) : null,
-				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL" && run.canAct && !run.reviewReason
-					? el("div", { "class": "sm-muted", text: "분석 문서(요구 명세, 영향도분석서)가 준비되었습니다. 문서가 틀렸으면 [분석 문서 고치기]에서 고칩니다. 고친 내용은 설계에 이어집니다." }) : null]);
+				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL" && run.canAct
+					? el("div", { "class": "sm-muted", text: "요구 명세가 준비되었습니다. AI가 점검해 찾은 것까지 반영했습니다. 틀린 곳이 있으면 [분석 문서 고치기]에서 고칩니다. 고친 내용은 설계에 이어집니다." }) : null]);
 			head.appendChild(box);
 		}
 
@@ -272,15 +264,15 @@
 			var todoBox = el("div", {});
 			var reviewing = !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;
 			var analyzed = view.analysis === "CURRENT";
-			var canRerun = reviewing && !reviewFailed;
-			var unsent = analyzed && request.status === "REVIEW" && !waiting && !busy && !reviewFailed
+			var canRerun = reviewing;
+			var unsent = analyzed && request.status === "REVIEW" && !waiting && !busy
 				? unsentQuestions(specQuestions(documents), view.feedback) : [];
 			// 기본안이 있는 질문은 묻지 않아도 진행된다. 기본안이 없는 것만 꼭 할 일로 올린다
 			var needed = unsent.filter(function (one) { return !one.fallback; });
 
 			// 단추는 상태에 따라 필요한 것만 만들어 쓴다(동작과 확인 창은 예전과 같다)
 			var startAnalysis = function (control) {
-				Sm.confirmBox("검토용 분석 시작", ["지금 요청 내용으로 영향도 분석까지 실행합니다. 몇 분 걸립니다.",
+				Sm.confirmBox("검토용 분석 시작", ["지금 요청 내용으로 요구 명세를 만들고 AI가 점검까지 합니다. 몇 분 걸립니다.",
 					"앞서 만든 분석 문서가 있으면 이어받아 달라진 부분만 맞춥니다.", "설계로 넘어가지는 않습니다. 끝나면 이 화면에서 분석 문서를 볼 수 있습니다."], "분석 시작").then(function (ok) {
 					if (ok) {
 						act("/review-run", {}, "검토용 분석을 시작했습니다.", control);
@@ -359,8 +351,6 @@
 				spec = { title: "설계자와 개발자를 고르고 설계를 시작하세요", text: restart ? "지난 실행이 끝까지 가지 못했습니다. 처음부터 다시 시작할 수 있습니다." : "현업이 확정했습니다. 설계자와 개발자를 고릅니다.",
 					extra: [el("label", { "for": "sm-architect", text: "설계자" }), architect, el("label", { "for": "sm-developer", text: "개발자" }), developer],
 					primary: begin, rare: rare };
-			} else if (reviewFailed && request.status === "REVIEW") {
-				spec = { title: "분석 리뷰에서 고칠 것이 나왔습니다", text: "위 내용을 읽고 [고치기]를 누르면 리뷰를 다시 받고 영향도 분석으로 이어집니다.", rare: rare };
 			} else if (request.status === "CONFIRM_WAIT" || request.status === "FEEDBACK") {
 				var confirmWait = request.status === "CONFIRM_WAIT";
 				spec = { title: confirmWait ? "현업의 확정을 기다립니다" : "현업의 답변을 기다립니다",
@@ -375,7 +365,7 @@
 				spec = { title: "검토용 분석이 도는 중입니다", text: "끝나면 이 화면이 저절로 바뀝니다. 실행 중에는 바꿀 수 없습니다.", rare: rare };
 			} else if (!analyzed) {
 				spec = { title: "요청서를 읽고 검토용 분석을 시작하세요",
-					text: (ANALYSIS_NOTICE[view.analysis] ? ANALYSIS_NOTICE[view.analysis] + " " : "") + "요청서를 읽은 뒤 분석을 시작하면 영향 범위를 미리 볼 수 있습니다.",
+					text: (ANALYSIS_NOTICE[view.analysis] ? ANALYSIS_NOTICE[view.analysis] + " " : "") + "분석을 시작하면 무엇을 만들지 정리하고, 지금 시스템과 맞지 않는 곳까지 찾아 드립니다.",
 					primary: start, optional: [helperLine], rare: [askWithoutAnalysis].concat(rare) };
 			} else {
 				var showQuestions = button(needed.length ? "질문 " + needed.length + "건 보기" : "질문 보기", function () {
@@ -562,11 +552,11 @@
 		Sm.fill(detailBox, helping ? [head, el("div", { "class": "sm-review-split" }, [el("div", {}, [columns, questions.node]), el("div", { "class": "sm-review-side" }, [helperBox])])]
 			: [head, columns, questions.node]);
 		if (helping) {
-			// 지금 요청 내용으로 분석하기 전에는 도우미 점검보다 [검토용 분석 시작]이 먼저다. 분석 뒤에 점검해야 요구 명세와 영향도분석서까지 대조한다
+			// 지금 요청 내용으로 분석하기 전에는 도우미 점검보다 [검토용 분석 시작]이 먼저다. 분석이 점검까지 한다
 			var canAnalyze = !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;   // [검토용 분석 시작]이 보이는 때와 같다
 			var first = !canAnalyze || view.analysis === "CURRENT" ? null : busy
-				? "검토용 분석이 도는 중입니다. 분석이 끝난 뒤에 점검하면 요구 명세와 영향도분석서까지 대조해 드립니다."
-				: "먼저 위의 [검토용 분석 시작]을 눌러 주세요. 분석이 끝난 뒤에 점검하면 요구 명세와 영향도분석서까지 대조하고, 현업에게 보낼 질문을 한 번에 모을 수 있습니다.";
+				? "검토용 분석이 도는 중입니다. 분석이 점검까지 합니다."
+				: "먼저 위의 [검토용 분석 시작]을 눌러 주세요. 분석이 점검까지 하고, 현업에게 보낼 질문도 함께 모아 드립니다.";
 			var onQuestion = question ? function (text) {
 				var box = detailBox.querySelector("textarea[aria-label='질문']");
 				if (!box || box.disabled) {
@@ -581,7 +571,7 @@
 				setTimeout(function () { box.classList.remove("sm-flash-input"); }, 1600);
 				Sm.toast("질문 칸에 넣었습니다. 확인한 뒤 [질문 보내기]를 눌러 주세요.");
 			} : null;
-			startHelper(requestId, reviewFailed, first, onQuestion, drawTodo, drawTodo ? function (decision, text) {
+			startHelper(requestId, first, onQuestion, drawTodo, drawTodo ? function (decision, text) {
 				fixWithCheck(requestId, run, { decision: decision, text: text });
 				return false;
 			} : null);
@@ -597,15 +587,14 @@
 	 * 이 화면의 도우미는 현업에게 무엇을 물을지, 확정을 요청해도 되는지를 돕는다. 분석 문서도 읽지만 고치지 않는다.
 	 * 점검이 권한 글은 [이 내용으로 문서 고치기]로 의견 칸에 옮긴다. 문서를 고치는 도우미(수정 제안, 의견 초안)는 의견 칸과 결정이 있는 [분석 문서 고치기] 화면에 있고, 대화도 따로다.
 	 */
-	function startHelper(requestId, reviewFailed, first, onQuestion, drawTodo, onOpinion) {
+	function startHelper(requestId, first, onQuestion, drawTodo, onOpinion) {
 		DstoneSmAssist.init(helperBox, { requestId: requestId, first: first, onQuestion: onQuestion, onOpinion: onOpinion,
 			opinionLabel: FIX_WITH_CHECK, opinionHelp: "누르면 이 글이 의견 칸에 들어간 화면이 열립니다. 거기서 읽고 고친 뒤 보냅니다.",
 			onView: function (seen) {
 				if (drawTodo) {
 					drawTodo(seen && seen.openOpinion);
 				}
-			},
-			noCheck: reviewFailed ? "먼저 왼쪽의 '분석 리뷰 불통과'를 처리해 주세요. 현업에게 물을 것은 문서를 고친 뒤에 점검하면 됩니다." : null });
+			} });
 		DstoneSmAssist.refresh();
 	}
 

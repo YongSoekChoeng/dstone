@@ -251,7 +251,7 @@ public class KnowledgeImpactToolTest {
 	void 변경_대상을_분석_결과에_비추어_검사하고_고칠_글만_낸다() {
 		FakeClient client = new FakeClient();
 		List<Map<String, Object>> targets = new ArrayList<Map<String, Object>>();
-		// 칸 이름이 든 TABLE(알림), 있는 COLUMN, 없는 칸, 있는 SQL, 없는 SQL, 없는 테이블, 있는 메소드·타입, FILE(보지 않음)
+		// 칸 이름이 든 TABLE(알림), 있는 COLUMN, 새로 만드는 칸(테이블이 함께 있음), 있는 SQL, 없는 SQL, 없는 테이블, 있는 메소드·타입, FILE(보지 않음)
 		targets.add(target("T-01", "TABLE", "tb_order", "", "미납 회차의 ORDER_AMT를 다시 계산한다(ORDER_AMT_X는 칸 이름이 아님)"));
 		targets.add(target("T-02", "COLUMN", "TB_ORDER.ORDER_AMT", "", ""));
 		targets.add(target("T-03", "COLUMN", "TB_ORDER.NO_COL", "", ""));
@@ -271,17 +271,28 @@ public class KnowledgeImpactToolTest {
 		assertThat(result.get("rows")).isEqualTo(Integer.valueOf(8));
 		List<String> problems = (List<String>) result.get("problems");
 		// 줄 수 초과는 고칠 목록에 넣지 않고 사람에게 보일 notice에만 적는다(어느 줄을 뺄지는 기계가 정할 수 없다)
-		assertThat(problems).hasSize(3);
-		assertThat(problems.get(0)).startsWith("T-03 COLUMN TB_ORDER.NO_COL: 분석 결과의 SQL에 칸 NO_COL이 나오지 않습니다");
-		assertThat(problems.get(1)).startsWith("T-05 STATEMENT Order.updateAm: 분석 결과에 이 SQL이 없습니다");
-		assertThat(problems.get(2)).startsWith("T-06 TABLE TB_NONE: 분석 결과에 이 테이블을 쓰는 SQL이 없습니다");
+		assertThat(problems).hasSize(2);
+		assertThat(problems.get(0)).startsWith("T-05 STATEMENT Order.updateAm: 분석 결과에 이 SQL이 없습니다");
+		assertThat(problems.get(1)).startsWith("T-06 TABLE TB_NONE: 분석 결과에 이 테이블을 쓰는 SQL이 없습니다");
 		assertThat(result.get("overLimit")).isEqualTo(Boolean.TRUE);
 		assertThat((String) result.get("notice")).startsWith("변경 대상이 8줄입니다(FILE 제외, 상한 7줄).");
 		// 낱말로 들어 있는 칸만 알린다(ORDER_AMT_X 안의 ORDER_AMT, AMT는 낱말이 아님)
 		List<String> hints = (List<String>) result.get("hints");
 		assertThat(hints).containsExactly("T-01 TABLE tb_order: '바뀌는 것'에 칸 이름(ORDER_AMT)이 있습니다. 새 칸이 생기거나 칸이 없어지는 것이 아니면 COLUMN TB_ORDER.ORDER_AMT(칸마다 한 줄)으로 적으세요.");
-		assertThat((String) result.get("feedback")).startsWith("'## 변경 대상' 표에서 고칠 것:\n- T-03").doesNotContain("상한")
+		assertThat((String) result.get("feedback")).startsWith("'## 변경 대상' 표에서 고칠 것:\n- T-05").doesNotContain("상한")
 			.contains("'## 변경 대상' 표에서 다시 볼 것(맞다고 보면 그대로 두어도 됩니다):\n- T-01");
+	}
+
+	@Test
+	void 새로_만드는_칸은_그_테이블이_함께_적혀_있으면_문제로_세지_않는다() {
+		List<Map<String, Object>> targets = new ArrayList<Map<String, Object>>();
+		targets.add(target("T-01", "TABLE", "tb_order", "", "새 칸이 생긴다"));
+		targets.add(target("T-02", "COLUMN", "TB_ORDER.NO_COL", "", "새 칸"));
+		Map<String, Object> result = this.tool(new FakeClient()).knowledgeCheckTargets("myApp", targets, null);
+		assertThat(result.get("route")).isEqualTo("ok");
+		// 테이블이 함께 적혀 있지 않으면 이름을 잘못 적은 것일 수 있다
+		result = this.tool(new FakeClient()).knowledgeCheckTargets("myApp", targets.subList(1, 2), null);
+		assertThat(result.get("problems").toString()).contains("T-02 COLUMN TB_ORDER.NO_COL: 분석 결과의 SQL에 칸 NO_COL이 나오지 않습니다");
 	}
 
 	@Test

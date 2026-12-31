@@ -1,5 +1,5 @@
 ---
-# 소스와 DB를 조사하는 방법입니다. 영향도 분석, 설계, 개발, 문서 수정 Agent가 skills.preload로 늘 함께 받습니다.
+# 소스와 DB를 조사하는 방법입니다. 설계, 개발, 문서 수정 Agent가 skills.preload로 늘 함께 받습니다.
 # 조사 방법을 Agent마다 따로 적지 않고 여기 한 곳에서 다듬습니다(.claude/docs/ai-engine-agent-principles.md).
 # 2026-11-20: "knowledge Tool부터 쓴다"만 적었을 때 영향도 Agent의 knowledgeSearch가 8~12번에서 0~1번으로 줄고,
 # 대신 searchInFiles/readFileLines가 크게 늘었습니다. 그래서 "알고 싶은 것 → 쓸 Tool" 표로 바꿨습니다.
@@ -33,7 +33,7 @@ knowledge Tool은 그 프로젝트를 미리 분석해 둔 결과(메서드, 호
 | 이 메서드를 누가 부르나(화면·Controller까지) | `knowledgeCallers`(methodId) | |
 | 이 메서드가 무엇을 부르나(SQL, 테이블, JSP까지) | `knowledgeCallees`(methodId) | |
 | 이 테이블을 어디서 읽고 쓰나 | `knowledgeTableUsage`(table) | |
-| 이것을 고치면 어디에 영향이 가나 | `knowledgeImpact`(targetKind = TABLE / COLUMN / STATEMENT / TYPE / METHOD, target) | 영향도 절에 그대로 옮긴다 |
+| 이것을 고치면 어디에 영향이 가나 | `knowledgeImpact`(targetKind = TABLE / COLUMN / STATEMENT / TYPE / METHOD, target) | 함께 고칠 곳을 찾는 근거로 쓴다 |
 | 이 애플리케이션이 쓰는 DB 접속 설정 | `knowledgeDatasources` | 같은 JDBC 주소의 별칭을 `dbListConnections`에서 찾는다 |
 | 테이블의 실제 구조와 데이터 | `dbDescribeTable`, `dbQuery`(SELECT만) | |
 

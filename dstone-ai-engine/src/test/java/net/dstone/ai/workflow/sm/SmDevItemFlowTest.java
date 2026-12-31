@@ -38,9 +38,8 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 	private static final String ALL = "승인(개발진행, 한 번에)";
 
 	private static final String CHECK = "{\"id\": \"T-01-1\", \"item\": \"T-01\", \"text\": \"CHECK_LINE\", \"tricky\": true, \"again\": true}";
-	private static final String REVIEW_OK = "{\"guards\": [], \"report\": [\"맞음 / REVIEW_LINE\"], \"howToCheck\": [" + CHECK + "], \"notFixed\": 0}";
-	private static final String NO_CHANGE = "{\"guards\": [], \"copies\": [], \"cases\": []}";
-	private static final String REVIEW_BAD = "{\"guards\": [], \"report\": [\"맞지 않음 / BAD_LINE\"], \"howToCheck\": [" + CHECK + "], \"notFixed\": 1}";
+	private static final String REVIEW_OK = "{\"guards\": [], \"shifts\": [], \"report\": [\"맞음 / REVIEW_LINE\"], \"howToCheck\": [" + CHECK + "], \"notFixed\": 0}";
+	private static final String REVIEW_BAD = "{\"guards\": [], \"shifts\": [], \"report\": [\"맞지 않음 / BAD_LINE\"], \"howToCheck\": [" + CHECK + "], \"notFixed\": 1}";
 
 	@TempDir
 	Path workDir;
@@ -67,8 +66,8 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		this.develops("web/b.js", "TOO_EARLY");
 		this.develops("web/a.js", "var a = 2;");
 		this.chatModel.answer(this.developed("T-01"));
-		this.chatModel.answer(REVIEW_OK, NO_CHANGE);
-		this.walk(flow, "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step127", "step128", "step281", "step269");
+		this.chatModel.answer(REVIEW_OK);
+		this.walk(flow, "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step128", "step281", "step269");
 		assertThat(flow.status()).as(flow.errorMessage()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
 		String first = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
 		assertThat(first).contains("DONE_ONE", "AFTER_ONE", "DDL_FOR_ALL").doesNotContain("AFTER_TWO");
@@ -84,8 +83,8 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		flow.decide("확인됨, 다음으로", "");
 		this.develops("web/b.js", "var b = 2;");
 		this.chatModel.answer(this.developed("T-02"));
-		this.chatModel.answer(REVIEW_OK, NO_CHANGE);
-		this.walk(flow, "step270", "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step127", "step128", "step281", "step269");
+		this.chatModel.answer(REVIEW_OK);
+		this.walk(flow, "step270", "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step128", "step281", "step269");
 		assertThat(this.notes(flow)).containsEntry("이번 아이템", List.of("T-02 둘째"));
 		assertThat(Files.readString(this.folder().resolve("03-2.taskitems.json"), StandardCharsets.UTF_8)).contains("DEVIATION_NOTE");
 
@@ -102,24 +101,23 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step265", ALL);
 		this.develops("web/a.js", "var a = 2;");
 		this.develops("web/b.js", "var b = 2;");
-		this.chatModel.answer(this.developed("T-01"), REVIEW_OK);
-		// 요청에 없는 변화는 고치지 않고 사람에게 보인다
-		this.chatModel.answer("{\"guards\": [], \"copies\": [], \"cases\": [" + this.changeCase("CHANGED_LINE") + ", " + this.changeCase("ASKED_LINE").replace("\"asked\": \"\"", "\"asked\": \"B-01\"") + ", " + this.changeCase("") + "]}");
-		this.walk(flow, "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step127", "step128", "step281", "step19");
+		// 요청이 말하지 않은 변화는 고치지 않고 사람에게 보인다
+		this.chatModel.answer(this.developed("T-01"), REVIEW_OK.replace("\"shifts\": []", "\"shifts\": [" + this.shift("", "CHANGED_LINE") + ", " + this.shift("B-01", "") + "]"));
+		this.walk(flow, "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step128", "step281", "step19");
 		assertThat(flow.status()).as(flow.errorMessage()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
 		assertThat(flow.stateMap("devBatch")).containsEntry("ids", List.of("T-01", "T-02")).containsEntry("all", Boolean.TRUE).containsEntry("later", List.of());
-		assertThat(this.notes(flow)).containsEntry("요청에 없는데 달라진 것", List.of("CHANGED_LINE"));
+		assertThat(this.notes(flow)).containsEntry("함께 달라진 동작", List.of("CHANGED_LINE"));
 		assertThat((List<?>) flow.stateMap("devChanges").get("changed")).as("첫 개발에서도 바뀐 파일이 보인다").isNotEmpty();
 
 		flow.decide("안 된 것 고치기", "[직접 확인해 안 된 것]\n- SYMPTOM_TEXT");
 		int before = this.chatModel.prompts().size();
 		this.develops("web/a.js", "var a = 3;");
-		this.chatModel.answer(this.developed("T-01"), REVIEW_OK, NO_CHANGE);
-		this.walk(flow, "step276", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step127", "step128", "step281", "step19");
+		this.chatModel.answer(this.developed("T-01"), REVIEW_OK);
+		this.walk(flow, "step276", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step128", "step281", "step19");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(before))).contains("SYMPTOM_TEXT");
 		// 검토는 사람의 말과 지난 확인 목록을 함께 받는다
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(before + 2))).contains("SYMPTOM_TEXT", "CHECK_LINE", "+var a = 3;");
-		assertThat(this.notes(flow)).doesNotContainKey("요청에 없는데 달라진 것");
+		assertThat(this.notes(flow)).doesNotContainKey("함께 달라진 동작");
 
 		flow.decide("직접 고쳤음, 다시 확인", "");
 		this.walk(flow, "step282");
@@ -138,10 +136,9 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		this.walk(flow, "step18", "step53", "step266", "step277", "step73", "step74", "step75");
 		assertThat(flow.currentStepId()).as("" + flow.state("devFixError")).isEqualTo("step66");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(1))).contains("BAD_LINE");
-		this.chatModel.answer(NO_CHANGE);
-		this.walk(flow, "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step127", "step128", "step281", "step269");
-		// 검토 둘, 고치기(Tool 호출과 답) 하나, 요청에 없는 변화 찾기 하나뿐이다
-		assertThat(this.chatModel.prompts()).hasSize(5);
+		this.walk(flow, "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step128", "step281", "step269");
+		// 검토 둘, 고치기(Tool 호출과 답) 하나뿐이다
+		assertThat(this.chatModel.prompts()).hasSize(4);
 		assertThat(this.notes(flow)).containsEntry("코드를 따라가 본 결과(실행해 본 것은 아닙니다)", List.of("맞지 않음 / BAD_LINE"));
 	}
 
@@ -191,8 +188,8 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		flow.decide("안 된 것 고치기", "SYMPTOM_TEXT");
 		this.develops("web/a.js", "var a = 9;");
 		this.chatModel.answer(this.developed("T-01"));
-		this.chatModel.answer(REVIEW_OK, NO_CHANGE);
-		this.walk(flow, "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step127", "step128", "step281", "step269");
+		this.chatModel.answer(REVIEW_OK);
+		this.walk(flow, "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step128", "step281", "step269");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("SYMPTOM_TEXT", "DONE_ONE");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(2))).contains("SYMPTOM_TEXT", "+var a = 9;");
 	}
@@ -214,9 +211,9 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		this.develops("web/a.js", "var a = 7;");
 		this.develops("web/b.js", "var b = 7;");
 		this.chatModel.answer(this.developed("T-02"));
-		this.chatModel.answer("{\"guards\": [], \"report\": [], \"howToCheck\": [], \"recheck\": [\"AGAIN_LINE\"], \"notFixed\": 0}", NO_CHANGE);
+		this.chatModel.answer("{\"guards\": [], \"shifts\": [], \"report\": [], \"howToCheck\": [], \"recheck\": [\"AGAIN_LINE\"], \"notFixed\": 0}");
 		int before = this.chatModel.prompts().size();
-		this.walk(flow, "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step127", "step128", "step281", "step269");
+		this.walk(flow, "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step128", "step281", "step269");
 		assertThat(flow.stateMap("earlierItems")).containsEntry("ids", List.of("T-01")).containsEntry("files", List.of("web/b.js", "web/a.js"));
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(before + 3))).contains("DONE_ONE", "DONE_TWO", "+var a = 7;", "+var b = 7;");
 		assertThat(this.notes(flow)).containsEntry("앞에서 확인한 것 가운데 다시 볼 것", List.of("AGAIN_LINE"));
@@ -238,7 +235,9 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		flow.step("step206");
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("어느 설계 변경에도 없는 행동", "확인할 순서에 없는 행동", "한 파일의 변경이 여러 항목으로 나뉘어 있음", "B-02");
 
-		this.walk(flow, "step283", "step207", "step278");
+		this.walk(flow, "step207");
+		flow.jumpTo("step278");
+		flow.step("step278");
 		assertThat(String.valueOf(flow.stateMap("taskPlan"))).contains("첫째");
 		flow.jumpTo("step13");
 		flow.step("step13");
@@ -246,11 +245,10 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 	}
 
 	@Test
-	void 해당_없음으로_뺀_행동은_설계와_확인할_순서에_없어도_된다() throws IOException {
-		this.write(this.folder().resolve("03-1.design.json"), this.design("AFTER_ONE").replace("\"B-02\"", "\"B-01\""));
-		this.write(this.folder().resolve("03-2.taskitems.json"), "{\"items\": [{\"id\": \"T-01\", \"behaviors\": [\"B-01\"], \"purpose\": \"첫째\", \"doneWhen\": \"DONE_ONE\"}]}");
+	void 지금도_이미_되는_행동은_설계의_할_일에_없어도_된다() throws IOException {
+		this.write(this.folder().resolve("03-1.design.json"), this.design("AFTER_ONE").replace("\"B-02\"", "\"B-01\"")
+			.replace("\"title\": \"t\", \"changes\"", "\"alreadyDone\": [{\"id\": \"B-02\", \"evidence\": \"web/b.js:1\"}], \"changes\""));
 		WorkflowStepper flow = this.atStep("step206", EACH);
-		flow.put("impactNa", List.of("B-02"));
 		flow.step("step206");
 		assertThat(flow.stateMap("designLinkCheck")).containsEntry("route", "ok");
 	}
@@ -266,7 +264,7 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		this.walk(flow, "step286", "step271");
 		assertThat(String.valueOf(this.notes(flow).get("개발자의 요청"))).contains("DESIGN_REASON");
 		flow.decide("설계 수정", "");
-		assertThat(flow.currentStepId()).isEqualTo("step25");
+		assertThat(flow.currentStepId()).isEqualTo("step283");
 
 		// 설계 원본의 첫 변경이 바뀐 뒤 다시 승인한 것처럼 이어 간다
 		this.write(this.folder().resolve("03-1.design.json"), this.design("AFTER_CHANGED"));
@@ -293,9 +291,9 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 			String design = this.folder().resolve("03-1.design.json").toString().replace("\\", "/");
 			this.chatModel.answerToolCalls("editFileTexts", "{\"filePath\": \"" + design + "\", \"edits\": [{\"before\": \"AFTER_ONE\", \"after\": \"AFTER_ONE\"}]}");
 			this.chatModel.answer("고쳤습니다.");
-			flow.step("step25");
+			this.walk(flow, "step283", "step25");
 			assertThat(flow.errorMessage()).isNull();
-			assertThat(flow.currentStepId()).isEqualTo("step201");
+			assertThat(flow.currentStepId()).isEqualTo("step318");
 			String said = ScriptedChatModel.textOf(this.chatModel.prompts().get(0));
 			assertThat(said).contains("DESIGN_REASON");
 			for (String request : requests) {
@@ -336,8 +334,8 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		WorkflowStepper flow = this.atStep("step265", ALL);
 		this.develops("web/a.js", "var a = 2;");
 		this.develops("web/b.js", "var b = 2;");
-		this.chatModel.answer(this.developed("T-01"), REVIEW_OK, NO_CHANGE);
-		this.walk(flow, "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step127", "step128", "step281", "step19");
+		this.chatModel.answer(this.developed("T-01"), REVIEW_OK);
+		this.walk(flow, "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step128", "step281", "step19");
 		// 개발자가 a.js를 직접 고쳐 올린 것과 같은 기록
 		this.write(this.folder().resolve("dev-person/0001/before/web/a.js"), "var a = 2;");
 		this.write(this.folder().resolve("dev-person/0001/after/web/a.js"), "var a = 2;\nvar mine = 1;");
@@ -351,8 +349,8 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 		flow.jumpTo("step265");
 		int before = this.chatModel.prompts().size();
 		this.develops("web/a.js", "var a = 5;");
-		this.chatModel.answer(this.developed("T-01"), REVIEW_OK, NO_CHANGE);
-		this.walk(flow, "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step127", "step128", "step281", "step19");
+		this.chatModel.answer(this.developed("T-01"), REVIEW_OK);
+		this.walk(flow, "step265", "step70", "step284", "step17", "step66", "step285", "step18", "step53", "step266", "step277", "step73", "step74", "step75", "step128", "step281", "step19");
 
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(before))).contains("+var mine = 1;");
 		// 검토는 지난 확인 목록과 사람이 확인한 것, 이번 회차에만 바뀐 줄을 받는다
@@ -375,18 +373,15 @@ public class SmDevItemFlowTest extends WorkflowTestBase {
 	@Test
 	void 설계가_바뀌면_앞_승인에서_보인_규칙_근거를_남긴다() throws IOException {
 		WorkflowStepper flow = this.atStep("step283", ALL);
-		this.write(this.folder().resolve("03-1.design.json"), this.design("AFTER_ONE").replace("\"title\": \"t\", \"changes\"", "\"rules\": [{\"id\": \"B-01\", \"basis\": \"OLD_BASIS\"}], \"changes\""));
-		this.walk(flow, "step283", "step207");
-		assertThat((List<?>) flow.state("rulesBefore")).isEmpty();
-		this.write(this.folder().resolve("03-1.design.json"), this.design("AFTER_ONE").replace("\"title\": \"t\", \"changes\"", "\"rules\": [{\"id\": \"B-01\", \"basis\": \"NEW_BASIS\"}], \"changes\""));
-		flow.jumpTo("step283");
-		this.walk(flow, "step283", "step207");
+		flow.put("designData", Map.of("rules", List.of(Map.of("id", "B-01", "basis", "OLD_BASIS"))));
+		flow.put("checkFix", "점검이 고친 것");
+		this.walk(flow, "step283");
 		assertThat(String.valueOf(flow.state("rulesBefore"))).contains("OLD_BASIS");
-		assertThat(String.valueOf(flow.stateMap("designData"))).contains("NEW_BASIS");
+		assertThat(flow.state("checkFix")).isNull();
 	}
 
-	private String changeCase(String notice) {
-		return "{\"where\": \"a.js:1\", \"case\": \"c\", \"before\": \"b\", \"after\": \"a\", \"scope\": \"그대로\", \"content\": \"요청 안 한 변경\", \"notice\": \"" + notice + "\", \"asked\": \"\"}";
+	private String shift(String said, String ask) {
+		return "{\"today\": \"b\", \"later\": \"a\", \"said\": \"" + said + "\", \"ask\": \"" + ask + "\"}";
 	}
 
 	/** 적은 차례대로 실행합니다. 차례가 다르면 어느 step에서 갈렸는지 알립니다. */

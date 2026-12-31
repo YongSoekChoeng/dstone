@@ -66,11 +66,8 @@ public class SmStaticCheckTest extends WorkflowTestBase {
 		assertThat(this.chatModel.prompts()).hasSize(asked);
 		flow.step("step206");
 
-		for (String stepId : java.util.List.of("step283", "step207", "step278", "step159", "step208")) {
-			assertThat(flow.currentStepId()).isEqualTo(stepId);
-			flow.step(stepId);
-		}
-		assertThat(flow.currentStepId()).isEqualTo("step13");
+		// 걸린 채로도 다음(영향 판정과 점검)으로 가고, 남은 문제는 설계 승인에 보인다
+		assertThat(flow.currentStepId()).isEqualTo("step207");
 	}
 
 	@Test

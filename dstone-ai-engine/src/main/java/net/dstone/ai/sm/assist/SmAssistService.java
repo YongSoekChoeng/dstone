@@ -92,8 +92,7 @@ public class SmAssistService extends BaseObject {
 	/** 도우미가 한 번에 남기는 '분석 문서에서 고칠 것'의 최대 수 */
 	private static final int MAX_DOCUMENT_FIXES = 10;
 	/** 대화 기록에 남기는 단계 이름의 사람용 말 */
-	private static final Map<String, String> STAGE_NAMES = Map.of(STAGE_REQUEST, "현업요청 검토", "spec", "리뷰 불통과 처리",
-		"impact", "영향도 분석 승인", "design", "설계 승인", "develop", "개발 승인");
+	private static final Map<String, String> STAGE_NAMES = Map.of(STAGE_REQUEST, "현업요청 검토", "spec", "요구 명세 승인", "design", "설계 승인", "develop", "개발 승인");
 	/** 도우미를 부를 수 있는 요청 상태(현업요청 검토 화면) */
 	private static final List<String> REQUEST_STATUSES = List.of(SmStatus.REVIEW, SmStatus.FEEDBACK, SmStatus.CONFIRM_WAIT, SmStatus.CONFIRMED);
 	/** 작업 폴더에서 알려 주는 파일 수의 상한 */
@@ -536,58 +535,6 @@ public class SmAssistService extends BaseObject {
 		return text.toString();
 	}
 
-	/**
-	 * <pre>
-	 * 승인 화면에 적은 의견을 읽고 어느 '고치는 결정'으로 보낼지 추천합니다. 결정은 사람이 보냅니다.
-	 * 범위가 바뀌는 의견을 뒤 문서만 고치는 결정으로 보내 앞 문서가 빠지는 일을 막으려는 것입니다.
-	 * 돌려주는 값: {decision: 추천 결정(고칠 요청이 아니면 빈 글), reason: 이유 한 문장}
-	 * </pre>
-	 */
-	@SuppressWarnings("unchecked")
-	public Map<String, Object> adviseRoute(String requestId, String executionId, SmUser user, String opinion) {
-		if (StringUtil.isEmpty(opinion) || opinion.trim().isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "의견을 먼저 적어 주십시오.");
-		}
-		Scene scene = this.requireTalk(requestId, executionId, user);
-		Map<String, Map<String, String>> fixes = (Map<String, Map<String, String>>) this.settings.fixGuide().get("decisions");
-		List<String> candidates = new ArrayList<String>();
-		StringBuilder choices = new StringBuilder();
-		for (String route : this.routesOf(scene)) {
-			Map<String, String> fix = fixes.get(route);
-			if (fix != null) {
-				candidates.add(route);
-				choices.append("- ").append(route).append(" (고치기 시작하는 문서: ").append(fix.get("start")).append("): ").append(fix.get("title")).append("\n");
-			}
-		}
-		Map<String, Object> result = new LinkedHashMap<String, Object>();
-		result.put("decision", "");
-		result.put("reason", "");
-		if (candidates.isEmpty()) {
-			return result;
-		}
-		Map<String, Object> input = new LinkedHashMap<String, Object>();
-		input.put("opinion", SmContent.cut(opinion.trim(), MAX_MESSAGE));
-		input.put("choices", choices.toString());
-		input.put("chain", String.join(" → ", (List<String>) this.settings.fixGuide().get("chain")));
-		Object answered = this.agentExecutor.callWithMedia(this.agentRegistry.resolve(this.settings.routeAdvisorAgent(), ApiKeyAuthFilter.CONSOLE_CALLER),
-			ApiKeyAuthFilter.CONSOLE_CALLER, input, null);
-		if (answered instanceof Map<?, ?> answer) {
-			String decision = SmContent.text(answer.get("decision")).trim();
-			// 모델이 이름 뒤에 설명까지 붙여 답하기도 해서, 그 이름으로 시작하는 후보 가운데 가장 긴 것을 고릅니다
-			String matched = "";
-			for (String candidate : candidates) {
-				if (decision.startsWith(candidate) && candidate.length() > matched.length()) {
-					matched = candidate;
-				}
-			}
-			if (!matched.isEmpty()) {
-				result.put("decision", matched);
-				result.put("reason", SmContent.cut(SmContent.text(answer.get("reason")).trim(), 300));
-			}
-		}
-		return result;
-	}
-
 	/* ============================== Agent 부르기 ============================== */
 
 	/**
@@ -619,7 +566,7 @@ public class SmAssistService extends BaseObject {
 		}
 		if (SmStatus.CONFIRMED.equals(status)) {
 			return "현업이 이미 확정했습니다. [현업에 확정 요청]도 [현업에게 질문]도 이 상태에서는 할 수 없습니다. 요청 화면에서 할 수 있는 일: 설계자와 개발자를 골라 [설계 시작], [진행하지 않음]."
-				+ " 업무 판단이 더 필요하면 현업에게 따로 확인한 뒤, 설계를 시작하고 '영향도 분석 승인'에서 [요구사항 수정]에 답을 적는 길이 있습니다.";
+				+ " 업무 판단이 더 필요하면 현업에게 따로 확인한 뒤, 설계를 시작하고 '설계 승인'에서 [설계 수정]에 답을 적는 길이 있습니다.";
 		}
 		if (SmStatus.DESIGN.equals(status) || SmStatus.DEVELOP.equals(status)) {
 			return "현업이 확정했고 본 실행(" + (SmStatus.DESIGN.equals(status) ? "설계" : "개발") + ")이 진행 중. 확정 요청과 현업 질문 단추는 없습니다. 고칠 것은 지금 승인의 결정으로 보냅니다.";
@@ -819,7 +766,7 @@ public class SmAssistService extends BaseObject {
 	 * <pre>
 	 * [점검 요청]에서 쓰는 사람의 눈으로 볼 문서. 이 단계에 정해 두지 않았거나 아직 만들어지지 않았으면 null이고, 그때는 도우미가 점검합니다.
 	 * 도우미가 원본(JSON)을 고치는 단계의 문서 목록에는 사람용 문서 대신 원본이 들어 있습니다. 그래서 목록에 없으면 작업 폴더에서 읽습니다.
-	 * 목록만 보았더니 영향도 분석 승인의 점검을 도우미가 대신했습니다(2026-12-31).
+	 * 목록만 보았더니 승인의 점검을 도우미가 대신했습니다(2026-12-31).
 	 * </pre>
 	 */
 	Doc planOf(Scene scene, String name) {
@@ -854,9 +801,10 @@ public class SmAssistService extends BaseObject {
 		String decided = this.runService.decidedText(scene.requestId);
 		String later = decided.isEmpty() ? "" : "\n\n## 요청서 뒤에 담당자가 정한 것\n" + decided;
 		String said = saidText(scene, history) + later;
-		File sourceRoot = scene.sourceRoot.isEmpty() ? null : new File(scene.sourceRoot);
+		Doc code = this.planOf(scene, this.settings.planCheckSources(scene.stage));
+		String sources = code != null ? code.text : PlanCheck.sourcesOf(plan, scene.sourceRoot.isEmpty() ? null : new File(scene.sourceRoot));
 		Doc examples = this.planOf(scene, this.settings.planCheckExamples(scene.stage));
-		PlanCheck.Found found = examples == null ? this.planCheck.run(said, plan, sourceRoot) : this.planCheck.walk(examples.text + later, plan, sourceRoot);
+		PlanCheck.Found found = examples == null ? this.planCheck.run(said, plan, sources) : this.planCheck.walk(examples.text + later, plan, sources);
 		AssistClashes clashes = new AssistClashes(found.clashes, said);
 		boolean requestStage = STAGE_REQUEST.equals(scene.stage);
 		Scene place = requestStage ? scene.waiting : scene;
@@ -910,18 +858,15 @@ public class SmAssistService extends BaseObject {
 		this.save(scene, "assistant", "briefing", null, checkReply(issues, requestStage, guide, found), detail, scene.hash);
 	}
 
-	/** 검토용 분석이 끝나 [분석 문서 고치기]로 문서를 고칠 수 있는지. 리뷰 불통과는 검토 화면의 카드에서 고치므로 아닙니다. */
+	/** 검토용 분석이 끝나 [분석 문서 고치기]로 문서를 고칠 수 있는지. */
 	private static boolean canFixNow(Scene waiting) {
-		return waiting != null && SmRunService.REVIEW.equals(waiting.runType) && !"spec".equals(waiting.stage);
+		return waiting != null && SmRunService.REVIEW.equals(waiting.runType);
 	}
 
 	/** 현업요청 검토 화면에서, 보낼 의견을 어디에 적는지 알려 주는 말입니다. */
 	private String fixPlace(Scene waiting, String decision) {
 		if (waiting == null || decision.isEmpty()) {
 			return "지금은 분석 문서를 고칠 수 있는 분석이 없습니다. 아래 내용을 요청한 사람에게 확인해 답을 받은 뒤 [검토용 분석 시작]으로 다시 분석해 주세요.";
-		}
-		if (SmRunService.REVIEW.equals(waiting.runType) && "spec".equals(waiting.stage)) {
-			return "이 화면의 '분석 리뷰 불통과' 카드에서 '덧붙일 말' 칸에 아래 글을 넣고 [고치기]를 눌러 주세요.";
 		}
 		return (SmRunService.REVIEW.equals(waiting.runType) ? "[분석 문서 고치기]를 눌러 여는 화면에서 " : "실행 화면의 '" + STAGE_NAMES.getOrDefault(waiting.stage, waiting.stage) + "'에서 ")
 			+ "[" + decision + "]을 고르고, 의견 칸에 아래 글을 넣어 보내 주세요.";
@@ -1393,8 +1338,7 @@ public class SmAssistService extends BaseObject {
 			if (this.settings.adminOnly(scene.stepId, route)) {
 				continue;
 			}
-			if (!SmRunService.REVIEW.equals(scene.runType) || route.equals(this.settings.stopDecision()) || this.settings.reviewReviseDecisions().contains(route)
-				|| this.settings.reviewProceedDecisions().contains(route)) {
+			if (!SmRunService.REVIEW.equals(scene.runType) || route.equals(this.settings.stopDecision()) || this.settings.reviewReviseDecisions().contains(route)) {
 				routes.add(route);
 			}
 		}
@@ -1436,10 +1380,6 @@ public class SmAssistService extends BaseObject {
 			return "";
 		}
 		String place = STAGE_NAMES.getOrDefault(StringUtil.nullCheck(waiting.stage, ""), waiting.stepId);
-		if (SmRunService.REVIEW.equals(waiting.runType) && "spec".equals(waiting.stage)) {
-			return "검토용 분석의 요구 명세 리뷰가 통과하지 못해 처리를 기다립니다. 처리는 이 화면의 '분석 리뷰 불통과' 카드에서 합니다."
-				+ " 리뷰가 짚은 대로 고치려면 [고치기](더 고칠 것은 카드의 '덧붙일 말' 칸에 적고 누릅니다), 고치지 않고 영향도 분석으로 넘어가려면 [그대로 진행]입니다.";
-		}
 		// 검토용 실행의 승인은 설계자의 승인이 아니라 전산 담당자가 지금 열 수 있는 화면이다. 그 화면을 여는 단추를 말해 주지 않으면 설계자의 일로 읽는다.
 		String where = SmRunService.REVIEW.equals(waiting.runType)
 			? " 이 승인은 설계자가 아니라 전산 담당자가 처리하고, 설계자를 정하기 전에도 이 화면의 [분석 문서 고치기]를 눌러 열 수 있습니다. 안내할 때는 '" + place + "' 이름만 말하지 말고 [분석 문서 고치기]로 연다고 함께 말합니다."

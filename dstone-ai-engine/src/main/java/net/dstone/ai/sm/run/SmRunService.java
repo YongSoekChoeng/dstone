@@ -118,7 +118,7 @@ public class SmRunService extends BaseObject {
 	/**
 	 * <pre>
 	 * 지금 요청 내용을 검토용 분석이 보았는지 알려 줍니다(ANALYSIS_*).
-	 * 영향도 분석 승인(review-done-step)까지 간 가장 최근 검토용 실행을 봅니다. 그 실행을 시작한 뒤에
+	 * 요구 명세 승인(review-done-step)까지 간 가장 최근 검토용 실행을 봅니다. 그 실행을 시작한 뒤에
 	 * 요청 내용이 바뀌었거나 현업이 답변 또는 첨부를 더했으면 STALE입니다.
 	 * </pre>
 	 *
@@ -155,7 +155,7 @@ public class SmRunService extends BaseObject {
 		this.requestService.requestConfirm(requestId, user, skipped);
 	}
 
-	/** 영향도 분석 승인을 기다리고 있거나, 그 step을 지나간 실행인지 */
+	/** 요구 명세 승인을 기다리고 있거나, 그 step을 지나간 실행인지 */
 	private boolean isAnalyzed(Map<String, Object> run) {
 		String status = SmContent.text(run.get("status"));
 		if (isActive(status) || "UNKNOWN".equals(status)) {
@@ -251,7 +251,7 @@ public class SmRunService extends BaseObject {
 	 * <pre>
 	 * 앞선 실행이 만든 분석 문서를 요청 폴더의 carry-over/에 모읍니다. 새 실행의 workflow가 가져다 씁니다.
 	 * 문서마다 그 문서가 있는 가장 최근 실행의 것을 고릅니다. 중간에 실패해 문서를 못 만든 실행은 건너뜁니다.
-	 * 문서의 기준 사본 폴더({이름}.basis/, 예: 02.impact.basis/)가 있으면 그 문서와 같은 실행의 것을 함께 옮깁니다.
+	 * 문서의 기준 사본 폴더({이름}.basis/, 예: 01.customer_requirement.basis/)가 있으면 그 문서와 같은 실행의 것을 함께 옮깁니다.
 	 * 기준 사본은 "이 문서를 어느 앞 문서에 맞춰 썼나"라서, 다른 실행의 것과 섞이면 바뀐 곳을 잘못 알게 됩니다.
 	 * 앞선 실행에서 사람이 정한 것(decidedText)도 함께 넘깁니다. 문서만 넘기면 새 실행이 그 내용의 근거를 찾지 못해,
 	 * 요청서의 예전 답으로 되돌리거나 AI의 추정으로 낮춥니다(2026-12-31).
@@ -323,7 +323,7 @@ public class SmRunService extends BaseObject {
 		return text.toString();
 	}
 
-	/** 문서의 기준 사본 폴더 이름입니다. 02.impact.md → 02.impact.basis */
+	/** 문서의 기준 사본 폴더 이름입니다. 01.customer_requirement.json → 01.customer_requirement.basis */
 	static String basisFolderName(String documentName) {
 		int dot = documentName.lastIndexOf('.');
 		return (dot > 0 ? documentName.substring(0, dot) : documentName) + ".basis";
@@ -378,18 +378,12 @@ public class SmRunService extends BaseObject {
 				PendingApproval approval = this.executionService.pendingApproval(execution);
 				if (REVIEW.equals(run.get("runType"))) {
 					run.put("reviseDecisions", this.settings.reviewReviseDecisions());
-					run.put("proceedDecisions", this.settings.reviewProceedDecisions());
 					run.put("stopDecision", this.settings.stopDecision());
 				}
 				if (approval != null) {
 					run.put("pendingRole", approval.approverRole());
 					run.put("pendingStepId", approval.stepId());
 					run.put("pendingStepName", this.stepNameOf(execution, approval.stepId()));
-					String reviewReason = this.reviewReasonOf(execution, approval.stepId());
-					if (reviewReason != null) {
-						run.put("reviewReason", reviewReason);
-						run.put("reviewFixDecision", this.settings.reviewFixDecision());
-					}
 				}
 			} catch (RuntimeException e) {
 				// 실행 기록을 지웠거나 Workflow 정의가 바뀐 경우에도 요청 화면은 열려야 합니다.
@@ -398,26 +392,6 @@ public class SmRunService extends BaseObject {
 			}
 		}
 		return runs;
-	}
-
-	/** <pre>
-	 * 리뷰 불통과 처리 승인(assist-stages의 spec)에서 기다리는 실행이면 리뷰가 적은 불통과 이유입니다. 아니면 null입니다.
-	 * 화면은 이 값이 있으면 문서를 열기 전에 불통과와 이유부터 보입니다.
-	 * </pre> */
-	private String reviewReasonOf(WorkFlowExecution execution, String stepId) {
-		if (!"spec".equals(this.settings.assistStages().get(stepId))) {
-			return null;
-		}
-		Object review = WorkFlowContext.state(execution.context()).get(this.settings.reviewResultState());
-		if (!(review instanceof Map)) {
-			return null;
-		}
-		Map<?, ?> verdict = (Map<?, ?>) review;
-		String reason = SmContent.text(verdict.get("reason"));
-		if (!Boolean.FALSE.equals(verdict.get("pass")) || StringUtil.isEmpty(reason)) {
-			return null;
-		}
-		return reason;
 	}
 
 	/** <pre>

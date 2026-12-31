@@ -33,7 +33,7 @@ public class SmSettings {
 		return StringUtil.isEmpty(root) ? new File(System.getProperty("user.home"), ".dstone-ai-engine/sm-requests") : new File(root);
 	}
 
-	/** 검토용 실행이 이 승인 step까지 가면 분석을 마친 것으로 봅니다(영향도 분석 승인) */
+	/** 검토용 실행이 이 승인 step까지 가면 분석을 마친 것으로 봅니다(요구 명세 승인) */
 	public String reviewDoneStep() {
 		return this.get("review-done-step", "step09");
 	}
@@ -76,26 +76,12 @@ public class SmSettings {
 
 	/** 검토용 실행에서 고를 수 있는 문서 수정 결정 */
 	public List<String> reviewReviseDecisions() {
-		return this.list("review-revise-decisions", "요구사항 수정, 영향도 수정, 요구사항분석서 수정");
-	}
-
-	/** 검토용 실행에서 문서를 고치지 않고 다음 단계로 가는 결정. 설계로 넘어가는 결정은 아닙니다 */
-	public String reviewResultState() {
-		return this.get("review-result-state", "review");
-	}
-
-	/** 리뷰 불통과 카드의 [이대로 고치기]가 보내는 결정입니다. */
-	public String reviewFixDecision() {
-		return this.get("review-fix-decision", "요구사항분석서 수정");
-	}
-
-	public List<String> reviewProceedDecisions() {
-		return this.list("review-proceed-decisions", "그대로 진행");
+		return this.list("review-revise-decisions", "요구사항 수정");
 	}
 
 	/** 다음 실행이 이어받는 문서의 파일 이름 */
 	public List<String> carryOverDocuments() {
-		return this.list("carry-over-documents", "01.customer_requirement.json, 02.impact.json, decisions.json");
+		return this.list("carry-over-documents", "01.customer_requirement.json, 01.customer_requirement.md, 01-1.spec-check.json, 01-2.features.json, 01-3.data-scope.json");
 	}
 
 	/** 화면의 문서 목록에서 감추는 파일 이름. 파일은 그대로 만듭니다 */
@@ -126,7 +112,7 @@ public class SmSettings {
 	 */
 	public Map<String, String> assistStages() {
 		Map<String, String> stages = new LinkedHashMap<String, String>();
-		for (String pair : this.list("assist-stages", "step06: spec, step09: impact, step13: design, step271: design, step19: develop, step61: develop, step269: develop")) {
+		for (String pair : this.list("assist-stages", "step09: spec, step13: design, step271: design, step19: develop, step61: develop, step269: develop")) {
 			int colon = pair.indexOf(':');
 			if (colon > 0) {
 				stages.put(pair.substring(0, colon).trim(), pair.substring(colon + 1).trim());
@@ -187,6 +173,11 @@ public class SmSettings {
 		return this.list("plan-check-document-" + stage, "");
 	}
 
+	/** 그 확인에서 볼 지금 코드를 모아 둔 문서(plan-check-sources-{단계}). 비우거나 문서가 없으면 볼 문서에 적힌 파일을 읽습니다 */
+	public String planCheckSources(String stage) {
+		return this.get("plan-check-sources-" + stage, "");
+	}
+
 	/** 볼 문서대로 하나씩 해 볼 예시가 적힌 문서(plan-check-examples-{단계}). 비우면 요청서와 견줍니다 */
 	public String planCheckExamples(String stage) {
 		return this.get("plan-check-examples-" + stage, "");
@@ -195,11 +186,6 @@ public class SmSettings {
 	/** 점검이 찾은 것을 고치는 결정(plan-check-decision-{단계}). 비우면 요구부터 고치는 결정입니다 */
 	public String planCheckDecision(String stage) {
 		return this.get("plan-check-decision-" + stage, "");
-	}
-
-	/** 적은 의견을 읽고 보낼 결정을 추천하는 Agent */
-	public String routeAdvisorAgent() {
-		return this.get("route-advisor-agent", "sm-route-advisor-agent");
 	}
 
 	/**

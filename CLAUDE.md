@@ -204,7 +204,7 @@ Spring AI 기반, provider에 독립적인 AI 엔진. **Workflow → Step → Ag
 | `ai-engine-testing.md` | 서버 없이 Workflow 테스트(`WorkflowTestBase`, `ScriptedChatModel`, `stepper`), 문서 위치 |
 | `ai-engine-tuning.md` | Tool 호출 예산·결과 압축·reasoning, `sm-workflow` 측정과 개선 내역 |
 | `ai-engine-history.md` | 형식 변경 이력과 과거 검증 기록 |
-| `ai-engine-scenario-redesign.md` | 분석 단계 확인 장치를 '시나리오 따라가 보기' 한 벌(관점 = Skill + 데이터)로 바꾼 설계와 측정(sm-workflow 4.0.0, 2026-12-16). 확인 장치·관점을 더하기 전에 먼저 읽는다 |
+| `ai-engine-flow-reduction-plan.md` | sm-workflow 7.0.0(2026-12-31): 지금 코드를 먼저 모으고, 명세·설계는 사람 앞에 놓기 전에 AI가 점검해 고치고, 영향은 설계 뒤에 본다. 요구 명세·설계 구간을 고치기 전에 읽는다. 앞선 구조('시나리오 따라가 보기')의 기록은 `ai-engine-scenario-redesign.md` |
 | `ai-engine-step-table-plan.md` | 다단계 화면 검증을 순서표 + 한 줄씩 실행으로 바꾸는 계획(2026-12-18, Opus 계획 · Sonnet 실행). 이어서 할 때 먼저 읽는다 |
 | `ai-engine-decisions.md` | 결정 필요 사항을 항목(`decisions.json`, `syncDecisions`)으로 관리(2026-12-19, sm-workflow 4.4.0). 결정·질문 흐름을 고치기 전에 읽는다 |
 | `ai-engine-verify-redesign-plan.md` | 동작 검증 재설계(정의 묶음 다시 고르기, 줄의 준비/확인 구분, 시험 데이터) 실행 계획과 진행 기록(2026-12-20, Opus 설계 · Sonnet 실행). 이어서 할 때 먼저 읽는다. 근거는 `ai-engine-verify-redesign.md` |
