@@ -157,6 +157,7 @@ public class SmController extends BaseObject {
 			view.put("decisionDocuments", this.smSettings.decisionDocuments());
 			view.put("hiddenDocuments", this.smSettings.hiddenDocuments());
 			view.put("fixGuide", this.smSettings.fixGuide());
+			view.put("rerunNotices", this.smSettings.rerunNotices());
 			view.put("adminOnlyDecisions", user.admin() ? Collections.emptyMap() : this.smSettings.adminOnlyDecisions());
 			view.put("analysis", this.runService.analysisState((Map<String, Object>) view.get("request"), runs));
 		}

@@ -21,12 +21,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.common.consts.Constants;
 import net.dstone.ai.common.consts.WorkFlowExecutionStatus;
+import net.dstone.ai.common.definition.workflow.WorkFlowDefinition;
 import net.dstone.ai.common.definition.workflow.step.AgentStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.ApprovalStepDefinition;
 import net.dstone.ai.common.definition.workflow.step.StepDefinition;
 import net.dstone.ai.common.exception.KnowledgeCallException;
 import net.dstone.ai.common.knowledge.KnowledgeClient;
 import net.dstone.ai.runtime.workflow.execution.WorkFlowContext;
+import net.dstone.ai.runtime.workflow.execution.WorkFlowExecution;
 import net.dstone.ai.sm.common.SmSettings;
 import net.dstone.ai.support.ScriptedChatModel;
 import net.dstone.ai.support.WorkflowStepper;
@@ -453,6 +455,51 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 				}
 			}
 		}
+	}
+
+	/** 설정에 적은 step과 state가 정의와 맞지 않으면 화면이 단추를 조용히 감추므로 여기서 확인한다 */
+	@Test
+	void 다시_돌리는_경고의_설정은_실제_단계와_승인_안내를_가리킨다() {
+		WorkFlowDefinition workflow = this.workFlowRegistry.resolve(WORKFLOW_ID, null);
+		assertThat(this.smSettings.rerunNotices()).isNotEmpty();
+		for (SmSettings.RerunNotice notice : this.smSettings.rerunNotices()) {
+			StepDefinition step = workflow.stepOf(notice.step());
+			assertThat(step).as(notice.step()).isNotNull();
+			assertThat(step.output().values()).contains(notice.state());
+			assertThat(notice.button()).isNotBlank();
+			assertThat(notice.guide()).isNotBlank();
+			boolean shown = false;
+			for (StepDefinition one : workflow.steps()) {
+				shown = shown || one instanceof ApprovalStepDefinition approval && approval.notes().toString().contains("${state." + notice.state() + ":}");
+			}
+			assertThat(shown).as(notice.state()).isTrue();
+		}
+	}
+
+	/** 분석 서버가 꺼져 판정이 빠진 채 승인에 서면 사유가 보이고, 그 단계로 되감으면 이미 한 점검은 다시 하지 않고 승인으로 돌아온다 */
+	@Test
+	void 영향_판정이_빠진_설계_승인에서_판정부터_다시_돌린다() throws Exception {
+		assumeFalse(this.chatModel.isLlmCall());
+		when(this.knowledgeClient.latestRevision(anyString())).thenThrow(new KnowledgeCallException("SERVER_OFF"));
+		Files.writeString(this.folder().resolve("03-1.design.json"), SmDesignSample.of("설계"));
+		WorkflowStepper flow = this.atStep("step104");
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp")).put("madeCheck", Map.of("work", "w"))
+			.put("impactTargets", List.of(Map.of("id", "CT-01", "kind", "TABLE", "target", "TB_BOARD", "change", "칸을 더한다")));
+		while (flow.status() == WorkFlowExecutionStatus.RUNNING) {
+			flow.step(flow.currentStepId());
+		}
+		assertThat(flow.currentStepId()).as(flow.errorMessage()).isEqualTo("step13");
+		assertThat(String.valueOf(flow.state("impactCandidatesError"))).contains("SERVER_OFF");
+		PendingApproval pending = this.workFlowExecutionService.pendingApproval(flow.execution());
+		assertThat(pending.notes().toString()).contains("영향 판정을 하지 못했습니다", "SERVER_OFF");
+
+		String executionId = flow.execution().executionId();
+		int before = flow.stepIds().size();
+		this.workFlowExecutionService.rewind(executionId, "step104", false);
+		WorkFlowExecution again = this.awaitFinished(executionId);
+		assertThat(again.status()).as(again.errorMessage()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
+		assertThat(this.stepIds(again).subList(before, this.stepIds(again).size())).startsWith("step104", "step311", "step99").doesNotContain("step312");
+		assertThat(this.chatModel.prompts()).isEmpty();
 	}
 
 	/** 작업 폴더(입력 폴더/실행 시각)를 만듭니다. */

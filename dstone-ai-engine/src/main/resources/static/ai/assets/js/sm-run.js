@@ -103,6 +103,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var hiddenDocuments = [];      // 문서 목록에서 감출 파일 이름
 	var adminOnlyDecisions = {};   // 승인 step id → 이 사람에게는 보이지 않는 결정(관리자에게는 비어 있다)
 	var fixGuide = {};             // 고치는 결정 안내 {chain, ends, decisions}
+	var rerunNotices = [];         // 앞 단계를 다시 돌리면 풀리는 경고 [{state, step, button, guide}]
 	var timer = null;
 	// checks: 직접 확인한 결과 {확인할 순서: {ok, text}}, rules: 규칙의 근거를 다르게 적은 것 {행동 ID: 글}, rulesSeen: 규칙 표를 읽고 [확인했음]을 눌렀는지
 	// folds: 접어 둔 블록과 목록 {이름: 접었는지}
@@ -187,6 +188,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			hiddenDocuments = results[1].hiddenDocuments || [];
 			adminOnlyDecisions = results[1].adminOnlyDecisions || {};
 			fixGuide = results[1].fixGuide || {};
+			rerunNotices = results[1].rerunNotices || [];
 			run = (results[1].runs || []).filter(function (one) { return one.executionId === executionId; })[0] || run;
 			var names = stepNames[detail.workflowId] ? Promise.resolve() : Sm.api("GET", "/api/ai/workflow/" + encodeURIComponent(detail.workflowId) + "/steps")
 				.then(function (overview) {
@@ -578,14 +580,17 @@ document.addEventListener("DOMContentLoaded", function () {
 		if (notes.length) {
 			check.push(el("div", { "class": "sm-warn" }, notes.map(function (name) {
 				var guess = name === GUESS_NOTE;
+				var again = editable ? rerunOf(linesOf(name)) : null;
 				return el("div", {}, [el("strong", { text: name }), guess ? el("p", { "class": "sm-muted",
 					text: "맞으면 아무것도 하지 않아도 됩니다. 이대로 정해집니다. 다른 줄만 [다르게 적기]를 눌러 어떻게 바꿀지 적고 [요구사항 수정]으로 보내 주세요. 고친 뒤에도 이 목록은 다시 보입니다." }) : null,
 				el("ul", { "class": "sm-check-list" }, linesOf(name).map(function (line) {
 					return el("li", {}, [el("span", { "class": "sm-pre", text: line }), editable ? el("span", { "class": "sm-check-actions" }, [
 						guess ? button("다르게 적기", function () { addToComment(line + "\n  " + CHANGE_TO + " ", true); }, "link")
-							: button("의견에 넣기", function () { addToComment(line); }, "link"),
-						button("도우미에게 묻기", function () { DstoneSmAssist.ask("다음 내용이 무슨 뜻인지, 결정할 때 무엇을 보면 되는지 알려 주세요.\n" + line); }, "link")]) : null]);
-				}))]);
+							: again ? null : button("의견에 넣기", function () { addToComment(line); }, "link"),
+						button("도우미에게 묻기", function () { DstoneSmAssist.ask("다음 내용이 무슨 뜻인지, 결정할 때 무엇을 보면 되는지 알려 주세요.\n" + line
+							+ (again ? "\n(이 화면의 [" + again.button + "] 단추: " + again.guide + ")" : "")); }, "link")]) : null]);
+				})), again ? el("div", { "class": "sm-todo-line" }, [button(again.button, function () { rewind(again.step, again); }, "optional"),
+					el("span", { "class": "sm-muted", text: again.guide })]) : null]);
 			})));
 		}
 		if (item && folded.length) {
@@ -665,6 +670,26 @@ document.addEventListener("DOMContentLoaded", function () {
 			}
 		}
 		return panel;
+	}
+
+	/**
+	 * 이 경고가 앞 단계를 다시 돌리면 풀리는 것이면 그 설정, 아니면 null.
+	 * 이번 승인에 오기까지 그 단계를 거쳤을 때만 돌려준다. 거치지 않았으면 되감기가 그 앞의 승인까지 되돌린다
+	 */
+	function rerunOf(lines) {
+		var rows = detail.history || [];
+		return rerunNotices.filter(function (one) {
+			var reason = stateOf(one.state);
+			if (typeof reason !== "string" || !reason.trim() || !lines.some(function (line) { return reason.indexOf(line) >= 0; })) {
+				return false;
+			}
+			for (var i = rows.length - 1; i >= 0 && rows[i].stepType !== "APPROVAL"; i--) {
+				if (String(rows[i].stepId).replace(/\[.*$/, "") === one.step) {
+					return true;
+				}
+			}
+			return false;
+		})[0] || null;
 	}
 
 	/** 설계자가 개발 전에 고를 것인지. 결정 목록의 항목([D-01])만 알 수 있습니다 */
@@ -2326,8 +2351,9 @@ document.addEventListener("DOMContentLoaded", function () {
 		}))));
 	}
 
-	function rewind(stepId) {
-		var dialog = Sm.modal(stepName(stepId) + " 단계부터 다시 실행");
+	/** 앞 단계로 되감는다. notice(경고의 단추 설정)로 왔으면 안내를 앞에 두고, 단계와 파일 목록은 접어 둔다 */
+	function rewind(stepId, notice) {
+		var dialog = Sm.modal(notice ? notice.button : stepName(stepId) + " 단계부터 다시 실행");
 		Sm.fill(dialog.body, el("p", { "class": "sm-muted", text: "확인하고 있습니다…" }));
 		Sm.api("GET", executionUrl + "/rewind?fromStep=" + encodeURIComponent(stepId)).then(function (point) {
 			if (!point.rewindable) {
@@ -2351,7 +2377,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			var go = button("다시 실행", function () {
 				var deleting = (point.deleteFiles || []).length;
 				var restoring = (point.restoredFiles || []).length;
-				if ((deleting || restoring) && !go.confirmed) {
+				if (!notice && (deleting || restoring) && !go.confirmed) {
 					var lines = [];
 					if (deleting) {
 						lines.push("이 구간에서 새로 만든 파일 " + deleting + "개를 지웁니다. 지운 파일은 되살릴 수 없습니다.");
@@ -2369,6 +2395,9 @@ document.addEventListener("DOMContentLoaded", function () {
 				}
 				go.disabled = true;
 				Sm.api("POST", executionUrl + "/rewind", { fromStep: point.fromStep, clearState: clear.checked }).then(function () {
+					// 설계가 달라질 수 있으니 규칙 표는 다시 확인하게 한다. 적어 둔 의견과 답은 남긴다
+					input.rulesSeen = false;
+					keepInput();
 					dialog.close();
 					return load();
 				}).catch(function (error) {
@@ -2378,6 +2407,21 @@ document.addEventListener("DOMContentLoaded", function () {
 					load();
 				});
 			});
+			if (notice) {
+				// 사람이 그사이 고쳐서 되돌리지 못하는 파일은 접지 않고 보인다
+				var left = (point.warnings || []).filter(function (warning) { return warning.indexOf("복원 못 함") === 0; });
+				Sm.fill(dialog.body, [
+					el("p", { text: notice.guide }),
+					el("p", { text: "그 뒤에 AI가 문서에 넣은 것은 되돌렸다가 다시 넣습니다. 적어 둔 의견과 답은 남습니다." }),
+					left.length ? el("div", { "class": "sm-warn" }, [el("strong", { text: "그사이 바뀌어 지금 내용을 그대로 두는 파일" })].concat(left.map(function (warning) { return el("div", { text: warning }); }))) : null,
+					el("details", { "class": "sm-review-more" }, [el("summary", { text: "다시 하는 단계와 파일" }),
+						el("p", { "class": "sm-muted", text: (point.steps || []).map(stepName).join(" → ") }),
+						list("지우고 다시 만드는 파일", point.deleteFiles, false),
+						list("쓰기 전 내용으로 되돌리는 파일", point.restoredFiles, false),
+						list("지우지도 되돌리지도 않는 파일", point.keptFiles, false)]),
+					el("div", { "class": "sm-actions" }, [button("취소", dialog.close, "plain"), go])]);
+				return;
+			}
 			Sm.fill(dialog.body, [
 				el("p", { text: "되돌리는 단계: " + (point.steps || []).map(stepName).join(" → ") }),
 				(point.warnings || []).length ? el("div", { "class": "sm-warn" }, point.warnings.map(function (warning) { return el("div", { text: warning }); })) : null,

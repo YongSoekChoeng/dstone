@@ -1945,7 +1945,7 @@ steps:
         AI가 점검해 찾은 것과 반영한 답(이미 설계에 넣었습니다. 뜻과 다른 것만 의견에 적으세요): ${state.madeDigest:}
         점검이 찾은 것을 설계에 넣지 못했습니다(사유) - 위에 적힌 것을 [설계 수정]에 적어 주세요: ${state.checkFixError:}
         AI 점검을 끝내지 못했습니다(사유) - 설계를 평소보다 꼼꼼히 봐 주세요: ${state.madeCheckError:}
-        이 변경의 영향을 받는 기존 프로그램을 모으지 못했습니다(분석 서버를 확인하세요): ${state.impactCandidatesError:}
+        영향 판정을 하지 못했습니다(사유) - 이대로 승인하면 함께 고쳐야 할 기존 프로그램이 설계에서 빠질 수 있습니다: ${state.impactCandidatesError:}
         분석 결과에서 이름을 찾지 못해 영향을 보지 못한 대상(그 프로그램은 확인할 때 함께 봐 주세요): ${state.impactTargetCheck.problems:}
         개발할 아이템을 고르지 못해 설계로 돌아왔습니다(사유) - [설계 수정]에 적어 주세요: ${state.devBatchError:}
         설계서나 DDL 문서를 그리지 못했습니다(사유). 화면의 문서는 지난 내용일 수 있습니다: ${state.designDrawError:}

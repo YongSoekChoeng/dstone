@@ -317,6 +317,26 @@ public class SmSettings {
 		}
 	}
 
+	/**
+	 * <pre>
+	 * 승인 화면의 경고 가운데 앞 단계를 다시 돌리면 풀리는 것입니다(rerun-notices).
+	 * 화면이 그 경고 아래에 [button]을 보이고, 누르면 step으로 되감습니다. 적지 않으면 경고만 보입니다.
+	 * </pre>
+	 */
+	public List<RerunNotice> rerunNotices() {
+		return Binder.get(this.environment).bind("dstone.ai.sm.rerun-notices", Bindable.listOf(RerunNotice.class))
+			.orElse(Collections.<RerunNotice>emptyList());
+	}
+
+	/**
+	 * @param state  경고에 적힌 사유가 든 state 이름
+	 * @param step   다시 시작할 step id
+	 * @param button 단추 이름
+	 * @param guide  누르기 전에 알릴 말
+	 */
+	public record RerunNotice(String state, String step, String button, String guide) {
+	}
+
 	/** 이 단계에서 도우미에게 파일 목록을 알려 줄 작업 폴더 아래의 폴더 이름 */
 	public List<String> assistFolders(String stage) {
 		return this.list("assist-folders-" + stage, "");

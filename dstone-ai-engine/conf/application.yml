@@ -617,6 +617,13 @@ dstone:
             # 승인 화면의 '결정 필요 사항'에서 펼쳐 보일 문서(단계마다). 다른 문서의 항목은 접어 둔다
             decision-documents-spec: "01.customer_requirement.md"
             decision-documents-design: "03-1.design.md, 03-3.ddl(데이터베이스).md"
+            # 승인 화면의 경고 가운데 앞 단계를 다시 돌리면 풀리는 것. 그 경고 아래에 단추를 보인다. 승인을 막지는 않는다.
+            # state는 경고에 적힌 사유가 든 state 이름, step은 다시 시작할 단계다. 이번 승인에 오기까지 그 단계를 거쳤을 때만 단추가 보인다
+            rerun-notices:
+              - state: impactCandidatesError
+                step: step104
+                button: 영향 판정 다시 하기
+                guide: 분석 서버가 켜져 있는지 먼저 확인해 주세요. 영향 판정부터 다시 하고 이 승인으로 돌아옵니다.
             # 결정 카드의 [해당 없음](질문이 가정한 경우가 이 시스템에서 일어나지 않음). 항목이 가리키는 행동의 근거를 이 원본의 목록에서 읽고,
             # 근거가 decision-removable-basis(AI가 짐작한 것)면 설계자가 바로 뺀다. 그 밖(요청서나 사람이 정한 것)은 요청한 쪽에 먼저 확인하게 안내한다
             decision-basis-file: "01.customer_requirement.json"
