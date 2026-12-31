@@ -616,6 +616,10 @@ dstone:
             plan-check-agent: sm-plan-check-agent
             plan-check-document-request: 02.impact.md
             plan-check-document-impact: 02.impact.md
+            # plan-check-examples-{단계}를 적은 단계는, 그 문서의 예시를 볼 문서대로 하나씩 해 본다. 찾은 것은 plan-check-decision-{단계}로 고친다
+            plan-check-document-design: "03-1.design.json, 03-2.taskitems.json"
+            plan-check-examples-design: 01.customer_requirement.md
+            plan-check-decision-design: 설계 수정
             # 적은 의견을 읽고 어느 결정으로 보낼지 추천하는 Agent
             route-advisor-agent: sm-route-advisor-agent
             # 승인 화면의 '결정 필요 사항'에서 펼쳐 보일 문서(단계마다). 다른 문서의 항목은 접어 둔다
@@ -646,7 +650,7 @@ dstone:
             assist-documents-spec: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-documents-impact: "00.request.md, 01.customer_requirement.md, 02.impact.md"
             assist-editable-impact: "02.impact.md"
-            assist-documents-design: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-3.ddl(데이터베이스).md"
+            assist-documents-design: "00.request.md, 01.customer_requirement.md, 02.impact.md, 03-1.design.md, 03-2.taskitems.json, 03-3.ddl(데이터베이스).md"
             assist-editable-design: "03-1.design.md"
             # 개발 단계는 문서를 고치지 않고(코드는 '안 된 것 고치기' 의견으로 고친다), 바뀐 파일 목록과 검토 결과를 더 받는다
             # 원본(JSON)에서 그려 내는 문서. 도우미의 [반영]은 문서가 아니라 원본을 항목 단위로 고치고, 그 실행 정의의

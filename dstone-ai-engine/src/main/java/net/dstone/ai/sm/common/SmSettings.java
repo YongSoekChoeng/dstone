@@ -182,9 +182,19 @@ public class SmSettings {
 		return this.get("plan-check-agent", "sm-plan-check-agent");
 	}
 
-	/** 그 확인에서 볼 문서의 파일 이름(plan-check-document-{단계}). 비운 단계나 문서가 아직 없을 때는 도우미가 점검합니다 */
-	public String planCheckDocument(String stage) {
-		return this.get("plan-check-document-" + stage, "");
+	/** 그 확인에서 볼 문서의 파일 이름들(plan-check-document-{단계}). 비운 단계나 문서가 아직 없을 때는 도우미가 점검합니다 */
+	public List<String> planCheckDocuments(String stage) {
+		return this.list("plan-check-document-" + stage, "");
+	}
+
+	/** 볼 문서대로 하나씩 해 볼 예시가 적힌 문서(plan-check-examples-{단계}). 비우면 요청서와 견줍니다 */
+	public String planCheckExamples(String stage) {
+		return this.get("plan-check-examples-" + stage, "");
+	}
+
+	/** 점검이 찾은 것을 고치는 결정(plan-check-decision-{단계}). 비우면 요구부터 고치는 결정입니다 */
+	public String planCheckDecision(String stage) {
+		return this.get("plan-check-decision-" + stage, "");
 	}
 
 	/** 적은 의견을 읽고 보낼 결정을 추천하는 Agent */

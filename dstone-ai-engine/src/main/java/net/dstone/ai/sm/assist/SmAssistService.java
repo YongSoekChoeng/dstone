@@ -728,8 +728,8 @@ public class SmAssistService extends BaseObject {
 			docHashes.put(doc.name, doc.hash);
 		}
 		try {
-			Doc plan = briefing ? this.planOf(scene, this.settings.planCheckDocument(scene.stage)) : null;
-			if (plan != null) {
+			String plan = briefing ? this.planText(scene, this.settings.planCheckDocuments(scene.stage)) : "";
+			if (!plan.isEmpty()) {
 				this.checkPlan(scene, plan, history, docHashes);
 				return;
 			}
@@ -830,20 +830,38 @@ public class SmAssistService extends BaseObject {
 		return doc != null || scene.workFolder == null ? doc : this.readDoc(name, new File(scene.workFolder, name));
 	}
 
+	/** 점검에서 볼 문서들을 이은 글. 하나라도 아직 없으면 빈 글이고, 그때는 도우미가 점검합니다. 하나뿐이면 그 문서 그대로입니다. */
+	String planText(Scene scene, List<String> names) {
+		StringBuilder text = new StringBuilder();
+		for (String name : names) {
+			Doc doc = this.planOf(scene, name);
+			if (doc == null) {
+				return "";
+			}
+			text.append(names.size() > 1 ? "## " + name + "\n" : "").append(doc.text).append(names.size() > 1 ? "\n\n" : "");
+		}
+		return text.toString();
+	}
+
 	/**
 	 * <pre>
 	 * 분석 문서를 쓰는 사람의 눈으로 점검하고(PlanCheck), 찾은 것과 그것을 한 번에 고칠 의견을 남깁니다.
-	 * 찾은 것은 모두 무엇을 만들지에 대한 것이라 요구 명세부터 고치게 합니다. 요구가 바뀌면 뒤 문서도 따라 맞춥니다.
+	 * 분석 단계에서 찾은 것은 모두 무엇을 만들지에 대한 것이라 요구 명세부터 고치게 합니다. 요구가 바뀌면 뒤 문서도 따라 맞춥니다.
+	 * 예시가 적힌 문서를 정해 둔 단계(설정 plan-check-examples)는 그 예시를 계획대로 해 보고, 찾은 것을 그 단계의 결정으로 고치게 합니다.
 	 * </pre>
 	 */
-	private void checkPlan(Scene scene, Doc plan, List<Map<String, Object>> history, Map<String, Object> docHashes) {
+	private void checkPlan(Scene scene, String plan, List<Map<String, Object>> history, Map<String, Object> docHashes) {
 		String decided = this.runService.decidedText(scene.requestId);
-		String said = saidText(scene, history) + (decided.isEmpty() ? "" : "\n\n## 요청서 뒤에 담당자가 정한 것\n" + decided);
-		PlanCheck.Found found = this.planCheck.run(said, plan.text, scene.sourceRoot.isEmpty() ? null : new File(scene.sourceRoot));
+		String later = decided.isEmpty() ? "" : "\n\n## 요청서 뒤에 담당자가 정한 것\n" + decided;
+		String said = saidText(scene, history) + later;
+		File sourceRoot = scene.sourceRoot.isEmpty() ? null : new File(scene.sourceRoot);
+		Doc examples = this.planOf(scene, this.settings.planCheckExamples(scene.stage));
+		PlanCheck.Found found = examples == null ? this.planCheck.run(said, plan, sourceRoot) : this.planCheck.walk(examples.text + later, plan, sourceRoot);
 		AssistClashes clashes = new AssistClashes(found.clashes, said);
 		boolean requestStage = STAGE_REQUEST.equals(scene.stage);
 		Scene place = requestStage ? scene.waiting : scene;
-		String decision = place == null ? "" : this.requirementDecision(place);
+		String own = this.settings.planCheckDecision(scene.stage);
+		String decision = place == null ? "" : this.routesOf(place).contains(own) ? own : this.requirementDecision(place);
 		List<Map<String, Object>> issues = clashes.issues(decision);
 		List<String> fixes = new ArrayList<String>();
 		List<Map<String, String>> evidence = new ArrayList<Map<String, String>>();
@@ -889,7 +907,7 @@ public class SmAssistService extends BaseObject {
 		String guide = ready || !requestStage ? "권하는 답은 흔히 쓰는 방식으로 적었습니다. 뜻과 다른 것은 고치거나 지우고 보내 주세요."
 			: "**지금 하실 일**: " + this.fixPlace(place, decision) + " 뜻과 다른 줄은 고치거나 지워 주세요.\n\n" + text;
 		detail.put("docHashes", docHashes);
-		this.save(scene, "assistant", "briefing", null, checkReply(issues, requestStage, guide, found.works, found.missed), detail, scene.hash);
+		this.save(scene, "assistant", "briefing", null, checkReply(issues, requestStage, guide, found), detail, scene.hash);
 	}
 
 	/** 검토용 분석이 끝나 [분석 문서 고치기]로 문서를 고칠 수 있는지. 리뷰 불통과는 검토 화면의 카드에서 고치므로 아닙니다. */
@@ -915,10 +933,11 @@ public class SmAssistService extends BaseObject {
 	 * 실행 화면은 찾은 것을 따로 보이므로 몇 가지인지와 할 일만 적습니다. 현업요청 검토 화면은 찾은 것도 적습니다(listed).
 	 * </pre>
 	 */
-	static String checkReply(List<Map<String, Object>> issues, boolean listed, String guide, List<String> works, List<String> missed) {
+	static String checkReply(List<Map<String, Object>> issues, boolean listed, String guide, PlanCheck.Found found) {
 		StringBuilder reply = new StringBuilder();
 		if (issues.isEmpty()) {
-			reply.append("요청서와 다르게 만들어지거나, 지금 하던 일이 안 되게 되는 곳을 찾지 못했습니다.\n");
+			reply.append(found.made ? "설계대로 만들면 요구 명세의 예시와 다르게 되는 곳을 찾지 못했습니다.\n"
+				: "요청서와 다르게 만들어지거나, 지금 하던 일이 안 되게 되는 곳을 찾지 못했습니다.\n");
 		} else {
 			reply.append("이대로 만들면 요청과 다르거나 쓰는 데 문제가 될 곳을 **").append(issues.size()).append("가지** 찾았습니다.\n");
 			if (listed) {
@@ -929,11 +948,12 @@ public class SmAssistService extends BaseObject {
 			}
 			reply.append("\n").append(guide).append("\n");
 		}
-		if (!missed.isEmpty()) {
-			reply.append("\n**확인하지 못한 것**: ").append(String.join(", ", missed)).append(". [점검 요청]을 다시 눌러 주세요.\n");
+		if (!found.missed.isEmpty()) {
+			reply.append("\n**확인하지 못한 것**: ").append(String.join(", ", found.missed)).append(". [점검 요청]을 다시 눌러 주세요.\n");
 		}
-		if (!works.isEmpty()) {
-			reply.append("\n지금 할 수 있는 일 ").append(works.size()).append("가지를 바뀐 뒤에도 되는지 따라가 보았습니다.\n");
+		if (!found.works.isEmpty()) {
+			reply.append(found.made ? "\n요구 명세의 예시 " : "\n지금 할 수 있는 일 ").append(found.works.size())
+				.append(found.made ? "가지를 설계대로 하나씩 해 보았습니다.\n" : "가지를 바뀐 뒤에도 되는지 따라가 보았습니다.\n");
 		}
 		return reply.toString().trim();
 	}

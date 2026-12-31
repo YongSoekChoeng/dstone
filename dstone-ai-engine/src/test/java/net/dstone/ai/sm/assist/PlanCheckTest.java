@@ -62,12 +62,16 @@ class PlanCheckTest {
 	@Test
 	void replyShowsEverythingOnlyWhereTheScreenDoesNot() {
 		List<Map<String, Object>> issues = List.of(Map.of("title", "남은 것이 떠 있다", "fix", "함께 지운다"));
-		String request = SmAssistService.checkReply(issues, true, "[고치기]에서 보내 주세요.\n\n- 함께 지운다", List.of("지우기"), List.of());
+		PlanCheck.Found walked = new PlanCheck.Found();
+		walked.works.add("지우기");
+		String request = SmAssistService.checkReply(issues, true, "[고치기]에서 보내 주세요.\n\n- 함께 지운다", walked);
 		assertTrue(request.contains("1. 남은 것이 떠 있다") && request.contains("- 함께 지운다") && request.contains("[고치기]"));
-		String run = SmAssistService.checkReply(issues, false, "보내 주세요.", List.of(), List.of("지금 하던 일"));
+		PlanCheck.Found failed = new PlanCheck.Found();
+		failed.missed.add("지금 하던 일");
+		String run = SmAssistService.checkReply(issues, false, "보내 주세요.", failed);
 		assertFalse(run.contains("떠 있다"));
 		assertTrue(run.contains("확인하지 못한 것"));
-		assertTrue(SmAssistService.checkReply(List.of(), true, "", List.of("지우기"), List.of()).contains("찾지 못했습니다"));
+		assertTrue(SmAssistService.checkReply(List.of(), true, "", walked).contains("찾지 못했습니다"));
 	}
 
 	@Test
@@ -103,5 +107,34 @@ class PlanCheckTest {
 		assertEquals("# 계획", service.planOf(scene, "02.plan.md").text);
 		assertEquals(null, service.planOf(scene, "03.none.md"));
 		assertEquals(null, service.planOf(scene, ""));
+	}
+
+	/** 예시를 따라간 점검은 findings에 모은 것만 보인다. 모아 적지 않았으면 예시마다 적은 것을 버리지 않는다 */
+	@Test
+	void showsOneProblemOnceWhenExamplesAreWalked() {
+		Map<String, Object> work = Map.of("did", "예시 하나", "then", "막힌다", "open", "막히면 안 된다", "fix", "");
+		PlanCheck.Found found = new PlanCheck.Found();
+		found.made = true;
+		PlanCheck.add(found, Map.of("findings", List.of(Map.of("problem", "막힌다", "fix", "푼다", "why", "예시 하나")), "usual", List.of(work, work)));
+		assertEquals(1, found.items.size());
+		assertEquals(2, found.works.size());
+		PlanCheck.Found scattered = new PlanCheck.Found();
+		scattered.made = true;
+		PlanCheck.add(scattered, Map.of("findings", List.of(), "usual", List.of(work)));
+		assertEquals("막히면 안 된다", scattered.items.get(0).get("title"));
+		assertTrue(SmAssistService.checkReply(List.of(), false, "", found).contains("예시 2가지"));
+	}
+
+	@Test
+	void readsEveryDocumentOfThePlanOrNone(@TempDir Path work) throws Exception {
+		Files.writeString(work.resolve("a.json"), "가");
+		SmAssistService service = new SmAssistService();
+		SmAssistService.Scene scene = new SmAssistService.Scene();
+		scene.workFolder = work.toFile();
+		assertEquals("가", service.planText(scene, List.of("a.json")));
+		assertEquals("", service.planText(scene, List.of("a.json", "b.json")));
+		assertEquals("", service.planText(scene, List.of()));
+		Files.writeString(work.resolve("b.json"), "나");
+		assertEquals("## a.json\n가\n\n## b.json\n나\n\n", service.planText(scene, List.of("a.json", "b.json")));
 	}
 }

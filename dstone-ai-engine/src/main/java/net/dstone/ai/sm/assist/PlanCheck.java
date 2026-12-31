@@ -33,6 +33,8 @@ import net.dstone.common.core.BaseObject;
  * 동시에 보면 서로의 답을 몰라, 한쪽은 빼라 하고 다른 쪽은 만들라고 하는 일이 있었습니다(2026-12-30). 그래서 앞에서 찾은 것을 뒤에 알려 줍니다.
  * 도우미 하나가 대화, 제안, 단추 안내까지 맡으면서 이것도 보게 했더니 끝까지 따라가 보지 않고 "문서끼리 일치한다"고 답했습니다(2026-12-30).
  *
+ * 설계 승인에서는 요구 명세의 예시를 설계대로 하나씩 해 봅니다(made).
+ *
  * 고칠 파일의 지금 내용은 여기서 읽어 붙여 줍니다. AI가 스스로 읽게 하면 결과는 비슷한데 몇 배 더 걸립니다.
  * 찾은 것은 SmAssistService가 그대로 화면에 싣습니다. 도우미에게 넘겨 전하게 했더니 찾은 것을 빼거나 뒤집었습니다.
  * </pre>
@@ -42,6 +44,7 @@ public class PlanCheck extends BaseObject {
 
 	private static final String ASKED = "asked";
 	private static final String USUAL = "usual";
+	private static final String MADE = "made";
 	/** 붙여 줄 파일 하나와 전체의 글자 수 상한 */
 	private static final int FILE_CHARS = 40000;
 	private static final int TOTAL_CHARS = 90000;
@@ -65,6 +68,8 @@ public class PlanCheck extends BaseObject {
 		final List<String> works = new ArrayList<String>();
 		/** 확인하지 못한 것 */
 		final List<String> missed = new ArrayList<String>();
+		/** 예시를 따라가 본 점검인지(made) */
+		boolean made;
 	}
 
 	/**
@@ -102,6 +107,29 @@ public class PlanCheck extends BaseObject {
 		return found;
 	}
 
+	/**
+	 * <pre>
+	 * 예시를 계획대로 하나씩 해 보고, 기대와 다르게 되는 곳을 찾습니다. 실패하면 예외를 올립니다.
+	 * </pre>
+	 * @param examples   예시가 적힌 문서와 담당자가 정한 것
+	 * @param plan       어떻게 만들지 정한 문서
+	 * @param sourceRoot 지금 소스가 있는 폴더. 모르면 null
+	 */
+	Found walk(String examples, String plan, File sourceRoot) {
+		Found found = new Found();
+		found.made = true;
+		Map<String, Object> input = new LinkedHashMap<String, Object>();
+		input.put("view", MADE);
+		input.put("request", examples);
+		input.put("plan", plan);
+		input.put("sources", sourcesOf(plan, sourceRoot));
+		RuntimeException failure = this.check(input, found, "예시대로 되는지");
+		if (failure != null) {
+			throw failure;
+		}
+		return found;
+	}
+
 	/** 앞에서 찾아 고치기로 한 것. 답을 정하지 못한 것은 뺍니다. */
 	static String fixesOf(Found found) {
 		StringBuilder text = new StringBuilder();
@@ -131,6 +159,7 @@ public class PlanCheck extends BaseObject {
 		if (!(answer instanceof Map<?, ?> map)) {
 			return;
 		}
+		int before = found.items.size();
 		if (map.get("findings") instanceof List<?> findings) {
 			for (Object one : findings) {
 				if (one instanceof Map<?, ?> item) {
@@ -138,6 +167,7 @@ public class PlanCheck extends BaseObject {
 				}
 			}
 		}
+		boolean collected = found.items.size() > before;
 		if (map.get("usual") instanceof List<?> works) {
 			for (Object one : works) {
 				if (one instanceof Map<?, ?> item) {
@@ -145,7 +175,10 @@ public class PlanCheck extends BaseObject {
 					if (!did.isEmpty()) {
 						found.works.add(SmContent.cut(did, 60));
 					}
-					addItem(found, item.get("open"), item.get("fix"), did);
+					// 예시를 따라간 점검은 다른 곳을 findings에 모아 적습니다. 예시마다 적은 것까지 담으면 같은 문제가 여러 번 보입니다
+					if (!found.made || !collected) {
+						addItem(found, item.get("open"), item.get("fix"), did);
+					}
 				}
 			}
 		}
