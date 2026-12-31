@@ -1670,3 +1670,65 @@ bash ../sm-resume/q.sh "select step_id,success,duration_ms/1000 from ai_workflow
 - 앞선 두 번은 점검에 79초, 88초가 걸렸습니다. 이번 설계는 더 길어서 조금 더 걸릴 수 있습니다.
 
 끝나면 바로 결과를 정리해 드리겠습니다.
+
+---
+
+## 질문
+
+<task-notification>
+<task-id>bup4uius8</task-id>
+<tool-use-id>toolu_016omfs3KfrbEg1FfPX5eD2E</tool-use-id>
+<output-file>/tmp/claude-1000/-app-dstone/5a6397a4-24b8-4f57-be5e-9d29a60bd34c/tasks/bup4uius8.output</output-file>
+<status>completed</status>
+<summary>Background command "cd /app/dstone/temp/plan-check; E=3c04153e-7c6a-4e40-9de4-201eaf4aefba; for i in $(seq 1 110); do curl -s -m 10 localhost:18281/api/ai/workflow/status/$E &gt; res.json; grep -qE '"status":"(RUNNING|QUEUED)"' res.json || break; sleep 5; done
+python3 - &lt;&lt;'E'
+import json,re
+r=json.load(open('res.json')); print(r.get('status'), str(r.get('errorMessage'))[:500])
+def f(o):
+    if isinstance(o,dict):
+        if 'findings' in o: return o
+        for v in o.values():
+            x=f(v)
+ 
+
+... [929 characters truncated] ...
+
+(t[t.index('{'):])[0]['chatResponse']; print(o['metadata']['usage'])
+for l in o['result']['output']['metadata'].get('reasoningContent','').split('\n'):
+    if re.search(r'ctr\.js|ctrApi|implementation detail|developer|inherit|상속|DEC-01',l,re.I): print(' ·',l.strip()[:350])
+E" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+## 답변
+
+두 번째 시험은 **절반의 성공**입니다. 쓸데없는 지적은 없었고 실제 오류를 하나 찾았지만, **중요한 빈틈 하나를 놓쳤습니다.** 시험 인스턴스는 내렸습니다.
+
+## 결과 (계약 만기 자동 갱신 설계)
+| 볼 것 | 결과 |
+|---|---|
+| 체크 값이 서버로 가지 않는 빈틈 | **놓침** |
+| 새 계약이 갱신 여부를 물려받는다는 말이 없음 | **제 판단이 틀렸습니다.** 설계의 기본안에 그대로 복사한다고 적혀 있었고, AI가 이를 읽고 문제없다고 봤습니다. |
+| 제가 못 본 문제 | **1건 찾음.** 요구 명세의 예시 금액이 틀렸습니다. 세금을 뺀 3,090,000원이어야 하는데 3,100,000원으로 적혀 있습니다. |
+| 쓸데없는 지적 | **없음.** 지적은 위의 1건뿐입니다. |
+
+시간은 88초로 앞 시험과 같았고, 비용은 약 0.04달러입니다.
+
+## 놓친 빈틈
+- **무엇이 잘못되나:** 화면에 '만기 자동 갱신' 체크박스가 생기지만, 체크해도 저장되지 않습니다. 그러면 계약이 갱신되지 않습니다.
+- **까닭:** 화면은 `ctr.js`를 거쳐 서버를 부르는데, 이 파일은 날짜만 보냅니다. 설계의 변경 목록에 `ctr.js`가 없습니다.
+- **AI가 놓친 이유:** 점검은 **설계의 변경 목록에 있는 파일만** 받습니다. 목록에서 빠진 파일은 볼 수 없는데, AI는 이를 알리지 않고 "체크 값도 함께 보낸다"고 적고 넘어갔습니다.
+
+게시판 요청에서 저장 뒤 이동을 놓쳤던 것과 같은 종류입니다. **설계가 빠뜨린 파일은 점검도 볼 수 없습니다.** 7.2.0은 목록에 있는 파일만 채워 주므로 이 경우는 막지 못합니다.
+
+## 권하는 것
+1. **1.4.0은 그대로 둡니다.** 두 설계에서 나온 지적 5건이 모두 실제 문제였습니다. 다만 각각 1회씩이라 늘 그렇다고 말할 수는 없습니다.
+2. **빠진 파일은 지시문이 아니라 구조로 풉니다.** 설계가 고치는 파일이 **직접 부르는 파일**도 함께 점검에 넘기는 방향입니다. 보지 못한 파일을 AI에게 조심하라고 하는 것보다 확실합니다.
+
+2번은 바로 고치지 않고 먼저 세 가지를 확인하겠습니다. AI를 부르지 않아 비용은 들지 않습니다.
+- 분석 서버가 가진 호출 관계로 이런 파일을 찾을 수 있는지
+- 지난 설계들에서 이렇게 빠진 파일이 얼마나 있었는지
+- 함께 넘기면 점검이 받는 글이 얼마나 늘어나는지
+
+확인한 뒤 고칠 방법과 영향 범위를 정리해 드리겠습니다. 진행할까요?
