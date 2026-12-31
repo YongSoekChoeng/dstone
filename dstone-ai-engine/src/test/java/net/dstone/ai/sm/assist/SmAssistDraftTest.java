@@ -39,4 +39,11 @@ class SmAssistDraftTest {
 	void plainAnswerIsFine() {
 		assertEquals("", SmAssistService.missingDraft(Map.of("reply", "그대로 승인하셔도 됩니다."), false));
 	}
+
+	/** 화면이 어떻게 되는지 물은 답은 보이는 모습부터 보인다. 점검처럼 모습이 없는 답은 그대로 둔다 */
+	@Test
+	void showsWhatTheScreenLooksLikeFirst() {
+		org.assertj.core.api.Assertions.assertThat(SmAssistService.replyOf(java.util.Map.of("seen", " 첫 줄 ", "reply", "까닭"))).isEqualTo("**화면에는 이렇게 보입니다**\n\n첫 줄\n\n까닭");
+		org.assertj.core.api.Assertions.assertThat(SmAssistService.replyOf(java.util.Map.of("seen", "", "reply", "까닭"))).isEqualTo("까닭");
+	}
 }

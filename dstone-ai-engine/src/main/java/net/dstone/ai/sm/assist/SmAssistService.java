@@ -739,7 +739,7 @@ public class SmAssistService extends BaseObject {
 			// 요구와 지금 시스템이 부딪치는 곳. 시스템의 조건을 푸는 제안은 빼고, 어느 쪽을 고칠지 사람이 정하게 한다
 			AssistClashes clashes = new AssistClashes(answer.get("clashes"), saidText(scene, history));
 			scene.loosening = looseningOf(answer.get("proposals"), answer.get("issues"));
-			StringBuilder reply = new StringBuilder(SmContent.text(answer.get("reply")).trim());
+			StringBuilder reply = new StringBuilder(replyOf(answer));
 			detail.put("proposals", this.proposalsOf(scene, answer.get("proposals"), reply));
 			boolean fixRequirement = briefing && !clashes.isEmpty() && !STAGE_REQUEST.equals(scene.stage);
 			String requirementDecision = fixRequirement ? this.requirementDecision(scene) : "";
@@ -806,6 +806,13 @@ public class SmAssistService extends BaseObject {
 				+ (briefing ? "점검 요청 단추를 다시 눌러 주십시오." : "다시 말씀해 주십시오.") + " (원인: " + SmContent.cut(ProviderErrorMessage.of(e), 300) + ")",
 				detail, briefing ? scene.hash : null);
 		}
+	}
+
+	/** 사람에게 보일 답. 화면이 어떻게 되는지 물었으면 보이는 모습(seen)을 맨 위에 둡니다. 규칙부터 설명하면 반대로 알아듣습니다. */
+	static String replyOf(Map<?, ?> answer) {
+		String seen = SmContent.text(answer.get("seen")).trim();
+		String reply = SmContent.text(answer.get("reply")).trim();
+		return seen.isEmpty() ? reply : "**화면에는 이렇게 보입니다**\n\n" + seen + "\n\n" + reply;
 	}
 
 	/**
