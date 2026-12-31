@@ -54,16 +54,34 @@ public final class SmContent {
 	private static final Pattern FIELD_WORD = Pattern.compile(
 		"(?<![A-Za-z0-9_./-])[`'\"\\[]?(" + String.join("|", FIELDS.keySet()) + ")[`'\"\\]]?(?:\\s*(칸|항목|필드))?(에서|에는|에도|에|으로|로|을|를|은|는|이|가|과|와|도|의)(?![가-힣])");
 
-	/** 화면 모습의 첫 줄("[화면 이름]"만 있는 줄) */
-	private static final Pattern SCREEN_LINE = Pattern.compile("(?m)^[ \\t]*\\[[^\\[\\]\\r\\n]{2,60}\\][ \\t]*$");
+	/** 화면 이름이나 단추만 있는 줄("[목록 화면]", "<목록 화면>", "[등록]"). 이런 줄이 있으면 화면 모습을 그린 글이다 */
+	private static final Pattern SCREEN_LINE = Pattern.compile("(?m)^[ \\t]*(?:\\[[^\\[\\]\\r\\n]{2,60}\\]|<[^<>\\r\\n]{2,60}>)[ \\t]*$");
+
+	/** 빈 줄. 바뀌는 점을 적은 문장과 그 아래 그림을 가른다 */
+	private static final Pattern BLANK_LINE = Pattern.compile("\\r?\\n[ \\t]*\\r?\\n");
 
 	private SmContent() {
 	}
 
-	/** 글 속의 화면 모습. 첫 "[화면 이름]" 줄부터 끝까지이고, 없으면 빈 글입니다. */
+	/**
+	 * <pre>
+	 * 글 속의 화면 모습. 그림이 없으면 빈 글입니다.
+	 * 칸에는 바뀌는 점 한두 문장, 빈 줄, 그림의 차례로 적으므로 첫 빈 줄 다음부터 끝까지입니다.
+	 * 괄호만 있는 줄에서 시작하면 안 됩니다. 단추("[등록]")도 같은 모양이라 그 위의 화면이 잘립니다.
+	 * 빈 줄보다 화면 이름이 먼저 나오면 화면 이름부터입니다.
+	 * </pre>
+	 */
 	static String drawing(String text) {
 		Matcher screen = SCREEN_LINE.matcher(text);
-		return screen.find() ? text.substring(screen.start()).stripTrailing() : "";
+		if (!screen.find()) {
+			return "";
+		}
+		int start = screen.start();
+		Matcher blank = BLANK_LINE.matcher(text);
+		if (blank.find() && blank.end() < start) {
+			start = blank.end();
+		}
+		return text.substring(start).stripTrailing();
 	}
 
 	/**

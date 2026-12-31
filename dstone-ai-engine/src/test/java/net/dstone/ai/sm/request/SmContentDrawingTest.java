@@ -64,6 +64,20 @@ class SmContentDrawingTest {
 	}
 
 	@Test
+	void 단추_줄보다_위에_있는_화면도_빠짐없이_보인다() {
+		// 사용자가 화면 이름을 다른 괄호로 적거나 아예 적지 않아도, 단추([등록])에서 시작하지 않는다
+		String angle = "<목록>\n이름 / 날짜\n가 / 1월\n  ↳ 나 / 2월\n\n[등록]\n\n<상세 팝업>\n이름: 가\n\n[수정][삭제]";
+		assertThat(SmContent.drawing("목록이 바뀐다.\n\n" + angle)).isEqualTo(angle);
+		assertThat(SmContent.drawing("목록이 바뀐다.\r\n\r\n이름 / 날짜\r\n가 / 1월\r\n\r\n[등록]")).isEqualTo("이름 / 날짜\r\n가 / 1월\r\n\r\n[등록]");
+		assertThat(SmContent.drawing("<목록>\n이름\n\n[등록]")).isEqualTo("<목록>\n이름\n\n[등록]");
+	}
+
+	@Test
+	void 문단만_나뉜_글은_그림이_아니다() {
+		assertThat(SmContent.drawing("20건씩 보인다.\n\n[저장] 단추는 그대로 둔다.")).isEmpty();
+	}
+
+	@Test
 	void 빈_칸을_확인하라는_답은_무시한다() {
 		assertThat(SmContent.apply(this.content, this.desired("confirm", null))).isEmpty();
 	}
