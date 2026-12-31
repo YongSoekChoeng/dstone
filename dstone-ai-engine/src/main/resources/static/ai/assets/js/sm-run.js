@@ -1673,15 +1673,14 @@ document.addEventListener("DOMContentLoaded", function () {
 			set(text);
 			area.focus();
 		}
-		var quick = options.map(function (name) { return button(name, function () { fill(name + "로 합니다. "); }, "plain"); });
+		// 권하는 답을 맨 앞에 눈에 띄게 둔다. '다른 안'이 앞에 있어, 고르려던 것이 아닌데 눌러 설계와 반대되는 답이 갔다
+		var quick = hasDefault(item) ? [button("문서에 적힌 기본안대로", function () { fill("문서에 적힌 기본안(임시안)대로 합니다."); })] : [];
+		options.forEach(function (name) { quick.push(button(name, function () { fill(name + "로 합니다. "); }, "plain")); });
 		// 먼저 정할 규칙은 첫 줄에 "(임시안) … / 다른 안: …"으로 적힌다. 다른 안도 눌러서 채운다
 		var others = isKeyRule(item) ? item.split("\n")[0].split(/\s*\/\s*다른 안\s*\d*\s*:\s*/).slice(1) : [];
 		others.forEach(function (text, index) {
 			quick.push(button("다른 안으로" + (others.length > 1 ? " " + (index + 1) : ""), function () { fill("다른 안으로 합니다: " + text.replace(/\*\*$/, "").trim()); }, "plain"));
 		});
-		if (hasDefault(item)) {
-			quick.push(button("문서에 적힌 기본안대로", function () { fill("문서에 적힌 기본안(임시안)대로 합니다."); }, "plain"));
-		}
 		var about = aboutOf(item);
 		if (about) {
 			quick.push(button("해당 없음", function () { notApplicable(about, fill); }, "plain"));
@@ -2137,6 +2136,11 @@ document.addEventListener("DOMContentLoaded", function () {
 				submit();
 				return;
 			}
+			// 도우미나 점검이 쓴 의견을 그대로, 권한 결정으로 보내면 다시 묻지 않는다. 같은 글을 다른 AI가 다시 읽고 다른 결정을 권했다
+			if (input.advised && input.advised.text === text && input.advised.decision === choice) {
+				submit();
+				return;
+			}
 			send.disabled = true;
 			askAdvice(text).then(function (result) {
 				send.disabled = false;
@@ -2352,7 +2356,11 @@ document.addEventListener("DOMContentLoaded", function () {
 	/** 도우미의 의견 초안을 의견 칸 끝에 붙이고, 그 결정이 이 승인에 있으면 골라 둔다. 보내는 것은 사람이다 */
 	function useOpinion(decision, text) {
 		var routes = detail.pendingApproval ? detail.pendingApproval.routes || [] : [];
-		input.comment = input.comment.trim() ? input.comment.trim() + "\n\n" + text : text;
+		var before = input.comment.trim();
+		// 의견 칸의 글이 모두 도우미나 점검이 같은 결정으로 권한 것인지. 사람이 적은 글이 섞이면 보낼 때 어느 결정이 맞는지 다시 본다
+		var advised = !before || !!input.advised && input.advised.text === before && input.advised.decision === decision;
+		input.comment = before ? before + "\n\n" + text : text;
+		input.advised = advised && decision ? { text: input.comment.trim(), decision: decision } : null;
 		if (decision && routes.indexOf(decision) >= 0 && hiddenRoutes(detail.pendingApproval).indexOf(decision) < 0) {
 			input.choice = decision;
 		}
