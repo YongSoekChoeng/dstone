@@ -107,6 +107,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	// checks: 직접 확인한 결과 {확인할 순서: {ok, text}}, rules: 규칙의 근거를 다르게 적은 것 {행동 ID: 글}, rulesSeen: 규칙 표를 읽고 [확인했음]을 눌렀는지
 	// folds: 접어 둔 블록과 목록 {이름: 접었는지}
 	var input = { choice: null, comment: "", answers: {}, checks: {}, rules: {}, rulesSeen: false, folds: {} };
+	var docsClosed = true;         // 아래 '문서' 칸을 접어 두었는지
 	var folds = {};                // 지금 그려진 접는 블록 {이름: {set, say}}
 	var assistView = null;         // 도우미의 지금 상태 {active, stage, canTalk, busy, messages: 이번 승인의 대화}
 	var choiceApi = null;          // 그려 둔 결정 영역의 손잡이 {submit}
@@ -636,15 +637,16 @@ document.addEventListener("DOMContentLoaded", function () {
 		folds = {};
 		var rules = keyRules();
 		if (rules.length) {
-			panel.appendChild(stepBlock(++number, "먼저 정할 규칙", "나중에 바꾸면 여러 파일을 다시 만들어야 하는 것입니다. 모두 답해야 개발을 시작할 수 있습니다. 적힌 임시안이 맞으면 [문서에 적힌 기본안대로]를 누르고, 다르면 원하는 대로 적어 주세요. 다르게 적으면 설계를 먼저 고칩니다.",
-				rules.map(function (entry, index) { return decisionCard(entry.one, entry.item, index, editable); }), "필수", "need"));
+			panel.appendChild(foldable("keyrules", keyRulesState, stepBlock(++number, "먼저 정할 규칙", "나중에 바꾸면 여러 파일을 다시 만들어야 하는 것입니다. 모두 답해야 개발을 시작할 수 있습니다. 적힌 임시안이 맞으면 [문서에 적힌 기본안대로]를 누르고, 다르면 원하는 대로 적어 주세요. 다르게 적으면 설계를 먼저 고칩니다.",
+				rules.map(function (entry, index) { return decisionCard(entry.one, entry.item, index, editable); }), "필수", "need")));
 		}
 		if (ruleRows().length) {
 			panel.appendChild(foldable("rules", rulesState, stepBlock(++number, "규칙마다 무엇을 보고 정하나", "막거나 계산하는 규칙마다 AI가 어떤 값을 쓰기로 했는지입니다. 모두 맞으면 [확인했음]을 한 번 누르고, 다르면 그 줄에 [다르게 적기]로 적어 주세요. 다르게 적으면 설계를 먼저 고칩니다.",
 				[ruleTable(editable)], "필수", "need")));
 		}
 		var warnings = check.filter(function (one) { return one && one.classList && one.classList.contains("sm-warn"); }).length;
-		panel.appendChild(foldable("check", function () { return checkState(warnings); }, stepBlock(++number, "확인하기", item ? "코드를 내 PC에 받아 실행하고, 아래 순서대로 되는지 표시합니다." : answersRequest ? "개발자가 무엇을 고쳐 달라고 했는지 읽습니다." : "이번에 볼 문서를 열어 읽습니다.", check, "필수", "need", answersRequest ? null : tipBox)));
+		// 개발 결과는 PC에서 눌러 보고 표시하는 것이 주된 일이라 펼쳐 둔다
+		panel.appendChild(foldable("check", function () { return checkState(warnings, primaryFiles.length); }, stepBlock(++number, "확인하기", item ? "코드를 내 PC에 받아 실행하고, 아래 순서대로 되는지 표시합니다." : answersRequest ? "개발자가 무엇을 고쳐 달라고 했는지 읽습니다." : "이번에 볼 문서를 열어 읽습니다.", check, "필수", "need", answersRequest ? null : tipBox), item));
 		// 답하기: 안 해도 기본안대로 진행되는 선택이다. 결정 필요 사항이 하나도 없으면 블록을 그리지 않는다
 		var heldCount = 0;
 		var hasItems = !decisions || decisions.primary.concat(decisions.others).some(function (one) { return one.items.some(function (item) { return !isKeyRule(item); }); });
@@ -652,8 +654,8 @@ document.addEventListener("DOMContentLoaded", function () {
 			heldCount = splitDefaults(unansweredItems()).held.length;
 		}
 		if (hasItems) {
-			panel.appendChild(stepBlock(++number, "답하기", "문서가 묻는 '결정 필요 사항'에 답합니다. 답은 결정과 함께 전달됩니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해지고, 기본안이 없는 항목은 다음 단계에서 AI가 정합니다."
-				+ (heldCount ? " 이 가운데 " + heldCount + "건은 같은 행동에 직접 고른 답이 있어 기본안으로 정하지 않고 열어 둡니다. 함께 답해 주세요." : ""), [decisionSection(editable)], heldCount ? "권장" : "선택", heldCount ? "advise" : null));
+			panel.appendChild(foldable("answer", function () { return answerState(heldCount); }, stepBlock(++number, "답하기", "문서가 묻는 '결정 필요 사항'에 답합니다. 답은 결정과 함께 전달됩니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해지고, 기본안이 없는 항목은 다음 단계에서 AI가 정합니다."
+				+ (heldCount ? " 이 가운데 " + heldCount + "건은 같은 행동에 직접 고른 답이 있어 기본안으로 정하지 않고 열어 둡니다. 함께 답해 주세요." : ""), [decisionSection(editable)], heldCount ? "권장" : "선택", heldCount ? "advise" : null)));
 		}
 		var fixes = blocked ? null : proposalBox();
 		if (fixes) {
@@ -1777,43 +1779,13 @@ document.addEventListener("DOMContentLoaded", function () {
 	/** 이보다 긴 목록은 접은 채로 보입니다. 제목에 개수가 있어 무엇이 접혔는지 알 수 있습니다 */
 	var LONG_LIST = 10;
 
-	/**
-	 * <pre>
-	 * 단계 상자를 접었다 펼 수 있게 합니다. 처음에는 늘 펼쳐 둡니다. 할 일이 접힌 채로 지나가지 않게 하려는 것입니다.
-	 * 접으면 제목 한 줄과 stateText()가 돌려주는 지금 상태(확인했는지, 몇 가지 남았는지)만 보입니다.
-	 * </pre>
-	 */
-	function foldable(key, stateText, block) {
-		var head = block.firstChild;
-		var body = el("div", {});
-		while (head.nextSibling) {
-			body.appendChild(head.nextSibling);
-		}
-		block.appendChild(body);
-		var state = el("span", { "class": "sm-fold-state" });
-		var toggle = button("접기", function () { set(!input.folds[key]); }, "link");
-		toggle.classList.add("sm-fold-toggle");
-		head.appendChild(state);
-		head.appendChild(toggle);
-		function say() {
-			state.textContent = input.folds[key] ? stateText() : "";
-		}
-		function draw() {
-			var closed = !!input.folds[key];
-			body.hidden = closed;
-			block.classList.toggle("sm-folded", closed);
-			toggle.textContent = closed ? "펼치기" : "접기";
-			toggle.setAttribute("aria-expanded", String(!closed));
-			toggle.setAttribute("aria-label", block.getAttribute("aria-label") + (closed ? " 펼치기" : " 접기"));
-			say();
-		}
-		function set(closed) {
+	/** 보조 단계 상자를 접어 둡니다(Sm.foldable). open이면 펼친 채로 시작합니다. 사람이 접거나 편 대로 이 승인에서 기억합니다 */
+	function foldable(key, stateOf, block, open) {
+		var kept = input.folds[key];
+		folds[key] = Sm.foldable(block, kept === undefined ? !open : kept, stateOf, function (closed) {
 			input.folds[key] = closed;
 			keepInput();
-			draw();
-		}
-		folds[key] = { set: set, say: say };
-		draw();
+		});
 		return block;
 	}
 
@@ -1831,18 +1803,33 @@ document.addEventListener("DOMContentLoaded", function () {
 		return box;
 	}
 
-	/** 규칙 표를 접었을 때 제목 옆에 보일 말 */
-	function rulesState() {
-		var different = ruleChanges().length;
-		return "규칙 " + ruleRows().length + "건 · " + (different ? "다르게 적음 " + different + "건" : input.rulesSeen ? "확인함" : "확인 전");
+	/* 접었을 때 제목 옆에 보일 말 {text, need}. need는 아직 할 일이 남았다는 뜻입니다 */
+
+	function keyRulesState() {
+		var left = openRules().length;
+		return { text: left ? "답할 것 " + left + "건" : "모두 답함", need: left > 0 };
 	}
 
-	/** 확인하기를 접었을 때 제목 옆에 보일 말. 경고가 접혀서 안 보이는 일이 없게 건수를 함께 적습니다 */
-	function checkState(warnings) {
+	function rulesState() {
+		var different = ruleChanges().length;
+		return { text: "규칙 " + ruleRows().length + "건 · " + (different ? "다르게 적음 " + different + "건" : input.rulesSeen ? "확인함" : "확인 전"),
+			need: rulesUnseen() };
+	}
+
+	/** 경고가 접혀서 안 보이는 일이 없게 건수를 함께 적습니다 */
+	function checkState(warnings, documents) {
 		var counts = orderCounts(detail.pendingApproval);
 		var parts = counts.ok + counts.bad + counts.left
-			? ["확인 " + counts.ok, "미확인 " + counts.bad].concat(counts.left ? ["표시 전 " + counts.left] : []) : [];
-		return parts.concat(warnings ? ["경고 " + warnings + "건"] : []).join(" · ");
+			? ["확인 " + counts.ok, "미확인 " + counts.bad].concat(counts.left ? ["표시 전 " + counts.left] : []) : documents ? ["볼 문서 " + documents + "건"] : [];
+		return { text: parts.concat(warnings ? ["살펴볼 것 " + warnings + "건"] : []).join(" · "), need: counts.bad + counts.left + warnings > 0 };
+	}
+
+	function answerState(held) {
+		if (!decisions) {
+			return null;
+		}
+		var left = unansweredItems().filter(function (entry) { return !isKeyRule(entry.item); }).length;
+		return { text: left ? "답하지 않은 것 " + left + "건" + (held ? "" : " · 안 해도 됩니다") : "답할 것 없음", need: held > 0 && left > 0 };
 	}
 
 	/** 확인 사항 한 줄을 의견 칸 끝에 붙인다 */
@@ -2205,6 +2192,9 @@ document.addEventListener("DOMContentLoaded", function () {
 				if (hooks.onCancel) {
 					hooks.onCancel();
 				}
+				if (folds.keyrules) {
+					folds.keyrules.set(false);
+				}
 				var firstOpen = todoBox.querySelector(".sm-decision.sm-unanswered textarea");
 				if (firstOpen) {
 					firstOpen.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -2219,7 +2209,6 @@ document.addEventListener("DOMContentLoaded", function () {
 				}
 				var table = todoBox.querySelector(".sm-rules");
 				if (table) {
-					// 접어 두었으면 펼쳐야 무엇을 할지 보인다
 					folds.rules.set(false);
 					table.scrollIntoView({ behavior: "smooth", block: "center" });
 				}
@@ -2312,6 +2301,9 @@ document.addEventListener("DOMContentLoaded", function () {
 				if (!ok) {
 					if (hooks.onCancel) {
 						hooks.onCancel();
+					}
+					if (left && folds.answer) {
+						folds.answer.set(false);
 					}
 					var first = todoBox.querySelector(".sm-decision:not(.sm-answered) textarea");
 					if (left && first) {
@@ -2423,12 +2415,14 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	function renderDocs() {
-		Sm.fill(docsBox, el("div", { "class": "ai-panel" }, [el("h3", { text: "문서" }),
+		var panel = el("section", { "class": "ai-panel", "aria-label": "문서" }, [el("div", { "class": "sm-step-head" }, [el("h3", { text: "문서" })]),
 			files.length ? el("div", { "class": "sm-docs" }, files.map(function (file) {
 				return el("button", { type: "button", "class": "sm-doc", onclick: function () { openDocument(file); } }, [
 					el("b", { text: file.name }),
 					el("span", { "class": "sm-muted", text: Sm.time(file.lastModified) + (file.written ? "" : " · 참고") })]);
-			})) : el("p", { "class": "sm-muted", text: "아직 만든 문서가 없습니다." })]));
+			})) : el("p", { "class": "sm-muted", text: "아직 만든 문서가 없습니다." })]);
+		Sm.foldable(panel, docsClosed, function () { return { text: files.length ? files.length + "건" : "아직 없음" }; }, function (closed) { docsClosed = closed; });
+		Sm.fill(docsBox, panel);
 	}
 
 	/* ============================== 진행 경과 ============================== */

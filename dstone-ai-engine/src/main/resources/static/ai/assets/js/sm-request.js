@@ -464,8 +464,7 @@
 			el("a", { href: "/ai/sm/request-list.html?id=" + encodeURIComponent(requestId), text: "답변하러 가기" })]) : null;
 		var guide = Sm.guide("write", ["오른쪽 도우미에게 하고 싶은 일을 말하듯 적어 주세요. 왼쪽 요청서가 채워집니다.",
 			"'확인 필요' 칸은 맞으면 [맞습니다], 틀리면 [직접 수정]을 눌러 주세요.",
-			"다 되었으면 [전체 확인]을 눌러 보내기로 넘어갑니다."], "파일 첨부, 항목별 정리 맡기기, 칸 추가는 필요할 때만 쓰세요. 내용은 자동으로 저장됩니다.",
-			view.messages.some(function (message) { return message.role === "user"; }));
+			"다 되었으면 [전체 확인]을 눌러 보내기로 넘어갑니다."], "파일 첨부, 항목별 정리 맡기기, 칸 추가는 필요할 때만 쓰세요. 내용은 자동으로 저장됩니다.");
 		Sm.fill(app, [head(), guide, questions, tabs, el("div", { "class": "sm-cols", "data-tab": state.tab }, [draftPanel(), chatPanel()])]);
 		Helper.follow(app.querySelector(".sm-log"));
 		var changed = app.querySelector(".sm-flash");

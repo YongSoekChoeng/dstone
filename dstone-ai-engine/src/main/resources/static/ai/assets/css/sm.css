@@ -354,7 +354,10 @@
 .ai-body .sm-step-head .sm-fold-toggle { margin-left: auto; }
 .sm-folded .sm-step-head { margin-bottom: 0; }
 .sm-folded .sm-step-head > .sm-muted { display: none; }
+.sm-fold-head { cursor: pointer; }
+.sm-step-head h3 { margin: 0; }
 .sm-fold-state { font-size: 13.5px; font-weight: 600; color: var(--cs-muted); }
+.sm-fold-need { color: var(--cs-warning, #b45309); }
 .sm-check-docs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .sm-check-list li { margin-bottom: 6px; }
 .sm-check-actions { display: inline-flex; gap: 10px; margin-left: 10px; white-space: nowrap; }

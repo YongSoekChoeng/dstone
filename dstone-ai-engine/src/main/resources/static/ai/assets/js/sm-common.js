@@ -443,40 +443,75 @@ var DstoneSm = (function () {
 		});
 	}
 
-	var guideOpen = {};     // 이 화면을 연 동안의 안내 펼침 상태
-	var guideChosen = {};   // 사용자가 직접 펼치거나 접은 안내
-
 	/**
-	 * 화면 위의 "이 화면에서 하실 일". 처음 온 화면에서만 펼쳐 보이고, 다음부터는 접어 둔다(직접 펼치면 기억한다).
-	 * fold가 true면(일을 이미 시작한 뒤) 직접 펼치지 않은 한 접는다.
+	 * <pre>
+	 * 보조 칸을 제목 한 줄로 접었다 펼 수 있게 합니다. block의 첫 자식이 제목 줄이고, 나머지가 접히는 내용입니다.
+	 * SM 화면에서는 그 화면의 주된 일이 있는 칸만 펼쳐 두고 나머지는 접어 둡니다. 무엇을 해야 하는지 첫눈에 보이게 하려는 것입니다.
+	 * 접어도 할 일을 놓치지 않게, 접힌 동안 제목 옆에 stateOf()의 {text: 지금 상태, need: 할 일이 남았는지}를 보입니다.
+	 * onChange(closed)는 접거나 펼 때 부릅니다. 돌려주는 set(closed)로 화면이 직접 펼 수 있고, say()는 상태 글을 다시 씁니다.
+	 * </pre>
 	 */
-	function guide(key, steps, tip, fold) {
-		var stored = "sm-guide-v5|" + key;
-		if (!(key in guideOpen)) {
-			guideOpen[key] = true;
-			try {
-				var seen = localStorage.getItem(stored);
-				guideOpen[key] = seen !== "closed";
-				if (seen === null) {
-					localStorage.setItem(stored, "closed");
-				}
-			} catch (e) {
-				// 기억하지 못하면 펼쳐 보인다
-			}
+	function foldable(block, closed, stateOf, onChange) {
+		var head = block.firstChild;
+		var body = el("div", {});
+		while (head.nextSibling) {
+			body.appendChild(head.nextSibling);
 		}
-		var node = null;
-		// toggle 이벤트는 펼친 채로 그리기만 해도 나므로, 사용자가 누른 것만 기억한다
-		var summary = el("summary", { text: "이 화면에서 하실 일", onclick: function () {
-			guideOpen[key] = !node.open;
-			guideChosen[key] = true;
-			try {
-				localStorage.setItem(stored, node.open ? "closed" : "open");
-			} catch (e) {
-				// 기억하지 못해도 화면은 그대로 쓴다
+		block.appendChild(body);
+		var state = el("span", { "class": "sm-fold-state" });
+		var toggle = button("펼치기", function () { set(!closed); }, "link");
+		toggle.classList.add("sm-fold-toggle");
+		head.classList.add("sm-fold-head");
+		head.appendChild(state);
+		head.appendChild(toggle);
+		// 제목 줄 어디를 눌러도 접고 편다. 그 안의 단추와 링크는 제 일을 한다
+		head.addEventListener("click", function (event) {
+			if (!event.target.closest("button, a")) {
+				set(!closed);
 			}
-		} });
-		node = el("details", { "class": "sm-guide", open: guideOpen[key] && !(fold && !guideChosen[key]) }, [
-			summary,
+		});
+		function say() {
+			var now = closed && stateOf() || {};
+			state.textContent = now.text || "";
+			state.classList.toggle("sm-fold-need", !!now.need);
+		}
+		function draw() {
+			body.hidden = closed;
+			block.classList.toggle("sm-folded", closed);
+			toggle.textContent = closed ? "펼치기" : "접기";
+			toggle.setAttribute("aria-expanded", String(!closed));
+			toggle.setAttribute("aria-label", block.getAttribute("aria-label") + " " + toggle.textContent);
+			say();
+		}
+		function set(next) {
+			closed = next;
+			if (onChange) {
+				onChange(closed);
+			}
+			draw();
+		}
+		draw();
+		return { set: set, say: say };
+	}
+
+	/** 화면 위의 "이 화면에서 하실 일". 접어 두고, 사람이 펼치면 그 화면에서는 펼친 대로 기억한다 */
+	function guide(key, steps, tip) {
+		var stored = "sm-guide-v5|" + key;
+		var open = false;
+		try {
+			open = localStorage.getItem(stored) === "open";
+		} catch (e) {
+			// 기억하지 못하면 접어 둔다
+		}
+		// toggle 이벤트는 펼친 채로 그리기만 해도 나므로, 사용자가 누른 것만 기억한다
+		var node = el("details", { "class": "sm-guide", open: open }, [
+			el("summary", { text: "이 화면에서 하실 일", onclick: function () {
+				try {
+					localStorage.setItem(stored, node.open ? "closed" : "open");
+				} catch (e) {
+					// 기억하지 못해도 화면은 그대로 쓴다
+				}
+			} }),
 			el("ol", {}, steps.map(function (step) { return el("li", { text: step }); })),
 			tip ? el("p", { "class": "sm-muted", text: tip }) : null]);
 		return node;
@@ -495,6 +530,7 @@ var DstoneSm = (function () {
 
 	return {
 		guide: guide,
+		foldable: foldable,
 		pager: pager,
 		api: api,
 		requestPath: requestPath,

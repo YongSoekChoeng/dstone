@@ -36,6 +36,7 @@
 
 	var app, scope, options, listBox, detailBox;
 	var helperBox = el("div", {});   // 상세를 다시 그려도 도우미 창은 같은 자리를 쓴다
+	var closedOf = {};               // 사람이 접거나 편 칸 {요청ID|칸: 접었는지}. 상세를 다시 그려도 그대로 둔다
 	var selected = null;
 	var page = 1;
 	var timer = null;
@@ -379,6 +380,7 @@
 			} else {
 				var showQuestions = button(needed.length ? "질문 " + needed.length + "건 보기" : "질문 보기", function () {
 					if (question) {
+						questions.fold.set(false);
 						question.scrollIntoView({ behavior: "smooth", block: "center" });
 						question.classList.add("sm-flash-input");
 						setTimeout(function () { question.classList.remove("sm-flash-input"); }, 1600);
@@ -455,6 +457,7 @@
 					}
 					question.value = (question.value ? question.value + "\n" : "") + "\"" + chosen.slice(0, 500) + "\" ";
 					dialog.close();
+					questions.fold.set(false);
 					question.scrollIntoView({ behavior: "smooth", block: "center" });
 					question.focus();
 				}, "plain")]));
@@ -467,15 +470,27 @@
 			})))
 			: isActive(run) ? el("p", { "class": "sm-muted sm-doc-bar", text: "분석 중입니다. 문서가 만들어지면 여기에 단추로 보입니다." }) : null;
 
-		var columns = el("div", { "class": "ai-panel" }, [docBar, left]);
+		/** 보조 칸. '지금 할 일'이 먼저 보이게 접어 둔다 */
+		function auxiliary(title, children, stateOf) {
+			var key = requestId + "|" + title;
+			var panel = el("section", { "class": "ai-panel", "aria-label": title }, [el("div", { "class": "sm-step-head" }, [el("h3", { text: title })])].concat(children));
+			return { node: panel, fold: Sm.foldable(panel, closedOf[key] !== false, stateOf, function (closed) { closedOf[key] = closed; }) };
+		}
+
+		var columns = auxiliary("요청서와 문서", [docBar, left], function () { return documents.length ? { text: "분석·설계 문서 " + documents.length + "건" } : null; }).node;
 
 		/* ---------- 질문 ---------- */
-		var questions = el("div", { "class": "ai-panel" }, [el("h3", { text: "현업에게 질문" })].concat(view.feedback.map(function (one) {
+		var questionBody = el("div", {}, view.feedback.map(function (one) {
 			return el("div", { "class": "sm-field" }, [
 				el("div", { "class": "sm-muted", text: (one.itemId || "요청 전체") + " · " + Sm.time(one.askedAt) }),
 				el("div", { "class": "sm-pre", text: one.question }),
 				el("div", { "class": one.answer ? "sm-pre sm-note" : "sm-muted", text: one.answer ? "답변: " + one.answer : "답변을 기다립니다." })]);
-		})));
+		}));
+		var questions = auxiliary("현업에게 질문", [questionBody], function () {
+			var asked = view.feedback.filter(function (one) { return !one.answer; }).length;
+			return asked ? { text: "답변을 기다리는 질문 " + asked + "건" } : needed && needed.length ? { text: "물어볼 것 " + needed.length + "건", need: true }
+				: unsent && unsent.length ? { text: "분석이 남긴 질문 " + unsent.length + "건 · 묻지 않아도 됩니다" } : view.feedback.length ? { text: "보낸 질문 " + view.feedback.length + "건" } : null;
+		});
 		if (scope === "ops" && view.ops && !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0) {
 			itemSelect = el("select", { "aria-label": "질문할 항목" }, [el("option", { value: "", text: "요청 전체" })].concat(view.content.items.map(function (item) {
 				return el("option", { value: item.id, text: item.id + " " + (item.name || "") });
@@ -531,21 +546,21 @@
 				}
 				act("/feedback", { itemId: itemSelect.value || null, question: question.value }, "질문을 보냈습니다.", send);
 			}, "plain");
-			questions.appendChild(el("div", { "class": "sm-row" }, [itemSelect, take]));
-			questions.appendChild(question);
-			questions.appendChild(el("div", { "class": "sm-actions" }, [polish, send]));
-			questions.appendChild(specQuestionList(specQuestions(documents), view.feedback, question, busy));
+			questionBody.appendChild(el("div", { "class": "sm-row" }, [itemSelect, take]));
+			questionBody.appendChild(question);
+			questionBody.appendChild(el("div", { "class": "sm-actions" }, [polish, send]));
+			questionBody.appendChild(specQuestionList(specQuestions(documents), view.feedback, question, busy));
 			if (busy) {
 				[itemSelect, take, question, polish, send].forEach(function (control) { control.disabled = true; });
 			}
 		} else if (!view.feedback.length) {
-			questions = null;
+			questions = { node: null };
 		}
 
 		var helping = scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT", "CONFIRMED"].indexOf(request.status) >= 0;
 		// 도우미는 다른 화면과 같이 오른쪽에 둔다
-		Sm.fill(detailBox, helping ? [head, el("div", { "class": "sm-review-split" }, [el("div", {}, [columns, questions]), el("div", { "class": "sm-review-side" }, [helperBox])])]
-			: [head, columns, questions]);
+		Sm.fill(detailBox, helping ? [head, el("div", { "class": "sm-review-split" }, [el("div", {}, [columns, questions.node]), el("div", { "class": "sm-review-side" }, [helperBox])])]
+			: [head, columns, questions.node]);
 		if (helping) {
 			// 지금 요청 내용으로 분석하기 전에는 도우미 점검보다 [검토용 분석 시작]이 먼저다. 분석 뒤에 점검해야 요구 명세와 영향도분석서까지 대조한다
 			var canAnalyze = !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;   // [검토용 분석 시작]이 보이는 때와 같다
@@ -558,6 +573,7 @@
 					Sm.toast("지금은 질문을 넣을 수 없습니다. 실행이 끝난 뒤에 다시 눌러 주세요.");
 					return;
 				}
+				questions.fold.set(false);
 				box.value = box.value ? box.value + "\n" + text : text;
 				box.scrollIntoView({ behavior: "smooth", block: "center" });
 				box.focus();
