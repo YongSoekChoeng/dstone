@@ -8,7 +8,7 @@ SECTIONS = {
      ['입력은 요청서 한 장이다. 요청서의 `## 프로젝트ID`로 프로젝트를 찾고, 그 프로젝트의 소스를 형상관리에서 받아 빌드해 이 실행의 리비전으로 붙잡는다. 실행이 길어서 그사이 소스가 바뀌어도 분석한 코드와 검증하는 코드가 같아야 하기 때문이다.']),
  2: ('앞선 실행이 남긴 원본이 있으면 가져오고, 이 요청이 다루는 지금 화면과 코드를 모은다. 여기서 셋으로 갈린다.',
      ['명세를 쓰기 전에 지금 코드를 모은다. AI는 시작 화면만 고르고, 화면에서 SQL까지 따라가 모으는 일은 Tool이 한다. 모은 문서 하나(`02.current-code.md`)를 명세, 점검, 설계가 함께 읽는다.',
-      '처음이면 명세를 쓰러 간다. 요청서가 바뀌었으면 이어받은 명세에 달라진 것만 맞춘다. 요청서가 그대로고 점검까지 마친 명세면 AI를 부르지 않고 바로 설계로 간다.']),
+      '처음이면 명세를 쓰러 간다. 요청서가 바뀌었으면 이어받은 명세에 달라진 것만 맞춘다. 요청서가 그대로고 점검까지 마친 명세면 AI를 부르지 않고 바로 요구 명세 승인에 선다.']),
  3: ('요청서와 지금 코드를 함께 읽고 요청 항목·화면·질문·행동으로 펼쳐 저장하고, 연결을 기계로 검사하고, 문서로 그린다.',
      ['요구 명세의 원본은 JSON이고 사람과 뒤의 Agent가 읽는 문서는 그 JSON에서 그린다. 그래서 명세는 늘 같은 Agent가 JSON으로 고친다. 저장 뒤에는 ID 연결을 기계로 보고, 규칙 행동이 거르는 컬럼은 개발 DB의 값 분포를 통계로 본다.']),
  4: ('명세를 업무 담당자의 눈으로 두 번 점검해 찾은 것을 AI가 먼저 반영하고, 사람이 무엇을 만들지 승인한다. 첫 번째 사람의 결정이다.',
@@ -24,7 +24,7 @@ SECTIONS = {
       '설계 점검은 영향 판정과 함께 뒤에서 돈다. 둘이 찾은 것을 한 글로 모아 설계를 한 번만 고친다.',
       '사람이 [설계 수정]을 고르면 이 구간에서 요구 명세와 설계를 함께 고친 뒤, 기계 검사와 영향 판정을 다시 지나 승인으로 돌아온다. 처음부터 다시 분석하지 않는다.']),
  8: ('결정 목록을 맞추고 설계서를 그려 설계자가 승인한다. 두 번째 사람의 결정이다.',
-     ['먼저 정할 규칙이 맨 위에 온다. 여기가 틀리면 여러 파일이 한꺼번에 틀리므로 모두 답해야 개발로 넘어간다. 이어지는 규칙 표는 AI가 어떤 값을 보고 판단하고 계산하는지 보이는 자리다.']),
+     ['개발 전에 고를 것이 맨 위에 온다. 여기가 틀리면 여러 파일이 한꺼번에 틀리므로 모두 답해야 개발로 넘어간다. 이어지는 규칙 표는 AI가 어떤 값을 보고 판단하고 계산하는지 보이는 자리다.']),
  9: ('개발을 시작하기 전에 DDL과 초기 데이터가 개발 DB에 있는지 본다.',
      ['개발자가 로컬에서 화면을 확인하려면 테이블과 데이터가 먼저 있어야 한다. 엔진은 DDL을 실행하지 않고, 사람이 반영했는지만 확인한다. 나중에 반영하기로 하고 개발을 먼저 할 수도 있다.']),
  10: ('전체를 한 번에 개발하고, 기계로 확인하고, AI가 두 가지를 검토한다.',
@@ -128,7 +128,8 @@ def overview(c):
             ('6.1.0', '차례나 묶음을 정하는 행동에 화면에 보이는 모습(`view`)을 그려 승인 화면에 보인다. 도우미는 정할 것을 수정 제안으로 낸다'),
             ('6.1.1', '뒤 단계로 넘긴 의견을 요구사항분석서에 적어 뒤 단계가 지시로 받는다. 승인 화면은 이런 의견을 단추 없이 접어 둔다'),
             ('6.2.0', '나중에 정한 것이 최종. 요청서가 그대로면 검토한 명세를 다시 맞추지 않고, 앞선 실행에서 사람이 정한 것을 새 실행에 넘긴다(118개)'),
-            ('7.0.0', '지금 코드를 먼저 모으고 명세를 쓴다. 명세와 설계를 사람 앞에 놓기 전에 AI가 점검해 고친다. 영향도 문서와 분석을 없애고 설계한 대로 영향을 확인한다. 설계 승인부터는 [설계 수정] 하나가 명세까지 고친다. 요청에 없는 변화를 따로 찾던 단계는 코드 검토에 합쳤다(%d개)' % len(STEPS))]
+            ('7.0.0', '지금 코드를 먼저 모으고 명세를 쓴다. 명세와 설계를 사람 앞에 놓기 전에 AI가 점검해 고친다. 영향도 문서와 분석을 없애고 설계한 대로 영향을 확인한다. 설계 승인부터는 [설계 수정] 하나가 명세까지 고친다. 요청에 없는 변화를 따로 찾던 단계는 코드 검토에 합쳤다(106개)'),
+            ('7.1.0', '검토를 마친 명세를 이어받아도 설계 전에 설계자가 요구 명세 승인을 받는다(%d개)' % len(STEPS))]
     out.append(_box('버전 이력(요약)', '<p>큰 갈림만 적는다. 바뀐 이유와 측정은 <code>.claude/docs/ai-engine-sm-workflow-history.md</code>에 있다.</p><table class="grid"><tr><th>버전</th><th>바뀐 것</th></tr>%s</table>' % ''.join('<tr><td>%s</td><td>%s</td></tr>' % (a, md(b)) for a, b in hist)))
     out.append('</main>\n\n')
     return ''.join(out)
@@ -253,7 +254,7 @@ def scenario_tab(c):
         '<p class="note">값과 이름은 구조를 보이려고 둔 자리표시자다. 지나가는 step과 불리는 클래스는 정의 파일과 서버 코드 그대로다.</p>'
         '<table class="grid"><tr><th>단계</th><th>사람</th><th>결과</th></tr>'
         '<tr><td>검토용 분석: 지금 코드 → 요구 명세 → 점검</td><td>전산 담당자</td><td>AI가 점검해 고친 명세를 읽고, 다른 것만 의견에 적어 고친 뒤 현업에 확정 요청</td></tr>'
-        '<tr><td>본 실행: 이어받기 → 설계 → 검사·영향 판정·점검 → ✋ 설계 승인</td><td>설계자</td><td>먼저 정할 규칙에 답하고 승인(개발진행, 한 번에)</td></tr>'
+        '<tr><td>본 실행: 이어받기 → ✋ 요구 명세 승인 → 설계 → 검사·영향 판정·점검 → ✋ 설계 승인</td><td>설계자</td><td>명세에서 바꿀 것을 정하고 승인(설계진행). 설계가 나오면 개발 전에 고를 것에 답하고 승인(개발진행, 한 번에)</td></tr>'
         '<tr><td>개발 준비 → 개발과 검토</td><td>—</td><td>한 번에 개발하고 기계 확인과 AI 검토를 마침</td></tr>'
         '<tr><td>✋ 확인하고 완료</td><td>개발자</td><td>안 된 것 고치기 → 다시 볼 것만 확인 → 승인(완료)</td></tr></table>'), '<div class="timeline">\n']
     out.append(st(0, '#334155', '검토용 분석 — 지금 코드를 모으고 명세를 쓴다 (01~04 구간)',
@@ -261,9 +262,9 @@ def scenario_tab(c):
         'AI가 이 요청이 다루는 화면을 고르면 Tool이 화면에서 SQL까지 코드를 모은다. 명세는 요청서와 이 코드를 함께 보고 쓴다. 점검이 찾은 것은 명세에 바로 반영하고, 저장과 검사를 한 번 더 지나 승인에서 멈춘다. 검토용 분석에서는 승인하지 않고 문서만 고친다.',
         [k('SmRunService.startReview()') + ' → ' + k('start()'), k('ProjectRevisionTool.resolveProjectRevision()'), k('KnowledgeFeatureTool.knowledgeFeatureCode()'), k('AgentExecutor.call()') + ', ' + k('DataTool.checkData()')],
         [k('02.current-code.md') + ', ' + k('state.currentCode'), k('01.customer_requirement.json / .md'), k('01-1.spec-check.json')]))
-    out.append(st(1, '#ea580c', '본 실행 시작 · 이어받기 (01, 02 구간)',
-        'step01 step02 step120 step59 step80 step85 step95 step287 step288 step292 step295 step296 step297 step298 step79 step299 step300 step301',
-        '담당자가 [설계 시작]을 누르면 서버가 검토용 분석의 명세, 점검 기록, 시작 화면 목록, 결정 목록을 ' + k('carry-over/') + '로 넘긴다. 요청서가 그대로이고 점검까지 마친 명세이므로 AI를 부르지 않고 설계로 간다.',
+    out.append(st(1, '#ea580c', '본 실행 시작 · 이어받기와 ✋ 요구 명세 승인 (01~04 구간)',
+        'step01 step02 step120 step59 step80 step85 step95 step287 step288 step292 step295 step296 step297 step298 step79 step299 step300 step93 step94 step04 step303 step09',
+        '담당자가 [설계 시작]을 누르면 서버가 검토용 분석의 명세, 점검 기록, 시작 화면 목록, 결정 목록을 ' + k('carry-over/') + '로 넘긴다. 요청서가 그대로이고 점검까지 마친 명세이므로 AI를 부르지 않고 바로 요구 명세 승인에 선다. 화면 방식이나 질문의 답처럼 무엇을 만들지는 설계자가 여기서 정하고 [승인(설계진행)]을 고른다.',
         [k('SmRunService.startMain()') + ' → ' + k('carryOver()'), k('WorkFlowExecutionService.submitAsync()') + ' → ' + k('WorkFlowExecutor.run()'), k('DocumentCheckTool.diffFiles()')],
         ['실행: QUEUED → RUNNING', k('state.spec') + ', ' + k('state.requirement') + ' = 이어받은 명세', '요청 상태: 설계(DESIGN)']))
     out.append(st(2, '#0d9488', '설계와 검사 (05, 06 구간)', 'step49 step16 step279 step280 step12 step201 step202 step50 step237 step206',
@@ -276,7 +277,7 @@ def scenario_tab(c):
         [k('KnowledgeImpactTool.knowledgeCheckTargets()') + ', ' + k('knowledgeImpactAll()'), k('WorkFlowExecutor.runForEach()') + ', ' + k('launch()/join()'), k('DataTool.pickByKey()')],
         [k('03-4.impact-candidates.md') + ', ' + k('03-5.impact-judgement.md'), k('state.madeCheck') + ', ' + k('state.madeDigest')]))
     out.append(st(4, '#0d9488', '✋ 설계 승인 (08 구간)', 'step317 step278 step159 step208 step13 step161 step210',
-        '설계자가 먼저 정할 규칙에 답하고 파일마다 할 일을 읽은 뒤 [승인(개발진행, 한 번에)]를 고른다.',
+        '설계자가 개발 전에 고를 것에 답하고 파일마다 할 일을 읽은 뒤 [승인(개발진행, 한 번에)]를 고른다.',
         [k('DecisionSectionTool.syncDecisions()') + ', ' + k('DocumentTool.renderTemplate()'), k('SmAccessPolicy.decided()') + ': 요청 상태를 개발(DEVELOP)로'], [k('03-1.design.md'), '결정: 설계 승인 = 승인(개발진행, 한 번에)']))
     out.append(st(5, '#2563eb', '개발과 검토 (09~10 구간)', 'step60 step265 step70 step284 step17 step66 step285 step18 step53 step266 step277 step73 step74 step75 step128 step281',
         '반영할 DDL이 없어 바로 개발로 간다. 개발 Agent가 파일을 읽고 쓰고, 컴파일과 화면 빌드, 형식, SQL 이름을 기계로 본 뒤 AI가 요구대로 됐는지와 함께 달라진 기존 동작이 있는지를 코드로 따라가 본다.',

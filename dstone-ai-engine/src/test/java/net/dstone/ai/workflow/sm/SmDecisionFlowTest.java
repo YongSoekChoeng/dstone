@@ -343,6 +343,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		Files.writeString(carry.resolve("01.customer_requirement.json"), SPEC, StandardCharsets.UTF_8);
 		Files.writeString(carry.resolve("01.customer_requirement.md"), "# 검토한 명세", StandardCharsets.UTF_8);
 		Files.writeString(carry.resolve("01-1.spec-check.json"), "{}", StandardCharsets.UTF_8);
+		Files.writeString(carry.resolve("01-3.data-scope.json"), "{\"columns\": [], \"questions\": [{\"id\": \"Q-91\", \"about\": \"B-01\", \"text\": \"SCOPE_QUESTION\", \"default\": \"그대로\"}]}", StandardCharsets.UTF_8);
 		Files.writeString(carry.resolve("01-2.features.json"), "{\"entries\": [], \"references\": []}", StandardCharsets.UTF_8);
 		Files.writeString(carry.resolve("earlier-decisions.md"), "[2026-12-30 16:00 고치기]\n나중에 정한 것", StandardCharsets.UTF_8);
 		Path request = this.workDir.resolve("00.request.md");
@@ -351,11 +352,15 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 
 		WorkflowStepper flow = this.atStep("step80");
 		flow.put("projectId", "myApp");
-		// AI를 한 번도 부르지 않고 설계로 간다
-		for (String stepId : List.of("step80", "step85", "step95", "step287", "step288", "step292", "step294", "step295", "step296", "step298", "step79", "step299", "step300", "step301")) {
+		// AI를 한 번도 부르지 않고 설계자의 요구 명세 승인에 선다
+		for (String stepId : List.of("step80", "step85", "step95", "step287", "step288", "step292", "step294", "step295", "step296", "step298", "step79", "step299", "step300", "step93", "step94", "step04", "step303", "step09")) {
 			assertThat(flow.currentStepId()).as(flow.errorMessage()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
+		assertThat(flow.status()).as(flow.errorMessage()).isEqualTo(WorkFlowExecutionStatus.WAITING_APPROVAL);
+		// 승인 화면은 이어받은 데이터 범위의 질문도 보인다
+		assertThat(String.valueOf(flow.state("specDigest"))).contains("SCOPE_QUESTION");
+		flow.decide("승인(설계진행)", "");
 		assertThat(flow.currentStepId()).isEqualTo("step49");
 		assertThat(flow.state("requirement")).isEqualTo("# 검토한 명세");
 		assertThat(this.chatModel.prompts()).isEmpty();

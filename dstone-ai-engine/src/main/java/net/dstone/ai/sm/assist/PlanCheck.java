@@ -66,7 +66,9 @@ public class PlanCheck extends BaseObject {
 		Object clashes = Collections.emptyList();
 		/** 따라가 본 일의 이름 */
 		final List<String> works = new ArrayList<String>();
-		/** 확인하지 못한 것 */
+		/** 끝까지 확인한 것. 찾지 못했다고 말할 수 있는 것은 이것뿐입니다("요청서와 다르게 만들어지는 곳") */
+		final List<String> checked = new ArrayList<String>();
+		/** 확인하지 못한 것과 그 까닭 */
 		final List<String> missed = new ArrayList<String>();
 		/** 예시를 따라가 본 점검인지(made) */
 		boolean made;
@@ -90,12 +92,12 @@ public class PlanCheck extends BaseObject {
 		if (!sources.isEmpty()) {
 			input.put("sources", sources);
 		}
-		RuntimeException failure = this.check(input, found, "요청한 대로 만들어지는지");
+		RuntimeException failure = this.check(input, found, "요청한 대로 만들어지는지", "요청서와 다르게 만들어지는 곳");
 		if (sources.isEmpty()) {
 			if (failure != null) {
 				throw failure;
 			}
-			found.missed.add("지금 하던 일이 그대로 되는지(고칠 파일의 지금 내용을 찾지 못했습니다)");
+			found.missed.add("지금 하던 일이 그대로 되는지(지금 코드를 모아 둔 문서가 없습니다)");
 			return found;
 		}
 		input.put("view", USUAL);
@@ -103,7 +105,7 @@ public class PlanCheck extends BaseObject {
 		if (!fixed.isEmpty()) {
 			input.put("fixed", fixed);
 		}
-		if (this.check(input, found, "지금 하던 일이 그대로 되는지") != null && failure != null) {
+		if (this.check(input, found, "지금 하던 일이 그대로 되는지", "지금 하던 일이 안 되게 되는 곳") != null && failure != null) {
 			throw failure;
 		}
 		return found;
@@ -125,7 +127,7 @@ public class PlanCheck extends BaseObject {
 		input.put("request", examples);
 		input.put("plan", plan);
 		input.put("sources", sources);
-		RuntimeException failure = this.check(input, found, "예시대로 되는지");
+		RuntimeException failure = this.check(input, found, "예시대로 되는지", "요구 명세의 예시와 다르게 되는 곳");
 		if (failure != null) {
 			throw failure;
 		}
@@ -143,15 +145,16 @@ public class PlanCheck extends BaseObject {
 		return text.toString().trim();
 	}
 
-	/** 한 가지를 확인해 found에 담습니다. 실패하면 missed에 적고 그 까닭을 돌려줍니다(성공이면 null). */
-	private RuntimeException check(Map<String, Object> input, Found found, String name) {
+	/** 한 가지(name)를 확인해 found에 담고, 끝나면 찾아본 것(target)을 적습니다. 실패하면 missed에 적고 그 까닭을 돌려줍니다(성공이면 null). */
+	private RuntimeException check(Map<String, Object> input, Found found, String name, String target) {
 		try {
 			add(found, this.agentExecutor.callWithMedia(this.agentRegistry.resolve(this.settings.planCheckAgent(), ApiKeyAuthFilter.CONSOLE_CALLER),
 				ApiKeyAuthFilter.CONSOLE_CALLER, input, null));
+			found.checked.add(target);
 			return null;
 		} catch (RuntimeException e) {
 			this.warn("점검 하나를 하지 못했습니다(" + name + "): " + ProviderErrorMessage.of(e));
-			found.missed.add(name + "(AI가 답을 만들지 못했습니다)");
+			found.missed.add(name + "(AI가 답을 만들지 못했습니다. [점검 요청]을 다시 눌러 주세요)");
 			return e;
 		}
 	}

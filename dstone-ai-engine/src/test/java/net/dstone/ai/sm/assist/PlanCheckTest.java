@@ -71,7 +71,12 @@ class PlanCheckTest {
 		String run = SmAssistService.checkReply(issues, false, "보내 주세요.", failed);
 		assertFalse(run.contains("떠 있다"));
 		assertTrue(run.contains("확인하지 못한 것"));
-		assertTrue(SmAssistService.checkReply(List.of(), true, "", walked).contains("찾지 못했습니다"));
+		walked.checked.add("요청서와 다르게 만들어지는 곳");
+		walked.missed.add("지금 하던 일(까닭)");
+		// 확인한 것만 "찾지 못했다"고 하고, 다음에 누를 단추를 알린다
+		String clean = SmAssistService.checkReply(List.of(), true, SmAssistService.nextStep(Map.of("status", "REVIEW")), walked);
+		assertTrue(clean.startsWith("요청서와 다르게 만들어지는 곳을 찾지 못했습니다.") && clean.contains("[현업에 확정 요청]") && clean.contains("지금 하던 일(까닭)"));
+		assertFalse(clean.contains("[점검 요청]"));
 	}
 
 	@Test

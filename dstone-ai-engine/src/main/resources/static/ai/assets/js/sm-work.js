@@ -245,7 +245,8 @@
 				run.runType === "MAIN" && run.status === "WAITING_APPROVAL" && !run.canAct && run.pendingRole
 					? el("div", { "class": "sm-muted", text: waitingText(run.pendingRole, request) }) : null,
 				run.runType === "REVIEW" && run.status === "WAITING_APPROVAL" && run.canAct
-					? el("div", { "class": "sm-muted", text: "요구 명세가 준비되었습니다. AI가 점검해 찾은 것까지 반영했습니다. 틀린 곳이 있으면 [분석 문서 고치기]에서 고칩니다. 고친 내용은 설계에 이어집니다." }) : null]);
+					? el("div", { "class": "sm-muted", text: "요구 명세가 준비되었습니다. AI가 점검해 찾은 것까지 반영했습니다. "
+						+ (request.status === "CONFIRMED" ? "설계를 시작하면 설계자가 이 명세를 먼저 보고 바꿀 것을 정합니다." : "틀린 곳이 있으면 [분석 문서 고치기]에서 고칩니다. 고친 내용은 설계에 이어집니다.") }) : null]);
 			head.appendChild(box);
 		}
 
@@ -271,16 +272,17 @@
 			var needed = unsent.filter(function (one) { return !one.fallback; });
 
 			// 단추는 상태에 따라 필요한 것만 만들어 쓴다(동작과 확인 창은 예전과 같다)
+			var analysisName = view.analysis === "NONE" ? "검토용 분석 시작" : "다시 분석";   // 이름이 같으면 이미 한 일인지 알 수 없다
 			var startAnalysis = function (control) {
-				Sm.confirmBox("검토용 분석 시작", ["지금 요청 내용으로 요구 명세를 만들고 AI가 점검까지 합니다. 몇 분 걸립니다.",
+				Sm.confirmBox(analysisName, ["지금 요청 내용으로 요구 명세를 만들고 AI가 점검까지 합니다. 몇 분 걸립니다.",
 					"앞서 만든 분석 문서가 있으면 이어받아 달라진 부분만 맞춥니다.", "설계로 넘어가지는 않습니다. 끝나면 이 화면에서 분석 문서를 볼 수 있습니다."], "분석 시작").then(function (ok) {
 					if (ok) {
 						act("/review-run", {}, "검토용 분석을 시작했습니다.", control);
 					}
 				});
 			};
-			var start = button("검토용 분석 시작", function () { startAnalysis(start); }, null, busy);
-			var rerun = button("검토용 분석 시작", function () { startAnalysis(rerun); }, "plain", busy);
+			var start = button(analysisName, function () { startAnalysis(start); }, null, busy);
+			var rerun = button(analysisName, function () { startAnalysis(rerun); }, "plain", busy);
 			var askAs = function (kind) {
 				var control = button("현업에 확정 요청", function () {
 					Sm.confirmBox("현업에 확정 요청", ["현업에게 지금 내용으로 확정해 달라고 요청합니다.", "현업이 확정하면 설계자와 개발자를 골라 [설계 시작]을 할 수 있습니다."], "확정 요청").then(function (ok) {
@@ -325,7 +327,7 @@
 				var architect = userSelect("sm-architect", options.architects, request.architectId);
 				var developer = userSelect("sm-developer", options.developers, request.developerId);
 				var begin = button("설계 시작", function () {
-					var lines = ["확정한 요청서로 설계를 처음부터 실행합니다.",
+					var lines = ["확정한 요청서로 처음부터 실행합니다. 설계자가 요구 명세를 보고 승인하면 설계를 만듭니다.",
 						"결정은 설계자(" + (architect.selectedOptions[0] ? architect.selectedOptions[0].text : "-") + ")와 개발자(" + (developer.selectedOptions[0] ? developer.selectedOptions[0].text : "-") + ")가 합니다."];
 					// 도우미가 분석 문서에 고칠 것이 있다고 했는데 아직 그대로면 먼저 보여 준다. 설계를 시작하면 검토용 실행이 끝나고
 					// 지금 문서가 그대로 설계로 넘어가서, 도우미와 확인한 사실이 사라진다(REQ-20261228-001)
@@ -338,10 +340,9 @@
 							lines = [el("div", { "class": "sm-warn" }, [
 								el("p", { text: "도우미가 분석 문서에서 고칠 것이 있다고 했는데, 문서가 아직 그대로입니다." }),
 								el("ul", {}, fixes.map(function (fix) { return el("li", { text: fix }); })),
-								el("p", { text: "지금 설계를 시작하면 검토용 분석이 끝나고 이 문서가 그대로 설계로 넘어갑니다. 먼저 [분석 문서 고치기]에서 [요구사항 수정]으로 고치기를 권합니다."
-									+ " 고치지 않고 시작하면 설계자에게 이 내용을 따로 알려 주세요." })])].concat(lines);
+								el("p", { text: "설계자가 '요구 명세 승인'에서 고칠 수 있습니다. 위 내용을 설계자에게 알려 주세요." })])].concat(lines);
 						}
-						return Sm.confirmBox("설계 시작", lines, fixes.length ? "고치지 않고 설계 시작" : "설계 시작", fixes.length > 0);
+						return Sm.confirmBox("설계 시작", lines, "설계 시작", fixes.length > 0);
 					}).then(function (ok) {
 						if (ok) {
 							act("/main-run", { architectId: architect.value, developerId: developer.value }, "설계를 시작했습니다.", begin);
@@ -364,7 +365,7 @@
 			} else if (busy) {
 				spec = { title: "검토용 분석이 도는 중입니다", text: "끝나면 이 화면이 저절로 바뀝니다. 실행 중에는 바꿀 수 없습니다.", rare: rare };
 			} else if (!analyzed) {
-				spec = { title: "요청서를 읽고 검토용 분석을 시작하세요",
+				spec = { title: view.analysis === "NONE" ? "요청서를 읽고 검토용 분석을 시작하세요" : "바뀐 요청서로 다시 분석하세요",
 					text: (ANALYSIS_NOTICE[view.analysis] ? ANALYSIS_NOTICE[view.analysis] + " " : "") + "분석을 시작하면 무엇을 만들지 정리하고, 지금 시스템과 맞지 않는 곳까지 찾아 드립니다.",
 					primary: start, optional: [helperLine], rare: [askWithoutAnalysis].concat(rare) };
 			} else {
@@ -556,7 +557,7 @@
 			var canAnalyze = !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;   // [검토용 분석 시작]이 보이는 때와 같다
 			var first = !canAnalyze || view.analysis === "CURRENT" ? null : busy
 				? "검토용 분석이 도는 중입니다. 분석이 점검까지 합니다."
-				: "먼저 위의 [검토용 분석 시작]을 눌러 주세요. 분석이 점검까지 하고, 현업에게 보낼 질문도 함께 모아 드립니다.";
+				: "먼저 위의 [" + (view.analysis === "NONE" ? "검토용 분석 시작" : "다시 분석") + "]을 눌러 주세요. 분석이 점검까지 하고, 현업에게 보낼 질문도 함께 모아 드립니다.";
 			var onQuestion = question ? function (text) {
 				var box = detailBox.querySelector("textarea[aria-label='질문']");
 				if (!box || box.disabled) {

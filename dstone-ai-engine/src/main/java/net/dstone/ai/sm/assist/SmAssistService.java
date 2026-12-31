@@ -549,12 +549,12 @@ public class SmAssistService extends BaseObject {
 		if (SmStatus.REVIEW.equals(status)) {
 			if (SmRunService.ANALYSIS_CURRENT.equals(analysis)) {
 				return "전산 담당자가 검토 중. 지금 요청 내용으로 검토용 분석을 이미 했습니다(분석 문서는 documents에 있습니다). 아직 현업에 확정을 요청하지 않았습니다."
-					+ " [검토용 분석 시작]은 이미 한 일이라 권하지 않습니다. 요청 화면에서 할 수 있는 일: [현업에게 질문], [현업에 확정 요청], [진행하지 않음]."
+					+ " [다시 분석]은 이미 한 일이라 권하지 않습니다. 요청 화면에서 할 수 있는 일: [현업에게 질문], [현업에 확정 요청], [진행하지 않음]."
 					+ " 현업에게 더 물을 것이 없으면 다음 일은 [현업에 확정 요청]입니다.";
 			}
 			if (SmRunService.ANALYSIS_STALE.equals(analysis)) {
 				return "전산 담당자가 검토 중. 검토용 분석을 한 뒤에 요청 내용이 바뀌었거나 현업의 답이 더해졌습니다. 아직 현업에 확정을 요청하지 않았습니다."
-					+ " 요청 화면에서 할 수 있는 일: [현업에게 질문], [검토용 분석 시작](바뀐 내용으로 다시 분석), [현업에 확정 요청](다시 분석하지 않고 보내는 사유를 적어야 합니다), [진행하지 않음].";
+					+ " 요청 화면에서 할 수 있는 일: [현업에게 질문], [다시 분석](바뀐 내용으로 다시 분석), [현업에 확정 요청](다시 분석하지 않고 보내는 사유를 적어야 합니다), [진행하지 않음].";
 			}
 			return "전산 담당자가 검토 중. 아직 현업에 확정을 요청하지 않았습니다. 요청 화면에서 할 수 있는 일: [현업에게 질문], [검토용 분석 시작], [현업에 확정 요청], [진행하지 않음].";
 		}
@@ -566,7 +566,7 @@ public class SmAssistService extends BaseObject {
 		}
 		if (SmStatus.CONFIRMED.equals(status)) {
 			return "현업이 이미 확정했습니다. [현업에 확정 요청]도 [현업에게 질문]도 이 상태에서는 할 수 없습니다. 요청 화면에서 할 수 있는 일: 설계자와 개발자를 골라 [설계 시작], [진행하지 않음]."
-				+ " 업무 판단이 더 필요하면 현업에게 따로 확인한 뒤, 설계를 시작하고 '설계 승인'에서 [설계 수정]에 답을 적는 길이 있습니다.";
+				+ " 업무 판단이 더 필요하면 현업에게 따로 확인한 뒤, 설계를 시작하면 설계자가 '요구 명세 승인'에서 [요구사항 수정]에 답을 적습니다.";
 		}
 		if (SmStatus.DESIGN.equals(status) || SmStatus.DEVELOP.equals(status)) {
 			return "현업이 확정했고 본 실행(" + (SmStatus.DESIGN.equals(status) ? "설계" : "개발") + ")이 진행 중. 확정 요청과 현업 질문 단추는 없습니다. 고칠 것은 지금 승인의 결정으로 보냅니다.";
@@ -852,8 +852,8 @@ public class SmAssistService extends BaseObject {
 		if (ready) {
 			detail.put("opinion", Map.of("decision", decision, "text", text));
 		}
-		String guide = ready || !requestStage ? "권하는 답은 흔히 쓰는 방식으로 적었습니다. 뜻과 다른 것은 고치거나 지우고 보내 주세요."
-			: "**지금 하실 일**: " + this.fixPlace(place, decision) + " 뜻과 다른 줄은 고치거나 지워 주세요.\n\n" + text;
+		String guide = issues.isEmpty() ? (requestStage ? nextStep(scene.request) : "") : ready || !requestStage ? "권하는 답은 흔히 쓰는 방식으로 적었습니다. 뜻과 다른 것은 고치거나 지우고 보내 주세요."
+			: "**지금 하실 일**: " + this.fixPlace(scene.request, place, decision) + " 뜻과 다른 줄은 고치거나 지워 주세요.\n\n" + text;
 		detail.put("docHashes", docHashes);
 		this.save(scene, "assistant", "briefing", null, checkReply(issues, requestStage, guide, found), detail, scene.hash);
 	}
@@ -863,10 +863,22 @@ public class SmAssistService extends BaseObject {
 		return waiting != null && SmRunService.REVIEW.equals(waiting.runType);
 	}
 
+	/** 현업요청 검토 화면의 점검에서 고칠 것이 없을 때, 다음에 누를 단추를 알려 주는 말입니다. 누를 것이 없는 상태면 빈 글입니다. */
+	static String nextStep(Map<String, Object> request) {
+		Object status = request == null ? null : request.get("status");
+		if (SmStatus.REVIEW.equals(status)) {
+			return "**지금 하실 일**: 현업에게 꼭 물을 것이 없으면 [현업에 확정 요청]을 눌러 주세요.";
+		}
+		return SmStatus.CONFIRMED.equals(status) ? "**지금 하실 일**: 설계자와 개발자를 고르고 [설계 시작]을 눌러 주세요." : "";
+	}
+
 	/** 현업요청 검토 화면에서, 보낼 의견을 어디에 적는지 알려 주는 말입니다. */
-	private String fixPlace(Scene waiting, String decision) {
+	private String fixPlace(Map<String, Object> request, Scene waiting, String decision) {
+		if (request != null && SmStatus.CONFIRMED.equals(request.get("status"))) {
+			return "현업이 확정했으니 여기서는 고치지 않습니다. [설계 시작]을 누르면 설계자가 '" + STAGE_NAMES.get("spec") + "'에서 먼저 봅니다. 아래 글을 설계자에게 전해 주세요.";
+		}
 		if (waiting == null || decision.isEmpty()) {
-			return "지금은 분석 문서를 고칠 수 있는 분석이 없습니다. 아래 내용을 요청한 사람에게 확인해 답을 받은 뒤 [검토용 분석 시작]으로 다시 분석해 주세요.";
+			return "지금은 분석 문서를 고칠 수 있는 분석이 없습니다. 아래 내용을 요청한 사람에게 확인해 답을 받은 뒤 다시 분석해 주세요.";
 		}
 		return (SmRunService.REVIEW.equals(waiting.runType) ? "[분석 문서 고치기]를 눌러 여는 화면에서 " : "실행 화면의 '" + STAGE_NAMES.getOrDefault(waiting.stage, waiting.stage) + "'에서 ")
 			+ "[" + decision + "]을 고르고, 의견 칸에 아래 글을 넣어 보내 주세요.";
@@ -881,8 +893,13 @@ public class SmAssistService extends BaseObject {
 	static String checkReply(List<Map<String, Object>> issues, boolean listed, String guide, PlanCheck.Found found) {
 		StringBuilder reply = new StringBuilder();
 		if (issues.isEmpty()) {
-			reply.append(found.made ? "설계대로 만들면 요구 명세의 예시와 다르게 되는 곳을 찾지 못했습니다.\n"
-				: "요청서와 다르게 만들어지거나, 지금 하던 일이 안 되게 되는 곳을 찾지 못했습니다.\n");
+			// 확인하지 못한 것까지 "찾지 못했다"고 하면 문제가 없다는 말로 읽힌다
+			if (!found.checked.isEmpty()) {
+				reply.append(String.join(", ", found.checked)).append("을 찾지 못했습니다.\n");
+			}
+			if (!guide.isEmpty()) {
+				reply.append("\n").append(guide).append("\n");
+			}
 		} else {
 			reply.append("이대로 만들면 요청과 다르거나 쓰는 데 문제가 될 곳을 **").append(issues.size()).append("가지** 찾았습니다.\n");
 			if (listed) {
@@ -894,7 +911,7 @@ public class SmAssistService extends BaseObject {
 			reply.append("\n").append(guide).append("\n");
 		}
 		if (!found.missed.isEmpty()) {
-			reply.append("\n**확인하지 못한 것**: ").append(String.join(", ", found.missed)).append(". [점검 요청]을 다시 눌러 주세요.\n");
+			reply.append("\n**확인하지 못한 것**: ").append(String.join(", ", found.missed)).append("\n");
 		}
 		if (!found.works.isEmpty()) {
 			reply.append(found.made ? "\n요구 명세의 예시 " : "\n지금 할 수 있는 일 ").append(found.works.size())
@@ -1376,7 +1393,8 @@ public class SmAssistService extends BaseObject {
 	 */
 	private String waitingText(Scene scene) {
 		Scene waiting = scene.waiting;
-		if (waiting == null) {
+		// 현업이 확정한 뒤에는 검토 화면에서 문서를 고치지 않는다. 설계자가 요구 명세 승인에서 고친다
+		if (waiting == null || SmRunService.REVIEW.equals(waiting.runType) && scene.request != null && SmStatus.CONFIRMED.equals(scene.request.get("status"))) {
 			return "";
 		}
 		String place = STAGE_NAMES.getOrDefault(StringUtil.nullCheck(waiting.stage, ""), waiting.stepId);
@@ -1527,6 +1545,8 @@ public class SmAssistService extends BaseObject {
 			scene.waiting = this.waitingOf(runs.get(0));
 			scene.sourceRoot = sourceRootOf(this.executionService.find(SmContent.text(runs.get(0).get("executionId"))));
 		}
+		// 지금 코드를 모아 둔 문서처럼 목록에 없는 것은 점검이 작업 폴더에서 읽는다(planOf). 비워 두었더니 지금 하던 일을 늘 확인하지 못했다
+		scene.workFolder = workFolder;
 		for (String name : this.settings.assistDocuments(STAGE_REQUEST)) {
 			if (workFolder == null || request.name.equals(name)) {
 				continue;
@@ -1603,7 +1623,7 @@ public class SmAssistService extends BaseObject {
 
 	/**
 	 * <pre>
-	 * 실행의 결정 목록(decisions.json)에서 항목마다 적힌 기본안과, 먼저 정할 규칙으로 표시된 항목을 돌려줍니다({defaults: {D-01: 글}, keys: [D-01]}).
+	 * 실행의 결정 목록(decisions.json)에서 항목마다 적힌 기본안과, 개발 전에 고를 것으로 표시된 항목을 돌려줍니다({defaults: {D-01: 글}, keys: [D-01]}).
 	 * 화면이 '기본안대로'를 적용할 항목을 서버와 같은 기준으로 가르려고 읽습니다. 기본안 칸이 없는 예전 항목은 담지 않고,
 	 * 목록이 없거나 읽지 못하면 빈 목록입니다.
 	 * </pre>

@@ -23,7 +23,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	/** 승인 단계(도우미의 stage)마다 이 승인에서 볼 것 */
 	var STAGE_TIPS = {
 		spec: "AI가 채운 행동과 질문이 뜻과 맞는지 봐 주세요. 맞으면 그대로 승인하면 됩니다.",
-		design: "먼저 정할 규칙이 맞는지, 파일마다 할 일에 빠진 것이 없는지 봐 주세요. 코드는 개발이 끝난 뒤에 볼 수 있습니다."
+		design: "개발 전에 고를 것이 맞는지, 파일마다 할 일에 빠진 것이 없는지 봐 주세요. 코드는 개발이 끝난 뒤에 볼 수 있습니다."
 	};
 	/** 결정을 보내면 흐름이 어떻게 가는지(엔진의 routeOutcomes.kind) */
 	var OUTCOME = {
@@ -66,7 +66,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var DEFAULT_ANSWER = "(답하지 않음) 문서에 적힌 기본안(임시안)대로 진행합니다.";
 	/** 덧붙인 말 없이 기본안대로 하겠다는 답 */
 	var DEFAULT_ONLY = /^(?:\(답하지 않음\)\s*)?(?:문서에 적힌\s*)?(?:기본안(?:\(임시안\))?|임시안)\s*대로(?:\s*(?:합니다|진행합니다|해 ?주세요))?\.?$/;
-	/** 이번에는 정하지 않겠다는 답. 먼저 정할 규칙에는 답한 것으로 치지 않는다 */
+	/** 이번에는 정하지 않겠다는 답. 개발 전에 고를 것에는 답한 것으로 치지 않는다 */
 	var LEFT_OPEN = /^이번에는 정하지 않습니다\.(?:\s*결정 필요 사항에 남겨 주세요\.)?$/;
 	var STOP_RECEIVERS = ["종료(STOP)", "실패로 끝냄"];
 	var POLL_MILLIS = 3000;
@@ -94,7 +94,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var request, run, session, detail, files;
 	var stepNames = {};
 	var ledgerDefaults = {};       // 결정 목록의 기본안 {D-01: 글}
-	var keyDecisions = [];         // 결정 가운데 설계자가 먼저 정할 규칙의 ID
+	var keyDecisions = [];         // 결정 가운데 설계자가 개발 전에 고를 것의 ID
 	var itemBasis = {};            // 항목이 가리키는 행동의 근거 {B-08: 추정} ([해당 없음]이 바로 뺄 수 있는지 가림)
 	var removableBasis = [];       // 설계자가 [해당 없음]으로 바로 뺄 수 있는 근거
 	var decisions = null;          // {primary: [이번에 확인할 문서의 항목 묶음], others: [묶음]} / null이면 읽는 중
@@ -141,7 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		});
 		var deliverable = document.getElementById("wa-deliverable");
 		var guide = Sm.guide("run", ["꼭 할 일은 둘입니다. '확인하기'에 나온 문서나 개발 결과를 확인하고, 결정 하나를 골라 [결정 보내기]를 누릅니다.",
-				"설계 승인에 '먼저 정할 규칙'이 보이면 그것도 모두 답해야 개발을 시작할 수 있습니다.",
+				"설계 승인에 '개발 전에 고를 것'이 보이면 그것도 모두 답해야 개발을 시작할 수 있습니다.",
 				"그 밖의 결정 필요 사항에 답하기, 도우미 점검, 문서에 반영은 선택입니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해지고, 기본안이 없는 항목은 다음 단계에서 AI가 정합니다.",
 				"모르는 것은 오른쪽 도우미에게 물어보세요."], "'선택' 표시가 붙은 기능은 필요할 때만 쓰시면 됩니다. 도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
 			deliverableBox = deliverable;
@@ -631,7 +631,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		folds = {};
 		var rules = keyRules();
 		if (rules.length) {
-			panel.appendChild(foldable("keyrules", keyRulesState, stepBlock(++number, "먼저 정할 규칙", "나중에 바꾸면 여러 파일을 다시 만들어야 하는 것입니다. 모두 답해야 개발을 시작할 수 있습니다. 적힌 임시안이 맞으면 [문서에 적힌 기본안대로]를 누르고, 다르면 원하는 대로 적어 주세요. 다르게 적으면 설계를 먼저 고칩니다.",
+			panel.appendChild(foldable("keyrules", keyRulesState, stepBlock(++number, "개발 전에 고를 것", "어느 쪽을 고르느냐에 따라 쓰는 사람이 보는 것이나 업무가 달라집니다. 모두 골라야 개발을 시작할 수 있습니다. (임시안)이라고 적힌 쪽이 좋으면 [문서에 적힌 기본안대로]를 누르고, 아니면 원하는 대로 적어 주세요. 다르게 적으면 설계를 먼저 고칩니다.",
 				rules.map(function (entry, index) { return decisionCard(entry.one, entry.item, index, editable); }), "필수", "need")));
 		}
 		if (ruleRows().length) {
@@ -667,30 +667,30 @@ document.addEventListener("DOMContentLoaded", function () {
 		return panel;
 	}
 
-	/** 설계자가 먼저 정할 규칙인지. 결정 목록의 항목([D-01])만 알 수 있습니다 */
+	/** 설계자가 개발 전에 고를 것인지. 결정 목록의 항목([D-01])만 알 수 있습니다 */
 	function isKeyRule(item) {
 		var id = /^\**\[(D-\d+)\]/.exec(item);
 		return !!id && keyDecisions.indexOf(id[1]) >= 0;
 	}
 
-	/** 아직 답하지 않은 먼저 정할 규칙 [{one, item}] */
+	/** 아직 답하지 않은 개발 전에 고를 것 [{one, item}] */
 	function keyRules() {
 		var answers = decisions ? answeredBefore() : {};
 		return openItems().filter(function (entry) { return isKeyRule(entry.item) && !answeredFor(entry.item, answers); });
 	}
 
-	/** 먼저 정할 규칙에 이번 화면에서 적은 답. 정하지 않겠다는 답은 빈 글로 봅니다 */
+	/** 개발 전에 고를 것에 이번 화면에서 적은 답. 정하지 않겠다는 답은 빈 글로 봅니다 */
 	function ruleAnswer(entry) {
 		var value = (input.answers[answerKey(entry.one, entry.item)] || "").trim();
 		return LEFT_OPEN.test(value) ? "" : value;
 	}
 
-	/** 답을 기다리는 먼저 정할 규칙 */
+	/** 답을 기다리는 개발 전에 고를 것 */
 	function openRules() {
 		return keyRules().filter(function (entry) { return !ruleAnswer(entry); });
 	}
 
-	/** 적힌 기본안과 다르게 답한 먼저 정할 규칙. 설계가 아직 기본안으로 되어 있어 먼저 고쳐야 합니다 */
+	/** 적힌 기본안과 다르게 답한 개발 전에 고를 것. 설계가 아직 기본안으로 되어 있어 먼저 고쳐야 합니다 */
 	function changedRules() {
 		return keyRules().filter(function (entry) { return ruleAnswer(entry) && !keepsDocument(ruleAnswer(entry)); });
 	}
@@ -1582,7 +1582,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		// 권하는 답을 맨 앞에 눈에 띄게 둔다. '다른 안'이 앞에 있어, 고르려던 것이 아닌데 눌러 설계와 반대되는 답이 갔다
 		var quick = hasDefault(item) ? [button("문서에 적힌 기본안대로", function () { fill("문서에 적힌 기본안(임시안)대로 합니다."); })] : [];
 		options.forEach(function (name) { quick.push(button(name, function () { fill(name + "로 합니다. "); }, "plain")); });
-		// 먼저 정할 규칙은 첫 줄에 "(임시안) … / 다른 안: …"으로 적힌다. 다른 안도 눌러서 채운다
+		// 개발 전에 고를 것은 첫 줄에 "(임시안) … / 다른 안: …"으로 적힌다. 다른 안도 눌러서 채운다
 		var others = isKeyRule(item) ? item.split("\n")[0].split(/\s*\/\s*다른 안\s*\d*\s*:\s*/).slice(1) : [];
 		others.forEach(function (text, index) {
 			quick.push(button("다른 안으로" + (others.length > 1 ? " " + (index + 1) : ""), function () { fill("다른 안으로 합니다: " + text.replace(/\*\*$/, "").trim()); }, "plain"));
@@ -1877,7 +1877,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			parts.push("답 " + answeredNow() + "/" + total);
 		}
 		if (openRules().length) {
-			parts.push("먼저 정할 규칙 " + openRules().length + "건 남음");
+			parts.push("개발 전에 고를 것 " + openRules().length + "건 남음");
 		}
 		if (ruleRows().length) {
 			parts.push(ruleChanges().length ? "다르게 적은 규칙 " + ruleChanges().length + "건" : input.rulesSeen ? "규칙 확인함" : "규칙 표 확인 전");
@@ -2066,10 +2066,10 @@ document.addEventListener("DOMContentLoaded", function () {
 				}
 				return;
 			}
-			// 먼저 정할 규칙은 답을 받아야 이대로 진행할 수 있다. 기본안과 다르게 답했으면 그 답대로 설계부터 고친다
+			// 개발 전에 고를 것은 답을 받아야 이대로 진행할 수 있다. 기본안과 다르게 답했으면 그 답대로 설계부터 고친다
 			var rules = stop || review ? [] : openRules();
 			if (rules.length && startOf(choice) < 0) {
-				Sm.toast("먼저 정할 규칙 " + rules.length + "건에 답해 주세요. 적힌 임시안이 맞으면 [문서에 적힌 기본안대로]를 누르면 됩니다.");
+				Sm.toast("개발 전에 고를 것 " + rules.length + "건에 답해 주세요. 적힌 임시안이 맞으면 [문서에 적힌 기본안대로]를 누르면 됩니다.");
 				if (hooks.onCancel) {
 					hooks.onCancel();
 				}
@@ -2116,7 +2116,7 @@ document.addEventListener("DOMContentLoaded", function () {
 					});
 				return;
 			}
-			// 답하지 않은 먼저 정할 규칙은 기본안으로 정하지 않는다. 고친 문서를 확인하는 승인에서 다시 묻는다
+			// 답하지 않은 개발 전에 고를 것은 기본안으로 정하지 않는다. 고친 문서를 확인하는 승인에서 다시 묻는다
 			var leftItems = stop ? [] : unansweredItems().filter(function (entry) { return review || !isKeyRule(entry.item); });
 			var left = leftItems.length;
 			// 본 실행에서 답하지 않고 보낸 항목은 '기본안대로'를 승인자 이름으로 결정에 남긴다. 누가 받아들였는지 나중에 따라갈 수 있게 한다.
@@ -2152,7 +2152,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				lines.push(el("div", { "class": "sm-path" }, outcomeLines(outcome, choice).slice(1)));
 			}
 			if (rules.length) {
-				lines.push(el("div", { "class": "sm-warn", text: "먼저 정할 규칙 " + rules.length + "건은 정하지 않고 둡니다. 고친 문서를 확인할 때 다시 묻습니다." }));
+				lines.push(el("div", { "class": "sm-warn", text: "개발 전에 고를 것 " + rules.length + "건은 정하지 않고 둡니다. 고친 문서를 확인할 때 다시 묻습니다." }));
 			}
 			if (left) {
 				var names = leftItems.slice(0, 5).map(function (one) { return itemTitle(one.item).slice(0, 80); });
