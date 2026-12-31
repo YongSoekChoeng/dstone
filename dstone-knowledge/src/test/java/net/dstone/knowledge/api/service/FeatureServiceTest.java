@@ -1,6 +1,8 @@
 package net.dstone.knowledge.api.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -66,6 +68,25 @@ public class FeatureServiceTest {
 		List<Map<String, Object>> screens = (List<Map<String, Object>>) feature.get("screens");
 		assertEquals(1, screens.size());
 		assertEquals(Arrays.asList("web/api/order.js", "web/js/list.js"), screens.get(0).get("scripts"));
+	}
+
+	private static Map<String, Object> method(String signature, int lines, boolean callsOther) {
+		Map<String, Object> info = new LinkedHashMap<String, Object>();
+		info.put("signature", signature);
+		info.put("lineStart", Integer.valueOf(10));
+		info.put("lineEnd", Integer.valueOf(9 + lines));
+		info.put("callsOther", Boolean.valueOf(callsOther));
+		return info;
+	}
+
+	@Test
+	void 짧은_get도_다른_것을_부르면_따라간다() {
+		assertTrue(FeatureService.isAccessor(method("getName()", 3, false)));
+		assertTrue(FeatureService.isAccessor(method("setName(String)", 1, false)));
+		// 조회를 SQL로 넘겨주기만 하는 서비스 메소드
+		assertFalse(FeatureService.isAccessor(method("getOrders(String)", 3, true)));
+		assertFalse(FeatureService.isAccessor(method("getOrders(String)", 4, false)));
+		assertFalse(FeatureService.isAccessor(method("findOrders(String)", 3, false)));
 	}
 
 }

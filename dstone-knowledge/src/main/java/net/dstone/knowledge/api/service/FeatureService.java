@@ -367,7 +367,7 @@ public class FeatureService extends BaseObject {
 			return false;
 		}
 		if (isAccessor(info)) {
-			// 한두 줄짜리 get/set은 본뜰 것이 없어 넣지도, 따라가지도 않는다
+			// 값만 넣고 꺼내는 get/set은 본뜰 것이 없어 넣지도, 따라가지도 않는다
 			walk.methodDepth.remove(methodId);
 			return false;
 		}
@@ -493,11 +493,17 @@ public class FeatureService extends BaseObject {
 		}
 	}
 
-	/** get/set/is 로 시작하고 본문이 3줄 이하인 메소드 */
+	/**
+	 * <pre>
+	 * 값만 넣고 꺼내는 메소드인가: get/set/is 로 시작하고, 3줄 이하이고, 다른 메소드나 SQL을 부르지 않는다.
+	 * 조회를 넘겨주기만 하는 서비스 메소드(getOrders → SQL)도 이름과 길이는 똑같다. 부르는 것이 있으면 값만 꺼내는 것이 아니므로,
+	 * 여기서 멈추면 그 아래 SQL을 통째로 놓친다.
+	 * </pre>
+	 */
 	static boolean isAccessor(Map<String, Object> info) {
 		String signature = info.get("signature") == null ? "" : String.valueOf(info.get("signature"));
 		boolean named = signature.startsWith("get") || signature.startsWith("set") || signature.startsWith("is");
-		if (!named || !(info.get("lineStart") instanceof Number) || !(info.get("lineEnd") instanceof Number)) {
+		if (!named || Boolean.TRUE.equals(info.get("callsOther")) || !(info.get("lineStart") instanceof Number) || !(info.get("lineEnd") instanceof Number)) {
 			return false;
 		}
 		int lines = ((Number) info.get("lineEnd")).intValue() - ((Number) info.get("lineStart")).intValue() + 1;
