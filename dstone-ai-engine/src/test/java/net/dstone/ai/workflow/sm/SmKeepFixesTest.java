@@ -80,13 +80,30 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("SPEC_COMMENT");
 		assertThat(String.valueOf(flow.stateMap("spec"))).contains("NEW_THEN");
 		assertThat((String) flow.state("requirement")).contains("NEW_THEN").doesNotContain("OLD_THEN");
-		// 사람이 고친 설계는 영향 판정을 다시 받지만, 예시 점검은 되풀이하지 않는다
+		// 사람이 고친 설계는 영향 판정과 예시 점검을 모두 다시 받는다
+		assertThat(flow.state("madeCheck")).isNull();
 		flow.jumpTo("step310");
 		flow.step("step310");
 		assertThat(flow.currentStepId()).isEqualTo("step222");
 		flow.jumpTo("step311");
 		flow.step("step311");
-		assertThat(flow.currentStepId()).isEqualTo("step99");
+		assertThat(flow.currentStepId()).isEqualTo("step320");
+	}
+
+	/** 점검은 설계가 고치는 파일의 지금 내용을 본다. 설계 전에 모은 코드에만 있는 것으로는 새로 고른 파일을 알 수 없다 */
+	@Test
+	void 설계_점검은_설계가_고치는_파일의_지금_내용을_받는다() throws IOException {
+		assumeFalse(this.chatModel.isLlmCall());
+		Path listed = this.write("One.txt", "LISTED_SOURCE");
+		this.chatModel.answer("{\"work\": \"w\", \"usual\": [], \"clashes\": [], \"findings\": []}");
+		WorkflowStepper flow = this.atStep("step311");
+		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", listed.getParent().toString())).put("currentCode", "OLD_CODE")
+			.put("designData", Map.of("changes", List.of(Map.of("id", "CH-01", "file", "One.txt"), Map.of("id", "CH-02", "file", "New.txt"))));
+		for (String stepId : List.of("step311", "step320", "step321", "step312")) {
+			assertThat(flow.currentStepId()).as(flow.errorMessage()).isEqualTo(stepId);
+			flow.step(stepId);
+		}
+		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("LISTED_SOURCE").doesNotContain("OLD_CODE");
 	}
 
 	/** 처음 쓴 설계는 한 번 점검하고, 찾은 것이 있으면 한 번만 고쳐 바로 승인으로 간다 */
@@ -102,7 +119,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp")).put("designData", Map.of("title", "DESIGN_TITLE"))
 			.put("itemPlan", Map.of("items", List.of(Map.of("id", "T-01", "doneWhen", "DONE_WHEN"))))
 			.put("impactMustChange", List.of(Map.of("item", Map.of("title", "MUST_TITLE"), "result", Map.of("reason", "까닭", "change", "MUST_CHANGE"))));
-		for (String stepId : List.of("step311", "step312", "step313")) {
+		for (String stepId : List.of("step311", "step320", "step321", "step312", "step313")) {
 			assertThat(flow.currentStepId()).as(flow.errorMessage()).isEqualTo(stepId);
 			flow.step(stepId);
 		}
@@ -129,7 +146,7 @@ public class SmKeepFixesTest extends WorkflowTestBase {
 		this.chatModel.answer("{\"work\": \"w\", \"usual\": [], \"clashes\": [], \"findings\": []}");
 		WorkflowStepper flow = this.atStep("step311");
 		flow.put("projectId", "myApp").put("projectRevision", Map.of("sourceRoot", "/app/myApp")).put("designData", Map.of("title", "t"));
-		for (String stepId : List.of("step311", "step312", "step313")) {
+		for (String stepId : List.of("step311", "step320", "step321", "step312", "step313")) {
 			assertThat(flow.currentStepId()).as(flow.errorMessage()).isEqualTo(stepId);
 			flow.step(stepId);
 		}

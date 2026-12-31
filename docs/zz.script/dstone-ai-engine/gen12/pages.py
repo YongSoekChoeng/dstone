@@ -73,7 +73,7 @@ def overview(c):
         '<tr><td>' + chip('step304') + '</td><td>요청서의 그림과 문장에 명세를 한 줄씩 대 본다. 지어낸 것, 까닭 없이 없앤 지금 기능을 찾는다</td><td rowspan="2">' + chip('step309') + '</td></tr>'
         '<tr><td>' + chip('step305') + '</td><td>지금 할 수 있는 일을 하나씩, 바뀐 뒤의 예시 자료로 끝까지 해 본다</td></tr>'
         '<tr><td>' + chip('step312') + '</td><td>요구 명세의 예시를 설계대로 화면부터 하나씩 해 본다</td><td>' + chip('step316') + '</td></tr></table>'
-        '<p class="note">찾은 것은 권하는 답대로 한 번 반영하고, 무엇을 고쳤는지 승인 화면에 보인다. 점검은 새로 쓴 문서마다 한 번이다. 승인 화면의 도우미도 같은 Agent로 점검을 다시 부를 수 있다.</p>'))
+        '<p class="note">찾은 것은 권하는 답대로 한 번 반영하고, 무엇을 고쳤는지 승인 화면에 보인다. 점검은 새로 쓴 문서마다 한 번이고, 설계는 사람이 고친 뒤에도 한 번 한다. 설계 점검은 설계가 고치는 파일의 지금 내용을 함께 본다. 승인 화면의 도우미도 같은 Agent로 점검을 다시 부를 수 있다.</p>'))
     out.append(_box('설계는 틀만, 개발은 한 번에 (05~11 구간)',
         '<p>기본 길: ' + ' → '.join(chip(i) for i in ['step279', 'step12', 'step13', 'step265', 'step17', 'step18', 'step74', 'step19']) + '</p>'
         '<table class="grid"><tr><th>누가</th><th>무엇을 확인하나</th></tr>'
@@ -129,7 +129,8 @@ def overview(c):
             ('6.1.1', '뒤 단계로 넘긴 의견을 요구사항분석서에 적어 뒤 단계가 지시로 받는다. 승인 화면은 이런 의견을 단추 없이 접어 둔다'),
             ('6.2.0', '나중에 정한 것이 최종. 요청서가 그대로면 검토한 명세를 다시 맞추지 않고, 앞선 실행에서 사람이 정한 것을 새 실행에 넘긴다(118개)'),
             ('7.0.0', '지금 코드를 먼저 모으고 명세를 쓴다. 명세와 설계를 사람 앞에 놓기 전에 AI가 점검해 고친다. 영향도 문서와 분석을 없애고 설계한 대로 영향을 확인한다. 설계 승인부터는 [설계 수정] 하나가 명세까지 고친다. 요청에 없는 변화를 따로 찾던 단계는 코드 검토에 합쳤다(106개)'),
-            ('7.1.0', '검토를 마친 명세를 이어받아도 설계 전에 설계자가 요구 명세 승인을 받는다(%d개)' % len(STEPS))]
+            ('7.1.0', '검토를 마친 명세를 이어받아도 설계 전에 설계자가 요구 명세 승인을 받는다(105개)'),
+            ('7.2.0', '설계 점검이 설계가 고치는 파일의 지금 내용을 모두 본다. 사람이 고친 설계도 한 번 점검한다(%d개)' % len(STEPS))]
     out.append(_box('버전 이력(요약)', '<p>큰 갈림만 적는다. 바뀐 이유와 측정은 <code>.claude/docs/ai-engine-sm-workflow-history.md</code>에 있다.</p><table class="grid"><tr><th>버전</th><th>바뀐 것</th></tr>%s</table>' % ''.join('<tr><td>%s</td><td>%s</td></tr>' % (a, md(b)) for a, b in hist)))
     out.append('</main>\n\n')
     return ''.join(out)
@@ -272,7 +273,7 @@ def scenario_tab(c):
         [k('AgentExecutor.call()'), k('JsonCheckTool.checkJson()') + ', ' + k('checkLinks()'), k('StaticCheckTool.checkDocuments()')],
         [k('03-1.design.json') + ', ' + k('03-2.taskitems.json'), '필요하면 ' + k('03-3.ddl(데이터베이스).md')]))
     out.append(st(3, '#0d9488', '영향 판정과 설계 점검 (07 구간)',
-        'step207 step310 step222 step98 step104 step311 step312 step313 step99 step165 step100 step166 step101 step167 step168 step102 step314 step315 step316 step201',
+        'step207 step310 step222 step98 step104 step311 step320 step321 step312 step313 step99 step165 step100 step166 step101 step167 step168 step102 step314 step315 step316 step201',
         '바뀌는 대상마다 영향도를 돌려 후보 C-01, C-02를 모으고 세 번씩 판정한다. 그동안 뒤에서 요구 명세의 예시를 설계대로 해 본다. C-02가 수정 필요이므로 점검이 찾은 것과 함께 설계에 한 번 반영하고, 기계 검사만 다시 지난다.',
         [k('KnowledgeImpactTool.knowledgeCheckTargets()') + ', ' + k('knowledgeImpactAll()'), k('WorkFlowExecutor.runForEach()') + ', ' + k('launch()/join()'), k('DataTool.pickByKey()')],
         [k('03-4.impact-candidates.md') + ', ' + k('03-5.impact-judgement.md'), k('state.madeCheck') + ', ' + k('state.madeDigest')]))

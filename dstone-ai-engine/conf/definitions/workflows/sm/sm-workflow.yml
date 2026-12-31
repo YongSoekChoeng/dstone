@@ -3,7 +3,7 @@
 #
 #   01~04  요청 접수 → 지금 코드 모으기 → 요구 명세 → 점검하고 찾은 것 반영 → 요구 명세 승인(설계자)
 #   05~08  확인할 순서 나누기 → 설계(코드 없이 파일마다 할 일, 이름, 규칙) → 영향받는 기존 프로그램 판정과 점검, 찾은 것 반영 → 설계 승인(설계자)
-#          점검은 문서를 새로 썼을 때 한 번만 하고 찾은 것도 한 번만 반영합니다. 사람이 고친 뒤에는 되풀이하지 않습니다.
+#          점검은 문서를 새로 썼을 때 한 번 하고 찾은 것도 한 번만 반영합니다. 설계는 사람이 고친 뒤에도 한 번 점검합니다.
 #          검토를 마친 명세를 이어받았고 요청서가 그대로면 AI를 부르지 않고 바로 요구 명세 승인에 섭니다. 무엇을 만들지는 설계 전에 설계자가 정합니다.
 #   09~10  DDL 반영 확인 → 개발(기본은 한 번에) → 컴파일·형식·SQL 이름 확인 → 요구대로 됐는지 검토(함께 달라진 동작도 찾음)
 #          기계 확인과 검토에서 나온 것은 종류마다 한 번만 AI가 고칩니다. 남으면 되풀이하지 않고 개발자에게 보입니다.
@@ -16,7 +16,7 @@
 # 설계 근거: .claude/docs/ai-engine-flow-reduction-plan.md, .claude/docs/ai-engine-oneshot-dev-plan.md, 지난 변경 이력: .claude/docs/ai-engine-sm-workflow-history.md
 ################################################################################################################
 id: sm-workflow
-version: 7.1.0
+version: 7.2.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -1304,7 +1304,8 @@ steps:
       saveError: impactFixError
       recheck: step207
 
-  # 예시를 따라가 보는 점검은 설계를 새로 썼을 때 한 번만 한다. 사람이 고친 뒤에는 영향 판정만 다시 한다
+  # 예시를 따라가 보는 점검은 설계를 새로 썼을 때와 사람이 고쳤을 때 한 번씩 한다(step283이 지난 점검을 비운다).
+  # 사람이 고친 설계를 점검하지 않았더니, 고치면서 없앤 주소로 가는 화면이 남은 채 승인에 섰다(2027-01-01)
   - id: step311
     name: 07-6-이미 점검한 설계인지
     type: TOOL
@@ -1313,12 +1314,37 @@ steps:
       value: ${state.madeCheck:}
       expected: ""
     routes:
-      "true": step312
+      "true": step320
       "false": step99
     onFailure: step99
 
+  # 설계 전에 모은 코드(currentCode)에는 설계가 새로 고르거나 사람이 더한 파일이 없다. 없는 화면은 점검이 지어내 적고 넘어갔다(2027-01-01)
+  - id: step320
+    name: 07-7-설계가 고치는 파일 고르기
+    type: TOOL
+    tool: joinLists
+    with:
+      parts:
+        - list: ${state.designData.changes:}
+          fields: { path: file }
+          prefix: { path: "${state.projectRevision.sourceRoot}/" }
+    save: changePaths
+    next: step321
+    onFailure: step312
+
+  - id: step321
+    name: 07-8-고치는 파일의 지금 내용 읽기
+    type: TOOL
+    tool: readFiles
+    with:
+      paths: ${state.changePaths:}
+      maxTotalChars: 90000
+    save: changeSources
+    next: step312
+    onFailure: step312
+
   - id: step312
-    name: 07-7-설계대로 만들면 예시대로 되는지 점검
+    name: 07-9-설계대로 만들면 예시대로 되는지 점검
     type: AGENT
     agent: sm-plan-check-agent
     with:
@@ -1333,14 +1359,14 @@ steps:
 
         ## 확인할 순서
         ${state.itemPlan:}
-      sources: ${state.currentCode:}
+      sources: ${state.changeSources.text:${state.currentCode:}}
     save: madeCheck
     saveError: madeCheckError
     next: step313
     onFailure: step313
 
   - id: step313
-    name: 07-8-점검이 찾은 것 고르기
+    name: 07-10-점검이 찾은 것 고르기
     type: TOOL
     tool: joinLists
     with:
@@ -1351,7 +1377,7 @@ steps:
     onFailure: step99
 
   - id: step99
-    name: 07-9-영향 후보 모으기
+    name: 07-11-영향 후보 모으기
     type: TOOL
     tool: knowledgeImpactAll
     with:
@@ -1365,7 +1391,7 @@ steps:
 
   # 판정은 한 번으로 흔들린다(같은 후보에서 3번 중 1번은 물어야 할 것을 놓침). 같은 후보를 세 번 따로 보고 합친다(2026-12-20)
   - id: step165
-    name: 07-10-후보마다 세 번 볼 목록 만들기
+    name: 07-12-후보마다 세 번 볼 목록 만들기
     type: TOOL
     tool: joinLists
     with:
@@ -1378,7 +1404,7 @@ steps:
     onFailure: step100
 
   - id: step100
-    name: 07-11-영향 후보 판정
+    name: 07-13-영향 후보 판정
     type: AGENT
     agent: sm-impact-judge-agent
     forEach: ${state.impactJudgeItems}
@@ -1395,7 +1421,7 @@ steps:
     onFailure: step166
 
   - id: step166
-    name: 07-12-후보마다 판정 하나로 모으기
+    name: 07-14-후보마다 판정 하나로 모으기
     type: TOOL
     tool: pickByKey
     with:
@@ -1408,7 +1434,7 @@ steps:
     onFailure: step101
 
   - id: step101
-    name: 07-13-수정 필요 후보 고르기
+    name: 07-15-수정 필요 후보 고르기
     type: TOOL
     tool: filterList
     with:
@@ -1421,7 +1447,7 @@ steps:
 
   # 세 번의 판정이 낸 질문을 모두 모은다. 같은 곳(at)의 질문은 step168 뒤의 합치기가 한 항목으로 만든다
   - id: step167
-    name: 07-14-영향 후보에서 사람이 정할 것 모으기
+    name: 07-16-영향 후보에서 사람이 정할 것 모으기
     type: TOOL
     tool: joinLists
     with:
@@ -1436,7 +1462,7 @@ steps:
     onFailure: step168
 
   - id: step168
-    name: 07-15-새 질문을 결정 필요 사항에 올리기
+    name: 07-17-새 질문을 결정 필요 사항에 올리기
     type: TOOL
     tool: addItems
     with:
@@ -1449,7 +1475,7 @@ steps:
     onFailure: step102
 
   - id: step102
-    name: 07-16-영향 판정 문서 그리기
+    name: 07-18-영향 판정 문서 그리기
     type: TOOL
     tool: renderTemplate
     with:
@@ -1515,7 +1541,7 @@ steps:
     onFailure: step314
 
   - id: step314
-    name: 07-17-설계에 더 넣을 것 모으기
+    name: 07-19-설계에 더 넣을 것 모으기
     type: TOOL
     tool: renderTemplate
     with:
@@ -1534,7 +1560,7 @@ steps:
     onFailure: step317
 
   - id: step315
-    name: 07-18-넣을 것이 있는지
+    name: 07-20-넣을 것이 있는지
     type: TOOL
     tool: containsValue
     with:
@@ -1546,7 +1572,7 @@ steps:
     onFailure: step317
 
   - id: step316
-    name: 07-19-찾은 것을 설계에 반영
+    name: 07-21-찾은 것을 설계에 반영
     type: AGENT
     agent: document-revise-agent
     maxToolCalls: 80
@@ -1573,11 +1599,13 @@ steps:
 
   # 다시 온 승인에서 어느 규칙의 근거가 바뀌었는지 보이려고, 앞 승인에서 보인 것을 남깁니다. 처음이면 빈 목록입니다.
   - id: step283
-    name: 07-20-사람이 고치기 전의 규칙 근거 남기기
+    name: 07-22-사람이 고치기 전의 규칙 근거 남기기
     type: TOOL
     tool: joinLists
-    # 사람의 지시로 고친 설계는 영향 판정을 다시 받는다. 점검이 찾은 것은 이미 반영했으므로 비운다
+    # 사람의 지시로 고친 설계는 점검과 영향 판정을 다시 받는다. 지난 점검의 답과 찾은 것은 비운다
     clear:
+      - madeCheck
+      - madeCheckError
       - checkFix
       - checkFixError
       - madeFindings
@@ -1590,7 +1618,7 @@ steps:
     onFailure: step25
 
   - id: step25
-    name: 07-21-의견대로 요구 명세와 설계 고치기
+    name: 07-23-의견대로 요구 명세와 설계 고치기
     type: AGENT
     agent: document-revise-agent
     with:
@@ -1617,7 +1645,7 @@ steps:
     next: step318
 
   - id: step318
-    name: 07-22-고친 요구 명세 읽기
+    name: 07-24-고친 요구 명세 읽기
     type: TOOL
     tool: readJson
     with:
@@ -1627,7 +1655,7 @@ steps:
     onFailure: step201
 
   - id: step319
-    name: 07-23-고친 요구 명세 다시 그리기
+    name: 07-25-고친 요구 명세 다시 그리기
     type: TOOL
     tool: renderTemplate
     with: *specDoc
@@ -2585,7 +2613,9 @@ state:
   madeDigest: 설계에 더 넣을 것(step314. 점검이 찾은 것, 함께 고칠 기존 기능, 이름이 틀린 대상). 승인에 보인다
   madeFindings: 설계 점검이 찾은 것(step313). 사람이 설계를 고치게 하면 비운다
   madeCheckError: 설계 점검이 실패한 사유(step312)
-  madeCheck: 설계대로 만들면 예시대로 되는지 점검한 답(step312). 설계를 새로 쓸 때만 비운다
+  madeCheck: 설계대로 만들면 예시대로 되는지 점검한 답(step312). 설계를 새로 쓰거나 사람이 고칠 때 비운다
+  changePaths: 설계가 고치는 파일의 절대경로 목록(step320)
+  changeSources: 설계가 고치는 파일의 지금 내용(step321). 설계 점검이 본다
   specApproval: 요구 명세 승인(step09)의 결정
   specFindings: 명세 점검이 찾은 것과 권하는 답(step307). 명세에 반영하고 승인에 보인다
   specCheckError: 명세 점검이나 그 반영이 실패한 사유(step304, 305, 309)

@@ -729,7 +729,7 @@
 <tr><td><code>ItemViewTool</code></td><td><code>relativePaths</code></td><td>stepOnly</td><td>@ReplaySafe(read={"items","root"})</td><td><code>items?</code>, <code>field</code>, <code>root</code>, <code>outField?</code></td></tr>
 <tr><td><code>JsonCheckTool</code></td><td><code>checkJson</code></td><td>stepOnly</td><td>@ReplaySafe(read={"filePath"})</td><td><code>filePath</code>, <code>schema</code></td></tr>
 <tr><td><code>JsonCheckTool</code></td><td><code>checkLinks</code></td><td>stepOnly</td><td>@ReplaySafe(read={"sources", "rootDir"})</td><td><code>sources</code>, <code>rules</code>, <code>rootDir</code></td></tr>
-<tr><td><code>FileSetTool</code></td><td><code>readFiles</code></td><td>stepOnly</td><td>@ReplaySafe(read={"paths"})</td><td><code>paths</code></td></tr>
+<tr><td><code>FileSetTool</code></td><td><code>readFiles</code></td><td>stepOnly</td><td>@ReplaySafe(read={"paths"})</td><td><code>paths</code>, <code>maxTotalChars?</code></td></tr>
 <tr><td><code>FileSetTool</code></td><td><code>copyFiles</code></td><td>stepOnly</td><td>@ReplaySafe(read={"fromDir"},write={"toDir"})</td><td><code>fromDir</code>, <code>toDir</code>, <code>files</code>, <code>optional?</code></td></tr>
 <tr><td><code>FileSetTool</code></td><td><code>fileChanges</code></td><td>stepOnly</td><td>@ReplaySafe(read={"basePath"},write={"copyDir"})</td><td><code>basePath</code>, <code>previous?</code>, <code>excludeDirs?</code>, <code>copyDir?</code>, <code>only?</code>, <code>excludeFiles?</code>, <code>optional?</code>, <code>keepCopy?</code></td></tr>
 <tr><td><code>PersonEditTool</code></td><td><code>personEdits</code></td><td>stepOnly</td><td>@ReplaySafe(read={"recordDir","currentDir","previousDir"})</td><td><code>recordDir</code>, <code>currentDir</code>, <code>previousDir?</code>, <code>seen?</code></td></tr>
@@ -1911,7 +1911,7 @@ curl -X POST http://localhost:8081/api/ai/workflow/executions/9294e45d-.../decis
 <tr><td><code>dstone.ai.sm.fix-decisions</code></td><td>고치는 결정마다 하나</td><td>&quot;결정=고치기 시작하는 문서=사용자 말 제목=풍선도움말 설명&quot;을 <code>;</code>로 여럿 적는다(글에 <code>;</code>와 <code>=</code>는 쓰지 않는다). 여기 없는 결정은 &#39;이대로 진행&#39; 묶음에 보인다. Workflow에 결정을 더하면 여기에도 적는다</td></tr>
 <tr><td><code>dstone.ai.sm.plan-check-agent</code></td><td><code>sm-plan-check-agent</code></td><td>[점검 요청]에서 분석 문서를 쓰는 사람의 눈으로 확인하는 Agent</td></tr>
 <tr><td><code>dstone.ai.sm.plan-check-document-{단계}</code></td><td><code>01.customer_requirement.md</code>(request, spec), <code>03-1.design.json, 03-2.taskitems.json</code>(design)</td><td>그 확인에서 볼 문서(쉼표로 여럿). 적지 않은 단계나 하나라도 아직 없을 때는 도우미가 점검한다</td></tr>
-<tr><td><code>dstone.ai.sm.plan-check-sources-{단계}</code></td><td><code>02.current-code.md</code></td><td>점검에 붙일 지금 코드를 모아 둔 문서. 적지 않으면 볼 문서에 적힌 파일을 읽는다</td></tr>
+<tr><td><code>dstone.ai.sm.plan-check-sources-{단계}</code></td><td><code>02.current-code.md</code></td><td>점검에 붙일 지금 코드를 모아 둔 문서(<code>request</code>, <code>spec</code>). 적지 않으면 볼 문서에 적힌 파일을 읽는다. <code>design</code>은 적지 않는다. 모아 둔 문서는 설계 전의 것이라 설계가 새로 고른 파일이 없다</td></tr>
 <tr><td><code>dstone.ai.sm.plan-check-examples-{단계}</code></td><td><code>01.customer_requirement.md</code>(design)</td><td>볼 문서대로 하나씩 해 볼 예시가 적힌 문서. 비우면 요청서와 견준다</td></tr>
 <tr><td><code>dstone.ai.sm.plan-check-decision-{단계}</code></td><td><code>설계 수정</code>(design)</td><td>찾은 것을 고치는 결정. 비우면 요구부터 고치는 결정</td></tr>
 <tr><td><code>dstone.ai.sm.decision-documents-{spec,design}</code></td><td>단계별 문서 목록</td><td>승인 화면의 &#39;결정 필요 사항&#39;에서 펼쳐 보일 문서. 다른 문서의 항목은 접어 둔다</td></tr>

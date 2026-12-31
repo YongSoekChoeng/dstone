@@ -49,6 +49,11 @@ public class FileSetTool {
 	@Autowired
 	private FileTool fileTool;
 
+	/** 크기 상한 없이 읽습니다. */
+	public Map<String, Object> readFiles(List<Object> paths) {
+		return this.readFiles(paths, null);
+	}
+
 	/**
 	 * <pre>
 	 * 파일들을 읽어 둡니다. 있는 파일만, 같은 경로는 한 번만 읽습니다.
@@ -70,12 +75,15 @@ public class FileSetTool {
 	 *   save: docs        → ${state.docs.first}, ${state.docs.second}
 	 * </pre>
 	 *
-	 * @param paths 읽을 파일들. 경로 글자의 목록이어도 되고, {path, name, maxChars, required}가 든 항목의 목록이어도 됩니다.
+	 * @param paths         읽을 파일들. 경로 글자의 목록이어도 되고, {path, name, maxChars, required}가 든 항목의 목록이어도 됩니다.
+	 * @param maxTotalChars 이은 글(text)에 담을 전체 글자 수. 넘게 되는 파일은 text에서 빼고 끝에 그 경로를 적습니다. 비우면 모두 담습니다.
 	 */
 	@ReplaySafe(read = { "paths" })
 	@Tool(description = "파일 여러 개를 읽어 {files: {경로: 내용}, missing: [없는 경로], text: 전부 이은 글자}로 돌려준다. 있는 파일만, 같은 경로는 한 번만 읽는다. "
-		+ "항목을 {path, name, maxChars, required}로 주면 name으로도 내용을 두고, maxChars를 넘거나 required인데 없으면 실패한다.")
-	public Map<String, Object> readFiles(@ToolParam(description = "읽을 파일의 절대경로 목록. 경로 글자이거나 {path, name, maxChars, required}가 든 항목") List<Object> paths) {
+		+ "항목을 {path, name, maxChars, required}로 주면 name으로도 내용을 두고, maxChars를 넘거나 required인데 없으면 실패한다. "
+		+ "maxTotalChars를 주면 text를 그 글자 수까지만 담고, 담지 못한 파일은 끝에 경로만 적는다.")
+	public Map<String, Object> readFiles(@ToolParam(description = "읽을 파일의 절대경로 목록. 경로 글자이거나 {path, name, maxChars, required}가 든 항목") List<Object> paths,
+			@ToolParam(required = false, description = "text에 담을 전체 글자 수. 비우면 모두") Integer maxTotalChars) {
 		Map<String, String> contents = new LinkedHashMap<>();
 		Map<String, String> named = new LinkedHashMap<>();
 		List<String> missing = new ArrayList<>();
@@ -111,7 +119,7 @@ public class FileSetTool {
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("files", contents);
 		result.put("missing", missing);
-		result.put("text", joined(contents));
+		result.put("text", joined(contents, maxTotalChars));
 		result.putAll(named);
 		return result;
 	}
@@ -257,9 +265,24 @@ public class FileSetTool {
 	 * @param contents 경로 → 내용
 	 */
 	static String joined(Map<String, String> contents) {
+		return joined(contents, null);
+	}
+
+	/** 전체가 maxTotalChars를 넘게 하는 파일은 빼고, 뺀 것을 끝에 적습니다. 적지 않으면 읽는 쪽이 없는 파일로 압니다. */
+	static String joined(Map<String, String> contents, Integer maxTotalChars) {
 		List<String> parts = new ArrayList<>();
+		List<String> left = new ArrayList<>();
+		int total = 0;
 		for (Map.Entry<String, String> entry : contents.entrySet()) {
+			if (maxTotalChars != null && maxTotalChars.intValue() > 0 && total + entry.getValue().length() > maxTotalChars.intValue()) {
+				left.add(entry.getKey());
+				continue;
+			}
+			total += entry.getValue().length();
 			parts.add("===== 파일: " + entry.getKey() + " =====\n" + entry.getValue());
+		}
+		if (!left.isEmpty()) {
+			parts.add("(크기 때문에 넣지 않은 파일: " + String.join(", ", left) + ")");
 		}
 		return String.join("\n\n", parts);
 	}

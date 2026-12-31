@@ -95,4 +95,14 @@ public class FileSetToolReadFilesTest {
 		assertThat(result.get("success")).isEqualTo(Boolean.FALSE);
 	}
 
+	@Test
+	void 전체_글자_수를_넘게_하는_파일은_빼고_그_이름을_적는다() throws IOException {
+		Path first = Files.writeString(this.dir.resolve("a.txt"), "AAAAAA", StandardCharsets.UTF_8);
+		Path big = Files.writeString(this.dir.resolve("b.txt"), "BBBBBBBBB", StandardCharsets.UTF_8);
+		Path last = Files.writeString(this.dir.resolve("c.txt"), "CCCC", StandardCharsets.UTF_8);
+
+		String text = String.valueOf(this.tool.readFiles(List.<Object>of(first.toString(), big.toString(), last.toString()), Integer.valueOf(10)).get("text"));
+
+		assertThat(text).contains("AAAAAA", "CCCC", "넣지 않은 파일: " + big).doesNotContain("BBBBBBBBB");
+	}
 }

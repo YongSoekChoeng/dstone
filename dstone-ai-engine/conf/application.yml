@@ -606,10 +606,10 @@ dstone:
             plan-check-agent: sm-plan-check-agent
             plan-check-document-request: 01.customer_requirement.md
             plan-check-document-spec: 01.customer_requirement.md
-            # 점검이 볼 지금 코드를 모아 둔 문서. 적지 않으면 볼 문서에 적힌 파일을 읽는다
+            # 점검이 볼 지금 코드를 모아 둔 문서. 적지 않으면 볼 문서에 적힌 파일을 읽는다.
+            # 설계는 적지 않는다. 모아 둔 문서는 설계 전의 것이라, 설계가 새로 고른 파일이 빠져 있다
             plan-check-sources-request: 02.current-code.md
             plan-check-sources-spec: 02.current-code.md
-            plan-check-sources-design: 02.current-code.md
             # plan-check-examples-{단계}를 적은 단계는, 그 문서의 예시를 볼 문서대로 하나씩 해 본다. 찾은 것은 plan-check-decision-{단계}로 고친다
             plan-check-document-design: "03-1.design.json, 03-2.taskitems.json"
             plan-check-examples-design: 01.customer_requirement.md
