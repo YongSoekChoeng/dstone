@@ -728,7 +728,7 @@ public class SmAssistService extends BaseObject {
 			docHashes.put(doc.name, doc.hash);
 		}
 		try {
-			Doc plan = briefing ? this.planOf(scene) : null;
+			Doc plan = briefing ? this.planOf(scene, this.settings.planCheckDocument(scene.stage)) : null;
 			if (plan != null) {
 				this.checkPlan(scene, plan, history, docHashes);
 				return;
@@ -808,10 +808,19 @@ public class SmAssistService extends BaseObject {
 		}
 	}
 
-	/** [점검 요청]에서 쓰는 사람의 눈으로 볼 문서. 이 단계에 정해 두지 않았거나 아직 만들어지지 않았으면 null이고, 그때는 도우미가 점검합니다. */
-	private Doc planOf(Scene scene) {
-		String name = this.settings.planCheckDocument(scene.stage);
-		return name.isEmpty() ? null : scene.doc(name);
+	/**
+	 * <pre>
+	 * [점검 요청]에서 쓰는 사람의 눈으로 볼 문서. 이 단계에 정해 두지 않았거나 아직 만들어지지 않았으면 null이고, 그때는 도우미가 점검합니다.
+	 * 도우미가 원본(JSON)을 고치는 단계의 문서 목록에는 사람용 문서 대신 원본이 들어 있습니다. 그래서 목록에 없으면 작업 폴더에서 읽습니다.
+	 * 목록만 보았더니 영향도 분석 승인의 점검을 도우미가 대신했습니다(2026-12-31).
+	 * </pre>
+	 */
+	Doc planOf(Scene scene, String name) {
+		if (name.isEmpty()) {
+			return null;
+		}
+		Doc doc = scene.doc(name);
+		return doc != null || scene.workFolder == null ? doc : this.readDoc(name, new File(scene.workFolder, name));
 	}
 
 	/**
@@ -1831,7 +1840,7 @@ public class SmAssistService extends BaseObject {
 	}
 
 	/** 도우미가 일하는 자리 하나: 단계와 문서. 승인 자리면 실행과 기다리는 승인도 담습니다(요청 자리는 둘 다 null) */
-	private static class Scene {
+	static class Scene {
 		String requestId;
 		String executionId;
 		String runType;
@@ -1861,7 +1870,7 @@ public class SmAssistService extends BaseObject {
 		}
 	}
 
-	private static class Doc {
+	static class Doc {
 		String name;
 		File file;
 		boolean editable;

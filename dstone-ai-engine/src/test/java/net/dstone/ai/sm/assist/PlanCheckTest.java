@@ -89,4 +89,19 @@ class PlanCheckTest {
 		assertEquals(null, SmAssistService.openOpinionOf(List.of(check, clean), Map.of("a.md", "1")));
 		assertEquals(null, SmAssistService.openOpinionOf(List.of(), Map.of()));
 	}
+
+	/** 도우미가 원본을 고치는 단계에서는 문서 목록에 원본만 있다. 그래도 사람용 문서를 찾아 점검해야 한다 */
+	@Test
+	void findsThePlanEvenWhenOnlyItsSourceIsListed(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws java.io.IOException {
+		java.nio.file.Files.writeString(folder.resolve("02.plan.md"), "# 계획");
+		SmAssistService service = new SmAssistService();
+		SmAssistService.Scene scene = new SmAssistService.Scene();
+		SmAssistService.Doc source = new SmAssistService.Doc();
+		source.name = "02.plan.json";
+		scene.docs.add(source);
+		scene.workFolder = folder.toFile();
+		assertEquals("# 계획", service.planOf(scene, "02.plan.md").text);
+		assertEquals(null, service.planOf(scene, "03.none.md"));
+		assertEquals(null, service.planOf(scene, ""));
+	}
 }
