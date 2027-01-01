@@ -310,10 +310,11 @@ var DstoneSm = (function () {
 	/**
 	 * <pre>
 	 * 브라우저 기본 확인 창(confirm) 대신 쓰는 확인 창입니다. 무엇이 일어나는지 줄마다 보여 주고 [취소]와 [okText]를 둡니다.
+	 * other({text, run})를 주면 그 사이에 단추를 하나 더 둡니다. 누르면 창을 닫고(취소와 같음) run을 부릅니다.
 	 * lines의 항목은 글이나 화면 요소입니다. 누른 쪽을 Promise로 돌려줍니다(확인 true, 취소·닫기 false).
 	 * </pre>
 	 */
-	function confirmBox(title, lines, okText, danger) {
+	function confirmBox(title, lines, okText, danger, other) {
 		return new Promise(function (resolve) {
 			var answered = false;
 			var dialog = modal(title, function () {
@@ -329,7 +330,10 @@ var DstoneSm = (function () {
 			}, danger ? "danger" : null);
 			fill(dialog.body, [el("div", { "class": "sm-confirm-lines" }, (lines || []).filter(function (line) { return line; }).map(function (line) {
 				return typeof line === "string" ? el("p", { text: line }) : line;
-			})), el("div", { "class": "sm-actions" }, [button("취소", dialog.close, "plain"), ok])]);
+			})), el("div", { "class": "sm-actions" }, [button("취소", dialog.close, "plain"), other ? button(other.text, function () {
+				dialog.close();
+				other.run();
+			}, "optional") : null, ok])]);
 			ok.focus();
 		});
 	}

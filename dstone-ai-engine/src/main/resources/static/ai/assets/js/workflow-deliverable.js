@@ -4,7 +4,8 @@
  * 승인 step의 approval.deliverable이 가리키는 결과 파일을 다룬다. 어떤 Workflow인지는 모른다.
  *  - [ZIP으로 다운로드]  바뀐 파일, 삭제 목록, 문서를 받는다(모든 브라우저)
  *  - [로컬 맵핑]         내 PC의 어느 폴더에 반영할지 고른다(폴더 하나, 또는 폴더별로). 같은 key(프로젝트)면 다시 쓴다
- *  - [로컬에 반영]       비교 목록을 보여 주고, 고른 것만 맵핑한 폴더에 쓴다
+ *  - [로컬에 반영]       폴더를 정한 뒤 처음에는 비교 목록을 보여 주고, 고른 것만 맵핑한 폴더에 쓴다
+ *                        그 뒤로는 바뀐 파일을 바로 쓰고, 사람이 정할 것이 있을 때만 목록을 보여 준다
  *  - [로컬에서 고친 것 올리기]  승인을 기다리는 동안, 내 PC에서 직접 고친 파일을 서버의 결과 폴더로 올린다
  *
  * 로컬 폴더 쓰기는 File System Access API를 쓴다(Chrome·Edge, https 또는 localhost).
@@ -31,6 +32,9 @@ var DstoneAiDeliverable = (function () {
 		overlap:  { label: "같은 로컬 파일에 겹침", checked: false, selectable: false },
 		error:    { label: "읽기 실패", checked: false, selectable: false }
 	};
+
+	// 맵핑 저장소에서, 그 폴더에 목록을 보고 반영한 적이 있는지 적어 두는 key의 꼬리
+	var CONFIRMED = "#confirmed";
 
 	// 반영 목록에서 사람이 판단할 것이 위에 오게 하는 순서
 	var APPLY_ORDER = ["conflict", "removeConflict", "missing", "error", "overlap", "unmapped", "remove", "update", "create", "same", "gone"];
@@ -175,6 +179,15 @@ var DstoneAiDeliverable = (function () {
 			return "same";
 		}
 		return localHash === item.baseHash || localHash === applied ? "update" : "conflict";
+	}
+
+	// 묻지 않고 반영해도 되는 항목인지. 로컬에서 따로 고쳤거나 지운 것, 파일을 지우는 것, 위치를 모르는 것은 사람이 정한다
+	function needsPerson(item, applied) {
+		if (item.state === "same" || item.state === "gone" || item.state === "update") {
+			return false;
+		}
+		// 전에 반영한 파일이 로컬에 없으면 사람이 지운 것이다
+		return item.state !== "create" || !!applied[item.path];
 	}
 
 	function classifyDeletion(item, localHash, applied) {
@@ -534,7 +547,7 @@ var DstoneAiDeliverable = (function () {
 		summaryEl = element("div", "wa-dl-summary");
 		var buttons = element("div", "wa-dl-buttons");
 		zipBtn = button("ZIP으로 다운로드", downloadZip, true);
-		mapBtn = button("로컬 맵핑", openMapping, true);
+		mapBtn = button("로컬 맵핑", function () { openMapping(); }, true);
 		applyBtn = button("로컬에 반영", openApply);
 		buttons.appendChild(zipBtn);
 		buttons.appendChild(mapBtn);
@@ -714,7 +727,8 @@ var DstoneAiDeliverable = (function () {
 		};
 	}
 
-	function openMapping() {
+	// onSaved: 저장한 뒤에 이어서 할 일(없어도 된다)
+	function openMapping(onSaved) {
 		var key = current.data.key;
 		statusEl.textContent = "생성된 파일을 읽는 중...";
 		// 고른 폴더가 맞는지 보려면 원본에 있던 파일인지(baseHash) 알아야 해서 content=true로 읽는다
@@ -727,11 +741,11 @@ var DstoneAiDeliverable = (function () {
 				throw new Error(data.reason);
 			}
 			statusEl.textContent = "";
-			drawMapping(key, data.files.concat(data.deletes, data.watch || []), results[1]);
+			drawMapping(key, data.files.concat(data.deletes, data.watch || []), results[1], onSaved);
 		}).catch(function (err) { statusEl.textContent = "맵핑을 열지 못했습니다: " + err.message; });
 	}
 
-	function drawMapping(key, files, saved) {
+	function drawMapping(key, files, saved, onSaved) {
 		var paths = files.map(function (file) { return file.path; }).filter(isSafePath);
 		var modified = {};
 		files.forEach(function (file) { modified[file.path] = !!file.baseHash; });
@@ -912,9 +926,15 @@ var DstoneAiDeliverable = (function () {
 				alert("같은 '생성된 폴더'가 두 줄 있습니다.");
 				return;
 			}
-			dbPut(STORE_MAPPINGS, key, kept).then(function () {
+			// 폴더가 바뀌었을 수 있으니 다음 반영은 목록부터 보인다
+			dbPut(STORE_MAPPINGS, key + CONFIRMED, false).then(function () {
+				return dbPut(STORE_MAPPINGS, key, kept);
+			}).then(function () {
 				closeModal();
-				statusEl.textContent = "로컬 맵핑을 저장했습니다. [로컬에 반영]을 누르면 비교 목록이 먼저 나옵니다.";
+				statusEl.textContent = "로컬 맵핑을 저장했습니다.";
+				if (onSaved) {
+					onSaved();
+				}
 			}).catch(function (err) { alert("저장하지 못했습니다: " + err.message); });
 		}));
 	}
@@ -962,7 +982,8 @@ var DstoneAiDeliverable = (function () {
 		dbGet(STORE_MAPPINGS, found.key).then(function (saved) {
 			found.rows = saved || [];
 			if (found.rows.length === 0) {
-				openMapping();
+				// 폴더를 정하면 하려던 일을 이어서 한다
+				openMapping(function () { withLocal(failText, onReady); });
 				return null;
 			}
 			return ensurePermission(found.rows).then(function () {
@@ -977,7 +998,7 @@ var DstoneAiDeliverable = (function () {
 				}
 				found.data = data;
 				return onReady(found);
-			}).then(function () { statusEl.textContent = ""; });
+			}).then(function (text) { statusEl.textContent = text || ""; });
 		}).catch(function (err) { statusEl.textContent = failText + ": " + (err.message || err); });
 	}
 
@@ -990,8 +1011,43 @@ var DstoneAiDeliverable = (function () {
 						item.bytes = fromBase64(item.source.content);
 					}
 				});
-				showPlan(items, found.key, found.applied);
+				return dbGet(STORE_MAPPINGS, found.key + CONFIRMED).then(function (confirmed) {
+					if (!confirmed || items.some(function (item) { return needsPerson(item, found.applied); })) {
+						showPlan(items, found.key, found.applied);
+						return null;
+					}
+					return applyNow(items, found);
+				});
 			});
+		});
+	}
+
+	// 폴더를 이미 확인했고 사람이 정할 것이 없을 때: 바뀐 파일을 바로 쓰고 무엇을 썼는지 알린다
+	function applyNow(items, found) {
+		var chosen = items.filter(function (item) { return item.selected; });
+		applyBtn.disabled = true;
+		return applyPlan(items, found.applied).then(function (report) {
+			return saveApplied(found.key, found.applied, report).then(function () {
+				if (report.failed.length > 0) {
+					showReport(items, report);
+					return "일부를 반영하지 못했습니다.";
+				}
+				return chosen.length === 0 ? "내 PC가 이미 최신입니다. 새로 바뀐 파일이 없습니다."
+					: "바뀐 파일 " + chosen.length + "개를 내 PC에 반영했습니다: " + chosen.map(function (item) { return item.path; }).join(", ");
+			});
+		}).then(function (text) {
+			applyBtn.disabled = false;
+			return text;
+		}, function (err) {
+			applyBtn.disabled = false;
+			throw err;
+		});
+	}
+
+	// 무엇을 썼는지 남긴다. 남기지 못하면 다음 비교에서 그 파일이 충돌로 보이므로 알린다
+	function saveApplied(key, applied, report) {
+		return dbPut(STORE_APPLIED, key, applied).catch(function (err) {
+			report.failed.push("반영 기록 저장: " + err.message);
 		});
 	}
 
@@ -1118,8 +1174,8 @@ var DstoneAiDeliverable = (function () {
 				}
 			}
 			applyPlan(items, applied).then(function (report) {
-				return dbPut(STORE_APPLIED, key, applied).catch(function (err) {
-					report.failed.push("반영 기록 저장: " + err.message);
+				return saveApplied(key, applied, report).then(function () {
+					return dbPut(STORE_MAPPINGS, key + CONFIRMED, true).catch(function () { return null; });
 				}).then(function () {
 					busy = false;
 					showReport(items, report);
@@ -1164,7 +1220,7 @@ var DstoneAiDeliverable = (function () {
 		// 시험에서 화면 없이 계산을 확인한다
 		logic: {
 			toLf: toLf, toCrlf: toCrlf, contentToWrite: contentToWrite, comparableHash: comparableHash, mapPath: mapPath,
-			classifyFile: classifyFile, classifyDeletion: classifyDeletion, classifyUpload: classifyUpload, groupsOf: groupsOf, mappingState: mappingState,
+			classifyFile: classifyFile, classifyDeletion: classifyDeletion, classifyUpload: classifyUpload, needsPerson: needsPerson, groupsOf: groupsOf, mappingState: mappingState,
 			inspectFolder: inspectFolder, buildPlan: buildPlan, buildUploadPlan: buildUploadPlan, toBase64: toBase64, applyPlan: applyPlan, zipParts: zipParts
 		}
 	};

@@ -130,7 +130,9 @@ def overview(c):
             ('6.2.0', '나중에 정한 것이 최종. 요청서가 그대로면 검토한 명세를 다시 맞추지 않고, 앞선 실행에서 사람이 정한 것을 새 실행에 넘긴다(118개)'),
             ('7.0.0', '지금 코드를 먼저 모으고 명세를 쓴다. 명세와 설계를 사람 앞에 놓기 전에 AI가 점검해 고친다. 영향도 문서와 분석을 없애고 설계한 대로 영향을 확인한다. 설계 승인부터는 [설계 수정] 하나가 명세까지 고친다. 요청에 없는 변화를 따로 찾던 단계는 코드 검토에 합쳤다(106개)'),
             ('7.1.0', '검토를 마친 명세를 이어받아도 설계 전에 설계자가 요구 명세 승인을 받는다(105개)'),
-            ('7.2.0', '설계 점검이 설계가 고치는 파일의 지금 내용을 모두 본다. 사람이 고친 설계도 한 번 점검한다(%d개)' % len(STEPS))]
+            ('7.2.0', '설계 점검이 설계가 고치는 파일의 지금 내용을 모두 본다. 사람이 고친 설계도 한 번 점검한다(107개)'),
+            ('7.3.0', '개발자가 고쳐 달라고 했거나 직접 고친 뒤에는 AI 검토를 다시 하지 않는다. 기계 확인만 하고, 바뀐 파일을 쓰는 확인 항목을 다시 볼 것으로 표시한다(109개)'),
+            ('7.4.0', '고친 뒤의 [점검 요청]은 코드 검토 Agent가 바뀐 코드를 따라가 본다. 개발자가 확인하는 동안 뒤에서 돈다(%d개)' % len(STEPS))]
     out.append(_box('버전 이력(요약)', '<p>큰 갈림만 적는다. 바뀐 이유와 측정은 <code>.claude/docs/ai-engine-sm-workflow-history.md</code>에 있다.</p><table class="grid"><tr><th>버전</th><th>바뀐 것</th></tr>%s</table>' % ''.join('<tr><td>%s</td><td>%s</td></tr>' % (a, md(b)) for a, b in hist)))
     out.append('</main>\n\n')
     return ''.join(out)
@@ -221,7 +223,7 @@ def server_tab(c):
     b = BASE.index('<!-- 진행 시나리오 -->')
     t = BASE[a:b]
     desc = dict(re.findall(r'<tr><td><code>(\w+)</code></td><td><code>[\w.]+</code>.<code class="m">\w+\(\)</code></td><td class="note">(.*?)</td>', t))
-    desc.update({'personEdits': '사람이 직접 고친 줄을 모으고, 그 뒤에 달라진 줄을 찾는다', 'touchedItems': '이번에 바뀐 파일을 함께 쓰는 완료 항목을 찾는다', 'nextItems': '목록에서 다음에 할 항목을 고르고, 확인한 뒤 바뀐 항목은 다시 연다', 'closeItems': '항목을 완료로 적고 지문을 남긴다', 'checkSqlNames': '바뀐 SQL의 테이블·칸 이름을 개발 DB 구조와 대조한다', 'deletePaths': '파일과 폴더를 한 번에 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
+    desc.update({'personEdits': '사람이 직접 고친 줄을 모으고, 그 뒤에 달라진 줄을 찾는다', 'touchedItems': '이번에 바뀐 파일을 함께 쓰는 완료 항목을 찾는다', 'markTouched': '지난 확인 목록에서 이번에 바뀐 파일을 쓰는 항목의 줄을 표시한다', 'nextItems': '목록에서 다음에 할 항목을 고르고, 확인한 뒤 바뀐 항목은 다시 연다', 'closeItems': '항목을 완료로 적고 지문을 남긴다', 'checkSqlNames': '바뀐 SQL의 테이블·칸 이름을 개발 DB 구조와 대조한다', 'deletePaths': '파일과 폴더를 한 번에 지운다', 'checkJson': '원본(JSON)의 모양을 검사한다', 'checkLinks': '원본 안팎의 ID 참조를 검사한다', 'labelIds': 'ID 목록에 이름을 붙이거나 글로 잇는다',
                  'stopTestServer': '이 실행의 테스트 서버를 내리고 시험 데이터를 되돌린다', 'numberItems': '차례대로 번호를 매기고 id 참조를 번호로 옮긴다', 'numberRefs': '글에 적힌 id를 번호로 바꾼다', 'addItems': '원본의 목록에 항목을 더한다', 'countBy': '값마다 개수를 센다',
                  'dbFindConnections': '볼 수 있는 DB 연결 별칭을 찾는다', 'checkDdlInserts': 'INSERT의 필수 칸 누락을 개발 DB 구조로 검사한다', 'knowledgeCheckTargets': '변경 대상을 분석 결과에 비추어 검사한다', 'syncDecisions': '원본의 결정 목록과 결정 원장(decisions.json)을 맞추고 답을 반영한다', 'attachByKey': '목록의 항목마다 그 항목의 것만 다른 목록에서 골라 붙인다', 'recheckBySpec': '지난 PASS를 지난 확인 절차 다시 실행과 확인 명세로 엔진이 확인한다', 'checkRecheckSpecs': '이번에 적힌 확인 명세 SQL을 바로 돌려 맞지 않는 것을 기록에서 뺀다', 'fillFromDependents': '빈 칸을 그 줄을 앞 줄로 삼는 뒤 줄들의 값으로 채운다'})
     use = {}
@@ -280,11 +282,11 @@ def scenario_tab(c):
     out.append(st(4, '#0d9488', '✋ 설계 승인 (08 구간)', 'step317 step278 step159 step208 step13 step161 step210',
         '설계자가 개발 전에 고를 것에 답하고 파일마다 할 일을 읽은 뒤 [승인(개발진행, 한 번에)]를 고른다.',
         [k('DecisionSectionTool.syncDecisions()') + ', ' + k('DocumentTool.renderTemplate()'), k('SmAccessPolicy.decided()') + ': 요청 상태를 개발(DEVELOP)로'], [k('03-1.design.md'), '결정: 설계 승인 = 승인(개발진행, 한 번에)']))
-    out.append(st(5, '#2563eb', '개발과 검토 (09~10 구간)', 'step60 step265 step70 step284 step17 step66 step285 step18 step53 step266 step277 step73 step74 step75 step128 step281',
+    out.append(st(5, '#2563eb', '개발과 검토 (09~10 구간)', 'step60 step265 step70 step284 step17 step66 step285 step18 step53 step266 step322 step323 step277 step73 step74 step75 step128 step281',
         '반영할 DDL이 없어 바로 개발로 간다. 개발 Agent가 파일을 읽고 쓰고, 컴파일과 화면 빌드, 형식, SQL 이름을 기계로 본 뒤 AI가 요구대로 됐는지와 함께 달라진 기존 동작이 있는지를 코드로 따라가 본다.',
         [k('WorkItemTool.nextItems()'), k('AgentExecutor') + ' + ' + k('FileAccessRule'), k('SqlNameCheckTool.checkSqlNames()') + ', ' + k('FileSetTool.overlayDiff()')], [k('dev-resources/'), k('state.changeReview') + ', ' + k('state.sideEffectNotices')]))
-    out.append(st(6, '#2563eb', '✋ 확인하고 완료 — 개발자가 자기 PC에서 (11 구간)', 'step19 step276 step70 step284 step17 step66 step285 step18 step53 step266 step277 step73 step74 step75 step128 step281 step19',
-        '개발자가 [로컬에 반영]으로 받아 확인 목록을 따라 눌러 본다. 한 군데가 안 돼서 증상을 적고 [안 된 것 고치기]를 고른다. 고쳐 오면 다시 볼 것이 맨 위에 보인다. 모두 확인하면 [승인(완료)]을 고르고 끝난다.',
+    out.append(st(6, '#2563eb', '✋ 확인하고 완료 — 개발자가 자기 PC에서 (11 구간)', 'step19 step276 step70 step284 step17 step66 step285 step18 step53 step266 step322 step323 step281 step19',
+        '개발자가 [로컬에 반영]으로 받아 확인 목록을 따라 눌러 본다. 한 군데가 안 돼서 증상을 적고 [안 된 것 고치기]를 고른다. 고친 뒤에는 기계 확인만 하고 바로 돌아오며, 다시 볼 것이 맨 위에 보인다. 모두 확인하면 [승인(완료)]을 고르고 끝난다.',
         [k('WorkFlowDeliverableService'), k('WorkFlowExecutionService.decide()')], ['결정: 안 된 것 고치기 → 승인(완료)', '요청 상태: 개발(DEVELOP) → 완료']))
     rows = [('검토용 분석 없이 바로 본 실행', 'step85', '지금 코드를 모으고 명세를 처음부터 쓴 뒤 ' + chip('step09') + '에서 멈춘다'),
             ('현업이 요청서를 고친 뒤 본 실행', 'step288', chip('step84') + '이 달라진 것만 명세에 맞추고 점검을 다시 한다'),

@@ -29,6 +29,7 @@ import net.dstone.ai.common.annotation.ReplaySafe;
  *
  *   nextItems    다음에 할 항목을 고른다(하나, 또는 남은 것 모두)
  *   closeItems   끝난 항목을 완료로 적는다
+ *   markTouched  지난 확인 목록에서 이번에 바뀐 파일을 함께 쓰는 줄을 표시한다
  *
  * 완료로 적을 때 그 항목이 어떤 내용이었는지 지문(doneKey)을 함께 남깁니다. nextItems는 고르기 전에 지문을 다시 계산해 보고,
  * 다르면 끝낸 뒤에 할 일의 내용이 바뀐 것이므로 그 항목을 다시 엽니다. 무엇이 바뀌었는지를 Agent의 판단에 맡기지 않으려는 것입니다.
@@ -51,6 +52,9 @@ public class WorkItemTool {
 
 	public static final String ROUTE_ITEMS = "items";
 	public static final String ROUTE_NONE = "none";
+	public static final String ROUTE_MARKED = "marked";
+	/** markTouched가 확인 목록을 만든 뒤로 바뀐 파일을 모아 두는 칸 */
+	private static final String CHANGED = "changed";
 
 	/** 완료로 적을 때 남기는 지문의 칸 이름 */
 	public static final String DONE_KEY = "doneKey";
@@ -245,6 +249,97 @@ public class WorkItemTool {
 		} catch (IOException | IllegalArgumentException e) {
 			return failure(e.getMessage());
 		}
+	}
+
+	/**
+	 * <pre>
+	 * 지난 답(record)의 확인 목록(field)에서, 줄이 속한 항목(item)이 이번에 바뀐 파일(changed)을 쓰면 touched: true로 표시합니다.
+	 *   marked  표시했다. {route, field의 목록}과 keep에 적은 칸만 돌려준다. 지난 답의 나머지 칸은 이번 것이 아니므로 뺀다
+	 *   none    표시하지 않았다. mode가 modes에 없거나 확인 목록이 비었다. record를 그대로 돌려준다
+	 * 확인 목록을 새로 만들지 않고 이어 쓸 때, 사람이 다시 볼 줄을 알려 주려는 것입니다.
+	 * changed에는 확인 목록을 만든 뒤로 바뀐 파일을 모두 모읍니다(지난 답의 changed에 이번 것을 더함). 여러 번 고친 뒤 한꺼번에 살필 때 씁니다.
+	 * 파일을 함께 쓴다는 것은 영향이 있을 수 있다는 뜻일 뿐이라 줄을 빼거나 판정하지 않습니다.
+	 * 놓치지 않게, 어느 항목의 것인지 모르는 줄이나 changed를 모르는 때에는 모두 touched로 봅니다.
+	 * </pre>
+	 */
+	@ReplaySafe(read = { "filePath", "compare" })
+	@Tool(description = "지난 답(record)의 확인 목록(field)에서 이번에 바뀐 파일(changed)을 쓰는 항목의 줄에 touched를 표시한다. {route: marked|none, 목록, changed: 지금까지 바뀐 파일 모두}를 돌려준다. 파일은 바꾸지 않는다.")
+	public Map<String, Object> markTouched(
+			@ToolParam(description = "할 일 목록이 든 JSON 객체 파일의 절대경로") String filePath,
+			@ToolParam(description = "목록 이름") String list,
+			@ToolParam(required = false, description = "확인 목록이 든 지난 답. 없으면 route가 none") Object record,
+			@ToolParam(description = "record에서 확인 목록이 든 칸 이름. 줄마다 item(항목 ID)을 본다") String field,
+			@ToolParam(required = false, description = "표시했을 때 함께 남길 record의 칸 이름들") List<String> keep,
+			@ToolParam(required = false, description = "이번에 바뀐 파일들(항목의 files와 같은 상대경로)") List<String> changed,
+			@ToolParam(required = false, description = "이번에 어떻게 왔는지") String mode,
+			@ToolParam(required = false, description = "표시할 mode 값들. 비우면 언제나 표시한다") List<String> modes,
+			@ToolParam(required = false, description = "nextItems에 넘긴 것과 같은 compare. 가리키는 항목의 파일까지 볼 때 쓴다") Map<String, Object> compare) {
+		Map<String, Object> before = copyOf(record);
+		Object checks = before.get(field);
+		boolean wanted = modes == null || modes.isEmpty() || modes.contains(text(mode));
+		if (!wanted || !(checks instanceof List) || ((List<?>) checks).isEmpty()) {
+			before.put("route", ROUTE_NONE);
+			return before;
+		}
+		try {
+			Set<String> changedFiles = new LinkedHashSet<String>();
+			for (String file : texts(changed)) {
+				changedFiles.add(pathOf(file));
+			}
+			Map<String, Map<String, Object>> linked = linkedItems(compare);
+			Set<String> untouched = new LinkedHashSet<String>();
+			for (Map<String, Object> item : itemsOf(readObject(filePath), list, filePath)) {
+				boolean touched = changed == null;
+				for (String file : filesOf(item, compare, linked)) {
+					touched = touched || changedFiles.contains(pathOf(file));
+				}
+				if (!touched) {
+					untouched.add(text(item.get(ID)));
+				}
+			}
+			List<Object> marked = new ArrayList<Object>();
+			for (Object check : (List<?>) checks) {
+				if (check instanceof Map) {
+					Map<String, Object> line = copyOf(check);
+					line.put("touched", Boolean.valueOf(!untouched.contains(text(line.get("item")))));
+					marked.add(line);
+				} else {
+					marked.add(check);
+				}
+			}
+			Map<String, Object> result = new LinkedHashMap<String, Object>();
+			result.put("route", ROUTE_MARKED);
+			for (String name : texts(keep)) {
+				if (before.containsKey(name)) {
+					result.put(name, before.get(name));
+				}
+			}
+			result.put(field, marked);
+			Set<String> all = new LinkedHashSet<String>();
+			if (before.get(CHANGED) instanceof List<?> earlier) {
+				for (Object file : earlier) {
+					all.add(text(file));
+				}
+			}
+			all.addAll(texts(changed));
+			if (!all.isEmpty()) {
+				result.put(CHANGED, new ArrayList<String>(all));
+			}
+			return result;
+		} catch (IOException | IllegalArgumentException e) {
+			return failure(e.getMessage());
+		}
+	}
+
+	/** 객체가 아니면 빈 것으로 봅니다 */
+	private static Map<String, Object> copyOf(Object value) {
+		Map<String, Object> copy = new LinkedHashMap<String, Object>();
+		if (value instanceof Map) {
+			for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+				copy.put(String.valueOf(entry.getKey()), entry.getValue());
+			}
+		}
+		return copy;
 	}
 
 	/** 견줄 수 있게 맞춘 경로. 없어진 파일은 fileChanges가 앞에 표시를 붙이므로 뗍니다 */

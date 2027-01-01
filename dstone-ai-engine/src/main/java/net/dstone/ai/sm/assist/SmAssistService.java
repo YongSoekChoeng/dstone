@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -68,6 +69,7 @@ import net.dstone.common.utils.StringUtil;
  *
  * - 점검: 사람이 점검 요청 단추를 누를 때만 도우미가 문서 전체의 걸리는 점을 말합니다(mode briefing).
  *   분석 문서가 있는 단계(설정 plan-check-document-{단계})는 도우미 대신 PlanCheck가 요청한 대로인지와 지금 하던 일이 그대로 되는지를 확인합니다.
+ *   코드 점검을 정해 둔 단계(설정 code-check-steps-{단계})는 CodeCheck가 바뀐 코드를 따라가 봅니다.
  *   승인에 도착하거나 화면을 열 때 저절로 하지 않습니다. 한 번에 1~5분이 걸리는데, 읽지 않는 검토가 결정·반영마다 되풀이됐기 때문입니다(2026-12-05).
  * - 대화: 사람의 말 한 번에 Agent를 한 번 부릅니다. Agent는 Tool로 시스템을 조사하므로 시간이 걸려 뒤에서 돌리고,
  *   화면은 busy가 풀릴 때까지 다시 읽습니다.
@@ -151,6 +153,8 @@ public class SmAssistService extends BaseObject {
 	private ToolStepExecutor toolStepExecutor;
 	@Autowired
 	private PlanCheck planCheck;
+	@Autowired
+	private CodeCheck codeCheck;
 
 	public SmAssistService() {
 		final AtomicInteger count = new AtomicInteger();
@@ -177,7 +181,7 @@ public class SmAssistService extends BaseObject {
 	 * </pre>
 	 *
 	 * @param executionId 실행 화면이면 실행ID, 현업요청 검토 화면이면 null
-	 * @return {active, stage, stepId, arrivedAt, canTalk, busy, editable, messages}
+	 * @return {active, stage, stepId, arrivedAt, canTalk, busy, codeCheck, editable, messages}
 	 */
 	public Map<String, Object> view(String requestId, String executionId, SmUser user) {
 		Scene scene;
@@ -198,6 +202,7 @@ public class SmAssistService extends BaseObject {
 		view.put("arrivedAt", this.arrivedAt(scene));
 		view.put("canTalk", Boolean.valueOf(canTalk));
 		view.put("busy", Boolean.valueOf(this.busy.contains(requestId)));
+		view.put("codeCheck", Boolean.valueOf(this.canCheckCode(scene)));
 		view.put("editable", scene == null ? Collections.emptyList() : this.settings.assistEditable(scene.stage));
 		if (executionId == null) {
 			List<Map<String, Object>> asked = scene == null ? new ArrayList<Map<String, Object>>() : this.requestMessagesWithHashes(requestId);
@@ -675,6 +680,10 @@ public class SmAssistService extends BaseObject {
 			docHashes.put(doc.name, doc.hash);
 		}
 		try {
+			if (briefing && this.canCheckCode(scene)) {
+				this.checkCode(scene, docHashes);
+				return;
+			}
 			String plan = briefing ? this.planText(scene, this.settings.planCheckDocuments(scene.stage)) : "";
 			if (!plan.isEmpty()) {
 				this.checkPlan(scene, plan, history, docHashes);
@@ -856,6 +865,65 @@ public class SmAssistService extends BaseObject {
 			: "**지금 하실 일**: " + this.fixPlace(scene.request, place, decision) + " 뜻과 다른 줄은 고치거나 지워 주세요.\n\n" + text;
 		detail.put("docHashes", docHashes);
 		this.save(scene, "assistant", "briefing", null, checkReply(issues, requestStage, guide, found), detail, scene.hash);
+	}
+
+	/** 이 자리의 [점검 요청]이 바뀐 코드를 따라가 보는 점검인지. 찾은 것을 고칠 결정이 없는 승인(개발하기 전)은 아닙니다. */
+	private boolean canCheckCode(Scene scene) {
+		if (scene == null || scene.execution == null || scene.pending == null || !this.routesOf(scene).contains(this.settings.codeCheckDecision(scene.stage))) {
+			return false;
+		}
+		return this.codeCheck.ready(scene.execution, this.settings.codeCheckSteps(scene.stage));
+	}
+
+	/**
+	 * <pre>
+	 * 바뀐 코드를 코드 검토 Agent에게 따라가 보게 하고, 찾은 것을 그대로 남깁니다.
+	 * 일부러 바꾼 것도 섞여 있을 수 있어 의견을 한꺼번에 채우지 않습니다. 개발자가 하나씩 [의견에 넣기]로 고릅니다.
+	 * 점검하는 동안 결정을 보내 코드가 바뀌었으면 '점검'으로 남기지 않습니다. 화면이 지금 코드를 점검한 것으로 세지 않게 하려는 것입니다.
+	 * </pre>
+	 */
+	private void checkCode(Scene scene, Map<String, Object> docHashes) {
+		String arrived = this.arrivedAt(scene);
+		CodeCheck.Found found = this.codeCheck.run(scene.execution, this.settings.codeCheckSteps(scene.stage));
+		List<Map<String, Object>> issues = new ArrayList<Map<String, Object>>();
+		List<Map<String, String>> evidence = new ArrayList<Map<String, String>>();
+		for (Map<String, String> item : found.items) {
+			Map<String, Object> issue = new LinkedHashMap<String, Object>();
+			issue.put("title", item.get("title"));
+			issue.put("fix", item.get("fix"));
+			issue.put("decision", this.settings.codeCheckDecision(scene.stage));
+			issue.put("proposals", new ArrayList<Integer>());
+			issues.add(issue);
+			if (!item.get("why").isEmpty()) {
+				evidence.add(Map.of("where", item.get("why"), "note", item.get("title")));
+			}
+		}
+		Map<String, Object> detail = new LinkedHashMap<String, Object>();
+		detail.put("evidence", evidence);
+		detail.put("proposals", Collections.emptyList());
+		detail.put("issues", issues);
+		detail.put("docHashes", docHashes);
+		Scene now = this.sceneOf(scene.executionId);
+		boolean same = now != null && now.stepId.equals(scene.stepId) && Objects.equals(arrived, this.arrivedAt(now));
+		this.save(scene, "assistant", same ? "briefing" : "chat", null, codeReply(found, same), detail, scene.hash);
+	}
+
+	/** 코드 점검의 결과를 개발자에게 하는 말로 만듭니다. 실행해 본 것이 아니므로 잘 된다고 하지 않습니다. */
+	static String codeReply(CodeCheck.Found found, boolean same) {
+		StringBuilder reply = new StringBuilder(same ? "" : "점검하는 동안 결정을 보내셔서, 이 결과는 그 전의 코드를 본 것입니다.\n\n");
+		reply.append("바뀐 코드를 ").append(found.looked).append("가지 항목으로 따라가 보았습니다. 실행해 본 것은 아닙니다.\n\n");
+		if (found.items.isEmpty()) {
+			reply.append("깨진 것으로 보이는 동작을 찾지 못했습니다.\n");
+		} else {
+			reply.append("깨졌거나 달라진 것으로 보이는 동작을 **").append(found.items.size()).append("가지** 찾았습니다. 고칠 것만 [의견에 넣기]를 눌러 주세요.\n");
+		}
+		if (!found.unknown.isEmpty()) {
+			reply.append("\n**코드만으로는 알 수 없어 화면에서 봐야 하는 것**\n\n");
+			for (String one : found.unknown) {
+				reply.append("- ").append(one).append("\n");
+			}
+		}
+		return reply.toString().trim();
 	}
 
 	/** 검토용 분석이 끝나 [분석 문서 고치기]로 문서를 고칠 수 있는지. */

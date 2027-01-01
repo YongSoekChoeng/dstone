@@ -347,6 +347,16 @@ public class SmSettings {
 		return this.list("assist-state-" + stage, "");
 	}
 
+	/** 이 단계의 [점검 요청]에서 코드를 따라가 볼 때 쓰는 step(앞은 입력을 모으는 TOOL, 마지막은 AGENT). 비면 코드 점검을 하지 않습니다 */
+	public List<String> codeCheckSteps(String stage) {
+		return this.list("code-check-steps-" + stage, "");
+	}
+
+	/** 코드 점검이 찾은 것을 고치는 결정. 이 결정이 없는 승인에서는 코드 점검을 하지 않습니다 */
+	public String codeCheckDecision(String stage) {
+		return this.get("code-check-decision-" + stage, "");
+	}
+
 	private List<String> list(String key, String fallback) {
 		List<String> values = new ArrayList<String>();
 		for (String value : this.get(key, fallback).split(",")) {

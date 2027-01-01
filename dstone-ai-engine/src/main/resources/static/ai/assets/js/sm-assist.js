@@ -43,6 +43,12 @@ var DstoneSmAssist = (function () {
 			["승인하기 전에 직접 무엇을 눌러 봐야 하나요?", "안 되는 동작의 원인을 찾아 주세요.", "고칠 내용을 의견 초안으로 써 주세요."],
 			"언제 쓰나요: 개발 결과를 승인하기 전에 무엇을 확인할지 모를 때."]
 	};
+	/** 바뀐 코드를 따라가 보는 점검(view.codeCheck)일 때, 문서를 살피는 점검 대신 쓰는 말 */
+	var CODE_CHECK = {
+		ask: ["고치다가 다른 동작이 깨지지 않았는지, 바뀐 코드를 AI가 따라가 봅니다.", "보통 5분쯤 걸립니다. 그동안 내 PC에서 계속 확인하셔도 됩니다."],
+		help: "고치다가 깨진 동작이 없는지 봅니다. 여러 번 고쳤어도 마지막에 한 번이면 됩니다. 보통 5분쯤 걸립니다.",
+		waiting: "바뀐 코드를 따라가고 있습니다. 보통 5분쯤 걸립니다. 그동안 내 PC에서 계속 확인하셔도 됩니다."
+	};
 	/** 검토용 분석에서의 이름. 검토용 분석은 승인하지 않고 문서만 고치며, 끝나면 현업에 확정을 요청한다 */
 	var REVIEW_STAGES = {
 		spec: ["분석 문서 점검", "요구 명세를 지금 시스템과 대조해 틀린 곳은 고칠 의견을 써 드리고, 현업이 정할 것은 질문으로 만들어 드립니다.", "분석 문서 점검 요청",
@@ -122,7 +128,7 @@ var DstoneSmAssist = (function () {
 	/** 화면이 반영하지 않은 수정 제안을 그릴 수 있게 지금 상태를 알린다 */
 	function notify() {
 		if (options.onView) {
-			options.onView(view ? { active: view.active, stage: view.stage, canTalk: view.canTalk, busy: !!view.busy || sending, openOpinion: view.openOpinion || null,
+			options.onView(view ? { active: view.active, stage: view.stage, canTalk: view.canTalk, codeCheck: !!view.codeCheck, busy: !!view.busy || sending, openOpinion: view.openOpinion || null,
 				messages: (view.messages || []).filter(isNow) } : null);
 		}
 	}
@@ -213,7 +219,7 @@ var DstoneSmAssist = (function () {
 		var answered = now.length > 0 && now[now.length - 1].role !== "user";
 		var log = el("div", { "class": "sm-assist-log", "aria-live": "polite" }, [pastNode(earlier)].concat(talkNodes(now, waiting && answered)));
 		if (waiting) {
-			log.appendChild(Helper.waiting("문서와 시스템을 확인하고 있습니다. 몇십 초에서 몇 분 걸립니다."));
+			log.appendChild(Helper.waiting(view.codeCheck && (!now.length || answered) ? CODE_CHECK.waiting : "문서와 시스템을 확인하고 있습니다. 몇십 초에서 몇 분 걸립니다."));
 		} else if (!now.length) {
 			log.appendChild(el("p", { "class": "sm-muted", text: view.canTalk && options.noCheck ? "아래에 궁금한 것을 물어보세요."
 				: view.canTalk
@@ -235,7 +241,7 @@ var DstoneSmAssist = (function () {
 				parts.push(el("div", { "class": "sm-note", text: options.first }));
 			}
 			parts.push(check);
-			parts.push(el("p", { "class": "sm-muted sm-check-help", text: "보통 1~5분 걸립니다. 안 해도 결정할 수 있습니다. 문서에서 미심쩍은 곳이 있을 때 쓰세요." }));
+			parts.push(el("p", { "class": "sm-muted sm-check-help", text: view.codeCheck ? CODE_CHECK.help : "보통 1~5분 걸립니다. 안 해도 결정할 수 있습니다. 문서에서 미심쩍은 곳이 있을 때 쓰세요." }));
 		}
 		parts.push(statsNode(now));
 		parts.push(log);
@@ -357,7 +363,7 @@ var DstoneSmAssist = (function () {
 	}
 
 	function recheck() {
-		Sm.confirmBox("도우미 점검", ["지금 단계를 도우미가 처음부터 살펴, 확인한 것과 걸리는 점을 알려 드립니다.",
+		Sm.confirmBox("도우미 점검", view.codeCheck ? CODE_CHECK.ask : ["지금 단계를 도우미가 처음부터 살펴, 확인한 것과 걸리는 점을 알려 드립니다.",
 			"보통 1~5분 걸립니다. 그동안 다른 일을 하셔도 되고, 끝나면 알려 드립니다. 점검은 선택입니다."], "점검 시작").then(function (ok) {
 			if (!ok) {
 				return;
@@ -538,5 +544,5 @@ var DstoneSmAssist = (function () {
 			options.onQuestion ? "[질문 칸에 넣기]를 누른 뒤 확인하고 [질문 보내기]를 눌러 주세요." : "현업요청 검토 화면의 질문 칸에 붙여 넣어 보내 주세요.", question);
 	}
 
-	return { init: init, arrivedAt: arrivedAt, refresh: refresh, ask: ask, check: check };
+	return { init: init, arrivedAt: arrivedAt, refresh: refresh, ask: ask, check: check, recheck: recheck };
 })();

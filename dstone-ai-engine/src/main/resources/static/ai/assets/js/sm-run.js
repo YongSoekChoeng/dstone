@@ -47,6 +47,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var ITEM_NOTE = "이번 아이템";
 	var PROGRESS_NOTE = "진행";
 	var ORDER_NOTE = "확인 목록";
+	var SEEN_ORDER = "전에 확인했지만 이번에 고친 파일을 쓰는 것";
 	var AGAIN_NOTE = "앞에서 확인한 것 가운데 다시 볼 것";
 	var FINAL_ORDER = "이어서 확인할 것(요청서의 완료 조건)";
 	var CHANGED_NOTE = "함께 달라진 동작";
@@ -859,6 +860,41 @@ document.addEventListener("DOMContentLoaded", function () {
 		return review ? Number(review.notFixed) || 0 : 0;
 	}
 
+	/** 고쳐서 돌아온 회차인지. 이때는 기계 확인만 하고, 지난 확인 목록에 바뀐 파일을 쓰는 줄(touched)이 표시되어 온다 */
+	function fixedOnly() {
+		return !stateOf("reviewError") && (stateOf("changeReview") || {}).route === "marked";
+	}
+
+	/** 고친 코드를 [점검 요청]으로 따라가 본 결과. 아직이면 null. 이 승인에 도착한 뒤의 것만 센다 */
+	function codeChecked() {
+		var found = null;
+		((assistView || {}).messages || []).forEach(function (message) {
+			if (message.kind === "briefing") {
+				found = message;
+			}
+		});
+		return found;
+	}
+
+	/** 고친 코드를 아직 점검하지 않았고 지금 점검할 수 있는지 */
+	function uncheckedFix() {
+		return fixedOnly() && !!assistView && assistView.codeCheck && assistView.canTalk && !codeChecked();
+	}
+
+	/** 고쳐서 돌아온 회차의 AI 점검 상태. 점검하지 않았으면 여기서 바로 시작할 수 있다 */
+	function codeCheckState() {
+		var checked = codeChecked();
+		if (checked) {
+			var count = countIn((checked.detail || {}).issues);
+			return [el("span", { "class": "sm-tag sm-tag-" + (count ? "bad" : "ok"), text: "고친 뒤 AI 점검 " + (count ? "찾은 것 " + count + "가지" : "찾은 것 없음") })];
+		}
+		if (!uncheckedFix()) {
+			return [el("span", { "class": "sm-tag sm-tag-off", text: "고친 뒤 AI 점검 안 함" })];
+		}
+		return assistView.busy ? [el("span", { "class": "sm-tag sm-tag-off", text: "도우미가 일하는 중" })]
+			: [el("span", { "class": "sm-tag sm-tag-off", text: "고친 뒤 AI 점검 안 함" }), button("점검하기", DstoneSmAssist.recheck, "link")];
+	}
+
 	/** 이번 아이템의 이름과 진행 막대, 기계가 확인한 결과 */
 	function itemHead(pending) {
 		var batch = stateOf("devBatch") || {};
@@ -888,9 +924,10 @@ document.addEventListener("DOMContentLoaded", function () {
 			result("형식", sources, sources ? countIn(sources.problems) : 0),
 			sql && sql.route === "none" ? el("span", { "class": "sm-tag sm-tag-off", text: "SQL 이름: " + String(sql.message || "확인할 것 없음").slice(0, 80) })
 				: result("SQL 이름", sql, sql ? countIn(sql.problems) : 0),
-			result("요구대로 됐는지", trace, traceProblems()),
-			changedCount ? el("span", { "class": "sm-tag sm-tag-warn", text: CHANGED_NOTE + " " + changedCount + "건" }) : result(CHANGED_NOTE, trace, 0),
-			el("span", { "class": "sm-muted", text: "실행해 본 것은 아닙니다" })]));
+			fixedOnly() ? null : result("요구대로 됐는지", trace, traceProblems()),
+			fixedOnly() ? null : changedCount ? el("span", { "class": "sm-tag sm-tag-warn", text: CHANGED_NOTE + " " + changedCount + "건" }) : result(CHANGED_NOTE, trace, 0)
+		].concat(fixedOnly() ? codeCheckState() : []).concat([
+			el("span", { "class": "sm-muted", text: "실행해 본 것은 아닙니다" })])));
 		var tries = repeatedFixes(pending);
 		if (tries >= REPEAT_LIMIT) {
 			nodes.push(el("div", { "class": "sm-warn", role: "status", text: "이 결과를 " + tries + "번 고쳤습니다. 이번에도 안 되면 같은 결정을 되풀이하기보다, 내 PC에서 직접 고쳐 ["
@@ -1007,8 +1044,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
 	/**
 	 * <pre>
-	 * 눌러 볼 것을 [{name, lines: [{key, text, tricky, again}]}]로 모읍니다. 이번에 개발한 묶음이 있으면 검토가 만든 확인 목록을 아이템마다 묶고,
+	 * 눌러 볼 것을 [{name, lines: [{key, text, tricky, again, seen}]}]로 모읍니다. 이번에 개발한 묶음이 있으면 검토가 만든 확인 목록을 아이템마다 묶고,
 	 * 아이템을 모두 끝낸 뒤면 요청서의 완료 조건을 보입니다. again이 false인 줄은 지난번에 확인했고 이번 변경이 지나가지 않은 것입니다.
+	 * seen은 지난번에 확인했지만 이번에 바뀐 파일을 쓰는 아이템의 줄입니다. 다시 확인해야 합니다.
 	 * </pre>
 	 */
 	function orderGroups(pending) {
@@ -1021,6 +1059,7 @@ document.addEventListener("DOMContentLoaded", function () {
 				.filter(function (line) { return line.text; }) }];
 		}
 		var found = (stateOf("changeReview") || {}).howToCheck;
+		var marked = fixedOnly();
 		var groups = [];
 		var groupOf = {};
 		var titles = {};
@@ -1029,7 +1068,15 @@ document.addEventListener("DOMContentLoaded", function () {
 		var told = String((stateOf("itemApproval") || {}).comment || (stateOf("developApproval") || {}).comment || "");
 		told = told.indexOf(OK_HEAD) < 0 ? "" : told.slice(told.indexOf(OK_HEAD));
 		(Array.isArray(found) ? found : []).forEach(function (one) {
-			var line = typeof one === "string" ? plainLine(one) : { key: one.id || one.text, text: one.text || "", tricky: !!one.tricky, again: one.again !== false || told.indexOf("- " + one.text) < 0 };
+			var line = plainLine(typeof one === "string" ? one : one.text || "");
+			if (typeof one !== "string") {
+				var confirmed = (told + "\n").indexOf("\n- " + line.text + "\n") >= 0;
+				line.key = one.id || one.text;
+				line.tricky = !!one.tricky;
+				// 고쳐서 돌아왔으면 바뀐 파일로, AI가 검토했으면 검토의 판단으로 가른다
+				line.again = !confirmed || (marked ? one.touched !== false : one.again !== false);
+				line.seen = confirmed && line.again && marked;
+			}
 			var name = titles[one.item] || ORDER_NOTE;
 			if (!groupOf.hasOwnProperty(name)) {
 				groupOf[name] = { name: name, lines: [] };
@@ -1044,7 +1091,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	function plainLine(text) {
-		return { key: text, text: text, tricky: false, again: true };
+		return { key: text, text: text, tricky: false, again: true, seen: false };
 	}
 
 	function orderLines(pending) {
@@ -1064,8 +1111,9 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		var groups = orderGroups(pending);
 		var past = all.filter(function (line) { return !line.again; });
+		var seen = all.filter(function (line) { return line.seen; });
 		function listOf(group, again) {
-			var lines = group.lines.filter(function (line) { return line.again === again; });
+			var lines = group.lines.filter(function (line) { return line.again === again && !line.seen; });
 			if (!lines.length) {
 				return null;
 			}
@@ -1096,13 +1144,32 @@ document.addEventListener("DOMContentLoaded", function () {
 			say();
 			return box;
 		}
-		var sections = [el("h4", { "class": "sm-order-title", text: past.length ? "이번에 다시 볼 것 " + (all.length - past.length) + "가지" : ORDER_NOTE + " " + all.length + "가지" })]
+		var sections = [el("h4", { "class": "sm-order-title", text: past.length || seen.length ? "이번에 다시 볼 것 " + (all.length - past.length) + "가지" : ORDER_NOTE + " " + all.length + "가지" })]
 			.concat(groups.map(function (group) { return listOf(group, true); }));
+		if (seen.length) {
+			sections.push(seenSection(seen, editable));
+		}
 		if (past.length) {
-			sections.push(el("details", { "class": "sm-review-more" }, [el("summary", { text: "지난번에 확인한 것 " + past.length + "가지 (이번에 고친 코드가 지나가지 않습니다)" })]
+			sections.push(el("details", { "class": "sm-review-more" }, [el("summary", { text: "지난번에 확인한 것 " + past.length + "가지 (" + (fixedOnly() ? "이번에 고친 파일을 쓰지 않습니다" : "이번에 고친 코드가 지나가지 않습니다") + ")" })]
 				.concat(groups.map(function (group) { return listOf(group, false); }))));
 		}
 		return sections.filter(Boolean);
+	}
+
+	/** 지난번에 확인했지만 이번에 고친 파일을 쓰는 것. 다시 해 보고 그대로면 한 번에 확인으로 표시할 수 있습니다 */
+	function seenSection(lines, editable) {
+		var body = el("ol", {}, lines.map(function (line) { return orderRow(line, editable); }));
+		return el("section", { "class": "sm-order", "aria-label": SEEN_ORDER }, [el("h4", { text: SEEN_ORDER + " " + lines.length + "가지" }), body,
+			editable ? button("모두 전처럼 됩니다", function () {
+				lines.forEach(function (line) {
+					// 안 된다고 적어 둔 줄은 그대로 둔다
+					if (!input.checks[line.key]) {
+						input.checks[line.key] = { ok: true, text: "" };
+					}
+				});
+				keepInput();
+				renderTodo();
+			}, "optional") : null]);
 	}
 
 	/** onMark는 [확인]·[미확인]을 누를 때마다 부릅니다(없어도 됩니다) */
@@ -1840,7 +1907,11 @@ document.addEventListener("DOMContentLoaded", function () {
 	}
 
 	/** 다음 결정까지 AI가 할 일 한 줄. 없으면 빈 글 */
-	function aiWorkText(outcome) {
+	function aiWorkText(outcome, route) {
+		// 확인 목록이 있으면 고친 뒤에 검토하지 않는다. 흐름만 보고 만든 목록에는 검토가 들어 있어 여기서 뺀다
+		if (((stateOf("changeReview") || {}).howToCheck || []).length && (route === ITEM_FIX_ROUTE || route === OWN_FIX_ROUTE)) {
+			return route === ITEM_FIX_ROUTE ? "AI가 할 일: 고치기(AI 검토는 다시 하지 않습니다)" : "";
+		}
 		var ai = (outcome.aiSteps || []).map(function (name) { return String(name).replace(/^\d+(-\d+)*-/, ""); });
 		if (!ai.length) {
 			return "";
@@ -1875,8 +1946,8 @@ document.addEventListener("DOMContentLoaded", function () {
 	function outcomeLines(outcome, route) {
 		var info = outcomeInfo(outcome, route);
 		var lines = [el("span", { "class": "sm-out " + info[1], text: info[0] })];
-		if (aiWorkText(outcome)) {
-			lines.push(el("span", { text: aiWorkText(outcome) }));
+		if (aiWorkText(outcome, route)) {
+			lines.push(el("span", { text: aiWorkText(outcome, route) }));
 		}
 		if (outcome.nextApprovalName && outcome.kind !== "LOOP") {
 			lines.push(el("span", { text: "그다음 결정: " + String(outcome.nextApprovalName).replace(/^\d+(-\d+)*-/, "") }));
@@ -1975,7 +2046,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			if (!fix) {
 				var next = String(outcome.nextApprovalName || "").replace(/^\d+(-\d+)*-/, "");
 				return [hints[route] || "",
-					aiWorkText(outcome),
+					aiWorkText(outcome, route),
 					next ? "다음 확인: " + next : outcome.kind === "END" ? "작업을 마칩니다." : ""];
 			}
 			var from = startOf(route);
@@ -2194,6 +2265,12 @@ document.addEventListener("DOMContentLoaded", function () {
 			if ((choice === ITEM_OK_ROUTE || choice === FINISH_ROUTE) && orderCounts(pending).left) {
 				lines.push(el("div", { "class": "sm-warn", text: "아직 표시하지 않은 확인이 " + orderCounts(pending).left + "가지 있습니다. 이대로 보내면 확인하지 않은 채 끝납니다." }));
 			}
+			// 여러 번 고쳐도 점검은 마지막에 한 번이면 되므로, 끝내는 결정에서만 묻는다
+			var unchecked = (choice === ITEM_OK_ROUTE || choice === FINISH_ROUTE) && uncheckedFix();
+			if (unchecked) {
+				lines.push(el("div", { "class": "sm-warn", text: assistView.busy ? "도우미가 아직 일하고 있습니다. 점검하는 중이면 결과를 보고 보내 주세요."
+					: "AI가 마지막으로 점검한 뒤에 고친 것이 있습니다. 다른 동작이 깨지지 않았는지 점검할까요? 보통 5분쯤 걸립니다." }));
+			}
 			if (!body && needsReason(choice, outcome)) {
 				lines.push(el("div", { "class": "sm-warn", text: "의견이 비어 있습니다. 무엇을 고칠지 모른 채 다시 작업합니다." }));
 			}
@@ -2203,7 +2280,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			if (body && receiver === "끝(END)") {
 				lines.push("이 결정 뒤에는 이어지는 작업이 없어, 적은 내용은 기록으로만 남습니다.");
 			}
-			Sm.confirmBox("결정 보내기", lines, "보내기", stop).then(function (ok) {
+			Sm.confirmBox("결정 보내기", lines, "보내기", stop, unchecked && !assistView.busy ? { text: "점검하기", run: DstoneSmAssist.check } : null).then(function (ok) {
 				if (!ok) {
 					if (hooks.onCancel) {
 						hooks.onCancel();

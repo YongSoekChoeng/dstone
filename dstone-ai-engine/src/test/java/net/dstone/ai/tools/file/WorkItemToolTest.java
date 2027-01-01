@@ -188,4 +188,23 @@ class WorkItemToolTest {
 		assertThat(this.tool.nextItems(plan, "items", "완료", "대기", "", null, null, compare)).containsEntry("reopened", List.of("T1"));
 	}
 
+	@Test
+	void 지난_확인_목록에서_바뀐_파일을_쓰는_줄을_표시하고_나머지_칸은_뺀다() throws Exception {
+		String plan = this.write("plan3.json", """
+			{"items": [{"id": "T1", "files": ["a.txt"]}, {"id": "T2", "files": ["b.txt"]}]}""");
+		Map<String, Object> record = Map.of("lines", List.of(Map.of("item", "T1"), Map.of("item", "T2"), Map.of("item", "모름")), "old", "OLD", "more", "MORE");
+		Map<String, Object> marked = this.tool.markTouched(plan, "items", record, "lines", List.of("more"), List.of("(삭제) a.txt"), "고침", List.of("고침"), null);
+		assertThat(marked).containsEntry("route", "marked").containsEntry("more", "MORE").doesNotContainKey("old");
+		assertThat(marked.get("lines")).isEqualTo(List.of(Map.of("item", "T1", "touched", true), Map.of("item", "T2", "touched", false), Map.of("item", "모름", "touched", true)));
+		// 여러 번 고치면 바뀐 파일이 모인다
+		assertThat(marked).containsEntry("changed", List.of("(삭제) a.txt"));
+		Map<String, Object> again = this.tool.markTouched(plan, "items", marked, "lines", null, List.of("b.txt"), "고침", List.of("고침"), null);
+		assertThat(again).containsEntry("changed", List.of("(삭제) a.txt", "b.txt"));
+		// 무엇이 바뀌었는지 모르면 모두 다시 본다
+		assertThat(String.valueOf(this.tool.markTouched(plan, "items", record, "lines", null, null, null, null, null))).doesNotContain("touched=false");
+		// 표시할 때가 아니면 지난 답을 그대로 돌려준다
+		assertThat(this.tool.markTouched(plan, "items", record, "lines", null, List.of(), "처음", List.of("고침"), null)).containsEntry("route", "none").containsEntry("old", "OLD");
+		assertThat(this.tool.markTouched(plan, "items", null, "lines", null, List.of(), "고침", List.of("고침"), null)).isEqualTo(Map.of("route", "none"));
+	}
+
 }

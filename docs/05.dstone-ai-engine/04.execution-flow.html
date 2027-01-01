@@ -514,7 +514,8 @@ steps:
   J --&gt; L["AI 검토: 요구대로 됐는지, 함께 달라진 동작"]
   L --&gt; P{"승인: 확인하고 완료(개발자의 PC에서 실행)"}
   P -- 승인(완료) --&gt; END_["END"]
-  P -- 안 된 것 고치기 --&gt; J
+  P -- 안 된 것 고치기, 직접 고쳤음 --&gt; M["고치기(직접 고쳤으면 건너뜀) → 컴파일·형식·SQL 이름 → 다시 볼 것 표시"]
+  M --&gt; P
   P -- 설계 수정 요청 --&gt; D</pre></div>
 <h3 id="sm-docs">산출물: 원본과 그린 문서</h3>
 <p>sm-workflow의 문서는 <b>원본(JSON)</b>과 <b>사람이 읽는 문서(Markdown)</b>로 나뉩니다. Agent는 원본에만 항목 Tool(<code>recordItem</code>, <code>removeItem</code>, <code>setFields</code>, <code>editItemText</code>)로 쓰고, 문서는 TOOL step의 <code>renderTemplate</code>이 원본에서 그립니다. 뒤 step과 Agent가 정밀하게 읽는 것도 원본입니다. 요구 명세와 설계서(DDL 문서 포함)가 이 모양이고, 확인할 순서는 원본만 두고 화면에 바로 보입니다.</p>

@@ -6,6 +6,7 @@
 #          점검은 문서를 새로 썼을 때 한 번 하고 찾은 것도 한 번만 반영합니다. 설계는 사람이 고친 뒤에도 한 번 점검합니다.
 #          검토를 마친 명세를 이어받았고 요청서가 그대로면 AI를 부르지 않고 바로 요구 명세 승인에 섭니다. 무엇을 만들지는 설계 전에 설계자가 정합니다.
 #   09~10  DDL 반영 확인 → 개발(기본은 한 번에) → 컴파일·형식·SQL 이름 확인 → 요구대로 됐는지 검토(함께 달라진 동작도 찾음)
+#          개발자가 고쳐 달라고 했거나 직접 고친 뒤에는 기계 확인만 하고 바로 돌려줍니다. 다시 볼 것은 바뀐 파일로 골라 표시합니다.
 #          기계 확인과 검토에서 나온 것은 종류마다 한 번만 AI가 고칩니다. 남으면 되풀이하지 않고 개발자에게 보입니다.
 #          '아이템별 확인'을 고르면 아이템마다 이 구간을 되풀이하고 멈춥니다.
 #          설계를 고쳐야 하면 개발자가 [설계 수정 요청]을 하고 설계자가 정합니다. 개발 폴더는 지우지 않습니다.
@@ -16,7 +17,7 @@
 # 설계 근거: .claude/docs/ai-engine-flow-reduction-plan.md, .claude/docs/ai-engine-oneshot-dev-plan.md, 지난 변경 이력: .claude/docs/ai-engine-sm-workflow-history.md
 ################################################################################################################
 id: sm-workflow
-version: 7.2.0
+version: 7.4.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -2255,10 +2256,10 @@ steps:
       ddlFile: ${input}/${state.now}/03-3.ddl(데이터베이스).md
     save: sqlNameCheck
     routes:
-      none: step277
-      ok: step277
-      problem: step277
-    onFailure: step277
+      none: step322
+      ok: step322
+      problem: step322
+    onFailure: step322
     fix:
       name: SQL 이름 고치기
       agent: sm-developer-agent
@@ -2285,10 +2286,49 @@ steps:
       saveError: devFixError
       recheck: step66
 
+  # 지난번 확인 화면 뒤로 바뀐 파일을 봅니다. AI가 고친 것과 개발자가 올린 것이 모두 들어옵니다.
+  # step66의 devChanges는 '이번 개발을 시작한 뒤'라, 직접 고친 뒤에는 그 앞의 개발까지 섞입니다.
+  - id: step322
+    name: 10-10-지난 확인 뒤에 바뀐 파일
+    type: TOOL
+    tool: fileChanges
+    with:
+      basePath: ${input}/${state.now}/dev-resources
+      previous: ${state.seenFiles.snapshot:}
+      optional: true
+    save: seenFiles
+    next: step323
+    onFailure: step277
+
+  # AI 검토는 처음 개발했을 때와 설계가 바뀌어 다시 개발했을 때만 합니다. 개발자가 고쳐 달라고 했거나 직접 고쳤으면
+  # 기계 확인만 하고 바로 돌려줍니다. 검토를 다시 기다리는 시간이 고치는 시간보다 길기 때문입니다.
+  # 대신 지난 확인 목록에서, 바뀐 파일을 쓰는 아이템의 줄에 표시를 남겨 화면이 다시 볼 것으로 보입니다.
+  # 확인 목록이 아직 없으면(개발이 끝나지 못했거나 검토가 실패함) 검토로 갑니다.
+  - id: step323
+    name: 10-11-고친 뒤 다시 볼 것 표시
+    type: TOOL
+    tool: markTouched
+    with:
+      filePath: ${input}/${state.now}/03-2.taskitems.json
+      list: items
+      record: ${state.changeReview:}
+      field: howToCheck
+      keep: [ recheck ]
+      changed: ${state.seenFiles.changed:}
+      mode: ${state.itemApproval.decision:${state.developApproval.decision:}}
+      modes: [ 안 된 것 고치기, '직접 고쳤음, 다시 확인' ]
+      compare: *itemCompare
+    save: changeReview
+    routes:
+      marked: step281
+      none: step277
+    onFailure: step277
+
   # 이번에 바뀐 파일을 함께 쓰는 끝난 아이템을 찾습니다. 뒤 아이템이 앞에서 확인한 동작을 깨뜨렸는지 코드 따라가 보기가 함께 봅니다.
+  # 이 step부터 step74까지는 개발자가 [점검 요청]을 누를 때도 그대로 씁니다(설정 code-check-steps-develop). 그때는 마지막 검토 뒤에 고친 파일을 모두 봅니다.
   # 끝난 아이템의 상태는 바꾸지 않습니다. 파일을 함께 쓰는 아이템이 많아 그때마다 다시 열면 끝나지 않습니다.
   - id: step277
-    name: 10-10-함께 바뀐 앞 아이템 찾기
+    name: 10-12-함께 바뀐 앞 아이템 찾기
     type: TOOL
     tool: touchedItems
     clear:
@@ -2298,14 +2338,14 @@ steps:
       list: items
       doneValue: 완료
       ids: ${state.devBatch.ids}
-      changed: ${state.devChanges.changed:}
+      changed: ${state.changeReview.changed:${state.devChanges.changed:}}
       compare: *itemCompare
     save: earlierItems
     next: step73
     onFailure: step73
 
   - id: step73
-    name: 10-11-따라가 볼 바뀐 줄 모으기
+    name: 10-13-따라가 볼 바뀐 줄 모으기
     type: TOOL
     tool: overlayDiff
     with:
@@ -2324,7 +2364,7 @@ steps:
     onFailure: step281
 
   - id: step74
-    name: 10-12-요구대로 됐는지 검토
+    name: 10-14-요구대로 됐는지 검토
     type: AGENT
     agent: sm-change-reviewer-agent
     with:
@@ -2348,7 +2388,7 @@ steps:
     onFailure: step281
 
   - id: step75
-    name: 10-13-안 맞는 곳이 없는지
+    name: 10-15-안 맞는 곳이 없는지
     type: TOOL
     tool: containsValue
     with:
@@ -2386,7 +2426,7 @@ steps:
 
   # 검토가 함께 찾은 '함께 달라진 동작' 가운데 요청이 말하지 않은 것만 고릅니다. 일부러 바꾼 것일 수 있어 고치지 않고 확인 화면에 보입니다.
   - id: step128
-    name: 10-14-함께 달라진 동작만 고르기
+    name: 10-16-함께 달라진 동작만 고르기
     type: TOOL
     tool: filterList
     with:
@@ -2403,7 +2443,7 @@ steps:
 
   # 이번 묶음이 전체면(한 번에 개발, 다시 개발) 확인과 완료를 한 화면에서 합니다. 일부면 그 아이템만 확인하고 다음으로 갑니다.
   - id: step281
-    name: 10-15-전체를 개발했는지
+    name: 10-17-전체를 개발했는지
     type: TOOL
     tool: containsValue
     with:
@@ -2416,7 +2456,7 @@ steps:
 
   # 개발자가 결과를 자기 PC에 받아 화면에서 확인하는 자리입니다. 화면(sm-run.js)은 devBatch와 changeReview로 진행 막대와 확인할 순서를 그립니다.
   - id: step269
-    name: 10-16-아이템 확인
+    name: 10-18-아이템 확인
     type: APPROVAL
     approval:
       artifact: 이번 아이템의 개발 결과를 내 PC에 받아 확인하고 다음으로 넘어갈지 결정합니다.
@@ -2447,7 +2487,7 @@ steps:
       hints:
         확인됨, 다음으로: 이번 아이템이 내 PC에서 제대로 동작합니다. 완료로 적고 다음 아이템을 개발합니다. 남은 것이 없으면 확인하고 완료로 갑니다.
         안 된 것 고치기: 의견에 적은 것을 AI가 고칩니다. 어느 화면에서 / 무엇을 했더니 / 무엇이 보였고 / 무엇이 보여야 하는지 적어 주세요. 고친 뒤 이 화면으로 돌아옵니다.
-        직접 고쳤음, 다시 확인: 내 PC에서 직접 고친 파일을 [로컬에서 고친 것 올리기]로 올린 뒤 고르세요. 개발은 하지 않고 컴파일·형식·SQL 이름과 코드 확인만 다시 합니다.
+        직접 고쳤음, 다시 확인: 내 PC에서 직접 고친 파일을 [로컬에서 고친 것 올리기]로 올린 뒤 고르세요. 개발은 하지 않고 컴파일·형식·SQL 이름만 다시 확인합니다.
         설계 수정 요청: 설계가 틀렸거나 이 아이템의 파일 밖을 고쳐야 할 때 고르세요. 의견에 적은 까닭이 설계자에게 갑니다. 지금까지 개발한 것은 지워지지 않습니다.
         중지: 이 요청의 실행을 여기서 끝냅니다. 실패가 아니라 '종료'로 남고, 지금까지 만든 문서와 코드는 작업 폴더에 그대로 있습니다. 이어받는 사람은 없습니다.
       deliverable:
@@ -2467,7 +2507,7 @@ steps:
       중지: STOP
 
   - id: step270
-    name: 10-17-확인한 아이템을 완료로 적기
+    name: 10-19-확인한 아이템을 완료로 적기
     type: TOOL
     tool: closeItems
     clear:
@@ -2486,7 +2526,7 @@ steps:
 
   # 설계를 고치고 돌아와도 개발자가 이미 확인한 것을 처음부터 다시 보지 않게, 지난 확인 목록을 남깁니다.
   - id: step286
-    name: 10-18-지난 확인 목록 남기기
+    name: 10-20-지난 확인 목록 남기기
     type: TOOL
     tool: joinLists
     with:
@@ -2498,7 +2538,7 @@ steps:
 
   # 개발자가 설계를 고쳐 달라고 했을 때 설계자가 정합니다. '지금 설계대로 계속'이면 아직 끝나지 않은 아이템부터 이어 갑니다.
   - id: step271
-    name: 10-19-설계 수정 요청 결정
+    name: 10-21-설계 수정 요청 결정
     type: APPROVAL
     approval:
       artifact: 개발자가 설계를 고쳐 달라고 했습니다. 설계를 고칠지, 지금 설계대로 계속할지 결정합니다.
@@ -2547,7 +2587,7 @@ steps:
       hints:
         승인(완료): 확인할 순서대로 모두 확인했습니다. 개발을 끝냅니다.
         안 된 것 고치기: 안 됨으로 표시한 것과 의견에 적은 것을 AI가 고칩니다. 고친 뒤 이 화면으로 돌아와 다시 볼 것만 보입니다.
-        직접 고쳤음, 다시 확인: 내 PC에서 직접 고친 파일을 [로컬에서 고친 것 올리기]로 올린 뒤 고르세요. 개발은 하지 않고 기계 확인과 AI 검토만 다시 합니다.
+        직접 고쳤음, 다시 확인: 내 PC에서 직접 고친 파일을 [로컬에서 고친 것 올리기]로 올린 뒤 고르세요. 개발은 하지 않고 컴파일·형식·SQL 이름만 다시 확인합니다.
         설계 수정 요청: 설계나 요구가 틀렸을 때 고르세요. 의견에 적은 까닭이 설계자에게 갑니다. 지금까지 개발한 것은 지워지지 않습니다.
         중지: 이 요청의 실행을 여기서 끝냅니다. 실패가 아니라 '종료'로 남고, 지금까지 만든 문서와 코드는 작업 폴더에 그대로 있습니다. 이어받는 사람은 없습니다.
       deliverable:
@@ -2626,8 +2666,9 @@ state:
   referenceEntries: 본뜰 기능의 시작 화면 목록(step298)
   currentEntries: 지금 코드를 모을 시작 화면 목록(step294)
   features: 이 요청이 다루는 지금 화면(step290, sm-feature-finder-agent의 답 {entries, references, note})
+  seenFiles: 지난번 확인 화면에 올린 파일 상태와, 그 뒤로 바뀐 파일(step322)
   sideEffectNotices: 함께 달라진 동작 가운데 요청이 말하지 않아 사람에게 보일 줄(step128)
-  changeReview: 요구대로 됐는지 검토(step74)의 답({report, howToCheck, recheck, notFixed}). 다음 회차의 검토가 확인 목록을 이어 쓰므로 다음에 개발할 아이템을 고를 때만 비운다
+  changeReview: 요구대로 됐는지 검토(step74)의 답({report, howToCheck, recheck, notFixed}). 고친 뒤에는 검토하지 않으므로 확인 목록에 touched(바뀐 파일을 쓰는 줄)만 더해 이어 쓰고 나머지 칸은 뺀다(step323). 다음에 개발할 아이템을 고를 때 비운다
   projectId: 요청서의 프로젝트ID(step02)
   requestedRevision: 요청서의 '## 프로젝트리비전'(step120. 없으면 빈 값. 값이 있으면 step59는 새로 받지 않고 그 리비전을 쓴다)
   projectRevision: 이 실행이 쓰는 프로젝트 리비전(step59. route는 ok 또는 none, 그 밖에 revision, sourceRoot, kind, message)
