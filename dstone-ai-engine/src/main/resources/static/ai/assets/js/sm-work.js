@@ -409,9 +409,21 @@
 			}
 		}
 
+		var canAsk = scope === "ops" && view.ops && !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;
+
+		/** 그림에서 누른 곳을 현업에게 할 질문에 채운다. 문서 창에서 눌렀으면 창을 닫는다. 질문할 수 없는 때에는 누를 수 없다 */
+		function pickInto(dialog) {
+			return canAsk ? function (where) {
+				if (dialog) {
+					dialog.close();
+				}
+				intoQuestion(where + ": ");
+			} : null;
+		}
+
 		/* ---------- 왼쪽: 요청서, 대화, 이력 ---------- */
 		var left = tabs([
-			["요청서", function () { return Sm.markdown(text); }],
+			["요청서", function () { return DstoneSmScreen.inDocument(text, { pick: pickInto(null) }); }],
 			["대화", function () {
 				return el("div", {}, view.messages.map(function (message) {
 					return el("div", { "class": "sm-msg" + (message.role === "user" ? " sm-me" : ""), text: message.body });
@@ -438,7 +450,7 @@
 			var dialog = Sm.modal("분석·설계 문서");
 			dialog.body.parentNode.classList.add("sm-modal-wide");
 			var body = tabs(documents.map(function (one) {
-				return [one.name, function () { return Sm.markdown(one.text); }];
+				return [one.name, function () { return DstoneSmScreen.inDocument(one.text, { pick: pickInto(dialog) }); }];
 			}), index, "sm-doc-scroll");
 			var parts = [body];
 			if (question) {
@@ -484,7 +496,7 @@
 			return asked ? { text: "답변을 기다리는 질문 " + asked + "건" } : needed && needed.length ? { text: "물어볼 것 " + needed.length + "건", need: true }
 				: unsent && unsent.length ? { text: "분석이 남긴 질문 " + unsent.length + "건 · 묻지 않아도 됩니다" } : view.feedback.length ? { text: "보낸 질문 " + view.feedback.length + "건" } : null;
 		});
-		if (scope === "ops" && view.ops && !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0) {
+		if (canAsk) {
 			itemSelect = el("select", { "aria-label": "질문할 항목" }, [el("option", { value: "", text: "요청 전체" })].concat(view.content.items.map(function (item) {
 				return el("option", { value: item.id, text: item.id + " " + (item.name || "") });
 			})));

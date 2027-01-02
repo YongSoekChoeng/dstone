@@ -514,7 +514,8 @@
 .sm-draw-body > * { min-width: 0; }
 .sm-draw-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; line-height: 1.6; }
 .sm-draw-table { overflow-x: auto; border: 1px solid var(--cs-border); border-radius: 8px; }
-.ai-body .sm-draw-table table { width: 100%; margin: 0; border-collapse: collapse; background: none; }
+.ai-body .sm-draw-table tr { background: none; }
+.ai-body .sm-draw-table table { display: table; width: 100%; margin: 0; border-collapse: collapse; background: none; }
 .ai-body .sm-draw-table th, .ai-body .sm-draw-table td { padding: 8px 13px; border: 0; border-bottom: 1px solid var(--cs-border); background: none; text-align: left; font-size: 13.5px; white-space: nowrap; }
 .ai-body .sm-draw-table th { background: var(--cs-surface-3); color: var(--cs-text-2); font-size: 12.5px; font-weight: 600; }
 .ai-body .sm-draw-table tbody tr:last-child td { border-bottom: 0; }

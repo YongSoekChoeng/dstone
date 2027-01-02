@@ -275,7 +275,7 @@ public class SmChatService extends BaseObject {
 			Map<String, Object> latest = this.requestService.requireEditable(requestId, user);
 			Map<String, Object> content = this.requestService.contentOf(latest);
 			List<String> changed = SmContent.apply(content, changes);
-			SmContent.rememberScreens(content, changed, basis, screens);
+			SmContent.rememberScreens(content, changes, basis, screens);
 			if (changed.isEmpty()) {
 				return changed;
 			}

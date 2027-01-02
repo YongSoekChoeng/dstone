@@ -135,11 +135,11 @@ public final class SmContent {
 	 * 무엇이 새것인지는 AI에게 묻지 않고 소스에 그 이름이 있는지로 가립니다.
 	 * </pre>
 	 *
-	 * @param changed apply()가 돌려준 바뀐 칸
+	 * @param changes AI가 답한 변경분. 그림을 새로 쓴 항목만 고칩니다. 맞다고 확인만 한 것까지 고치면 표시가 지워집니다
 	 * @param basis   AI가 바탕으로 삼았다고 답한 화면의 경로
 	 * @param found   AI에게 넘긴 화면 {path, content}
 	 */
-	public static void rememberScreens(Map<String, Object> content, List<String> changed, Object basis, List<Map<String, Object>> found) {
+	public static void rememberScreens(Map<String, Object> content, Object changes, Object basis, List<Map<String, Object>> found) {
 		List<String> paths = new ArrayList<String>();
 		StringBuilder source = new StringBuilder();
 		for (Map<String, Object> screen : found) {
@@ -148,12 +148,15 @@ public final class SmContent {
 				source.append(text(screen.get("content"))).append('\n');
 			}
 		}
-		for (Map<String, Object> item : items(content)) {
-			Map<String, Object> desired = field(item, "desired");
-			if (!changed.contains(item.get("id") + ".desired") || desired == null) {
+		for (Object one : changes instanceof List<?> list ? list : List.of()) {
+			if (!(one instanceof Map<?, ?> change) || !"desired".equals(change.get("field")) || "confirm".equals(change.get("op"))) {
 				continue;
 			}
-			String drawing = drawing(text(desired.get(desired.get("suggestion") == null ? "text" : "suggestion")));
+			Map<String, Object> item = find(content, text(change.get("itemId")));
+			if (item == null) {
+				continue;
+			}
+			String drawing = drawing(text(change.get("value")));
 			if (drawing.isEmpty() || paths.isEmpty()) {
 				item.remove(SCREENS);
 				item.remove(NEWS);

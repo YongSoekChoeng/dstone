@@ -254,7 +254,7 @@
 			parts.push(DstoneSmScreen.panels(plan, "생각과 다른 것만 알려 주세요.", confirming ? { label: "다르게 해 주세요",
 				run: function (what) { write("\"" + what.replace(/\n/g, " ") + "\""); }, pick: write } : null));
 		}
-		var requestText = el("div", { "class": "sm-field sm-scroll" }, Sm.markdown(request.status === "DRAFT" ? text : withoutProject(text)));
+		var requestText = el("div", { "class": "sm-field sm-scroll" }, DstoneSmScreen.inDocument(request.status === "DRAFT" ? text : withoutProject(text)));
 		parts.push(plan ? el("details", {}, [el("summary", { text: "내가 쓴 요청서 보기" }), requestText]) : requestText);
 
 		if (view.attachments.length) {

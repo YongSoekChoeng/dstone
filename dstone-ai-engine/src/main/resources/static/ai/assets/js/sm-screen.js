@@ -83,7 +83,7 @@ var DstoneSmScreen = (function () {
 		var head = !/\d/.test(rows[0].cells.join("")) && rows.slice(1).every(function (row) { return /\d/.test(row.cells.join("")); });
 		var data = head ? rows.slice(1) : rows;
 		var amount = rows[0].cells.map(function (cell, i) {
-			return data.some(function (row) { return /,\d{3}/.test(row.cells[i]); }) && data.every(function (row) { return /^[\d,.]*$/.test(row.cells[i]); });
+			return data.some(function (row) { return /,\d{3}/.test(row.cells[i]); }) && data.every(function (row) { return /^([\d,.]+ ?[^\d\s]{0,2})?$/.test(row.cells[i]); });
 		});
 		return el("div", { "class": "sm-draw-table" }, el("table", {}, [
 			head ? el("thead", {}, el("tr", {}, rows[0].cells.map(function (cell, i) { return el("th", { "class": amount[i] ? "sm-draw-amount" : null }, cell ? named(cell, null, look) : null); }))) : null,
@@ -168,6 +168,37 @@ var DstoneSmScreen = (function () {
 		return (buttons || []).indexOf(label.trim()) >= 0;
 	}
 
+	/**
+	 * 요청서와 분석 문서(마크다운)를 그리되, 화면 모습은 글 대신 그림으로 보인다. 그림으로 읽을 수 없는 글은 그대로 둔다.
+	 * 마크다운이 빈칸을 줄여 표를 가를 수 없게 되므로, 그리기 전에 그 자리를 표시로 바꿔 두었다가 그림을 넣는다
+	 */
+	function inDocument(text, options) {
+		var drawings = [];
+		function mark(drawing) {
+			drawings.push(drawing);
+			return "SMDRAWING" + (drawings.length - 1) + "END";
+		}
+		// 요구 명세: '… 보이는 모습' 제목 아래의 글 상자
+		var source = String(text || "").replace(/\r\n/g, "\n").replace(/^(#{1,6} .*보이는 모습[ \t]*\n+)```[a-z]*\n([\s\S]*?)\n```[ \t]*$/gm, function (all, heading, drawing) {
+			return heading + mark(drawing);
+		});
+		// 요청서: '- **칸 이름**: 글'과 그 아래 두 칸 들여 쓴 줄
+		source = source.replace(/^(- \*\*[^\n]+?\*\*: )([^\n]*(?:\n(?:  [^\n]*|[ \t]*(?=\n  )))*)/gm, function (all, label, value) {
+			var plain = value.replace(/\n  /g, "\n");
+			var drawing = drawingOf(plain);
+			return drawing ? label + plain.slice(0, plain.indexOf(drawing)).trim().replace(/\n/g, "\n  ") + "\n\n  " + mark(drawing) : all;
+		});
+		var box = Sm.markdown(source);
+		Array.prototype.forEach.call(box.querySelectorAll("p, li"), function (node) {
+			var found = /^\s*SMDRAWING(\d+)END\s*$/.exec(node.textContent);
+			if (found && drawings[found[1]] !== undefined) {
+				node.textContent = "";
+				node.parentNode.replaceChild(draw(drawings[found[1]], null, options), node);
+			}
+		});
+		return box;
+	}
+
 	/* ---------- 이렇게 만듭니다 ---------- */
 
 	/** 서버에서 읽는다. 지금 내용을 본 분석이 없으면 null */
@@ -204,5 +235,5 @@ var DstoneSmScreen = (function () {
 					}))])]))]);
 	}
 
-	return { draw: draw, drawingOf: drawingOf, inText: inText, plan: plan, panels: panels };
+	return { draw: draw, drawingOf: drawingOf, inText: inText, inDocument: inDocument, plan: plan, panels: panels };
 })();
