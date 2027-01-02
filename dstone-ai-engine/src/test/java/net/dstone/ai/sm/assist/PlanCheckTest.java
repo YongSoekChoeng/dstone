@@ -75,8 +75,17 @@ class PlanCheckTest {
 		walked.missed.add("지금 하던 일(까닭)");
 		// 확인한 것만 "찾지 못했다"고 하고, 다음에 누를 단추를 알린다
 		String clean = SmAssistService.checkReply(List.of(), true, SmAssistService.nextStep(Map.of("status", "REVIEW")), walked);
-		assertTrue(clean.startsWith("요청서와 다르게 만들어지는 곳을 찾지 못했습니다.") && clean.contains("[현업에 확정 요청]") && clean.contains("지금 하던 일(까닭)"));
+		assertTrue(clean.startsWith("요청서와 다르게 만들어지는 곳을 찾지 못했습니다. 통과했다는 뜻은 아닙니다.") && clean.contains("확인하지 않은 것") && clean.contains("[현업에 확정 요청]") && clean.contains("지금 하던 일(까닭)"));
 		assertFalse(clean.contains("[점검 요청]"));
+	}
+
+	@Test
+	void marksOnlyTheLinesSentAsTheHelperWroteThem() {
+		Map<String, Object> same = new java.util.HashMap<String, Object>(Map.of("text", "함께 지운다"));
+		Map<String, Object> edited = new java.util.HashMap<String, Object>(Map.of("text", "함께 지우지 않는다"));
+		SmAssistService.markAdvised(List.of(same, edited), List.of(Map.of("detail", Map.of("opinion", Map.of("text", "- 함께 지운다\n- 둘째"))), Map.of("detail", Map.of())));
+		assertEquals(Boolean.TRUE, same.get("advised"));
+		assertFalse(edited.containsKey("advised"));
 	}
 
 	@Test

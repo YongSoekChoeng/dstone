@@ -22,7 +22,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "결정 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패", CANCELLED: "종료" };
 	/** 승인 단계(도우미의 stage)마다 이 승인에서 볼 것 */
 	var STAGE_TIPS = {
-		spec: "AI가 채운 행동과 질문이 뜻과 맞는지 봐 주세요. 맞으면 그대로 승인하면 됩니다.",
+		spec: "요청서에 없던 것이 뜻과 맞는지, 빠진 규칙이 없는지 봐 주세요.",
 		design: "개발 전에 고를 것이 맞는지, 파일마다 할 일에 빠진 것이 없는지 봐 주세요. 코드는 개발이 끝난 뒤에 볼 수 있습니다."
 	};
 	/** 결정을 보내면 흐름이 어떻게 가는지(엔진의 routeOutcomes.kind) */
@@ -95,6 +95,7 @@ document.addEventListener("DOMContentLoaded", function () {
 	var request, run, session, detail, files;
 	var stepNames = {};
 	var ledgerDefaults = {};       // 결정 목록의 기본안 {D-01: 글}
+	var decidedEarlier = [];       // 앞선 실행에서 사람이 정한 것. 요구 명세 승인에서 보인다
 	var keyDecisions = [];         // 결정 가운데 설계자가 개발 전에 고를 것의 ID
 	var itemBasis = {};            // 항목이 가리키는 행동의 근거 {B-08: 추정} ([해당 없음]이 바로 뺄 수 있는지 가림)
 	var removableBasis = [];       // 설계자가 [해당 없음]으로 바로 뺄 수 있는 근거
@@ -144,7 +145,8 @@ document.addEventListener("DOMContentLoaded", function () {
 		var deliverable = document.getElementById("wa-deliverable");
 		var guide = Sm.guide("run", ["꼭 할 일은 둘입니다. '확인하기'에 나온 문서나 개발 결과를 확인하고, 결정 하나를 골라 [결정 보내기]를 누릅니다.",
 				"설계 승인에 '개발 전에 고를 것'이 보이면 그것도 모두 답해야 개발을 시작할 수 있습니다.",
-				"그 밖의 결정 필요 사항에 답하기, 도우미 점검, 문서에 반영은 선택입니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해지고, 기본안이 없는 항목은 다음 단계에서 AI가 정합니다.",
+				"결정하기 전에 오른쪽 도우미에게 한 번 점검을 맡기세요. 도우미는 고칠 곳을 찾을 뿐이고, 찾지 못했다고 통과한 것은 아닙니다. 넘어갈지는 담당자가 정합니다.",
+				"그 밖의 결정 필요 사항에 답하기와 문서에 반영은 선택입니다. 답하지 않은 항목은 문서에 적힌 기본안대로 정해지고, 기본안이 없는 항목은 다음 단계에서 AI가 정합니다.",
 				"모르는 것은 오른쪽 도우미에게 물어보세요."], "'선택' 표시가 붙은 기능은 필요할 때만 쓰시면 됩니다. 도우미는 담당자의 결정을 기다리는 단계에서 물어볼 수 있습니다.");
 			deliverableBox = deliverable;
 			Sm.fill(deliverableSlot, deliverable);
@@ -292,12 +294,20 @@ document.addEventListener("DOMContentLoaded", function () {
 				itemBasis = {};
 				removableBasis = [];
 			});
+		// 앞 단계에서 정한 것은 명세에 들어가면 요청서에 적힌 것과 구분되지 않는다. 읽지 못하면 그 사실을 보인다
+		var earlier = run.runType === "REVIEW" || !pending || (pending.routes || []).indexOf(SPEC_ROUTE) < 0 ? Promise.resolve([])
+			: Sm.api("GET", Sm.requestPath(requestId, "/decided")).then(function (result) {
+				return (result.items || []).filter(function (one) { return one.executionId !== executionId; });
+			}).catch(function () { return null; });
 		return Promise.all(read.map(function (file) {
 			return Sm.api("GET", executionUrl + "/files/content?path=" + encodeURIComponent(file.path)).then(function (content) {
 				return { file: file, items: decisionItems(content.text) };
 			});
 		})).then(function (documents) {
-			return defaults.then(function () { return documents; });
+			return defaults.then(function () { return earlier; }).then(function (items) {
+				decidedEarlier = items;
+				return documents;
+			});
 		}).then(function (documents) {
 			var withSection = documents.filter(function (one) { return one.items !== null; });
 			withSection.sort(function (a, b) { return String(b.file.lastModified).localeCompare(String(a.file.lastModified)); });
@@ -594,6 +604,14 @@ document.addEventListener("DOMContentLoaded", function () {
 					el("span", { "class": "sm-muted", text: again.guide })]) : null]);
 			})));
 		}
+		// 앞 단계에서 정한 것은 접어 두면 모르고 승인하게 되므로, 있으면 확인하기를 펼친다
+		var earlierShown = decidedEarlier === null || (decidedEarlier.length > 0 && !review && (pending.routes || []).indexOf(SPEC_ROUTE) >= 0);
+		if (decidedEarlier === null) {
+			check.push(el("div", { "class": "sm-note", text: "앞 단계에서 정한 것을 읽지 못했습니다. 화면을 새로 고쳐 주세요." }));
+		} else if (decidedEarlier.length && !review && (pending.routes || []).indexOf(SPEC_ROUTE) >= 0) {
+			check.push(Sm.decidedList("앞 단계에서 정한 것 (요청서에는 없음)", "이미 명세에 들어 있습니다. 맞으면 그대로 두세요. 다르게 정하면 지금 정한 것이 우선합니다.", decidedEarlier,
+				editable ? { label: "다르게 적기", run: function (one) { addToComment(one.text + "\n  " + CHANGE_TO + " ", true); } } : null));
+		}
 		if (item && folded.length) {
 			check.push(el("details", { "class": "sm-review-more" }, [el("summary", { text: "참고: " + folded.join(", ") })].concat(folded.map(function (name) {
 				return el("div", {}, [el("strong", { text: name }), el("ul", { "class": "sm-check-list" }, linesOf(name).map(function (line) {
@@ -646,7 +664,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		var warnings = check.filter(function (one) { return one && one.classList && one.classList.contains("sm-warn"); }).length;
 		// 개발 결과는 PC에서 눌러 보고 표시하는 것이 주된 일이라 펼쳐 둔다
-		panel.appendChild(foldable("check", function () { return checkState(warnings, primaryFiles.length); }, stepBlock(++number, "확인하기", item ? "코드를 내 PC에 받아 실행하고, 아래 순서대로 되는지 표시합니다." : answersRequest ? "개발자가 무엇을 고쳐 달라고 했는지 읽습니다." : "이번에 볼 문서를 열어 읽습니다.", check, "필수", "need", answersRequest ? null : tipBox), item));
+		panel.appendChild(foldable("check", function () { return checkState(warnings, primaryFiles.length); }, stepBlock(++number, "확인하기", item ? "코드를 내 PC에 받아 실행하고, 아래 순서대로 되는지 표시합니다." : answersRequest ? "개발자가 무엇을 고쳐 달라고 했는지 읽습니다." : "이번에 볼 문서를 열어 읽습니다.", check, "필수", "need", answersRequest ? null : tipBox), item || earlierShown));
 		// 답하기: 안 해도 기본안대로 진행되는 선택이다. 결정 필요 사항이 하나도 없으면 블록을 그리지 않는다
 		var heldCount = 0;
 		var hasItems = !decisions || decisions.primary.concat(decisions.others).some(function (one) { return one.items.some(function (item) { return !isKeyRule(item); }); });

@@ -323,6 +323,52 @@ public class SmRunService extends BaseObject {
 		return text.toString();
 	}
 
+	/**
+	 * <pre>
+	 * 이 요청의 모든 실행에서, 사람이 문서를 고치는 결정과 함께 정한 것을 오래된 것부터 한 줄씩 모읍니다.
+	 * 명세에 들어가면 요청서에 적힌 것과 구분되지 않으므로 화면이 따로 보여 줍니다.
+	 * 줄마다 {executionId, text, question(답일 때만), approver, at}입니다.
+	 * </pre>
+	 */
+	public List<Map<String, Object>> decidedItems(String requestId) {
+		List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+		Set<?> fixDecisions = ((Map<?, ?>) this.settings.fixGuide().get("decisions")).keySet();
+		List<Map<String, Object>> runs = this.store.list("selectRunList", SmStore.params("requestId", requestId));
+		for (int i = runs.size() - 1; i >= 0; i--) {
+			String executionId = SmContent.text(runs.get(i).get("executionId"));
+			try {
+				WorkFlowExecution execution = this.executionService.find(executionId);
+				for (Map<String, Object> item : decidedItems(execution.context().get(Constants.WorkFlow.Context.DECISIONS), fixDecisions)) {
+					item.put("executionId", executionId);
+					items.add(item);
+				}
+			} catch (RuntimeException e) {
+				// 지난 실행 기록 하나를 읽지 못해도 나머지는 보여 줍니다
+				this.warn("실행에서 정한 것을 읽지 못했습니다(" + executionId + "): " + e.getMessage());
+			}
+		}
+		return items;
+	}
+
+	/** 실행 하나의 결정 기록에서 문서를 고치는 결정(fixDecisions)의 의견을 한 줄씩 나눕니다. */
+	static List<Map<String, Object>> decidedItems(Object decisions, Set<?> fixDecisions) {
+		List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+		if (decisions instanceof List<?> list) {
+			for (Object item : list) {
+				if (!(item instanceof Map<?, ?> one) || !fixDecisions.contains(one.get("decision"))) {
+					continue;
+				}
+				for (Map<String, String> line : DecidedItems.of(SmContent.text(one.get("comment")))) {
+					Map<String, Object> row = new LinkedHashMap<String, Object>(line);
+					row.put("approver", SmContent.text(one.get("approver")));
+					row.put("at", SmContent.text(one.get("at")));
+					items.add(row);
+				}
+			}
+		}
+		return items;
+	}
+
 	/** 문서의 기준 사본 폴더 이름입니다. 01.customer_requirement.json → 01.customer_requirement.basis */
 	static String basisFolderName(String documentName) {
 		int dot = documentName.lastIndexOf('.');

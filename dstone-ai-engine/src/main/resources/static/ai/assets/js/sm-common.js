@@ -456,8 +456,31 @@ var DstoneSm = (function () {
 			button("다음", function () { go(page + 1); }, "plain", page >= pages)]);
 	}
 
+	/**
+	 * 사람이 문서를 고치며 정한 것의 목록(서버 /decided). 한 줄에 하나씩, 누가 언제 정했는지와 함께 보인다.
+	 * 질문에 답한 것은 문서의 질문을 보고 고른 것이라 접어 둔다.
+	 * action: {label, run(줄)}이면 줄마다 단추를 단다
+	 */
+	function decidedList(title, help, items, action) {
+		var opinions = items.filter(function (one) { return !one.question; });
+		var answers = items.filter(function (one) { return one.question; });
+		return el("div", { "class": "sm-warn" }, [
+			el("strong", { text: title + (opinions.length ? " " + opinions.length + "건" : "") }),
+			el("p", { "class": "sm-muted", text: help }),
+			opinions.length ? el("ul", { "class": "sm-check-list" }, opinions.map(function (one) {
+				return el("li", {}, [el("span", { "class": "sm-pre", text: one.text }),
+					el("span", { "class": "sm-muted", text: " · " + (one.approver || "-") + " · " + time(one.at) + (one.advised ? " · 도우미가 권함" : "") }),
+					action ? el("span", { "class": "sm-check-actions" }, [button(action.label, function () { action.run(one); }, "link")]) : null]);
+			})) : null,
+			answers.length ? el("details", { "class": "sm-review-more" }, [el("summary", { text: "질문에 답한 것 " + answers.length + "건" }),
+				el("ul", { "class": "sm-check-list" }, answers.map(function (one) {
+					return el("li", {}, [el("span", { "class": "sm-pre", text: one.question + "\n→ " + one.text })]);
+				}))]) : null]);
+	}
+
 	return {
 		guide: guide,
+		decidedList: decidedList,
 		foldable: foldable,
 		pager: pager,
 		api: api,

@@ -324,6 +324,16 @@ public class SmController extends BaseObject {
 		return this.assistService.decisionDefaults(requestId, executionId, this.user(servletRequest));
 	}
 
+	/** 승인에서 문서를 고치며 정한 것(요청서에는 없는 것)의 목록. 실행 정보라 전산 쪽 사람만 읽습니다 */
+	@GetMapping("/requests/{requestId}/decided")
+	public Map<String, Object> decided(@PathVariable String requestId, HttpServletRequest servletRequest) {
+		SmUser user = this.user(servletRequest);
+		if (Boolean.TRUE.equals(this.requestService.view(requestId, user).get("requester")) && !user.admin()) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "이 목록을 볼 권한이 없습니다.");
+		}
+		return answer("items", this.assistService.markAdvised(requestId, this.runService.decidedItems(requestId)));
+	}
+
 	/* ============================== 도우미 ============================== */
 
 	/** 현업요청 검토 화면의 도우미 대화. 읽기만 하고 도우미를 부르지 않습니다 */

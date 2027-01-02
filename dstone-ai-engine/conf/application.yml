@@ -612,7 +612,8 @@ dstone:
             plan-check-sources-spec: 02.current-code.md
             # plan-check-examples-{단계}를 적은 단계는, 그 문서의 예시를 볼 문서대로 하나씩 해 본다. 찾은 것은 plan-check-decision-{단계}로 고친다
             plan-check-document-design: "03-1.design.json, 03-2.taskitems.json"
-            plan-check-examples-design: 01.customer_requirement.md
+            # 원본(JSON)을 준다. 사람용 문서의 표는 줄바꿈을 <br>로 바꿔 그려, 예시의 값이 달라 보인다
+            plan-check-examples-design: 01.customer_requirement.json
             plan-check-decision-design: 설계 수정
             # 개발 결과의 [점검 요청]은 바뀐 코드를 따라가 본다. 실행 정의의 검토 step을 그대로 쓴다(앞은 입력을 모으는 TOOL, 마지막은 AGENT. 실행의 값은 바꾸지 않는다).
             # 찾은 것은 code-check-decision-{단계}로 고친다. 이 결정이 없는 승인이나 검토할 아이템이 없을 때는 도우미가 점검한다

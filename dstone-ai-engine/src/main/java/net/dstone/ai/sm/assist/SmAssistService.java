@@ -9,6 +9,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -935,7 +936,7 @@ public class SmAssistService extends BaseObject {
 	static String nextStep(Map<String, Object> request) {
 		Object status = request == null ? null : request.get("status");
 		if (SmStatus.REVIEW.equals(status)) {
-			return "**지금 하실 일**: 현업에게 꼭 물을 것이 없으면 [현업에 확정 요청]을 눌러 주세요.";
+			return "**지금 하실 일**: 왼쪽에 '요청서에 없던 결정'이 보이면 먼저 읽어 주세요. 현업에게 물을 것이 없으면 [현업에 확정 요청]을 눌러 주세요.";
 		}
 		return SmStatus.CONFIRMED.equals(status) ? "**지금 하실 일**: 설계자와 개발자를 고르고 [설계 시작]을 눌러 주세요." : "";
 	}
@@ -956,6 +957,7 @@ public class SmAssistService extends BaseObject {
 	 * <pre>
 	 * 점검 결과를 사람에게 하는 말로 만듭니다.
 	 * 실행 화면은 찾은 것을 따로 보이므로 몇 가지인지와 할 일만 적습니다. 현업요청 검토 화면은 찾은 것도 적습니다(listed).
+	 * 찾지 못했다는 말이 통과로 읽히지 않게, 무엇을 확인했고 무엇은 확인하지 않았는지를 늘 함께 적습니다.
 	 * </pre>
 	 */
 	static String checkReply(List<Map<String, Object>> issues, boolean listed, String guide, PlanCheck.Found found) {
@@ -963,7 +965,7 @@ public class SmAssistService extends BaseObject {
 		if (issues.isEmpty()) {
 			// 확인하지 못한 것까지 "찾지 못했다"고 하면 문제가 없다는 말로 읽힌다
 			if (!found.checked.isEmpty()) {
-				reply.append(String.join(", ", found.checked)).append("을 찾지 못했습니다.\n");
+				reply.append(String.join(", ", found.checked)).append("을 찾지 못했습니다. 통과했다는 뜻은 아닙니다.\n");
 			}
 			if (!guide.isEmpty()) {
 				reply.append("\n").append(guide).append("\n");
@@ -978,13 +980,14 @@ public class SmAssistService extends BaseObject {
 			}
 			reply.append("\n").append(guide).append("\n");
 		}
+		if (!found.works.isEmpty()) {
+			reply.append("\n**확인한 것**: ").append(found.made ? "요구 명세의 예시 " : "지금 할 수 있는 일 ").append(found.works.size())
+				.append(found.made ? "가지를 설계대로 하나씩 해 보았습니다.\n" : "가지를 바뀐 뒤에도 되는지 따라가 보았습니다.\n");
+		}
 		if (!found.missed.isEmpty()) {
 			reply.append("\n**확인하지 못한 것**: ").append(String.join(", ", found.missed)).append("\n");
 		}
-		if (!found.works.isEmpty()) {
-			reply.append(found.made ? "\n요구 명세의 예시 " : "\n지금 할 수 있는 일 ").append(found.works.size())
-				.append(found.made ? "가지를 설계대로 하나씩 해 보았습니다.\n" : "가지를 바뀐 뒤에도 되는지 따라가 보았습니다.\n");
-		}
+		reply.append("\n**확인하지 않은 것**: ").append(found.made ? "예시에 없는 동작, 실제로 실행한 결과" : "요청서에 없이 정한 것이 요청한 사람의 뜻과 맞는지").append("\n");
 		return reply.toString().trim();
 	}
 
@@ -1836,6 +1839,30 @@ public class SmAssistService extends BaseObject {
 	}
 
 	/** 화면에 보낼 대화. 저장 형식(detailJson, docHash)은 풀어서 보냅니다 */
+	/** 정한 것 가운데 도우미가 권한 글을 그대로 보낸 줄에 advised를 적습니다. 글이 한 자라도 다르면 사람이 고친 것으로 봅니다. */
+	public List<Map<String, Object>> markAdvised(String requestId, List<Map<String, Object>> items) {
+		List<Map<String, Object>> messages = new ArrayList<Map<String, Object>>(this.messages(requestId, true));
+		messages.addAll(this.messages(requestId, false));
+		markAdvised(items, messages);
+		return items;
+	}
+
+	static void markAdvised(List<Map<String, Object>> items, List<Map<String, Object>> messages) {
+		Set<String> advised = new HashSet<String>();
+		for (Map<String, Object> message : messages) {
+			if (message.get("detail") instanceof Map<?, ?> detail && detail.get("opinion") instanceof Map<?, ?> opinion) {
+				for (String line : SmContent.text(opinion.get("text")).split("\r?\n")) {
+					advised.add(line.trim().replaceFirst("^-\\s+", ""));
+				}
+			}
+		}
+		for (Map<String, Object> item : items) {
+			if (advised.contains(item.get("text"))) {
+				item.put("advised", Boolean.TRUE);
+			}
+		}
+	}
+
 	private List<Map<String, Object>> messages(String requestId, boolean request) {
 		List<Map<String, Object>> messages = conversationOf(this.store.list("selectAssistMessageList", SmStore.params("requestId", requestId)), request);
 		for (Map<String, Object> message : messages) {

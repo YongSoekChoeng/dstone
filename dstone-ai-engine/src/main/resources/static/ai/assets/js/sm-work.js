@@ -24,10 +24,10 @@
 			"업무를 아는 사람이 정해야 할 것은 '현업에게 질문'에서 보내고 답을 기다립니다."], "'선택' 표시가 붙은 기능은 필요할 때만 쓰시면 됩니다."],
 		design: [["목록에서 '처리 필요' 표시가 있는 요청 번호를 눌러 주세요.",
 			"[결정하러 가기]를 눌러 실행 화면으로 갑니다.",
-			"실행 화면에서 문서를 확인하고 결정을 골라 보냅니다."], "실행 중인 요청은 끝날 때까지 기다리면 화면이 저절로 바뀝니다. 도우미는 필요할 때만 쓰시면 됩니다."],
+			"실행 화면에서 문서를 확인하고 결정을 골라 보냅니다."], "실행 중인 요청은 끝날 때까지 기다리면 화면이 저절로 바뀝니다. 결정하기 전에 도우미에게 한 번 점검을 맡기세요."],
 		dev: [["목록에서 '처리 필요' 표시가 있는 요청 번호를 눌러 주세요.",
 			"[결정하러 가기]를 눌러 실행 화면으로 갑니다.",
-			"개발 아이템이 하나 끝날 때마다 실행 화면에서 코드를 받아 내 PC에서 확인하고, 다음으로 넘어가거나 의견을 적어 고치게 합니다."], "개발 결과 파일은 실행 화면의 '개발 결과 받기'에서 내 PC로 받고, 직접 고친 파일도 거기서 올립니다. 도우미는 필요할 때만 쓰시면 됩니다."]
+			"개발 아이템이 하나 끝날 때마다 실행 화면에서 코드를 받아 내 PC에서 확인하고, 다음으로 넘어가거나 의견을 적어 고치게 합니다."], "개발 결과 파일은 실행 화면의 '개발 결과 받기'에서 내 PC로 받고, 직접 고친 파일도 거기서 올립니다. 결정하기 전에 도우미에게 한 번 점검을 맡기세요."]
 	};
 	var RUN_STATUS = { QUEUED: "대기 중", RUNNING: "실행 중", WAITING_APPROVAL: "승인 대기", PAUSED: "일시정지", DONE: "완료", FAILED: "실패",
 		CANCELLED: "종료", UNKNOWN: "확인할 수 없음" };
@@ -549,29 +549,18 @@
 		}
 
 		var helping = scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT", "CONFIRMED"].indexOf(request.status) >= 0;
+		var decidedBox = el("div", {});
 		// 도우미는 다른 화면과 같이 오른쪽에 둔다
-		Sm.fill(detailBox, helping ? [head, el("div", { "class": "sm-review-split" }, [el("div", {}, [columns, questions.node]), el("div", { "class": "sm-review-side" }, [helperBox])])]
+		Sm.fill(detailBox, helping ? [head, el("div", { "class": "sm-review-split" }, [el("div", {}, [decidedBox, columns, questions.node]), el("div", { "class": "sm-review-side" }, [helperBox])])]
 			: [head, columns, questions.node]);
 		if (helping) {
+			showDecided(requestId, decidedBox, question ? function (one) { askAboutDecided(one); } : null);
 			// 지금 요청 내용으로 분석하기 전에는 도우미 점검보다 [검토용 분석 시작]이 먼저다. 분석이 점검까지 한다
 			var canAnalyze = !waiting && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT"].indexOf(request.status) >= 0;   // [검토용 분석 시작]이 보이는 때와 같다
 			var first = !canAnalyze || view.analysis === "CURRENT" ? null : busy
 				? "검토용 분석이 도는 중입니다. 분석이 점검까지 합니다."
 				: "먼저 위의 [" + (view.analysis === "NONE" ? "검토용 분석 시작" : "다시 분석") + "]을 눌러 주세요. 분석이 점검까지 하고, 현업에게 보낼 질문도 함께 모아 드립니다.";
-			var onQuestion = question ? function (text) {
-				var box = detailBox.querySelector("textarea[aria-label='질문']");
-				if (!box || box.disabled) {
-					Sm.toast("지금은 질문을 넣을 수 없습니다. 실행이 끝난 뒤에 다시 눌러 주세요.");
-					return;
-				}
-				questions.fold.set(false);
-				box.value = box.value ? box.value + "\n" + text : text;
-				box.scrollIntoView({ behavior: "smooth", block: "center" });
-				box.focus();
-				box.classList.add("sm-flash-input");
-				setTimeout(function () { box.classList.remove("sm-flash-input"); }, 1600);
-				Sm.toast("질문 칸에 넣었습니다. 확인한 뒤 [질문 보내기]를 눌러 주세요.");
-			} : null;
+			var onQuestion = question ? intoQuestion : null;
 			startHelper(requestId, first, onQuestion, drawTodo, drawTodo ? function (decision, text) {
 				fixWithCheck(requestId, run, { decision: decision, text: text });
 				return false;
@@ -580,6 +569,40 @@
 		if (isActive(run)) {
 			watch(requestId, run.status);
 		}
+
+		/** 질문 칸에 글을 이어 넣는다. 보내는 것은 사람이다 */
+		function intoQuestion(text) {
+			var box = detailBox.querySelector("textarea[aria-label='질문']");
+			if (!box || box.disabled) {
+				Sm.toast("지금은 질문을 넣을 수 없습니다. 실행이 끝난 뒤에 다시 눌러 주세요.");
+				return;
+			}
+			questions.fold.set(false);
+			box.value = box.value ? box.value + "\n" + text : text;
+			box.scrollIntoView({ behavior: "smooth", block: "center" });
+			box.focus();
+			box.classList.add("sm-flash-input");
+			setTimeout(function () { box.classList.remove("sm-flash-input"); }, 1600);
+			Sm.toast("질문 칸에 넣었습니다. 확인한 뒤 [질문 보내기]를 눌러 주세요.");
+		}
+
+		function askAboutDecided(one) {
+			intoQuestion("요청서에는 없지만 다음과 같이 하려고 합니다. 괜찮으신가요?\n" + one.text);
+		}
+	}
+
+	/** 분석 문서를 고치며 정한 것. 요청한 사람은 모를 수 있어 확정을 요청하기 전에 보인다 */
+	function showDecided(requestId, target, ask) {
+		Sm.api("GET", Sm.requestPath(requestId, "/decided")).then(function (result) {
+			if (selected === requestId && (result.items || []).length) {
+				Sm.fill(target, el("div", { "class": "ai-panel" }, [Sm.decidedList("요청서에 없던 결정", "분석 문서를 고치며 정한 것이라 요구 명세에 들어 있습니다. 요청한 사람은 아직 모를 수 있으니, 애매하면 현업에게 물어보세요.",
+					result.items, ask ? { label: "현업에게 묻기", run: ask } : null)]));
+			}
+		}).catch(function () {
+			if (selected === requestId) {
+				Sm.fill(target, el("div", { "class": "sm-note", text: "요청서에 없던 결정을 읽지 못했습니다. 화면을 새로 고쳐 주세요." }));
+			}
+		});
 	}
 
 	/* ---------- 도우미 ---------- */
