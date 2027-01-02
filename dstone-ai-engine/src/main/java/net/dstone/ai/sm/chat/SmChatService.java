@@ -68,6 +68,8 @@ public class SmChatService extends BaseObject {
 	private AgentExecutor agentExecutor;
 	@Autowired
 	private KnowledgeDocTool knowledgeDocTool;
+	@Autowired
+	private SmScreenSources screenSources;
 
 	/**
 	 * 작성자의 말과 첨부를 Agent에 넘기고, 답과 초안 변경분을 저장합니다.
@@ -119,6 +121,8 @@ public class SmChatService extends BaseObject {
 			input.put("attachments", files);
 			input.put("previous_attachments", this.earlierAttachments(requestId, attachmentIds));
 			input.put("documents", this.relatedDocuments(projectId, message));
+			List<Map<String, Object>> screens = this.currentScreens(projectId, request, itemId, message);
+			input.put("current_screens", screens);
 
 			Map<?, ?> answer = (Map<?, ?>) this.agentExecutor.callWithMedia(this.agent(this.settings.interviewAgent()), ApiKeyAuthFilter.CONSOLE_CALLER, input, images);
 
@@ -128,7 +132,7 @@ public class SmChatService extends BaseObject {
 			// 바뀐 화면 모습은 반영하기 전의 내용과 견줘 새로 그린 것만 말풍선에 보인다
 			String reply = SmContent.withDrawing(SmContent.spoken(SmContent.text(answer.get("reply")).trim()),
 				this.requestService.contentOf(this.requestService.requireEditable(requestId, user)), answer.get("changes"));
-			List<String> changed = this.applyChanges(requestId, user, answer.get("changes"));
+			List<String> changed = this.applyChanges(requestId, user, answer.get("changes"), answer.get("basis"), screens);
 			this.saveDescriptions(requestId, attachmentIds, answer.get("attachments"));
 
 			List<Object> choices = new ArrayList<Object>();
@@ -188,6 +192,14 @@ public class SmChatService extends BaseObject {
 			files.add(file);
 		}
 		return files;
+	}
+
+	/** 앞에서 그림의 바탕으로 삼은 화면과, 이번 말과 가까운 지금 화면의 소스. 대상 화면을 들었으면 함께 찾습니다. */
+	private List<Map<String, Object>> currentScreens(String projectId, Map<String, Object> request, String itemId, String message) {
+		Map<String, Object> item = SmContent.find(this.requestService.contentOf(request), itemId);
+		Map<String, Object> target = item == null ? null : SmContent.field(item, "target");
+		String query = message.length() < MIN_SEARCH_CHARS ? "" : ((target == null ? "" : SmContent.text(target.get("text")) + "\n") + message).strip();
+		return this.screenSources.find(projectId, item == null ? List.of() : SmContent.screens(item), query);
 	}
 
 	/**
@@ -258,11 +270,12 @@ public class SmChatService extends BaseObject {
 	}
 
 	/** 답을 만드는 사이에 작성자가 직접 고쳤을 수 있어, 최신 내용을 다시 읽어 변경분만 얹습니다. */
-	private List<String> applyChanges(String requestId, SmUser user, Object changes) {
+	private List<String> applyChanges(String requestId, SmUser user, Object changes, Object basis, List<Map<String, Object>> screens) {
 		for (int attempt = 0; attempt < 3; attempt++) {
 			Map<String, Object> latest = this.requestService.requireEditable(requestId, user);
 			Map<String, Object> content = this.requestService.contentOf(latest);
 			List<String> changed = SmContent.apply(content, changes);
+			SmContent.rememberScreens(content, changed, basis, screens);
 			if (changed.isEmpty()) {
 				return changed;
 			}

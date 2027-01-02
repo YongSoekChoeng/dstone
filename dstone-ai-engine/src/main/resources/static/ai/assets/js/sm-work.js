@@ -560,7 +560,8 @@
 			DstoneSmScreen.plan(requestId).then(function (plan) {
 				if (selected === requestId && plan) {
 					Sm.fill(planBox, DstoneSmScreen.panels(plan, "현업에게도 그대로 보입니다. 이상한 것만 물어보세요.",
-						question ? { label: "현업에게 묻기", run: function (text) { askAboutDecided({ text: text }); } } : null));
+						question ? { label: "현업에게 묻기", run: function (text) { askAboutDecided({ text: text }); },
+							pick: function (where) { intoQuestion(where + ": "); } } : null));
 				}
 			}).catch(function () {
 				if (selected === requestId) {

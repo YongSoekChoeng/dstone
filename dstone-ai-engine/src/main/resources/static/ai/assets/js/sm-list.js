@@ -246,11 +246,13 @@
 		var confirming = view.requester && request.status === "CONFIRM_WAIT";
 		dialog.body.parentNode.classList.toggle("sm-modal-wide", !!plan);
 		if (plan) {
-			parts.push(DstoneSmScreen.panels(plan, "생각과 다른 것만 알려 주세요.", confirming ? { label: "다르게 해 주세요", run: function (what) {
-				note.value = (note.value ? note.value + "\n" : "") + "\"" + what.replace(/\n/g, " ") + "\" → 이렇게 바꿔 주세요: ";
+			var write = function (what) {
+				note.value = (note.value ? note.value + "\n" : "") + what + " → 이렇게 바꿔 주세요: ";
 				note.scrollIntoView({ behavior: "smooth", block: "center" });
 				note.focus();
-			} } : null));
+			};
+			parts.push(DstoneSmScreen.panels(plan, "생각과 다른 것만 알려 주세요.", confirming ? { label: "다르게 해 주세요",
+				run: function (what) { write("\"" + what.replace(/\n/g, " ") + "\""); }, pick: write } : null));
 		}
 		var requestText = el("div", { "class": "sm-field sm-scroll" }, Sm.markdown(request.status === "DRAFT" ? text : withoutProject(text)));
 		parts.push(plan ? el("details", {}, [el("summary", { text: "내가 쓴 요청서 보기" }), requestText]) : requestText);

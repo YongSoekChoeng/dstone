@@ -1017,9 +1017,11 @@ document.addEventListener("DOMContentLoaded", function () {
 		}
 		return foldList("views", "sm-plan", views.length > LONG_LIST, [
 			el("summary", { "class": "sm-plan-title", text: "화면에 이렇게 보입니다 " + views.length + "개" }),
-			el("p", { "class": "sm-muted", text: "원하는 모습과 다르면 [다르게 적기]를 눌러 어떻게 보여야 하는지 적어 주세요." }),
+			el("p", { "class": "sm-muted", text: "원하는 모습과 다르면 그림에서 그곳을 누르거나 [다르게 적기]를 눌러 어떻게 보여야 하는지 적어 주세요." }),
 			el("ol", {}, views.map(function (one) {
-				return el("li", {}, [el("b", { text: one.when }), el("div", { text: one.then }), DstoneSmScreen.draw(one.view, buttonsOf(one.screen)),
+				return el("li", {}, [el("b", { text: one.when }), el("div", { text: one.then }), DstoneSmScreen.draw(one.view, buttonsOf(one.screen), { pick: editable ? function (where) {
+						addToComment(one.id + " " + where + "\n  " + CHANGE_TO + " ", true);
+					} : null }),
 					editable ? button("다르게 적기", function () { addToComment(one.id + "(" + one.when + ") 화면에 보이는 모습\n  " + CHANGE_TO + " ", true); }, "link") : null]);
 			}))]);
 	}

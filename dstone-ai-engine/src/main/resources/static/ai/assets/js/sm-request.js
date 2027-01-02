@@ -469,15 +469,66 @@
 		Helper.follow(app.querySelector(".sm-log"));
 		var changed = app.querySelector(".sm-flash");
 		var fields = app.querySelector(".sm-fields");
-		// 바뀐 칸이 보이지 않을 때만 그 칸으로 옮긴다.
+		// 그림이 바뀌었으면 그림으로, 아니면 바뀐 칸이 보이지 않을 때만 그 칸으로 옮긴다.
+		if (state.changed.indexOf(item().id + ".desired") >= 0 && toDrawing()) {
+			return;
+		}
 		if (changed && changed.offsetTop + changed.offsetHeight > fields.clientHeight) {
 			fields.scrollTop = changed.offsetTop - 8;
 		}
 	}
 
+	/** 그림에서 누른 곳을 도우미에게 할 말에 채운다 */
+	function pickOptions(one) {
+		return { news: one.news, pick: state.busy ? null : function (where) {
+			var typed = messageInput ? messageInput.value.trim() : "";
+			askHelper((typed ? typed + "\n" : "") + where + ": ");
+		} };
+	}
+
+	/**
+	 * 지금 요청서에 있는 그림과 같은 그림이 든 말이면 그림 자리에 [그림 보기]를 둔다. 대화 창은 좁아 표가 잘린다.
+	 * 그 뒤에 고쳐진 옛 그림은 글로 둔다
+	 */
+	function drawnMessage(message) {
+		for (var i = 0; i < view.content.items.length; i++) {
+			var desired = view.content.items[i].fields.desired;
+			var drawing = desired ? DstoneSmScreen.drawingOf(desired.text) : "";
+			var at = drawing ? message.body.indexOf(drawing) : -1;
+			if (at >= 0) {
+				return [el("div", { text: message.body.slice(0, at).trim() }), button("그림 보기", showDrawing.bind(null, i), "plain"),
+					el("div", { text: message.body.slice(at + drawing.length).trim() })];
+			}
+		}
+		return null;
+	}
+
+	function showDrawing(index) {
+		if (!state.busy) {
+			state.current = index;
+			state.tab = "draft";
+			render();
+		}
+		toDrawing();
+	}
+
+	/** 요청서를 그림이 있는 곳으로 옮긴다 */
+	function toDrawing() {
+		var fields = app.querySelector(".sm-fields");
+		var drawing = fields && fields.querySelector(".sm-draw");
+		if (drawing) {
+			fields.scrollTop += drawing.closest(".sm-field").getBoundingClientRect().top - fields.getBoundingClientRect().top - 8;
+		}
+		return !!drawing;
+	}
+
 	function chatPanel() {
 		var log = el("div", { "class": "sm-log", "aria-live": "polite" }, Helper.conversation(view.messages, { open: openTurns, node: function (message) {
-			return message.role === "user" ? Helper.mine(message.body) : el("div", { "class": "sm-msg", text: message.body });
+			if (message.role === "user") {
+				return Helper.mine(message.body);
+			}
+			var drawn = drawnMessage(message);
+			return el("div", drawn ? { "class": "sm-msg sm-msg-drawn" } : { "class": "sm-msg", text: message.body }, drawn || []);
 		} }));
 		var last = view.messages[view.messages.length - 1];
 		var waiting = !!state.busy;
@@ -529,7 +580,8 @@
 	function box(label, tag, bodyText, actions, flash) {
 		return el("div", { "class": "sm-field" + (flash ? " sm-flash" : "") }, [
 			el("div", { "class": "sm-field-head" }, [el("span", { text: label }), tag]),
-			el("div", { "class": bodyText ? "sm-pre" : "sm-empty", text: bodyText || "아직 작성하지 않았습니다" }),
+			bodyText && typeof bodyText !== "string" ? el("div", {}, bodyText)
+				: el("div", { "class": bodyText ? "sm-pre" : "sm-empty", text: bodyText || "아직 작성하지 않았습니다" }),
 			actions ? el("div", { "class": "sm-actions" }, actions) : null]);
 	}
 
@@ -583,7 +635,11 @@
 				}
 			});
 		}, "link", !!state.busy));
-		node = box(label, tag, value && value.text, actions, state.changed.indexOf(one.id + "." + key) >= 0);
+		var drawn = value && key === "desired" ? DstoneSmScreen.inText(value.text, DstoneSmScreen.drawingOf(value.text), pickOptions(one)) : null;
+		if (drawn) {
+			drawn.push(el("p", { "class": "sm-muted", text: "고칠 곳이 있으면 그림에서 그곳을 눌러 도우미에게 말해 주세요." }));
+		}
+		node = box(label, tag, drawn || value && value.text, actions, state.changed.indexOf(one.id + "." + key) >= 0);
 		if (value && value.suggestion) {
 			node.appendChild(el("div", { "class": "sm-warn" }, [
 				el("div", { "class": "sm-muted", text: "도우미의 수정 제안" }), el("div", { "class": "sm-pre", text: value.suggestion }),

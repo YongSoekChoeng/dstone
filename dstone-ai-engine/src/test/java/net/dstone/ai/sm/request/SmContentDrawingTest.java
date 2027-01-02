@@ -21,6 +21,24 @@ class SmContentDrawingTest {
 	private final Map<String, Object> content = SmContent.create(SmContent.TALK);
 
 	@Test
+	void 바탕으로_삼은_화면과_그_화면에_없던_이름을_적어_두고_화면이_보낸_값은_쓰지_않는다() {
+		List<String> changed = SmContent.apply(this.content, this.desired("add", "바꾼다.\n\n[목록]\n이름 | 취소\n가 | [되돌리기]"));
+		SmContent.rememberScreens(this.content, changed, List.of("a.jsp", "없는.jsp"), List.of(Map.of("path", "a.jsp", "content", "<h1>목록</h1> 이름, 취소일자"), Map.of("path", "b.jsp", "content", "되돌리기")));
+		Map<String, Object> item = SmContent.items(this.content).get(0);
+		assertThat(SmContent.screens(item)).containsExactly("a.jsp");
+		assertThat(item.get("news")).isEqualTo(List.of("취소", "가", "되돌리기"));
+
+		Map<String, Object> sent = new LinkedHashMap<String, Object>(item);
+		sent.put("screens", List.of("/etc/passwd"));
+		Map<String, Object> saved = SmContent.normalize(Map.of("items", List.of(sent)), this.content);
+		assertThat(SmContent.screens(SmContent.items(saved).get(0))).containsExactly("a.jsp");
+
+		// 바탕이 없는 그림으로 바꾸면 지난 표시는 지운다
+		SmContent.rememberScreens(this.content, changed, List.of(), List.of());
+		assertThat(SmContent.screens(item)).isEmpty();
+	}
+
+	@Test
 	void 새로_그린_모습은_말풍선에_보이고_확인_필요로_남는다() {
 		List<Object> changes = this.desired("add", FIRST);
 		assertThat(SmContent.withDrawing("그려 보았습니다.", this.content, changes)).isEqualTo("그려 보았습니다.\n\n[목록 화면]\n이름  합계\n가    10");

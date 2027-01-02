@@ -17,10 +17,11 @@ import net.dstone.common.utils.StringUtil;
  *   seq: 지금까지 만든 항목 번호,
  *   items: [ { id: "R-01", name, mode: "talk"|"free", free: "자유 작성 원문",
  *              fields: { purpose: {text, status: "confirmed"|"assumed", source: "user"|"ai", suggestion} },
- *              extra: [ {label, text} ] } ]
+ *              extra: [ {label, text} ],
+ *              screens: [그림의 바탕으로 삼은 지금 화면의 경로], news: [그림에 있고 그 화면에는 없는 이름] } ]
  * }
  *
- * 화면에서 온 값은 normalize()를 거쳐 이 모양만 남깁니다.
+ * 화면에서 온 값은 normalize()를 거쳐 이 모양만 남깁니다. screens와 news는 서버만 적고 화면이 보낸 값은 쓰지 않습니다.
  * </pre>
  */
 public final class SmContent {
@@ -45,6 +46,9 @@ public final class SmContent {
 	public static final String ASSUMED = "assumed";
 	public static final String BY_USER = "user";
 	public static final String BY_AI = "ai";
+
+	private static final String SCREENS = "screens";
+	private static final String NEWS = "news";
 
 	private static final int MAX_ITEMS = 30;
 	private static final int MAX_EXTRA = 20;
@@ -111,6 +115,69 @@ public final class SmContent {
 			}
 		}
 		return shown.toString().strip();
+	}
+
+	/** 그림의 바탕으로 삼은 지금 화면의 경로 */
+	public static List<String> screens(Map<String, Object> item) {
+		List<String> paths = new ArrayList<String>();
+		if (item.get(SCREENS) instanceof List<?> list) {
+			for (Object one : list) {
+				paths.add(text(one));
+			}
+		}
+		return paths;
+	}
+
+	/**
+	 * <pre>
+	 * 새로 그린 항목에, 바탕으로 삼은 화면과 그 화면에 없던 이름을 적어 둡니다.
+	 * 다음 말에도 같은 화면을 보고, 그림에서 새로 생긴 것을 표시하는 데 씁니다.
+	 * 무엇이 새것인지는 AI에게 묻지 않고 소스에 그 이름이 있는지로 가립니다.
+	 * </pre>
+	 *
+	 * @param changed apply()가 돌려준 바뀐 칸
+	 * @param basis   AI가 바탕으로 삼았다고 답한 화면의 경로
+	 * @param found   AI에게 넘긴 화면 {path, content}
+	 */
+	public static void rememberScreens(Map<String, Object> content, List<String> changed, Object basis, List<Map<String, Object>> found) {
+		List<String> paths = new ArrayList<String>();
+		StringBuilder source = new StringBuilder();
+		for (Map<String, Object> screen : found) {
+			if (basis instanceof List<?> list && list.contains(screen.get("path"))) {
+				paths.add(text(screen.get("path")));
+				source.append(text(screen.get("content"))).append('\n');
+			}
+		}
+		for (Map<String, Object> item : items(content)) {
+			Map<String, Object> desired = field(item, "desired");
+			if (!changed.contains(item.get("id") + ".desired") || desired == null) {
+				continue;
+			}
+			String drawing = drawing(text(desired.get(desired.get("suggestion") == null ? "text" : "suggestion")));
+			if (drawing.isEmpty() || paths.isEmpty()) {
+				item.remove(SCREENS);
+				item.remove(NEWS);
+				continue;
+			}
+			item.put(SCREENS, paths);
+			item.put(NEWS, missingNames(drawing, source.toString()));
+		}
+	}
+
+	/** 그림의 칸과 단추 가운데 소스에 없는 이름. 예시 값도 섞이지만 화면은 칸과 단추의 이름에만 견줍니다. */
+	private static List<String> missingNames(String drawing, String source) {
+		List<String> names = new ArrayList<String>();
+		for (String part : drawing.split("[\\[\\]|\\r\\n]|\\s/\\s|\\s{2,}")) {
+			String name = part.trim().replaceAll("\\s*:$", "");
+			if (name.isEmpty() || name.length() > 40 || names.contains(name)) {
+				continue;
+			}
+			// '취소'가 '취소일자' 안에 있다고 있는 이름으로 보지 않습니다
+			if (!Pattern.compile("(?<![가-힣A-Za-z0-9])" + Pattern.quote(name) + "(?![가-힣A-Za-z0-9])").matcher(source).find()) {
+				names.add(name);
+			}
+		}
+		return names;
 	}
 
 	/** 빈칸과 줄바꿈만 다르면 같은 글로 봅니다. */
@@ -289,6 +356,12 @@ public final class SmContent {
 				}
 			}
 			item.put("extra", extra);
+			Map<String, Object> saved = find(current, id);
+			for (String key : List.of(SCREENS, NEWS)) {
+				if (saved != null && saved.get(key) != null) {
+					item.put(key, saved.get(key));
+				}
+			}
 			items.add(item);
 		}
 		content.put("seq", Integer.valueOf(seq));

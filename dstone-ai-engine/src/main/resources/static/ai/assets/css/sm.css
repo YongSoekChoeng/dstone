@@ -523,6 +523,14 @@
 .sm-draw-button { background: var(--cs-surface-3); font-size: 12.5px; font-weight: 600; }
 .sm-draw-input { min-width: 96px; color: var(--cs-text-2); }
 .sm-draw-table td > span + .sm-draw-button { margin-left: 8px; }
+.sm-draw-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+/* 지금 화면에 없던 이름 */
+.sm-draw-new { border-radius: var(--cs-radius-sm); outline: 2px solid #d97706; outline-offset: 2px; }
+.sm-draw-legend .sm-draw-new { margin: 0 6px 0 2px; }
+/* 눌러서 고칠 곳으로 고를 수 있는 이름 */
+.sm-draw-pick { cursor: pointer; }
+.sm-draw-pick:hover, .sm-draw-pick:focus-visible { background: var(--cs-surface-3); text-decoration: underline; }
+.sm-msg-drawn { display: grid; gap: 8px; justify-items: start; }
 .sm-make { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 20px; padding: 18px 0; border-top: 1px solid var(--cs-border); }
 h3 + .sm-make { padding-top: 4px; border-top: 0; }
 .sm-make > * { min-width: 0; }
