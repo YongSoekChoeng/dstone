@@ -318,6 +318,12 @@ public class SmController extends BaseObject {
 		return this.runService.documents(requestId);
 	}
 
+	/** 확정하기 전에 보는 '이렇게 만듭니다'. 확정은 작성자가 하므로 작성자도 읽습니다. 지금 내용을 본 분석이 없으면 비어 있습니다 */
+	@GetMapping("/requests/{requestId}/plan")
+	public Map<String, Object> plan(@PathVariable String requestId, HttpServletRequest servletRequest) {
+		return this.runService.plan(this.requestService.require(requestId, this.user(servletRequest)));
+	}
+
 	/** 실행의 결정 목록에 적힌 기본안. 그 실행을 볼 수 있는 사람만 읽습니다 */
 	@GetMapping("/requests/{requestId}/runs/{executionId}/decisions")
 	public Map<String, Object> decisionDefaults(@PathVariable String requestId, @PathVariable String executionId, HttpServletRequest servletRequest) {

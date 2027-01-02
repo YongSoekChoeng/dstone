@@ -134,12 +134,38 @@ public class SmRunService extends BaseObject {
 	 * @param runs    runs(requestId)의 결과(최근 것부터)
 	 */
 	public String analysisState(Map<String, Object> request, List<Map<String, Object>> runs) {
+		Map<String, Object> run = this.analyzedRun(runs);
+		return run == null ? ANALYSIS_NONE : this.isChangedSince(request, run) ? ANALYSIS_STALE : ANALYSIS_CURRENT;
+	}
+
+	/** 요구 명세까지 만든 가장 최근 검토용 실행. 없으면 null */
+	private Map<String, Object> analyzedRun(List<Map<String, Object>> runs) {
 		for (Map<String, Object> run : runs) {
 			if (REVIEW.equals(run.get("runType")) && this.isAnalyzed(run)) {
-				return this.isChangedSince(request, run) ? ANALYSIS_STALE : ANALYSIS_CURRENT;
+				return run;
 			}
 		}
-		return ANALYSIS_NONE;
+		return null;
+	}
+
+	/**
+	 * <pre>
+	 * 확정하기 전에 보는 '이렇게 만듭니다'(SpecPlan). 검토자와 현업이 같은 것을 봅니다.
+	 * 지금 요청 내용을 본 분석이 없으면 빈 맵입니다. 지난 내용으로 만든 것을 보고 확정하면 안 됩니다.
+	 * </pre>
+	 */
+	public Map<String, Object> plan(Map<String, Object> request) {
+		Map<String, Object> run = this.analyzedRun(this.runs(SmContent.text(request.get("requestId"))));
+		File folder = run == null || this.isChangedSince(request, run) ? null : this.workFolderOf(SmContent.text(run.get("executionId")));
+		File spec = folder == null ? null : new File(folder, this.settings.specDocument());
+		if (spec == null || !spec.isFile()) {
+			return Map.of();
+		}
+		try {
+			return SpecPlan.of(this.objectMapper.readValue(spec, Map.class));
+		} catch (IOException e) {
+			throw new IllegalStateException("요구 명세를 읽지 못했습니다: " + spec, e);
+		}
 	}
 
 	/**

@@ -580,6 +580,8 @@ dstone:
             review-done-step: step09
             # 다음 실행이 이어받는 문서. 요청 폴더의 carry-over/에 복사해 두면 workflow가 가져간다(쉼표로 여럿)
             carry-over-documents: "01.customer_requirement.json, 01.customer_requirement.md, 01-1.spec-check.json, 01-2.features.json, 01-3.data-scope.json"
+            # 요구 명세 원본. 현업요청 검토와 현업의 확정 화면이 '이렇게 만듭니다'를 여기서 그린다
+            spec-document: "01.customer_requirement.json"
             # 화면의 문서 목록에서 감추는 파일(파일은 그대로 만든다. 쉼표로 여럿)
             hidden-documents: "01-1.spec-check.json, 01-2.features.json, 01-3.data-scope.json, 03-4.impact-candidates.md"
             # 도우미(실행 화면과 현업요청 검토 화면의 대화 창). 붙는 승인 step과 단계 이름("step id: 단계", 쉼표로 여럿)

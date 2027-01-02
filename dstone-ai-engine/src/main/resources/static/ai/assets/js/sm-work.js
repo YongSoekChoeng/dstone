@@ -384,7 +384,9 @@
 						optional: fixLine.concat([helperLine]), rare: [rerun].concat(rare) };
 				} else {
 					var questionLine = unsent.length ? [{ button: showQuestions, when: "분석이 남긴 질문 " + unsent.length + "건이 궁금할 때 · 묻지 않으면 기본안대로 진행합니다" }] : [];
-					spec = { title: "분석 문서를 읽고 맞으면 확정을 요청하세요", text: "맞지 않는 곳은 고치거나 현업에게 물어볼 수 있습니다.",
+					var answered = view.feedback.filter(function (one) { return one.answer; }).length;
+					spec = { title: "아래 '이렇게 만듭니다'를 현업에게 보여 주고 확정을 받으세요",
+						text: (answered ? "현업의 답 " + answered + "건을 넣어 분석했고, " : "") + "꼭 물어야 할 질문은 없습니다. 부탁한 것과 맞는지는 현업이 같은 그림을 보고 확정합니다.",
 						primary: askAs(null), optional: fixLine.concat(questionLine, [helperLine]), rare: [rerun].concat(rare) };
 				}
 				if (fixing && request.status === "REVIEW") {
@@ -550,9 +552,22 @@
 
 		var helping = scope === "ops" && view.ops && ["REVIEW", "FEEDBACK", "CONFIRM_WAIT", "CONFIRMED"].indexOf(request.status) >= 0;
 		var decidedBox = el("div", {});
+		var planBox = el("div", {});
 		// 도우미는 다른 화면과 같이 오른쪽에 둔다
-		Sm.fill(detailBox, helping ? [head, el("div", { "class": "sm-review-split" }, [el("div", {}, [decidedBox, columns, questions.node]), el("div", { "class": "sm-review-side" }, [helperBox])])]
+		Sm.fill(detailBox, helping ? [head, el("div", { "class": "sm-review-split" }, [el("div", {}, [decidedBox, planBox, columns, questions.node]), el("div", { "class": "sm-review-side" }, [helperBox])])]
 			: [head, columns, questions.node]);
+		if (helping && view.analysis === "CURRENT" && !busy) {
+			DstoneSmScreen.plan(requestId).then(function (plan) {
+				if (selected === requestId && plan) {
+					Sm.fill(planBox, DstoneSmScreen.panels(plan, "현업에게도 그대로 보입니다. 이상한 것만 물어보세요.",
+						question ? { label: "현업에게 묻기", run: function (text) { askAboutDecided({ text: text }); } } : null));
+				}
+			}).catch(function () {
+				if (selected === requestId) {
+					Sm.fill(planBox, el("div", { "class": "sm-note", text: "만들 화면을 읽지 못했습니다. 화면을 새로 고쳐 주세요." }));
+				}
+			});
+		}
 		if (helping) {
 			showDecided(requestId, decidedBox, question ? function (one) { askAboutDecided(one); } : null);
 			// 지금 요청 내용으로 분석하기 전에는 도우미 점검보다 [검토용 분석 시작]이 먼저다. 분석이 점검까지 한다

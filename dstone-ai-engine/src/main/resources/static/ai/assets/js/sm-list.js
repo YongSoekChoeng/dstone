@@ -187,7 +187,10 @@
 		var dialog = Sm.modal("요청 상세", load);
 		function show() {
 			return Promise.all([Sm.api("GET", Sm.requestPath(requestId)), Sm.api("GET", Sm.requestPath(requestId, "/document"))]).then(function (results) {
-				detail(dialog, show, results[0], results[1].text);
+				// 확정할 때는 전산팀이 어떻게 만들려고 하는지 함께 본다. 읽지 못하면 모르고 확정하지 않게 오류를 보인다
+				return (results[0].request.status === "CONFIRM_WAIT" ? DstoneSmScreen.plan(requestId) : Promise.resolve(null)).then(function (plan) {
+					detail(dialog, show, results[0], results[1].text, plan);
+				});
 			}).catch(function (error) {
 				Sm.fill(dialog.body, el("p", { text: error.message }));
 			});
@@ -196,7 +199,8 @@
 		show();
 	}
 
-	function detail(dialog, show, view, text) {
+	/** plan은 확정할 때만 있다(이렇게 만듭니다). 분석 없이 확정을 요청했으면 null이고 요청서만 보인다 */
+	function detail(dialog, show, view, text, plan) {
 		var request = view.request;
 		var requestId = request.requestId;
 
@@ -238,7 +242,18 @@
 			parts.push(node);
 		});
 
-		parts.push(el("div", { "class": "sm-field sm-scroll" }, Sm.markdown(request.status === "DRAFT" ? text : withoutProject(text))));
+		var note = el("textarea", { rows: 2, maxlength: 1000, placeholder: "더 고칠 내용이 있으면 적어 주십시오", "aria-label": "수정할 내용" });
+		var confirming = view.requester && request.status === "CONFIRM_WAIT";
+		dialog.body.parentNode.classList.toggle("sm-modal-wide", !!plan);
+		if (plan) {
+			parts.push(DstoneSmScreen.panels(plan, "생각과 다른 것만 알려 주세요.", confirming ? { label: "다르게 해 주세요", run: function (what) {
+				note.value = (note.value ? note.value + "\n" : "") + "\"" + what.replace(/\n/g, " ") + "\" → 이렇게 바꿔 주세요: ";
+				note.scrollIntoView({ behavior: "smooth", block: "center" });
+				note.focus();
+			} } : null));
+		}
+		var requestText = el("div", { "class": "sm-field sm-scroll" }, Sm.markdown(request.status === "DRAFT" ? text : withoutProject(text)));
+		parts.push(plan ? el("details", {}, [el("summary", { text: "내가 쓴 요청서 보기" }), requestText]) : requestText);
 
 		if (view.attachments.length) {
 			parts.push(el("div", { "class": "sm-files" }, view.attachments.map(function (file) {
@@ -246,10 +261,9 @@
 			})));
 		}
 
-		if (view.requester && request.status === "CONFIRM_WAIT") {
-			var note = el("textarea", { rows: 2, maxlength: 1000, placeholder: "더 고칠 내용이 있으면 적어 주십시오", "aria-label": "수정할 내용" });
+		if (confirming) {
 			parts.push(el("div", { "class": "sm-warn" }, [
-				el("div", { text: "전산팀과 협의가 끝났습니다. 확정하면 이 내용으로 설계를 시작하며, 이후 변경은 전산팀에 다시 요청해야 합니다." }), note,
+				el("div", { text: (plan ? "위의 '이렇게 만듭니다'가 생각하신 것과 같으면 확정해 주세요. " : "전산팀과 협의가 끝났습니다. ") + "확정하면 이 내용으로 설계를 시작하며, 이후 변경은 전산팀에 다시 요청해야 합니다." }), note,
 				el("p", { "class": "sm-muted", text: "둘 중 하나를 눌러 주세요. 고칠 것이 없으면 확정하시면 됩니다." }),
 				el("div", { "class": "sm-actions" }, [
 					button("수정할 내용이 있습니다", function () { act("/revise", { note: note.value.trim() }, "전산팀에 알렸습니다."); }, "plain"),

@@ -994,6 +994,21 @@ document.addEventListener("DOMContentLoaded", function () {
 		return nameOf;
 	}
 
+	/** 요구 명세에서 그 화면의 단추 이름. 그림의 [ ]가 단추인지 입력 칸인지 가린다 */
+	function buttonsOf(screenId) {
+		var labels = [];
+		((stateOf("spec") || {}).screens || []).forEach(function (screen) {
+			if (screen.id === screenId) {
+				(screen.controls || []).forEach(function (one) {
+					if (String(one.kind || "").indexOf("버튼") >= 0) {
+						labels.push(one.label);
+					}
+				});
+			}
+		});
+		return labels;
+	}
+
 	/** 차례와 묶음이 화면에 어떻게 보이는지 그린 것. 글보다 그림에서 틀린 것을 알아채기 쉽다. 그린 것이 없으면 null */
 	function viewSection(editable) {
 		var views = ((stateOf("spec") || {}).behaviors || []).filter(function (one) { return String(one.view || "").trim(); });
@@ -1004,7 +1019,7 @@ document.addEventListener("DOMContentLoaded", function () {
 			el("summary", { "class": "sm-plan-title", text: "화면에 이렇게 보입니다 " + views.length + "개" }),
 			el("p", { "class": "sm-muted", text: "원하는 모습과 다르면 [다르게 적기]를 눌러 어떻게 보여야 하는지 적어 주세요." }),
 			el("ol", {}, views.map(function (one) {
-				return el("li", {}, [el("b", { text: one.when }), el("div", { text: one.then }), el("pre", { "class": "sm-view", text: one.view }),
+				return el("li", {}, [el("b", { text: one.when }), el("div", { text: one.then }), DstoneSmScreen.draw(one.view, buttonsOf(one.screen)),
 					editable ? button("다르게 적기", function () { addToComment(one.id + "(" + one.when + ") 화면에 보이는 모습\n  " + CHANGE_TO + " ", true); }, "link") : null]);
 			}))]);
 	}

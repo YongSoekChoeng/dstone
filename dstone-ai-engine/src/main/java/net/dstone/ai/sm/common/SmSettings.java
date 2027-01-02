@@ -84,6 +84,11 @@ public class SmSettings {
 		return this.list("carry-over-documents", "01.customer_requirement.json, 01.customer_requirement.md, 01-1.spec-check.json, 01-2.features.json, 01-3.data-scope.json");
 	}
 
+	/** 요구 명세 원본(JSON). 확정하기 전에 보일 것을 여기서 뽑습니다 */
+	public String specDocument() {
+		return this.get("spec-document", "01.customer_requirement.json");
+	}
+
 	/** 화면의 문서 목록에서 감추는 파일 이름. 파일은 그대로 만듭니다 */
 	public List<String> hiddenDocuments() {
 		return this.list("hidden-documents", "");
