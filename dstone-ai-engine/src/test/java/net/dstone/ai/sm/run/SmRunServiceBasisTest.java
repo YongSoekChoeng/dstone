@@ -26,4 +26,14 @@ class SmRunServiceBasisTest {
 		org.junit.jupiter.api.Assertions.assertEquals("\n[2026-12-30 16:00] 분석 승인(step09)의 결정: 고치기 (승인자 pm1)\n의견:\n이렇게 한다\n", text);
 		org.junit.jupiter.api.Assertions.assertEquals("", SmRunService.decidedText(null, java.util.Set.of("고치기")));
 	}
+
+	@Test
+	void 도우미가_마지막으로_설계에_넘긴_것을_고른다() throws java.io.IOException {
+		java.util.List<java.util.Map<String, Object>> messages = java.util.List.of(
+			java.util.Map.of("detailJson", "{\"forDesign\": [{\"problem\": \"옛것\"}]}"),
+			java.util.Map.of("detailJson", "{\"forDesign\": [{\"problem\": \"새것\"}]}"),
+			java.util.Map.of("detailJson", "{\"evidence\": []}"), java.util.Map.of("role", "user"));
+		assertThat(new SmRunService().checkNotes(messages).toString()).isEqualTo("[{problem=새것}]");
+		assertThat(new SmRunService().checkNotes(java.util.List.of())).isEmpty();
+	}
 }

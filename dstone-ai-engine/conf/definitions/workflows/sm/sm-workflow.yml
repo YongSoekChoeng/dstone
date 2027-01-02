@@ -17,7 +17,7 @@
 # 설계 근거: .claude/docs/ai-engine-flow-reduction-plan.md, .claude/docs/ai-engine-oneshot-dev-plan.md, 지난 변경 이력: .claude/docs/ai-engine-sm-workflow-history.md
 ################################################################################################################
 id: sm-workflow
-version: 7.5.0
+version: 7.6.0
 description: |
   어플리케이션 운영관리 workflow. 고객의 요청이 담긴 00.request.md 파일이 있는 폴더의 절대경로를 입력하라(파일명 제외).
   요청서에는 '현업요청'과 '프로젝트ID'(프로젝트 관리에 등록한 ID)를 적는다. 소스는 그 프로젝트의 현재 리비전([Build] 결과)을 쓴다.
@@ -785,6 +785,7 @@ steps:
     next: step307
     onFailure: step307
 
+  # 권하는 답이 비어 있으면 명세에서 고칠 것이 아니다. step324가 설계로 넘긴다
   - id: step307
     name: 04-5-점검이 찾은 것 모으기
     type: TOOL
@@ -799,7 +800,9 @@ steps:
         {{/asked.findings}}
         {{#usual.usual}}
         {{#open}}
+        {{#fix}}
         - {{{open}}} → {{{fix}}}
+        {{/fix}}
         {{/open}}
         {{/usual.usual}}
         {{#usual.clashes}}
@@ -891,12 +894,43 @@ steps:
       fileFullPath: ${input}/${state.now}/02-1.reference-code.md
       maxChars: 60000
     save: referenceCode
+    next: step324
+    onFailure: step324
+
+  # 점검이 찾은 것 가운데 만드는 방법으로 풀 것은 명세에 넣지 않고 설계에 넘긴다. 현업요청 검토에서 도우미가 찾은 것도 함께 받는다
+  - id: step324
+    name: 05-2-점검이 설계로 넘긴 것 모으기
+    type: TOOL
+    tool: renderTemplate
+    with:
+      data: {}
+      sources:
+        check: ${input}/${state.now}/01-1.spec-check.json
+        helper: ${input}/carry-over/check-notes.json
+      template: |
+        {{#check.asked.forDesign}}
+        - {{{problem}}} ({{{where}}})
+        {{/check.asked.forDesign}}
+        {{#check.usual.forDesign}}
+        - {{{problem}}} ({{{where}}})
+        {{/check.usual.forDesign}}
+        {{#check.usual.usual}}
+        {{#open}}
+        {{^fix}}
+        - {{{open}}}
+        {{/fix}}
+        {{/open}}
+        {{/check.usual.usual}}
+        {{#helper.forDesign}}
+        - {{{problem}}} ({{{where}}})
+        {{/helper.forDesign}}
+    save: designNotes
     next: step16
     onFailure: step16
 
   # 설계를 처음부터 다시 쓰면 지난 설계와 개발 결과는 맞지 않습니다. 설계를 고치기만 할 때는 지우지 않습니다(바뀐 아이템만 step265가 다시 엽니다).
   - id: step16
-    name: 05-2-지난 설계와 개발 결과 비우기
+    name: 05-3-지난 설계와 개발 결과 비우기
     type: TOOL
     tool: deletePaths
     clear:
@@ -922,7 +956,7 @@ steps:
   # 파일을 보기 전에 행동만 놓고 아이템을 나눕니다. 아이템은 개발자가 확인할 차례입니다(아이템별 개발을 고르면 만드는 차례이기도 합니다).
   # 받은 결정은 이 step이 끝나면 비워지므로 itemPlanInput에 남겨 설계에 그대로 넘깁니다.
   - id: step279
-    name: 05-3-확인할 순서 나누기
+    name: 05-4-확인할 순서 나누기
     type: AGENT
     agent: sm-item-plan-agent
     clear:
@@ -939,7 +973,7 @@ steps:
     onFailure: step12
 
   - id: step280
-    name: 05-4-확인할 순서 저장
+    name: 05-5-확인할 순서 저장
     type: TOOL
     tool: writeJson
     with:
@@ -949,7 +983,7 @@ steps:
     onFailure: step12
 
   - id: step12
-    name: 05-5-아키텍처 설계
+    name: 05-6-아키텍처 설계
     type: AGENT
     agent: sm-architect-agent
     with:
@@ -962,6 +996,7 @@ steps:
       reference_code: ${state.referenceCode:}
       reference_error: ${state.referenceError:}
       item_plan: ${state.itemPlan.items:}
+      design_notes: ${state.designNotes:}
       instruction: ${state.itemPlanInput.instruction:${arrival:}}
       history: ${decisions:}
     next: step201
@@ -2698,6 +2733,7 @@ state:
   buildResult: 컴파일 확인(step18, checkBuild) 결과({success, message, java, jsp, front}. 각 확인의 메시지이고 하지 않은 확인은 빈 글자)
   compileError: 컴파일 확인(step18)이 실패했을 때의 오류(Java·JSP·화면 빌드 가운데 처음 실패한 것). 통과하면 비어 있다
   specFixError: 요구 명세 연결 고치기(step89의 fix)가 실패한 사유. 실패하면 고치기 전 명세로 이어 가고 승인 화면에 보인다
+  designNotes: 요구 명세를 점검하다 나온, 만들 때 풀어야 할 것(step324). 설계 Agent가 받는다
   designData: 설계 원본(03-1.design.json)의 내용(step207, 317). 설계 승인 화면이 파일마다 할 일을 보인다
   rulesBefore: 사람이 고치기 전 규칙마다의 근거([{id, basis}], step283). 화면이 바뀐 줄을 표시한다. 처음이면 없다
   personBefore: 개발을 시작할 때까지 사람이 직접 고친 줄(step284, personEdits 결과)

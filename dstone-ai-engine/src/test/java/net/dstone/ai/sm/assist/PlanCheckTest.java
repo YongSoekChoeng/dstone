@@ -88,6 +88,24 @@ class PlanCheckTest {
 		assertFalse(edited.containsKey("advised"));
 	}
 
+	/** 만드는 방법은 담당자가 정할 것과 나눈다. 업무 말로 적지 않은 것도 소스의 이름이 있으면 설계로 넘긴다 */
+	@Test
+	void keepsSourceTalkAwayFromTheReviewer() {
+		PlanCheck.Found found = new PlanCheck.Found();
+		PlanCheck.add(found, Map.of("usual", List.of(Map.of("did", "되돌리기", "then", "t", "open", "LAST_YM이 덮어써진다", "fix", "값을 남긴다"),
+			Map.of("did", "막기", "then", "t", "open", "뒤의 일이 끝났으면 막을지 정하지 않았다", "fix", "iPhone 화면에서도 막는다"),
+			Map.of("did", "답 없음", "then", "t", "open", "되돌릴 값이 없다", "fix", "")),
+			"forDesign", List.of(Map.of("problem", "남은 값이 없다", "where", "a.xml:3"), Map.of("problem", " ", "where", ""))));
+		PlanCheck.moveSourceTalk(found, "SET LAST_YM = #{ym}");
+		assertEquals(1, found.items.size());
+		assertEquals("뒤의 일이 끝났으면 막을지 정하지 않았다", found.items.get(0).get("title"));
+		assertEquals(List.of(Map.of("problem", "남은 값이 없다", "where", "a.xml:3"), Map.of("problem", "LAST_YM이 덮어써진다", "where", "되돌리기"),
+			Map.of("problem", "되돌릴 값이 없다", "where", "답 없음")), found.forDesign);
+		String reviewer = SmAssistService.checkReply(List.of(), true, "", found);
+		assertTrue(reviewer.contains("만드는 방법에 대한 것도 찾았습니다") && !reviewer.contains("LAST_YM"));
+		assertTrue(SmAssistService.checkReply(List.of(), false, "", found).contains("- LAST_YM이 덮어써진다"));
+	}
+
 	@Test
 	void tellsTheSecondCheckWhatIsAlreadyFixed() {
 		PlanCheck.Found found = new PlanCheck.Found();

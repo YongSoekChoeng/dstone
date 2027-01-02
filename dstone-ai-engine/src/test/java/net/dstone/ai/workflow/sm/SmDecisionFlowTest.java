@@ -87,6 +87,9 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		Path folder = this.folder();
 		String design = folder.resolve("03-1.design.json").toString().replace("\\", "/");
+		Files.writeString(folder.resolve("01-1.spec-check.json"), "{\"asked\": \"\", \"usual\": {\"usual\": [{\"open\": \"NO_ANSWER\", \"fix\": \"\"}, {\"open\": \"SPEC_ONLY\", \"fix\": \"f\"}], \"forDesign\": [{\"problem\": \"CHECK_NOTE\", \"where\": \"w\"}]}}", StandardCharsets.UTF_8);
+		Path carry = Files.createDirectories(folder.getParent().resolve("carry-over"));
+		Files.writeString(carry.resolve("check-notes.json"), "{\"forDesign\": [{\"problem\": \"HELPER_NOTE\", \"where\": \"w\"}]}", StandardCharsets.UTF_8);
 		when(this.knowledgeClient.get(anyString(), any())).thenReturn(this.objectMapper.createObjectNode());
 		this.chatModel.answer("{\"items\": [{\"id\": \"TASK-ITEM-01\", \"purpose\": \"PLAN_PURPOSE\", \"behaviors\": [\"B-01\"], \"dependsOn\": [], \"doneWhen\": \"확인\"}]}");
 		this.chatModel.answerToolCalls("knowledgeTableUsage", "{\"projectId\": \"myApp\", \"table\": \"TB_BOARD\"}",
@@ -105,6 +108,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 
 		flow.decide("승인(설계진행)", "공통 코드 테이블도 같이 봐 주세요");
 		flow.step("step49"); // 승인 전에 모은 참고 코드가 없으면 그것 없이 설계로 간다
+		flow.step("step324"); // 점검이 설계로 넘긴 것을 모은다
 		flow.step("step16"); // 옛 설계와 개발 결과를 지운다
 		flow.step("step279"); // 행동만 놓고 확인할 순서를 먼저 나눈다
 		assertThat(ScriptedChatModel.textOf(this.chatModel.prompts().get(0))).contains("공통 코드 테이블도 같이 봐 주세요");
@@ -116,7 +120,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assertThat(flow.status()).isNotEqualTo(WorkFlowExecutionStatus.FAILED);
 		// 아이템 나누기가 결정을 먼저 받아 비웠어도 설계는 같은 결정과 나눈 아이템을 받는다
 		String prompt = ScriptedChatModel.textOf(this.chatModel.prompts().get(planned));
-		assertThat(prompt).contains("PLAN_PURPOSE");
+		assertThat(prompt).contains("PLAN_PURPOSE").contains("CHECK_NOTE", "HELPER_NOTE", "NO_ANSWER").doesNotContain("SPEC_ONLY");
 		assertThat(prompt).contains("요구 명세 승인(step09)의 결정: 승인(설계진행) (승인자 tester)").contains("공통 코드 테이블도 같이 봐 주세요");
 		// 늘 필요한 Skill은 시스템 프롬프트에 미리 들어간다(skills.preload).
 		assertThat(prompt).contains("[Skill: handling-instructions]").contains("[Skill: source-investigation]").contains("[Skill: document-writing]");
@@ -403,7 +407,7 @@ public class SmDecisionFlowTest extends WorkflowTestBase {
 		assumeFalse(this.chatModel.isLlmCall(), "미리 넣은 답으로 확인하는 테스트라 실제 LLM을 부를 때는 건너뜁니다.");
 		this.folder();
 		this.chatModel.answer("{\"work\": \"w\", \"usual\": [], \"clashes\": [], \"findings\": [{\"problem\": \"ASKED_PROBLEM\", \"why\": \"w\", \"fix\": \"ASKED_FIX\"}]}");
-		this.chatModel.answer("{\"work\": \"w\", \"usual\": [{\"did\": \"지운다\", \"then\": \"t\", \"open\": \"USUAL_OPEN\", \"fix\": \"USUAL_FIX\"}, {\"did\": \"찾는다\", \"then\": \"NO_PROBLEM\", \"open\": \"\", \"fix\": \"\"}],"
+		this.chatModel.answer("{\"work\": \"w\", \"usual\": [{\"did\": \"지운다\", \"then\": \"t\", \"open\": \"USUAL_OPEN\", \"fix\": \"USUAL_FIX\"}, {\"did\": \"찾는다\", \"then\": \"NO_PROBLEM\", \"open\": \"NO_ANSWER\", \"fix\": \"\"}],"
 			+ " \"clashes\": [{\"behavior\": \"b\", \"system\": \"CLASH_SYSTEM\", \"asked\": \"\", \"reading\": \"CLASH_READING\"}], \"findings\": []}");
 		this.chatModel.answer(SPEC);
 		WorkflowStepper flow = this.atStep("step303");

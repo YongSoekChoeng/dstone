@@ -19,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import net.dstone.ai.sm.security.SmAccessPolicy;
 import net.dstone.ai.api.dto.PendingApproval;
 import net.dstone.ai.api.service.WorkFlowExecutionService;
@@ -69,6 +71,12 @@ public class SmRunService extends BaseObject {
 	private static final String CARRY_OVER_FOLDER = "carry-over";
 	/** 그 폴더에 함께 두는, 앞선 실행에서 사람이 정한 것. sm-workflow가 읽는 이름입니다. */
 	private static final String EARLIER_DECISIONS = "earlier-decisions.md";
+	/** 도우미의 점검이 설계로 넘긴 것을 모은 파일 */
+	private static final String CHECK_NOTES = "check-notes.json";
+	/** 점검이 찾은 것 가운데 만드는 방법으로 풀 것. 도우미 말의 detail과 CHECK_NOTES의 칸 이름입니다 */
+	public static final String FOR_DESIGN = "forDesign";
+
+	private final ObjectMapper objectMapper = new ObjectMapper();
 
 	@Autowired
 	private SmStore store;
@@ -280,11 +288,24 @@ public class SmRunService extends BaseObject {
 			if (!runs.isEmpty()) {
 				Files.createDirectories(target.toPath());
 				Files.writeString(new File(target, EARLIER_DECISIONS).toPath(), this.decidedText(requestId), StandardCharsets.UTF_8);
+				Files.writeString(new File(target, CHECK_NOTES).toPath(), this.objectMapper.writeValueAsString(Map.of(FOR_DESIGN,
+					this.checkNotes(this.store.list("selectAssistMessageList", SmStore.params("requestId", requestId))))), StandardCharsets.UTF_8);
 			}
 		} catch (IOException e) {
 			// 넘기지 못한 채 시작하면 검토한 내용이 조용히 사라지므로 시작하지 않습니다.
 			throw new IllegalStateException("앞선 분석 문서를 넘기지 못했습니다: " + target + " (" + e.getMessage() + ")", e);
 		}
+	}
+
+	/** 도우미가 가장 최근에 설계로 넘긴 것({problem, where} 목록). 나중 점검이 아무것도 넘기지 않았어도 앞의 것을 씁니다. 점검마다 찾는 것이 달라서입니다. */
+	List<?> checkNotes(List<Map<String, Object>> messages) throws IOException {
+		for (int i = messages.size() - 1; i >= 0; i--) {
+			String detail = SmContent.text(messages.get(i).get("detailJson"));
+			if (!detail.isEmpty() && this.objectMapper.readValue(detail, Map.class).get(FOR_DESIGN) instanceof List<?> notes && !notes.isEmpty()) {
+				return notes;
+			}
+		}
+		return List.of();
 	}
 
 	/**

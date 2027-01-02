@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -59,9 +60,14 @@ public class PlanCheck extends BaseObject {
 	@Autowired
 	private AgentExecutor agentExecutor;
 
+	/** 글 속의 영문 이름 */
+	private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
+
 	/** 점검이 찾은 것. items는 {title, fix, why}이고, fix가 비면 사람이 정해야 합니다. */
 	static class Found {
 		final List<Map<String, String>> items = new ArrayList<Map<String, String>>();
+		/** 만드는 방법으로 풀 것. {problem, where}이고 설계 Agent와 설계자가 받습니다. 업무로 정할 것이 아니라 items에 넣지 않습니다 */
+		final List<Map<String, String>> forDesign = new ArrayList<Map<String, String>>();
 		/** 요청한 일을 지금 시스템이 일부러 막는 곳. 도우미의 clashes와 같은 모양입니다 */
 		Object clashes = Collections.emptyList();
 		/** 따라가 본 일의 이름 */
@@ -108,7 +114,36 @@ public class PlanCheck extends BaseObject {
 		if (this.check(input, found, "지금 하던 일이 그대로 되는지", "지금 하던 일이 안 되게 되는 곳") != null && failure != null) {
 			throw failure;
 		}
+		moveSourceTalk(found, sources);
 		return found;
+	}
+
+	/**
+	 * <pre>
+	 * 소스의 이름(칸, 메소드)이 섞였거나 권하는 답이 없는 것을 items에서 forDesign으로 옮깁니다.
+	 * 업무 말로 적으라고 해도 어길 때가 있습니다. 그대로 두면 소스를 모르는 담당자가 읽고, 만드는 방법을 요구 명세에 넣게 됩니다(2027-01-02).
+	 * </pre>
+	 */
+	static void moveSourceTalk(Found found, String sources) {
+		for (Iterator<Map<String, String>> each = found.items.iterator(); each.hasNext();) {
+			Map<String, String> item = each.next();
+			if (item.get("fix").isEmpty() || namesSource(item.get("title"), sources) || namesSource(item.get("fix"), sources)) {
+				each.remove();
+				addForDesign(found, item.get("title"), item.get("why"));
+			}
+		}
+	}
+
+	/** 밑줄이나 중간 대문자가 있는 이름 가운데 소스에 그대로 나오는 것이 글에 있는지. 상품 이름 같은 보통 영문은 아닙니다. */
+	private static boolean namesSource(String text, String sources) {
+		Matcher matcher = NAME.matcher(text);
+		while (matcher.find()) {
+			String name = matcher.group();
+			if ((name.indexOf('_') > 0 || name.matches("[a-z]+[A-Z].*")) && sources.contains(name)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -189,6 +224,23 @@ public class PlanCheck extends BaseObject {
 		}
 		if (map.get("clashes") instanceof List<?> clashes && !clashes.isEmpty()) {
 			found.clashes = clashes;
+		}
+		if (map.get("forDesign") instanceof List<?> notes) {
+			for (Object one : notes) {
+				if (one instanceof Map<?, ?> item) {
+					addForDesign(found, item.get("problem"), item.get("where"));
+				}
+			}
+		}
+	}
+
+	private static void addForDesign(Found found, Object problem, Object where) {
+		String text = SmContent.text(problem).trim();
+		if (!text.isEmpty()) {
+			Map<String, String> note = new LinkedHashMap<String, String>();
+			note.put("problem", text);
+			note.put("where", SmContent.text(where).trim());
+			found.forDesign.add(note);
 		}
 	}
 

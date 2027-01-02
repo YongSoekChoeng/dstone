@@ -845,6 +845,9 @@ public class SmAssistService extends BaseObject {
 		Map<String, Object> detail = new LinkedHashMap<String, Object>();
 		detail.put("evidence", evidence);
 		detail.put("proposals", Collections.emptyList());
+		if (!found.forDesign.isEmpty()) {
+			detail.put(SmRunService.FOR_DESIGN, found.forDesign);
+		}
 		if (requestStage) {
 			List<String> documentFixes = new ArrayList<String>();
 			for (Map<String, Object> issue : issues) {
@@ -979,6 +982,18 @@ public class SmAssistService extends BaseObject {
 				}
 			}
 			reply.append("\n").append(guide).append("\n");
+		}
+		if (!found.forDesign.isEmpty()) {
+			// 같은 문제가 두 점검에서 다른 말로 나오므로 몇 가지인지는 말하지 않는다
+			reply.append("\n**설계에서 풀 것**: ");
+			if (listed) {
+				reply.append("만드는 방법에 대한 것도 찾았습니다. 설계할 때 AI가 이어받습니다. 지금 하실 일은 없습니다.\n");
+			} else {
+				reply.append("아래는 만드는 방법에 대한 것이라 요구 명세에는 넣지 않아도 됩니다. 승인할 때 의견에 적으면 설계하는 AI가 받습니다.\n\n");
+				for (Map<String, String> note : found.forDesign) {
+					reply.append("- ").append(note.get("problem")).append("\n");
+				}
+			}
 		}
 		if (!found.works.isEmpty()) {
 			reply.append("\n**확인한 것**: ").append(found.made ? "요구 명세의 예시 " : "지금 할 수 있는 일 ").append(found.works.size())
